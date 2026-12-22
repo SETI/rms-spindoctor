@@ -1,5 +1,5 @@
 {
-  "code_commit": "1f7c530d0774885fa4d76f4849ec19e701b79665",
+  "code_commit": "3376da81e8dca8f2bed8c013af22dda34f4923e7",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -1933,7 +1933,8 @@
       "spike_split_sim": [
         3.37075e-06,
         0.000224508
-      ]
+      ],
+      "twins_without_rings": []
     },
     "coiss_calib_wac": {
       "catalog_defaults": {
@@ -2495,7 +2496,8 @@
       "spike_split_sim": [
         0.0,
         0.000439405
-      ]
+      ],
+      "twins_without_rings": []
     },
     "gossi": {
       "catalog_defaults": {
@@ -2867,7 +2869,8 @@
       "spike_split_sim": [
         0.0,
         0.000161523
-      ]
+      ],
+      "twins_without_rings": []
     },
     "nhlorri": {
       "catalog_defaults": {
@@ -3188,7 +3191,8 @@
       "spike_split_sim": [
         0.000610352,
         0.00133514
-      ]
+      ],
+      "twins_without_rings": []
     },
     "vgiss_1_wac": {
       "catalog_defaults": {
@@ -3398,7 +3402,8 @@
       "spike_split_sim": [
         0.0,
         0.0
-      ]
+      ],
+      "twins_without_rings": []
     },
     "vgiss_2_nac": {
       "catalog_defaults": {
@@ -3700,7 +3705,8 @@
       "spike_split_sim": [
         null,
         null
-      ]
+      ],
+      "twins_without_rings": []
     }
   },
   "law_study": {
@@ -6392,5 +6398,5 @@
       }
     }
   },
-  "runtime_sec": 3302.9
+  "runtime_sec": 5286.5
 }
