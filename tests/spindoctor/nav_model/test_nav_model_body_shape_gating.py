@@ -49,6 +49,7 @@ def _fake_context() -> Any:
         sensor_mask_ext=np.ones((20, 20), dtype=bool),
         saturation_mask_ext=np.zeros((20, 20), dtype=bool),
         cosmic_ray_mask_ext=np.zeros((20, 20), dtype=bool),
+        missing_data_mask_ext=np.zeros((20, 20), dtype=bool),
         image_noise_sigma=1.0,
     )
 
