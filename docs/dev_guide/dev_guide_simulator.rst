@@ -3683,10 +3683,11 @@ no ``CL1+BL1`` combination.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin, each with the disc center and the limb
-in view. Clear-combination exposures longer than 20 ms saturate the lit disc, so the CL1+CL2 frames are
-exposures of 20 ms or less. All three curves use the same masks and the same frame limits: a
-limb margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F, which
-every CL1+GRN frame meets (its largest residual is 0.12 and its largest margin 7 px). A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
+in view. Clear-combination exposures longer than 20 ms saturate the lit disc, so the CL1+CL2
+frames are exposures of 20 ms or less. All three curves use the same masks and the same
+frame limits: a limb margin of at most 15 px and a Minnaert fit residual of at most 0.25 in
+ln I/F, which every CL1+GRN frame meets (its largest residual is 0.12 and its largest margin
+7 px). A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
 through any other filter, such as a methane-band filter or a polarizer, is refused, and so
 is a Saturn in a camera without a filter table, when it states none of its law, exponent,
 and normal albedo.
