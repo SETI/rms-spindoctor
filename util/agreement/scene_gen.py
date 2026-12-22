@@ -45,6 +45,7 @@ in (v, u) coordinates.
 
 from __future__ import annotations
 
+import copy
 import math
 import random
 import sys
@@ -60,6 +61,7 @@ if str(_REPO) not in sys.path:
 
 from util.ring_frame import (  # noqa: E402
     add_saturn,
+    anchor_edges_resolved,
     catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
@@ -101,6 +103,8 @@ _RING_SCALE_FLOOR_KM_PER_PX = 4.0
 # 10 px of frame center) with margin; the upper bound keeps the ringlet
 # well inside the frame.
 _RING_H_RANGE = (92.0, 105.0)
+# The draws of a ringlet that a scene tries before it gives up.
+_RING_DRAWS = 20
 
 # Bodies drawn for the single-body cohorts (regular, near-spherical).
 _BODY_NAMES = ('RHEA', 'DIONE', 'TETHYS')
@@ -215,16 +219,31 @@ def _ring_system(
 def _add_ring(params: dict[str, Any], radial_deg: float, h: float, rng: random.Random) -> None:
     """Add the face-on catalog ringlet and its planet to a scene.
 
+    The ringlet, scale, and optical depth are drawn again until
+    :func:`~util.ring_frame.anchor_edges_resolved` finds that the production ring model emits
+    an edge of the ringlet, since the estimator reads the ring through ``RingEdgeNav`` alone.
+
     Parameters:
         params: The scene mapping.
         radial_deg: Radial direction at the crossing.
         h: Signed distance of the ringlet mid-line from the frame center.
         rng: Scene-local random generator.
+
+    Raises:
+        RuntimeError: If no draw in :data:`_RING_DRAWS` gives a ringlet the model draws as
+            edges.
     """
-    ring_system, center, km_per_px = _ring_system(radial_deg, h, rng)
-    params['ring_system'] = ring_system
-    pin_ring_epoch(params)
-    add_saturn(params, center, km_per_px=km_per_px, opening_deg_obs=90.0, node_deg=0.0)
+    for _ in range(_RING_DRAWS):
+        scene = copy.deepcopy(params)
+        ring_system, center, km_per_px = _ring_system(radial_deg, h, rng)
+        scene['ring_system'] = ring_system
+        pin_ring_epoch(scene)
+        add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=90.0, node_deg=0.0)
+        if anchor_edges_resolved(scene, ring_system['features'][0]['name']):
+            params.clear()
+            params.update(scene)
+            return
+    raise RuntimeError(f'no ringlet the ring model draws as edges in {_RING_DRAWS} draws')
 
 
 def _gen_limb_disc(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]:

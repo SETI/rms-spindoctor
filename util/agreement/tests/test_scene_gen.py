@@ -24,6 +24,10 @@ from scene_gen import (  # noqa: E402
 )
 from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
 
+from spindoctor.feature.feature_type import NavFeatureType  # noqa: E402
+from spindoctor.nav_model.nav_model import build_models_for_obs  # noqa: E402
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator  # noqa: E402
+from spindoctor.obs.obs_inst_sim import ObsSim  # noqa: E402
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 _SEED = 987654
@@ -110,6 +114,19 @@ def test_ring_scenes_circle_saturn_inside_the_edge_regime(family: str) -> None:
         assert ring['planet'] == 'SATURN'
         assert km_per_px < edge_scale_limit_km_per_px()
         assert params['bodies'][-1]['name'] == 'SATURN'
+
+
+def test_the_ring_model_emits_an_edge_of_a_redrawn_ringlet(tmp_path: Path) -> None:
+    """Scene 13 of the 20260719 campaign's aniso family gives the ring model an edge.
+
+    Its first ringlet draw left both edges to the annulus, and the draw is repeated.
+    """
+    _, params, _ = generate_scenes('limb_ring_aniso_diverse', 14, campaign_seed=20260719)[13]
+    obs = ObsSim.from_file(str(tmp_path / 'ring.yaml'), sim_params=params)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    assert any(feature.feature_type == NavFeatureType.RING_EDGE for feature in prep.features)
 
 
 def test_ring_line_clears_framed_body() -> None:

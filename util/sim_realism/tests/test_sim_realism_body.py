@@ -28,6 +28,7 @@ from util.sim_realism.sim_realism_body import (
 )
 from util.sim_realism.sim_realism_scenes import (
     MATCHED_BODY_LAW,
+    RingPlacementError,
     matched_scene,
     matched_subject_bodies,
 )
@@ -342,7 +343,7 @@ def test_a_wide_angle_ring_plus_body_frame_with_no_placement_is_refused_by_name(
     the sequence, and the widest ringlet is narrower than the minimum width at its coarse
     end, where the draw once chose from an empty list.
     """
-    with pytest.raises(RuntimeError, match='keeps the rings clear'):
+    with pytest.raises(RingPlacementError, match='keeps the rings clear'):
         matched_scene('W0', 'ring_plus_body', 'coiss_calib_wac', 0.5, size_vu=(256, 256))
 
 
@@ -352,7 +353,7 @@ def test_a_ring_plus_body_frame_whose_rings_miss_the_detector_is_not_kept() -> N
     The 350 px body pushes the nearest ring edge to 84,752 km on a 256 px frame that reaches
     about 84,625 km, so the matched frame would show no rings.
     """
-    with pytest.raises(RuntimeError, match='keeps the rings clear'):
+    with pytest.raises(RingPlacementError, match='keeps the rings clear'):
         matched_scene(
             'W0', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256), diameter_px=350.0
         )

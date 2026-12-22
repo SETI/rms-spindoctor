@@ -254,6 +254,15 @@ def test_a_twin_with_no_ring_feature_is_listed(monkeypatch: pytest.MonkeyPatch) 
     assert comparison.twins_without_rings == ['W1']
 
 
+def test_a_ring_twin_with_no_placement_leaves_the_match() -> None:
+    """A 150 px body on a 256 px wide-angle frame has no placement, and its pair is listed."""
+    record = replace(_ring_record('W0'), scene_class='ring_plus_body', diameter_px=150.0)
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=[record])
+    comparison.real_rates = [SimpleNamespace()]
+    sim_realism.sample_twins(comparison, [FrameSamples()])
+    assert comparison.twins_without_rings == ['W0']
+
+
 def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
     """Return the twin's body model name and its limb samples, with the limb peak measured."""
     scene = matched_scene(

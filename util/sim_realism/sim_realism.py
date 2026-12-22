@@ -88,6 +88,7 @@ from util.sim_realism.sim_realism_limb_peak import (
 from util.sim_realism.sim_realism_scenes import (
     RING_CLASSES,
     STAR_CLASSES,
+    RingPlacementError,
     matched_scene,
     matched_subject_bodies,
 )
@@ -277,8 +278,9 @@ class InstrumentComparison:
         limb_peaks: Per FOM 3 stratum, the limb gradient-peak comparison.
         limb_peak_refusals: Why each frame whose limb was measured gave no gradient
             peak (:func:`~util.sim_realism.sim_realism_limb_peak.limb_peak_refusals`).
-        twins_without_rings: The image_ids of the ring frames whose twin gave no ring
-            feature to the production ring model.  Each pair is left out of both sides.
+        twins_without_rings: The image_ids of the ring frames whose twin could not be
+            placed or gave no ring feature to the production ring model.  Each pair is left
+            out of both sides.
     """
 
     instrument: str
@@ -715,9 +717,9 @@ def sample_twins(
 ) -> tuple[list[FrameSamples], list[FrameSamples]]:
     """Sample each record's matched frame, leaving out a ring pair whose twin shows no rings.
 
-    A ring frame whose twin gives the production ring model no ring feature leaves both
-    sides, which keeps one scene mixture on the two sides.  Its image_id joins the
-    comparison's ``twins_without_rings``.
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, leaves both sides, so the two sides keep one scene mixture.  Its image_id joins
+    the comparison's ``twins_without_rings``.
 
     Parameters:
         comparison: The instrument's comparison, with one record and one real artifact rate
@@ -735,7 +737,10 @@ def sample_twins(
     for record, real_samples, rates in zip(
         comparison.records, real_frames, comparison.real_rates, strict=True
     ):
-        twin = _frame_samples_sim(record)
+        try:
+            twin = _frame_samples_sim(record)
+        except RingPlacementError:
+            twin = None
         release_transient_memory()
         if twin is None:
             comparison.twins_without_rings.append(record.image_id)
@@ -804,8 +809,8 @@ def run_realism_match(
 ) -> RealismResults:
     """Run the full realism match and return the per-instrument comparisons.
 
-    A ring frame whose twin gives the production ring model no ring feature is left out of
-    both sides (see :func:`sample_twins`).
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, is left out of both sides (see :func:`sample_twins`).
 
     Parameters:
         instruments: Restrict to these sim instrument names (None = all).

@@ -7442,9 +7442,10 @@ negative and scattered-light frames.  Scene seeds derive from the real
 frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
 
-A ring frame's matched scene is chosen by its geometry. When the navigator's ring model
-emits no ring feature from it, the pair is left out of both sides and its image id is
-listed in the summary's ``twins_without_rings``.
+A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
+of the frame and the rings clear of the body, or the navigator's ring model emits no ring
+feature from the scene, the pair is left out of both sides and its image id is listed in the
+summary's ``twins_without_rings``.
 
 A star frame's matched scene holds the catalog stars in the real frame's field
 of view.  The navigator's star

@@ -62,6 +62,7 @@ __all__ = [
     'MATCHED_BODY_LAW',
     'RING_CLASSES',
     'STAR_CLASSES',
+    'RingPlacementError',
     'limb_scene',
     'matched_scene',
     'ring_scene',
@@ -124,6 +125,12 @@ STAR_CLASSES = frozenset(
 _LIMB_CLASSES = frozenset(
     {'body_full_fov', 'body_partial_overflow', 'high_phase_terminator', 'multi_body'}
 )
+
+
+class RingPlacementError(RuntimeError):
+    """No draw of a matched ring frame keeps Saturn out of the frame and the rings clear."""
+
+
 # The scene classes whose matched frames carry a ring system.
 RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'})
 
@@ -389,8 +396,8 @@ def ring_scene(
         The scene mapping.
 
     Raises:
-        RuntimeError: If no draw keeps Saturn out of the frame and the rings clear, at a scale
-            below the edge limit or in the coarser sequence above it.
+        RingPlacementError: If no draw keeps Saturn out of the frame and the rings clear, at a
+            scale below the edge limit or in the coarser sequence above it.
     """
     seed = _seed_for(image_id)
     rng = random.Random(seed)
@@ -429,7 +436,7 @@ def ring_scene(
             illumination_deg=illumination_deg,
         )
     if fallback is None:
-        raise RuntimeError(
+        raise RingPlacementError(
             f'no ring frame of {image_id} keeps the rings clear in {_RING_DRAWS} draws, or at '
             f'any of {_RING_COARSE_STEPS} scales above the edge limit'
         )
