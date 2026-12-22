@@ -3606,8 +3606,8 @@ and the law sets its shape.
 
 The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
 Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
-albedo at every phase: Pallene, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
-is not a row of the table.
+albedo at every phase: Pallene, Epimetheus, Pan, Atlas, Prometheus, Calypso, Callirrhoe,
+Phoebe, Io, Europa, Ganymede, Callisto, and each body that is not a row of the table.
 
 .. _sim-minnaert-curves:
 

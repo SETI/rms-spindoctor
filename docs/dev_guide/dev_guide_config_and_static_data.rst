@@ -803,9 +803,30 @@ the primary source of one is read. Hyperion's row carries the phase
 curve of Rhea, the nearest of the five midsize moons in orbit, with every coefficient multiplied
 by 0.44 / 0.95, as a stand-in until the primary source of a Hyperion curve is read.
 
+Epimetheus's row takes the geometric albedo 0.73 of Verbiscer et al. (2007), read in
+Ciarniello et al. (2024, Space Science Reviews 220, 72, section 6.1), which quotes it. The
+primary source was not read, and the band is not stated in the text read. The rows of Pan
+(0.86), Atlas (0.82), and Prometheus (1.05) take the geometric albedos of Verbiscer et al.
+(2018, page 325), and Calypso's row (1.34) takes the value of Verbiscer et al. (2007) from
+its supporting table S1. Each was read as the infobox of the moon's Wikipedia page quotes
+it. No primary source was read, no band is stated, and a row is replaced when its
+primary source is read. Each of the five rows carries one normal albedo at every phase,
+because no phase curve was read for these moons. Ciarniello et al. (2024), Table 2, gives
+whole-disk albedos of Pan, Atlas, Prometheus, Epimetheus, and Calypso at 10 degrees of phase
+in the Cassini ISS CL1/CL2 filters at 610 nm. That quantity is not a geometric albedo or a
+normal albedo, so the table does not use it.
+
+Callirrhoe's row, 0.052 visible geometric albedo, is read in its primary source: Grav et al.
+(2015, ApJ 809, 3), Table 3 and section 4.9, from a thermal fit of NEOWISE photometry. It is
+a moon of Jupiter.
+
 The following bodies have no row because none of the sources read covers them. Titan
-keeps its haze model, since the simulator draws the haze and not a surface. Epimetheus and
-Iapetus are drawn white unless a scene states ``normal_albedo``. A scene that gives a generic
+keeps its haze model, since the simulator draws the haze and not a surface. Iapetus is drawn
+white unless a scene states ``normal_albedo``. Its leading hemisphere is about a tenth as
+bright as its trailing one, and the sources read give that ratio and no value of a geometric
+or normal albedo for either hemisphere. The table holds one value per body, and the
+``albedo_texture`` key is a noise field with spots, not a map that can carry a published
+Iapetus map. A scene that gives a generic
 name to a moon, such as a body called ``FAR`` or ``RUGGED``, is white as well, unless its
 comment identifies the moon and the scene states that moon's derived value.
 
