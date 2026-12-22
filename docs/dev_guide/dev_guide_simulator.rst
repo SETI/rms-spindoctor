@@ -6460,7 +6460,7 @@ are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor lists the declarations on the General tab, each with a remove button, and
-has no control to add one. When an edit
+offers each path the validator compares, with a button that declares it. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
 and shows the reason in its error dialog. The author removes the stale path with its
