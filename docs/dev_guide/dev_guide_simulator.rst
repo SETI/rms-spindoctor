@@ -3661,17 +3661,17 @@ through that filter (the frame selection and masking are in the table's ``source
    * - ``CL1+CL2``
      - wide angle
      - 634 nm wide, 651 nm narrow
-     - 0.85
-     - 4, from 0 to 60 degrees
-     - 15
-     - 12.5 to 50.1 degrees
+     - 0.88
+     - 11, from 0 to 147.5 degrees
+     - 48
+     - 12.45 to 146.06 degrees
    * - ``CL1+BL1``
      - wide angle
      - 463 nm wide
-     - 0.73
+     - 0.75
      - 10, from 0 to 142.5 degrees
-     - 48
-     - 13.1 to 141.5 degrees
+     - 49
+     - 13.07 to 141.49 degrees
 
 A curve is keyed by the filter combination, so a scene's curve does not depend on its camera:
 the narrow-angle camera's scene through ``CL1+CL2`` or ``CL1+GRN`` takes the same curve as
@@ -3683,7 +3683,10 @@ no ``CL1+BL1`` combination.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin, each with the disc center and the limb
-in view. A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
+in view. Clear-combination exposures longer than 20 ms saturate the lit disc, so the CL1+CL2 frames are
+exposures of 20 ms or less. All three curves use the same masks and the same frame limits: a
+limb margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F, which
+every CL1+GRN frame meets (its largest residual is 0.12 and its largest margin 7 px). A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
 through any other filter, such as a methane-band filter or a polarizer, is refused, and so
 is a Saturn in a camera without a filter table, when it states none of its law, exponent,
 and normal albedo.

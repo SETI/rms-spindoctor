@@ -165,77 +165,105 @@ sky:
             wavelength_nm: 568
             source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees.'
           CL1+CL2:
-            minnaert_k: 0.85
+            minnaert_k: 0.88
             bins:
             - phase_min_deg: 0
               phase_max_deg: 15
-              normal_albedo: 0.618
+              normal_albedo: 0.63
               frames: 4
             - phase_min_deg: 15
               phase_max_deg: 30
-              normal_albedo: 0.54
+              normal_albedo: 0.553
               frames: 3
             - phase_min_deg: 30
               phase_max_deg: 45
-              normal_albedo: 0.536
+              normal_albedo: 0.55
               frames: 4
             - phase_min_deg: 45
               phase_max_deg: 60
-              normal_albedo: 0.492
-              frames: 4
-            measured_phase_min_deg: 12.5
-            measured_phase_max_deg: 50.1
-            band: Cassini ISS CL1+CL2, wide-angle camera
-            wavelength_nm: 634
-            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 15 in all, at phase 12.5 to 50.1 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin, taken in the order of a phase-spread pick from the frames whose summary table gives the disc in view. k is 0.85, the median of the free per-frame exponents of the frames below 120 degrees (0.85, 16 to 84 percent 0.77 to 0.93, 18 frames). A bin needs at least 3 usable frames, and a curve does not span an empty bin. The 60 to 90 degree bins have 1 usable frame each and the 90 to 105 and 120 to 135 degree bins have none, because the other frames leave no usable pixel after masking, so the curve ends at 50.1 degrees; the 2 frames at 135 to 142.5 and the 5 at 142.5 to 147.5 degrees lie beyond that gap and are not used. The wavelength is the solar-weighted mean of the wide-angle CL1+CL2 passband; the narrow-angle camera''s is 651 nm.'
-          CL1+BL1:
-            minnaert_k: 0.73
-            bins:
-            - phase_min_deg: 0
-              phase_max_deg: 15
-              normal_albedo: 0.386
-              frames: 5
-            - phase_min_deg: 15
-              phase_max_deg: 30
-              normal_albedo: 0.365
-              frames: 5
-            - phase_min_deg: 30
-              phase_max_deg: 45
-              normal_albedo: 0.322
-              frames: 4
-            - phase_min_deg: 45
-              phase_max_deg: 60
-              normal_albedo: 0.299
+              normal_albedo: 0.499
               frames: 5
             - phase_min_deg: 60
               phase_max_deg: 75
-              normal_albedo: 0.288
+              normal_albedo: 0.551
               frames: 5
             - phase_min_deg: 75
               phase_max_deg: 90
-              normal_albedo: 0.285
+              normal_albedo: 0.494
               frames: 5
             - phase_min_deg: 90
               phase_max_deg: 105
-              normal_albedo: 0.309
-              frames: 4
+              normal_albedo: 0.524
+              frames: 5
             - phase_min_deg: 105
               phase_max_deg: 120
-              normal_albedo: 0.329
+              normal_albedo: 0.567
               frames: 5
             - phase_min_deg: 120
               phase_max_deg: 135
-              normal_albedo: 0.368
+              normal_albedo: 0.634
+              frames: 4
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.067
+              frames: 3
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.217
+              frames: 5
+            measured_phase_min_deg: 12.45
+            measured_phase_max_deg: 146.06
+            band: Cassini ISS CL1+CL2, wide-angle camera
+            wavelength_nm: 634
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 48 in all, at phase 12.45 to 146.06 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. Clear-combination exposures longer than 20 ms saturate the lit disc, so only frames of 20 ms or less are used. k is 0.88, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.77 to 1.00, 38 frames). A bin needs at least 3 usable frames and a curve does not span an empty bin: 147.5 to 152.5 degrees has 1 usable frame (K 1.29), 152.5 to 162.5 degrees has none, so the curve ends at 146.06 degrees. The wavelength is the solar-weighted mean of the wide-angle CL1+CL2 passband; the narrow-angle camera''s is 651 nm.'
+          CL1+BL1:
+            minnaert_k: 0.75
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.393
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.372
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.329
+              frames: 4
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.306
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.296
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.294
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.312
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.341
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.384
               frames: 5
             - phase_min_deg: 135
               phase_max_deg: 142.5
-              normal_albedo: 0.564
+              normal_albedo: 0.593
               frames: 5
-            measured_phase_min_deg: 13.1
-            measured_phase_max_deg: 141.5
+            measured_phase_min_deg: 13.07
+            measured_phase_max_deg: 141.49
             band: Cassini ISS CL1+BL1, wide-angle camera
             wavelength_nm: 463
-            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 48 in all, at phase 13.1 to 141.5 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin, taken in the order of a phase-spread pick from the frames whose summary table gives the disc in view. k is 0.73, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 39 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.5 degrees.'
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 49 in all, at phase 13.07 to 141.49 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. k is 0.75, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 43 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.49 degrees.'
       # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
       # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
       # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the
