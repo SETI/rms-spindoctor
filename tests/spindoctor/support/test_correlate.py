@@ -746,6 +746,7 @@ class TestMaxOffsetVu:
             consistency_tol=10.0,
             max_offset_vu=(3, 10),
         )
+        assert result['at_edge']
         assert result['spurious']
 
     def test_pyramid_local_maximum_one_pixel_inside_the_window_is_kept(self) -> None:

@@ -164,7 +164,8 @@ stopped at its window's border, as
 :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v` and
 :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u`, and
 the translation covariance on that axis gains the window's half-width squared (0.25 px²).
-The answer is neither flagged spurious nor lowered in confidence by the stop.
+The stop does not flag the answer spurious and does not enter the confidence formula,
+though the wider sigma can lower the confidence tier.
 
 That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks an
 answer that may be only the best cell inside the whole translation search window. The
@@ -400,7 +401,8 @@ body size and resolution instead of pinning to a constant floor:
 
 The covariance still does not model the compositing bias when bodies are
 near-occluding. When the chosen peak is on the slope of a higher peak beyond the search
-window, or the refined offset reaches an axis bound, the result is flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
+window, or the refined offset reaches an axis bound, the result is flagged
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
 hard-zero gate forces confidence to zero. The pyramid-consistency check flags peaks that
 drift across levels as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
