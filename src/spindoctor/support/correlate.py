@@ -1138,8 +1138,9 @@ def evaluate_candidate(
         # factor.  Using upsample_factor here caused increasing bias for large
         # factors.  Use a region size that scales with upsample_factor so the true
         # peak (which can be ~0.5*upsample_factor samples from center) is inside the
-        # window.
-        region_v = round(2 * CROSS_POWER_WINDOW_HALF_WIDTH_PX * upsample_factor) + 1
+        # window.  The grid has an odd number of samples so that it reaches as far on
+        # each side of its center; an even one would stop on one side a step sooner.
+        region_v = 2 * int(CROSS_POWER_WINDOW_HALF_WIDTH_PX * upsample_factor) + 1
         region_u = region_v
         oy = region_v // 2
         ox = region_u // 2
@@ -1164,8 +1165,8 @@ def evaluate_candidate(
         dy = center_v / upsample_factor + (upy - oy) / upsample_factor
         dx = center_u / upsample_factor + (upx - ox) / upsample_factor
         # A maximum on the grid's border is where the search stopped, not a maximum
-        # found inside it.  A grid with no interior (an upsample factor of 1) does
-        # not refine, so it never stops.
+        # found inside it.  A grid with no interior (an upsample factor of 1 gives a
+        # single sample) does not refine, so it never stops.
         window_stopped = (
             region_v > 2 and upy in (0, region_v - 1),
             region_u > 2 and upx in (0, region_u - 1),
@@ -1204,23 +1205,42 @@ def evaluate_candidate(
     }
 
 
-def _peak_has_higher_neighbor(corr: NDArrayFloatType, rc: tuple[int, int]) -> bool:
-    """Tell whether any of the eight cells around a peak holds a higher correlation.
+def _higher_neighbor_beyond_window(
+    corr: NDArrayFloatType, rc: tuple[int, int], max_offset_vu: tuple[int, int] | None
+) -> bool:
+    """Tell whether a cell beside a peak, beyond the search window, is higher.
 
     The surface is circular, so a neighbor past an edge of the array is read from the
-    opposite edge.  An invalid lag reads ``-inf`` and a NaN compares False, so neither
+    opposite edge.  A neighbor is beyond the window when its signed lag reaches
+    ``max_offset_vu`` on either axis, the cells :func:`nms_topk` never offers.  A higher
+    neighbor inside the window is another candidate's slope, not a clipped peak, and
+    does not count.  An invalid lag reads ``-inf`` and a NaN compares False, so neither
     counts as higher.
 
     Parameters:
         corr: The circular correlation surface.
         rc: Row and column of the peak.
+        max_offset_vu: The search window's ``(max_dV, max_dU)``, or None for no window.
 
     Returns:
-        True when a neighbor, inside the search window or beyond it, is higher.
+        True when a neighbor beyond the search window is higher; always False without a
+        window.
     """
-    rows = np.arange(rc[0] - 1, rc[0] + 2) % corr.shape[0]
-    cols = np.arange(rc[1] - 1, rc[1] + 2) % corr.shape[1]
-    return bool(np.any(corr[np.ix_(rows, cols)] > corr[rc]))
+    if max_offset_vu is None:
+        return False
+    corr_v, corr_u = corr.shape
+    peak_val = corr[rc]
+    for dv in (-1, 0, 1):
+        for du in (-1, 0, 1):
+            row = (rc[0] + dv) % corr_v
+            col = (rc[1] + du) % corr_u
+            beyond = (
+                abs(int_to_signed(row, corr_v)) >= max_offset_vu[0]
+                or abs(int_to_signed(col, corr_u)) >= max_offset_vu[1]
+            )
+            if beyond and corr[row, col] > peak_val:
+                return True
+    return False
 
 
 def _candidate_covariance(
@@ -1346,9 +1366,9 @@ def navigate_single_scale_kpeaks(
         ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
         whole-pixel peak as a signed ``(v, u)`` lag before refinement, and
-        ``peak_on_slope``, True when a cell next to that peak holds a higher
-        correlation.  Each candidate and the winner have ``window_stopped_vu`` (see
-        :func:`evaluate_candidate`).  With
+        ``peak_on_slope``, True when a cell next to that peak and beyond the search
+        window holds a higher correlation.  Each candidate and the winner have
+        ``window_stopped_vu`` (see :func:`evaluate_candidate`).  With
         ``outside_light`` given and a cross-power refinement, it has
         ``outside_light_shift_px``, the distance in pixels the winner's offset moves;
         without them, or when no peak survives, that key is absent.  With
@@ -1509,7 +1529,7 @@ def navigate_single_scale_kpeaks(
     )
     # Whether the winner is only the best cell inside the search window, on the slope
     # of a higher peak beyond it.
-    result['peak_on_slope'] = _peak_has_higher_neighbor(corr, winner['rc'])
+    result['peak_on_slope'] = _higher_neighbor_beyond_window(corr, winner['rc'], max_offset_vu)
     if outside_light is not None and refine_spectrum is not None:
         # The refinement reads the image some pixels beyond the model's footprint,
         # through its low-pass and high-pass filters and through the shifts it tries.
@@ -2046,9 +2066,9 @@ def navigate_with_pyramid_kpeaks(
         # The search window ends where the model stops: the surface just beyond it is
         # computed but the candidates are drawn only from inside.  The result is at
         # the edge when the answer cannot be the surface's maximum: a higher cell
-        # beside the whole-pixel peak, which can lie beyond the window, or a refined
-        # offset that reaches the window's bound.  A peak that is the surface's local
-        # maximum is kept even one pixel inside the window.
+        # beside the whole-pixel peak and beyond the window, or a refined offset that
+        # reaches the window's bound.  A peak that is the surface's local maximum is
+        # kept even one pixel inside the window.
         at_edge = bool(
             result['peak_on_slope']
             or abs(result['offset'][0]) >= max_offset_vu[0]

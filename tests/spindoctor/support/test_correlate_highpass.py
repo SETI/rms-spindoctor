@@ -301,6 +301,34 @@ def test_a_peak_on_the_slope_of_a_higher_peak_beyond_the_window_is_at_edge(
     assert result['at_edge']
 
 
+def test_a_higher_neighbor_inside_the_window_is_not_a_slope() -> None:
+    """A cell beside the peak that is higher but inside the window is another candidate's peak.
+
+    The quadratic's maximum lies at lag (1, 0) from the queried cell at lag (0, 0), and
+    the window is 4 px, so the higher neighbor is inside the window.
+    """
+    corr = np.fft.ifftshift(_quadratic_ncc((1.0, 0.0)))
+    on_slope = correlate_module._higher_neighbor_beyond_window(corr, (0, 0), (4, 4))
+    assert not on_slope
+
+
+def test_odd_upsampling_stops_alike_on_mirrored_scenes() -> None:
+    """At an upsample factor of 3 a scene and its mirror along v stop on v alike."""
+    image, model, mask = _sloped_scene()
+    stops = [
+        navigate_single_scale_kpeaks(
+            image=im,
+            model=mo,
+            mask=ma,
+            upsample_factor=3,
+            refinement='cross_power',
+            logger=None,
+        )['window_stopped_vu'][0]
+        for im, mo, ma in ((image, model, mask), (image[::-1], model[::-1], mask[::-1]))
+    ]
+    assert stops[0] == stops[1]
+
+
 def test_a_refined_offset_at_the_window_bound_flags_at_edge(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

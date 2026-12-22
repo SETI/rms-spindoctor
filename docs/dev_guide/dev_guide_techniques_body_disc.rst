@@ -170,10 +170,12 @@ though the wider sigma can lower the confidence tier.
 That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks an
 answer that may be only the best cell inside the whole translation search window. The
 correlation surface is computed beyond that window, but peaks are drawn only from inside
-it. Either of two conditions sets the flag: a cell next to the integer peak holds a higher
-correlation, which happens when the surface's true maximum lies beyond the window, or the
-refined answer reaches the window's bound on an axis. An integer peak that is the local
-maximum of the surface is kept even one pixel inside the window's edge.
+it. Either of two conditions sets the flag: a cell next to the integer peak and beyond the
+window holds a higher correlation, which happens when the surface's true maximum lies
+beyond the window, or the refined answer reaches the window's bound on an axis. A higher
+cell inside the window does not count, since it belongs to another candidate's peak. An
+integer peak that is the local maximum of the surface is kept even one pixel inside the
+window's edge.
 
 **Known weakness.** Bright structure that the template leaves out, lying against a modeled
 limb, pulls the high-pass maximum about 2.7 times further than the raw one. Examples are a
