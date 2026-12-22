@@ -23,6 +23,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -34,7 +35,6 @@ from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
-from spindoctor.ui.sim_editor.field_row import REFUSED
 
 # A frame 100 lines by 140 samples.
 _FRAME: dict[str, Any] = {'instrument': 'generic', 'size_v': 100, 'size_u': 140, 'random_seed': 1}
@@ -597,8 +597,7 @@ def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
 def test_the_editor_shows_no_law_for_saturn_in_a_filter_without_a_curve() -> None:
     """A filter with no curve leaves the law and exponent out, as the render refuses the disc."""
     shown = body_effective_values(_saturn_scene('P0+GRN'), 0)
-    assert shown['photometric_law'] is REFUSED
-    assert shown['minnaert_k'] is REFUSED
+    assert 'photometric_law' not in shown
 
 
 def _refused_saturn_row(model: Any, scene: dict[str, Any], key: str) -> Any:
@@ -606,7 +605,9 @@ def _refused_saturn_row(model: Any, scene: dict[str, Any], key: str) -> Any:
     model.apply_scene(scene)
     panel = model.object_tabs.body_panels[0]
     panel.show_effective(model.sim_params)
-    panel.show_refusal(SimSceneValidationError('SATURN has no measured disc photometry'))
+    with pytest.raises(SimSceneValidationError) as caught:
+        render_scene(model.sim_params, ignore_offset=True, preview=True)
+    panel.show_refusal(caught.value)
     return next(c.rows[key] for c in panel.groups.values() if key in c.rows)
 
 
@@ -641,23 +642,29 @@ def test_checking_a_blank_row_of_a_refused_saturn_waits_for_a_value(
     assert _shown(row) == ''
 
 
-def test_an_unseen_saturn_in_a_filter_without_a_curve_is_not_refused() -> None:
-    """A disc wholly outside the frame is not drawn, so the render does not refuse it."""
-    scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 200.0, 'semi_b_px': 200.0})
-    shown = body_effective_values(scene, 0)
-    assert REFUSED not in shown.values()
-
-
-def test_the_panel_shows_values_for_an_unseen_saturn_in_a_filter_without_a_curve(
+def test_the_panel_shows_values_for_a_small_unseen_saturn_in_a_filter_without_a_curve(
     model: Any,
 ) -> None:
-    """The law row of an unseen disc shows a value, as it does for any scene the render takes."""
+    """A small disc far outside the frame is not refused, so its law row shows a value."""
     scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 200.0, 'semi_b_px': 200.0})
+    scene['bodies'][0].update({'center_v': 3000.0})
+    render_scene(scene, ignore_offset=True, preview=True)
     model.apply_scene(scene)
     panel = model.object_tabs.body_panels[0]
     panel.show_effective(model.sim_params)
+    panel.show_refusal(None)
+    row = next(
+        c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
+    )
+    assert _shown(row) != ''
+
+
+def test_a_refusal_of_another_key_does_not_blank_the_photometry_rows(model: Any) -> None:
+    """Only the photometry refusal of the body blanks its law row."""
+    model.apply_scene(_saturn_scene('CL1+GRN'))
+    panel = model.object_tabs.body_panels[0]
+    panel.show_effective(model.sim_params)
+    panel.show_refusal(SimSceneValidationError('scene: bodies[0].center_v: refused'))
     row = next(
         c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
     )

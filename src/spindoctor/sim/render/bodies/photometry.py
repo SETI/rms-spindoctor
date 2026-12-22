@@ -286,7 +286,21 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
-def _unmeasured_filter_error(body: Body, filter_name: str | None) -> SimSceneValidationError:
+class UnmeasuredDiscError(SimSceneValidationError):
+    """The refusal of a disc that its row's measured curves do not cover, by filter or phase.
+
+    Parameters:
+        message: The refusal as text.
+        body_name: The name of the body that is refused.
+    """
+
+    def __init__(self, message: str, *, body_name: str | None) -> None:
+        """Build the error from its text and the refused body's name."""
+        super().__init__(message)
+        self.body_name = body_name
+
+
+def _unmeasured_filter_error(body: Body, filter_name: str | None) -> UnmeasuredDiscError:
     """The refusal of a body whose row has Minnaert curves but none for the scene's filter."""
     entry = body_albedo_row(body.name)
     assert entry is not None
@@ -298,9 +312,10 @@ def _unmeasured_filter_error(body: Body, filter_name: str | None) -> SimSceneVal
         if body.effective_shape_model() == 'polyhedral_mesh'
         else 'a photometric_law, a minnaert_k, or a normal_albedo'
     )
-    return SimSceneValidationError(
+    return UnmeasuredDiscError(
         f'{body.name} has no measured disc photometry in {where}: the measured filters are '
-        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.'
+        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.',
+        body_name=body.name,
     )
 
 
@@ -516,7 +531,7 @@ def table_minnaert_albedo(
     except UnmeasuredPhaseError as error:
         if body.photometric_law is not None or body.minnaert_k is not None:
             return None
-        raise SimSceneValidationError(str(error)) from error
+        raise UnmeasuredDiscError(str(error), body_name=body.name) from error
 
 
 def effective_normal_albedo(

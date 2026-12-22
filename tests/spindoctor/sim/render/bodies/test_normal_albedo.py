@@ -942,3 +942,11 @@ def test_a_mesh_saturn_refusal_recommends_only_the_normal_albedo() -> None:
         _drawn(_mesh(name='SATURN'), filter_name='P0+GRN')
     assert 'State a normal_albedo of its own' in str(caught.value)
     assert 'photometric_law' not in str(caught.value)
+
+
+def test_a_small_saturn_outside_the_frame_in_an_unmeasured_filter_is_not_refused() -> None:
+    """A disc that reaches no pixel of the frame needs no measured curve, whatever its size."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'][0]['center_v'] = 3000.0
+    image, _ = render_scene(scene)
+    assert np.isfinite(image).all()

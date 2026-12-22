@@ -49,11 +49,11 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import resolve_filter_combination
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
+    UnmeasuredDiscError,
     body_law,
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
-from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -189,11 +189,8 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         The body's own normal albedo, or the value the render derives from the albedo table
         for the scene's phase and the body's disc, or None when the render derives it from
         a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
-        relief, or a body whose canvas follows its position).
-
-    Raises:
-        SimSceneValidationError: If the render refuses the disc, such as a phase outside the
-            range that the body's row of the albedo table measured.
+        relief, or a body whose canvas follows its position), or when the body's row of the
+        albedo table has no measurement at the scene's phase (the render refuses that disc).
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -219,28 +216,8 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
-    except DiscMeanNotReproducibleError:
+    except (DiscMeanNotReproducibleError, SimSceneValidationError):
         return None
-
-
-def _render_refuses_body(scene: Mapping[str, Any], index: int) -> bool:
-    """Whether the render refuses one body of a scene.
-
-    The body is rendered alone, as the editor's preview renders it, so a body that lies
-    wholly outside the frame, which the render does not draw, is not refused.
-
-    Parameters:
-        scene: A scene mapping.
-        index: The body's position in the scene's ``bodies`` list.
-
-    Returns:
-        True if rendering the body raises a refusal.
-    """
-    try:
-        render_scene({**scene, 'bodies': [scene['bodies'][index]]}, preview=True)
-    except SimSceneValidationError:
-        return True
-    return False
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -252,10 +229,7 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
     Returns:
         The values by key, with the navigator's value of each idealized key under
-        ``nav_override``; empty when validation refuses the scene.  The law, exponent, and
-        normal albedo are :data:`~spindoctor.ui.sim_editor.field_row.REFUSED` for a disc
-        that the render draws and refuses, as when its row has no measured curve for the
-        scene's filter or at its phase.
+        ``nav_override``; empty when validation refuses the scene.
     """
     try:
         typed = parse_scene(scene)
@@ -273,23 +247,19 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
-    is_mesh = body.effective_shape_model() == 'polyhedral_mesh'
-    try:
-        if not is_mesh:
+    if body.effective_shape_model() != 'polyhedral_mesh':
+        try:
             values['photometric_law'], values['minnaert_k'] = body_law(
                 body,
                 filter_name=resolve_filter_combination(
                     typed.instrument, None if typed.detector is None else typed.detector.filter
                 ),
             )
-        normal_albedo = _rendered_normal_albedo(typed, index)
-        if normal_albedo is not None:
-            values['normal_albedo'] = normal_albedo
-    except SimSceneValidationError:
-        if _render_refuses_body(scene, index):
-            values['normal_albedo'] = REFUSED
-            if not is_mesh:
-                values['photometric_law'] = values['minnaert_k'] = REFUSED
+        except SimSceneValidationError:
+            pass
+    normal_albedo = _rendered_normal_albedo(typed, index)
+    if normal_albedo is not None:
+        values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
         value = getattr(body, item.name)
@@ -459,6 +429,8 @@ class BodyPanel:
         self._owned = {key for _, keys in BODY_SUB_PANELS for key in keys}
         # The loaded body's keys that no control edits, kept as loaded.
         self._unowned: dict[str, Any] = {}
+        # The photometry keys that the last preview's refusal says the render cannot draw.
+        self._refused_keys: tuple[str, ...] = ()
         low_box, high_box = self._crater_boxes()
         self._crater_ranges = (
             (low_box.minimum(), low_box.maximum()),
@@ -521,7 +493,15 @@ class BodyPanel:
         self._widen_crater_bounds()
         for controls in self.groups.values():
             controls.show_unset(values)
+        self._show_refused_keys()
         self._show_unused()
+
+    def _show_refused_keys(self) -> None:
+        """Show the keys that the last preview refused blank, with their rows refused."""
+        for controls in self.groups.values():
+            for key in self._refused_keys:
+                if key in controls.rows:
+                    controls.rows[key].show_unset(REFUSED)
 
     def show_refusal(self, error: SimSceneValidationError | None) -> None:
         """Show each line of a refusal that refers to the body."""
@@ -537,15 +517,13 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
-            # A key whose disc the renderer refuses stays blank, not at its default.
-            refused = {
-                key
-                for key, value in body_effective_values(self._scene(), self.index).items()
-                if value is REFUSED
-            }
-            for controls in self.groups.values():
-                for key in refused & controls.rows.keys():
-                    controls.rows[key].show_unset(REFUSED)
+        name = (self._scene().get('bodies') or [{}])[self.index].get('name')
+        self._refused_keys = (
+            ('photometric_law', 'minnaert_k', 'normal_albedo')
+            if isinstance(error, UnmeasuredDiscError) and error.body_name == name
+            else ()
+        )
+        self._show_refused_keys()
         reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)
