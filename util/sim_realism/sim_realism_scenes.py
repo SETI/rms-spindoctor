@@ -43,6 +43,7 @@ from util.ring_frame import (
     catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
+    feature_min_width_px,
     frame_rad_per_px,
     pin_ring_epoch,
     planet_covers_point,
@@ -451,7 +452,10 @@ def _ring_scene_coarser(
     wide-angle frame with a body in it, has no frame that the production ring model draws as
     edges.  The model draws it as an annulus.  The scale then rises from the limit in
     :data:`_RING_COARSE_STEPS` steps of :data:`_RING_COARSE_FACTOR` each, and the first scale
-    with a placement gives the scene.
+    with a placement gives the scene.  The model's feature filter keeps a ringlet that is at
+    least :func:`~util.ring_frame.feature_min_width_px` wide, and that is the narrowest the
+    scene's ringlets may be at these scales, where :data:`_RING_MIN_WIDTH_PX` leaves no ringlet
+    of the catalog.
 
     Parameters:
         rng: The generator the anchor ringlet is drawn from.
@@ -485,6 +489,7 @@ def _ring_scene_coarser(
             phase_angle_deg=phase_angle_deg,
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
+            min_width_px=feature_min_width_px(),
         )
         if placed is not None:
             return placed[0]
@@ -585,12 +590,12 @@ def _ring_scene_at(
     phase_angle_deg: float,
     normal_albedo: float | None,
     illumination_deg: float,
+    min_width_px: float = _RING_MIN_WIDTH_PX,
 ) -> tuple[dict[str, Any], str] | None:
     """The ring scene of one scale, at its class's opening, and its anchor ringlet's key.
 
-    The anchor ringlet is drawn from the catalog ringlets at least
-    :data:`_RING_MIN_WIDTH_PX` wide at the scale, and the ring features are the ringlets
-    nearest it.
+    The anchor ringlet is drawn from the catalog ringlets at least ``min_width_px`` wide at
+    the scale, and the ring features are the ringlets nearest it.
 
     Parameters:
         base: The scene without a ring system.
@@ -604,19 +609,22 @@ def _ring_scene_at(
         phase_angle_deg: The real frame's phase angle.
         normal_albedo: The real body's normal albedo, or None.
         illumination_deg: The in-image direction the real body's light comes from.
+        min_width_px: The narrowest ringlet, in pixels at the scale, that the anchor and the
+            other ring features may be.
 
     Returns:
-        The scene and the upper-cased key of its anchor ringlet, or None when no placement of
-        the rings keeps Saturn out of the frame and the rings clear of the body.
+        The scene and the upper-cased key of its anchor ringlet, or None when no catalog
+        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame and
+        the rings clear of the body.
     """
     scene = copy.deepcopy(base)
     rad_per_px = frame_rad_per_px(scene)
     opening, first_lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
     ringlets = [
-        ringlet
-        for ringlet in catalog_ringlets()
-        if ringlet.width_km >= _RING_MIN_WIDTH_PX * km_per_px
+        ringlet for ringlet in catalog_ringlets() if ringlet.width_km >= min_width_px * km_per_px
     ]
+    if not ringlets:
+        return None
     anchor = rng.choice(ringlets)
     window_km = _RING_WINDOW_FRACTION * min(size_vu) * km_per_px
     near = sorted(

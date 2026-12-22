@@ -335,6 +335,17 @@ def test_a_wide_angle_ring_plus_body_frame_takes_a_scale_above_the_edge_limit() 
     assert km_per_px > edge_scale_limit_km_per_px()
 
 
+def test_a_wide_angle_ring_plus_body_frame_with_no_placement_is_refused_by_name() -> None:
+    """A frame whose every scale lacks a placement raises the generator's own error.
+
+    The 256 px wide-angle frame with the default 150 px body has no placement at any scale of
+    the sequence, and the widest ringlet is narrower than the minimum width at its coarse
+    end, where the draw once chose from an empty list.
+    """
+    with pytest.raises(RuntimeError, match='keeps the rings clear'):
+        matched_scene('W0', 'ring_plus_body', 'coiss_calib_wac', 0.5, size_vu=(256, 256))
+
+
 @pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
 def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     scene_class: str,

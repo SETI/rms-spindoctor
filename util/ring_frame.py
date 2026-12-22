@@ -7,6 +7,7 @@ what the three generators share:
 
 - :func:`edge_scale_limit_km_per_px`, the scale below which the production ring model draws
   per-edge features, read from the navigator configuration.
+- :func:`feature_min_width_px`, the narrowest ringlet the production ring model keeps.
 - :func:`catalog_ringlets`, the undated catalog ringlets that have two edges, with their
   widths.
 - :func:`catalog_ringlet`, one such ringlet as a scene feature in km.
@@ -69,6 +70,7 @@ __all__ = [
     'catalog_ringlet',
     'catalog_ringlets',
     'edge_scale_limit_km_per_px',
+    'feature_min_width_px',
     'frame_rad_per_px',
     'pin_ring_epoch',
     'planet_covers_point',
@@ -139,6 +141,17 @@ def edge_scale_limit_km_per_px() -> float:
     ].kmpp_threshold
     assert threshold is not None  # the packaged table states it for Saturn
     return float(threshold)
+
+
+def feature_min_width_px() -> float:
+    """The narrowest two-edge ringlet, in pixels, that the production ring model keeps.
+
+    Returns:
+        The Saturn ``min_feature_pixels`` of the ring catalog.  The model's feature filter
+        drops a two-edge ringlet narrower than this many times the finest radial resolution
+        along its edges, whether it then draws the rings as edges or as an annulus.
+    """
+    return float(DEFAULT_CONFIG.sky.rings.ring_features[PLANET].min_feature_pixels)
 
 
 def catalog_ringlets() -> list[RingletEntry]:
