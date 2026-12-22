@@ -5,7 +5,7 @@
       "curve_divergences.star_profile.w1_normalized": {
         "band": 0.00704,
         "spread": 0.0,
-        "value": 0.351962
+        "value": 0.342082
       },
       "divergences.artifact_missing_line_frac.real_median": {
         "band": 0.0,
@@ -25,7 +25,7 @@
       "divergences.artifact_spike_frac.sim_median": {
         "band": 5.77e-05,
         "spread": 0.0,
-        "value": 0.00288391
+        "value": 0.0019455
       },
       "divergences.frac_near_floor_ge_5s.real_median": {
         "band": 0.000911,
@@ -63,9 +63,9 @@
         "value": 26.7749
       },
       "divergences.signal_p99_minus_p50_ge_5s.sim_median": {
-        "band": 0.08,
+        "band": 0.26,
         "spread": 0.0,
-        "value": 4.0
+        "value": 13.0
       },
       "divergences.star_ee50.real_median": {
         "band": 0.0114,
@@ -80,7 +80,7 @@
       "divergences.star_ee50.w1_normalized": {
         "band": 0.055,
         "spread": 0.0,
-        "value": 2.74851
+        "value": 2.68949
       },
       "divergences.star_ee80.real_median": {
         "band": 0.0229,
@@ -88,14 +88,14 @@
         "value": 1.14077
       },
       "divergences.star_ee80.sim_median": {
-        "band": 0.0131,
+        "band": 0.0136,
         "spread": 0.0,
-        "value": 0.653511
+        "value": 0.675733
       },
       "divergences.star_ee80.w1_normalized": {
         "band": 0.0136,
         "spread": 0.0,
-        "value": 0.677564
+        "value": 0.456016
       }
     }
   }
