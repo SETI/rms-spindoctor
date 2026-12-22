@@ -772,7 +772,7 @@ def test_a_body_named_saturn_is_refused_in_an_unmeasured_filter() -> None:
 
 
 def test_a_body_named_saturn_is_refused_by_a_camera_without_a_filter_table() -> None:
-    """A camera that has no filters has no curve to take, so the refusal says so."""
+    """A camera without a filter table has no curve to take, and the refusal says so."""
     with pytest.raises(SimSceneValidationError, match='in a camera without a filter table'):
         _drawn(_ellipsoid(name='SATURN'))
 
