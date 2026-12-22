@@ -259,7 +259,7 @@ class BlockControls(QWidget):
                 default, or a blank for a key without one.  :data:`UNKNOWN` in place of
                 the mapping blanks every row.
         """
-        known: Mapping[str, Any] = {} if values is UNKNOWN else values
+        known: Mapping[str, Any] = {} if isinstance(values, UnknownType) else values
         for key, row in self.rows.items():
             row.show_unset(UNKNOWN if values is UNKNOWN else known.get(key))
         for key, controls in self.nested.items():

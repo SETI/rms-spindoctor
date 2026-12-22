@@ -80,7 +80,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
-from spindoctor.ui.sim_editor.field_row import UNKNOWN, FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.field_row import REFUSED, FieldRow, refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = [
@@ -188,8 +188,11 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         The body's own normal albedo, or the value the render derives from the albedo table
         for the scene's phase and the body's disc, or None when the render derives it from
         a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
-        relief, or a body whose canvas follows its position), or when the body's row of the
-        albedo table has no measurement at the scene's phase (the render refuses that disc).
+        relief, or a body whose canvas follows its position).
+
+    Raises:
+        SimSceneValidationError: If the render refuses the disc, such as a phase outside the
+            range that the body's row of the albedo table measured.
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -215,7 +218,7 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
-    except (DiscMeanNotReproducibleError, SimSceneValidationError):
+    except DiscMeanNotReproducibleError:
         return None
 
 
@@ -229,8 +232,8 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
     Returns:
         The values by key, with the navigator's value of each idealized key under
         ``nav_override``; empty when validation refuses the scene.  The law and exponent
-        are :data:`~spindoctor.ui.sim_editor.field_row.UNKNOWN` for a disc whose row has
-        no measured curve for the scene's filter, which the render refuses.
+        are :data:`~spindoctor.ui.sim_editor.field_row.REFUSED` for a disc whose row has
+        no measured curve for the scene's filter, or none at its phase, which the render refuses.
     """
     try:
         typed = parse_scene(scene)
@@ -248,19 +251,21 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
-    if body.effective_shape_model() != 'polyhedral_mesh':
-        try:
+    is_mesh = body.effective_shape_model() == 'polyhedral_mesh'
+    try:
+        if not is_mesh:
             values['photometric_law'], values['minnaert_k'] = body_law(
                 body,
                 filter_name=resolve_filter_combination(
                     typed.instrument, None if typed.detector is None else typed.detector.filter
                 ),
             )
-        except SimSceneValidationError:
-            values['photometric_law'] = values['minnaert_k'] = UNKNOWN
-    normal_albedo = _rendered_normal_albedo(typed, index)
-    if normal_albedo is not None:
-        values['normal_albedo'] = normal_albedo
+        normal_albedo = _rendered_normal_albedo(typed, index)
+        if normal_albedo is not None:
+            values['normal_albedo'] = normal_albedo
+    except SimSceneValidationError:
+        if not is_mesh:
+            values['photometric_law'] = values['minnaert_k'] = REFUSED
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
         value = getattr(body, item.name)
@@ -508,15 +513,15 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
-            # A key whose value the renderer cannot say stays blank, not at its default.
-            unknown = {
+            # A key whose disc the renderer refuses stays blank, not at its default.
+            refused = {
                 key
                 for key, value in body_effective_values(self._scene(), self.index).items()
-                if value is UNKNOWN
+                if value is REFUSED
             }
             for controls in self.groups.values():
-                for key in unknown & controls.rows.keys():
-                    controls.rows[key].show_unset(UNKNOWN)
+                for key in refused & controls.rows.keys():
+                    controls.rows[key].show_unset(REFUSED)
         reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)
