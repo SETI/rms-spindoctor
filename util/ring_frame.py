@@ -28,13 +28,13 @@ amplitude of an edge wave, is a draw over the size of an effect at the frame's s
 
 from __future__ import annotations
 
-import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+from pdslogger import NullLogger
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model.ring_polyline import FLAT_CURVATURE_THRESHOLD_PX
@@ -95,8 +95,7 @@ _EDGE_SAMPLES = 4000
 _CHECK_GRID = 64
 
 # The filter's debug messages go nowhere.
-_FILTER_LOGGER = logging.getLogger(__name__)
-_FILTER_LOGGER.addHandler(logging.NullHandler())
+_FILTER_LOGGER = NullLogger()
 
 
 @dataclass(frozen=True)
