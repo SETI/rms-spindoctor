@@ -713,10 +713,13 @@ _RING_DRAWS = 40
 
 
 def gen_ring(rng: random.Random) -> dict[str, Any]:
-    """Ringlet scene around Saturn that the production ring model draws an edge of.
+    """Ringlet scene around Saturn whose anchor ringlet's edges pass the geometric check.
 
-    A draw is repeated until the model emits an edge of its anchor ringlet; see
-    :func:`_gen_ring_draw`.
+    A draw is repeated until :func:`~util.ring_frame.anchor_edges_resolved` finds that the
+    model emits an edge of its anchor ringlet; see :func:`_gen_ring_draw`.  The check traces
+    circles at the catalog radii, while the model's orbits carry each edge's catalog
+    eccentricity and modes.  A scene that passes can give the model no edge, and the
+    calibration run records the edges the model emitted in each ring row's ``ring_edges``.
 
     Parameters:
         rng: Scene-local random generator.

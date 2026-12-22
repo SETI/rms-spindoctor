@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import math
 import random
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -446,6 +447,28 @@ def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet(tmp_path: Path) -> Non
     scene = scene_gen.gen_ring(random.Random(1857))
     names = {feature['name'] for feature in scene['ring_system']['features']}
     assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
+
+
+def test_the_campaign_records_a_ring_scene_that_emits_no_edge(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ring row records the edges the production ring model emitted, here none.
+
+    Seed 320 passes the geometric check, whose circles leave out the catalog's eccentricity
+    and modes, and the model draws its ringlets as one annulus.
+    """
+    # Loading the campaign driver puts its directory on the path; the test restores it.
+    monkeypatch.setattr(sys, 'path', list(sys.path))
+    spec = importlib.util.spec_from_file_location(
+        'calibration_collect', _SCENE_GEN_PATH.with_name('collect.py')
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    collect = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(collect)
+    scene = validate_sim_params(scene_gen.gen_ring(random.Random(320)), source='ring_320')
+    row = collect._navigate_one(('ring_320', 'ring', scene))
+    assert row['ring_edges'] == 0
 
 
 def test_a_ringlet_whose_rasterized_edges_curve_is_not_resolved(tmp_path: Path) -> None:

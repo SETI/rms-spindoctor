@@ -60,6 +60,7 @@ from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_
 
 __all__ = [
     'MATCHED_BODY_LAW',
+    'RING_CLASSES',
     'STAR_CLASSES',
     'limb_scene',
     'matched_scene',
@@ -123,7 +124,8 @@ STAR_CLASSES = frozenset(
 _LIMB_CLASSES = frozenset(
     {'body_full_fov', 'body_partial_overflow', 'high_phase_terminator', 'multi_body'}
 )
-_RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'})
+# The scene classes whose matched frames carry a ring system.
+RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'})
 
 # Content matching, not tuning: the cohort's limb frames are airless icy satellites,
 # whose discs follow McEwen's lunar-Lambert law (see the law study in
@@ -354,9 +356,11 @@ def ring_scene(
     radial resolution, which the opening foreshortens, so at a scale below the nominal edge
     limit it may draw the rings as an annulus.  When it draws an annulus even at the
     floor scale, the frame is infeasible at its class's opening and takes the first draw that
-    keeps Saturn out and the rings clear, which the model draws as an annulus.  A frame whose
-    draws below the edge limit all fail takes the first coarser scale that has a placement
-    (see :func:`_ring_scene_coarser`).
+    keeps Saturn out and the rings clear.  A frame whose draws below the edge limit all fail
+    takes the first coarser scale that has a placement (see :func:`_ring_scene_coarser`).  The
+    model draws either fallback as an annulus, or leaves out a ringlet too narrow for the
+    projected resolution, and may then emit no ring feature at all; the realism match leaves
+    such a frame out (see :func:`util.sim_realism.sim_realism.run_realism_match`).
 
     Parameters:
         image_id: The matched real frame's image_id (drives the seed, the scale, and
@@ -786,8 +790,8 @@ def _ring_scene_draw(
     scene, key = first
     if anchor_edges_resolved(scene, key):
         return scene, scene
-    # The geometric fallback is a frame the model draws as an annulus, which shows the
-    # anchor ringlet.  A scene whose rings miss the detector is not one.
+    # The geometric fallback is a frame whose anchor ringlet crosses the detector.  A scene
+    # whose rings miss the detector is not one.
     geometric = scene if anchor_crosses_frame(scene, key) else None
     at_floor = at(floor)
     if at_floor is None or not anchor_edges_resolved(*at_floor):
@@ -879,7 +883,7 @@ def matched_scene(
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
         )
-    elif scene_class in _RING_CLASSES:
+    elif scene_class in RING_CLASSES:
         scene = ring_scene(
             image_id,
             instrument,
@@ -896,7 +900,7 @@ def matched_scene(
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
     roughness = default_limb_roughness_rms(body_name)
     # A ring-only frame holds only Saturn, whose limb is not roughened.
-    ring_only = scene_class in _RING_CLASSES and scene_class != 'ring_plus_body'
+    ring_only = scene_class in RING_CLASSES and scene_class != 'ring_plus_body'
     if roughness > 0.0 and scene['bodies'] and not ring_only:
         scene['bodies'][0]['limb_roughness_rms'] = roughness
     if filter_name is not None:

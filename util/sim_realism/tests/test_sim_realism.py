@@ -207,6 +207,53 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     assert scene['sun']['illumination_angle'] == 123.0
 
 
+def _ring_record(image_id: str) -> FrameRecord:
+    """A curved ring frame record on a 256 px wide-angle frame."""
+    return FrameRecord(
+        image_id=image_id,
+        scene_class='ring_only_curved',
+        instrument='coiss_calib_wac',
+        exposure_sec=0.68,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+    )
+
+
+def test_a_ring_twin_with_no_ring_feature_gives_no_samples() -> None:
+    """The twin of W1, whose rings the production ring model drops, gives no samples."""
+    assert sim_realism._frame_samples_sim(_ring_record('W1')) is None
+
+
+def _sample_twins_without(monkeypatch: pytest.MonkeyPatch, image_id: str) -> Any:
+    """Sample two records' twins, the one named ``image_id`` giving no ring feature."""
+    records = [_ring_record('W0'), _ring_record('W1')]
+    twin = (FrameSamples(), SimpleNamespace())
+    monkeypatch.setattr(
+        sim_realism,
+        '_frame_samples_sim',
+        lambda record: None if record.image_id == image_id else twin,
+    )
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=records)
+    comparison.real_rates = [SimpleNamespace(), SimpleNamespace()]
+    real_frames, sim_frames = sim_realism.sample_twins(comparison, [FrameSamples(), FrameSamples()])
+    return comparison, real_frames, sim_frames
+
+
+def test_a_twin_with_no_ring_feature_leaves_both_sides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings leaves the records and both sides' samples."""
+    comparison, real_frames, sim_frames = _sample_twins_without(monkeypatch, 'W1')
+    assert [r.image_id for r in comparison.records] == ['W0']
+    assert len(real_frames) == 1
+    assert len(sim_frames) == 1
+
+
+def test_a_twin_with_no_ring_feature_is_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings is listed by its image_id."""
+    comparison, _real, _sim = _sample_twins_without(monkeypatch, 'W1')
+    assert comparison.twins_without_rings == ['W1']
+
+
 def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
     """Return the twin's body model name and its limb samples, with the limb peak measured."""
     scene = matched_scene(
