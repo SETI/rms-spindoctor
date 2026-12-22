@@ -40,7 +40,6 @@ from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
 from spindoctor.ui.sim_editor.global_fields import (
     NEW_SCENE_RANDOM_SEED,
     PsfPreview,
-    TruthDeclarationsPanel,
     build_expected_panel,
     build_general_panel,
     build_instrument_config_panel,
@@ -59,6 +58,7 @@ from spindoctor.ui.sim_editor.render_display import RenderDisplay
 from spindoctor.ui.sim_editor.scene_io import SceneFiles
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.tabs import ObjectTabs
+from spindoctor.ui.sim_editor.truth_declarations import TruthDeclarationsPanel
 from spindoctor.ui.sim_editor.verdict import NavigatedFrame, navigated_frame
 from spindoctor.ui.sim_editor.widgets import ParameterUpdater
 
