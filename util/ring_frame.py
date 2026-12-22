@@ -225,7 +225,7 @@ def planet_covers_point(
     the renderer's own sight (:func:`~spindoctor.sim.shared.body_view.view_sight`).  Each
     semi-axis grows by ``margin_px``.  The test reads only the pixel's line of sight, so it
     holds for a ring point on either side of the ring plane: a near-side point lies in front
-    of the disc, and the disc still enters the frame.  The point's image position is the one
+    of the disc, and the disc enters the frame all the same.  The point's image position is the one
     found by the perspective solve of :func:`ring_center_under`.
 
     Parameters:
