@@ -72,7 +72,7 @@ SATELLITES: dict[str, tuple[str, ...]] = {
         'PAN',
         'PALLENE',
     ),
-    'JUPITER': ('IO', 'EUROPA', 'GANYMEDE', 'CALLISTO', 'AMALTHEA'),
+    'JUPITER': ('IO', 'EUROPA', 'GANYMEDE', 'CALLISTO', 'AMALTHEA', 'CALLIRRHOE'),
     'PLUTO': ('CHARON', 'NIX', 'HYDRA'),
 }
 
