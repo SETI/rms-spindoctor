@@ -4597,13 +4597,14 @@ from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the pl
 7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
 scene holds the fused answer to a band on the error.
 
-The production ring model emits ring edges only below its per-planet km/px
-threshold, 25 km/px for Saturn (``kmpp_threshold`` in
-``config_310_navigation_feature_emission.yaml``, described in
-:doc:`dev_guide_techniques_ring_edge`). At or above that threshold it emits one annulus
-and no edges. A scene that tests the edge fit must therefore be drawn finer than the
-threshold. Four ring scenes are drawn at 20 km/px, each in a view centered on an ansa of
-the ring:
+The production ring model emits ring edges only when the ring plane's radial resolution,
+averaged over the frame and its margin, is finer than its per-planet threshold, 25 km/px for
+Saturn (``kmpp_threshold`` in ``config_310_navigation_feature_emission.yaml``, described in
+:doc:`dev_guide_techniques_ring_edge`). At or above that threshold it emits one annulus and
+no edges. The radial resolution is the image scale where the radial direction lies across
+the line of sight, at an ansa, and coarser elsewhere on an inclined ring. Four ring scenes
+are drawn at 20 km/px, each in a view centered on an ansa of the ring, and the production
+model emits ring edges on each:
 
 - ``planted_offset_ring``: the A ring's outer edge and the Encke gap, in a 512 px frame
   at a ring opening of 12 degrees. The three edges are nested hairpins whose normals turn
