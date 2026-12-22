@@ -1327,9 +1327,8 @@ class NavOrchestrator(NavBase):
         raw_image = obs.extdata.astype('float64')
         sensor_mask = obs.extfov_data_sensor_mask()
         # Sanitize the missing-data sentinel before any finite-only
-        # computation.  For calibrated-IF instruments the sentinel is
-        # literally NaN (CISS CALIB ``marker_value: NaN``); leaving those
-        # NaN in place would make ``_smooth_and_compute_gradients`` raise
+        # computation.  A camera block may set the marker to NaN; leaving
+        # those NaN in place would make ``_smooth_and_compute_gradients`` raise
         # (its finite-only guard), and that ValueError would propagate out
         # of ``navigate``, violating the orchestrator's never-raise
         # contract.  ``missing_mask`` is computed for both the ``==
