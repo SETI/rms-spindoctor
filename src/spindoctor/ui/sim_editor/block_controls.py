@@ -277,7 +277,7 @@ class BlockControls(QWidget):
         if mapped.alternative is not None:
             # The key holds one value or a table, never both: setting one empties the other,
             # before the block tells its owner about the edit.
-            # A checked pair still waiting for its numbers leaves the table in place.
+            # A checked pair waiting for its numbers leaves the table in place.
             row.edited.connect(lambda: entries.load(None) if row.value() is not None else None)
             entries.edited.connect(lambda: row.load(None) if entries.entries() else None)
             row.edited.connect(self.edited)

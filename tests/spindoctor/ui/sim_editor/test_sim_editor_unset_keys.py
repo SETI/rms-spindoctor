@@ -499,7 +499,7 @@ def test_a_marker_below_the_range_does_not_show_as_nan(qapp: QApplication) -> No
 
 
 def test_return_on_a_marker_below_the_range_keeps_it(qapp: QApplication) -> None:
-    """Pressing Return on an unchanged marker below the control's range keeps its value."""
+    """Pressing Return on a marker below the control's range, without typing, keeps it."""
     scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': -1e20}}}
     model = _loaded(scene)
     editor = _config_rows(model)['noise.marker_value'].editor

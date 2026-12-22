@@ -119,7 +119,7 @@ def inner_reasons(reasons: Mapping[str, str], key: str) -> dict[str, str]:
 
 
 def _same_number(shown: float, displayed: float | None) -> bool:
-    """Whether a number control still shows the number it was given, NaN matching NaN.
+    """Whether a number control shows the number it was given, NaN matching NaN.
 
     Parameters:
         shown: The number the control shows.
