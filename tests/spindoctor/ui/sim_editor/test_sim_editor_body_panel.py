@@ -587,7 +587,7 @@ def _saturn_scene(filter_name: str) -> dict[str, Any]:
 
 
 def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
-    """SATURN with no law and no albedo set shows the minnaert law and exponent of its scene's filter."""
+    """SATURN with no law and no albedo set shows the law and exponent of its scene filter."""
     shown = body_effective_values(_saturn_scene('CL1+GRN'), 0)
     assert shown['photometric_law'] == 'minnaert'
     assert shown['minnaert_k'] == pytest.approx(0.85)
