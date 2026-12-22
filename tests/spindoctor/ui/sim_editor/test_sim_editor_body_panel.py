@@ -621,7 +621,7 @@ _REFUSED_IDS = ['unmeasured_filter', 'unmeasured_phase']
 
 
 @pytest.mark.parametrize('scene', _REFUSED_SCENES, ids=_REFUSED_IDS)
-@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k'])
+@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k', 'normal_albedo'])
 def test_the_panel_keeps_blank_rows_for_a_saturn_disc_the_render_refuses(
     model: Any, scene: dict[str, Any], key: str
 ) -> None:
@@ -630,11 +630,35 @@ def test_the_panel_keeps_blank_rows_for_a_saturn_disc_the_render_refuses(
 
 
 @pytest.mark.parametrize('scene', _REFUSED_SCENES, ids=_REFUSED_IDS)
-def test_checking_a_blank_exponent_row_of_a_refused_saturn_waits_for_a_value(
-    model: Any, scene: dict[str, Any]
+@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k', 'normal_albedo'])
+def test_checking_a_blank_row_of_a_refused_saturn_waits_for_a_value(
+    model: Any, scene: dict[str, Any], key: str
 ) -> None:
-    """Checking the blank row writes no fallback and keeps it blank until a value is typed."""
-    row = _refused_saturn_row(model, scene, 'minnaert_k')
+    """Checking a blank row writes no fallback and keeps it blank until a value is typed."""
+    row = _refused_saturn_row(model, scene, key)
     row.set_check.setChecked(True)
     assert row.value() is None
     assert _shown(row) == ''
+
+
+def test_an_unseen_saturn_in_a_filter_without_a_curve_is_not_refused() -> None:
+    """A disc wholly outside the frame is not drawn, so the render does not refuse it."""
+    scene = _saturn_scene('P0+GRN')
+    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 200.0, 'semi_b_px': 200.0})
+    shown = body_effective_values(scene, 0)
+    assert REFUSED not in shown.values()
+
+
+def test_the_panel_shows_values_for_an_unseen_saturn_in_a_filter_without_a_curve(
+    model: Any,
+) -> None:
+    """The law row of an unseen disc shows a value, as it does for any scene the render takes."""
+    scene = _saturn_scene('P0+GRN')
+    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 200.0, 'semi_b_px': 200.0})
+    model.apply_scene(scene)
+    panel = model.object_tabs.body_panels[0]
+    panel.show_effective(model.sim_params)
+    row = next(
+        c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
+    )
+    assert _shown(row) != ''

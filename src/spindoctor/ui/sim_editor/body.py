@@ -53,6 +53,7 @@ from spindoctor.sim.render.bodies.photometry import (
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
+from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -222,6 +223,26 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         return None
 
 
+def _render_refuses_body(scene: Mapping[str, Any], index: int) -> bool:
+    """Whether the render refuses one body of a scene.
+
+    The body is rendered alone, as the editor's preview renders it, so a body that lies
+    wholly outside the frame, which the render does not draw, is not refused.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        True if rendering the body raises a refusal.
+    """
+    try:
+        render_scene({**scene, 'bodies': [scene['bodies'][index]]}, preview=True)
+    except SimSceneValidationError:
+        return True
+    return False
+
+
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
     """The renderer's value of each key of one body that it can say.
 
@@ -231,9 +252,10 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
     Returns:
         The values by key, with the navigator's value of each idealized key under
-        ``nav_override``; empty when validation refuses the scene.  The law and exponent
-        are :data:`~spindoctor.ui.sim_editor.field_row.REFUSED` for a disc whose row has
-        no measured curve for the scene's filter, or none at its phase, which the render refuses.
+        ``nav_override``; empty when validation refuses the scene.  The law, exponent, and
+        normal albedo are :data:`~spindoctor.ui.sim_editor.field_row.REFUSED` for a disc
+        that the render draws and refuses, as when its row has no measured curve for the
+        scene's filter or at its phase.
     """
     try:
         typed = parse_scene(scene)
@@ -264,8 +286,10 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         if normal_albedo is not None:
             values['normal_albedo'] = normal_albedo
     except SimSceneValidationError:
-        if not is_mesh:
-            values['photometric_law'] = values['minnaert_k'] = REFUSED
+        if _render_refuses_body(scene, index):
+            values['normal_albedo'] = REFUSED
+            if not is_mesh:
+                values['photometric_law'] = values['minnaert_k'] = REFUSED
     override: dict[str, Any] = {}
     for item in IdealizedBody.__dataclass_fields__.values():
         value = getattr(body, item.name)
