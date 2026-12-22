@@ -73,17 +73,27 @@ def _hazy(**keys: Any) -> dict[str, Any]:
 
 
 def _drawn(
-    body: dict[str, Any], *, illumination: float = 40.0, phase: float = 30.0
+    body: dict[str, Any],
+    *,
+    illumination: float = 40.0,
+    phase: float = 30.0,
+    filter_name: str | None = None,
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
     """The body drawn alone into a black frame, with the body's render info.
 
-    The light defaults to 40 deg illumination angle and 30 deg phase angle.
+    The light defaults to 40 deg illumination angle and 30 deg phase angle, and the scene
+    has no filter table.
     """
     clear_ellipsoid_shape_caches()
     image = np.zeros((_SIZE, _SIZE))
     _mask, info = render_single_body(
         image,
-        lit_body(body, illumination_angle=illumination, phase_angle=phase),
+        lit_body(
+            body,
+            illumination_angle=illumination,
+            phase_angle=phase,
+            filter_name=filter_name,
+        ),
         0.0,
         shift_u=0.0,
         body_streams_seed=7,
@@ -564,10 +574,11 @@ def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
     drawn = effective_normal_albedo(
         lit,
         phase_angle=np.radians(60.0),
+        filter_name=None,
         disc_mean=lambda: ellipsoid_body_disc_mean(lit, grid=RenderGrid((640, 640))),
     )
     assert drawn == pytest.approx(
-        effective_normal_albedo(lit, phase_angle=np.radians(60.0)), rel=0.01
+        effective_normal_albedo(lit, phase_angle=np.radians(60.0), filter_name=None), rel=0.01
     )
 
 
@@ -610,7 +621,7 @@ def test_a_disc_drawn_with_no_light_falls_back_to_the_table_albedo() -> None:
     lit = lit_body(_ellipsoid(**keys), illumination_angle=0.0, phase_angle=179.0)
     grid = RenderGrid((_SIZE, _SIZE))
     assert ellipsoid_body_disc_mean(lit, grid=grid) == 0.0
-    table_albedo = table_normal_albedo(lit)
+    table_albedo = table_normal_albedo(lit, filter_name=None)
     assert table_albedo is not None
     drawn, _ = _drawn(_ellipsoid(**keys), illumination=0.0, phase=179.0)
     stated, _ = _drawn(
@@ -627,17 +638,21 @@ def test_the_disc_mean_is_that_of_a_distant_observer() -> None:
     assert ellipsoid_disc_mean(replace(spec, view=BodyView(160.0))) == ellipsoid_disc_mean(spec)
 
 
-def _saturn_curve() -> AlbedoMinnaertCurve:
-    """The albedo table's measured Minnaert curve for SATURN."""
+_GREEN = 'CL1+GRN'
+_MEASURED_FILTERS = ['CL1+GRN', 'CL1+CL2', 'CL1+BL1']
+
+
+def _saturn_curve(filter_name: str = _GREEN) -> AlbedoMinnaertCurve:
+    """The albedo table's measured Minnaert curve for SATURN in a filter."""
     row = body_albedo_row('SATURN')
     assert row is not None
-    assert row.minnaert_curve is not None
-    return row.minnaert_curve
+    assert row.minnaert_curves is not None
+    return row.minnaert_curves[filter_name]
 
 
-def _curve_albedo(phase: float) -> float:
+def _curve_albedo(phase: float, filter_name: str = _GREEN) -> float:
     """Saturn's curve coefficient at a phase in degrees."""
-    return minnaert_curve_albedo(_saturn_curve(), np.radians(phase), name='SATURN')
+    return minnaert_curve_albedo(_saturn_curve(filter_name), np.radians(phase), name='SATURN')
 
 
 def test_a_curve_gives_a_bin_value_at_the_bin_center() -> None:
@@ -689,33 +704,146 @@ def test_a_measured_end_is_inside_the_range_after_the_trip_through_radians() -> 
 def test_a_body_named_saturn_draws_the_measured_minnaert_law() -> None:
     """A body named SATURN draws as one stating the law, the exponent, and the coefficient."""
     curve = _saturn_curve()
-    named, _ = _drawn(_ellipsoid(name='SATURN'), phase=60.0)
+    named, _ = _drawn(_ellipsoid(name='SATURN'), phase=40.0, filter_name=_GREEN)
     stated, _ = _drawn(
         _ellipsoid(
             photometric_law='minnaert',
             minnaert_k=curve.minnaert_k,
-            normal_albedo=_curve_albedo(60.0),
+            normal_albedo=_curve_albedo(40.0),
         ),
-        phase=60.0,
+        phase=40.0,
     )
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+@pytest.mark.parametrize('filter_name', _MEASURED_FILTERS)
+def test_a_body_named_saturn_draws_the_curve_of_the_scenes_filter(filter_name: str) -> None:
+    """In each measured filter, SATURN draws with that filter's exponent and coefficient."""
+    curve = _saturn_curve(filter_name)
+    named, _ = _drawn(_ellipsoid(name='SATURN'), phase=40.0, filter_name=filter_name)
+    stated, _ = _drawn(
+        _ellipsoid(
+            photometric_law='minnaert',
+            minnaert_k=curve.minnaert_k,
+            normal_albedo=_curve_albedo(40.0, filter_name),
+        ),
+        phase=40.0,
+    )
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+@pytest.mark.parametrize('filter_name', ['CL1+CL2', 'CL1+BL1'])
+def test_saturn_is_drawn_differently_in_another_measured_filter(filter_name: str) -> None:
+    """The other filters' curves are not the green curve."""
+    green, _ = _drawn(_ellipsoid(name='SATURN'), phase=40.0, filter_name=_GREEN)
+    other, _ = _drawn(_ellipsoid(name='SATURN'), phase=40.0, filter_name=filter_name)
+    assert not np.allclose(green, other, rtol=1e-3, atol=0.0)
+
+
+@pytest.mark.parametrize('filter_name', _MEASURED_FILTERS)
+def test_body_law_reads_the_exponent_of_the_scenes_filter(filter_name: str) -> None:
+    """The law of a body that states neither key is Minnaert at the filter curve's exponent."""
+    body = lit_body(
+        _ellipsoid(name='SATURN'),
+        illumination_angle=0.0,
+        phase_angle=30.0,
+        filter_name=filter_name,
+    )
+    assert body_law(body, filter_name=filter_name) == (
+        'minnaert',
+        _saturn_curve(filter_name).minnaert_k,
+    )
 
 
 def test_a_body_named_saturn_is_refused_at_an_unmeasured_phase() -> None:
     """The render of a Saturn disc at 175 degrees names the phase and the measured range."""
     with pytest.raises(SimSceneValidationError, match=r'phase of 175 degrees'):
-        _drawn(_ellipsoid(name='SATURN'), phase=175.0)
+        _drawn(_ellipsoid(name='SATURN'), phase=175.0, filter_name=_GREEN)
+
+
+def test_a_body_named_saturn_is_refused_in_an_unmeasured_filter() -> None:
+    """The refusal names the filter and the filters that have a curve."""
+    with pytest.raises(
+        SimSceneValidationError,
+        match=r'SATURN has no measured disc photometry in filter P0\+GRN: the measured '
+        r'filters are CL1\+BL1, CL1\+CL2, CL1\+GRN\.',
+    ):
+        _drawn(_ellipsoid(name='SATURN'), filter_name='P0+GRN')
+
+
+def test_a_body_named_saturn_is_refused_by_a_camera_without_a_filter_table() -> None:
+    """A camera that has no filters has no curve to take, so the refusal says so."""
+    with pytest.raises(SimSceneValidationError, match='in a camera without a filter table'):
+        _drawn(_ellipsoid(name='SATURN'))
 
 
 def test_a_stated_normal_albedo_is_not_refused_at_an_unmeasured_phase() -> None:
     """A Saturn disc that states its albedo draws at any phase."""
-    image, _ = _drawn(_ellipsoid(name='SATURN', normal_albedo=0.5), phase=175.0)
+    image, _ = _drawn(_ellipsoid(name='SATURN', normal_albedo=0.5), phase=175.0, filter_name=_GREEN)
     assert np.isfinite(image).all()
+
+
+def test_a_stated_law_exponent_and_albedo_are_not_refused_in_an_unmeasured_filter() -> None:
+    """A Saturn disc that states all three draws in any filter, as stated."""
+    keys = {'photometric_law': 'minnaert', 'minnaert_k': 0.7, 'normal_albedo': 0.5}
+    named, _ = _drawn(_ellipsoid(name='SATURN', **keys), filter_name='P0+GRN')
+    stated, _ = _drawn(_ellipsoid(**keys))
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_a_stated_law_and_exponent_take_the_published_albedo_in_an_unmeasured_filter() -> None:
+    """A Saturn that states the law and exponent but not the albedo takes the published 0.499."""
+    named, _ = _drawn(
+        _ellipsoid(name='SATURN', photometric_law='minnaert', minnaert_k=0.5),
+        filter_name='P0+GRN',
+    )
+    stated, _ = _drawn(
+        _ellipsoid(
+            photometric_law='minnaert',
+            minnaert_k=0.5,
+            normal_albedo=derive_normal_albedo(
+                'geometric_albedo', 0.499, law='minnaert', minnaert_k=0.5
+            ),
+        )
+    )
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_a_stated_other_law_is_not_refused_in_an_unmeasured_filter() -> None:
+    """A Saturn that states Lambert's law has no exponent to take, so no curve is needed."""
+    image, _ = _drawn(_ellipsoid(name='SATURN', photometric_law='lambert'), filter_name='P0+GRN')
+    assert np.isfinite(image).all()
+
+
+def test_a_stated_exponent_alone_draws_the_minnaert_law_in_an_unmeasured_filter() -> None:
+    """The row's law is Minnaert in every filter, so a stated exponent needs no curve."""
+    body = lit_body(
+        _ellipsoid(name='SATURN', minnaert_k=0.5),
+        illumination_angle=0.0,
+        phase_angle=30.0,
+        filter_name='P0+GRN',
+    )
+    assert body_law(body, filter_name='P0+GRN') == ('minnaert', 0.5)
+
+
+def test_a_stated_normal_albedo_alone_draws_the_default_exponent_in_an_unmeasured_filter() -> None:
+    """A Saturn that states only its albedo takes the declared exponent, and is not refused."""
+    body = lit_body(
+        _ellipsoid(name='SATURN', normal_albedo=0.5),
+        illumination_angle=0.0,
+        phase_angle=30.0,
+        filter_name='P0+GRN',
+    )
+    assert body_law(body, filter_name='P0+GRN') == ('minnaert', DEFAULT_MINNAERT_K)
 
 
 def test_saturn_drawn_with_another_law_takes_the_published_albedo() -> None:
     """A Saturn that states the default law takes the 0.499 geometric albedo."""
-    named, _ = _drawn(_ellipsoid(name='SATURN', photometric_law='lunar_lambert'), phase=175.0)
+    named, _ = _drawn(
+        _ellipsoid(name='SATURN', photometric_law='lunar_lambert'),
+        phase=175.0,
+        filter_name=_GREEN,
+    )
     stated, _ = _drawn(
         _ellipsoid(photometric_law='lunar_lambert', normal_albedo=0.499), phase=175.0
     )
@@ -725,7 +853,7 @@ def test_saturn_drawn_with_another_law_takes_the_published_albedo() -> None:
 def test_a_row_without_a_curve_gives_the_default_law() -> None:
     """A body named RHEA, whose row has a phase curve and no Minnaert curve, keeps the default."""
     body = lit_body(_ellipsoid(name='RHEA'), illumination_angle=0.0, phase_angle=30.0)
-    assert body_law(body) == (DEFAULT_PHOTOMETRIC_LAW, DEFAULT_MINNAERT_K)
+    assert body_law(body, filter_name=None) == (DEFAULT_PHOTOMETRIC_LAW, DEFAULT_MINNAERT_K)
 
 
 def test_a_stated_law_and_exponent_override_the_row_of_the_curve() -> None:
@@ -735,12 +863,12 @@ def test_a_stated_law_and_exponent_override_the_row_of_the_curve() -> None:
         illumination_angle=0.0,
         phase_angle=30.0,
     )
-    assert body_law(body) == ('minnaert', 0.5)
+    assert body_law(body, filter_name=_GREEN) == ('minnaert', 0.5)
 
 
 def test_a_saturn_with_another_exponent_takes_the_published_albedo() -> None:
     """The curve's coefficients were fitted at its exponent, so another exponent skips them."""
-    named, _ = _drawn(_ellipsoid(name='SATURN', minnaert_k=0.5), phase=30.0)
+    named, _ = _drawn(_ellipsoid(name='SATURN', minnaert_k=0.5), phase=30.0, filter_name=_GREEN)
     stated, _ = _drawn(
         _ellipsoid(
             photometric_law='minnaert',
@@ -752,3 +880,34 @@ def test_a_saturn_with_another_exponent_takes_the_published_albedo() -> None:
         phase=30.0,
     )
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def _saturn_scene(*, instrument: str = 'coiss_nac', **detector: Any) -> dict[str, Any]:
+    """A frame of a 30 px Saturn at 40 degrees of phase, with a detector block."""
+    return frame_scene(
+        instrument=instrument,
+        size=128,
+        bodies=[disc_body(64.0, 64.0, 30.0, name='SATURN', range_km=5.6e6)],
+        sun={'illumination_angle': 20.0, 'phase_angle': 40.0},
+        detector=detector,
+    )
+
+
+def test_a_scene_without_a_filter_draws_saturn_through_the_clear_combination() -> None:
+    """A narrow-angle scene that names no filter takes the curve of CL1+CL2."""
+    clear, _ = render_scene(_saturn_scene())
+    named, _ = render_scene(_saturn_scene(filter='CL1+CL2'))
+    np.testing.assert_array_equal(clear, named)
+
+
+def test_a_scene_through_another_measured_filter_draws_saturn_with_its_own_curve() -> None:
+    """The scene's filter picks the curve, so a blue frame differs from a clear one in I/F."""
+    clear, _ = render_scene(_saturn_scene(instrument='coiss_wac', filter='CL1+CL2'))
+    blue, _ = render_scene(_saturn_scene(instrument='coiss_wac', filter='CL1+BL1'))
+    assert not np.allclose(clear / clear.max(), blue / blue.max(), rtol=1e-3, atol=0.0)
+
+
+def test_a_scene_through_an_unmeasured_filter_refuses_a_saturn_disc() -> None:
+    """The refusal names the scene's filter and the filters that have a curve."""
+    with pytest.raises(SimSceneValidationError, match=r'in filter P0\+GRN'):
+        render_scene(_saturn_scene(filter='P0+GRN'))

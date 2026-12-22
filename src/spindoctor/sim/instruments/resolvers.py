@@ -87,6 +87,7 @@ __all__ = [
     'resolve_detector_model',
     'resolve_distortion_residual',
     'resolve_downlink_table',
+    'resolve_filter_combination',
     'resolve_filter_throughput',
     'resolve_frame_rad_per_px',
     'resolve_integration_sec',
@@ -792,6 +793,29 @@ def cataloged_filters(instrument: str | None) -> tuple[str, ...]:
     """
     filters = instrument_entry(instrument).filters
     return () if filters is None else tuple(sorted(filters.throughput_e_per_s_per_if))
+
+
+def resolve_filter_combination(instrument: str | None, filter_name: str | None) -> str | None:
+    """The filter combination a scene's frame is taken through, in the catalog's spelling.
+
+    A scene that names no filter takes the camera's clear combination, as the star zero
+    point does.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        The combination as the catalog keys it, or None for an instrument without a filter
+        table.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    filters = instrument_entry(instrument).filters
+    if filters is None:
+        return None
+    return canonical_filter(instrument, filters.clear if filter_name is None else filter_name)
 
 
 def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float:

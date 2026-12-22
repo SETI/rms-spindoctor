@@ -488,7 +488,11 @@ def ring_system_block(
 
 
 def lit_body(
-    raw: dict[str, Any], *, illumination_angle: float = 0.0, phase_angle: float = 0.0
+    raw: dict[str, Any],
+    *,
+    illumination_angle: float = 0.0,
+    phase_angle: float = 0.0,
+    filter_name: str | None = None,
 ) -> LitBody:
     """The parsed body entry with the light of a Sun on it, as the renderer takes it.
 
@@ -496,10 +500,15 @@ def lit_body(
         raw: A body entry (see :func:`disc_body`).
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
 
     Returns:
-        The parsed body, with the two angles.
+        The parsed body, with the two angles and the filter.
     """
     return LitBody.lit(
-        parse_body(raw), illumination_angle=illumination_angle, phase_angle=phase_angle
+        parse_body(raw),
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        filter_name=filter_name,
     )

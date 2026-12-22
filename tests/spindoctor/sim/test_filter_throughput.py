@@ -44,6 +44,7 @@ from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     has_surface_scale,
     resolve_calibration_polarizer_factor,
+    resolve_filter_combination,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
     resolve_surface_rate,
@@ -87,6 +88,21 @@ def _body(**overrides: Any) -> dict[str, Any]:
 def test_a_filter_is_read_stripped_and_upper_cased() -> None:
     """Spelling is folded to upper case, and a polarizer stays in its place."""
     assert canonical_filter('coiss_nac', ' p120 + grn ') == 'P120+GRN'
+
+
+def test_a_scene_without_a_filter_is_taken_through_the_clear_combination() -> None:
+    """The combination a scene's frame is taken through is its camera's clear one."""
+    assert resolve_filter_combination('coiss_wac', None) == 'CL1+CL2'
+
+
+def test_a_named_filter_resolves_in_the_catalogs_spelling() -> None:
+    """The combination is folded as the catalog folds it."""
+    assert resolve_filter_combination('coiss_nac', ' cl1 + grn ') == 'CL1+GRN'
+
+
+def test_a_camera_without_a_table_has_no_combination() -> None:
+    """LORRI has no filter wheel, so a frame is taken through no combination."""
+    assert resolve_filter_combination('nhlorri', None) is None
 
 
 # The clear element each polarizer replaces in its wheel.

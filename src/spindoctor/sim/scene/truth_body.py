@@ -695,30 +695,49 @@ class LitBody(Body):
 
     A scene never states these two angles of a body: the Sun gives them (see
     :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.light_angles`), and a roll
-    turns the first.
+    turns the first.  The filter is the scene's, which selects the body's measured
+    photometry.
 
     Parameters:
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        filter_name: The filter combination the scene's camera catalogs that the frame is taken
+            through, or None for a camera without a filter table.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    filter_name: str | None = None
     view: BodyView | None = None
 
     @classmethod
-    def lit(cls, body: Body, *, illumination_angle: float, phase_angle: float) -> Self:
+    def lit(
+        cls,
+        body: Body,
+        *,
+        illumination_angle: float,
+        phase_angle: float,
+        filter_name: str | None,
+    ) -> Self:
         """The body with the light on it.
 
         Parameters:
             body: The scene body.
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
+            filter_name: The scene's filter combination, or None for a camera without a
+                filter table.
 
         Returns:
-            The body, with every key of ``body`` and the two angles, and with the view left out.
+            The body, with every key of ``body``, the two angles, and the filter, and with
+            the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
-        return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)
+        return cls(
+            **keys,
+            illumination_angle=illumination_angle,
+            phase_angle=phase_angle,
+            filter_name=filter_name,
+        )

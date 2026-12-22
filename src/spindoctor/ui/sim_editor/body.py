@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim.instruments.resolvers import resolve_filter_combination
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
     body_law,
@@ -210,6 +211,7 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         return effective_normal_albedo(
             lit,
             phase_angle=math.radians(lit.phase_angle),
+            filter_name=lit.filter_name,
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
@@ -245,7 +247,15 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'limb_roughness_rms': body.limb_roughness(),
     }
     if body.effective_shape_model() != 'polyhedral_mesh':
-        values['photometric_law'], values['minnaert_k'] = body_law(body)
+        try:
+            values['photometric_law'], values['minnaert_k'] = body_law(
+                body,
+                filter_name=resolve_filter_combination(
+                    typed.instrument, None if typed.detector is None else typed.detector.filter
+                ),
+            )
+        except SimSceneValidationError:
+            pass
     normal_albedo = _rendered_normal_albedo(typed, index)
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
@@ -348,7 +358,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         else:
             _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix=prefix)
     row = body_albedo_row(body.get('name'))
-    row_law = 'minnaert' if row is not None and row.minnaert_curve is not None else None
+    row_law = 'minnaert' if row is not None and row.minnaert_curves is not None else None
     if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')

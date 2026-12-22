@@ -14,6 +14,7 @@ from tests.packaged_sections import TEST_OVERRIDE_LABEL, NavConfigWith
 
 from spindoctor.config import Config
 from spindoctor.config.sections_models import (
+    AlbedoMinnaertCurve,
     BodiesSection,
     FeatureEmissionSection,
     RingAnnulusEmission,
@@ -318,16 +319,29 @@ _MINNAERT = {
 
 
 def _row_with_minnaert(**curve: Any) -> dict[str, Any]:
-    """An albedo row whose Minnaert curve is the test curve with ``curve`` applied."""
+    """An albedo row whose Minnaert curve for CL1+GRN is the test curve with ``curve`` applied."""
     row = {'quantity': 'geometric_albedo', 'value': 0.5, 'band': 'V', 'source': 'test'}
-    return {**row, 'minnaert_curve': {**_MINNAERT, **curve}}
+    return {**row, 'minnaert_curves': {'CL1+GRN': {**_MINNAERT, **curve}}}
 
 
-def test_saturn_carries_a_measured_minnaert_curve() -> None:
-    """Saturn's row has one exponent, bins in increasing phase, and a frame count per bin."""
-    curve = Config().sky.bodies.albedo['SATURN'].minnaert_curve
-    assert curve is not None
-    assert curve.minnaert_k == 0.85
+def _saturn_curves() -> dict[str, AlbedoMinnaertCurve]:
+    """Saturn's Minnaert curves, by filter combination."""
+    curves = Config().sky.bodies.albedo['SATURN'].minnaert_curves
+    assert curves is not None
+    return curves
+
+
+def test_saturn_carries_a_curve_for_each_measured_filter() -> None:
+    """Saturn's row has one curve for each filter that a committed scene draws it through."""
+    assert sorted(_saturn_curves()) == ['CL1+BL1', 'CL1+CL2', 'CL1+GRN']
+
+
+@pytest.mark.parametrize('filter_name', ['CL1+GRN', 'CL1+CL2', 'CL1+BL1'])
+def test_a_saturn_curve_has_bins_in_increasing_phase_with_a_frame_count(
+    filter_name: str,
+) -> None:
+    """Each filter's curve has one exponent, bins in increasing phase, and frames in each bin."""
+    curve = _saturn_curves()[filter_name]
     edges = [(item.phase_min_deg, item.phase_max_deg) for item in curve.bins]
     assert edges == sorted(edges)
     assert all(item.frames > 0 for item in curve.bins)
@@ -336,9 +350,24 @@ def test_saturn_carries_a_measured_minnaert_curve() -> None:
 def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
     """A row with a well-formed Minnaert curve parses, and its bins are read."""
     config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_minnaert()}}}})
-    curve = config.sky.bodies.albedo['TITAN'].minnaert_curve
-    assert curve is not None
-    assert [item.normal_albedo for item in curve.bins] == [0.6, 0.55]
+    curves = config.sky.bodies.albedo['TITAN'].minnaert_curves
+    assert curves is not None
+    assert [item.normal_albedo for item in curves['CL1+GRN'].bins] == [0.6, 0.55]
+
+
+def test_a_row_reads_one_curve_for_each_of_several_filters(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """Two filters of one row each keep their own exponent."""
+    row = _row_with_minnaert()
+    row['minnaert_curves']['CL1+CL2'] = {**_MINNAERT, 'minnaert_k': 0.9}
+    config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+    curves = config.sky.bodies.albedo['TITAN'].minnaert_curves
+    assert curves is not None
+    assert {name: curve.minnaert_k for name, curve in curves.items()} == {
+        'CL1+GRN': 0.85,
+        'CL1+CL2': 0.9,
+    }
 
 
 @pytest.mark.parametrize(
@@ -387,9 +416,35 @@ def test_a_malformed_minnaert_curve_is_refused(
 
 
 def test_a_row_with_both_curves_is_refused(nav_config_with: NavConfigWith) -> None:
-    """A row carries a phase curve or a Minnaert curve, not both."""
-    row = {**_row_with_curve(), 'minnaert_curve': _MINNAERT}
-    with pytest.raises(SchemaError, match='a phase curve or a Minnaert curve, not both'):
+    """A row carries a phase curve or Minnaert curves, not both."""
+    row = {**_row_with_curve(), 'minnaert_curves': {'CL1+GRN': _MINNAERT}}
+    with pytest.raises(SchemaError, match='a phase curve or Minnaert curves, not both'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_row_with_no_minnaert_curve_is_refused(nav_config_with: NavConfigWith) -> None:
+    """An empty table of curves is refused, with the row's path."""
+    row = {**_row_with_minnaert(), 'minnaert_curves': {}}
+    with pytest.raises(SchemaError, match='needs at least one Minnaert curve'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+@pytest.mark.parametrize(
+    ('key', 'message'),
+    [
+        ('cl1+grn', "must be spelled in upper case without spaces, as 'CL1\\+GRN'"),
+        ('CL1 + GRN', "must be spelled in upper case without spaces, as 'CL1\\+GRN'"),
+        ('CL1+', 'has an empty element'),
+    ],
+    ids=['lower_case', 'spaces', 'empty_element'],
+)
+def test_a_curve_keyed_by_a_filter_in_another_spelling_is_refused(
+    nav_config_with: NavConfigWith, key: str, message: str
+) -> None:
+    """A key that the camera catalogs could never match is refused, with the spelling it needs."""
+    row = _row_with_minnaert()
+    row['minnaert_curves'] = {key: _MINNAERT}
+    with pytest.raises(SchemaError, match=message):
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 

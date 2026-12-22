@@ -3611,47 +3611,83 @@ is not a row of the table.
 
 .. _sim-minnaert-curves:
 
-**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve: one
-Minnaert exponent ``k`` and a coefficient ``K`` for each bin of phase, fitted on frames of
-the body through one band (see :ref:`config-body-albedo-table` for the block's keys). The
-law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at
-normal incidence and emission. A body named by such a row that leaves ``photometric_law``,
-``minnaert_k``, and ``normal_albedo`` out draws the Minnaert law at the curve's exponent,
-with ``K`` interpolated linearly in phase between bin centers. Between the centers of the
-first and last bins and the ends of the measured range, ``K`` takes the end bin's value.
-The renderer does not extend the curve. A disc at a phase outside the measured range is
-refused with a ``SimSceneValidationError`` whose message names the phase and the measured
-range and says to give the body a ``normal_albedo``. A body that states a
-``normal_albedo``, or a law or exponent other than the row's, is drawn as stated and never
-refused, so a scene that puts the disc outside the measured range states the albedo of its
-disc. A body that states the default law takes the geometric-albedo derivation of the
-row's ``value``, as for a row without a curve. The scene editor shows no derived albedo for
-a disc at an unmeasured phase.
+**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve for each
+of several filters: one Minnaert exponent ``k`` and a coefficient ``K`` for each bin of
+phase, fitted on frames of the body through one filter (see :ref:`config-body-albedo-table`
+for the table's keys). The law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the
+I/F of the surface at normal incidence and emission. The renderer picks the curve by the
+scene's filter: its ``detector.filter``, or its camera's clear combination when the scene
+names none. A body named by such a row that leaves ``photometric_law``, ``minnaert_k``, and
+``normal_albedo`` out draws the Minnaert law at that curve's exponent, with ``K`` interpolated
+linearly in phase between bin centers. Between the centers of the first and last bins and the
+ends of the measured range, ``K`` takes the end bin's value.
 
-The curve is used as measured in every filter and on every camera: the renderer converts
-the I/F to DN through the scene's filter, but neither ``K`` nor ``k`` depends on it. A disc
-drawn through a filter far from the curve's band therefore takes that band's brightness and
-limb darkening.
+The renderer does not extend a curve, in phase or in filter. A disc at a phase outside the
+measured range is refused with a ``SimSceneValidationError`` whose message names the phase
+and the measured range and says to give the body a ``normal_albedo``. A disc through a filter
+that has no curve is refused with a ``SimSceneValidationError`` whose message names the filter
+and the filters that have a curve. A camera without a filter table has no filter, and a disc
+that states none of its law, exponent, and normal albedo is refused there too. A body that
+states a ``normal_albedo``, a ``photometric_law``, or a ``minnaert_k`` is drawn as stated and
+never refused, so a scene that puts the disc in an unmeasured filter, or outside the measured
+range, states the albedo and law of its disc. A key that such a body leaves out takes the
+declared default, the exponent included. A body that states the default law takes the
+geometric-albedo derivation of the row's ``value``, as for a row without a curve. The scene
+editor shows no law and no derived albedo for a disc that the render refuses.
 
-Saturn is the one body with a curve. Its exponent is 0.85, and its coefficients are the
-ones measured on Cassini ISS frames of Saturn's disc through CL1 and GRN (568 nm): a value
-per 15 degree bin of phase from 0 to 135 degrees, one bin from 135 to 142.5 degrees, and a
-value per 5 degree bin from 142.5 to 162.5 degrees, 67 frames in all, with a measured range
-of 3.6 to 160.4 degrees. A Saturn that states the default law takes the geometric-albedo
-derivation of the published 0.499. Saturn's reflectance and limb darkening vary with
-wavelength, so a Saturn drawn through another filter, such as a blue or a methane-band
-filter, or through CL1 and CL2, is drawn with its green-light photometry.
+Saturn is the one body with curves, one for each of three filters: CL1+GRN, CL1+CL2, and
+CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of the
+published 0.499. Saturn's reflectance and limb darkening vary with wavelength, so each
+filter has its own exponent and coefficients, measured on Cassini ISS frames of the disc
+through that filter (the frame selection and masking are in the table's ``source`` text):
 
-The check is a script over the measured frames. For each of the 20 whole-disc wide-angle
-frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert shading over a sphere
-at the frame's phase, multiplies by the curve's coefficient, and divides by the frame's
-mean I/F (its measured pixels plus a Minnaert fill where the frame cannot see). The ratio
-falls between 0.97 and 1.05, with a median of 1.01. The default lunar-Lambert law with the
-geometric albedo 0.499 gave 0.48 to 1.13, falling below 1 above 85 degrees of phase. Per
-frame, the curve's coefficient at the frame's phase divides the frame's own fitted
-coefficient to a median per bin of 0.96 to 1.06. The frames of the part-disc bins fall
-between 0.87 and 1.33 of it, because the curve is linear between bin centers while the
-coefficient rises steeply with phase there.
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Wavelength
+     - Exponent
+     - Bins
+     - Frames
+     - Measured range
+   * - ``CL1+GRN``
+     - 568 nm
+     - 0.85
+     - 14, from 0 to 162.5 degrees
+     - 67
+     - 3.6 to 160.4 degrees
+   * - ``CL1+CL2``
+     - 634 nm
+     - 0.85
+     - 4, from 0 to 60 degrees
+     - 15
+     - 12.5 to 50.1 degrees
+   * - ``CL1+BL1``
+     - 463 nm
+     - 0.73
+     - 10, from 0 to 142.5 degrees
+     - 48
+     - 13.1 to 141.5 degrees
+
+The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
+summary tables, up to 5 frames in each 15 degree bin. The CL1+CL2 curve ends at 50.1
+degrees because the wide-angle frames from 60 to 135 degrees have at most one usable
+frame in a bin and none in two, and a curve does not span an empty bin. Its wavelength is
+the wide-angle camera's passband; the narrow-angle camera's CL1+CL2 passband has a
+solar-weighted mean of 651 nm. A narrow-angle scene without a filter draws Saturn with the
+CL1+CL2 curve. A Saturn through any other filter, such as a methane-band filter or a
+polarizer, is refused.
+
+The check on the green curve is a script over the measured frames. For each of the 20
+whole-disc wide-angle frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert
+shading over a sphere at the frame's phase, multiplies by the curve's coefficient, and
+divides by the frame's mean I/F (its measured pixels plus a Minnaert fill where the frame
+cannot see). The ratio falls between 0.97 and 1.05, with a median of 1.01. The default
+lunar-Lambert law with the geometric albedo 0.499 gave 0.48 to 1.13, falling below 1 above
+85 degrees of phase. Per frame, the curve's coefficient at the frame's phase divides the
+frame's own fitted coefficient to a median per bin of 0.96 to 1.06. The frames of the
+part-disc bins fall between 0.87 and 1.33 of it, because the curve is linear between bin
+centers while the coefficient rises steeply with phase there.
 
 No law is capped at 1. The body stages carry the brightness uncapped to the
 detector, which saturates at its full well. A scene's albedo spot brighter than 1

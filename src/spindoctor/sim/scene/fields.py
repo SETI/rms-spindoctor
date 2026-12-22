@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, TypeVar
 from spindoctor.config import DEFAULT_CONFIG, Config
 
 if TYPE_CHECKING:
-    from spindoctor.config.sections_models import BodyAlbedoEntry
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve, BodyAlbedoEntry
 
 T = TypeVar('T')
 
@@ -267,6 +267,26 @@ def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbe
     if name is None:
         return None
     return (DEFAULT_CONFIG if config is None else config).sky.bodies.albedo.get(name.upper())
+
+
+def body_minnaert_curve(
+    name: str | None, filter_name: str | None, config: Config | None = None
+) -> 'AlbedoMinnaertCurve | None':
+    """The measured Minnaert curve a body's albedo row carries for a filter.
+
+    Parameters:
+        name: The body's ``name`` key, or None when the entry leaves it out.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
+        config: The configuration to read; defaults to ``DEFAULT_CONFIG``.
+
+    Returns:
+        The curve, or None when the body is not a row of the table, its row carries no
+        Minnaert curves, or none is for the filter.
+    """
+    entry = body_albedo_row(name, config)
+    curves = None if entry is None else entry.minnaert_curves
+    return None if curves is None or filter_name is None else curves.get(filter_name)
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe

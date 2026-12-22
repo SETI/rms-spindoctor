@@ -568,8 +568,8 @@ def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
     assert 'normal_albedo' not in values
 
 
-def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
-    """SATURN with neither key set shows the measured curve's minnaert law and exponent 0.85."""
+def _saturn_scene(filter_name: str) -> dict[str, Any]:
+    """A Saturn that states neither law nor albedo, seen through a filter at 30 degrees."""
     body = {
         'name': 'SATURN',
         'center_v': 50.0,
@@ -577,7 +577,23 @@ def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
         'semi_a_px': 20.0,
         'semi_b_px': 22.0,
     }
-    scene = {**_FRAME, 'bodies': [body], 'sun': {'phase_angle': 30.0}}
-    shown = body_effective_values(scene, 0)
+    return {
+        **_FRAME,
+        'instrument': 'coiss_nac',
+        'bodies': [body],
+        'sun': {'phase_angle': 30.0},
+        'detector': {'filter': filter_name},
+    }
+
+
+def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
+    """SATURN with neither key set shows the minnaert law and exponent of its scene's filter."""
+    shown = body_effective_values(_saturn_scene('CL1+GRN'), 0)
     assert shown['photometric_law'] == 'minnaert'
     assert shown['minnaert_k'] == pytest.approx(0.85)
+
+
+def test_the_editor_shows_no_law_for_saturn_in_a_filter_without_a_curve() -> None:
+    """A filter with no curve leaves the law and exponent out, as the render refuses the disc."""
+    shown = body_effective_values(_saturn_scene('P0+GRN'), 0)
+    assert 'photometric_law' not in shown

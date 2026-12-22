@@ -41,7 +41,8 @@ _PAD = 160
 # Rendered without noise or detector effects: only the body's own light.
 _SHADING: dict[str, Any] = {'anti_aliasing': 1.0}
 # The light on every body, in degrees: the scene's Sun, as the renderer takes it.
-_LIGHT: dict[str, float] = {'illumination_angle': 20.0, 'phase_angle': 30.0}
+_ILLUMINATION_DEG = 20.0
+_PHASE_DEG = 30.0
 
 
 def _render(
@@ -70,7 +71,7 @@ def _render(
     }
     _, info = render_single_body(
         img,
-        lit_body(shifted, **_LIGHT),
+        lit_body(shifted, illumination_angle=_ILLUMINATION_DEG, phase_angle=_PHASE_DEG),
         0.0,
         shift_u=0.0,
         body_streams_seed=11,

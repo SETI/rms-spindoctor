@@ -269,10 +269,12 @@ class BodyAlbedoEntry:
         phase_curve: The body's published phase curve, or None for a body that has none.
             A simulated body with a curve takes its disc-integrated brightness at the
             scene's phase from it.
-        minnaert_curve: The body's measured Minnaert law, or None for a body that has none.
-            A simulated body that leaves its law out takes this law, and a body that leaves
-            its normal albedo out takes the curve's coefficient at the scene's phase.  A row
-            carries a phase curve or a Minnaert curve, not both.
+        minnaert_curves: The body's measured Minnaert law in each filter, keyed by the
+            filter combination as the simulator's camera catalogs spell it (``CL1+GRN``), or
+            None for a body that has none.  A simulated body that leaves its law out takes
+            the law of its scene's filter, and a body that leaves its normal albedo out takes
+            that curve's coefficient at the scene's phase.  A row carries a phase curve or
+            Minnaert curves, not both.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -283,16 +285,33 @@ class BodyAlbedoEntry:
     source: Str
     wavelength_nm: Positive | None = None
     phase_curve: AlbedoPhaseCurve | None = None
-    minnaert_curve: AlbedoMinnaertCurve | None = None
+    minnaert_curves: dict[Str, AlbedoMinnaertCurve] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a row that carries both a phase curve and a Minnaert curve."""
-        if self.phase_curve is not None and self.minnaert_curve is not None:
+        """Refuse a row that carries both curve kinds, or Minnaert curves keyed badly."""
+        if self.minnaert_curves is None:
+            return
+        if self.phase_curve is not None:
             raise RuleError(
-                'a row carries a phase curve or a Minnaert curve, not both',
-                at=('minnaert_curve',),
-                reads=(('phase_curve',), ('minnaert_curve',)),
+                'a row carries a phase curve or Minnaert curves, not both',
+                at=('minnaert_curves',),
+                reads=(('phase_curve',), ('minnaert_curves',)),
             )
+        if not self.minnaert_curves:
+            raise RuleError('the row needs at least one Minnaert curve', at=('minnaert_curves',))
+        for key in self.minnaert_curves:
+            elements = [element.strip().upper() for element in key.split('+')]
+            if '' in elements:
+                raise RuleError(
+                    f'the filter combination {key!r} has an empty element',
+                    at=('minnaert_curves', key),
+                )
+            if key != '+'.join(elements):
+                raise RuleError(
+                    f'the filter combination {key!r} must be spelled in upper case without '
+                    f'spaces, as {"+".join(elements)!r}',
+                    at=('minnaert_curves', key),
+                )
 
 
 @dataclass(frozen=True)

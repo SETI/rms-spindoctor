@@ -67,12 +67,17 @@ at the scene's phase: the curve's disc-integrated reflectance divided by the law
 the projected disc at that phase, so the disc's mean I/F is the curve's value.  Outside the
 curve's phase range the value is held at the nearest end of the range.
 
-A row of the table may instead carry a measured Minnaert curve: one exponent and a
-coefficient for each phase bin.  A body whose row does leaves its law out and draws with
-that Minnaert law (:func:`body_law`), and a body that also leaves ``normal_albedo`` out
-takes the curve's coefficient at the scene's phase as its normal albedo
-(:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A disc drawn at
-a phase outside it is refused, with a message that names the phase and the measured range.
+A row of the table may instead carry a measured Minnaert curve for each of several filters:
+one exponent and a coefficient for each phase bin.  A body whose row does leaves its law out
+and draws with the Minnaert law of its scene's filter (:func:`body_law`), and a body that also
+leaves ``normal_albedo`` out takes that curve's coefficient at the scene's phase as its normal
+albedo (:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A disc drawn
+at a phase outside it is refused, with a message that names the phase and the measured range.
+A disc drawn through a filter that has no curve is refused too, with a message that names the
+filter and the filters that have one, unless the body states its law, exponent, or normal
+albedo.  A filter is the combination the scene's camera catalogs, as
+:func:`~spindoctor.sim.instruments.resolvers.resolve_filter_combination` gives it, or None for
+a camera without a filter table.
 """
 
 import math
@@ -83,7 +88,7 @@ from typing import cast
 import numpy as np
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import body_albedo_row, value_or
+from spindoctor.sim.scene.fields import body_albedo_row, body_minnaert_curve, value_or
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_NORMAL_ALBEDO,
@@ -281,24 +286,54 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
-def body_law(body: Body) -> tuple[str, float]:
+def _unmeasured_filter_error(body: Body, filter_name: str | None) -> SimSceneValidationError:
+    """The refusal of a body whose row has Minnaert curves but none for the scene's filter."""
+    entry = body_albedo_row(body.name)
+    assert entry is not None
+    assert entry.minnaert_curves is not None
+    where = 'a camera without a filter table' if filter_name is None else f'filter {filter_name}'
+    return SimSceneValidationError(
+        f'{body.name} has no measured disc photometry in {where}: the measured filters are '
+        f'{", ".join(sorted(entry.minnaert_curves))}. State a photometric_law, a minnaert_k, '
+        'or a normal_albedo of its own to draw it here.'
+    )
+
+
+def body_law(body: Body, *, filter_name: str | None) -> tuple[str, float]:
     """The photometric law and Minnaert exponent a body is drawn with.
 
     A key the body states is used.  A key it leaves out is taken from the body's row of the
-    albedo table when the row carries a measured Minnaert curve (the law is ``minnaert`` and the
-    exponent is the curve's), else from the declared defaults.
+    albedo table when the row carries measured Minnaert curves: the law is ``minnaert`` and
+    the exponent is that of the scene's filter.  Else it is taken from the declared defaults.
+    A filter that has no curve gives no exponent.  A body that states a ``photometric_law``,
+    a ``minnaert_k``, or a ``normal_albedo`` is then drawn as stated, with the declared
+    default exponent where it states none.
 
     Parameters:
-        body: The body (its ``name``, ``photometric_law``, and ``minnaert_k`` are read).
+        body: The body (its ``name``, ``photometric_law``, ``minnaert_k``, and
+            ``normal_albedo`` are read).
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
 
     Returns:
         The law's name and the Minnaert exponent, which only the Minnaert law reads.
+
+    Raises:
+        SimSceneValidationError: If the body's row has Minnaert curves, none is for the
+            filter, and the body states none of the three keys above.
     """
     entry = body_albedo_row(body.name)
-    curve = None if entry is None else entry.minnaert_curve
-    if curve is None:
+    if entry is None or entry.minnaert_curves is None:
         return (
             value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
+            value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
+        )
+    curve = body_minnaert_curve(body.name, filter_name)
+    if curve is None:
+        if body.photometric_law is None and body.minnaert_k is None and body.normal_albedo is None:
+            raise _unmeasured_filter_error(body, filter_name)
+        return (
+            value_or(body.photometric_law, 'minnaert'),
             value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
         )
     return (
@@ -307,12 +342,14 @@ def body_law(body: Body) -> tuple[str, float]:
     )
 
 
-def table_normal_albedo(body: Body) -> float | None:
+def table_normal_albedo(body: Body, *, filter_name: str | None) -> float | None:
     """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
 
     Parameters:
         body: The body (its ``name``, ``shape_model``, ``photometric_law``, and
             ``minnaert_k`` are read).
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
 
     Returns:
         The derived normal albedo, or None when the body is unnamed or not in the table.
@@ -321,7 +358,7 @@ def table_normal_albedo(body: Body) -> float | None:
     entry = body_albedo_row(body.name)
     if entry is None:
         return None
-    law, minnaert_k = body_law(body)
+    law, minnaert_k = body_law(body, filter_name=filter_name)
     return derive_normal_albedo(
         entry.quantity,
         entry.value,
@@ -381,6 +418,7 @@ def table_phase_curve_albedo(
     body: Body,
     *,
     phase_angle: float,
+    filter_name: str | None,
     law: str | None = None,
     disc_mean: Callable[[], float] | None = None,
 ) -> float | None:
@@ -398,6 +436,8 @@ def table_phase_curve_albedo(
     Parameters:
         body: The body (its name, law, and surge are read).
         phase_angle: The scene's phase angle, in radians.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
         law: The law that shades the body, or None for the body's own.
         disc_mean: A function that gives the mean over the body's own projected disc of
             its shading, or None for the mean over a sphere's disc.  It is called only for
@@ -412,7 +452,7 @@ def table_phase_curve_albedo(
     if entry is None or entry.phase_curve is None or phase_angle >= math.pi:
         return None
     surge = body.opposition_surge
-    body_law_name, minnaert_k = body_law(body)
+    body_law_name, minnaert_k = body_law(body, filter_name=filter_name)
     mean = (
         _disc_mean_of_law(
             body_law_name if law is None else law,
@@ -433,32 +473,35 @@ def table_phase_curve_albedo(
 
 
 def table_minnaert_albedo(
-    body: Body, *, phase_angle: float, law: str | None = None
+    body: Body, *, phase_angle: float, filter_name: str | None, law: str | None = None
 ) -> float | None:
     """The normal albedo that a measured Minnaert curve gives a body at the scene's phase.
 
-    The body's row of the albedo table carries the curve.  It applies to a body drawn with the
-    curve's own law, the Minnaert law with the curve's exponent, because the coefficients were
-    fitted with that exponent held fixed.
+    The body's row of the albedo table carries a curve for the scene's filter.  It applies to
+    a body drawn with the curve's own law, the Minnaert law with the curve's exponent, because
+    the coefficients were fitted with that exponent held fixed.
 
     Parameters:
         body: The body (its name, law, and exponent are read).
         phase_angle: The scene's phase angle, in radians.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
         law: The law that shades the body, or None for the body's own.
 
     Returns:
         The coefficient of the curve at the phase, or None when the body is not a row of the
-        table, its row has no Minnaert curve, or the body is drawn with another law or exponent.
+        table, its row has no Minnaert curve for the filter, or the body is drawn with another
+        law or exponent.
 
     Raises:
         SimSceneValidationError: If the phase is outside the range that the curve's frames
-            cover.
+            cover, or the body states none of its law, exponent, and normal albedo and its
+            row's curves have none for the filter.
     """
-    entry = body_albedo_row(body.name)
-    curve = None if entry is None else entry.minnaert_curve
-    if entry is None or curve is None:
+    body_law_name, minnaert_k = body_law(body, filter_name=filter_name)
+    curve = body_minnaert_curve(body.name, filter_name)
+    if curve is None:
         return None
-    body_law_name, minnaert_k = body_law(body)
     if (body_law_name if law is None else law) != 'minnaert' or minnaert_k != curve.minnaert_k:
         return None
     try:
@@ -471,6 +514,7 @@ def effective_normal_albedo(
     body: Body,
     *,
     phase_angle: float,
+    filter_name: str | None,
     law: str | None = None,
     disc_mean: Callable[[], float] | None = None,
 ) -> float:
@@ -485,6 +529,8 @@ def effective_normal_albedo(
     Parameters:
         body: The body (its ``normal_albedo`` is read).
         phase_angle: The scene's phase angle, in radians.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
         law: The law that shades the body, or None for the body's own.
         disc_mean: A function that gives the mean over the body's projected disc of the
             surface as shaded, or None for the mean over a sphere's disc (see
@@ -494,18 +540,20 @@ def effective_normal_albedo(
         The normal albedo.
 
     Raises:
-        SimSceneValidationError: If the body's row has a measured Minnaert curve that does
-            not cover the scene's phase.
+        SimSceneValidationError: If the body's row has measured Minnaert curves, none covers
+            the scene's phase in the scene's filter, or the filter has none.
     """
     if body.normal_albedo is not None:
         return body.normal_albedo
     table_albedo = table_phase_curve_albedo(
-        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+        body, phase_angle=phase_angle, filter_name=filter_name, law=law, disc_mean=disc_mean
     )
     if table_albedo is None:
-        table_albedo = table_minnaert_albedo(body, phase_angle=phase_angle, law=law)
+        table_albedo = table_minnaert_albedo(
+            body, phase_angle=phase_angle, filter_name=filter_name, law=law
+        )
     if table_albedo is None:
-        table_albedo = table_normal_albedo(body)
+        table_albedo = table_normal_albedo(body, filter_name=filter_name)
     return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
 
 
@@ -514,6 +562,7 @@ def scale_by_normal_albedo(
     body: Body,
     *,
     phase_angle: float,
+    filter_name: str | None,
     law: str | None = None,
     disc_mean: Callable[[], float] | None = None,
 ) -> NDArrayFloatType:
@@ -530,6 +579,8 @@ def scale_by_normal_albedo(
             is lit and viewed head-on at zero phase.  It is only read.
         body: The body (its ``normal_albedo`` is read).
         phase_angle: The scene's phase angle, in radians.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
         law: The law that shaded the surface, or None for the body's own.
         disc_mean: A function that gives the mean over the body's projected disc of the
             surface as shaded, or None for the mean over a sphere's disc (see
@@ -541,7 +592,7 @@ def scale_by_normal_albedo(
         a new array.
     """
     normal_albedo = effective_normal_albedo(
-        body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
+        body, phase_angle=phase_angle, filter_name=filter_name, law=law, disc_mean=disc_mean
     )
     if normal_albedo == 1.0:
         return intensity
