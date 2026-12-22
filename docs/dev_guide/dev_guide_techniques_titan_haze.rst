@@ -180,6 +180,9 @@ of samples in a median-filtered radial profile; cosmic rays and hot pixels addit
 predicted position to shift with the hypothesis, so a static mask for them would be wrong as
 soon as the pointing error is non-zero.
 
+A missing pixel holds a fill value. The fit counts a missing pixel like a pixel
+off the sensor: a mirror pair or a radial sample that falls on one is invalid.
+
 Covariance and rotation
 -----------------------
 

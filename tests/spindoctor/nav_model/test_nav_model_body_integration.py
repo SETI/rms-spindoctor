@@ -11,6 +11,7 @@ annotations matching the design's emission gates.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, cast
 
 import numpy as np
@@ -392,3 +393,23 @@ def test_to_annotations_returns_empty_when_state_unset(fake_obs: FakeObs) -> Non
     model = NavModelBody('body:MIMAS', cast(Any, fake_obs), 'MIMAS', inventory=inv)
     annotations = model.to_annotations(cast(Any, None))
     assert len(annotations.annotations) == 0
+
+
+def test_blob_detection_snr_is_that_of_the_pixels_that_were_read(fake_obs: FakeObs) -> None:
+    """A body half over lost lines scores as the same body on a frame with none lost.
+
+    The filled lines hold zeros.  Counted as sky, they collapse the sky estimate and send
+    the score past any real one.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=30.0)
+    rng = np.random.default_rng(seed=3)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    assert model._body_mask is not None
+    image[model._body_mask] += 20.0
+    complete = model._blob_detection_snr(bare_nav_context(fake_obs, image))
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[: image.shape[0] // 2, :] = True
+    lost = image.copy()
+    lost[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, lost), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) == pytest.approx(complete, rel=0.2)

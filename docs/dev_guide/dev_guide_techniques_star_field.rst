@@ -63,7 +63,9 @@ mean. A star's light falls to the background well inside the annulus, so its ann
 flat; a ridge along a ring or a limb runs through the annulus at nearly the peak's height
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
-brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
+brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
+against the median of the box's pixels that were read, so a lost line beside a star does not
+pull the sky level down to the fill; up to
 ``max_sources`` detections feed the hash-space search; the catalog side is capped at the
 ``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread

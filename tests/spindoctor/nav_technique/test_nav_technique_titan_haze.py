@@ -10,7 +10,9 @@ cross-track, 1.5 px along-track) because the rendered scene is the same one.
 
 from __future__ import annotations
 
+import dataclasses
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -20,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
     NavFeatureFactory,
 )
 
+import spindoctor.nav_technique.nav_technique_titan_haze as haze_module
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_technique.diagnostics import TitanHazeDiagnostics
 from spindoctor.nav_technique.nav_technique import NavTechnique
@@ -35,6 +38,7 @@ from spindoctor.nav_technique.titan_fitting import (
     SymmetryFitParams,
     SymmetryFitResult,
     axis_vectors,
+    fit_titan_center,
 )
 
 SHAPE_VU = (170, 170)
@@ -931,3 +935,32 @@ def test_gate_rows_after_an_early_arc_return_are_skipped(gate_name: str) -> None
     """Gates behind the ray-yield return report SKIP, not a defaulted verdict."""
     _name, symmetry, arc = _FAILING_FITS[3]
     assert _verdicts(symmetry, arc)[gate_name] == 'SKIP'
+
+
+def test_fit_leaves_out_the_missing_pixels(
+    haze_disc_image: HazeDiscImageFactory,
+    make_nav_context: NavContextFactory,
+    make_titan_feature: NavFeatureFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fit's validity mask holds the sensor pixels that were read, not the fill."""
+    image = haze_disc_image(SHAPE_VU, CENTER_VU, R_LIMB_PX, 0.0)
+    missing = np.zeros(SHAPE_VU, dtype=bool)
+    missing[:10, :] = True
+    masks: list[np.ndarray] = []
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        masks.append(args[1])
+        return fit_titan_center(*args, **kwargs)
+
+    monkeypatch.setattr(haze_module, 'fit_titan_center', _spy)
+    context = dataclasses.replace(
+        make_nav_context(image, extfov_margin_vu=(WINDOW_PX, WINDOW_PX)),
+        missing_data_mask_ext=missing,
+    )
+    feature = make_titan_feature(
+        predicted_center_vu=CENTER_VU, r_solid_px=R_SOLID_PX, r_env_px=R_ENV_PX, sun_angle_rad=0.0
+    )
+    TitanHazeNav().navigate([feature], context)
+    assert len(masks) == 1
+    assert np.array_equal(masks[0], ~missing)

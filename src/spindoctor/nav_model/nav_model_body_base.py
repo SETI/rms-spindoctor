@@ -242,6 +242,7 @@ class NavModelBodyBase(NavModel):
             np.asarray(context.sensor_mask_ext, bool)
             & ~np.asarray(context.saturation_mask_ext, bool)
             & ~np.asarray(context.cosmic_ray_mask_ext, bool)
+            & ~np.asarray(context.missing_data_mask_ext, bool)
         )
         # Count only *observable* lit pixels: a mostly-offscreen body's
         # silhouette extends past the sensor, and predicted flux that can

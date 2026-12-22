@@ -363,7 +363,7 @@ def _detect_image_sources(
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
         missing_mask: ``True`` where a pixel of ``image`` is missing; the saturated-star fit
-            leaves those pixels out.
+            and the background around a source leave those pixels out.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -407,7 +407,10 @@ def _detect_image_sources(
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
                 continue
-        bg = float(np.median(box))
+        # The sky around the source is that of the pixels read: a lost line beside it
+        # holds the fill, which would pull the median below the sky.
+        read_box = box[~missing_mask[v_lo:v_hi, u_lo:u_hi]]
+        bg = float(np.median(read_box if read_box.size else box))
         weights = np.clip(box - bg, 0.0, None)
         total = float(weights.sum())
         if total <= 0.0:

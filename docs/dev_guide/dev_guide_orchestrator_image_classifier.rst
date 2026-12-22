@@ -33,6 +33,9 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   such as the line ends a compressor cut.
 - ``noise_sigma`` — robust MAD-based noise sigma over the sensor pixels that were read.
   The missing pixels are left out, since their values are fill.
+- ``background_gradient_score`` — the amplitude of a plane fitted to block medians of the
+  sensor, over the residual scatter of the fit. The block medians take the pixels that were
+  read only, so the fill of the missing pixels does not read as a step.
 
 The decision tree is order-sensitive:
 

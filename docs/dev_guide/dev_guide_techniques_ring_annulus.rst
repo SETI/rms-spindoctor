@@ -127,7 +127,10 @@ Restrictions and assumptions
 
 - The orchestrator must populate
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` and
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`.
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` and
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. Only
+  the sensor pixels that were read take part in the correlation, so the fill of a lost line
+  is not data.
 - The composite template must have non-empty support in the search window. An empty
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.

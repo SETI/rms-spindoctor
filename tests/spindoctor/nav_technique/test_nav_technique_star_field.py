@@ -127,6 +127,42 @@ def test_detect_image_sources_finds_planted_stars(
         assert got[1] == pytest.approx(want[1], abs=0.01)
 
 
+def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Lost pixels around a star do not lower the sky its centroid is measured against.
+
+    A star on a flat sky sits where most of its box is lost, so the median of the whole
+    box is the fill.  The centroid is the one the same star has on a dark sky.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    center = (150.0, 150.0)
+    missing = np.ones((300, 300), dtype=bool)
+    missing[147:152, 149:152] = False
+    centroids = []
+    for sky in (0.0, 50.0):
+        image = _star_field_image([center], draw=draw_gaussian_star)
+        image += sky
+        image[missing] = 0.0
+        detected = _detect_image_sources(
+            image,
+            image_noise_sigma=1.0,
+            sigma_px=1.2,
+            detection_sigma=4.0,
+            centroid_box_half_px=3,
+            isolation_inner_px=4,
+            isolation_outer_px=6,
+            isolation_max_ratio=10.0,
+            saturated_mask=None,
+            missing_mask=missing,
+        )
+        assert len(detected) == 1
+        centroids.append((detected[0].v, detected[0].u))
+    assert centroids[1] == pytest.approx(centroids[0], abs=1e-6)
+
+
 def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> None:
     """With no detection agreeing with the catalog beyond chance, the brightest are taken."""
     detected = [_DetectedSource(v=40.0 * i, u=7.0 * i, peak_dn=100.0 - i) for i in range(6)]
