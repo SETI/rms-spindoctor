@@ -3645,38 +3645,48 @@ through that filter (the frame selection and masking are in the table's ``source
    :header-rows: 1
 
    * - Filter
+     - Measured on
      - Wavelength
      - Exponent
      - Bins
      - Frames
      - Measured range
    * - ``CL1+GRN``
-     - 568 nm
+     - wide and narrow angle
+     - 568 nm wide, 569 nm narrow
      - 0.85
      - 14, from 0 to 162.5 degrees
      - 67
      - 3.6 to 160.4 degrees
    * - ``CL1+CL2``
-     - 634 nm
+     - wide angle
+     - 634 nm wide, 651 nm narrow
      - 0.85
      - 4, from 0 to 60 degrees
      - 15
      - 12.5 to 50.1 degrees
    * - ``CL1+BL1``
-     - 463 nm
+     - wide angle
+     - 463 nm wide
      - 0.73
      - 10, from 0 to 142.5 degrees
      - 48
      - 13.1 to 141.5 degrees
 
+A curve is keyed by the filter combination, so a scene's curve does not depend on its camera:
+the narrow-angle camera's scene through ``CL1+CL2`` or ``CL1+GRN`` takes the same curve as
+the wide-angle camera's. The wavelength of each camera's passband of that name is the
+solar-weighted mean of the passband, and the two differ for the clear combination, whose
+wide-angle camera passband is bluer. The table's ``wavelength_nm`` and ``band`` keys carry
+the wide-angle wavelength and the cameras the frames came from. The narrow-angle camera has
+no ``CL1+BL1`` combination.
+
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
-summary tables, up to 5 frames in each 15 degree bin. The CL1+CL2 curve ends at 50.1
-degrees because the wide-angle frames from 60 to 135 degrees have at most one usable
-frame in a bin and none in two, and a curve does not span an empty bin. Its wavelength is
-the wide-angle camera's passband; the narrow-angle camera's CL1+CL2 passband has a
-solar-weighted mean of 651 nm. A narrow-angle scene without a filter draws Saturn with the
-CL1+CL2 curve. A Saturn through any other filter, such as a methane-band filter or a
-polarizer, is refused.
+summary tables, up to 5 frames in each 15 degree bin, each with the disc center and the limb
+in view. A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
+through any other filter, such as a methane-band filter or a polarizer, is refused, and so
+is a Saturn in a camera without a filter table, when it states none of its law, exponent,
+and normal albedo.
 
 The check on the green curve is a script over the measured frames. For each of the 20
 whole-disc wide-angle frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert
