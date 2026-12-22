@@ -16,8 +16,8 @@ what the three generators share:
 - :func:`pin_ring_epoch`, the call that sets a ring scene's time and Sun distance to the
   catalog epoch's.
 - :func:`add_saturn`, the call that gives a scene its planet and range.
-- :func:`ring_edges_emitted`, the ringlets whose edges the production ring model emits for a
-  scene, which a generator checks before it accepts a draw.
+- :func:`anchor_edges_resolved`, the geometric check that the production ring model emits an
+  edge of a scene's anchor ringlet, which a generator makes before it accepts a draw.
 - :func:`planet_covers_point` and :func:`ring_clearance_px`, the checks of a frame's
   geometry in the perspective view that renders the scene.
 
@@ -28,6 +28,7 @@ amplitude of an edge wave, is a draw over the size of an effect at the frame's s
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -36,16 +37,22 @@ from typing import Any
 import numpy as np
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.feature.feature_type import NavFeatureType
-from spindoctor.nav_model.nav_model import build_models_for_obs
-from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
-from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.nav_model.ring_polyline import FLAT_CURVATURE_THRESHOLD_PX
+from spindoctor.nav_model.rings.ring_feature import RingFeature
+from spindoctor.nav_model.rings.ring_filter import RingFeatureFilter
+from spindoctor.sim.instruments.navigator_link import resolve_extfov_margin, scene_camera_block
 from spindoctor.sim.instruments.resolvers import has_surface_scale, resolve_frame_rad_per_px
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.sim.shared.body_view import BodyView, camera_inside_ellipsoid, view_sight
 from spindoctor.sim.shared.ellipsoid import EllipsoidGeometry
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
+from spindoctor.sim.shared.ring_projection import (
+    RingProjection,
+    ring_plane_from_sky,
+    ring_radial_scale,
+    ring_sky_from_plane,
+)
 from spindoctor.support.time import utc_to_et
+from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'PLANET',
@@ -53,6 +60,7 @@ __all__ = [
     'RING_EPOCH_SUN_DISTANCE_AU',
     'RingletEntry',
     'add_saturn',
+    'anchor_edges_resolved',
     'catalog_ringlet',
     'catalog_ringlets',
     'edge_scale_limit_km_per_px',
@@ -61,7 +69,6 @@ __all__ = [
     'planet_covers_point',
     'ring_center_under',
     'ring_clearance_px',
-    'ring_edges_emitted',
     'ring_epoch',
 ]
 
@@ -80,6 +87,16 @@ PLANET_NORMAL_ALBEDO = 0.5
 # error by about the ring's distance over the range.  That ratio is under 0.5 for a frame at
 # 1 km/px of a ring 120,000 km from Saturn, and 24 passes leave under 0.001 px.
 _CENTER_ITERATIONS = 24
+
+# The points along an edge that :func:`_edge_is_drawn` traces through the frame.
+_EDGE_SAMPLES = 4000
+
+# The samples along each side of the grid that :func:`anchor_edges_resolved` evaluates.
+_CHECK_GRID = 64
+
+# The filter's debug messages go nowhere.
+_FILTER_LOGGER = logging.getLogger(__name__)
+_FILTER_LOGGER.addHandler(logging.NullHandler())
 
 
 @dataclass(frozen=True)
@@ -366,29 +383,185 @@ def ring_clearance_px(
     return nearest
 
 
-def ring_edges_emitted(scene: dict[str, Any]) -> set[str]:
-    """The ringlets whose edges the production ring model emits for a scene.
+def _edge_is_drawn(
+    radius_px: float,
+    lam_near: NDArrayFloatType,
+    *,
+    view: RingProjection,
+    center_vu: tuple[float, float],
+    field_vu: tuple[tuple[float, float], tuple[float, float]],
+    max_radial_px: float,
+) -> bool:
+    """Whether the ring model draws one edge as an edge, not as part of an annulus.
 
-    The check runs the navigator's own ring model on the rendered scene: its visibility,
-    resolvability, and emission gates read the projected radial resolution of the frame, which
-    a nominal scale in km per pixel does not give.  A ring system that the model draws as an
-    annulus, or drops, emits no edge.
+    The model draws an edge when its polyline in the extended field is straight, or spans
+    more than ``max_radial_px`` along the mean outward normal.  This function traces the
+    ring-plane circle through the view, over the longitudes in frame, and applies the same
+    two tests to the continuous curve.
+
+    Parameters:
+        radius_px: The edge's ring-plane radius, in pixels at the ring center.
+        lam_near: The longitudes, in radians, of grid samples near the edge.
+        view: The renderer's view.
+        center_vu: The ring center's image position ``(v, u)``.
+        field_vu: The extended field's ``((v_min, v_max), (u_min, u_max))``.
+        max_radial_px: The configured radial extent at or below which a curved edge joins the
+            annulus.
+
+    Returns:
+        True when the edge is straight or spans more than ``max_radial_px``.
+    """
+    if lam_near.size == 0:
+        return False
+    first = float(lam_near[0])
+    offset = (lam_near - first + math.pi) % (2.0 * math.pi) - math.pi
+    pad = 0.05 * float(offset.max() - offset.min()) + 1e-4
+    lam = first + np.linspace(float(offset.min()) - pad, float(offset.max()) + pad, _EDGE_SAMPLES)
+    dv, du = ring_sky_from_plane(np.asarray(radius_px), lam, projection=view)
+    inside = np.isfinite(dv) & np.isfinite(du)
+    for coordinate, (low, high) in zip(
+        (center_vu[0] + dv, center_vu[1] + du), field_vu, strict=True
+    ):
+        with np.errstate(invalid='ignore'):
+            inside &= (coordinate >= low) & (coordinate <= high)
+    dv, du = dv[inside], du[inside]
+    if dv.size < 3:
+        return True
+    points = np.stack([dv, du], axis=1)
+    centered = points - points.mean(axis=0)
+    *_, vh = np.linalg.svd(centered, full_matrices=False)
+    if float(np.abs(centered @ vh[-1]).max()) <= FLAT_CURVATURE_THRESHOLD_PX:
+        return True
+
+    def radius_at(shift_v: float, shift_u: float) -> NDArrayFloatType:
+        return ring_plane_from_sky(dv + shift_v, du + shift_u, projection=view)[0]
+
+    normals = np.stack(
+        [radius_at(0.5, 0.0) - radius_at(-0.5, 0.0), radius_at(0.0, 0.5) - radius_at(0.0, -0.5)],
+        axis=1,
+    )
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-300)
+    mean_normal = normals.mean(axis=0)
+    length = float(np.linalg.norm(mean_normal))
+    axis = mean_normal / length if length > 1e-6 else vh[-1]
+    projection = points @ axis
+    return float(projection.max() - projection.min()) > max_radial_px
+
+
+def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
+    """Whether the production ring model emits an edge of a scene's anchor ringlet.
+
+    The check reads the renderer's own ring projection, the pinhole view of
+    :func:`ring_center_under`, on a coarse grid.  The model routes the whole ring system to
+    an annulus when the mean finite radial resolution over the extended field reaches the
+    configured Saturn threshold, and its feature filter drops a two-edge ringlet narrower
+    than ``min_feature_pixels`` times the finest radial resolution along the ringlet's edges.
+    The grid spans the frame plus the camera's extended-field margin.  The ringlet passes
+    when:
+
+    - the mean finite radial resolution on the grid is below the threshold;
+    - the production :class:`~spindoctor.nav_model.rings.ring_filter.RingFeatureFilter` keeps
+      it, given the finest resolution on the grid within a grid step of each edge's radius;
+    - both of its edges cross the frame, which the grid's frame samples show.
 
     Parameters:
         scene: A complete scene mapping with a ring system that sets its planet and range.
+        key: The catalog key of the anchor ringlet, in either case.
 
     Returns:
-        The upper-cased names of the ringlets that carry an edge feature.
+        True when the model emits an edge of the ringlet.
+
+    Raises:
+        KeyError: If ``key`` is not an undated catalog ringlet with two edges.
     """
-    obs = ObsSim.from_file('/tmp/ring_edges.yaml', sim_params=scene)
-    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
-        obs, apply_gate=False
+    ringlet = next(
+        (entry for entry in catalog_ringlets() if entry.key.upper() == key.upper()), None
     )
-    return {
-        feature.feature_id.split(':')[2].upper()
-        for feature in prep.features
-        if feature.feature_type == NavFeatureType.RING_EDGE
-    }
+    if ringlet is None:
+        raise KeyError(f'{key!r} is not an undated catalog ringlet with two edges')
+    ring_system = scene['ring_system']
+    geometry = ring_system['geometry']
+    size_v, size_u = float(scene['size_v']), float(scene['size_u'])
+    rad_per_px = frame_rad_per_px(scene)
+    km_per_px = ring_system['range_km'] * rad_per_px
+    view = RingProjection(
+        geometry['opening_deg_obs'],
+        geometry['node_deg'],
+        distance=1.0 / rad_per_px,
+        axis_dv=geometry['center_v'] - size_v / 2.0,
+        axis_du=geometry['center_u'] - size_u / 2.0,
+    )
+    margin_v, margin_u = resolve_extfov_margin(
+        scene_camera_block(DEFAULT_CONFIG, scene).extfov_margin_vu,
+        DEFAULT_CONFIG.camera_block('sim').extfov_margin_vu,
+        int(size_v),
+    )
+
+    def sample(
+        v_range: tuple[float, float], u_range: tuple[float, float]
+    ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+        """The ring radius in km, radial resolution in km per pixel, and longitude on a grid."""
+        vs, us = np.meshgrid(
+            np.linspace(*v_range, _CHECK_GRID), np.linspace(*u_range, _CHECK_GRID), indexing='ij'
+        )
+        r, lam, x, y = ring_plane_from_sky(
+            vs - geometry['center_v'], us - geometry['center_u'], projection=view
+        )
+        scale = ring_radial_scale(r, x, y, projection=view)
+        finite = np.isfinite(r) & np.isfinite(scale)
+        return r[finite] * km_per_px, scale[finite] * km_per_px, lam[finite]
+
+    radius, resolution, longitude = sample(
+        (-margin_v, size_v + margin_v), (-margin_u, size_u + margin_u)
+    )
+    if radius.size == 0:
+        return False
+    emission = DEFAULT_CONFIG.navigation.feature_emission.ring_annulus.for_planet(PLANET)
+    if float(np.mean(resolution)) >= emission.kmpp_threshold:
+        return False
+    step_px = max(
+        (size_v + 2.0 * margin_v) / (_CHECK_GRID - 1), (size_u + 2.0 * margin_u) / (_CHECK_GRID - 1)
+    )
+
+    def min_res_at_radius(a: float) -> float | None:
+        """The finest resolution within one grid step of the circle of radius ``a``."""
+        near = np.abs(radius - a) <= resolution * step_px
+        return float(resolution[near].min()) if near.any() else None
+
+    catalog = DEFAULT_CONFIG.sky.rings.ring_features[PLANET]
+    feature_filter = RingFeatureFilter(
+        obs_time_et=ring_epoch(),
+        min_radius=float(radius.min()),
+        max_radius=float(radius.max()),
+        min_res_at_radius=min_res_at_radius,
+        fade_width_pix=catalog.fade_width_pix,
+        min_allowed_fade_width_pix=catalog.min_allowed_fade_width_pix,
+        min_feature_pixels=catalog.min_feature_pixels,
+        logger=_FILTER_LOGGER,
+    )
+    if not feature_filter.filter(
+        [RingFeature.from_entry(ringlet.key, catalog.features[ringlet.key])]
+    ):
+        return False
+    frame_radius, _, _ = sample((0.0, size_v), (0.0, size_u))
+    if frame_radius.size == 0:
+        return False
+    low, high = float(frame_radius.min()), float(frame_radius.max())
+    if not (low <= ringlet.inner_km and ringlet.outer_km <= high):
+        return False
+    center_vu = (geometry['center_v'], geometry['center_u'])
+    field_vu = ((-margin_v, size_v + margin_v), (-margin_u, size_u + margin_u))
+    return any(
+        _edge_is_drawn(
+            edge_km / km_per_px,
+            longitude[np.abs(radius - edge_km) <= resolution * step_px],
+            view=view,
+            center_vu=center_vu,
+            field_vu=field_vu,
+            max_radial_px=emission.max_radial_px,
+        )
+        for edge_km in (ringlet.inner_km, ringlet.outer_km)
+    )
 
 
 def add_saturn(

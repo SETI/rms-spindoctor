@@ -75,6 +75,7 @@ if str(_REPO) not in sys.path:
 from util.ring_frame import (  # noqa: E402
     RingletEntry,
     add_saturn,
+    anchor_edges_resolved,
     catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
@@ -82,7 +83,6 @@ from util.ring_frame import (  # noqa: E402
     pin_ring_epoch,
     planet_covers_point,
     ring_center_under,
-    ring_edges_emitted,
 )
 
 # The body families draw every body truth axis the renderer carries for
@@ -852,7 +852,7 @@ def _gen_ring_draw(rng: random.Random) -> dict[str, Any] | None:
         )
         scene['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
         pin_ring_epoch(scene)
-        if anchor.key.upper() in ring_edges_emitted(scene):
+        if anchor_edges_resolved(scene, anchor.key):
             return scene
     return None
 

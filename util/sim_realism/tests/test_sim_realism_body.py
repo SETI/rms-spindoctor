@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,7 +20,6 @@ from util.ring_frame import (
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     planet_covers_point,
-    ring_edges_emitted,
 )
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
@@ -32,7 +32,11 @@ from util.sim_realism.sim_realism_scenes import (
     matched_subject_bodies,
 )
 
+from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.nav_model.nav_model import build_models_for_obs
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.sim.render.driver import render_scene
@@ -223,6 +227,30 @@ def _ring_pixels(scene: dict[str, Any]) -> int:
     return int(np.count_nonzero(image != bare))
 
 
+def _emitted_ringlets(scene: dict[str, Any], path: Path) -> set[str]:
+    """The upper-cased names of the ringlets whose edges the production ring model emits.
+
+    The scene is rendered and the navigator's own ring model runs on it, so the result is the
+    reference for :func:`util.ring_frame.anchor_edges_resolved`.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+        path: A path that labels the observation.  The scene supplies its contents.
+
+    Returns:
+        The names of the ringlets that carry an edge feature.
+    """
+    obs = ObsSim.from_file(str(path), sim_params=scene)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    return {
+        feature.feature_id.split(':')[2].upper()
+        for feature in prep.features
+        if feature.feature_type == NavFeatureType.RING_EDGE
+    }
+
+
 def test_the_rings_of_a_large_matched_body_frame_stay_in_view() -> None:
     """The rings beside a 240 px body in a 512 px frame change the render."""
     scene = matched_scene(
@@ -275,10 +303,36 @@ def test_a_curved_ring_frame_keeps_its_class_opening() -> None:
     assert scene['ring_system']['geometry']['opening_deg_obs'] == 12.0
 
 
-def test_a_matched_ring_scene_that_can_emit_edges_does() -> None:
-    """The production ring model emits an edge of a narrow-angle frame at its drawn scale."""
-    scene = matched_scene('N1', 'ring_only_flat', 'coiss_nac', 0.5, size_vu=(512, 512))
-    assert ring_edges_emitted(scene)
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_the_ring_model_emits_an_edge_of_each_matched_ring_scene(
+    scene_class: str, tmp_path: Path
+) -> None:
+    """The production ring model emits an edge of a ringlet of each matched ring scene.
+
+    The generator accepts a frame once its geometric check finds that the model emits an edge
+    of the anchor ringlet, so the model's edges name one of the scene's ringlets.
+    """
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    names = {feature['name'] for feature in scene['ring_system']['features']}
+    assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
+
+
+def test_a_wide_angle_ring_plus_body_frame_takes_a_scale_above_the_edge_limit() -> None:
+    """No scale below the edge limit keeps Saturn out and the rings clear of the body.
+
+    The frame's floor scale is 21.7 km per pixel, which puts the camera 1.5 Saturn radii from
+    the planet.  The frame takes the first coarser scale of the fallback sequence.
+    """
+    scene = matched_scene(
+        'REP_coiss_calib_wac_256',
+        'ring_plus_body',
+        'coiss_calib_wac',
+        0.5,
+        size_vu=(256, 256),
+        diameter_px=60.0,
+    )
+    km_per_px = scene['ring_system']['range_km'] * frame_rad_per_px(scene)
+    assert km_per_px > edge_scale_limit_km_per_px()
 
 
 @pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])

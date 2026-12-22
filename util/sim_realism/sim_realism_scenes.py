@@ -39,6 +39,7 @@ from util.ring_frame import (
     PLANET,
     RingletEntry,
     add_saturn,
+    anchor_edges_resolved,
     catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
@@ -47,7 +48,6 @@ from util.ring_frame import (
     planet_covers_point,
     ring_center_under,
     ring_clearance_px,
-    ring_edges_emitted,
 )
 
 from spindoctor.config import DEFAULT_CONFIG
@@ -96,6 +96,11 @@ _RING_CLEARANCE_AIM_PX = 2.0
 _RING_DRAWS = 4
 # The redraws of a scale, below the one that emitted no edge, once the floor scale has emitted one.
 _RING_SCALE_REDRAWS = 2
+# A frame whose scales below the edge limit all fail to place the rings takes the first scale
+# above the limit in a geometric sequence from it: up to this many steps, each this many times
+# the last.
+_RING_COARSE_STEPS = 6
+_RING_COARSE_FACTOR = 1.25
 # The opening angle and the ring longitude of the two ring geometries.  A shallow opening
 # at the ansa turns each edge into a hairpin.  A steep opening at the end of the minor axis
 # leaves each edge nearly straight.
@@ -342,11 +347,13 @@ def ring_scene(
 
     The frame keeps its class's opening angle.  The frame is drawn again, at a new scale and
     with new ringlets, until Saturn stays out of it and the rings clear the body.  The scale
-    is then lowered until the production ring model emits an edge of the anchor ringlet: that
-    model gates on the projected radial resolution, which the opening foreshortens, so a scale
-    below the nominal edge limit can still emit none.  A frame whose floor scale emits no edge
-    at its class's opening is infeasible there, and takes the first draw that keeps Saturn out
-    and the rings clear, which the model draws as an annulus.
+    is then lowered until :func:`~util.ring_frame.anchor_edges_resolved` finds that the
+    production ring model emits an edge of the anchor ringlet: that model gates on the
+    projected radial resolution, which the opening foreshortens, so a scale below the nominal
+    edge limit can still emit none.  A frame whose floor scale emits no edge at its class's
+    opening is infeasible there, and takes the first draw that keeps Saturn out and the rings
+    clear, which the model draws as an annulus.  A frame whose draws below the edge limit all
+    fail takes the first coarser scale that has a placement (see :func:`_ring_scene_coarser`).
 
     Parameters:
         image_id: The matched real frame's image_id (drives the seed, the scale, and
@@ -375,7 +382,8 @@ def ring_scene(
         The scene mapping.
 
     Raises:
-        RuntimeError: If no draw keeps Saturn out of the frame and the rings clear.
+        RuntimeError: If no draw keeps Saturn out of the frame and the rings clear, at a scale
+            below the edge limit or in the coarser sequence above it.
     """
     seed = _seed_for(image_id)
     rng = random.Random(seed)
@@ -399,10 +407,87 @@ def ring_scene(
             return scene
         fallback = fallback or geometric
     if fallback is None:
+        fallback = _ring_scene_coarser(
+            random.Random(seed),
+            image_id,
+            instrument,
+            exposure_sec,
+            size_vu,
+            seed=seed,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+        )
+    if fallback is None:
         raise RuntimeError(
-            f'no ring frame of {image_id} keeps the rings clear in {_RING_DRAWS} draws'
+            f'no ring frame of {image_id} keeps the rings clear in {_RING_DRAWS} draws, or at '
+            f'any of {_RING_COARSE_STEPS} scales above the edge limit'
         )
     return fallback
+
+
+def _ring_scene_coarser(
+    rng: random.Random,
+    image_id: str,
+    instrument: str,
+    exposure_sec: float,
+    size_vu: tuple[int, int],
+    *,
+    seed: int,
+    curved: bool,
+    with_body: bool,
+    diameter_px: float,
+    phase_angle_deg: float,
+    normal_albedo: float | None,
+    illumination_deg: float,
+) -> dict[str, Any] | None:
+    """The first ring scene above the edge limit that keeps Saturn out and the rings clear.
+
+    A frame whose camera cannot stand outside Saturn at a scale below the edge limit, such as a
+    wide-angle frame with a body in it, has no frame that the production ring model draws as
+    edges.  The model draws it as an annulus.  The scale then rises from the limit in
+    :data:`_RING_COARSE_STEPS` steps of :data:`_RING_COARSE_FACTOR` each, and the first scale
+    with a placement gives the scene.
+
+    Parameters:
+        rng: The generator the anchor ringlet is drawn from.
+        image_id: The matched real frame's image_id.
+        instrument: Sim instrument name.
+        exposure_sec: The real frame's exposure.
+        size_vu: The real frame's (v, u) shape.
+        seed: The frame's seed.
+        curved: True for the shallow opening at the ansa.
+        with_body: Whether a body sits at the frame center.
+        diameter_px: The real body's predicted apparent diameter.
+        phase_angle_deg: The real frame's phase angle.
+        normal_albedo: The real body's normal albedo, or None.
+        illumination_deg: The in-image direction the real body's light comes from.
+
+    Returns:
+        The scene, or None when no scale of the sequence has a placement.
+    """
+    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
+    limit = edge_scale_limit_km_per_px()
+    for step in range(1, _RING_COARSE_STEPS + 1):
+        placed = _ring_scene_at(
+            base,
+            rng,
+            limit * _RING_COARSE_FACTOR**step,
+            seed=seed,
+            size_vu=size_vu,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+        )
+        if placed is not None:
+            return placed[0]
+    return None
 
 
 def _body_offset_point(
@@ -686,16 +771,16 @@ def _ring_scene_draw(
     if first is None:
         return None, None
     scene, key = first
-    if key in ring_edges_emitted(scene):
+    if anchor_edges_resolved(scene, key):
         return scene, scene
     at_floor = at(floor)
-    if at_floor is None or at_floor[1] not in ring_edges_emitted(at_floor[0]):
+    if at_floor is None or not anchor_edges_resolved(*at_floor):
         return None, scene
     for _ in range(_RING_SCALE_REDRAWS):
         upper = km_per_px
         km_per_px = rng.uniform(floor, upper)
         drawn = at(km_per_px)
-        if drawn is not None and drawn[1] in ring_edges_emitted(drawn[0]):
+        if drawn is not None and anchor_edges_resolved(*drawn):
             return drawn[0], scene
     return at_floor[0], scene
 

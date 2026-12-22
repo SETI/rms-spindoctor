@@ -23,9 +23,12 @@ from util.ring_frame import (
     planet_covers_point,
     ring_center_under,
     ring_clearance_px,
-    ring_edges_emitted,
 )
 
+from spindoctor.feature.feature_type import NavFeatureType
+from spindoctor.nav_model.nav_model import build_models_for_obs
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS
@@ -54,6 +57,30 @@ def _load_scene_gen() -> ModuleType:
 
 
 scene_gen = _load_scene_gen()
+
+
+def _emitted_ringlets(scene: dict[str, Any], path: Path) -> set[str]:
+    """The upper-cased names of the ringlets whose edges the production ring model emits.
+
+    The scene is rendered and the navigator's own ring model runs on it, so the result is the
+    reference for :func:`util.ring_frame.anchor_edges_resolved`.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+        path: A path that labels the observation.  The scene supplies its contents.
+
+    Returns:
+        The names of the ringlets that carry an edge feature.
+    """
+    obs = ObsSim.from_file(str(path), sim_params=scene)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    return {
+        feature.feature_id.split(':')[2].upper()
+        for feature in prep.features
+        if feature.feature_type == NavFeatureType.RING_EDGE
+    }
 
 
 def _bodies(
@@ -406,7 +433,7 @@ def test_a_face_on_ring_circle_lies_its_radius_from_its_center() -> None:
     assert gap == pytest.approx(1000.0, abs=1.0)
 
 
-def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet() -> None:
+def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet(tmp_path: Path) -> None:
     """The production ring model emits an edge of the ringlet that the draw anchors on.
 
     The draw of seed 1857 once chose a 18 km ringlet at a foreshortening that left it
@@ -414,7 +441,7 @@ def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet() -> None:
     """
     scene = scene_gen.gen_ring(random.Random(1857))
     names = {feature['name'] for feature in scene['ring_system']['features']}
-    assert names & ring_edges_emitted(scene)
+    assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
 
 
 def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
