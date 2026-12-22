@@ -331,10 +331,10 @@ class CreateSimulatedImageModel(QMainWindow):
         # The frame's plate scale sets the bodies' ranges, and so their tab order.
         self.object_tabs.refresh_ranges()
         # The camera, the detector model, and the binning decide which artifact modes the
-        # scene can use, and the camera decides the PSF shown by the preview.
+        # scene can use, and the camera and its published sigma decide the PSF shown by the preview.
         self._artifacts_panel.show_availability(self.sim_params)
         self._show_real_frame_controls()
-        if panel is self._general_panel:
+        if panel is self._general_panel or panel is self._instrument_config_panel:
             self.psf_preview.refresh()
         self._updater.request_update()
 

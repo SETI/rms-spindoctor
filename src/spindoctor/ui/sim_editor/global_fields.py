@@ -33,7 +33,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset import dataset_names
 from spindoctor.nav_technique.confidence_config import shipped_techniques
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
-from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
+from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config, scene_camera_block
 from spindoctor.sim.instruments.resolvers import (
     default_sun_distance_body,
     has_surface_scale,
@@ -731,7 +731,12 @@ class PsfPreview:
         """Draw the scene camera's star PSF into the inset, if it is expanded."""
         if not self.group.isChecked():
             return
-        inst_config = resolve_sim_inst_config(DEFAULT_CONFIG, self._scene().get('instrument'))
+        scene = self._scene()
+        try:
+            inst_config = scene_camera_block(DEFAULT_CONFIG, scene)
+        except ValueError:
+            # An overlay that the schema refuses leaves the camera's own value shown.
+            inst_config = resolve_sim_inst_config(DEFAULT_CONFIG, scene.get('instrument'))
         sigma = inst_config.star_psf_sigma
         size = 25
         coords = np.arange(size) - size // 2
