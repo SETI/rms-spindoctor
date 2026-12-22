@@ -742,7 +742,7 @@ def test_saturn_is_drawn_differently_in_another_measured_filter(filter_name: str
 
 @pytest.mark.parametrize('filter_name', _MEASURED_FILTERS)
 def test_body_law_reads_the_exponent_of_the_scenes_filter(filter_name: str) -> None:
-    """The law of a body that states neither key is Minnaert at the filter curve's exponent."""
+    """The law of a body that states no law and no exponent is Minnaert at the filter curve's."""
     body = lit_body(
         _ellipsoid(name='SATURN'),
         illumination_angle=0.0,
@@ -772,7 +772,7 @@ def test_a_body_named_saturn_is_refused_in_an_unmeasured_filter() -> None:
 
 
 def test_a_body_named_saturn_is_refused_by_a_camera_without_a_filter_table() -> None:
-    """A camera without a filter table has no curve to take, and the refusal says so."""
+    """A camera without a filter table has no curve to take, and the refusal names that cause."""
     with pytest.raises(SimSceneValidationError, match='in a camera without a filter table'):
         _drawn(_ellipsoid(name='SATURN'))
 
