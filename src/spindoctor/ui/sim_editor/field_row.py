@@ -14,6 +14,7 @@ the paths read, and it stays editable while it is marked.
 """
 
 import enum
+import math
 import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -33,7 +34,7 @@ from PyQt6.QtWidgets import (
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.support.time import utc_to_et
-from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NumberBox
+from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NanBox, NumberBox
 
 __all__ = [
     'REFUSAL_PREFIX',
@@ -256,6 +257,9 @@ class FieldRow(QWidget):
             if control.step is not None:
                 editor.setSingleStep(int(control.step))
             editor.valueChanged.connect(self._on_value_edited)
+        elif control.allows_nan:
+            editor = NanBox(control)
+            editor.valueChanged.connect(self._on_value_edited)
         else:
             editor = NumberBox()
             editor.setDecimals(control.decimals)
@@ -360,8 +364,10 @@ class FieldRow(QWidget):
             else:
                 editor.clear()
         else:
-            # A time authored as an ISO date-time string shows as TDB seconds.
-            editor.setValue(utc_to_et(value) if isinstance(value, str) else float(value))
+            # A time authored as an ISO date-time string shows as TDB seconds, and a
+            # marker authored as the string NaN shows as NaN.
+            is_time = isinstance(value, str) and not self.control.allows_nan
+            editor.setValue(utc_to_et(value) if is_time else float(value))
             # The control rounds and clamps in its own way.  Its value is the one to
             # compare an edit with.
             self._displayed = editor.value()
@@ -446,6 +452,8 @@ class FieldRow(QWidget):
         if value is None:
             return self.control.declaration.default
         control = self.control
+        if control.allows_nan and (isinstance(value, str) or math.isnan(value)):
+            return math.nan
         if control.kind in ('int', 'float') and not control.minimum <= value <= control.maximum:
             self._unwritable = value
             return None

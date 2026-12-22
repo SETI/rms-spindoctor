@@ -10,6 +10,7 @@ item of a list of a fixed number of numbers.
 """
 
 import dataclasses
+import math
 import re
 import types
 import typing
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal
 
-from annotated_types import Len
+from annotated_types import Gt, Len
 from pydantic import AfterValidator
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QValidator
@@ -32,6 +33,7 @@ from spindoctor.sim.scene.declare import (
     IntWithin,
     declaration_of,
     editor_label,
+    required,
     scene_key,
 )
 
@@ -39,10 +41,14 @@ __all__ = [
     'ControlKind',
     'FieldControl',
     'ListBox',
+    'MappingField',
+    'NanBox',
     'NumberBox',
     'describe_key',
     'field_control',
+    'mapping_field',
     'number_text',
+    'value_control',
 ]
 
 #: The kinds of generated control: a check box, a list of choices, a number, a whole
@@ -171,6 +177,8 @@ class FieldControl:
             above; 0 for any other control.
         item_kind: The kind of each item of a list control, float or int.
         path: The key's full path in the scene, shown in the tooltip.  The key when empty.
+        allows_nan: Whether the key's value may also be NaN, which a ``float`` control
+            shows as the text ``NaN`` below its range.
     """
 
     key: str
@@ -185,6 +193,7 @@ class FieldControl:
     length: int = 0
     item_kind: ControlKind = 'float'
     path: str = ''
+    allows_nan: bool = False
 
     @property
     def absent_text(self) -> str:
@@ -360,6 +369,87 @@ def _number_control(
     return 'float', low, high, decimals, step
 
 
+@dataclass(frozen=True)
+class MappingField:
+    """The parts of a field that holds a mapping, alone or beside one other type.
+
+    Parameters:
+        key_kind: How the editor edits a key: ``int`` for a whole number, else ``text``.
+        key_minimum: The smallest whole-number key.
+        key_maximum: The largest whole-number key.
+        value: The type of each value.
+        alternative: The other member of the field's union, such as the one margin that
+            a table of margins also stands for, or None.
+    """
+
+    key_kind: Literal['int', 'text']
+    key_minimum: float
+    key_maximum: float
+    value: Any
+    alternative: Any
+
+
+def mapping_field(annotation: Any) -> MappingField | None:
+    """Read a field that holds a mapping, alone or in a union with one other type.
+
+    Parameters:
+        annotation: The field's resolved annotation, with its extras.
+
+    Returns:
+        The key and value types, or None for any other field.
+    """
+    base, _ = _split_annotated(annotation)
+    members = [base]
+    if typing.get_origin(base) in (typing.Union, types.UnionType):
+        members = [member for member in typing.get_args(base) if member is not type(None)]
+    maps = [m for m in members if typing.get_origin(_split_annotated(m)[0]) is dict]
+    others = [m for m in members if m not in maps]
+    if len(maps) != 1 or len(others) > 1:
+        return None
+    key_type, value = typing.get_args(_split_annotated(maps[0])[0])
+    key_base, key_extras = _split_annotated(key_type)
+    if key_base is int:
+        number = _number_control(int, key_extras, None)
+        if number is None:
+            return None
+        # A whole-number key is written as digits, so it is not negative; ``Gt`` raises it.
+        low = max(0.0, number[1])
+        for extra in key_extras:
+            if isinstance(extra, Gt):
+                low = max(low, float(typing.cast(float, extra.gt)) + 1.0)
+        return MappingField('int', low, number[2], value, others[0] if others else None)
+    if key_base is str:
+        return MappingField('text', 0.0, 0.0, value, others[0] if others else None)
+    return None
+
+
+def value_control(
+    annotation: Any, *, key: str, description: str, label: str
+) -> FieldControl | None:
+    """The control of a value that is a fixed number of numbers, as a mapping holds.
+
+    Parameters:
+        annotation: The value's resolved annotation, with its extras.
+        key: The path shown in the tooltip.
+        description: What the value means.
+        label: The control's label.
+
+    Returns:
+        The control, or None for a value that no generated control edits.
+    """
+    item = required('idealized', description, label=label)
+    item.name = 'value'
+    control = field_control(item, annotation)
+    return None if control is None else dataclasses.replace(control, key=key)
+
+
+def _is_number_or_nan(members: list[Any]) -> bool:
+    """Whether a union's members are a float and the literal ``'NaN'``."""
+    literals = [member for member in members if typing.get_origin(member) is Literal]
+    others = [_split_annotated(member)[0] for member in members if member not in literals]
+    return len(literals) == 1 and typing.get_args(literals[0]) == ('NaN',) and others == [float]
+
+
 def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl | None:
     """How the editor edits a scene field, or None if a generated control cannot edit it.
 
@@ -385,8 +475,13 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
     # Extras may wrap the whole optional type, such as the alias of a field whose key
     # differs from its name.
     base, outer = _split_annotated(annotation)
+    allows_nan = False
     if typing.get_origin(base) in (typing.Union, types.UnionType):
         members = [member for member in typing.get_args(base) if member is not type(None)]
+        if _is_number_or_nan(members):
+            # A number that may also be NaN, written as a number or the string ``NaN``.
+            members = [member for member in members if typing.get_origin(member) is not Literal]
+            allows_nan = True
         if len(members) != 1:
             return None
         base = members[0]
@@ -444,6 +539,7 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
         maximum=high,
         decimals=decimals if kind == 'float' else _DEFAULT_DECIMALS,
         step=step,
+        allows_nan=allows_nan,
     )
 
 
@@ -539,6 +635,36 @@ class NumberBox(QDoubleSpinBox):
         if self.minimum() <= value <= self.maximum():
             return QValidator.State.Acceptable, text, pos
         return QValidator.State.Intermediate, text, pos
+
+
+class NanBox(NumberBox):
+    """A number control that also holds NaN, shown as ``NaN`` at the bottom of its range.
+
+    NaN is a value one step below the range, which the box shows as its special text.
+
+    Parameters:
+        control: The row's generated control, whose range the number keeps.
+    """
+
+    def __init__(self, control: FieldControl) -> None:
+        """Build the box with the range of ``control`` and the NaN value below it."""
+        super().__init__()
+        self.setDecimals(control.decimals)
+        step = 10.0**-control.decimals
+        self._nan_value = control.minimum - step
+        self.setRange(self._nan_value, control.maximum)
+        self.setSpecialValueText('NaN')
+        if control.step is not None:
+            self.setSingleStep(control.step)
+
+    def value(self) -> float:
+        """The number shown, or NaN while the box shows ``NaN``."""
+        shown = super().value()
+        return math.nan if shown == self.minimum() else shown
+
+    def setValue(self, val: float) -> None:
+        """Show ``val``, or ``NaN`` for NaN."""
+        super().setValue(self.minimum() if math.isnan(val) else val)
 
 
 class ListBox(QWidget):

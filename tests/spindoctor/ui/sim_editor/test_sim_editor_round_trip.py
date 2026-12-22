@@ -17,6 +17,8 @@ The per-tab widget-state tests (absent-key discipline, per-key edits) live in
 
 import dataclasses
 import os
+import types
+import typing
 from pathlib import Path
 from typing import Any, get_type_hints
 
@@ -638,22 +640,65 @@ def test_load_full_scene_fills_the_sun_panel(
     assert model._sun_panel.controls.block() == _FULL_SCENE['sun']
 
 
-def _key_paths(value: Any, prefix: str = '') -> set[str]:
+def _key_paths(value: Any, prefix: str = '', named: frozenset[str] = frozenset()) -> set[str]:
     """Collect every nested mapping key of ``value`` as a dotted path.
 
     List entries contribute their element keys without an index component, so
-    two features' key sets union into one path namespace.
+    two features' key sets union into one path namespace.  A mapping whose path is in
+    ``named`` is keyed by names the scene chooses, such as technique names: its values
+    contribute their keys without the name, as the field table declares them.
     """
     paths: set[str] = set()
-    if isinstance(value, dict):
+    if isinstance(value, dict) and prefix in named:
+        # The scene's names are not keys of the field table: read each value as an
+        # entry, whose keys the table declares under the mapping's own path.
+        for sub in value.values():
+            if isinstance(sub, dict):
+                for key, inner in sub.items():
+                    path = f'{prefix}.{key}'
+                    paths.add(path)
+                    paths |= _key_paths(inner, path, named)
+    elif isinstance(value, dict):
         for key, sub in value.items():
             path = f'{prefix}.{key}' if prefix else str(key)
             paths.add(path)
-            paths |= _key_paths(sub, path)
+            paths |= _key_paths(sub, path, named)
     elif isinstance(value, list):
         for entry in value:
-            paths |= _key_paths(entry, prefix)
+            paths |= _key_paths(entry, prefix, named)
     return paths
+
+
+def _holds_mapping(annotation: Any) -> bool:
+    """Whether a field's type is a mapping, alone or as a member of a union."""
+    members = (
+        typing.get_args(annotation)
+        if typing.get_origin(annotation)
+        in (
+            typing.Union,
+            types.UnionType,
+        )
+        else (annotation,)
+    )
+    for member in members:
+        if typing.get_origin(member) is typing.Annotated:
+            member = typing.get_args(member)[0]
+        if typing.get_origin(member) is dict:
+            return True
+    return False
+
+
+def _named_key_paths(cls: type, prefix: str = '') -> frozenset[str]:
+    """Collect the path of every field of a typed block that holds a mapping from names."""
+    paths: set[str] = set()
+    hints = get_type_hints(cls, include_extras=True)
+    for item in dataclasses.fields(cls):
+        path = f'{prefix}.{scene_key(item)}' if prefix else scene_key(item)
+        if _holds_mapping(hints[item.name]):
+            paths.add(path)
+        for record in typed_blocks(hints[item.name]).records:
+            paths |= _named_key_paths(record, path)
+    return frozenset(paths)
 
 
 def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
@@ -683,8 +728,6 @@ _KEYS_WITHOUT_CONTROLS = {
     # Key paths declared equal on purpose in the scene and in instrument_config, which
     # is set in YAML only; the General tab lists the declarations and removes them only.
     'published_equals_truth': 'set in YAML only',
-    # Each navigation technique's expected result, keyed by technique name.
-    'expected.techniques': 'set in YAML only',
     # Written by the save: the scene file's format version and its file name.
     'schema_version': 'written by the save',
     'scene_name': 'written by the save',
@@ -733,10 +776,11 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
         mode.group.setChecked(True)
     for panel in model._all_panels():
         _set_every_key(panel)
-    authored = _key_paths(model.sim_params)
+    named = _named_key_paths(Scene)
+    authored = _key_paths(model.sim_params, named=named)
     for mode in artifacts.modes.values():
         set_row(mode.controls.rows[mode.mode.activation])
-    authored |= _key_paths(model.sim_params)
+    authored |= _key_paths(model.sim_params, named=named)
     declared = _type_key_paths(Scene)
     exempt = {
         path

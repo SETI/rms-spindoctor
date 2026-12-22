@@ -6980,11 +6980,14 @@ loaded scene carries through unedited:
   only;
 * ``published_equals_truth``, the key paths that a scene declares equal on purpose in
   its own keys and in ``instrument_config``, which the General tab lists with a remove
-  button on each path and no control to add one;
-* ``expected.techniques``, each navigation technique's expected result keyed by the
-  technique's name, set in YAML only; and
+  button on each path and no control to add one; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's
   version and the file's name.
+
+A field that maps names to values, such as ``expected.techniques``, is edited by a
+``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name, offers
+each name from the panel's list once, and sends a name that another entry uses back to its
+earlier value.
 
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of

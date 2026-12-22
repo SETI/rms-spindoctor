@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.dataset import dataset_names
+from spindoctor.nav_technique.confidence_config import shipped_techniques
 from spindoctor.sim.instruments.catalog import GENERIC_INSTRUMENT, sim_instrument_names
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.instruments.resolvers import (
@@ -42,7 +43,7 @@ from spindoctor.sim.scene.declare import declaration_of, scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import DEFAULT_BINNING
 from spindoctor.sim.scene.idealized import SceneSun
-from spindoctor.sim.scene.truth import Expected, RealFrame, SpkError
+from spindoctor.sim.scene.truth import FUSED_TECHNIQUE, Expected, RealFrame, SpkError
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_echo import stale_truth_declarations
 from spindoctor.sim.scene.truth_sky import SkyCounts, sky_counts_law
@@ -464,6 +465,18 @@ def build_sky_counts_panel(
     )
 
 
+def technique_names(_scene: Mapping[str, Any]) -> list[str]:
+    """The names an ``expected.techniques`` entry may take: the fused answer, then each technique.
+
+    Parameters:
+        _scene: A scene mapping.
+
+    Returns:
+        ``fused``, then the name of each technique the package ships, in registration order.
+    """
+    return [FUSED_TECHNIQUE, *(technique.name for technique in shipped_techniques())]
+
+
 def build_expected_panel(
     scene: Callable[[], dict[str, Any]], on_edit: Callable[[BlockPanel], None]
 ) -> BlockPanel:
@@ -483,7 +496,10 @@ def build_expected_panel(
         scene=scene,
         on_edit=on_edit,
         title='Expected outcome (test-only)',
-        choices={'status_reason': lambda _scene: [reason.value for reason in NavStatusReason]},
+        choices={
+            'status_reason': lambda _scene: [reason.value for reason in NavStatusReason],
+            'techniques': technique_names,
+        },
     )
 
 
