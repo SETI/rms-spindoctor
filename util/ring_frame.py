@@ -37,7 +37,11 @@ import numpy as np
 from pdslogger import NullLogger
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.nav_model.ring_polyline import FLAT_CURVATURE_THRESHOLD_PX
+from spindoctor.nav_model.ring_polyline import (
+    _is_straight_line,
+    _polyline_from_edge_mask,
+    _radial_extent_px,
+)
 from spindoctor.nav_model.rings.ring_feature import RingFeature
 from spindoctor.nav_model.rings.ring_filter import RingFeatureFilter
 from spindoctor.sim.instruments.navigator_link import resolve_extfov_margin, scene_camera_block
@@ -51,8 +55,9 @@ from spindoctor.sim.shared.ring_projection import (
     ring_radial_scale,
     ring_sky_from_plane,
 )
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.time import utc_to_et
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'PLANET',
@@ -382,6 +387,35 @@ def ring_clearance_px(
     return nearest
 
 
+def _border_atop(values: NDArrayFloatType, value: float) -> NDArrayBoolType:
+    """The pixels of an array nearest the transition across a value.
+
+    This is the array form of the border the production ring model reads for each edge: of
+    each neighboring pair of pixels that straddle ``value``, the one closer to it.
+
+    Parameters:
+        values: The array, with NaN where the pixel is off the ring plane.
+        value: The value that defines the border.
+
+    Returns:
+        A boolean array of the shape of ``values``, True on the border.
+    """
+    with np.errstate(invalid='ignore'):
+        sign = np.sign(values - value)
+        distance = np.abs(values - value)
+    border = distance == 0.0
+    for axis in range(values.ndim):
+        low = [slice(None)] * values.ndim
+        high = [slice(None)] * values.ndim
+        low[axis], high[axis] = slice(None, -1), slice(1, None)
+        low_t, high_t = tuple(low), tuple(high)
+        with np.errstate(invalid='ignore'):
+            straddle = sign[low_t] == -sign[high_t]
+            border[low_t] |= straddle & (distance[low_t] <= distance[high_t])
+            border[high_t] |= straddle & (distance[high_t] <= distance[low_t])
+    return np.asarray(border, dtype=bool)
+
+
 def _edge_is_drawn(
     radius_px: float,
     lam_near: NDArrayFloatType,
@@ -394,9 +428,11 @@ def _edge_is_drawn(
     """Whether the ring model draws one edge as an edge, not as part of an annulus.
 
     The model draws an edge when its polyline in the extended field is straight, or spans
-    more than ``max_radial_px`` along the mean outward normal.  This function traces the
-    ring-plane circle through the view, over the longitudes in frame, and applies the same
-    two tests to the continuous curve.
+    more than ``max_radial_px`` along the mean outward normal.  The model builds that
+    polyline from the edge's border pixels.  This function traces the ring-plane circle
+    through the view, over the longitudes in frame, to find the pixels the edge crosses.  It
+    then takes the border pixels of the ring radius there and applies the model's own polyline
+    functions to them.
 
     Parameters:
         radius_px: The edge's ring-plane radius, in pixels at the ring center.
@@ -417,34 +453,29 @@ def _edge_is_drawn(
     pad = 0.05 * float(offset.max() - offset.min()) + 1e-4
     lam = first + np.linspace(float(offset.min()) - pad, float(offset.max()) + pad, _EDGE_SAMPLES)
     dv, du = ring_sky_from_plane(np.asarray(radius_px), lam, projection=view)
-    inside = np.isfinite(dv) & np.isfinite(du)
-    for coordinate, (low, high) in zip(
-        (center_vu[0] + dv, center_vu[1] + du), field_vu, strict=True
-    ):
+    pixels = np.stack([np.floor(center_vu[0] + dv), np.floor(center_vu[1] + du)], axis=1)
+    inside = np.isfinite(pixels).all(axis=1)
+    for axis, (low, high) in enumerate(field_vu):
         with np.errstate(invalid='ignore'):
-            inside &= (coordinate >= low) & (coordinate <= high)
-    dv, du = dv[inside], du[inside]
-    if dv.size < 3:
+            inside &= (pixels[:, axis] >= low) & (pixels[:, axis] < high)
+    pixels = pixels[inside]
+    if pixels.shape[0] < 3:
         return True
-    points = np.stack([dv, du], axis=1)
-    centered = points - points.mean(axis=0)
-    *_, vh = np.linalg.svd(centered, full_matrices=False)
-    if float(np.abs(centered @ vh[-1]).max()) <= FLAT_CURVATURE_THRESHOLD_PX:
-        return True
-
-    def radius_at(shift_v: float, shift_u: float) -> NDArrayFloatType:
-        return ring_plane_from_sky(dv + shift_v, du + shift_u, projection=view)[0]
-
-    normals = np.stack(
-        [radius_at(0.5, 0.0) - radius_at(-0.5, 0.0), radius_at(0.0, 0.5) - radius_at(0.0, -0.5)],
-        axis=1,
+    # The window is the trace's bounding box plus three pixels on each side, clipped to the
+    # field.  The border and the polyline functions read only the pixels beside each pixel, so
+    # a window that ends inside the field gives the border the full field would.
+    origin = np.array([field_vu[0][0], field_vu[1][0]], dtype=np.float64)
+    shape = np.array([field_vu[0][1], field_vu[1][1]], dtype=np.float64) - origin
+    first_px = np.maximum(pixels.min(axis=0) - origin - 3.0, 0.0).astype(int)
+    last_px = np.minimum(pixels.max(axis=0) - origin + 4.0, shape).astype(int)
+    window_v, window_u = np.meshgrid(
+        np.arange(first_px[0], last_px[0]) + PIXEL_CENTER_TO_CORNER_PX + origin[0] - center_vu[0],
+        np.arange(first_px[1], last_px[1]) + PIXEL_CENTER_TO_CORNER_PX + origin[1] - center_vu[1],
+        indexing='ij',
     )
-    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-300)
-    mean_normal = normals.mean(axis=0)
-    length = float(np.linalg.norm(mean_normal))
-    axis = mean_normal / length if length > 1e-6 else vh[-1]
-    projection = points @ axis
-    return float(projection.max() - projection.min()) > max_radial_px
+    ring_radius = ring_plane_from_sky(window_v, window_u, projection=view)[0]
+    vertices, normals = _polyline_from_edge_mask(_border_atop(ring_radius, radius_px), ring_radius)
+    return _is_straight_line(vertices) or _radial_extent_px(vertices, normals) > max_radial_px
 
 
 def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:

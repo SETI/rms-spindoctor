@@ -18,8 +18,12 @@ import numpy as np
 import pytest
 from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
+    add_saturn,
+    anchor_edges_resolved,
+    catalog_ringlet,
     catalog_ringlets,
     edge_scale_limit_km_per_px,
+    pin_ring_epoch,
     planet_covers_point,
     ring_center_under,
     ring_clearance_px,
@@ -442,6 +446,26 @@ def test_a_ring_scene_emits_an_edge_of_its_anchor_ringlet(tmp_path: Path) -> Non
     scene = scene_gen.gen_ring(random.Random(1857))
     names = {feature['name'] for feature in scene['ring_system']['features']}
     assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
+
+
+def test_a_ringlet_whose_rasterized_edges_curve_is_not_resolved(tmp_path: Path) -> None:
+    """A ringlet whose border pixels the model draws as an annulus fails the check.
+
+    Face-on at 10 km per pixel on a 220 px frame, with the ring center at the given position,
+    each edge's nearest-pixel polyline deviates from a line by more than a pixel and spans
+    two pixels radially, so the production model emits no edge.  The continuous curve
+    deviates by less than a pixel.
+    """
+    scene = scene_gen._base(random.Random(_SEED), size=220, frame='ring')
+    ringlet = next(r for r in catalog_ringlets() if r.key == 'feature_24_23_ringlet')
+    scene['ring_system'] = {
+        'geometry': {'opening_deg_obs': 90.0, 'node_deg': 0.0},
+        'features': [catalog_ringlet(ringlet, tau=2.0, navigable=True)],
+    }
+    pin_ring_epoch(scene)
+    add_saturn(scene, (110.0, -8940.336257), km_per_px=10.0, opening_deg_obs=90.0, node_deg=0.0)
+    assert not anchor_edges_resolved(scene, ringlet.key)
+    assert not _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
 
 
 def test_a_planted_orbit_error_is_declared_on_both_edges() -> None:
