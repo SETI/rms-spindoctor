@@ -6729,7 +6729,8 @@ the object tabs), ``RenderDisplay`` (the picture and its status-bar labels), ``P
 the edited scene. Each object reads it through a callable, since loading a scene replaces
 it, and each reaches the others only through the callables passed to it by the window: a
 right click on the picture shows the object's tab through one, and a drag reloads the
-object's panel through another.
+object's panel through another. A drag of the rings or of their planet moves both centers
+and reloads both panels.
 
 .. list-table::
    :widths: 30 70

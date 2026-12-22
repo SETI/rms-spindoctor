@@ -537,12 +537,33 @@ def test_deleting_the_last_feature_is_refused_while_moonlets_exist(model: Any) -
     assert len(model.sim_params['ring_system']['features']) == 1
 
 
-def test_a_drag_shows_the_moved_center(model: Any) -> None:
-    """Dragging a ring moves the system's center, and its page shows the new center."""
-    _loaded(model, _FULL_RING_SYSTEM)
-    model.display.selected_model_key = ('ring', 0)
+def _dragged(model: Any, kind: str) -> None:
+    """Load the full ring system with its planet and drag ``kind`` 3 px down."""
+    _loaded_with_planet(model, _FULL_RING_SYSTEM)
+    model.display.selected_model_key = (kind, 0)
     model.display.last_drag_img_vu = (10.0, 10.0)
     model.display.move_selected_by(13.0, 10.0)
+
+
+def test_a_drag_shows_the_moved_center(model: Any) -> None:
+    """Dragging a ring moves the system's center, and its page shows the new center."""
+    _dragged(model, 'ring')
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
+    assert row.editor.value() == pytest.approx(43.0)
+
+
+def test_a_ring_drag_moves_the_planet_too(model: Any) -> None:
+    """Dragging a ring carries its planet along, so the scene stays valid."""
+    _dragged(model, 'ring')
+    validate_sim_params(model.sim_params)
+    row = model.object_tabs.body_panels[0].rows()['center_v']
+    assert row.editor.value() == pytest.approx(43.0)
+
+
+def test_a_planet_drag_moves_the_rings_too(model: Any) -> None:
+    """Dragging the ring planet carries the ring system along, so the scene stays valid."""
+    _dragged(model, 'body')
+    validate_sim_params(model.sim_params)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     assert row.editor.value() == pytest.approx(43.0)
 

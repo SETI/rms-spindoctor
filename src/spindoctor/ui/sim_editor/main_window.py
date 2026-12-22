@@ -350,7 +350,7 @@ class CreateSimulatedImageModel(QMainWindow):
             kind: ``'body'``, ``'ring'``, or ``'star'``.
             data_index: The object's index in the scene's list.
         """
-        self.object_tabs.reload_object(kind, data_index)
+        self.object_tabs.reload_dragged(kind, data_index)
         self._updater.immediate_update()
 
     def _show_real_frame_controls(self) -> None:

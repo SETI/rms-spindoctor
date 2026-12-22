@@ -272,7 +272,8 @@ Each ring feature has a tab of its own, with four pages:
 
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
-structure, and the moonlets. The planet row offers the scene's bodies.
+structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
+or their planet on the picture moves both together.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
