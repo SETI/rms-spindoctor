@@ -663,8 +663,8 @@ class NanBox(NumberBox):
         super().__init__()
         self.setDecimals(control.decimals)
         step = 10.0**-control.decimals
-        self._nan_value = control.minimum - step
-        self.setRange(self._nan_value, control.maximum)
+        self._lowest = control.minimum
+        self.setRange(control.minimum - step, control.maximum)
         self.setSpecialValueText('NaN')
         if control.step is not None:
             self.setSingleStep(control.step)
@@ -695,8 +695,15 @@ class NanBox(NumberBox):
         return math.nan if shown == self.minimum() else shown
 
     def setValue(self, val: float) -> None:
-        """Show ``val``, or ``NaN`` for NaN."""
-        super().setValue(self.minimum() if math.isnan(val) else val)
+        """Show ``val``, or ``NaN`` for NaN.
+
+        A number below the range shows as the range's lowest number, as in any number
+        control, so it never shows as ``NaN``.
+        """
+        if math.isnan(val):
+            super().setValue(self.minimum())
+        else:
+            super().setValue(max(val, self._lowest))
 
 
 class ListBox(QWidget):

@@ -27,6 +27,7 @@ import pytest
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
+    from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 except (ImportError, OSError) as exc:
@@ -488,6 +489,31 @@ def test_a_finite_marker_changes_to_nan_by_typing(qapp: QApplication) -> None:
     QTest.keyClicks(editor, 'nan')  # type: ignore[call-arg, arg-type]
     editor.interpretText()
     assert math.isnan(model.sim_params['instrument_config']['noise']['marker_value'])
+
+
+def test_a_marker_below_the_range_does_not_show_as_nan(qapp: QApplication) -> None:
+    """A finite marker below the control's range shows a number, never ``NaN``."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': -1e20}}}
+    editor = _config_rows(_loaded(scene))['noise.marker_value'].editor
+    assert editor.text() != 'NaN'
+
+
+def test_return_on_a_marker_below_the_range_keeps_it(qapp: QApplication) -> None:
+    """Pressing Return on an unchanged marker below the control's range keeps its value."""
+    scene = {**_COISS_FRAME, 'instrument_config': {'noise': {'marker_value': -1e20}}}
+    model = _loaded(scene)
+    editor = _config_rows(model)['noise.marker_value'].editor
+    QTest.keyClick(editor, Qt.Key.Key_Return)  # type: ignore[call-overload]
+    assert model.sim_params['instrument_config'] == {'noise': {'marker_value': -1e20}}
+
+
+def test_a_checked_margin_pair_awaiting_input_keeps_the_table(qapp: QApplication) -> None:
+    """In a refused scene, checking the margin pair keeps the table until the pair is typed."""
+    config = {'extfov_margin_vu': {64: [10, 12]}, 'source_image_filter': {'lo_sigma_px': 0.5}}
+    model = _loaded({**_COISS_FRAME, 'instrument_config': config})
+    _config_rows(model)['extfov_margin_vu'].set_check.setChecked(True)
+    margins = model.sim_params['instrument_config']['extfov_margin_vu']
+    assert margins == {64: [10, 12]}
 
 
 # A scene whose published read noise repeats its planted read noise: the generic camera's

@@ -118,6 +118,18 @@ def inner_reasons(reasons: Mapping[str, str], key: str) -> dict[str, str]:
     }
 
 
+def _same_number(shown: float, displayed: float | None) -> bool:
+    """Whether a number control still shows the number it was given, NaN matching NaN.
+
+    Parameters:
+        shown: The number the control shows.
+        displayed: The number the row last put in the control, or None.
+    """
+    if displayed is None:
+        return False
+    return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
+
+
 ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit | ListBox
 
 
@@ -697,7 +709,7 @@ class FieldRow(QWidget):
         if (
             isinstance(editor, QDoubleSpinBox)
             and isinstance(self._loaded, float | int | str)
-            and editor.value() == self._displayed
+            and _same_number(editor.value(), self._displayed)
         ):
             # Return pressed without a change re-emits the value, which must not
             # replace the loaded digits that the control rounds or clamps.
