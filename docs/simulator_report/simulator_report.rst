@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``88e1f8c8`` on 2026-12-14. A separate tool
+The current record was made at commit ``1f7c530d`` on 2026-12-21. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-14 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-21 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -367,7 +367,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-14; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-21; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -383,21 +383,21 @@ real IQR):
    * - sky noise sigma (FOM 1)
      - 2.0e-4 I/F
      - 10.0
-     - 1.18 [#table]_
+     - 1.44 [#table]_
      - 4205
-     - 5931
+     - 5920
    * - sky level above floor (FOM 1)
      - 3.5e-4 I/F
      - 13.9
-     - 2.67 [#tail]_
+     - 3.23 [#tail]_
      - 4205
-     - 5931
+     - 5920
    * - noise at signal (FOM 1)
      - 2.8e-4 I/F
      - 13.8
-     - 1.51
+     - 1.35
      - 15700
-     - 36516
+     - 36337
    * - star EE50 (FOM 2)
      - 0.80 px
      - 1.09
@@ -413,15 +413,15 @@ real IQR):
    * - limb rise width, co-populated strata (FOM 3)
      - 2.59 px
      - -- [#copop]_
-     - 0.14
+     - 0.15
      - 3052
-     - 2628
+     - 2629
    * - ring-edge rise width (FOM 4)
      - 3.34 px
      - 0.47
-     - 0.28
+     - 0.18
      - 3166
-     - 7541
+     - 17442
    * - near-floor fraction, 0.05-0.5 s (FOM 5)
      - 0.107
      - 0.76
@@ -437,7 +437,7 @@ real IQR):
    * - spike fraction (FOM 6)
      - 1.1e-4
      - 11.0
-     - 0.63
+     - 0.58
      - 58
      - 58
 
@@ -451,7 +451,7 @@ real IQR):
    NAC frame pairs, all of them 12-bit frames.  The 12-bit frames keep 28
    of 32: 3 are dropped because one of the two frames has no patch on dark
    sky, and 1 has no real sky patch.  Their per-frame ratio of simulated to
-   real median sky sigma has a median of 0.88 (quartiles 0.82-1.05).  None
+   real median sky sigma has a median of 0.97 (quartiles 0.91-1.18).  None
    of the 26 TABLE frames is compared: 24 have no tile where the table's
    code step is small against the noise, and 2 are lossy-compressed.  So
    the pooled sky statistics hold only 12-bit frames.  The TABLE frames'
@@ -473,7 +473,7 @@ real IQR):
    Whether the simulator's TABLE path is too quiet remains an open
    question.
 
-.. [#tail] The pooled medians are 5.0e-4 simulated and 3.5e-4 I/F real.
+.. [#tail] The pooled medians are 5.4e-4 simulated and 3.5e-4 I/F real.
    In the 2026-11-07 record the W1/IQR was 31.4, carried by a tail of
    simulated sky patches near bright content in body- and ring-bearing
    frames.  The dark-sky test leaves such patches out.
@@ -492,7 +492,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-21; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -506,21 +506,21 @@ The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
      - n real
      - n sim
    * - p0 r0
-     - 0.44
+     - 0.43
      - 2.87
-     - 2.43
+     - 2.38
      - 522
      - 540
    * - p0 r1
      - 0.64
      - 2.63
-     - 2.83
+     - 2.82
      - 200
      - 199
    * - p0 r2
-     - 0.64
+     - 0.63
      - 3.09
-     - 3.50
+     - 3.49
      - 733
      - 626
    * - p1 r0
@@ -530,25 +530,25 @@ The FOM 3 strata behind the pooled number (2026-12-14; p = phase bin
      - 226
      - 229
    * - p1 r1
-     - 0.45
+     - 0.46
      - 2.35
      - 2.28
      - 623
-     - 624
+     - 623
    * - p1 r2
      - 0.72
      - 2.58
      - 3.04
      - 525
-     - 195
+     - 196
    * - p2 r0
-     - 0.98
+     - 0.92
      - 1.75
-     - 1.67
+     - 1.66
      - 70
-     - 63
+     - 64
    * - p2 r1
-     - 0.22
+     - 0.21
      - 1.75
      - 1.75
      - 153
@@ -595,7 +595,7 @@ of the body its matched frame renders, and only when both frames measured it:
      - no
    * - p1 r0
      - -0.00
-     - +0.11
+     - +0.10
      - --
      - 2
      - 2
@@ -609,7 +609,7 @@ of the body its matched frame renders, and only when both frames measured it:
      - yes
    * - p1 r2
      - -0.65
-     - +0.10
+     - +0.11
      - --
      - 1
      - 1
@@ -701,27 +701,27 @@ Each law's median distance of its twins' exponent from the real discs':
      - 60 to 120 deg (13 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.331
-     - 0.123
-     - 0.156
+     - 0.328
+     - 0.125
+     - 0.153
    * - Lommel-Seeliger
      - 0.127
-     - 0.207
-     - 0.085
+     - 0.209
+     - 0.086
    * - lunar-Lambert (the default)
      - 0.022
      - 0.050
-     - 0.156
+     - 0.153
    * - Minnaert, exponent from the real discs' trend
-     - 0.020
+     - 0.023
      - 0.067
-     - 0.098
+     - 0.104
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.022 and 0.055).  Minnaert's law, whose exponent is fitted to the same real
+it (bands 0.021 and 0.056).  Minnaert's law, whose exponent is fitted to the same real
 discs, does not separate from it.  The default's disc-profile check lies within its band
-in both narrow-angle bins with a verdict: -0.008 against 0.020 below 60 degrees, and
-+0.037 against 0.055 at 60 to 120 degrees.  Each band comes from the scatter of the
+in both narrow-angle bins with a verdict: -0.011 against 0.020 below 60 degrees, and
++0.037 against 0.056 at 60 to 120 degrees.  Each band comes from the scatter of the
 same twin-and-real pairs it judges.  Iapetus's dark terrain follows the default (exponent
 0.85; the default misses by 0.04).  Two findings stand apart, both on too few frames for
 a verdict.  Iapetus's bright terrain at 81 degrees falls more steeply than every twin
@@ -1397,25 +1397,25 @@ whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
 Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
 comes from the catalog's fitted cosmic-ray terms (see the measured-transients
 known gap).  Limb rise widths differ in the
-like-for-like pool (co-populated-strata medians 2.56 sim vs 2.59 px
-real, W1/IQR 0.14) with per-stratum divergences from 0.22 to 0.98.  The
+like-for-like pool (co-populated-strata medians 2.57 sim vs 2.59 px
+real, W1/IQR 0.15) with per-stratum divergences from 0.21 to 0.92.  The
 simulated limb measures narrower than the real one in five of the eight strata,
-by 0.003 to 0.45 px, and wider in three, by 0.20 to 0.46 px: the 100-400 and
-over 400 px bodies at low phase (2.83 and 3.50 px against 2.63 and 3.09 px) and
+by 0.001 to 0.50 px, and wider in three, by 0.19 to 0.46 px: the 100-400 and
+over 400 px bodies at low phase (2.82 and 3.49 px against 2.63 and 3.09 px) and
 the over 400 px bodies at 60 to 120 degrees phase (3.04 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law, which
 keeps more of the brightness near the limb than Lambert's does and so steepens the
 rise.  Ring-edge widths
-differ by 1.1 px (2.21 sim vs 3.34 px real, W1/IQR 0.28).  The sky-noise
-distribution has a W1/IQR of 1.18 (from 10.0 before the tuning pass), with the
-simulated median above the real one (2.3e-4 vs 2.0e-4 I/F).  Only patches on dark sky enter it, and the split by
+differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The sky-noise
+distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
+simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky enter it, and the split by
 downlink format remains (the table's first footnote).  The record doesn't
 separate the causes of the differences in limb width.  Limb content may
 contribute (real topography, the smooth law's approximation), and so may
 the rendered PSF: the simulated star cutouts are wider than the
 real ones at both EE50 and EE80.  The curve *shapes* agree
 closer than the scalar samples: the density-W1 of the frame-averaged
-curves is 0.05 for the sky power spectrum, 0.10 for the star radial
-profile, 0.09 for the limb profile, and 0.10 for the ring radial profile
+curves is 0.05 for the sky power spectrum, 0.09 for the star radial
+profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
 (axis units over the real IQR; ``curve_divergences`` in the summary).
 The sky power spectrum's distance fell from 0.29 in the 2026-11-07
 record.  A tile's spectrum now enters only when all four of its patches
@@ -1481,14 +1481,14 @@ The other instruments
 **Cassini WAC** (4 frames, limited).  The cohort's two star frames give
 9 usable real star cutouts that pin the tuned WAC kernel: cohort
 EE50/EE80 = 1.03/1.73 px against simulated 1.07/1.98 px over 9 real and 10 simulated cutouts,
-normalized W1 0.46 and 0.70.  The
+normalized W1 0.46 and 0.72.  The
 matched scenes render each frame's own filter, gain state, and downlink
 table and the calibration residual (see the calibrated-product known
 gap).  Two of the four frame pairs, the 12-bit ones, are compared.  Pooled,
-the simulated sky sigma sits at 3.1e-4 I/F against 1.8e-4 real (W1/IQR 0.59,
-from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.5 (from
-98), and the sky level above the floor at 7.1e-4 against 3.0e-4 I/F (W1/IQR
-0.91, from 2377).  Frame by frame:
+the simulated sky sigma sits at 3.6e-4 I/F against 1.8e-4 real (W1/IQR 0.72,
+from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
+98), and the sky level above the floor at 8.0e-4 against 3.0e-4 I/F (W1/IQR
+1.14, from 2377).  Frame by frame:
 
 .. list-table::
    :header-rows: 1
@@ -1516,26 +1516,26 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.5 (from
      - 12-bit
      - 209 of 209
      - 248 of 248
-     - 1.82
+     - 2.01
      - compared
    * - W1580760393
      - 26 s
      - CL1+CL2
      - 12-bit
      - 79 of 79
-     - 200 of 200
-     - 1.46
+     - 118 of 118
+     - 1.64
      - compared
    * - W1637520502
      - 5 ms
      - CL1+CL2
      - TABLE
      - 0 of 98
-     - 0 of 108
+     - 0 of 109
      - --
      - not compared
 
-The two 12-bit frames run 1.5 and 1.8 times noisier in the simulation.  The two
+The two 12-bit frames run 1.6 and 2.0 times noisier in the simulation.  The two
 TABLE frames are not compared, because the table's code step is large against the
 noise of their sky patches, as on the NAC.  W1637520502 is a full-frame view of
 Rhea.  The remaining WAC statistics rest on 1-2
@@ -1570,12 +1570,12 @@ star fields, and the matched frames render through the 4x4 readout mode,
 where the catalog's native kernel is rescaled to binned pixels.  Each
 matched frame holds its field's catalog stars, and the two sides give 16
 star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.65 vs 1.14 px;
-normalized W1 2.7 and 0.68), and the wing falls further short: the real
+at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.68 vs 1.14 px;
+normalized W1 2.7 and 0.46), and the wing falls further short: the real
 profile carries far more energy between the two radii than the kernel's
 interim 1.2% wing allows, the signature the NAC kernel showed before its
 wing was tuned.  The frames' bright tail is short by the same mechanism
-(p99 - p50 stretch 15 vs 26.8 DN).  The 4x4 frames
+(p99 - p50 stretch 13 vs 26.8 DN).  The 4x4 frames
 test the native kernel only through the rescaling, and say its wing is too
 weak; they say nothing separate about a 1x1 frame.  The sky statistics are
 pedestal-invariant by construction (the sci products are bias-subtracted;

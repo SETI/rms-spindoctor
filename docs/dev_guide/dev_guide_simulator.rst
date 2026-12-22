@@ -8635,7 +8635,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-11-27 took 49 minutes (2,941 seconds), with other heavy runs
+committed record of 2026-12-21 took 55 minutes (3,303 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, which takes
 about one minute (62 seconds measured on 2026-11-15, 45 of them on
