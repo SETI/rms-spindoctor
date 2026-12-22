@@ -39,6 +39,7 @@ from util.ring_frame import (
     PLANET,
     RingletEntry,
     add_saturn,
+    anchor_crosses_frame,
     anchor_edges_resolved,
     catalog_ringlet,
     catalog_ringlets,
@@ -455,7 +456,8 @@ def _ring_scene_coarser(
     with a placement gives the scene.  The model's feature filter keeps a ringlet that is at
     least :func:`~util.ring_frame.feature_min_width_px` wide, and that is the narrowest the
     scene's ringlets may be at these scales, where :data:`_RING_MIN_WIDTH_PX` leaves no ringlet
-    of the catalog.
+    of the catalog.  The anchor ringlet's edges must cross the detector, so that the frame
+    shows rings.
 
     Parameters:
         rng: The generator the anchor ringlet is drawn from.
@@ -472,7 +474,8 @@ def _ring_scene_coarser(
         illumination_deg: The in-image direction the real body's light comes from.
 
     Returns:
-        The scene, or None when no scale of the sequence has a placement.
+        The scene, or None when no scale of the sequence has a placement that shows the
+        anchor ringlet.
     """
     base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     limit = edge_scale_limit_km_per_px()
@@ -491,7 +494,7 @@ def _ring_scene_coarser(
             illumination_deg=illumination_deg,
             min_width_px=feature_min_width_px(),
         )
-        if placed is not None:
+        if placed is not None and anchor_crosses_frame(*placed):
             return placed[0]
     return None
 
@@ -753,8 +756,9 @@ def _ring_scene_draw(
 
     Returns:
         The scene whose anchor edge the production ring model emits, or None; and the first
-        scene that keeps Saturn out of the frame and the rings clear of the body, or None when
-        the first scale has no such placement.
+        scene that keeps Saturn out of the frame and the rings clear of the body and whose
+        anchor ringlet crosses the detector, or None when the first scale has no such
+        placement.
     """
     base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
     floor = ring_scale_floor_km_per_px(frame_rad_per_px(base))
@@ -782,16 +786,19 @@ def _ring_scene_draw(
     scene, key = first
     if anchor_edges_resolved(scene, key):
         return scene, scene
+    # The geometric fallback is a frame the model draws as an annulus, which shows the
+    # anchor ringlet.  A scene whose rings miss the detector is not one.
+    geometric = scene if anchor_crosses_frame(scene, key) else None
     at_floor = at(floor)
     if at_floor is None or not anchor_edges_resolved(*at_floor):
-        return None, scene
+        return None, geometric
     for _ in range(_RING_SCALE_REDRAWS):
         upper = km_per_px
         km_per_px = rng.uniform(floor, upper)
         drawn = at(km_per_px)
         if drawn is not None and anchor_edges_resolved(*drawn):
-            return drawn[0], scene
-    return at_floor[0], scene
+            return drawn[0], geometric
+    return at_floor[0], geometric
 
 
 def matched_scene(

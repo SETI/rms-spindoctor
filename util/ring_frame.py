@@ -19,6 +19,8 @@ what the three generators share:
 - :func:`add_saturn`, the call that gives a scene its planet and range.
 - :func:`anchor_edges_resolved`, the geometric check that the production ring model emits an
   edge of a scene's anchor ringlet, which a generator makes before it accepts a draw.
+- :func:`anchor_crosses_frame`, the check that a scene's anchor ringlet lies within the radii
+  the frame shows.
 - :func:`planet_covers_point` and :func:`ring_clearance_px`, the checks of a frame's
   geometry in the perspective view that renders the scene.
 
@@ -66,6 +68,7 @@ __all__ = [
     'RING_EPOCH_SUN_DISTANCE_AU',
     'RingletEntry',
     'add_saturn',
+    'anchor_crosses_frame',
     'anchor_edges_resolved',
     'catalog_ringlet',
     'catalog_ringlets',
@@ -491,6 +494,108 @@ def _edge_is_drawn(
     return _is_straight_line(vertices) or _radial_extent_px(vertices, normals) > max_radial_px
 
 
+def _anchor_ringlet(key: str) -> RingletEntry:
+    """The undated two-edge catalog ringlet of a key, in either case.
+
+    Parameters:
+        key: The catalog key.
+
+    Returns:
+        The ringlet.
+
+    Raises:
+        KeyError: If ``key`` is not an undated catalog ringlet with two edges.
+    """
+    ringlet = next(
+        (entry for entry in catalog_ringlets() if entry.key.upper() == key.upper()), None
+    )
+    if ringlet is None:
+        raise KeyError(f'{key!r} is not an undated catalog ringlet with two edges')
+    return ringlet
+
+
+def _ring_view(
+    scene: dict[str, Any],
+) -> tuple[dict[str, Any], float, float, float, RingProjection]:
+    """The ring geometry, frame size, ring-plane scale, and renderer view of a scene.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+
+    Returns:
+        The ring system's geometry mapping, the frame's v and u sizes, the ring-plane scale
+        at the ring center in km per pixel, and the renderer's view.
+    """
+    ring_system = scene['ring_system']
+    geometry = ring_system['geometry']
+    size_v, size_u = float(scene['size_v']), float(scene['size_u'])
+    rad_per_px = frame_rad_per_px(scene)
+    view = RingProjection(
+        geometry['opening_deg_obs'],
+        geometry['node_deg'],
+        distance=1.0 / rad_per_px,
+        axis_dv=geometry['center_v'] - size_v / 2.0,
+        axis_du=geometry['center_u'] - size_u / 2.0,
+    )
+    return geometry, size_v, size_u, ring_system['range_km'] * rad_per_px, view
+
+
+def _sample_ring(
+    view: RingProjection,
+    geometry: dict[str, Any],
+    km_per_px: float,
+    v_range: tuple[float, float],
+    u_range: tuple[float, float],
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """The ring radius in km, radial resolution in km per pixel, and longitude on a grid.
+
+    Parameters:
+        view: The renderer's view.
+        geometry: The ring system's geometry mapping.
+        km_per_px: The ring-plane scale at the ring center.
+        v_range: The grid's image v range.
+        u_range: The grid's image u range.
+
+    Returns:
+        The three arrays over the grid points where the radius and resolution are finite.
+    """
+    vs, us = np.meshgrid(
+        np.linspace(*v_range, _CHECK_GRID), np.linspace(*u_range, _CHECK_GRID), indexing='ij'
+    )
+    r, lam, x, y = ring_plane_from_sky(
+        vs - geometry['center_v'], us - geometry['center_u'], projection=view
+    )
+    scale = ring_radial_scale(r, x, y, projection=view)
+    finite = np.isfinite(r) & np.isfinite(scale)
+    return r[finite] * km_per_px, scale[finite] * km_per_px, lam[finite]
+
+
+def anchor_crosses_frame(scene: dict[str, Any], key: str) -> bool:
+    """Whether both edges of a scene's anchor ringlet lie within the radii the frame shows.
+
+    The check reads the renderer's ring projection on a coarse grid over the frame, apart
+    from the check that the model emits an edge of the ringlet.  A scene whose rings miss the
+    detector fails it.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+        key: The catalog key of the anchor ringlet, in either case.
+
+    Returns:
+        True when the frame's ring radii span both edges of the ringlet.
+
+    Raises:
+        KeyError: If ``key`` is not an undated catalog ringlet with two edges.
+    """
+    ringlet = _anchor_ringlet(key)
+    geometry, size_v, size_u, km_per_px, view = _ring_view(scene)
+    frame_radius, _, _ = _sample_ring(view, geometry, km_per_px, (0.0, size_v), (0.0, size_u))
+    if frame_radius.size == 0:
+        return False
+    low, high = float(frame_radius.min()), float(frame_radius.max())
+    return low <= ringlet.inner_km and ringlet.outer_km <= high
+
+
 def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
     """Whether the production ring model emits an edge of a scene's anchor ringlet.
 
@@ -505,7 +610,7 @@ def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
     - the mean finite radial resolution on the grid is below the threshold;
     - the production :class:`~spindoctor.nav_model.rings.ring_filter.RingFeatureFilter` keeps
       it, given the finest resolution on the grid within a grid step of each edge's radius;
-    - both of its edges cross the frame, which the grid's frame samples show.
+    - both of its edges cross the frame (see :func:`anchor_crosses_frame`).
 
     Parameters:
         scene: A complete scene mapping with a ring system that sets its planet and range.
@@ -517,23 +622,8 @@ def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
     Raises:
         KeyError: If ``key`` is not an undated catalog ringlet with two edges.
     """
-    ringlet = next(
-        (entry for entry in catalog_ringlets() if entry.key.upper() == key.upper()), None
-    )
-    if ringlet is None:
-        raise KeyError(f'{key!r} is not an undated catalog ringlet with two edges')
-    ring_system = scene['ring_system']
-    geometry = ring_system['geometry']
-    size_v, size_u = float(scene['size_v']), float(scene['size_u'])
-    rad_per_px = frame_rad_per_px(scene)
-    km_per_px = ring_system['range_km'] * rad_per_px
-    view = RingProjection(
-        geometry['opening_deg_obs'],
-        geometry['node_deg'],
-        distance=1.0 / rad_per_px,
-        axis_dv=geometry['center_v'] - size_v / 2.0,
-        axis_du=geometry['center_u'] - size_u / 2.0,
-    )
+    ringlet = _anchor_ringlet(key)
+    geometry, size_v, size_u, km_per_px, view = _ring_view(scene)
     margin_v, margin_u = resolve_extfov_margin(
         scene_camera_block(DEFAULT_CONFIG, scene).extfov_margin_vu,
         DEFAULT_CONFIG.camera_block('sim').extfov_margin_vu,
@@ -544,15 +634,7 @@ def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
         v_range: tuple[float, float], u_range: tuple[float, float]
     ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
         """The ring radius in km, radial resolution in km per pixel, and longitude on a grid."""
-        vs, us = np.meshgrid(
-            np.linspace(*v_range, _CHECK_GRID), np.linspace(*u_range, _CHECK_GRID), indexing='ij'
-        )
-        r, lam, x, y = ring_plane_from_sky(
-            vs - geometry['center_v'], us - geometry['center_u'], projection=view
-        )
-        scale = ring_radial_scale(r, x, y, projection=view)
-        finite = np.isfinite(r) & np.isfinite(scale)
-        return r[finite] * km_per_px, scale[finite] * km_per_px, lam[finite]
+        return _sample_ring(view, geometry, km_per_px, v_range, u_range)
 
     radius, resolution, longitude = sample(
         (-margin_v, size_v + margin_v), (-margin_u, size_u + margin_u)
@@ -586,11 +668,7 @@ def anchor_edges_resolved(scene: dict[str, Any], key: str) -> bool:
         [RingFeature.from_entry(ringlet.key, catalog.features[ringlet.key])]
     ):
         return False
-    frame_radius, _, _ = sample((0.0, size_v), (0.0, size_u))
-    if frame_radius.size == 0:
-        return False
-    low, high = float(frame_radius.min()), float(frame_radius.max())
-    if not (low <= ringlet.inner_km and ringlet.outer_km <= high):
+    if not anchor_crosses_frame(scene, key):
         return False
     center_vu = (geometry['center_v'], geometry['center_u'])
     field_vu = ((-margin_v, size_v + margin_v), (-margin_u, size_u + margin_u))

@@ -346,6 +346,18 @@ def test_a_wide_angle_ring_plus_body_frame_with_no_placement_is_refused_by_name(
         matched_scene('W0', 'ring_plus_body', 'coiss_calib_wac', 0.5, size_vu=(256, 256))
 
 
+def test_a_ring_plus_body_frame_whose_rings_miss_the_detector_is_not_kept() -> None:
+    """A scene whose anchor ringlet lies off the detector is not a fallback frame.
+
+    The 350 px body pushes the nearest ring edge to 84,752 km on a 256 px frame that reaches
+    about 84,625 km, so the matched frame would show no rings.
+    """
+    with pytest.raises(RuntimeError, match='keeps the rings clear'):
+        matched_scene(
+            'W0', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256), diameter_px=350.0
+        )
+
+
 @pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
 def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     scene_class: str,
