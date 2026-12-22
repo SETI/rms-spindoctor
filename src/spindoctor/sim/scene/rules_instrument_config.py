@@ -19,18 +19,51 @@ from __future__ import annotations
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_camera import CameraBlock
-from spindoctor.schema import SchemaError
+from spindoctor.schema import Issue, SchemaError
 from spindoctor.sim.instruments.navigator_link import resolve_sim_inst_config
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, InstrumentConfigNoise
 
-__all__ = ['STAR_LIMIT_NOISE_KEYS', 'check_instrument_config']
+__all__ = [
+    'STAR_LIMIT_NOISE_KEYS',
+    'check_instrument_config',
+    'star_limit_noise_unread',
+    'star_limit_unread_reason',
+]
 
 STAR_LIMIT_NOISE_KEYS = ('read_noise_dn', 'star_flux_dn_per_s_vmag0')
 """The noise values the faint-star limit reads on a block without star photometry."""
 
 _NOISE_PATH = 'instrument_config.noise'
 """The key path of the noise block these checks cover, for error messages."""
+
+
+def star_limit_noise_unread(block: CameraBlock) -> bool:
+    """Whether the faint-star limit of a camera ignores the noise values of its block.
+
+    Parameters:
+        block: The instrument's navigator block.
+
+    Returns:
+        True for a block with ``star_photometry`` or calibrated frames, whose limit comes
+        from that photometry.
+    """
+    return not (block.star_photometry is None and block.data_units == 'raw_dn')
+
+
+def star_limit_unread_reason(instrument: str) -> str:
+    """The sentence that says why an instrument ignores the star-limit noise values.
+
+    Parameters:
+        instrument: The scene's instrument name.
+
+    Returns:
+        The sentence.
+    """
+    return (
+        f'Instrument {instrument!r} takes its star limit from the star_photometry of its '
+        'navigator block.'
+    )
 
 
 def _check_noise_is_read(
@@ -53,18 +86,22 @@ def _check_noise_is_read(
         SimSceneValidationError: If either star-limit value is set on a block with
             ``star_photometry``.
     """
-    if block.star_photometry is None and block.data_units == 'raw_dn':
+    if not star_limit_noise_unread(block):
         return
-    unread = 'takes its star limit from the star_photometry of its navigator block'
     for key in STAR_LIMIT_NOISE_KEYS:
         if getattr(noise, key) is not None:
             raise SimSceneValidationError.for_key(
                 source,
-                f'{_NOISE_PATH}.{key} is never read. Instrument '
-                f'{instrument!r} {unread}. Leave the key out.',
+                f'{_NOISE_PATH}.{key} is never read. {star_limit_unread_reason(instrument)} '
+                'Leave the key out.',
                 at=f'{_NOISE_PATH}.{key}',
                 reads=[f'{_NOISE_PATH}.{key}', 'instrument'],
             )
+
+
+def _in_block(path: str) -> str:
+    """The scene path of a key path inside the merged block."""
+    return f'instrument_config.{path}' if path else 'instrument_config'
 
 
 def check_instrument_config(
@@ -91,5 +128,14 @@ def check_instrument_config(
     try:
         resolve_sim_inst_config(DEFAULT_CONFIG, instrument, overlay)
     except SchemaError as exc:
+        issues = [
+            Issue(
+                issue.source,
+                _in_block(issue.path),
+                issue.message,
+                tuple(_in_block(path) for path in issue.reads),
+            )
+            for issue in exc.issues
+        ]
         lines = '\n'.join(f'{source}: {line}' for line in str(exc).splitlines())
-        raise SimSceneValidationError(lines) from exc
+        raise SimSceneValidationError(lines, issues=issues) from exc

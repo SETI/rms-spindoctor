@@ -237,6 +237,17 @@ def test_every_line_of_a_merged_block_error_gives_the_scene_source() -> None:
     assert all(line.startswith(prefix) for line in lines)
 
 
+def test_a_merged_block_issue_names_its_scene_path() -> None:
+    """Each issue of a merged block error is at its key path in the scene."""
+    overlay = {'source_image_filter': {'lo_sigma_px': 0.5}}
+    scene = frame_scene(instrument='generic', instrument_config=overlay)
+    with pytest.raises(SimSceneValidationError) as caught:
+        validate_sim_params(scene, source='probe')
+    assert [issue.path for issue in caught.value.issues] == [
+        'instrument_config.source_image_filter.lo_sigma_px'
+    ]
+
+
 def test_a_bare_magnitude_offset_is_refused_at_validation() -> None:
     """An offset written as a bare number is refused: an entry sets ``default``."""
     overlay = {'mag_offset': {'mag_offset_table': {'CL': 0.5}}}

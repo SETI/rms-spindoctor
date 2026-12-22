@@ -59,6 +59,7 @@ from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
+    'FUSED_TECHNIQUE',
     'NOISE_SEED_MAX',
     'Expected',
     'ExpectedBand',
@@ -343,6 +344,11 @@ class ExpectedOutlier:
             )
 
 
+#: The key of ``expected.techniques`` that holds the fused answer's bands, beside the
+#: entries named for the registered techniques.
+FUSED_TECHNIQUE = 'fused'
+
+
 @dataclass(frozen=True, kw_only=True)
 class ExpectedTechnique:
     """The bands that check one technique's answer, or the fused answer.
@@ -511,7 +517,7 @@ class Expected:
                     at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )
-            if entry.spurious is not None and technique == 'fused':
+            if entry.spurious is not None and technique == FUSED_TECHNIQUE:
                 raise RuleError(
                     'the fused entry cannot set spurious because a fused result has no such '
                     'flag (set it on a technique)',
@@ -525,7 +531,7 @@ class Expected:
                     at=('techniques', technique),
                     reads=('techniques',),
                 )
-            if entry.sigma_band is not None and technique != 'fused':
+            if entry.sigma_band is not None and technique != FUSED_TECHNIQUE:
                 raise RuleError(
                     f'technique {technique!r} declares a sigma_band, which belongs to the '
                     'fused entry alone',
