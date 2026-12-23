@@ -176,6 +176,7 @@ class RingEdgeNav(NavTechnique):
     Tuning = RingEdgeTuning
     tuning: ClassVar[RingEdgeTuning]
     accepts_feature_types = frozenset({NavFeatureType.RING_EDGE})
+    drops_unread_vertices = True
     requires_prior = False
     confidence_attributes = frozenset(
         {
@@ -295,15 +296,14 @@ class RingEdgeNav(NavTechnique):
                 margin_v,
                 margin_u,
             )
-            # Edges near the sensor boundary are left out of every edge-strength
-            # measure: the step onto the zero-padded margin is usually the
-            # strongest edge in the frame and says nothing about the rings.
+            # Edges near an unread pixel are left out of every edge-strength measure:
+            # the margin of the sensor and the lines it never read hold no measurement,
+            # and the edge a read pixel makes against them says nothing about the rings.
+            read_interior = ~context.unread_mask_ext
             sensor_interior = (
-                binary_erosion(
-                    context.sensor_mask_ext, iterations=self.tuning.coarse_sensor_margin_px
-                )
+                binary_erosion(read_interior, iterations=self.tuning.coarse_sensor_margin_px)
                 if self.tuning.coarse_sensor_margin_px > 0
-                else context.sensor_mask_ext
+                else read_interior
             )
             # With rotation fitted, the seed is also chosen over the model
             # turned about ``pivot_vu`` to each angle of a grid within the

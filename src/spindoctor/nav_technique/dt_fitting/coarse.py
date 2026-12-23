@@ -7,11 +7,14 @@ classify each vertex by gradient polarity.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from typing import cast
 
 import numpy as np
+from scipy.ndimage import binary_erosion
 
+from spindoctor.feature.feature import NavFeature
+from spindoctor.feature.geometry import LimbPolyline, RingEdgePolyline, TerminatorPolyline
 from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 )
@@ -26,6 +29,7 @@ __all__ = [
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
     'coarse_search_over_rotation',
+    'drop_unread_vertices',
     'edge_strength_score',
     'polarity_filter',
     'rotation_seed_angles_rad',
@@ -906,3 +910,51 @@ def polarity_filter(
     gu = image_gradient_vu[sample_v, sample_u, 1]
     dot = norms[:, 0] * gv + norms[:, 1] * gu
     return cast(NDArrayBoolType, in_bounds & (dot > 0.0))
+
+
+def drop_unread_vertices(
+    features: list[NavFeature], unread_mask: NDArrayBoolType
+) -> list[NavFeature]:
+    """Return ``features`` without the polyline vertices that lie on no valid gradient.
+
+    A vertex whose rounded position is an unread pixel, a pixel beside one, or off the
+    array has no image gradient to compare with: the gradient there is 0.0 because it is
+    not valid, not because the image is flat.  Such a vertex takes no part in a fit, as a
+    body pixel on an unread pixel takes none in a disc correlation.  The position is the
+    model's own, before any offset.  Every per-vertex array of the geometry is cut with
+    its vertices, and a feature left with no vertex is removed.  A feature that is not a
+    limb, terminator, or ring-edge polyline is returned unchanged.
+
+    Parameters:
+        features: The features offered to a technique.
+        unread_mask: ``True`` where a pixel is unread, shaped like the image.
+
+    Returns:
+        The features that keep at least one vertex, with their vertices cut.
+    """
+    valid = binary_erosion(~unread_mask, structure=np.ones((3, 3), bool))
+    height, width = valid.shape
+    kept: list[NavFeature] = []
+    for feature in features:
+        geometry = feature.geometry
+        if not isinstance(geometry, LimbPolyline | TerminatorPolyline | RingEdgePolyline):
+            kept.append(feature)
+            continue
+        rows = np.rint(geometry.vertices_vu[:, 0]).astype(np.int64)
+        cols = np.rint(geometry.vertices_vu[:, 1]).astype(np.int64)
+        inside = (rows >= 0) & (rows < height) & (cols >= 0) & (cols < width)
+        keep = inside & valid[np.clip(rows, 0, height - 1), np.clip(cols, 0, width - 1)]
+        if keep.all():
+            kept.append(feature)
+            continue
+        if not keep.any():
+            continue
+        n_vertices = geometry.vertices_vu.shape[0]
+        cut = {
+            f.name: getattr(geometry, f.name)[keep]
+            for f in fields(geometry)
+            if isinstance(getattr(geometry, f.name), np.ndarray)
+            and getattr(geometry, f.name).shape[:1] == (n_vertices,)
+        }
+        kept.append(replace(feature, geometry=replace(geometry, **cut)))
+    return kept

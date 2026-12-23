@@ -18,6 +18,8 @@ The interface is:
 * :func:`coarse_search_over_rotation` -- a technique's integer search repeated
   over a grid of model rotations, for a fit that also measures rotation.
 * :func:`polarity_filter` -- per-vertex acceptance from gradient direction.
+* :func:`drop_unread_vertices` -- the polyline vertices that lie where the image gradient
+  is not valid, removed before a fit.
 * :func:`tukey_biweight_weights` -- Holland-Welsch redescender weights.
 * :func:`lm_subpixel_refine` -- translation (or translation + rotation) LM
   refinement with Tukey reweighting against a precomputed DT.
@@ -55,6 +57,7 @@ from spindoctor.nav_technique.dt_fitting.coarse import (
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
     coarse_search_over_rotation,
+    drop_unread_vertices,
     edge_strength_score,
     polarity_filter,
     rotation_seed_angles_rad,
@@ -114,6 +117,7 @@ __all__ = [
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
     'coarse_search_over_rotation',
+    'drop_unread_vertices',
     'edge_strength_score',
     'find_secondary_dt_minimum',
     'gradient_ridge_refine',

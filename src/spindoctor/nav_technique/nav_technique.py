@@ -556,6 +556,11 @@ class NavTechnique(NavBase, ABC):
     #: it, to catch a geometric technique that locked onto a wrong shape.
     #: Ignored for primary-tier techniques, which always run.
     runs_as_witness: ClassVar[bool] = False
+    #: If ``True``, the orchestrator removes from the technique's polyline features every
+    #: vertex that lies where the image gradient is not valid (an unread pixel or one
+    #: beside it) before asking the technique whether it is feasible, so the technique's
+    #: own minimum-vertex test counts only vertices that sit on measurements.
+    drops_unread_vertices: ClassVar[bool] = False
     #: Confidence-formula spec consumed by ``evaluate_sigmoid_combination``.
     #: Parsed from the technique's block in ``config_300_navigation_techniques.yaml``
     #: and assigned each time a configuration is installed.  ``None`` for

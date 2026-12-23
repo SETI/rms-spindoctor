@@ -7,7 +7,9 @@ import math
 import numpy as np
 import pytest
 from scipy.ndimage import distance_transform_edt
+from tests.spindoctor.nav_technique.conftest import NavFeatureFactory
 
+from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.nav_orchestrator.image_derivatives import (
     DEFAULT_IMAGE_GRADIENT_SIGMA_PX,
     compute_image_gradient_vu,
@@ -24,6 +26,7 @@ from spindoctor.nav_technique.dt_fitting import (
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
     coarse_search_over_rotation,
+    drop_unread_vertices,
     find_secondary_dt_minimum,
     gradient_ridge_refine,
     information_matrix_to_covariance,
@@ -1825,3 +1828,31 @@ def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
         search=search,
     )
     assert result.rotation_rad == 0.0
+
+
+def test_drop_unread_vertices_cuts_every_per_vertex_array_with_the_vertices(
+    make_limb_feature: NavFeatureFactory,
+) -> None:
+    """A vertex on or beside an unread pixel leaves, taking its normal and sigma along."""
+    vertices = np.array([[10.0, 10.0], [10.0, 20.0], [10.0, 21.0], [10.0, 30.0]])
+    unread = np.zeros((20, 40), dtype=bool)
+    unread[:, 20] = True
+    feature = make_limb_feature(
+        'moonA', vertices=vertices, outward_normals=np.tile([[1.0, 0.0]], (4, 1))
+    )
+    (kept,) = drop_unread_vertices([feature], unread)
+    assert isinstance(kept.geometry, LimbPolyline)
+    assert kept.geometry.vertices_vu[:, 1].tolist() == [10.0, 30.0]
+    assert kept.geometry.normals_vu.shape == (2, 2)
+    assert kept.geometry.sigma_normal_per_vertex_px.shape == (2,)
+
+
+def test_drop_unread_vertices_removes_a_feature_left_with_no_vertex(
+    make_limb_feature: NavFeatureFactory,
+) -> None:
+    """A feature all of whose vertices lie on unread pixels is removed."""
+    unread = np.ones((20, 40), dtype=bool)
+    feature = make_limb_feature(
+        'moonA', vertices=np.array([[10.0, 10.0]]), outward_normals=np.array([[1.0, 0.0]])
+    )
+    assert drop_unread_vertices([feature], unread) == []

@@ -164,6 +164,7 @@ class BodyTerminatorNav(NavTechnique):
     Tuning = BodyTerminatorTuning
     tuning: ClassVar[BodyTerminatorTuning]
     accepts_feature_types = frozenset({NavFeatureType.TERMINATOR_ARC})
+    drops_unread_vertices = True
     requires_prior = False
     tier = 'fallback'
     confidence_attributes = frozenset(

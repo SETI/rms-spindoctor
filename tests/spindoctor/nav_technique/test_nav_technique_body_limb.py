@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
@@ -20,9 +22,11 @@ from tests.spindoctor.nav_technique.conftest import (
 )
 
 from spindoctor.feature.feature import NavFeature
+from spindoctor.nav_orchestrator.image_derivatives import compute_all_image_derivatives
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique import nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
+from spindoctor.nav_technique.dt_fitting import drop_unread_vertices
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     outline_angle_variance_ratio,
@@ -882,3 +886,41 @@ def test_body_limb_nav_clean_fit_has_small_raw_rms_not_spurious(
     assert isinstance(result.diagnostics, BodyLimbDiagnostics)
     assert raw_rms < SPURIOUS_DT_FLOOR_PX
     assert result.spurious is False
+
+
+def test_body_limb_nav_ignores_the_values_of_unread_pixels(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Garbage at lost lines crossing the limb leaves the whole result bit-identical.
+
+    Every DT technique reads the shared derivatives and the unread mask alone, so one
+    technique stands for the three.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    feature = make_limb_feature('moonA', vertices=vertices, outward_normals=outward)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[68:72, :] = True
+    unread[:, 127:129] = True
+    results = []
+    for garbage in (0.0, 1.0e12, -1.0e12):
+        garbled = np.where(unread, garbage, image)
+        gradient, edge_dt, gradient_vu = compute_all_image_derivatives(
+            garbled, 1.0, unread_mask=unread
+        )
+        context = replace(
+            make_nav_context(garbled),
+            missing_data_mask_ext=unread,
+            image_gradient_ext=gradient,
+            image_edge_dt_ext=edge_dt,
+            image_gradient_vu_ext=gradient_vu,
+        )
+        features = drop_unread_vertices([feature], context.unread_mask_ext)
+        results.append(BodyLimbNav().navigate(features, context))
+    assert results[0].offset_px == results[1].offset_px
+    assert results[0].offset_px == results[2].offset_px
+    assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)
+    assert np.array_equal(results[0].covariance_px2, results[2].covariance_px2)

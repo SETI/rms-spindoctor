@@ -133,6 +133,7 @@ class BodyLimbNav(NavTechnique):
     Tuning = BodyLimbTuning
     tuning: ClassVar[BodyLimbTuning]
     accepts_feature_types = frozenset({NavFeatureType.LIMB_ARC})
+    drops_unread_vertices = True
     requires_prior = False
     confidence_attributes = frozenset(
         {
