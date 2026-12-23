@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C1205151_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG2
+image_datetime_utc: '1989-09-16T05:11:06'
+exposure_time_sec: 0.48
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_8xxx/VGISS_8210/DATA/C12051XX/C1205151_GEOMED.IMG
+scene_tags:
+- star_dominated
+- pleiades
+ground_truth:
+  offset_dv_px: 150.4278
+  offset_du_px: 26.6994
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2NA star frame, target PLEIADES, 0.48 s, filter CLEAR.
+    Navigator: status=success, confidence=0.942 (high), matched stars=9, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

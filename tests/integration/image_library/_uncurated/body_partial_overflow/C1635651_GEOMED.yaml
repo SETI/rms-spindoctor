@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C1635651_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG1
+image_datetime_utc: '1979-03-04T10:02:12'
+exposure_time_sec: 0.96
+filter_combo: GREEN
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5116/DATA/C16356XX/C1635651_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- ganymede
+ground_truth:
+  offset_dv_px: -32.9638
+  offset_du_px: 82.8113
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG1NA limb frame, target GANYMEDE, 0.96 s, filter GREEN.
+    Navigator: status=success, confidence=0.990 (medium), matched stars=0, techniques=['BodyBlobNav', 'BodyDiscCorrelateNav', 'BodyLimbNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

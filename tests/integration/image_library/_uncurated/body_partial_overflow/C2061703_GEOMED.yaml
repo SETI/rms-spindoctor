@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C2061703_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1979-07-08T12:32:47'
+exposure_time_sec: 0.045
+filter_combo: GREEN
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5213/DATA/C20617XX/C2061703_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- callisto
+ground_truth:
+  offset_dv_px: 28.8706
+  offset_du_px: 126.2540
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2WA limb frame, target CALLISTO, 0.045 s, filter GREEN.
+    Navigator: status=success, confidence=0.990 (medium), matched stars=0, techniques=['BodyBlobNav', 'BodyDiscCorrelateNav', 'BodyLimbNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

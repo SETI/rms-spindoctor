@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C1205245_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG2
+image_datetime_utc: '1989-09-16T05:54:18'
+exposure_time_sec: 0.36
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_8xxx/VGISS_8210/DATA/C12052XX/C1205245_GEOMED.IMG
+scene_tags:
+- star_dominated
+- orion
+ground_truth:
+  offset_dv_px: -19.1246
+  offset_du_px: 32.5030
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2NA star frame, target ORION, 0.36 s, filter CLEAR.
+    Navigator: status=success, confidence=0.868 (high), matched stars=6, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

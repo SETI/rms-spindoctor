@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C1036118_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1989-07-21T20:44:49'
+exposure_time_sec: 0.18
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_8xxx/VGISS_8203/DATA/C10361XX/C1036118_GEOMED.IMG
+scene_tags:
+- star_dominated
+- star
+ground_truth:
+  offset_dv_px: -22.2668
+  offset_du_px: -6.0528
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2WA star frame, target STAR, 0.18 s, filter CLEAR.
+    Navigator: status=success, confidence=0.861 (high), matched stars=4, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

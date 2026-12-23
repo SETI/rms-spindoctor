@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C1139416_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1989-08-25T07:07:09'
+exposure_time_sec: 1.92
+filter_combo: GREEN
+image_url: pds3://volumes/VGISS_8xxx/VGISS_8207/DATA/C11394XX/C1139416_GEOMED.IMG
+scene_tags:
+- stars_plus_body
+- triton
+ground_truth:
+  offset_dv_px: -0.9569
+  offset_du_px: -20.8085
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2WA limb frame, target TRITON, 1.92 s, filter GREEN.
+    Navigator: status=success, confidence=0.870 (medium), matched stars=3, techniques=['BodyBlobNav', 'BodyDiscCorrelateNav', 'BodyLimbNav', 'StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

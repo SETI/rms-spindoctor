@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C2032603_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG2
+image_datetime_utc: '1979-06-28T19:44:47'
+exposure_time_sec: 5.76
+filter_combo: BLUE
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5209/DATA/C20326XX/C2032603_GEOMED.IMG
+scene_tags:
+- star_dominated
+- sky
+ground_truth:
+  offset_dv_px: 6.9920
+  offset_du_px: -42.7483
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2NA star frame, target SKY, 5.76 s, filter BLUE.
+    Navigator: status=success, confidence=0.775 (medium), matched stars=5, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []

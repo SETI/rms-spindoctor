@@ -1,0 +1,31 @@
+schema_version: 1
+image_id: C2065233_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1979-07-09T16:56:46'
+exposure_time_sec: 0.0225
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5214/DATA/C20652XX/C2065233_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- europa
+ground_truth:
+  offset_dv_px: 19.4192
+  offset_du_px: 9.0953
+  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
+  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
+  operator: TODO_REPLACE_OPERATOR
+  verified_date: TODO_REPLACE_DATE
+  ui_version: TODO_REPLACE_UI_VERSION
+  notes: |
+    Draft for issue 1161. The offset above is the production navigator's proposal and
+    has not been verified by an operator; the scene class is provisional.
+    Selection: VG2WA limb frame, target EUROPA, 0.0225 s, filter CLEAR.
+    Navigator: status=success, confidence=0.825 (low), matched stars=0, techniques=['BodyBlobNav', 'BodyLimbNav'].
+expected:
+  status: TODO_REPLACE_STATUS
+  confidence_tier: TODO_REPLACE_TIER
+  primary_technique: TODO_REPLACE_TECHNIQUE
+  techniques_must_run: []
+  techniques_must_skip: []
