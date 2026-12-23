@@ -964,3 +964,30 @@ def test_fit_leaves_out_the_missing_pixels(
     TitanHazeNav().navigate([feature], context)
     assert len(masks) == 1
     assert np.array_equal(masks[0], ~missing)
+
+
+def test_fit_recovers_a_planted_offset_across_a_lost_stripe_of_the_limb(
+    haze_disc_image: HazeDiscImageFactory,
+    make_nav_context: NavContextFactory,
+    make_titan_feature: NavFeatureFactory,
+) -> None:
+    """A zero-filled stripe over part of the limb does not move the fitted offset.
+
+    The disc is displaced by (-1.2, 0.8) px, and the stripe of lost rows crosses the limb's
+    upper part.  The fit is successful and within a pixel of the planted offset.
+    """
+    offset_vu = (-1.2, 0.8)
+    image = haze_disc_image(SHAPE_VU, _displaced(offset_vu), R_LIMB_PX, 0.0)
+    missing = np.zeros(SHAPE_VU, dtype=bool)
+    missing[38:46, 60:110] = True
+    image[missing] = 0.0
+    context = dataclasses.replace(
+        make_nav_context(image, extfov_margin_vu=(WINDOW_PX, WINDOW_PX)),
+        missing_data_mask_ext=missing,
+    )
+    feature = make_titan_feature(
+        predicted_center_vu=CENTER_VU, r_solid_px=R_SOLID_PX, r_env_px=R_ENV_PX, sun_angle_rad=0.0
+    )
+    result = TitanHazeNav().navigate([feature], context)
+    assert not result.spurious
+    assert result.offset_px == pytest.approx(offset_vu, abs=1.0)
