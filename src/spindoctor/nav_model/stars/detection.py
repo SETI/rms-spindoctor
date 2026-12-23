@@ -306,8 +306,8 @@ def centroid_fit_masked(
         The ``(v, u)`` center in the box's pixel indices (pixel centers at integers), or
         ``None`` when the clipped pixels are a bleed or a streak, ``psf_sigma_px`` is below
         the fit's width floor (the fit could not start inside its bounds), fewer unclipped
-        pixels than the fit has free parameters remain, the unclipped pixels lie in fewer than three rows or
-        three columns, the fit fails, or its center leaves the box.
+        pixels than the fit has free parameters remain, the unclipped pixels lie in fewer
+        than three rows or three columns, the fit fails, or its center leaves the box.
     """
     data = np.asarray(box, np.float64)
     if clipped is None:
