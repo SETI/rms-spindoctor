@@ -343,8 +343,8 @@ at the technique's ``psf_sigma_px`` and are free: with the width held at its nom
 a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
 0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
 ``StarRefineNav`` fit their re-centered box. The PSF refinement skips a star whose
-refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
-centroid in place.
+refinement box holds a saturated pixel or a lost pixel, whatever its SNR, so it leaves the
+fitted centroid in place.
 
 The same fit centers an unsaturated star whose box holds a lost pixel, with no pixel
 bounded from below. The detector drops that star when the fit returns no center, and

@@ -1116,7 +1116,8 @@ class StarFieldFromCatalogNav(NavTechnique):
         test is a per-detection integrated SNR over the fit box.  A detection whose
         fit box holds a saturated pixel also keeps its centroid, which is the fit of
         :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`: a PSF fit
-        over a clipped core is biased.
+        over a clipped core is biased.  So does one whose box holds a missing pixel,
+        whose centroid is the same masked fit: the PSF fit would read the fill as data.
 
         Detections whose fit fails (off the edge, too few good pixels, no
         convergence) silently fall back to the moment centroid.
@@ -1145,6 +1146,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         )
         h, w = image.shape
         saturated = np.asarray(context.saturation_mask_ext, bool)
+        missing = np.asarray(context.missing_data_mask_ext, bool)
         refined = det_inliers.copy()
         n_refined = 0
         for i, (v, u) in enumerate(det_inliers):
@@ -1154,6 +1156,8 @@ class StarFieldFromCatalogNav(NavTechnique):
                 continue
             if saturated[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
                 continue  # clipped core: the PSF fit would model an intact one
+            if missing[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
+                continue  # lost pixels: the fit would read their fill as sky
             if (
                 self._box_snr(image, v_pix, u_pix, half, noise_sigma)
                 > self.tuning.psf_refine_snr_max

@@ -965,6 +965,27 @@ def test_psf_refine_keeps_centroid_of_saturated_star(
     assert np.array_equal(refined, seeded)
 
 
+def test_psf_refine_keeps_centroid_of_star_with_lost_pixels(
+    make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A detection whose fit box holds a lost pixel keeps its masked centroid."""
+    true_center = (30.37, 30.62)
+    image = np.full((60, 60), 20.0, dtype=np.float64)
+    _render_eval_rect_star(image, true_center, peak_dn=150.0, sigma=1.0)
+    missing_mask = np.zeros(image.shape, dtype=bool)
+    missing_mask[31, 28:33] = True
+    image[missing_mask] = 0.0
+    context = replace(
+        make_nav_context(image), obs=_PSFProviderObs(1.0), missing_data_mask_ext=missing_mask
+    )
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
+    technique = StarFieldFromCatalogNav()
+    seeded = np.array([[true_center[0] + 0.4, true_center[1] - 0.3]], dtype=np.float64)
+    refined = technique._psf_refine_positions(seeded, context)
+    assert np.array_equal(refined, seeded)
+
+
 def test_psf_refine_noop_when_obs_lacks_star_psf(
     make_nav_context: NavContextFactory,
 ) -> None:
