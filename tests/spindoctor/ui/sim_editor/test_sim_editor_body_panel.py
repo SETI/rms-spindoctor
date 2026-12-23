@@ -670,3 +670,25 @@ def test_the_panel_blanks_the_photometry_rows_from_the_scene_before_any_preview(
     rows['minnaert_k'].set_check.setChecked(False)
     panel.show_effective(model.sim_params)
     assert _shown(rows['minnaert_k']) != ''
+
+
+def test_a_refused_saturn_keeps_blank_rows_while_another_key_stops_the_scene_parsing(
+    model: Any,
+) -> None:
+    """With an unmeasured filter and a transit that lacks a shadow, a Saturn that states
+    none of the three photometry keys keeps its rows blank, so checking the law writes no
+    default."""
+    scene = _saturn_scene('P0+GRN')
+    scene['bodies'][0]['normal_albedo'] = 0.5
+    model.apply_scene(scene)
+    panel = model.object_tabs.body_panels[0]
+    panel.show_effective(model.sim_params)
+    transits = panel.groups['Textures'].lists['transits']
+    transits.add_button.click()
+    transits.entry_controls[0].all_rows()['shadow.radius_px'].set_check.setChecked(False)
+    rows = {key: row for c in panel.groups.values() for key, row in c.rows.items()}
+    rows['normal_albedo'].set_check.setChecked(False)
+    model.display.update_image()
+    assert _shown(rows['photometric_law']) == ''
+    rows['photometric_law'].set_check.setChecked(True)
+    assert rows['photometric_law'].value() is None

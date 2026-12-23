@@ -227,15 +227,41 @@ def _photometry_refused(scene: Mapping[str, Any], index: int) -> bool:
         index: The body's position in the scene's ``bodies`` list.
 
     Returns:
-        True if the check raises an unmeasured-disc refusal for the body.
+        True if the check raises an unmeasured-disc refusal for the body.  When another key
+        stops the scene from parsing, the check cannot run, so the answer is True for a body
+        whose row has Minnaert curves and that states none of its law, exponent, and normal
+        albedo, and False otherwise.
     """
     try:
         check_body_photometry(parse_scene(scene), index, source='scene')
     except UnmeasuredDiscError:
         return True
     except (SimSceneValidationError, IndexError):
-        return False
+        return _states_no_photometry_of_a_curved_row(scene, index)
     return False
+
+
+def _states_no_photometry_of_a_curved_row(scene: Mapping[str, Any], index: int) -> bool:
+    """Whether a body's row has Minnaert curves and the body states none of the three keys.
+
+    The answer reads the body's mapping alone, so it holds while the scene does not parse.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        True if the body's row has Minnaert curves and the body leaves out its law,
+        exponent, and normal albedo.
+    """
+    bodies = scene.get('bodies') or ()
+    if not 0 <= index < len(bodies):
+        return False
+    body = bodies[index]
+    entry = body_albedo_row(body.get('name'))
+    if entry is None or entry.minnaert_curves is None:
+        return False
+    return all(body.get(key) is None for key in ('photometric_law', 'minnaert_k', 'normal_albedo'))
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
