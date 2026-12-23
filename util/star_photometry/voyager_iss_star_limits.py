@@ -54,6 +54,7 @@ from typing import Any
 import numpy as np
 import scipy.interpolate
 from numpy.typing import NDArray
+from pdstable import PdsTable
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -119,12 +120,21 @@ SATURATION_DN = 255.0
 #: The catalog's star budget for the deep query.
 DEEP_MAX_STARS = 3000
 
-#: Columns of ``VGISS_n999_index.tab``.
-_COL_VOLUME, _COL_PRODUCT, _COL_TARGET, _COL_TIME, _COL_INSTRUMENT = 0, 2, 6, 9, 11
-_COL_SCAN, _COL_SHUTTER, _COL_GAIN, _COL_FILTER, _COL_EXPOSURE = 12, 13, 14, 16, 18
+#: Columns read from ``VGISS_n999_index.tab`` (in the order the table label names them).
+_INDEX_COLUMNS = [
+    'VOLUME_NAME',
+    'PRODUCT_ID',
+    'TARGET_NAME',
+    'IMAGE_TIME',
+    'INSTRUMENT_NAME',
+    'SCAN_MODE',
+    'SHUTTER_MODE',
+    'GAIN_MODE',
+    'FILTER_NAME',
+    'EXPOSURE_DURATION',
+]
 
-#: The index column of the spacecraft name, and its spelling for each spacecraft digit.
-_COL_SPACECRAFT = 4
+#: The spelling of the index's spacecraft name for each spacecraft digit.
 _SPACECRAFT_NAME = 'VOYAGER {}'
 
 #: Targets that are star fields or a bare patch of sky rather than a body.
@@ -229,53 +239,57 @@ def voyager_frames(
         with (meta / f'{stem}_inventory.csv').open() as fh:
             for row in csv.reader(fh):
                 bodies[Path(row[1].strip()).name.split('_')[0]] = [b.strip() for b in row[3:]]
-        with (meta / f'{stem}_index.tab').open() as fh:
-            for row in csv.reader(fh):
-                product = row[_COL_PRODUCT].strip()
-                if not product.endswith(_GEOMED):
-                    continue
-                if row[_COL_TARGET].strip() in EXCLUDED_TARGETS:
-                    continue
-                if spacecraft is not None and row[
-                    _COL_SPACECRAFT
-                ].strip() != _SPACECRAFT_NAME.format(spacecraft):
-                    continue
-                if not _in_spice_window(row[_COL_TIME]):
-                    continue
-                image_id = product.split('_')[0]
-                if PLANETS & set(bodies.get(image_id, [])):
-                    continue
-                texp = float(row[_COL_EXPOSURE])
-                camera = 'NAC' if row[_COL_INSTRUMENT].strip().startswith('NARROW') else 'WAC'
-                if texp < MIN_EXPOSURE_S[camera]:
-                    continue
-                volume = row[_COL_VOLUME].strip()
-                path = (
-                    holdings
-                    / 'volumes'
-                    / volume_set
-                    / volume
-                    / 'DATA'
-                    / f'{image_id[:6]}XX'
-                    / product
-                )
-                frame = FrameInput(
-                    image_id=image_id,
-                    path=str(path),
-                    camera=camera,
-                    filter_name=row[_COL_FILTER].strip(),
-                    gain_state=row[_COL_GAIN].strip(),
-                    mode=row[_COL_SCAN].strip(),
-                    texp=texp,
-                    extra={
-                        'volume': volume,
-                        'target': row[_COL_TARGET].strip(),
-                        'shutter': row[_COL_SHUTTER].strip(),
-                        'moons': bodies.get(image_id, []),
-                    },
-                )
-                key = (volume_set, camera, frame.filter_name, _exposure_octave(texp))
-                groups[key].append(frame)
+        label = meta / f'{stem}_index.lbl'
+        # The volume sets name the spacecraft column differently.
+        host_column = (
+            'INSTRUMENT_HOST_NAME'
+            if 'INSTRUMENT_HOST_NAME' in label.read_text()
+            else 'SPACECRAFT_NAME'
+        )
+        table = PdsTable(label, columns=[*_INDEX_COLUMNS, host_column], label_method='fast')
+        for row in table.dicts_by_row():
+            product = str(row['PRODUCT_ID']).strip()
+            if not product.endswith(_GEOMED):
+                continue
+            target = str(row['TARGET_NAME']).strip()
+            if target in EXCLUDED_TARGETS:
+                continue
+            if spacecraft is not None and str(row[host_column]).strip() != (
+                _SPACECRAFT_NAME.format(spacecraft)
+            ):
+                continue
+            if not _in_spice_window(str(row['IMAGE_TIME'])):
+                continue
+            image_id = product.split('_')[0]
+            if PLANETS & set(bodies.get(image_id, [])):
+                continue
+            # The label gives EXPOSURE_DURATION 7 bytes where the values take 8 from 100 s up, so
+            # pdstable drops the last digit there (672.005 reads as 672.0).
+            texp = float(row['EXPOSURE_DURATION'])
+            camera = 'NAC' if str(row['INSTRUMENT_NAME']).strip().startswith('NARROW') else 'WAC'
+            if texp < MIN_EXPOSURE_S[camera]:
+                continue
+            volume = str(row['VOLUME_NAME']).strip()
+            path = (
+                holdings / 'volumes' / volume_set / volume / 'DATA' / f'{image_id[:6]}XX' / product
+            )
+            frame = FrameInput(
+                image_id=image_id,
+                path=str(path),
+                camera=camera,
+                filter_name=str(row['FILTER_NAME']).strip(),
+                gain_state=str(row['GAIN_MODE']).strip(),
+                mode=str(row['SCAN_MODE']).strip(),
+                texp=texp,
+                extra={
+                    'volume': volume,
+                    'target': target,
+                    'shutter': str(row['SHUTTER_MODE']).strip(),
+                    'moons': bodies.get(image_id, []),
+                },
+            )
+            key = (volume_set, camera, frame.filter_name, _exposure_octave(texp))
+            groups[key].append(frame)
     if per_group is None:
         return sorted((frame for members in groups.values() for frame in members), key=_priority)
     sample: list[FrameInput] = []
