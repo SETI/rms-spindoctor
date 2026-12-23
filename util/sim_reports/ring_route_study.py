@@ -258,12 +258,12 @@ def edge_step(edge: Mapping[str, Any]) -> list[dict[str, Any]]:
     The step is sharp on the edge's full catalog orbit and fades across
     :data:`EDGE_STEP_KM`.  Where a sheet lies on the edge's material side, the step empties
     the sheet at the edge, on its empty side, and the sheet recovers linearly across the band:
-    a gap over the band and a ramp over the same band that rises from nothing at the edge to
+    a gap over the band and a ramp over the same band that rises from zero at the edge to
     the sheet's optical depth.  The gap's far end and the ramp's far end cancel, so the band
     draws one sharp boundary, at the edge.  A step that added material would not show inside
     the A and B rings, whose brightness has leveled off at their optical depths.  Where no
     sheet lies on the material side, a ramp draws :data:`RINGLET_TAU` of material there, sharp
-    at the edge and fading away from it.  An outward ramp drops to nothing at its orbit widened
+    at the edge and fading away from it.  An outward ramp drops to zero at its orbit widened
     by its width, which adds the width to the semimajor axis and keeps every other element.
     None of these features is navigable; the edge is.
 
