@@ -199,7 +199,7 @@ Restrictions and assumptions
   median of the ``N`` brightest valid pixels in the search window (a missing pixel is not one)
   (the predicted bbox expanded by the extfov margins, since the pointing error is unknown),
   and subtracts the level pure noise's top-``N`` order statistics would produce. Lost pixels
-  under the predicted silhouette, and a commanded window that ends beside it, do not hide the
+  under the predicted silhouette, and a commanded window that ends beside it, need not hide the
   body, since the pointing error may move it off them or into the window: the uncut silhouette
   is correlated against the pixels that were read (on the sensor and not missing; the padding
   of the extended field of view is never read), and the lit flux is counted at the offset
