@@ -256,3 +256,26 @@ def test_a_label_without_a_window_gives_the_whole_frame() -> None:
     """A label with no ``CUT_OUT_WINDOW`` describes a whole frame."""
     mask = _cut_out_obs({}).extfov_window_mask()
     assert int(mask.sum()) == 800 * 800
+
+
+def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
+    """``{66, 113, 136, 208}`` on a 400 x 400 summed frame is a 136 x 208 block of that array.
+
+    The label of a summed frame (``HIS``) still reads 800 lines of 800 samples, and its
+    window's lines 66 to 201 and samples 113 to 320 are where the frame's data lie in the
+    400 x 400 array.
+    """
+    obs = bare_observation(
+        ObsGalileoSSI,
+        {'CUT_OUT_WINDOW': [66, 113, 136, 208]},
+        _data_shape_vu=(400, 400),
+        _extfov_margin_vu=(5, 5),
+        _extdata=np.zeros((410, 410)),
+    )
+    mask = obs.extfov_window_mask()
+    assert int(mask.sum()) == 136 * 208
+    assert mask[5 + 65, 5 + 112]
+    assert not mask[5 + 64, 5 + 112]
+    assert not mask[5 + 65, 5 + 111]
+    assert mask[5 + 200, 5 + 319]
+    assert not mask[5 + 201, 5 + 319]
