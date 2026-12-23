@@ -162,10 +162,11 @@ def test_build_scene_applies_the_draw_seed() -> None:
     assert scene['random_seed'] == 101
 
 
-def test_build_scene_leaves_out_one_sided_edges() -> None:
-    """The catalog's one-sided edges, whose material runs past the frame, are left out."""
+def test_build_scene_keeps_only_the_boundary_edge() -> None:
+    """Only the one-sided edge that marks a sheet boundary stays in the scene."""
     scene = study.build_scene(100.0, 25.0, 'ansa', 'committed', None, key='k')
-    assert all(f['kind'] != 'edge' for f in scene['ring_system']['features'])
+    edges = [f['name'] for f in scene['ring_system']['features'] if f['kind'] == 'edge']
+    assert edges == ['A_RING_INNER_EDGE']
 
 
 def test_features_in_frame_names_the_edges_the_frame_holds() -> None:
@@ -173,3 +174,25 @@ def test_features_in_frame_names_the_edges_the_frame_holds() -> None:
     fine = study.build_scene(2.0, 45.0, 'ansa', 'committed', None, key='k')
     coarse = study.build_scene(1000.0, 45.0, 'ansa', 'committed', None, key='k')
     assert len(study.features_in_frame(fine)) < len(study.features_in_frame(coarse))
+
+
+def test_sheet_boundary_edge_is_navigable_without_material() -> None:
+    """The A ring inner edge is navigable, draws no material, and sits at the A sheet boundary."""
+    from util.ring_frame import ring_epoch
+
+    features = study.ring_features(ring_epoch())
+    edges = [feature for feature in features if feature['kind'] == 'edge']
+    assert [edge['name'] for edge in edges] == ['A_RING_INNER_EDGE']
+    assert edges[0]['navigable'] is True
+    assert edges[0]['tau'] == 0.0
+    assert edges[0]['orbit']['a_km'] == pytest.approx(study.SHEETS_KM['A_RING'][0], abs=0.001)
+
+
+def test_edge_inside_a_sheet_marks_no_boundary() -> None:
+    """An edge away from every sheet boundary, or on the wrong side of one, is left out."""
+    inside = {'side': 'out', 'orbit': {'a_km': 100024.41}}
+    wrong_side = {'side': 'in', 'orbit': {'a_km': 74614.74}}
+    on_boundary = {'side': 'out', 'orbit': {'a_km': 122050.08}}
+    assert not study.marks_sheet_boundary(inside)
+    assert not study.marks_sheet_boundary(wrong_side)
+    assert study.marks_sheet_boundary(on_boundary)

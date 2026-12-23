@@ -100,14 +100,20 @@ _REGION_TAU: tuple[tuple[float, float], ...] = (
 
 SHEETS_KM: dict[str, tuple[float, float]] = {
     'C_RING': (74615.0, 92000.0),
-    'B_RING': (92000.0, 117569.0),
-    'CASSINI_DIVISION': (117569.0, 122050.077),
-    'A_RING': (122050.077, 136770.09),
+    'B_RING': (92000.0, 117569.41),
+    'CASSINI_DIVISION': (117569.41, 122050.07651),
+    'A_RING': (122050.07651, 136770.09),
 }
 """The four ring sheets, each as its inner and outer radius, in km.
 
 The ring catalog does not carry a sheet as a two-edge feature, so a sheet renders with its
-optical depth and is not navigable: the navigator sees only what the catalog gives it."""
+optical depth and is not navigable: the navigator sees only what the catalog gives it.
+The B ring's outer radius is the inner edge of the catalog's Huygens gap, and the A ring's
+inner radius is the catalog's A ring inner edge."""
+
+EDGE_MATCH_KM = 1.0
+"""A catalog edge marks a sheet boundary when it lies within this many km of the boundary and
+its material side is the sheet's."""
 
 RINGLET_TAU = 0.5
 """The optical depth of a catalog ringlet."""
@@ -133,6 +139,25 @@ def region_tau(radius_km: float) -> float:
     return _REGION_TAU[-1][1]
 
 
+def marks_sheet_boundary(edge: Mapping[str, Any]) -> bool:
+    """Tell whether a catalog edge lies on a sheet boundary that holds material on its side.
+
+    Parameters:
+        edge: A one-sided catalog edge feature, with ``side`` and ``orbit``.
+
+    Returns:
+        True when a sheet's inner radius (material outward) or outer radius (material
+        inward) matches the edge's radius and side.
+    """
+    radius = float(edge['orbit']['a_km'])
+    for inner_km, outer_km in SHEETS_KM.values():
+        if edge['side'] == 'out' and abs(radius - inner_km) < EDGE_MATCH_KM:
+            return True
+        if edge['side'] == 'in' and abs(radius - outer_km) < EDGE_MATCH_KM:
+            return True
+    return False
+
+
 def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     """Return the scene's ring features: the four ring sheets and the catalog's two-edge features.
 
@@ -141,8 +166,11 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     catalog has no two-edge feature for any of them; each renders with its optical depth so
     the frame keeps its brightness structure.
 
-    The catalog's one-sided edges are left out, because a one-sided edge's material runs
-    on past the frame.  The sheets stand in for them.  Each sheet's edges are catalog radii.
+    A one-sided catalog edge that marks a sheet boundary (see :func:`marks_sheet_boundary`) is
+    navigable and has an optical depth of 0, so it draws no material and the sheet's step
+    is the edge the navigator fits.  The other one-sided edges lie inside a sheet, or on a
+    side the sheet does not fill, and the scene draws no step for them, so they are left
+    out.  Each sheet's edges are catalog radii.
     A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring region
     it cuts, so it empties it.
 
@@ -176,9 +204,15 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
         radii_km=_CATALOG_RADII_KM,
     )
     for feature in found.features:
-        if feature['kind'] == 'edge':
-            continue
         feature = dict(feature)
+        if feature['kind'] == 'edge':
+            if not marks_sheet_boundary(feature):
+                continue
+            # The sheet draws the material, so the edge carries none and only tells the
+            # navigator where the boundary is.
+            feature['tau'] = 0.0
+            features.append(feature)
+            continue
         if feature['kind'] == 'gap':
             feature['tau'] = region_tau(float(feature['orbit']['a_km']))
         features.append(feature)
