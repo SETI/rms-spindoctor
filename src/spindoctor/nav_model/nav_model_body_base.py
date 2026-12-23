@@ -239,21 +239,26 @@ class NavModelBodyBase(NavModel):
         assert self._model_img is not None
         assert self._body_mask is not None
         image_ext = np.asarray(context.image_ext, np.float64)
-        observable_mask = (
-            np.asarray(context.sensor_mask_ext, bool)
+        sensor_mask = np.asarray(context.sensor_mask_ext, bool)
+        missing_mask = np.asarray(context.missing_data_mask_ext, bool)
+        valid_mask = (
+            sensor_mask
+            & ~np.asarray(context.saturation_mask_ext, bool)
+            & ~np.asarray(context.cosmic_ray_mask_ext, bool)
+            & ~missing_mask
+        )
+        # The silhouette that could land on read pixels, whole: where the true body falls
+        # depends on the pointing error, so it is cut to the pixels that were read at each
+        # offset the margins allow (see ``_lit_weight_sums``), not at the predicted place.
+        # Saturated and cosmic-ray pixels are cut where predicted.
+        lit_mask = (
+            self._body_mask
+            & (self._model_img > 0.0)
             & ~np.asarray(context.saturation_mask_ext, bool)
             & ~np.asarray(context.cosmic_ray_mask_ext, bool)
         )
-        missing_mask = np.asarray(context.missing_data_mask_ext, bool)
-        valid_mask = observable_mask & ~missing_mask
-        # Count only *observable* lit pixels: a mostly-offscreen body's
-        # silhouette extends past the sensor, and predicted flux that can
-        # never land on a valid pixel must not inflate N (it would push
-        # the top-N median into the sky population and falsely veto the
-        # visible part of the body).
-        lit_mask = self._body_mask & (self._model_img > 0.0) & observable_mask
         lit_model = np.where(lit_mask, np.asarray(self._model_img, np.float64), 0.0)
-        weight_sum, weight_sq_sum = self._lit_weight_sums(lit_model, missing_mask)
+        weight_sum, weight_sq_sum = self._lit_weight_sums(lit_model, sensor_mask, missing_mask)
         if weight_sq_sum <= 0.0:
             return 0.0
         n_lit = max(1, int(weight_sum**2 / weight_sq_sum))
@@ -287,24 +292,33 @@ class NavModelBodyBase(NavModel):
         return max(0.0, observed_sigma - null_sigma)
 
     def _lit_weight_sums(
-        self, lit_model: NDArrayFloatType, missing_mask: NDArrayBoolType
+        self,
+        lit_model: NDArrayFloatType,
+        sensor_mask: NDArrayBoolType,
+        missing_mask: NDArrayBoolType,
     ) -> tuple[float, float]:
         """Return the sums of the lit weights and their squares that can land on read pixels.
 
-        The body's true position differs from the prediction by the pointing error, up to
-        the extended-FOV margins, so lost pixels under the predicted silhouette do not hide
-        the body: the sums are those at the offset within the margins that puts the most lit
-        flux on pixels that were read.  With no missing pixel that is the predicted position.
+        A pixel is read where it is on the sensor (inside the commanded window) and not
+        missing.  The body's true position differs from the prediction by the pointing
+        error, up to the extended-FOV margins, so neither a window edge nor lost pixels
+        under the predicted silhouette hide the body: the sums are those at the offset
+        within the margins that puts the most lit flux on read pixels.  A frame with every
+        pixel of the field of view read, so with no window and nothing lost, takes the
+        silhouette's part on the sensor at the predicted position.
 
         Parameters:
-            lit_model: The rendered brightness at the observable lit pixels, zero elsewhere.
+            lit_model: The rendered brightness of the whole lit silhouette, zero elsewhere.
+            sensor_mask: ``True`` on the sensor, inside the commanded window.
             missing_mask: ``True`` where a pixel is missing.
 
         Returns:
             The sum of the weights and the sum of their squares.
         """
-        if not missing_mask.any():
-            return float(lit_model.sum()), float((lit_model * lit_model).sum())
+        dv, du = self._obs.data_shape_vu
+        if not missing_mask.any() and int(sensor_mask.sum()) >= dv * du:
+            on_sensor = np.where(sensor_mask, lit_model, 0.0)
+            return float(on_sensor.sum()), float((on_sensor * on_sensor).sum())
         rows, cols = np.nonzero(lit_model)
         if rows.size == 0:
             return 0.0, 0.0
@@ -321,7 +335,7 @@ class NavModelBodyBase(NavModel):
         read[
             src_r0 - (r0 - margin_v) : src_r1 - (r0 - margin_v),
             src_c0 - (c0 - margin_u) : src_c1 - (c0 - margin_u),
-        ] = ~missing_mask[src_r0:src_r1, src_c0:src_c1]
+        ] = (sensor_mask & ~missing_mask)[src_r0:src_r1, src_c0:src_c1]
         flux_read = signal.correlate(read, weights, mode='valid', method='fft')
         best = np.unravel_index(int(np.argmax(flux_read)), flux_read.shape)
         sq_read = signal.correlate(read, weights * weights, mode='valid', method='fft')

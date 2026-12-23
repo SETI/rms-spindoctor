@@ -434,3 +434,54 @@ def test_blob_detection_snr_sees_a_body_the_pointing_error_moves_off_lost_lines(
     image[missing] = 0.0
     context = dataclasses.replace(bare_nav_context(fake_obs, image), missing_data_mask_ext=missing)
     assert model._blob_detection_snr(context) > 5.0
+
+
+def _window_context(fake_obs: FakeObs, image: np.ndarray, *, first_row: int) -> Any:
+    """Build a context whose commanded window is every row of the array from ``first_row`` on."""
+    sensor = np.zeros(image.shape, dtype=bool)
+    sensor[first_row:, :] = True
+    return dataclasses.replace(bare_nav_context(fake_obs, image), sensor_mask_ext=sensor)
+
+
+def test_blob_detection_snr_sees_a_body_the_pointing_error_moves_into_the_window(
+    fake_obs: FakeObs,
+) -> None:
+    """A body predicted just above the window but five rows lower in the image is seen.
+
+    Five rows is the extended-FOV margin, so the true body lies wholly inside the window.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    rng = np.random.default_rng(seed=7)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[np.roll(model._body_mask, 5, axis=0)] += 20.0
+    context = _window_context(fake_obs, image, first_row=int(rows[-1]) + 1)
+    assert model._blob_detection_snr(context) > 5.0
+
+
+def test_blob_detection_snr_is_unchanged_by_a_window_the_body_lies_wholly_inside(
+    fake_obs: FakeObs,
+) -> None:
+    """A window that holds the whole body at its predicted place gives the score of no window."""
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    rng = np.random.default_rng(seed=9)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[model._body_mask] += 20.0
+    whole = model._blob_detection_snr(bare_nav_context(fake_obs, image))
+    windowed = model._blob_detection_snr(_window_context(fake_obs, image, first_row=int(rows[0])))
+    assert windowed == pytest.approx(whole, rel=0.05)
+
+
+def test_the_padding_beyond_the_window_is_never_counted_as_read(fake_obs: FakeObs) -> None:
+    """A silhouette no pointing error can bring onto the sensor has no flux on read pixels."""
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[40:44, 0:3] = 1.0
+    sensor = np.zeros(lit.shape, dtype=bool)
+    sensor[:, 20:] = True
+    missing = np.zeros(lit.shape, dtype=bool)
+    missing[0, 100] = True
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_weight_sums(lit, sensor, missing) == (0.0, 0.0)
