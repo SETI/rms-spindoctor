@@ -64,12 +64,13 @@ flat; a ridge along a ring or a limb runs through the annulus at nearly the peak
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
-against the median of the box's pixels that were read, so a lost line beside a star does not
-pull the sky level down to the fill. A box that holds a lost pixel is centered instead by the
+against the median of the box. A box that holds a lost pixel is centered instead by the
 fit described under Saturated stars, which reads only the pixels that were read: the light
 a lost line took from a star would otherwise pull a moment off it by up to 0.44 px, and
 every star so pulled moves the fitted offset. A star whose fit fails on such a box is left
-out. Up to
+out, unless the box also holds a saturated pixel; that box falls back to the moment, and
+the sky the moment is measured against is then the median of the box's pixels that were
+read, so that lost pixels holding the fill do not pull it down. Up to
 ``max_sources`` detections feed the hash-space search; the catalog side is capped at the
 ``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread

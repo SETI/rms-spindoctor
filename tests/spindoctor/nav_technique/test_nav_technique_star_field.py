@@ -22,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
 
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.flags import StarFlags
+from spindoctor.nav_technique import nav_technique_star_field as star_field_module
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
 from spindoctor.nav_technique.nav_technique_star_field import (
@@ -128,19 +129,24 @@ def test_detect_image_sources_finds_planted_stars(
 
 
 def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
-    draw_gaussian_star: DrawGaussianStarFactory,
+    draw_gaussian_star: DrawGaussianStarFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Lost pixels around a star do not lower the sky its centroid is measured against.
+    """Lost pixels around a star do not lower the sky its moment is measured against.
 
-    A star on a flat sky sits where most of its box is lost, so the median of the whole
-    box is the fill.  The centroid is the one the same star has on a dark sky.
+    A saturated star sits where most of its box is lost and its fit fails, so the moment
+    runs.  The median of the whole box is the fill, but the centroid is the one the same
+    star has on a dark sky.
 
     Parameters:
         draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        monkeypatch: Makes the masked fit return no center.
     """
+    monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
     center = (150.0, 150.0)
     missing = np.ones((300, 300), dtype=bool)
     missing[147:152, 149:152] = False
+    clipped = np.zeros((300, 300), dtype=bool)
+    clipped[150, 150] = True
     centroids = []
     for sky in (0.0, 50.0):
         image = _star_field_image([center], draw=draw_gaussian_star)
@@ -155,7 +161,7 @@ def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
             isolation_inner_px=4,
             isolation_outer_px=6,
             isolation_max_ratio=10.0,
-            saturated_mask=None,
+            saturated_mask=clipped,
             missing_mask=missing,
         )
         assert len(detected) == 1
