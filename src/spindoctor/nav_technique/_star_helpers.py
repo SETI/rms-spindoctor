@@ -614,9 +614,11 @@ def local_centroid(
        moves more than ``centroid_box_half_px`` from the candidate, or whose
        center leaves the window, has walked onto another source, and the
        window has no detection.  A box that holds a saturated pixel
-       (``saturated_mask_ext``) is centered by the fit of
+       (``saturated_mask_ext``) or a missing one (``missing_mask_ext``) is
+       centered by the fit of
        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`
-       instead of the moment (see :func:`_region_centroid`).
+       instead of the moment (see :func:`_region_centroid`).  When that fit
+       fails and no pixel of the box is saturated, the window has no detection.
 
     The star techniques use this purely-local fit rather than a global
     ``detect_sources`` call so they stay feasible on images where the
