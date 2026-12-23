@@ -306,8 +306,9 @@ exceeds its 3x3 median, so on a track two or more pixels wide the median is as b
 the track and only its ends are flagged: of a track three pixels and 30 long, four pixels.
 So before the second measurement, the flagged pixels are grown along the track they belong
 to (:func:`~spindoctor.support.image_quality.grow_cosmic_ray_hits`). A bright region is
-the connected pixels that exceed the background by ``hit_growth_floor_sigma`` noise
-sigmas. In a region that holds a flagged pixel, every connected pixel at least
+the connected read pixels that exceed the background by ``hit_growth_floor_sigma`` noise
+sigmas, with the background taken as the median of the read pixels. An unread pixel never
+joins a region, so a region does not reach across a lost line. In a region that holds a flagged pixel, every connected pixel at least
 ``hit_growth_fraction`` as far above the background as the region's brightest flagged
 pixel is added. This is the hysteresis growth that LACosmic uses for the same purpose. A
 region larger than ``hit_growth_max_region_px`` pixels is a body and is not grown. The
