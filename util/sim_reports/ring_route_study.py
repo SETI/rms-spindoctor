@@ -104,7 +104,10 @@ SHEETS_KM: dict[str, tuple[float, float]] = {
     'CASSINI_DIVISION': (117569.0, 122050.077),
     'A_RING': (122050.077, 136770.09),
 }
-"""The four ring sheets, each as its inner and outer radius, in km."""
+"""The four ring sheets, each as its inner and outer radius, in km.
+
+The ring catalog does not carry a sheet as a two-edge feature, so a sheet renders with its
+optical depth and is not navigable: the navigator sees only what the catalog gives it."""
 
 RINGLET_TAU = 0.5
 """The optical depth of a catalog ringlet."""
@@ -133,6 +136,11 @@ def region_tau(radius_km: float) -> float:
 def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     """Return the scene's ring features: the four ring sheets and the catalog's two-edge features.
 
+    The navigator sees what the real catalog offers.  The two-edge ringlets and gaps are
+    navigable.  The sheets (C ring, B ring, Cassini Division, A ring) are not, because the
+    catalog has no two-edge feature for any of them; each renders with its optical depth so
+    the frame keeps its brightness structure.
+
     The catalog's one-sided edges are left out, because a one-sided edge's material runs
     on past the frame.  The sheets stand in for them.  Each sheet's edges are catalog radii.
     A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring region
@@ -153,7 +161,7 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
                 'name': name,
                 'kind': 'ringlet',
                 'tau': region_tau(inner_km),
-                'navigable': True,
+                'navigable': False,
                 'width_km': outer_km - inner_km,
                 'orbit': {'a_km': inner_km},
             }

@@ -150,6 +150,9 @@ def test_build_scene_looks_at_the_chosen_radius_and_is_valid() -> None:
     validate_scene(scene, source='ring route study test')
     names = {feature['name'] for feature in scene['ring_system']['features']}
     assert set(study.SHEETS_KM) <= names
+    by_name = {feature['name']: feature for feature in scene['ring_system']['features']}
+    assert not any(by_name[name]['navigable'] for name in study.SHEETS_KM)
+    assert any(feature['navigable'] for feature in scene['ring_system']['features'])
     assert scene['ring_system']['planet'] == 'SATURN'
 
 
