@@ -15,6 +15,7 @@ from util.star_photometry.star_field import (
     StarCutout,
 )
 from util.star_photometry.star_psf_summary import (
+    PSF_MAX_SMEAR_PX,
     kernel_encircled_energy,
     kernel_encircled_energy_like_stars,
     psf_summary,
@@ -431,6 +432,17 @@ def test_the_errors_do_not_depend_on_record_order(tmp_path: Path) -> None:
         backward['sigma_median_error'],
         backward['frame_sigma_median_error'],
     )
+
+
+def test_a_star_smeared_to_the_cutoff_is_kept_and_one_past_it_is_left_out(tmp_path: Path) -> None:
+    """The summary keeps a star smeared exactly the cutoff and leaves out one smeared more."""
+    records = [
+        _width_record('A', 1.0, stars=[_width_star(1.0), _width_star(1.2), _width_star(1.4)]),
+        _width_record('B', 1.0, stars=[_width_star(1.3, smear=PSF_MAX_SMEAR_PX)]),
+        _width_record('C', 1.0, stars=[_width_star(9.0, smear=0.75)]),
+    ]
+    summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
+    assert summary['spacecraft 1 camera NAC: all']['n_stars'] == 4
 
 
 def test_the_long_exposure_subset_holds_only_long_frames(tmp_path: Path) -> None:

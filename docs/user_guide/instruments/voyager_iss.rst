@@ -179,8 +179,8 @@ one. The navigator expects a star's light to spread with a Gaussian sigma of 1.2
 pixels on the Voyager 2 narrow-angle camera, 1.1 pixels on the Voyager 2 wide-angle
 camera, 1.1 pixels on the Voyager 1 narrow-angle camera, and 1.2 pixels on the
 Voyager 1 wide-angle camera. For each Voyager 2 camera the star width, how bright a
-star reads through the clear filter at low gain, and the faintest signal the camera
-shows were measured on star fields where the stars alone fixed the pointing. The other
+star reads through the clear filter at low gain, and the faintest signal that the
+camera shows were measured on star fields where the stars alone fixed the pointing. The other
 filters and high gain follow from the published calibration of Benesh and Jepsen
 (1978), because too few of the stars in those fields were taken through them to
 measure. Only one Voyager 1 frame could be fixed that way, so the Voyager 1 limits
