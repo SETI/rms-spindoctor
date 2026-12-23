@@ -177,7 +177,22 @@ def test_grow_cosmic_ray_hits_ignores_the_values_of_unread_pixels() -> None:
     unread[15, 12:15] = True
     unread[15, 15:20] = True
     garbled = np.where(unread, 1.0e12, image)
-    kwargs = {'background': 0.0, 'floor': 10.0, 'fraction': 0.5, 'max_region_px': 20}
-    clean = grow_cosmic_ray_hits(np.where(unread, 0.0, image), hits, unread_mask=unread, **kwargs)
-    dirty = grow_cosmic_ray_hits(garbled, hits, unread_mask=unread, **kwargs)
+    clean = grow_cosmic_ray_hits(
+        np.where(unread, 0.0, image),
+        hits,
+        unread_mask=unread,
+        background=0.0,
+        floor=10.0,
+        fraction=0.5,
+        max_region_px=20,
+    )
+    dirty = grow_cosmic_ray_hits(
+        garbled,
+        hits,
+        unread_mask=unread,
+        background=0.0,
+        floor=10.0,
+        fraction=0.5,
+        max_region_px=20,
+    )
     assert np.array_equal(dirty, clean)
