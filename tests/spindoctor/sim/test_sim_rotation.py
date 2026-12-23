@@ -23,6 +23,7 @@ from tests.spindoctor.sim.scenes import (
     quiet_noise,
     ring_system_block,
     star_entry,
+    with_ring_planet,
     zero_bias,
 )
 
@@ -34,7 +35,10 @@ _SIZE = 128
 
 
 def _noiseless_params(**overrides: object) -> dict[str, object]:
-    """coiss_nac sim params with detector noise suppressed for exact geometry."""
+    """coiss_nac sim params with detector noise suppressed for exact geometry.
+
+    A ring system in the overrides gains the small planet it circles.
+    """
     params = frame_scene(
         size=_SIZE,
         seed=7,
@@ -46,7 +50,7 @@ def _noiseless_params(**overrides: object) -> dict[str, object]:
         detector=zero_bias(),
     )
     params.update(overrides)
-    return params
+    return with_ring_planet(params)
 
 
 def _centroid(img: np.ndarray) -> tuple[float, float]:

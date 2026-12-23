@@ -17,6 +17,8 @@ The per-tab widget-state tests (absent-key discipline, per-key edits) live in
 
 import dataclasses
 import os
+import types
+import typing
 from pathlib import Path
 from typing import Any, get_type_hints
 
@@ -200,8 +202,21 @@ _FULL_SCENE: dict[str, Any] = {
                 'detached_px': 8.0,
             },
         },
+        # The planet that the ring system circles, at the ring center and range.
+        {
+            'name': 'SATURN',
+            'center_v': 64.0,
+            'center_u': 64.0,
+            'semi_a_px': 10.0,
+            'semi_b_px': 10.0,
+            'semi_c_px': 10.0,
+            'sub_observer_lat_deg': 35.0,
+            'rotation_z': 160.0,
+            'range_km': 2000.0,
+        },
     ],
     'ring_system': {
+        'planet': 'SATURN',
         'geometry': {
             'center_v': 64.0,
             'center_u': 64.0,
@@ -368,6 +383,22 @@ def test_full_inventory_edit_is_the_only_change(
     assert resaved['stars'] == original['stars']
 
 
+def _state_the_ring_planet(model: Any) -> None:
+    """Author the planet of the ring system the way an operator does.
+
+    The ring system takes the first body as its planet and the body's range as its range,
+    and the body takes the ring pole as its pole.
+    """
+    for key, value in (('sub_observer_lat_deg', 90.0), ('rotation_z', 180.0)):
+        row = model.object_tabs.body_panels[0].rows()[key]
+        row.set_check.setChecked(True)
+        row.editor.setValue(value)
+    rows = model.object_tabs.ring_system_panel.controls.all_rows()
+    set_row(rows['planet'])
+    rows['range_km'].set_check.setChecked(True)
+    rows['range_km'].editor.setValue(float(model.sim_params['bodies'][0]['range_km']))
+
+
 def test_gui_authored_scene_save_load_idempotent(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path
 ) -> None:
@@ -377,6 +408,7 @@ def test_gui_authored_scene_save_load_idempotent(
     model.sim_params['size_u'] = 128
     model.object_tabs.add_body()
     model.object_tabs.add_ring()
+    _state_the_ring_planet(model)
     model.object_tabs.add_star()
 
     file1 = tmp_path / 'gui1.yaml'
@@ -428,10 +460,12 @@ def test_ring_spk_error_scene_authors_and_validates(
     model.sim_params['instrument'] = 'coiss_nac'
     model.sim_params['size_v'] = 128
     model.sim_params['size_u'] = 128
+    model.object_tabs.add_body()
     model.object_tabs.add_ring()
-    range_km = model.object_tabs.ring_system_panel.controls.rows['range_km']
-    range_km.set_check.setChecked(True)
-    range_km.editor.setValue(2.0e6)
+    body_range = model.object_tabs.body_panels[0].rows()['range_km']
+    body_range.set_check.setChecked(True)
+    body_range.editor.setValue(2.0e6)
+    _state_the_ring_planet(model)
     assert model.sim_params['ring_system']['range_km'] == 2.0e6
     reference = model._spk_error_panel.controls.rows['reference_range_km']
     reference.set_check.setChecked(True)
@@ -638,22 +672,65 @@ def test_load_full_scene_fills_the_sun_panel(
     assert model._sun_panel.controls.block() == _FULL_SCENE['sun']
 
 
-def _key_paths(value: Any, prefix: str = '') -> set[str]:
+def _key_paths(value: Any, prefix: str = '', named: frozenset[str] = frozenset()) -> set[str]:
     """Collect every nested mapping key of ``value`` as a dotted path.
 
     List entries contribute their element keys without an index component, so
-    two features' key sets union into one path namespace.
+    two features' key sets union into one path namespace.  A mapping whose path is in
+    ``named`` is keyed by names the scene chooses, such as technique names: its values
+    contribute their keys without the name, as the field table declares them.
     """
     paths: set[str] = set()
-    if isinstance(value, dict):
+    if isinstance(value, dict) and prefix in named:
+        # The scene's names are not keys of the field table: read each value as an
+        # entry, whose keys the table declares under the mapping's own path.
+        for sub in value.values():
+            if isinstance(sub, dict):
+                for key, inner in sub.items():
+                    path = f'{prefix}.{key}'
+                    paths.add(path)
+                    paths |= _key_paths(inner, path, named)
+    elif isinstance(value, dict):
         for key, sub in value.items():
             path = f'{prefix}.{key}' if prefix else str(key)
             paths.add(path)
-            paths |= _key_paths(sub, path)
+            paths |= _key_paths(sub, path, named)
     elif isinstance(value, list):
         for entry in value:
-            paths |= _key_paths(entry, prefix)
+            paths |= _key_paths(entry, prefix, named)
     return paths
+
+
+def _holds_mapping(annotation: Any) -> bool:
+    """Whether a field's type is a mapping, alone or as a member of a union."""
+    members = (
+        typing.get_args(annotation)
+        if typing.get_origin(annotation)
+        in (
+            typing.Union,
+            types.UnionType,
+        )
+        else (annotation,)
+    )
+    for member in members:
+        if typing.get_origin(member) is typing.Annotated:
+            member = typing.get_args(member)[0]
+        if typing.get_origin(member) is dict:
+            return True
+    return False
+
+
+def _named_key_paths(cls: type, prefix: str = '') -> frozenset[str]:
+    """Collect the path of every field of a typed block that holds a mapping from names."""
+    paths: set[str] = set()
+    hints = get_type_hints(cls, include_extras=True)
+    for item in dataclasses.fields(cls):
+        path = f'{prefix}.{scene_key(item)}' if prefix else scene_key(item)
+        if _holds_mapping(hints[item.name]):
+            paths.add(path)
+        for record in typed_blocks(hints[item.name]).records:
+            paths |= _named_key_paths(record, path)
+    return frozenset(paths)
 
 
 def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
@@ -678,13 +755,6 @@ def _type_key_paths(cls: type, prefix: str = '') -> set[str]:
 #: ``detector.sky_pixel_scale_arcsec`` is not listed: the Frame panel's field of view row
 #: edits it, and the Detector panel leaves it to that row.
 _KEYS_WITHOUT_CONTROLS = {
-    # Overrides of the camera's published values, set in YAML only.
-    'instrument_config': 'set in YAML only',
-    # Key paths declared equal on purpose in the scene and in instrument_config, which
-    # is set in YAML only; the General tab lists the declarations and removes them only.
-    'published_equals_truth': 'set in YAML only',
-    # Each navigation technique's expected result, keyed by technique name.
-    'expected.techniques': 'set in YAML only',
     # Written by the save: the scene file's format version and its file name.
     'schema_version': 'written by the save',
     'scene_name': 'written by the save',
@@ -717,9 +787,10 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
 
     The scene has a body, a ring feature, and a star.  Every artifact mode and camera
     default group is turned on, and every row of every panel is set, with an entry added
-    to each entry list.  A mode whose fixed count replaces its expected events keeps one
-    of the two, so the other is set afterward and both writes count.  A key added to the
-    field table without a control makes the test fail.
+    to each entry list and a declaration added by the General tab's add button.  A mode
+    whose fixed count replaces its expected events keeps one of the two, so the other is
+    set afterward and both writes count.  A key added to the field table without a
+    control makes the test fail.
     """
     model.apply_scene({'instrument': 'coiss_nac', 'size_v': 128, 'size_u': 128, 'random_seed': 1})
     model.object_tabs.add_body()
@@ -733,10 +804,12 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
         mode.group.setChecked(True)
     for panel in model._all_panels():
         _set_every_key(panel)
-    authored = _key_paths(model.sim_params)
+    model._declarations_panel.add_button.click()
+    named = _named_key_paths(Scene)
+    authored = _key_paths(model.sim_params, named=named)
     for mode in artifacts.modes.values():
         set_row(mode.controls.rows[mode.mode.activation])
-    authored |= _key_paths(model.sim_params)
+    authored |= _key_paths(model.sim_params, named=named)
     declared = _type_key_paths(Scene)
     exempt = {
         path

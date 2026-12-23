@@ -22,7 +22,13 @@ from typing import Any, get_args, get_type_hints
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    ring_frame_scene,
+    ring_system_block,
+    star_entry,
+)
 
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
@@ -45,7 +51,7 @@ _RINGLET = {
 
 # Every key with a declared default is set here to another value, and every key that
 # decides whether such a key matters (a ghost's amplitude, a star in view) is on.
-_BASE = frame_scene(
+_BASE = ring_frame_scene(
     size=48,
     exposure_sec=0.1,
     time=864000.0,
@@ -176,7 +182,7 @@ _NAVIGATOR_ONLY_BODY_KEYS = frozenset({'navigable'})
 # that the plane's depth scale decides which side of the ring hides the body.  The
 # ringlet carries every key the features share; the edge and the ramp each take a side
 # other than their kind's default.
-_RING_BASE = frame_scene(
+_RING_BASE = ring_frame_scene(
     size=64,
     oversample=1,
     time=864000.0,
@@ -429,9 +435,26 @@ def _without(scene: dict[str, Any], path: Path) -> dict[str, Any]:
     return copied
 
 
+def _pole_on_ring_pole(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of the scene whose ring planet has its pole on the ring pole.
+
+    The pole's rotation_z is 180 degrees less the ring's node angle.  A test of the node
+    angle changes the angle between its scenes.
+    """
+    ring = scene.get('ring_system')
+    if ring is None or 'planet' not in ring:
+        return scene
+    scene = copy.deepcopy(scene)
+    node_deg = scene['ring_system']['geometry'].get('node_deg', 0.0)
+    for body in scene['bodies']:
+        if body.get('name') == scene['ring_system']['planet']:
+            body['rotation_z'] = (180.0 - node_deg) % 360.0
+    return scene
+
+
 def _render(scene: dict[str, Any]) -> tuple[NDArrayFloatType, str]:
     """The frame a scene renders, and its star records written out."""
-    image, truth = render_scene(scene, source='defaults')
+    image, truth = render_scene(_pole_on_ring_pole(scene), source='defaults')
     records = repr([vars(star) for star in truth['stars']]) + repr(truth['star_info'])
     return image, records
 

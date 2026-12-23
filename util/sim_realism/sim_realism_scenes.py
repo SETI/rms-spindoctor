@@ -12,6 +12,10 @@ bright as the real one: its normal albedo is measured from the real disc's
 I/F where the real product is calibrated and its disc is not clipped, and it
 is white otherwise.
 
+A ring frame keeps its class's opening angle, whatever the navigator does with it: the
+scale is the only thing drawn to let the production ring model emit edges, and a frame that
+cannot emit them at that opening is drawn as an annulus.
+
 Scenes are deterministic: the random seed derives from the real frame's
 image_id, so re-running the runner re-renders identical frames.
 
@@ -24,16 +28,41 @@ frame's catalog stars, placed where they appear in the real frame (see
 
 from __future__ import annotations
 
+import copy
+import math
+import random
 import zlib
 from typing import Any
 
+import numpy as np
+from util.ring_frame import (
+    PLANET,
+    RingletEntry,
+    add_saturn,
+    anchor_crosses_frame,
+    anchor_edges_resolved,
+    catalog_ringlet,
+    catalog_ringlets,
+    edge_scale_limit_km_per_px,
+    feature_min_width_px,
+    frame_rad_per_px,
+    pin_ring_epoch,
+    planet_covers_point,
+    ring_center_under,
+    ring_clearance_px,
+)
+
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 
 __all__ = [
     'MATCHED_BODY_LAW',
+    'RING_CLASSES',
     'STAR_CLASSES',
+    'RingPlacementError',
     'limb_scene',
     'matched_scene',
     'ring_scene',
@@ -41,9 +70,46 @@ __all__ = [
     'star_field_scene',
 ]
 
-# The frame size the ring scene's geometry is laid out for; a matched ring
-# scene scales it to the real frame's size.
+# The frame size that the ring scene's body offset is laid out for.  A matched ring scene
+# scales it to the real frame's size.
 _DEFAULT_SCENE_SIZE = 512
+
+# The finest scale a matched ring frame samples (km/px), for a frame whose pixels are fine
+# enough to keep the camera well outside Saturn at that scale.  The coarsest is the scale
+# below which the production ring model draws per-edge features.
+_RING_SCALE_FLOOR_KM_PER_PX = 10.0
+# The camera's range from Saturn's center, in Saturn's largest radii, that a matched ring
+# frame's scale keeps at least.  At 1.5 the camera stands half a radius above the surface of
+# the equator, so the renderer's pinhole view of the planet is valid.
+_RING_MIN_RANGE_RADII = 1.5
+# A ringlet is a ring feature when it is at least this wide in the frame (px).  A narrower
+# one is a hairline that the frame's edge statistics do not measure.
+_RING_MIN_WIDTH_PX = 4.0
+# The ring features are the catalog ringlets within this fraction of the frame's smaller
+# side of the anchor ringlet, along the ring radius, up to the optical depths below.
+_RING_WINDOW_FRACTION = 0.4
+_RING_TAUS = (2.0, 0.8, 0.3)
+# The gap, in pixels, between a ring_plus_body frame's body limb and the nearest ring edge.
+_RING_BODY_CLEARANCE_PX = 10.0
+# The passes that move a ring_plus_body frame's rings out of the body's way, and the draws of
+# a ring frame's scale and ringlets that one frame may take to meet its conditions.
+_RING_CLEARANCE_PASSES = 8
+# Each pass aims this far past the clearance, because the gap answers a move of the rings by
+# less than one pixel per pixel and a pass that aims at the clearance only approaches it.
+_RING_CLEARANCE_AIM_PX = 2.0
+_RING_DRAWS = 4
+# The redraws of a scale, below the one that emitted no edge, once the floor scale has emitted one.
+_RING_SCALE_REDRAWS = 2
+# A frame whose scales below the edge limit all fail to place the rings takes the first scale
+# above the limit in a geometric sequence from it: up to this many steps, each this many times
+# the last.
+_RING_COARSE_STEPS = 6
+_RING_COARSE_FACTOR = 1.25
+# The opening angle and the ring longitude of the two ring geometries.  A shallow opening
+# at the ansa turns each edge into a hairpin.  A steep opening at the end of the minor axis
+# leaves each edge nearly straight.
+_RING_CURVED_VIEW = (12.0, 0.0)
+_RING_FLAT_VIEW = (65.0, 90.0)
 
 # Scene classes mapped to matched content builders (sidecar primary tags).  A star
 # class's twin holds its real frame's catalog stars.
@@ -59,7 +125,14 @@ STAR_CLASSES = frozenset(
 _LIMB_CLASSES = frozenset(
     {'body_full_fov', 'body_partial_overflow', 'high_phase_terminator', 'multi_body'}
 )
-_RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'})
+
+
+class RingPlacementError(RuntimeError):
+    """No draw of a matched ring frame keeps Saturn out of the frame and the rings clear."""
+
+
+# The scene classes whose matched frames carry a ring system.
+RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'})
 
 # Content matching, not tuning: the cohort's limb frames are airless icy satellites,
 # whose discs follow McEwen's lunar-Lambert law (see the law study in
@@ -233,6 +306,41 @@ def _set_normal_albedo(scene: dict[str, Any], normal_albedo: float | None) -> No
         scene['bodies'][0]['normal_albedo'] = float(normal_albedo)
 
 
+def matched_subject_bodies(scene: dict[str, Any]) -> list[dict[str, Any]]:
+    """The bodies of a matched scene that are its subject, without the ring planet.
+
+    The planet of a ring system sits outside a ring frame and is not the frame's subject.
+
+    Parameters:
+        scene: The matched scene.
+
+    Returns:
+        The scene's bodies other than the planet that its ring system circles, in scene
+        order.
+    """
+    ring_planet = (scene.get('ring_system') or {}).get('planet')
+    return [body for body in scene.get('bodies') or [] if body['name'] != ring_planet]
+
+
+def ring_scale_floor_km_per_px(rad_per_px: float) -> float:
+    """The finest ring scale that a frame of this angular pixel scale can hold.
+
+    The camera stands ``km_per_px / rad_per_px`` km from Saturn's center, so a coarse
+    pixel needs a coarser ring scale to keep the camera outside the planet.  The range
+    must reach :data:`_RING_MIN_RANGE_RADII` of the body-shape table's largest Saturn radius.
+
+    Parameters:
+        rad_per_px: The angle one pixel spans, in radians.
+
+    Returns:
+        The larger of :data:`_RING_SCALE_FLOOR_KM_PER_PX` and the scale that gives that range,
+        in km per pixel.
+    """
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[PLANET].radii_km
+    assert radii_km is not None  # the packaged table states it for Saturn
+    return max(_RING_SCALE_FLOOR_KM_PER_PX, _RING_MIN_RANGE_RADII * max(radii_km) * rad_per_px)
+
+
 def ring_scene(
     image_id: str,
     instrument: str,
@@ -246,15 +354,32 @@ def ring_scene(
     normal_albedo: float | None = None,
     illumination_deg: float = 0.0,
 ) -> dict[str, Any]:
-    """A matched ring frame: three sharp-edged features around an annulus.
+    """A matched ring frame: up to three sharp-edged catalog ringlets around Saturn.
+
+    The frame keeps its class's opening angle.  The frame is drawn again, at a new scale and
+    with new ringlets, until Saturn stays out of it and the rings clear the body.  The scale
+    is then lowered until :func:`~util.ring_frame.anchor_edges_resolved` finds that the
+    production ring model emits an edge of the anchor ringlet.  That model reads the projected
+    radial resolution, which the opening foreshortens, so at a scale below the nominal edge
+    limit it may draw the rings as an annulus.  When it draws an annulus even at the
+    floor scale, the frame is infeasible at its class's opening and takes the first draw that
+    keeps Saturn out and the rings clear.  A frame whose draws below the edge limit all fail
+    takes the first coarser scale that has a placement (see :func:`_ring_scene_coarser`).  The
+    model draws either fallback as an annulus, or leaves out a ringlet too narrow for the
+    projected resolution, and may then emit no ring feature at all; the realism match leaves
+    such a frame out (see :func:`util.sim_realism.sim_realism.run_realism_match`).
 
     Parameters:
-        image_id: The matched real frame's image_id (drives the seed).
+        image_id: The matched real frame's image_id (drives the seed, the scale, and
+            the ringlets).
         instrument: Sim instrument name.
         exposure_sec: The real frame's exposure.
-        curved: True for an open (curved-edge) geometry, False for a
-            shallow opening whose edges cross the frame nearly straight.
-        with_body: Add a central body (the ring_plus_body class).
+        size_vu: The real frame's (v, u) shape.
+        curved: True for a shallow opening at the ansa, where each edge is a hairpin.  False
+            for a steep opening at the end of the minor axis, where the edges cross the
+            frame nearly straight.
+        with_body: Add a body at the frame center, with the rings off to one side of it
+            (the ring_plus_body class).
         diameter_px: The real body's predicted apparent diameter for the
             ``with_body`` case.  The cohort's ring_plus_body frames carry
             small moons at every phase, and a fixed-size body would place
@@ -266,71 +391,325 @@ def ring_scene(
             None leaves the body white.
         illumination_deg: The in-image direction the real body's light comes from, for
             the ``with_body`` case.
+
+    Returns:
+        The scene mapping.
+
+    Raises:
+        RingPlacementError: If no draw keeps Saturn out of the frame and the rings clear, at a
+            scale below the edge limit or in the coarser sequence above it.
     """
     seed = _seed_for(image_id)
-    scene = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
-    opening = 65.0 if curved else 12.0
-    # Ring radii and widths scale with the frame so edge coverage matches
-    # the real frame's, keeping per-frame profile counts comparable.
-    scale = min(size_vu) / _DEFAULT_SCENE_SIZE
-    center_v = size_vu[0] / 2.0
-    center_u = size_vu[1] / 2.0
+    rng = random.Random(seed)
+    fallback: dict[str, Any] | None = None
+    for _ in range(_RING_DRAWS):
+        scene, geometric = _ring_scene_draw(
+            rng,
+            image_id,
+            instrument,
+            exposure_sec,
+            size_vu,
+            seed=seed,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+        )
+        if scene is not None:
+            return scene
+        fallback = fallback or geometric
+    if fallback is None:
+        fallback = _ring_scene_coarser(
+            random.Random(seed),
+            image_id,
+            instrument,
+            exposure_sec,
+            size_vu,
+            seed=seed,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+        )
+    if fallback is None:
+        raise RingPlacementError(
+            f'no ring frame of {image_id} keeps the rings clear in {_RING_DRAWS} draws, or at '
+            f'any of {_RING_COARSE_STEPS} scales above the edge limit'
+        )
+    return fallback
+
+
+def _ring_scene_coarser(
+    rng: random.Random,
+    image_id: str,
+    instrument: str,
+    exposure_sec: float,
+    size_vu: tuple[int, int],
+    *,
+    seed: int,
+    curved: bool,
+    with_body: bool,
+    diameter_px: float,
+    phase_angle_deg: float,
+    normal_albedo: float | None,
+    illumination_deg: float,
+) -> dict[str, Any] | None:
+    """The first ring scene above the edge limit that keeps Saturn out and the rings clear.
+
+    A frame whose camera cannot stand outside Saturn at a scale below the edge limit, such as a
+    wide-angle frame with a body in it, has no frame that the production ring model draws as
+    edges.  The model draws it as an annulus.  The scale then rises from the limit in
+    :data:`_RING_COARSE_STEPS` steps of :data:`_RING_COARSE_FACTOR` each, and the first scale
+    with a placement gives the scene.  The model's feature filter keeps a ringlet that is at
+    least :func:`~util.ring_frame.feature_min_width_px` wide, and that is the narrowest the
+    scene's ringlets may be at these scales, where :data:`_RING_MIN_WIDTH_PX` leaves no ringlet
+    of the catalog.  The anchor ringlet's edges must cross the detector, so that the frame
+    shows rings.
+
+    Parameters:
+        rng: The generator the anchor ringlet is drawn from.
+        image_id: The matched real frame's image_id.
+        instrument: Sim instrument name.
+        exposure_sec: The real frame's exposure.
+        size_vu: The real frame's (v, u) shape.
+        seed: The frame's seed.
+        curved: True for the shallow opening at the ansa.
+        with_body: Whether a body sits at the frame center.
+        diameter_px: The real body's predicted apparent diameter.
+        phase_angle_deg: The real frame's phase angle.
+        normal_albedo: The real body's normal albedo, or None.
+        illumination_deg: The in-image direction the real body's light comes from.
+
+    Returns:
+        The scene, or None when no scale of the sequence has a placement that shows the
+        anchor ringlet.
+    """
+    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
+    limit = edge_scale_limit_km_per_px()
+    for step in range(1, _RING_COARSE_STEPS + 1):
+        placed = _ring_scene_at(
+            base,
+            rng,
+            limit * _RING_COARSE_FACTOR**step,
+            seed=seed,
+            size_vu=size_vu,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+            min_width_px=feature_min_width_px(),
+        )
+        if placed is not None and anchor_crosses_frame(*placed):
+            return placed[0]
+    return None
+
+
+def _body_offset_point(
+    lon_deg: float,
+    radius_km: float,
+    near: list[RingletEntry],
+    *,
+    km_per_px: float,
+    rad_per_px: float,
+    opening: float,
+    frame_center: tuple[float, float],
+    body_semi_px: float,
+    minimum_offset_px: float,
+) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """The anchor point and ring center that keep the rings clear of a body at the frame center.
+
+    The rings lie off to one side of the body, along the direction in which the ring radius
+    grows on the sky.  The first offset is the one in the orthographic view.  The renderer's
+    perspective view moves the edges, so each pass measures the gap in that view and moves the
+    point out by the shortfall.
+
+    Parameters:
+        lon_deg: The anchor point's ring-plane longitude, in degrees.
+        radius_km: The anchor point's ring-plane radius, in km.
+        near: The ringlets whose edges are drawn.
+        km_per_px: The ring-plane scale at the ring center.
+        rad_per_px: The angle one pixel spans, in radians.
+        opening: The observer's ring opening angle, in degrees.
+        frame_center: The image position of the frame center, the body, and the optical axis.
+        body_semi_px: The body's radius, in pixels.
+        minimum_offset_px: The least distance of the anchor point from the frame center.
+
+    Returns:
+        The anchor point and the ring center, or None when no pass clears the body.
+    """
+    view = RingProjection(opening, 0.0)
+    lam = np.asarray(math.radians(lon_deg))
+    radii = np.asarray([radius_km, radius_km + km_per_px])
+    dvs, dus = ring_sky_from_plane(radii, lam, projection=view)
+    dv_out, du_out = float(dvs[1] - dvs[0]), float(dus[1] - dus[0])
+    step = math.hypot(dv_out, du_out)
+    # The sky offsets are in km, as the radii are, so one pixel of ring radius moves the sky
+    # by step / km_per_px pixels.
+    px_per_px = step / km_per_px
+    # The innermost selected edge lies this far inward of the anchor point, on the sky.
+    inner_km = min(ringlet.inner_km for ringlet in near)
+    inner_reach_px = (radius_km - inner_km) / km_per_px * px_per_px
+    offset = max(minimum_offset_px, body_semi_px + inner_reach_px + _RING_BODY_CLEARANCE_PX)
+    edge_radii = [km for ringlet in near for km in (ringlet.inner_km, ringlet.outer_km)]
+    for _ in range(_RING_CLEARANCE_PASSES):
+        point = (
+            frame_center[0] + offset * dv_out / step,
+            frame_center[1] + offset * du_out / step,
+        )
+        center = ring_center_under(
+            point,
+            frame_center,
+            radius_km=radius_km,
+            lon_deg=lon_deg,
+            km_per_px=km_per_px,
+            rad_per_px=rad_per_px,
+            opening_deg_obs=opening,
+            node_deg=0.0,
+        )
+        gap = (
+            ring_clearance_px(
+                frame_center,
+                center,
+                frame_center_vu=frame_center,
+                radii_km=edge_radii,
+                km_per_px=km_per_px,
+                rad_per_px=rad_per_px,
+                opening_deg_obs=opening,
+                node_deg=0.0,
+            )
+            - body_semi_px
+        )
+        if gap >= _RING_BODY_CLEARANCE_PX:
+            return point, center
+        offset += _RING_BODY_CLEARANCE_PX + _RING_CLEARANCE_AIM_PX - gap
+    return None
+
+
+def _ring_scene_at(
+    base: dict[str, Any],
+    rng: random.Random,
+    km_per_px: float,
+    *,
+    seed: int,
+    size_vu: tuple[int, int],
+    curved: bool,
+    with_body: bool,
+    diameter_px: float,
+    phase_angle_deg: float,
+    normal_albedo: float | None,
+    illumination_deg: float,
+    min_width_px: float = _RING_MIN_WIDTH_PX,
+) -> tuple[dict[str, Any], str] | None:
+    """The ring scene of one scale, at its class's opening, and its anchor ringlet's key.
+
+    The anchor ringlet is drawn from the catalog ringlets at least ``min_width_px`` wide at
+    the scale, and the ring features are the ringlets nearest it.
+
+    Parameters:
+        base: The scene without a ring system.
+        rng: The generator the anchor ringlet is drawn from.
+        km_per_px: The ring-plane scale at the ring center.
+        seed: The frame's seed.
+        size_vu: The real frame's (v, u) shape.
+        curved: True for the shallow opening at the ansa.
+        with_body: Whether a body sits at the frame center.
+        diameter_px: The real body's predicted apparent diameter.
+        phase_angle_deg: The real frame's phase angle.
+        normal_albedo: The real body's normal albedo, or None.
+        illumination_deg: The in-image direction the real body's light comes from.
+        min_width_px: The narrowest ringlet, in pixels at the scale, that the anchor and the
+            other ring features may be.
+
+    Returns:
+        The scene and the upper-cased key of its anchor ringlet, or None when no catalog
+        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame and
+        the rings clear of the body.
+    """
+    scene = copy.deepcopy(base)
+    rad_per_px = frame_rad_per_px(scene)
+    opening, first_lon_deg = _RING_CURVED_VIEW if curved else _RING_FLAT_VIEW
+    ringlets = [
+        ringlet for ringlet in catalog_ringlets() if ringlet.width_km >= min_width_px * km_per_px
+    ]
+    if not ringlets:
+        return None
+    anchor = rng.choice(ringlets)
+    window_km = _RING_WINDOW_FRACTION * min(size_vu) * km_per_px
+    near = sorted(
+        (ringlet for ringlet in ringlets if abs(ringlet.mid_km - anchor.mid_km) <= window_km),
+        key=lambda ringlet: abs(ringlet.mid_km - anchor.mid_km),
+    )[: len(_RING_TAUS)]
     scene['ring_system'] = {
-        'geometry': {
-            'center_v': center_v,
-            'center_u': center_u,
-            'opening_deg_obs': opening,
-            'node_deg': 0.0,
-        },
+        'geometry': {'opening_deg_obs': opening, 'node_deg': 0.0},
         'features': [
-            {
-                'name': 'REALISM_RING_A',
-                'kind': 'ringlet',
-                'tau': 2.0,
-                'width_px': round(30.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(150.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
-            {
-                'name': 'REALISM_RING_B',
-                'kind': 'ringlet',
-                'tau': 0.8,
-                'width_px': round(18.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(205.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
-            {
-                'name': 'REALISM_GAP',
-                'kind': 'gap',
-                'tau': 0.05,
-                'width_px': round(12.0 * scale, 1),
-                'navigable': True,
-                'orbit': {
-                    'a_px': round(160.0 * scale, 1),
-                    'ae_px': 0.0,
-                    'long_peri_deg': 0.0,
-                    'rate_peri_deg_per_day': 0.0,
-                },
-            },
+            catalog_ringlet(ringlet, tau=tau, navigable=True)
+            for ringlet, tau in zip(near, _RING_TAUS, strict=False)
         ],
     }
+    frame_center = (size_vu[0] / 2.0, size_vu[1] / 2.0)
+    radius_km = float(np.mean([ringlet.mid_km for ringlet in near]))
+    half_diagonal_px = 0.5 * math.hypot(*size_vu)
+    semi_px = max(40.0, float(diameter_px)) / 2.0
+    # The rings lie at the far side of the planet at the first longitude, where Saturn can
+    # cover the whole frame in perspective.  The longitude on the near side then keeps them
+    # in view.  The perspective test is the one the renderer's pinhole camera implies, and it
+    # holds the planet out of the frame at either longitude.
+    center: tuple[float, float] | None = None
+    for lon_deg in dict.fromkeys((first_lon_deg, (180.0 + first_lon_deg) % 360.0)):
+        if with_body:
+            # The body sits at the frame center and the rings lie off to the side of it.  The
+            # compositor refuses a ring system that overlaps a body that lacks a range.
+            placed = _body_offset_point(
+                lon_deg,
+                radius_km,
+                near,
+                km_per_px=km_per_px,
+                rad_per_px=rad_per_px,
+                opening=opening,
+                frame_center=frame_center,
+                body_semi_px=semi_px,
+                minimum_offset_px=150.0 * min(size_vu) / _DEFAULT_SCENE_SIZE,
+            )
+            if placed is None:
+                continue
+            candidate = placed[1]
+        else:
+            candidate = ring_center_under(
+                frame_center,
+                frame_center,
+                radius_km=radius_km,
+                lon_deg=lon_deg,
+                km_per_px=km_per_px,
+                rad_per_px=rad_per_px,
+                opening_deg_obs=opening,
+                node_deg=0.0,
+            )
+        if not planet_covers_point(
+            frame_center,
+            candidate,
+            frame_center_vu=frame_center,
+            rad_per_px=rad_per_px,
+            km_per_px=km_per_px,
+            opening_deg_obs=opening,
+            node_deg=0.0,
+            margin_px=half_diagonal_px,
+        ):
+            center = candidate
+            break
+    if center is None:
+        return None
     if with_body:
-        semi_px = max(40.0, float(diameter_px)) / 2.0
         scene['bodies'] = [
             {
-                'name': 'REALISM_PLANET',
-                'center_v': center_v,
-                'center_u': center_u,
+                'name': 'REALISM_BODY',
+                'center_v': frame_center[0],
+                'center_u': frame_center[1],
                 'semi_a_px': semi_px,
                 'semi_b_px': semi_px,
                 'semi_c_px': semi_px,
@@ -342,8 +721,95 @@ def ring_scene(
             'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
         }
         _set_normal_albedo(scene, normal_albedo)
+    pin_ring_epoch(scene)
+    add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
     scene['stars'] = _star_list(seed, 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
-    return scene
+    return scene, anchor.key.upper()
+
+
+def _ring_scene_draw(
+    rng: random.Random,
+    image_id: str,
+    instrument: str,
+    exposure_sec: float,
+    size_vu: tuple[int, int],
+    *,
+    seed: int,
+    curved: bool,
+    with_body: bool,
+    diameter_px: float,
+    phase_angle_deg: float,
+    normal_albedo: float | None,
+    illumination_deg: float,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """One draw of :func:`ring_scene`.
+
+    The scale is drawn between the floor and the edge limit.  The production ring model reads
+    the mean radial resolution of the frame in the projected view, which the class's opening
+    foreshortens, so at a scale below the nominal limit it may draw an annulus.  A draw
+    that gets an annulus tests the floor scale once.  An annulus at the floor leaves the frame
+    infeasible at its class's opening.  Otherwise the scale is drawn again, below the failed
+    one, up to :data:`_RING_SCALE_REDRAWS` times, and the floor scale is the last resort.
+
+    Parameters:
+        rng: The generator the draws come from.
+        image_id: The matched real frame's image_id.
+        instrument: Sim instrument name.
+        exposure_sec: The real frame's exposure.
+        size_vu: The real frame's (v, u) shape.
+        seed: The frame's seed.
+        curved: True for the shallow opening at the ansa.
+        with_body: Whether a body sits at the frame center.
+        diameter_px: The real body's predicted apparent diameter.
+        phase_angle_deg: The real frame's phase angle.
+        normal_albedo: The real body's normal albedo, or None.
+        illumination_deg: The in-image direction the real body's light comes from.
+
+    Returns:
+        The scene whose anchor edge the production ring model emits, or None; and the first
+        scene that keeps Saturn out of the frame and the rings clear of the body and whose
+        anchor ringlet crosses the detector, or None when the first scale has no such
+        placement.
+    """
+    base = _base_scene(f'realism_ring_{image_id}', instrument, exposure_sec, seed, size_vu)
+    floor = ring_scale_floor_km_per_px(frame_rad_per_px(base))
+    upper = edge_scale_limit_km_per_px()
+
+    def at(km_per_px: float) -> tuple[dict[str, Any], str] | None:
+        return _ring_scene_at(
+            base,
+            rng,
+            km_per_px,
+            seed=seed,
+            size_vu=size_vu,
+            curved=curved,
+            with_body=with_body,
+            diameter_px=diameter_px,
+            phase_angle_deg=phase_angle_deg,
+            normal_albedo=normal_albedo,
+            illumination_deg=illumination_deg,
+        )
+
+    km_per_px = rng.uniform(floor, upper)
+    first = at(km_per_px)
+    if first is None:
+        return None, None
+    scene, key = first
+    if anchor_edges_resolved(scene, key):
+        return scene, scene
+    # The geometric fallback is a frame whose anchor ringlet crosses the detector.  A scene
+    # whose rings miss the detector is not one.
+    geometric = scene if anchor_crosses_frame(scene, key) else None
+    at_floor = at(floor)
+    if at_floor is None or not anchor_edges_resolved(*at_floor):
+        return None, geometric
+    for _ in range(_RING_SCALE_REDRAWS):
+        upper = km_per_px
+        km_per_px = rng.uniform(floor, upper)
+        drawn = at(km_per_px)
+        if drawn is not None and anchor_edges_resolved(*drawn):
+            return drawn[0], geometric
+    return at_floor[0], geometric
 
 
 def matched_scene(
@@ -424,7 +890,7 @@ def matched_scene(
             normal_albedo=normal_albedo,
             illumination_deg=illumination_deg,
         )
-    elif scene_class in _RING_CLASSES:
+    elif scene_class in RING_CLASSES:
         scene = ring_scene(
             image_id,
             instrument,
@@ -440,7 +906,9 @@ def matched_scene(
     else:
         scene = sky_scene(image_id, instrument, exposure_sec, size_vu)
     roughness = default_limb_roughness_rms(body_name)
-    if roughness > 0.0 and scene['bodies']:
+    # A ring-only frame holds only Saturn, whose limb is not roughened.
+    ring_only = scene_class in RING_CLASSES and scene_class != 'ring_plus_body'
+    if roughness > 0.0 and scene['bodies'] and not ring_only:
         scene['bodies'][0]['limb_roughness_rms'] = roughness
     if filter_name is not None:
         scene.setdefault('detector', {})['filter'] = filter_name

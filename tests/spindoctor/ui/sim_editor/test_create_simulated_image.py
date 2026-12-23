@@ -83,6 +83,8 @@ def test_load_ring_system_block_round_trips(
 ) -> None:
     """Loading a ring_system block carries it into the data model verbatim."""
     ring_system = {
+        'planet': 'SATURN',
+        'range_km': 1000.0,
         'geometry': {
             'center_v': 64.0,
             'center_u': 64.0,
@@ -100,7 +102,18 @@ def test_load_ring_system_block_round_trips(
             }
         ],
     }
-    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system})
+    planet = {
+        'name': 'SATURN',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 1.0,
+        'semi_b_px': 1.0,
+        'semi_c_px': 1.0,
+        'sub_observer_lat_deg': 90.0,
+        'rotation_z': 180.0,
+        'range_km': 1000.0,
+    }
+    _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system, 'bodies': [planet]})
     assert model.sim_params['ring_system'] == ring_system
 
 
@@ -654,3 +667,13 @@ def test_load_scene_file_reports_invalid_scene(
     assert len(calls) == 1
     assert 'Failed to load scene' in calls[0]
     assert model.sim_params['size_v'] == before['size_v']
+
+
+def test_psf_preview_follows_an_edited_published_sigma(model: Any) -> None:
+    """Editing instrument_config.star_psf_sigma changes the sigma that the inset reports."""
+    model.sim_params['instrument'] = 'coiss_nac'
+    model.psf_preview.group.setChecked(True)
+    row = model._instrument_config_panel.controls.all_rows()['star_psf_sigma']
+    row.set_check.setChecked(True)
+    row.editor.setValue(1.25)
+    assert 'sigma = 1.25 px' in model.psf_preview.info_label.text()

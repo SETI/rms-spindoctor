@@ -22,7 +22,6 @@ import math
 import re
 import warnings
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -34,7 +33,7 @@ from oops.path import Path as OopsPath
 from starcat import Star
 from tests.spindoctor.sim.scenes import frame_scene
 
-from spindoctor.config import IMAGE_LOGGER
+from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
 from spindoctor.nav_model.rings.ring_feature import RingFeature
 from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
@@ -769,19 +768,23 @@ def _worst_edge_error_px(obs: ObsSim, scene: dict[str, Any], projection: RingPro
     return float(np.abs((radius_oops - radius_ref)[near] / gradient[near]).max())
 
 
-def test_a_scene_without_a_ring_planet_has_no_ring_key() -> None:
-    """A ring system without a planet does not register a ring plane in oops."""
+def test_a_scene_without_a_ring_planet_is_refused() -> None:
+    """A ring system without a planet lacks a ring plane.  The observation is not built."""
     scene = _ring_scene('mixed_content/saturn_rings_wac.yaml')
     del scene['ring_system']['planet']
-    obs = ObsSim.from_file('sim://no_planet', sim_params=scene)
-    assert obs.oops_ring_key('SATURN') is None
+    with pytest.raises(SimSceneValidationError, match=r'ring_system\.planet: is required'):
+        ObsSim.from_file('sim://no_planet', sim_params=scene)
 
 
-def test_a_ring_system_that_auto_draws_orthographically_has_no_ring_key() -> None:
-    """Without a navigable feature the automatic rule draws the rings orthographically."""
+def test_a_ring_system_that_auto_draws_orthographically_keeps_the_ring_key() -> None:
+    """Without a navigable feature the automatic rule draws the rings orthographically.
+
+    The rule picks orthographic only where it differs negligibly from the pinhole
+    camera, so the ring plane is registered as it is under perspective.
+    """
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
     obs = ObsSim.from_file('sim://ring_auto_ortho', sim_params=scene)
-    assert obs.oops_ring_key('SATURN') is None
+    assert obs.oops_ring_key('SATURN') is not None
 
 
 def test_a_forced_perspective_keeps_the_ring_key_without_a_navigable_feature() -> None:
@@ -1283,7 +1286,7 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
 
 def test_a_scene_forcing_orthographic_projection_has_no_ring_key() -> None:
     """An oops ring plane would put the drawn edges elsewhere, so a forced view skips it."""
-    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
+    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
     scene['camera_projection'] = 'orthographic'
     obs = ObsSim.from_file('sim://ring_orthographic', sim_params=scene)
     assert obs.oops_ring_key('SATURN') is None
@@ -1329,14 +1332,6 @@ def test_the_production_ring_model_navigates_a_scene_with_a_ring_plane() -> None
         'sim://production', sim_params=_ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
     )
     assert obs.has_oops_rings
-
-
-def test_a_scene_without_a_ring_plane_leaves_the_rings_to_the_simulated_model() -> None:
-    """A ring system that leaves out its planet lacks a ring plane. Production does not apply."""
-    scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml')
-    del scene['ring_system']['planet']
-    obs = ObsSim.from_file('sim://no_plane', sim_params=scene)
-    assert not obs.has_oops_rings
 
 
 def _wave_scene() -> dict[str, Any]:
@@ -1527,10 +1522,33 @@ def test_replacing_the_data_refuses_a_different_shape() -> None:
         obs.replace_data(np.zeros((10, 10)))
 
 
+def _twin_camera_block(*, fit_camera_rotation: bool) -> Any:
+    """The packaged Cassini NAC block with its camera-rotation fit set as stated."""
+    return dataclasses.replace(
+        DEFAULT_CONFIG.camera_block('cassini_iss', 'nac'), fit_camera_rotation=fit_camera_rotation
+    )
+
+
+class _TwinStandIn:
+    """A real frame as the twin path reads it: a camera block, a mark, and replaceable data."""
+
+    def __init__(self, *, fit_camera_rotation: bool) -> None:
+        self._camera_block = _twin_camera_block(fit_camera_rotation=fit_camera_rotation)
+        self.is_sim_twin = False
+
+    @property
+    def inst_config(self) -> Any:
+        """The camera block the twin carries."""
+        return self._camera_block
+
+    def replace_data(self, image: Any) -> None:
+        """Accept the drawing."""
+
+
 def test_a_twin_is_marked_and_given_the_callers_margin(monkeypatch: pytest.MonkeyPatch) -> None:
     """The loaded real frame carries the twin mark, and the caller's margin reaches its load."""
     loads: list[Any] = []
-    real = SimpleNamespace(is_sim_twin=False, replace_data=lambda image: None)
+    real = _TwinStandIn(fit_camera_rotation=False)
 
     def load(real_frame: Any, *, config: Any, extfov_margin_vu: Any = None) -> Any:
         loads.append(extfov_margin_vu)
@@ -1573,3 +1591,56 @@ def test_the_axes_of_a_body_turned_about_its_pole_stay_right_handed() -> None:
     )
     pole, axis_b, axis_c = _body_axes(body)
     assert np.allclose(np.cross(pole, axis_b), axis_c, atol=1.0e-12)
+
+
+_TWIN_BAND = {'smallest': 1.0, 'largest': 1.2, 'margin': 0.05, 'low': 0.95, 'high': 1.25}
+
+
+def _load_twin(
+    monkeypatch: pytest.MonkeyPatch, *, twin_fit: bool, **scene_keys: Any
+) -> _TwinStandIn:
+    """Load a twin scene with a fused rotation band, on a real frame fitting ``twin_fit``."""
+    real = _TwinStandIn(fit_camera_rotation=twin_fit)
+    monkeypatch.setattr(obs_inst_sim, 'load_real_frame', lambda *args, **kwargs: real)
+    monkeypatch.setattr(obs_inst_sim, 'check_scene_matches_frame', lambda *args: None)
+    monkeypatch.setattr(
+        obs_inst_sim, 'render_navigated_frame', lambda *args, **kwargs: (np.zeros((16, 16)), {})
+    )
+    scene = frame_scene(
+        instrument='coiss_nac',
+        size=16,
+        real_frame={'dataset': 'coiss_saturn', 'image': 'N1634226853'},
+        expected={'status': 'success', 'techniques': {'fused': {'rotation_band': _TWIN_BAND}}},
+        **scene_keys,
+    )
+    ObsSim.from_file_with_truth('/tmp/twin_band.yaml', sim_params=scene)
+    return real
+
+
+def test_a_twin_whose_real_camera_leaves_the_fit_off_refuses_a_rotation_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The band is checked against the real frame's own camera block, not the sim default."""
+    with pytest.raises(SimSceneValidationError, match=r'fit_camera_rotation is off'):
+        _load_twin(monkeypatch, twin_fit=False)
+
+
+def test_a_twin_whose_real_camera_fits_rotation_accepts_a_rotation_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real camera that fits the rotation carries the band."""
+    assert _load_twin(monkeypatch, twin_fit=True).is_sim_twin
+
+
+def test_a_scene_setting_turns_the_fit_on_for_a_twin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The scene's own ``fit_camera_rotation`` reaches the twin's camera block."""
+    real = _load_twin(monkeypatch, twin_fit=False, fit_camera_rotation=True)
+    assert real.inst_config.fit_camera_rotation
+
+
+def test_an_instrument_config_setting_turns_the_fit_on_for_a_twin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The scene's ``instrument_config.fit_camera_rotation`` reaches the twin's camera block."""
+    real = _load_twin(monkeypatch, twin_fit=False, instrument_config={'fit_camera_rotation': True})
+    assert real.inst_config.fit_camera_rotation

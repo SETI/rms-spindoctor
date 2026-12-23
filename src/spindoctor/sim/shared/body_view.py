@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     'PERSPECTIVE_SAFETY_FACTOR',
+    'RING_EDGE_TOLERANCE_PX',
     'UNBOUNDED_EXTENTS_PX',
     'WHOLE_GRID_PX',
     'BodyView',
@@ -77,6 +78,12 @@ CameraProjection = Literal['auto', 'perspective', 'orthographic']
 #: The exact gap measured over radii of 5 to 300 px, focal lengths of 1e3 to 1e5 px, and
 #: angles off the axis of 0 to 25 degrees is at most 1.57 times the bound.
 PERSPECTIVE_SAFETY_FACTOR = 1.6
+
+#: How far, in pixels, oops may put the worst ring edge from the renderer's.  Both are the
+#: view of one pinhole camera at the ring system's range, so they differ by rounding alone.
+#: The automatic projection of a ring system with a navigable feature draws in perspective
+#: wherever the two views differ by this much.
+RING_EDGE_TOLERANCE_PX = 0.01
 
 
 @dataclass(frozen=True)
@@ -397,13 +404,14 @@ def uses_perspective(
     offset_px: float,
     focal_px: float,
     supersampling: int,
+    tolerance_px: float | None = None,
 ) -> bool:
     """Whether a body or a ring system is drawn in perspective.
 
     ``perspective`` and ``orthographic`` decide it outright.  ``auto`` draws in
     perspective when :data:`PERSPECTIVE_SAFETY_FACTOR` times the closed-form gap bound
-    reaches :func:`perspective_cutoff_px`.  A drawing whose two views differ by less than
-    a subpixel stays orthographic.
+    reaches :func:`perspective_cutoff_px`, or reaches ``tolerance_px`` when that is given
+    and smaller.  A drawing whose two views differ by less than that stays orthographic.
 
     Parameters:
         mode: The scene's camera projection.
@@ -411,6 +419,9 @@ def uses_perspective(
         offset_px: The object center's distance from the optical axis, in pixels.
         focal_px: The focal length, in pixels.
         supersampling: The drawing's supersampling along each axis.
+        tolerance_px: The gap, in pixels, that an object predicted in the pinhole view may
+            differ from its drawing by; None for an object whose drawing only has to be
+            indistinguishable to a subpixel.
 
     Returns:
         True for a perspective drawing.
@@ -418,7 +429,10 @@ def uses_perspective(
     if mode != 'auto':
         return mode == 'perspective'
     bound = perspective_gap_bound_px(reach_px, offset_px=offset_px, focal_px=focal_px)
-    return PERSPECTIVE_SAFETY_FACTOR * bound >= perspective_cutoff_px(supersampling)
+    cutoff = perspective_cutoff_px(supersampling)
+    if tolerance_px is not None:
+        cutoff = min(cutoff, tolerance_px)
+    return PERSPECTIVE_SAFETY_FACTOR * bound >= cutoff
 
 
 def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType:

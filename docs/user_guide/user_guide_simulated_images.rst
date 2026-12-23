@@ -283,7 +283,8 @@ Each ring feature has a tab of its own, with four pages:
 
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
-structure, and the moonlets. The planet row offers the scene's bodies.
+structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
+or their planet on the picture moves both together.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
@@ -494,14 +495,23 @@ random seed above 2147483647, the largest noise seed, leaves both rows blank, an
 scene keeps it as written. The Sun group, the background sky group, and the expected
 outcome group work the same way. The expected
 outcome is read only by the tests, and its group shows the reason when the status and
-the confidence tier disagree. A new scene sets only the camera, the frame size, and the
+the confidence tier disagree. Its techniques list takes one entry for the fused answer
+and one for each navigation technique, chosen by name, with the bands that the test
+checks for that answer; a name that another entry uses is grayed out. A new scene sets
+only the camera, the frame size, and the
 random seed. Loading a scene file keeps the scene as it is: a setting left out of the
-file stays out until you check its row. A few settings are set in the scene file only:
-the overrides of the camera's published values, the list of values that a scene
-declares equal to them on purpose, and each navigation technique's expected result. A
-loaded scene keeps them as written. The General tab lists the declared values, each with a
-Remove button. A declaration whose values no longer match makes the scene refused until you
-remove it, and the button does that without opening the file.
+file stays out until you check its row. The published camera values group has a row for
+each value that a scene may override, with the range that the scene file allows, and
+shows the camera's own value while the row is unchecked. The camera's own tables are
+listed above their entries, and adding an entry copies the whole table into the scene. A
+value that the scene sets stays set, and the group shows the reason when the scene is
+refused. A scene may declare
+that a planted value equals its published value on purpose. The General tab lists the
+declared values, each with a Remove button, and has a list of the values that a scene may
+declare, with a button that declares the chosen one. While the published camera values
+repeat a planted value that the scene has not declared, the tab shows the warning for it
+and a Declare button. A declaration whose values do not match makes the scene refused until
+you remove it, and the Remove button does that without opening the file.
 
 The General tab's spacecraft ephemeris error group plants an error in the spacecraft's
 position, which moves each body and the ring system by parallax. Its displacement rows
@@ -709,17 +719,15 @@ pixels.
 
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
-line of nodes (``node_deg``). A ring system that sets ``range_km`` is drawn as a camera at
-that range sees it: the near side of the rings looks larger than the far side, and
-circular orbits of different radii are drawn as ellipses with different centers when
-the view is inclined and the whole orbit lies in front of the camera. Points of an
-orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
-rings draws concentric circles. One pixel of the ring plane spans the range times
-the angle that one pixel of the frame spans, so the range also sets the size of the rings
-in kilometers per pixel. A ring system that leaves out ``range_km`` is drawn with every
-line of sight parallel, as from a camera very far away, and every circular orbit is drawn
-as an ellipse around the same center. Perspective matters most in a close view of a whole
-ring system, where the two views can place an edge tens of pixels apart.
+line of nodes (``node_deg``). Every ring system states its planet and its ``range_km``, and a
+scene that leaves either out is refused. The system is drawn as a camera at that range sees
+it: the near side of the rings looks larger than the far side, and circular orbits of
+different radii are drawn as ellipses with different centers when the view is inclined and
+the whole orbit lies in front of the camera. Points of an orbit at or behind the camera's
+plane are not drawn, and a face-on view centered on the rings draws concentric circles.
+One pixel of the ring plane spans the range times the angle that one pixel of the frame
+spans, so the range also sets the size of the rings in kilometers per pixel. Perspective matters most in a close view of a whole ring system,
+where an edge lies tens of pixels from where a view with parallel lines of sight would put it.
 
 The vertical thickness of the rings is a scene setting, ``thickness_km`` in the
 ``ring_system`` section. A single feature can set its own. A scene that leaves it out has
@@ -734,7 +742,19 @@ than the simulator draws them.
 
 .. code-block:: yaml
 
+   # The planet sits at the frame center with its pole on the ring pole.
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 50.0
+       rotation_z: 150.0
+       range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
+     planet: SATURN
+     range_km: 1666650.0
      geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
@@ -769,8 +789,8 @@ negative, and at least one level is above 0. The largest level in a profile is s
 envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
 that doesn't take it, because it would draw a different feature than the one intended.
 
-A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` also needs the ring system's
-``range_km``, even for an orbit given in pixels, and a scene that leaves it out is refused. This example draws a dusty halo
+A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` is a length in kilometers, so
+it is placed through the ring system's ``range_km``, even for an orbit given in pixels. This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
@@ -779,7 +799,17 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 
 .. code-block:: yaml
 
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 18.0
+       rotation_z: 186.0
+       range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
+     planet: SATURN
      # On a Cassini narrow-angle frame this range gives 10 km per pixel.
      range_km: 1666650.0
      geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
@@ -812,10 +842,10 @@ the frame's angle per pixel. A body away from the center then has a different ph
 ``phase_angle`` 0 in the ``sun`` section, a body near the edge of the frame has a small
 nonzero phase angle, at most the half field of view.
 
-To draw the shadows between the rings and their planet, set the ring system's ``planet``
-to the planet's body name. The planet then casts its shadow across the rings, and the
-rings cast theirs on the planet. The planet must sit where the rings put it, and a scene
-that breaks one of these rules is refused with a message that states the rule:
+Every ring system sets ``planet`` to the planet's body name. The planet casts its shadow
+across the rings, and the rings cast theirs on the planet. The planet must sit where the
+rings put it, and a scene that breaks one of these rules is refused with a message that
+states the rule:
 
 * The planet is drawn as an ellipsoid with no limb relief, centered on the ring system,
   at the ring system's ``range_km``.

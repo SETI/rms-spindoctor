@@ -237,10 +237,75 @@ def test_a_stated_normal_albedo_of_one_overrides_the_table() -> None:
 
 
 def test_a_body_with_no_row_draws_white() -> None:
-    """A body named EPIMETHEUS is not a row of the table and draws as an unnamed one."""
-    named, _ = _drawn(_ellipsoid(name='EPIMETHEUS'))
+    """A body named DAPHNIS is not a row of the table and draws as an unnamed one."""
+    named, _ = _drawn(_ellipsoid(name='DAPHNIS'))
     white, _ = _drawn(_ellipsoid())
     np.testing.assert_array_equal(named, white)
+
+
+#: The small moons added by issue 1683, with the published geometric albedo of each row.
+_SMALL_MOON_ROWS = {
+    'EPIMETHEUS': 0.73,
+    'PAN': 0.86,
+    'ATLAS': 0.82,
+    'PROMETHEUS': 1.05,
+    'CALYPSO': 1.34,
+    'CALLIRRHOE': 0.052,
+}
+
+
+@pytest.mark.parametrize('name', list(_SMALL_MOON_ROWS))
+def test_a_small_moon_row_is_a_geometric_albedo(name: str) -> None:
+    """Each small-moon row is a geometric albedo."""
+    row = body_albedo_row(name)
+    assert row is not None
+    assert row.quantity == 'geometric_albedo'
+
+
+@pytest.mark.parametrize(('name', 'value'), list(_SMALL_MOON_ROWS.items()))
+def test_a_small_moon_row_holds_the_published_value(name: str, value: float) -> None:
+    """Each small-moon row holds the value its source gives."""
+    row = body_albedo_row(name)
+    assert row is not None
+    assert row.value == value
+
+
+@pytest.mark.parametrize('name', list(_SMALL_MOON_ROWS))
+def test_a_small_moon_row_has_one_albedo_at_every_phase(name: str) -> None:
+    """Each small-moon row carries no phase curve and no Minnaert curve."""
+    row = body_albedo_row(name)
+    assert row is not None
+    assert row.phase_curve is None
+    assert row.minnaert_curve is None
+
+
+@pytest.mark.parametrize('name', list(_SMALL_MOON_ROWS))
+def test_a_small_moon_row_names_its_source(name: str) -> None:
+    """Each small-moon row cites a source document."""
+    row = body_albedo_row(name)
+    assert row is not None
+    assert row.source
+
+
+@pytest.mark.parametrize('name', ['PAN', 'ATLAS', 'PROMETHEUS', 'CALYPSO', 'EPIMETHEUS'])
+def test_a_quoted_small_moon_row_says_its_primary_source_was_not_read(name: str) -> None:
+    """A row that a secondary source quotes states that its primary source was not read."""
+    row = body_albedo_row(name)
+    assert row is not None
+    assert 'not read' in row.source
+
+
+@pytest.mark.parametrize(('name', 'value'), list(_SMALL_MOON_ROWS.items()))
+def test_a_small_moon_named_in_the_table_draws_its_derived_albedo(name: str, value: float) -> None:
+    """A body named for a small-moon row draws as one stating the derived albedo."""
+    named, _ = _drawn(_ellipsoid(name=name))
+    stated, _ = _drawn(_ellipsoid(normal_albedo=derive_normal_albedo('geometric_albedo', value)))
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_iapetus_is_not_a_row() -> None:
+    """Iapetus has no row, since no source read gives a value for either hemisphere."""
+    assert body_albedo_row('IAPETUS') is None
 
 
 def _rhea_curve() -> AlbedoPhaseCurve:

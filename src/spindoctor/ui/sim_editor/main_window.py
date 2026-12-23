@@ -40,9 +40,9 @@ from spindoctor.ui.sim_editor.full_render import FullRender, render_full_frame
 from spindoctor.ui.sim_editor.global_fields import (
     NEW_SCENE_RANDOM_SEED,
     PsfPreview,
-    TruthDeclarationsPanel,
     build_expected_panel,
     build_general_panel,
+    build_instrument_config_panel,
     build_real_frame_panel,
     build_sky_counts_panel,
     build_spk_error_panel,
@@ -58,6 +58,7 @@ from spindoctor.ui.sim_editor.render_display import RenderDisplay
 from spindoctor.ui.sim_editor.scene_io import SceneFiles
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.tabs import ObjectTabs
+from spindoctor.ui.sim_editor.truth_declarations import TruthDeclarationsPanel
 from spindoctor.ui.sim_editor.verdict import NavigatedFrame, navigated_frame
 from spindoctor.ui.sim_editor.widgets import ParameterUpdater
 
@@ -164,6 +165,7 @@ class CreateSimulatedImageModel(QMainWindow):
         self._sun_panel = build_sun_panel(scene, self._on_panel_edited)
         self._sky_counts_panel = build_sky_counts_panel(scene, self._on_panel_edited)
         self._expected_panel = build_expected_panel(scene, self._on_panel_edited)
+        self._instrument_config_panel = build_instrument_config_panel(scene, self._on_panel_edited)
         self._declarations_panel = TruthDeclarationsPanel(scene, self._on_panel_edited)
         self._scene_panels: list[ScenePanel] = [
             self._general_panel,
@@ -172,6 +174,7 @@ class CreateSimulatedImageModel(QMainWindow):
             self._sun_panel,
             self._sky_counts_panel,
             self._expected_panel,
+            self._instrument_config_panel,
             self._declarations_panel,
             self._detector_panel,
             self._noise_panel,
@@ -195,6 +198,7 @@ class CreateSimulatedImageModel(QMainWindow):
         gen_layout.addRow(self._sun_panel.widget)
         gen_layout.addRow(self._sky_counts_panel.widget)
         gen_layout.addRow(self._expected_panel.widget)
+        gen_layout.addRow(self._instrument_config_panel.widget)
         gen_layout.addRow(self._declarations_panel.widget)
         # The General tab scrolls, so its rows keep their height on a short window.
         general_scroll = QScrollArea()
@@ -327,10 +331,10 @@ class CreateSimulatedImageModel(QMainWindow):
         # The frame's plate scale sets the bodies' ranges, and so their tab order.
         self.object_tabs.refresh_ranges()
         # The camera, the detector model, and the binning decide which artifact modes the
-        # scene can use, and the camera decides the PSF shown by the preview.
+        # scene can use, and the camera and its published sigma decide the PSF shown by the preview.
         self._artifacts_panel.show_availability(self.sim_params)
         self._show_real_frame_controls()
-        if panel is self._general_panel:
+        if panel is self._general_panel or panel is self._instrument_config_panel:
             self.psf_preview.refresh()
         self._updater.request_update()
 
@@ -350,7 +354,7 @@ class CreateSimulatedImageModel(QMainWindow):
             kind: ``'body'``, ``'ring'``, or ``'star'``.
             data_index: The object's index in the scene's list.
         """
-        self.object_tabs.reload_object(kind, data_index)
+        self.object_tabs.reload_dragged(kind, data_index)
         self._updater.immediate_update()
 
     def _show_real_frame_controls(self) -> None:

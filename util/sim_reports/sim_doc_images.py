@@ -7,8 +7,11 @@ viewable PNGs:
 * ``docs/dev_guide/_sim_images/`` -- illustrative scenes for the simulator
   developer-guide chapter (one per scene ingredient: ellipsoid vs mesh body,
   craters, crescent, rings, stars, multi-body, detector noise, stray light, and
-  a composite frame).  These are hand-built ``sim_params`` dicts chosen to show
-  one feature each.
+  a composite frame).  These are ``sim_params`` dicts chosen to show one feature each.
+  Most are built in this module.  The ring panels ``ring_edge_wave_gap``, ``ring_mmode``,
+  ``ring_spokes``, and ``ring_moonlet_propeller`` take their geometry from the catalog
+  scenes in ``tests/integration/sim_scenes/ring_system/``.  Edit those YAMLs to change the
+  geometry and ``_GUI_GALLERY`` to change a panel's export settings.
 
 * ``docs/simulator_report/_scene_images/`` -- the *actual* catalog scenes the
   sensitivity report discusses (rendered from their YAML), so a reader sees the
@@ -28,6 +31,7 @@ from typing import Any
 
 import numpy as np
 from tests.integration.checkout_guard import require_checkout_package
+from util.ring_frame import PLANET_NORMAL_ALBEDO
 
 from spindoctor.sim.png_export import render_scene_png
 from spindoctor.sim.scene.io import load_sim_scene
@@ -39,6 +43,56 @@ _SCENES_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_scenes
 _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 
 _COISS = 'coiss_nac'
+
+# No gallery image is larger than this on either axis, in pixels.
+_MAX_IMAGE_PX = 1024
+
+
+def _gallery_upscale(params: dict[str, Any]) -> int:
+    """The integer magnification of a gallery image: 2, or 1 when 2 would pass the size cap.
+
+    Parameters:
+        params: The scene's ``sim_params``, with ``size_v`` and ``size_u``.
+
+    Returns:
+        The magnification passed to ``render_scene_png``.
+    """
+    return 2 if 2 * max(int(params['size_v']), int(params['size_u'])) <= _MAX_IMAGE_PX else 1
+
+
+# Saturn face-on at 1,300 km/px, the scale of the developer guide's ring and composite
+# panels (the report's ring panel is the 20 km/px planted_offset_ring scene): the radii come
+# from the body-shape table (polar 54,364 km, equatorial 60,268 km) and the range from the
+# NAC plate scale.
+_SATURN_FACE_ON_RANGE_KM = 216666667.0
+_SATURN_FACE_ON: dict[str, Any] = {
+    'name': 'SATURN',
+    'center_v': 110.0,
+    'center_u': 110.0,
+    'semi_a_px': 41.818,
+    'semi_b_px': 46.36,
+    'semi_c_px': 46.36,
+    'sub_observer_lat_deg': 90.0,
+    'rotation_z': 180.0,
+    'range_km': _SATURN_FACE_ON_RANGE_KM,
+    'normal_albedo': PLANET_NORMAL_ALBEDO,
+}
+
+
+def _catalog_scene(rel_path: str) -> dict[str, Any]:
+    """Return a catalog scene's sim_params for the gallery.
+
+    Parameters:
+        rel_path: The scene file's path below the integration scene root.
+
+    Returns:
+        The scene as loaded, with its planted offset set to zero and its ``expected``
+        block dropped.
+    """
+    params = dict(load_sim_scene(_SCENES_ROOT / rel_path))
+    params.pop('expected', None)
+    params.update({'offset_v': 0.0, 'offset_u': 0.0, 'offset_rotation_deg': 0.0})
+    return params
 
 
 def _scene(bodies: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
@@ -296,14 +350,19 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         ),
         {'gamma': 1.1},
     ),
+    # Saturn face-on at 1,300 km/px (range 216,666,667 km) with two of its rings at their
+    # catalog radii: the dense B ring (70.8 to 90.4 px) and, outside the Cassini Division,
+    # the fainter A ring (93.9 to 105.2 px).  The ring catalog gives the edges of both.
     (
         'rings',
         _scene(
-            [],
+            [_SATURN_FACE_ON],
             # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/orbit_error_ringlet.yaml.
             exposure_sec=0.38,
             detector={'filter': 'CL1+CL2'},
             ring_system={
+                'planet': 'SATURN',
+                'range_km': _SATURN_FACE_ON_RANGE_KM,
                 'geometry': {
                     'center_v': 110.0,
                     'center_u': 110.0,
@@ -312,184 +371,33 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                 },
                 'features': [
                     {
-                        'name': 'RINGLET_INNER',
+                        'name': 'B_RING',
                         'kind': 'ringlet',
                         'tau': 2.0,
-                        'width_px': 10.0,
-                        'orbit': {'a_px': 56.0},
+                        'width_km': 25589.41,
+                        'orbit': {'a_km': 91980.0},
                     },
                     {
-                        'name': 'RINGLET_OUTER',
+                        'name': 'A_RING',
                         'kind': 'ringlet',
                         'tau': 0.7,
-                        'width_px': 8.0,
-                        'orbit': {'a_px': 90.0, 'ae_px': 6.0},
+                        'width_km': 14720.013,
+                        'orbit': {'a_km': 122050.077},
                     },
                 ],
             },
         ),
         {'gamma': 1.2},
     ),
-    # The four panels below mirror the ring_system catalog scenes of the same
-    # names (tests/integration/sim_scenes/ring_system/), minus the planted
-    # offsets and expected blocks the gallery does not exercise.
-    (
-        'ring_edge_wave_gap',
-        _scene(
-            [],
-            random_seed=11,
-            # CL1+CL2 for 0.26 s, the filter and exposure of ring_system/edge_wave_gap.yaml.
-            exposure_sec=0.26,
-            detector={'filter': 'CL1+CL2'},
-            ring_system={
-                'geometry': {
-                    'center_v': 110.0,
-                    'center_u': 110.0,
-                    'opening_deg_obs': 50.0,
-                    'node_deg': 30.0,
-                },
-                'features': [
-                    {
-                        'name': 'SHEET',
-                        'kind': 'edge',
-                        'side': 'in',
-                        'tau': 1.2,
-                        'orbit': {'a_px': 95.0},
-                    },
-                    {
-                        'name': 'WAVYGAP',
-                        'kind': 'gap',
-                        'tau': 1.2,
-                        'width_px': 6.0,
-                        'navigable': True,
-                        'orbit': {
-                            'a_px': 60.0,
-                            'edge_wave': {
-                                'amp_px': 2.0,
-                                'wavelength_px': 10.0,
-                                'edge_wave_damping_deg': 34.37746770784939,
-                                'lam0_deg': 45.0,
-                            },
-                        },
-                    },
-                ],
-            },
-        ),
-        {'gamma': 1.2},
-    ),
-    (
-        'ring_mmode',
-        _scene(
-            [],
-            random_seed=12,
-            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/mmode_ringlet.yaml.
-            exposure_sec=0.38,
-            detector={'filter': 'CL1+CL2'},
-            ring_system={
-                'geometry': {
-                    'center_v': 110.0,
-                    'center_u': 110.0,
-                    'opening_deg_obs': 65.0,
-                    'node_deg': 15.0,
-                },
-                'features': [
-                    {
-                        'name': 'BRINGEDGE',
-                        'kind': 'ringlet',
-                        'tau': 2.0,
-                        'width_px': 12.0,
-                        'navigable': True,
-                        'orbit': {
-                            'a_px': 70.0,
-                            'modes': [{'m': 2, 'amp_px': 5.0, 'peri_deg': 40.0}],
-                        },
-                    },
-                ],
-            },
-        ),
-        {'gamma': 1.2},
-    ),
-    (
-        'ring_spokes',
-        _scene(
-            [],
-            random_seed=13,
-            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/spoked_sheet.yaml.
-            exposure_sec=0.38,
-            detector={'filter': 'CL1+CL2'},
-            ring_system={
-                'geometry': {
-                    'center_v': 110.0,
-                    'center_u': 110.0,
-                    'opening_deg_obs': 90.0,
-                    'node_deg': 0.0,
-                },
-                'features': [
-                    {
-                        'name': 'BSHEET',
-                        'kind': 'ringlet',
-                        'tau': 1.5,
-                        'width_px': 40.0,
-                        'navigable': True,
-                        'orbit': {'a_px': 45.0},
-                    },
-                ],
-                'azimuthal': {
-                    'spokes': {
-                        'count': 6,
-                        'r_inner_px': 50.0,
-                        'r_outer_px': 80.0,
-                        'contrast': -0.5,
-                        'width_deg': 14.0,
-                    },
-                },
-            },
-        ),
-        {'gamma': 1.2},
-    ),
+    # The four panels below are the ring_system catalog scenes of the same names
+    # (tests/integration/sim_scenes/ring_system/) without their planted offsets and
+    # expected blocks.  The gallery does not exercise either one.
+    ('ring_edge_wave_gap', _catalog_scene('ring_system/edge_wave_gap.yaml'), {'gamma': 1.2}),
+    ('ring_mmode', _catalog_scene('ring_system/mmode_ringlet.yaml'), {'gamma': 1.2}),
+    ('ring_spokes', _catalog_scene('ring_system/spoked_sheet.yaml'), {'gamma': 1.2}),
     (
         'ring_moonlet_propeller',
-        _scene(
-            [],
-            random_seed=14,
-            # CL1+CL2 for 0.38 s, the filter and exposure of ring_system/moonlet_propeller.yaml.
-            exposure_sec=0.38,
-            detector={'filter': 'CL1+CL2'},
-            ring_system={
-                'geometry': {
-                    'center_v': 110.0,
-                    'center_u': 110.0,
-                    'opening_deg_obs': 90.0,
-                    'node_deg': 0.0,
-                },
-                'features': [
-                    {
-                        'name': 'ASHEET',
-                        'kind': 'ringlet',
-                        'tau': 1.8,
-                        'width_px': 45.0,
-                        'navigable': True,
-                        'orbit': {'a_px': 40.0},
-                    },
-                    {
-                        'name': 'ENCKE',
-                        'kind': 'gap',
-                        'tau': 1.8,
-                        'width_px': 8.0,
-                        'orbit': {'a_px': 58.0},
-                    },
-                ],
-                'moonlets': [
-                    {
-                        'a_px': 62.0,
-                        'lam_deg': 130.0,
-                        'radius_px': 1.5,
-                        'amplitude': 0.5,
-                        'propeller': {'length_deg': 25.0, 'width_px': 3.0, 'contrast': -0.7},
-                    },
-                ],
-            },
-        ),
+        _catalog_scene('ring_system/moonlet_propeller.yaml'),
         {'gamma': 1.2},
     ),
     # Saturn and its rings on a Cassini WAC frame read out summed 2 by 2, as in the
@@ -663,27 +571,29 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_b_px=36.0,
                     semi_c_px=33.0,
                     range_km=500000.0,
-                )
+                ),
+                _SATURN_FACE_ON,
             ],
             optics={'psf': {'match_navigator': True}},
             stars=_scatter_stars(22, 3),
             sky_counts={'a': -2.866982, 'b': 0.34, 'density_factor': 1.0},
             ring_system={
+                'planet': 'SATURN',
                 'geometry': {
                     'center_v': 110.0,
                     'center_u': 110.0,
                     'opening_deg_obs': 90.0,
                     'node_deg': 0.0,
                 },
-                # The moon sits in front of the ring (physical depths).
-                'range_km': 1000000.0,
+                # The moon, at 500,000 km, sits in front of the ring and its planet.
+                'range_km': _SATURN_FACE_ON_RANGE_KM,
                 'features': [
                     {
-                        'name': 'RINGLET',
+                        'name': 'B_RING',
                         'kind': 'ringlet',
                         'tau': 1.2,
-                        'width_px': 20.0,
-                        'orbit': {'a_px': 150.0, 'ae_px': 8.0},
+                        'width_km': 25589.41,
+                        'orbit': {'a_km': 91980.0},
                     },
                 ],
             },
@@ -721,8 +631,11 @@ _GUI_NOTES = """\
 
 These PNGs illustrate the simulator's scene ingredients for
 `dev_guide_simulator.rst`. They are rendered in-process by
-`util/sim_reports/sim_doc_images.py` from hand-built `sim_params` dicts (one
-feature per image) and committed as Sphinx assets.
+`util/sim_reports/sim_doc_images.py` and committed as Sphinx assets. Most are
+hand-built `sim_params` dicts with one feature per image. The four ring panels
+`ring_edge_wave_gap`, `ring_mmode`, `ring_spokes`, and `ring_moonlet_propeller` take
+their scene geometry from the catalog scenes in
+`tests/integration/sim_scenes/ring_system/`.
 
 Regenerate (and review the diff) after any change that alters rendering:
 
@@ -731,8 +644,9 @@ Regenerate (and review the diff) after any change that alters rendering:
 Each image uses `spindoctor.sim.png_export.render_scene_png`, which stretches detector
 counts to visible grayscale with a percentile clip plus a per-image gamma (dim
 features such as a crescent or a faint star field use a higher gamma). The scene
-definitions live in `_GUI_GALLERY` in the generator; edit there to change a
-panel.
+definitions live in `_GUI_GALLERY` in the generator. Edit there to change a
+panel's export settings or a hand-built scene. Edit the catalog scene YAML to change
+the geometry of a ring panel.
 """
 
 _REPORT_NOTES = """\
@@ -774,7 +688,11 @@ def generate(*, gui_dir: Path | None = None, report_dir: Path | None = None) -> 
     gui_dir.mkdir(parents=True, exist_ok=True)
     for name, params, kwargs in _GUI_GALLERY:
         validate_sim_params(params, source=f'_GUI_GALLERY[{name}]')
-        written.append(render_scene_png(params, gui_dir / f'{name}.png', upscale=2, **kwargs))
+        written.append(
+            render_scene_png(
+                params, gui_dir / f'{name}.png', upscale=_gallery_upscale(params), **kwargs
+            )
+        )
     (gui_dir / 'NOTES.md').write_text(_GUI_NOTES)
 
     report_dir.mkdir(parents=True, exist_ok=True)
@@ -786,7 +704,11 @@ def generate(*, gui_dir: Path | None = None, report_dir: Path | None = None) -> 
         params = load_sim_scene(scene_path)
         written.append(
             render_scene_png(
-                params, report_dir / f'{name}.png', ignore_offset=False, upscale=2, **kwargs
+                params,
+                report_dir / f'{name}.png',
+                ignore_offset=False,
+                upscale=_gallery_upscale(params),
+                **kwargs,
             )
         )
     (report_dir / 'NOTES.md').write_text(_REPORT_NOTES)

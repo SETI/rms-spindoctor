@@ -4,8 +4,8 @@ A ring feature's kind decides its radial layout: whether it spans a band from it
 out to a widened orbit, which side of its orbit a one-sided feature fills, where its
 optical depth steps or bends, which of its boundaries the navigator fits, and how far
 from its orbit its optical depth can reach.  The image-side renderer
-(``spindoctor.sim.render.rings``) and the navigator-side predicted-ring renderer
-(``spindoctor.nav_model.simulated.predicted_ring``) both read the layout from
+(``spindoctor.sim.render.rings``) and the catalog writer
+(``spindoctor.sim.scene.ring_catalog``) both read the layout from
 :func:`ring_feature_layout`, so the kinds are told apart in one place: a table keyed by
 kind, with one builder per kind.
 

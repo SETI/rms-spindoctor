@@ -169,7 +169,9 @@
           "consistency_ratio": 0.94,
           "used_gradient": true,
           "body_count": 1,
-          "outside_light_shift_px": 0.0
+          "outside_light_shift_px": 0.0,
+          "window_stopped_v": false,
+          "window_stopped_u": false
         }
       },
       {

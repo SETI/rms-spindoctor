@@ -1,44 +1,73 @@
 schema_version: 2
 scene_name: planted_offset_ring
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 512
 random_seed: 7
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s.  The scene leaves its Sun unstated.  A
-# face-on Sun at a phase of 0 degrees does not occur among the real frames.  The exposure
-# is therefore the phase-only choice from the record: the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring, at any phase, within
-# a window of 0 to 180 degrees.  Among 2302 real frames in that window (Cassini ISS PDS3
-# index tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.38
-# s is its median exposure.
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's pixel scale of about 19.7 km per pixel, ring opening of 12 degrees, Sun
+# elevation of 12 degrees (the Sun and the observer on the same side of the ring plane),
+# and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
+# degrees in phase, and 12 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 137,000 km. Among 259 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s
+# is its median exposure.
 detector:
   filter: CL1+CL2
-# A centered, face-on (B = 90) ring_system ringlet whose inner and outer
-# edges are well-curved circular arcs.  The navigable feature's catalog
-# orbit reaches the navigator through nav_params; the simulated ring model
-# emits one RING_EDGE per edge -- a per-vertex polyline with outward radial
-# normals -- which RingEdgeNav fits against the image-edge distance
-# transform.  Two curved arcs constrain the offset in both axes, so the
-# planted offset is recovered.  tau = 2 renders the band at an I/F near 0.16
-# through the single-scattering photometry (the closed-form
-# saturation limit for the default albedo is ~0.166), which through CL1+CL2 for
-# 0.38 s reads about 2,670 DN, far above the 0.4 DN read noise.  Recovery is asserted on the RingEdgeNav per-technique
-# result; the fused ensemble outcome is pinned by the scene baseline.
-bodies: []
+# The outer A ring at 20 km/px (range 3,333,304 km over the NAC's plate scale of 6.00005 urad
+# per pixel), seen at a ring opening of 12 deg with the Sun behind the camera, in a 512 px
+# frame spanning the Encke gap and the outer A ring edge.  The A ring's cataloged inner and outer edges
+# are at 122,050.077 and 136,770.09 km.  The frame holds only the outer edge, at 339 px.  The
+# Encke gap runs from 133,423.238 to 133,744.838 km, 16 px wide.  Every radius is read from the
+# ring catalog.  Saturn is the ring system's planet, at the ring center and 3,013 px in
+# equatorial radius (60,268 km, from the body-shape table).  Its limb lies outside the frame.
+# Only ring edges carry the planted offset.
+# At 20 km/px the production ring model is below the 25 km/px of its annulus route and emits
+# ring edges.  An edge's radius of curvature on the sky at the ansa is a sin^2(B), 296 px for
+# the A ring's outer edge.  The three edges are nested hairpins whose normals turn through
+# more than 90 deg across the frame.  RingEdgeNav therefore constrains both axes.  The planted offset
+# is recovered from these edges alone.  tau = 2 makes the A ring opaque.  Its brightness
+# does not depend on the opening.
+bodies:
+- name: SATURN
+  center_v: 256.0
+  center_u: -6499.2
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 12.0
+  rotation_z: 180.0
+  range_km: 3333304.0
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 12 degrees above the ring plane.
+sun:
+  illumination_angle: 0.0
+  phase_angle: 0.0
 ring_system:
+  planet: SATURN
+  range_km: 3333304.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 256.0
+    center_u: -6499.2
+    opening_deg_obs: 12.0
     node_deg: 0.0
   features:
-    - name: SATURN
-      kind: ringlet
-      tau: 2.0
-      width_px: 25.0
-      navigable: true
-      orbit: {a_px: 60.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+  - name: A_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: true
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
+  - name: ENCKE
+    kind: gap
+    tau: 2.0
+    navigable: true
+    width_km: 321.6
+    orbit:
+      a_km: 133423.238
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.43
@@ -46,6 +75,11 @@ offset_u: -0.61
 offset_rotation_deg: 0.0
 expected:
   status: success
+  confidence_tier: high
   techniques:
     RingEdgeNav:
-      tolerance: {error_px: 0.031, worst_px: 0.032, spread_px: 0.001, margin_px: 0.05}
+      tolerance: {error_px: 0.207, worst_px: 0.262, spread_px: 0.170, margin_px: 0.06}
+    # The fit lands 0.09 to 0.26 px from the planted offset. The reported sigma does not
+    # cover that error: it is 2.4 to 6.6 sigma over the draws.
+    fused:
+      sigma_band: {smallest: 2.383, largest: 6.617, margin: 0.8468, low: 1.536, high: 7.464}

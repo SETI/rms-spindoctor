@@ -234,3 +234,69 @@ def test_a_tuning_override_reaches_its_technique(
         '        gradient_ridge_refine: false\n',
     )
     assert RingEdgeNav.tuning.gradient_ridge_refine is False
+
+
+def _min_confidence_layer(value: float, label: str) -> Layer:
+    """Return a layer that sets the ensemble's minimum confidence."""
+    return Layer(
+        {'navigation': {'orchestrator': {'ensemble': {'min_confidence': value}}}}, label=label
+    )
+
+
+def test_with_layer_new_layer_wins() -> None:
+    """The layer added by with_layer overrides the original's value."""
+    original = Config(overrides=[_min_confidence_layer(0.1, 'first')])
+    derived = original.with_layer(_min_confidence_layer(0.2, 'second'))
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.2
+
+
+def test_with_layer_leaves_the_original_unchanged() -> None:
+    """Deriving a configuration changes neither the original's values nor its hash."""
+    original = Config(overrides=[_min_confidence_layer(0.1, 'first')])
+    before = original.resolved_config_hash()
+    original.with_layer(_min_confidence_layer(0.2, 'second')).ensure_loaded()
+    assert original.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert original.resolved_config_hash() == before
+
+
+def test_with_layer_keeps_a_file_merged_into_the_original(tmp_path: Path) -> None:
+    """A user file merged by update_config survives in the derived configuration."""
+    user_path = tmp_path / 'user_config.yaml'
+    user_path.write_text(
+        'navigation:\n  orchestrator:\n    ensemble:\n      min_confidence: 0.1\n', encoding='utf-8'
+    )
+    original = Config()
+    original.update_config(user_path)
+    layer = Layer(
+        {'navigation': {'orchestrator': {'ensemble': {'agreement_sigma': 3.5}}}}, label='x'
+    )
+    derived = original.with_layer(layer)
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert derived.navigation.orchestrator.ensemble.agreement_sigma == 3.5
+    assert derived.override_paths == (str(user_path),)
+    derived.read_config(reread=True)
+    assert derived.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert derived.navigation.orchestrator.ensemble.agreement_sigma == 3.5
+    assert derived.override_paths == (str(user_path),)
+
+
+def test_with_layer_refuses_what_is_not_a_layer() -> None:
+    """Anything but a Layer is refused at once, naming its type."""
+    with pytest.raises(TypeError, match='not dict'):
+        Config().with_layer({'navigation': {}})  # type: ignore[arg-type]
+
+
+def test_with_layer_refuses_a_bad_key_naming_the_layer() -> None:
+    """A bad key in the added layer is refused when the derived configuration is read."""
+    derived = Config().with_layer(
+        Layer({'navigation': {'orchestrator': {'ensemble': {'no_such_key': 1}}}}, label='my layer')
+    )
+    with pytest.raises(ValueError, match='my layer'):
+        derived.ensure_loaded()
+
+
+def test_with_layer_changes_the_hash() -> None:
+    """The derived configuration's hash covers the added layer."""
+    original = Config()
+    derived = original.with_layer(_min_confidence_layer(0.2, 'second'))
+    assert derived.resolved_config_hash() != original.resolved_config_hash()

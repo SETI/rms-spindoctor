@@ -59,6 +59,7 @@ from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
     'DEFAULT_COMPANION_DELTA_MAG',
+    'FUSED_TECHNIQUE',
     'NOISE_SEED_MAX',
     'Expected',
     'ExpectedBand',
@@ -276,8 +277,9 @@ class ExpectedTolerance:
 class ExpectedBand:
     """A known error's measured range over the draws and the band that holds it.
 
-    The values are in pixels for an offset error, and in sigmas for a band on the error
-    measured in units of the reported covariance.
+    The values are in pixels for an offset error, in sigmas for a band on the error
+    measured in units of the reported covariance, and in degrees for a band on the
+    camera-rotation error.
 
     Parameters:
         smallest: The smallest value measured over the draws.
@@ -343,6 +345,11 @@ class ExpectedOutlier:
             )
 
 
+#: The key of ``expected.techniques`` that holds the fused answer's bands, beside the
+#: entries named for the registered techniques.
+FUSED_TECHNIQUE = 'fused'
+
+
 @dataclass(frozen=True, kw_only=True)
 class ExpectedTechnique:
     """The bands that check one technique's answer, or the fused answer.
@@ -352,6 +359,8 @@ class ExpectedTechnique:
         known_error: The band around a known wrong answer's error.
         sigma_band: The band on the fused error in sigmas, for a scene above the limit
             for a known reason.
+        rotation_band: The band on the fused camera-rotation error in degrees, for a
+            scene that plants a roll the fit recovers only in part.
         outliers: The measured draws left out of ``tolerance`` or ``known_error``, each
             held to a band of its own.
         spurious: Whether the technique flags its known wrong answer spurious.
@@ -377,6 +386,14 @@ class ExpectedTechnique:
         'covariance, for a scene that sits above the usual limit for a known reason. It '
         'applies to the ``fused`` entry.',
         when_absent='the usual limit',
+    )
+    rotation_band: ExpectedBand | None = optional(
+        'test',
+        'The band, in degrees, on the fused camera-rotation error, which is the absolute '
+        'difference between the fitted rotation and the planted ``offset_rotation_deg``, '
+        'for a scene whose fit recovers only part of its planted roll. It applies to the '
+        '``fused`` entry.',
+        when_absent='no rotation check',
     )
     outliers: tuple[ExpectedOutlier, ...] | None = optional(
         'test',
@@ -493,9 +510,10 @@ class Expected:
                 ``known_error``, a technique sets ``spurious`` without a ``known_error``,
                 the ``fused`` entry sets ``spurious``,
                 a ``sigma_band`` sits under a key other than
-                ``fused``, a technique lists outlier draws without a ``tolerance`` or a
-                ``known_error``, or the block mixes a threshold-adjacent check with a
-                pinned outcome or lacks both.
+                ``fused``, a ``rotation_band`` sits under a key other than ``fused`` or beside a
+                ``failed`` or ``conflicted`` status, a technique lists outlier draws without a
+                ``tolerance`` or a ``known_error``, or the block mixes a threshold-adjacent
+                check with a pinned outcome or lacks both.
         """
         for technique, entry in (self.techniques or {}).items():
             if entry.outliers and entry.tolerance is None and entry.known_error is None:
@@ -511,7 +529,7 @@ class Expected:
                     at=('techniques', technique, 'spurious'),
                     reads=('techniques',),
                 )
-            if entry.spurious is not None and technique == 'fused':
+            if entry.spurious is not None and technique == FUSED_TECHNIQUE:
                 raise RuleError(
                     'the fused entry cannot set spurious because a fused result has no such '
                     'flag (set it on a technique)',
@@ -525,13 +543,32 @@ class Expected:
                     at=('techniques', technique),
                     reads=('techniques',),
                 )
-            if entry.sigma_band is not None and technique != 'fused':
+            if entry.sigma_band is not None and technique != FUSED_TECHNIQUE:
                 raise RuleError(
                     f'technique {technique!r} declares a sigma_band, which belongs to the '
                     'fused entry alone',
                     at=('techniques', technique, 'sigma_band'),
                     reads=('techniques',),
                 )
+            if entry.rotation_band is not None and technique != 'fused':
+                raise RuleError(
+                    f'technique {technique!r} declares a rotation_band, a band of the '
+                    'fused entry alone',
+                    at=('techniques', technique, 'rotation_band'),
+                    reads=('techniques',),
+                )
+        fused = (self.techniques or {}).get('fused')
+        if (
+            fused is not None
+            and fused.rotation_band is not None
+            and self.status in ('failed', 'conflicted')
+        ):
+            raise RuleError(
+                f'status {self.status!r} yields no camera rotation, so the fused entry '
+                'cannot hold a rotation_band (drop the band, or expect success)',
+                at=('techniques', 'fused', 'rotation_band'),
+                reads=('status', 'techniques'),
+            )
         limit = self.max_success_error_px
         if self.accurate_from_tier is not None and limit is None:
             raise RuleError(
@@ -743,20 +780,23 @@ class Scene(IdealizedScene):
         """Refuse another format version, a missing range, an outlier draw, a stray planet.
 
         The parallax a planted ``spk_error`` gives an object scales as
-        ``reference_range_km / range_km``, so every body and the ring system need a
-        ``range_km`` when the scene sets ``spk_error``.  The scene's own draw is checked
-        against the band that leaves its outliers out, so it cannot be one of them.
+        ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
+        scene sets ``spk_error``.  A ring system always states its range.  The scene's own
+        draw is checked against the band that leaves its outliers out.  It cannot be one
+        of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
                 the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body or the ring system has no ``range_km``, or
-                the ring planet breaks a rule of :func:`_check_ring_planet`, or a body named
+                ``spk_error`` is set and a body lacks a ``range_km``, or
+                the ring planet breaks a rule of :func:`_check_ring_planet`, a scene that forces
+                the orthographic projection has a navigable ring feature, or a body named
                 TITAN is a polyhedral mesh.
         """
         super().__post_init__()
         self._refuse_own_draw_as_outlier()
         _check_ring_planet(self)
+        _check_ring_projection(self)
         _check_titan_shape(self)
         self._check_drawn_populations()
         if self.spk_error is None:
@@ -768,12 +808,6 @@ class Scene(IdealizedScene):
                     at=('bodies', index, 'range_km'),
                     reads=('spk_error', ('bodies', index, 'range_km')),
                 )
-        if self.ring_system is not None and self.ring_system.range_km is None:
-            raise RuleError(
-                'required when spk_error is set',
-                at=('ring_system', 'range_km'),
-                reads=('spk_error', ('ring_system', 'range_km')),
-            )
 
     def _check_drawn_populations(self) -> None:
         """Refuse a population whose drawn clumps or kinks break a rule of the feature.
@@ -851,18 +885,10 @@ def _check_titan_shape(scene: Scene) -> None:
             ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        if body.navigable is False:
+        view = _navigator_identity(index, body)
+        if view is None:
             continue
-        override = body.nav_override
-        name = body.name_at(index)
-        shape_model = body.shape_model
-        shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
-        if override is not None:
-            if override.name is not None:
-                name = override.name
-            if override.shape_model is not None:
-                shape_model = override.shape_model
-                shape_at = ('bodies', index, 'nav_override', 'shape_model')
+        name, shape_model, shape_at = view
         if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
@@ -877,8 +903,105 @@ def _check_titan_shape(scene: Scene) -> None:
             )
 
 
+def _navigator_identity(
+    index: int, body: Body
+) -> tuple[str, str | None, tuple[str | int, ...]] | None:
+    """A body's name and shape model as the navigator is given them.
+
+    Parameters:
+        index: The body's position in the scene's list.
+        body: The body.
+
+    Returns:
+        None for a body withheld from the navigator, else its name and shape model after
+        its ``nav_override``, and the key at which its shape model is set.
+    """
+    if body.navigable is False:
+        return None
+    override = body.nav_override
+    name = body.name_at(index)
+    shape_model = body.shape_model
+    shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
+    if override is not None:
+        if override.name is not None:
+            name = override.name
+        if override.shape_model is not None:
+            shape_model = override.shape_model
+            shape_at = ('bodies', index, 'nav_override', 'shape_model')
+    return name, shape_model, shape_at
+
+
+def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
+    """Refuse a ring planet that the navigator is not given as an ellipsoid of that name.
+
+    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld,
+    renamed, or turned into a mesh by its ``nav_override`` leaves a navigable ring feature
+    without a model.
+
+    Parameters:
+        index: The planet's position in the scene's list.
+        body: The planet, as the scene draws it.
+        planet: The ring system's planet name.
+
+    Raises:
+        RuleError: If the planet is withheld from the navigator, or its name or shape
+            model after its ``nav_override`` is not the ring planet's name or an ellipsoid.
+    """
+    at_planet = ('ring_system', 'planet')
+    view = _navigator_identity(index, body)
+    if view is None:
+        raise RuleError(
+            'the ring planet is given to the navigator, so navigable is not false: a navigable '
+            'ring feature has no ring model without it',
+            at=('bodies', index, 'navigable'),
+            reads=(at_planet, ('ring_system', 'features'), ('bodies', index, 'navigable')),
+        )
+    name, shape_model, shape_at = view
+    if name.upper() != planet.upper():
+        raise RuleError(
+            f'the ring planet is named {planet!r} for the navigator too, so nav_override.name '
+            f'does not rename it; got {name!r}',
+            at=('bodies', index, 'nav_override', 'name'),
+            reads=(at_planet, ('bodies', index, 'name')),
+        )
+    if value_or(shape_model, 'ellipsoid') != 'ellipsoid':
+        raise RuleError(
+            'the ring planet is an ellipsoid for the navigator too, so nav_override.shape_model '
+            'does not make it a mesh',
+            at=shape_at,
+            reads=(at_planet, ('bodies', index, 'shape_model')),
+        )
+
+
+def _check_ring_projection(scene: Scene) -> None:
+    """Refuse navigable ring features in a scene that forces the orthographic projection.
+
+    The navigator's ring plane is the one of a pinhole camera.  A scene that forces
+    ``camera_projection`` to ``orthographic`` draws its rings in ring-plane pixels, which that
+    plane cannot reproduce.  The automatic rule picks orthographic only where the two differ
+    negligibly, so it needs no such refusal.
+
+    Parameters:
+        scene: The scene.
+
+    Raises:
+        RuleError: If ``camera_projection`` is ``orthographic`` and a ring feature is navigable.
+    """
+    ring_system = scene.ring_system
+    if ring_system is None or scene.camera_projection != 'orthographic':
+        return
+    if any(feature.navigable is True for feature in ring_system.features or ()):
+        raise RuleError(
+            'must not be orthographic while a ring feature is navigable: the navigator predicts '
+            "the rings in a pinhole camera's perspective, which an orthographic drawing does "
+            'not match. Leave it automatic or set perspective',
+            at=('camera_projection',),
+            reads=(('ring_system', 'features'),),
+        )
+
+
 def _check_ring_planet(scene: Scene) -> None:
-    """Refuse a ring planet that does not sit where the ring system puts it.
+    """Refuse a ring system without a planet, and a planet that does not sit where it puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
     ring frame, around the ring system's center, so the ring system's planet is
@@ -891,12 +1014,21 @@ def _check_ring_planet(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If the ring system's planet is not one of the scene's
-            bodies, breaks one of these conditions, or differs from ``closest_planet``.
+        RuleError: If a ring system leaves out its planet or its range, or its planet is not
+            one of the scene's bodies, breaks one of these conditions, differs from
+            ``closest_planet``, or, with a navigable ring feature, is not given to the
+            navigator as an ellipsoid of that name.
     """
     ring_system = scene.ring_system
-    if ring_system is None or ring_system.planet is None:
+    if ring_system is None:
         return
+    if ring_system.planet is None:
+        raise RuleError(
+            'is required: a ring system circles a planet, and the production ring model reads '
+            'the planet and the range through the observation',
+            at=('ring_system', 'planet'),
+            reads=(('ring_system', 'features'),),
+        )
     name = ring_system.planet.upper()
     named = [
         index
@@ -935,6 +1067,8 @@ def _check_ring_planet(scene: Scene) -> None:
             'is drawn without limb relief, so limb_relief_rms is 0: the rings shadow the '
             "planet's smooth surface",
         )
+    if any(feature.navigable is True for feature in ring_system.features or ()):
+        _check_navigator_planet(index, body, ring_system.planet)
     frame_shape = (scene.size_v, scene.size_u)
     ring_center = geometry.center_vu(frame_shape)
     planet_center = body.center_vu(frame_shape)

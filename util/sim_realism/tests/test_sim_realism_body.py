@@ -6,22 +6,41 @@ the image's pixels, so the test reads from the image alone, and CI runs the file
 
 from __future__ import annotations
 
+import copy
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 import scipy.ndimage
+from util.ring_frame import (
+    RING_EPOCH_SUN_DISTANCE_AU,
+    edge_scale_limit_km_per_px,
+    frame_rad_per_px,
+    planet_covers_point,
+)
 from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
     real_body,
 )
-from util.sim_realism.sim_realism_scenes import MATCHED_BODY_LAW, matched_scene
+from util.sim_realism.sim_realism_scenes import (
+    MATCHED_BODY_LAW,
+    RingPlacementError,
+    matched_scene,
+    matched_subject_bodies,
+)
 
+from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.nav_model.nav_model import build_models_for_obs
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator
+from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.photometry import shade_surface
+from spindoctor.sim.render.driver import render_scene
 
 _SIZE = 100
 _CENTER = 50.0
@@ -168,3 +187,182 @@ def test_a_matched_body_takes_the_measured_normal_albedo(scene_class: str) -> No
         'N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256), normal_albedo=0.37
     )
     assert scene['bodies'][0]['normal_albedo'] == 0.37
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_a_matched_ring_scene_circles_saturn_inside_the_edge_regime(scene_class: str) -> None:
+    """A matched ring scene's planet is Saturn, at a range whose scale is below the edge limit."""
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    ring = scene['ring_system']
+    binning = scene.get('detector', {}).get('binning', 1)
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(scene['instrument'], binning)
+    assert ring['planet'] == 'SATURN'
+    assert km_per_px < edge_scale_limit_km_per_px()
+    assert scene['bodies'][-1]['name'] == 'SATURN'
+
+
+def test_the_subject_of_a_matched_ring_scene_leaves_out_the_ring_planet() -> None:
+    """A ring-plus-body scene's subject is its one body and not the planet the rings circle."""
+    scene = matched_scene('N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    names = [body['name'] for body in matched_subject_bodies(scene)]
+    assert 'SATURN' in [body['name'] for body in scene['bodies']]
+    assert 'SATURN' not in names
+    assert len(names) == 1
+
+
+def test_a_large_matched_body_renders_with_the_rings_clear_of_it() -> None:
+    """A 240 px body in a 512 px ring-plus-body frame renders because the rings stay clear of it."""
+    scene = matched_scene(
+        'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
+    )
+    image, _meta = render_scene(scene)
+    assert image.shape == (512, 512)
+
+
+def _ring_pixels(scene: dict[str, Any]) -> int:
+    """The pixels of a ring scene's render that its ring system changes."""
+    image, _meta = render_scene(scene)
+    without_rings = copy.deepcopy(scene)
+    del without_rings['ring_system']
+    bare, _bare_meta = render_scene(without_rings)
+    return int(np.count_nonzero(image != bare))
+
+
+def _emitted_ringlets(scene: dict[str, Any], path: Path) -> set[str]:
+    """The upper-cased names of the ringlets whose edges the production ring model emits.
+
+    The scene is rendered and the navigator's own ring model runs on it, so the result is the
+    reference for :func:`util.ring_frame.anchor_edges_resolved`.
+
+    Parameters:
+        scene: A complete scene mapping with a ring system that sets its planet and range.
+        path: A path that labels the observation.  The scene supplies its contents.
+
+    Returns:
+        The names of the ringlets that carry an edge feature.
+    """
+    obs = ObsSim.from_file(str(path), sim_params=scene)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    return {
+        feature.feature_id.split(':')[2].upper()
+        for feature in prep.features
+        if feature.feature_type == NavFeatureType.RING_EDGE
+    }
+
+
+def test_the_rings_of_a_large_matched_body_frame_stay_in_view() -> None:
+    """The rings beside a 240 px body in a 512 px frame change the render."""
+    scene = matched_scene(
+        'N1', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(512, 512), diameter_px=240
+    )
+    assert _ring_pixels(scene) > 0
+
+
+def test_a_flat_ring_frame_with_saturn_covering_the_far_side_still_shows_its_rings() -> None:
+    """A flat wide-angle frame whose far side Saturn hides takes its rings from the near side."""
+    scene = matched_scene('W0', 'ring_only_flat', 'coiss_calib_wac', 0.68, size_vu=(256, 256))
+    assert _ring_pixels(scene) > 0
+
+
+def test_a_wide_angle_ring_plus_body_frame_renders_with_the_rings_clear_in_perspective() -> None:
+    """The clearance is measured in the perspective view that draws the scene.
+
+    The orthographic offset left the rings over a 40 px body in this frame, and the renderer
+    refused the scene.
+    """
+    scene = matched_scene(
+        'W2', 'ring_plus_body', 'coiss_calib_wac', 0.68, size_vu=(256, 256), diameter_px=40
+    )
+    image, _meta = render_scene(scene)
+    assert image.shape == (256, 256)
+
+
+def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
+    """The curved geometry, whose ring point lies at longitude zero, keeps Saturn's disc out."""
+    scene = matched_scene(
+        'W0', 'ring_plus_body', 'coiss_calib_wac', 0.68, size_vu=(256, 256), diameter_px=40
+    )
+    saturn = scene['bodies'][-1]
+    rad_per_px = frame_rad_per_px(scene)
+    assert not planet_covers_point(
+        (128.0, 128.0),
+        (saturn['center_v'], saturn['center_u']),
+        frame_center_vu=(128.0, 128.0),
+        rad_per_px=rad_per_px,
+        km_per_px=scene['ring_system']['range_km'] * rad_per_px,
+        opening_deg_obs=scene['ring_system']['geometry']['opening_deg_obs'],
+        node_deg=0.0,
+        margin_px=0.5 * math.hypot(256.0, 256.0),
+    )
+
+
+def test_a_curved_ring_frame_keeps_its_class_opening() -> None:
+    """A curved ring frame keeps the 12 degree opening that shows hairpin edges."""
+    scene = matched_scene('N1', 'ring_only_curved', 'coiss_calib_nac', 0.5, size_vu=(512, 512))
+    assert scene['ring_system']['geometry']['opening_deg_obs'] == 12.0
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_the_ring_model_emits_an_edge_of_each_matched_ring_scene(
+    scene_class: str, tmp_path: Path
+) -> None:
+    """The production ring model emits an edge of a ringlet of each matched ring scene.
+
+    The generator accepts a frame once its geometric check finds that the model emits an edge
+    of the anchor ringlet, so the model's edges name one of the scene's ringlets.
+    """
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    names = {feature['name'] for feature in scene['ring_system']['features']}
+    assert names & _emitted_ringlets(scene, tmp_path / 'ring_edges.yaml')
+
+
+def test_a_wide_angle_ring_plus_body_frame_takes_a_scale_above_the_edge_limit() -> None:
+    """No scale below the edge limit keeps Saturn out and the rings clear of the body.
+
+    The frame's floor scale is 21.7 km per pixel, which puts the camera 1.5 Saturn radii from
+    the planet.  The frame takes the first coarser scale of the fallback sequence.
+    """
+    scene = matched_scene(
+        'REP_coiss_calib_wac_256',
+        'ring_plus_body',
+        'coiss_calib_wac',
+        0.5,
+        size_vu=(256, 256),
+        diameter_px=60.0,
+    )
+    km_per_px = scene['ring_system']['range_km'] * frame_rad_per_px(scene)
+    assert km_per_px > edge_scale_limit_km_per_px()
+
+
+def test_a_wide_angle_ring_plus_body_frame_with_no_placement_is_refused_by_name() -> None:
+    """A frame whose every scale lacks a placement raises the generator's own error.
+
+    The 256 px wide-angle frame with the default 150 px body has no placement at any scale of
+    the sequence, and the widest ringlet is narrower than the minimum width at its coarse
+    end, where the draw once chose from an empty list.
+    """
+    with pytest.raises(RingPlacementError, match='keeps the rings clear'):
+        matched_scene('W0', 'ring_plus_body', 'coiss_calib_wac', 0.5, size_vu=(256, 256))
+
+
+def test_a_ring_plus_body_frame_whose_rings_miss_the_detector_is_not_kept() -> None:
+    """A scene whose anchor ringlet lies off the detector is not a fallback frame.
+
+    The 350 px body pushes the nearest ring edge to 84,752 km on a 256 px frame that reaches
+    about 84,625 km, so the matched frame would show no rings.
+    """
+    with pytest.raises(RingPlacementError, match='keeps the rings clear'):
+        matched_scene(
+            'W0', 'ring_plus_body', 'coiss_calib_nac', 0.5, size_vu=(256, 256), diameter_px=350.0
+        )
+
+
+@pytest.mark.parametrize('scene_class', ['ring_only_flat', 'ring_only_curved', 'ring_plus_body'])
+def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
+    scene_class: str,
+) -> None:
+    """A matched ring scene pins its Sun distance, so the radiometry ignores the kernels."""
+    scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU

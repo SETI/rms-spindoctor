@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, star_entry
+from tests.spindoctor.sim.scenes import frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
@@ -320,7 +320,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
     }
     for key in TOP_LEVEL_TRUTH_KEYS:
         scene[key] = _TRUTH_SAMPLES[key]
-    return validate_sim_params(scene, source='boundary_probe')
+    return validate_sim_params(with_ring_planet(scene), source='boundary_probe')
 
 
 def _simulated_probe_scene() -> dict[str, Any]:
@@ -875,7 +875,7 @@ def test_non_navigable_star_is_dropped_but_still_a_catalog_star_for_others() -> 
 def test_a_withheld_body_is_left_out_of_the_navigator_view() -> None:
     """A body set ``navigable: false`` is absent from the navigator view's bodies."""
     names = {body.name for body in _nav(_truth_exercising_scene()).bodies or ()}
-    assert names == {'LUMPY', 'ROUND'}
+    assert names == {'LUMPY', 'ROUND', 'SATURN'}
 
 
 def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
@@ -996,21 +996,23 @@ def _ringlet(**keys: Any) -> dict[str, Any]:
 
 def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> None:
     """An unnamed ring feature keeps the name of its scene position behind a withheld one."""
-    scene = frame_scene(
-        ring_system={
-            'geometry': {
-                'center_v': 12.0,
-                'center_u': 12.0,
-                'opening_deg_obs': 30.0,
-                'node_deg': 25.0,
-            },
-            'range_km': 300000.0,
-            'features': [
-                _ringlet(name='A'),
-                _ringlet(navigable=True),
-                _ringlet(navigable=True, name='RING-FEATURE-1'),
-            ],
-        }
+    scene = with_ring_planet(
+        frame_scene(
+            ring_system={
+                'geometry': {
+                    'center_v': 12.0,
+                    'center_u': 12.0,
+                    'opening_deg_obs': 30.0,
+                    'node_deg': 25.0,
+                },
+                'range_km': 300000.0,
+                'features': [
+                    _ringlet(name='A'),
+                    _ringlet(navigable=True),
+                    _ringlet(navigable=True, name='RING-FEATURE-1'),
+                ],
+            }
+        )
     )
     ring_system = _nav(scene).ring_system
     assert ring_system is not None

@@ -867,7 +867,9 @@ class IdealizedScene:
         'ring system through the line of sight of each pixel, ``orthographic`` draws each '
         'about its own center as a camera infinitely far away does. ``auto`` draws an '
         'object in perspective when the perspective drawing moves it from the orthographic '
-        'one by more than a subpixel of its drawing. The camera stands one focal length '
+        'one by more than a subpixel of its drawing. A ring system with a navigable feature '
+        'is drawn in perspective when the move reaches 0.01 pixel, because the navigator '
+        'predicts its edges from the pinhole camera. The camera stands one focal length '
         "(the reciprocal of the frame's plate scale) from each object's center. A ring "
         'system without a range is drawn orthographically in ring-plane pixels.',
         default='auto',
