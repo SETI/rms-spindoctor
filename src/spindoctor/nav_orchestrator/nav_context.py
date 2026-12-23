@@ -116,9 +116,9 @@ class NavContext:
         exterior of a commanded window).  A fit that must not read fill values ignores
         this mask.
         """
-        return np.asarray(self.missing_data_mask_ext, bool) | ~np.asarray(
-            self.sensor_mask_ext, bool
-        )
+        missing: NDArrayBoolType = np.asarray(self.missing_data_mask_ext, bool)
+        off_sensor: NDArrayBoolType = ~np.asarray(self.sensor_mask_ext, bool)
+        return missing | off_sensor
 
     def with_prior(
         self,
