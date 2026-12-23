@@ -2039,8 +2039,8 @@ def _windowed_image(*, window_fill: float = 0.0) -> np.ndarray:
     """Return a 64 x 64 frame whose columns 20 to 43 hold data and the rest the marker.
 
     Parameters:
-        window_fill: The share of the window's rows that carry the marker on their first
-            column, so a row stays read but the window loses that share of its pixels.
+        window_fill: The fraction of the window's columns, counted from its first, that
+            hold the marker on every row, so the window loses that fraction of its pixels.
     """
     image = np.zeros((64, 64), np.float64)
     image[:, 20:44] = 100.0

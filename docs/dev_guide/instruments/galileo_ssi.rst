@@ -571,6 +571,10 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   off without it. The scene takes about 20 seconds to navigate, because the search
   window reaches 350 px.
 
+**Saturated-star fit.** On the simulated field ``gossi_star_field_short_exposure``, fitting
+a star bled over 12 rows put the fused offset 0.19 px from the planted one, against 0.043 px
+with the moment over its whole core.
+
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
 class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with
 the camera's chain and its fitted cosmic rays on, lossy compression, and a band of

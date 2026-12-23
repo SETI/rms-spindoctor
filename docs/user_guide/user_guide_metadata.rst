@@ -536,7 +536,8 @@ accompany ``conflicted``. Every other value accompanies ``failed``.
      - The image classifier saw most pixels at full-well DN.
    * - ``missing_data_dominant``
      - The image classifier saw too many missing-data pixels on the lines that
-       were read out, within the part of the frame the camera sent back.
+       were read out. The count leaves out the pixels outside the commanded window and
+       includes the missing pixels inside it.
    * - ``image_corrupt``
      - The image file failed to parse or read after loading began.
    * - ``kernels_unavailable``
@@ -821,8 +822,8 @@ The image-quality verdict for this frame:
        pixels never count as saturated.
    * - ``missing_frac``
      - number
-     - Fraction of pixels that are missing, 3 decimals. A frame the camera sent back
-       only in part counts the pixels of that part alone.
+     - Fraction of pixels that are missing, 3 decimals. Pixels outside the commanded
+       window are left out of the count; missing pixels inside it are included.
    * - ``unread_line_frac``
      - number
      - Fraction of the image's lines on which every pixel is missing, 3 decimals.
