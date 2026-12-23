@@ -363,7 +363,8 @@ describes the pixels around it. On the simulated Galileo field
 with a clipped pixel also keeps its moment when the fit fails to return a center: when the
 technique's ``psf_sigma_px`` is below the fit's width floor of 0.05 px, when the box has at
 most six unclipped pixels left after its missing pixels are left out (the fit's six free
-parameters), when the fit does not converge, and when the fitted center leaves the box. A
+parameters), when those pixels lie in a single row or a single column (the other axis has
+no spread to fit), when the fit does not converge, and when the fitted center leaves the box. A
 box with a lost pixel and no clipped one is dropped in those cases instead.
 
 The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.

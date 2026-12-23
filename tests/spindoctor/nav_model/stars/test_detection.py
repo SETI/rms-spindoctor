@@ -339,6 +339,29 @@ def test_centroid_fit_masked_centers_an_unclipped_star_with_a_lost_core_row() ->
     assert np.hypot(center[0] - 3.31, center[1] - 3.13) < 0.01
 
 
+def _star_read_in(read: tuple[slice, slice]) -> tuple[np.ndarray, np.ndarray]:
+    """Return an unclipped 9 x 9 star box and the ignored mask leaving only ``read`` read."""
+    edges = np.arange(10, dtype=np.float64) - 0.5
+    share_v = np.diff(erf((edges - 4.4) / (np.sqrt(2.0) * 0.9))) / 2.0
+    share_u = np.diff(erf((edges - 4.3) / (np.sqrt(2.0) * 0.9))) / 2.0
+    box = 3.0e3 * share_v[:, None] * share_u[None, :] + 20.0
+    ignored = np.ones(box.shape, dtype=bool)
+    ignored[read] = False
+    return box, ignored
+
+
+def test_centroid_fit_masked_refuses_pixels_from_a_single_row() -> None:
+    """Nine pixels read from one row leave the vertical center unconstrained."""
+    box, ignored = _star_read_in((slice(4, 5), slice(0, 9)))
+    assert centroid_fit_masked(box, None, psf_sigma_px=0.9, ignored=ignored, max_core_px=7) is None
+
+
+def test_centroid_fit_masked_refuses_pixels_from_a_single_column() -> None:
+    """Nine pixels read from one column leave the horizontal center unconstrained."""
+    box, ignored = _star_read_in((slice(0, 9), slice(4, 5)))
+    assert centroid_fit_masked(box, None, psf_sigma_px=0.9, ignored=ignored, max_core_px=7) is None
+
+
 def test_centroid_fit_masked_needs_more_unclipped_pixels_than_parameters() -> None:
     """A box with only six unclipped pixels, one per fitted parameter, has no center."""
     box = np.full((3, 3), 3687.0)
