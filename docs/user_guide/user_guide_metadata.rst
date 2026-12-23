@@ -823,7 +823,8 @@ The image-quality verdict for this frame:
    * - ``missing_frac``
      - number
      - Fraction of pixels that are missing, 3 decimals. Pixels outside the commanded
-       window are left out of the count; missing pixels inside it are included.
+       window are left out of the count, and so are the lines that were not read out at
+       all; missing pixels on read-out lines inside the window are included.
    * - ``unread_line_frac``
      - number
      - Fraction of the image's lines on which every pixel is missing, 3 decimals.
