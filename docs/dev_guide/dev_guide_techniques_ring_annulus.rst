@@ -177,8 +177,8 @@ isotropically, since which direction the nonlinear acquisition locks is exactly 
 be predicted. The effective sigma is echoed on
 :attr:`~spindoctor.nav_technique.diagnostics.RingAnnulusDiagnostics.sigma_orbit_radial_px`.
 
-When the chosen peak sits within the at-edge tolerance of any axis bound the
-result is flagged
+When the chosen peak is on the slope of a higher peak beyond the search window, or the
+refined offset reaches an axis bound, the result is flagged
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the hard-zero
 gate forces confidence to zero. The pyramid consistency check flags peaks that drift across
 levels as :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
