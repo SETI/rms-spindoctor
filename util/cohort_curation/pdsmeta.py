@@ -37,7 +37,7 @@ def _as_list(values: Any) -> list[Any]:
         The values as a list (a vector column as a list per row).
     """
     if isinstance(values, np.ndarray):
-        return values.tolist()
+        return list(values.tolist())
     return list(values)
 
 

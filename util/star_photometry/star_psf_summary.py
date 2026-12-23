@@ -12,10 +12,12 @@ resample's bilinear interpolation.
 
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -37,6 +39,7 @@ from spindoctor.sim.render.optics.psf import psf_kernel
 from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
+    'LONG_EXPOSURE_S',
     'PSF_MAX_SMEAR_PX',
     'RESAMPLE_FINE',
     'ResampledKernel',
@@ -46,6 +49,8 @@ __all__ = [
     'presampled_kernel',
     'psf_summary',
     'resampled_kernel',
+    'width_rows',
+    'width_summary',
 ]
 
 FloatArray = NDArray[np.float64]
@@ -443,4 +448,152 @@ def psf_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             'ee80_over_ee50': float(np.median(ee80) / np.median(ee50)),
             'fit_rms_residual_median': float(np.median(resid)),
         }
+    return out
+
+
+#: Exposure (seconds) from which a frame counts as a long exposure for the elongation note.
+LONG_EXPOSURE_S = 5.0
+
+#: Exposure (seconds) from which platform motion trails a star enough to widen it.
+TRAILED_EXPOSURE_S = 100.0
+
+#: Resamples of the bootstrap of the width's median.
+_BOOTSTRAP_DRAWS = 2000
+
+
+def width_rows(records_path: Path) -> list[dict[str, Any]]:
+    """Return the stars that passed the width rule, from a star-measurement output.
+
+    A star counts when its record says ``width_ok``: it passed the width rule's sharpness
+    test, in a frame the strict fix fixed (``stars``) or the width rule's looser fix did
+    (``width_stars``).
+
+    Parameters:
+        records_path: The JSON-lines output of a per-instrument star-measurement program.
+
+    Returns:
+        One row per star: ``camera``, ``spacecraft``, ``image_id``, ``filter``, ``texp``,
+        ``mode`` (the frame's readout mode), ``strict`` (the strict fix fixed the frame),
+        ``core_cleaned``, ``smear_px``, ``psf``.
+
+    Raises:
+        ValueError: If a frame was measured before the width rule: a star of its strict fix
+            lacks ``width_ok``, or the strict fix refused it and no ``width_fix`` was
+            recorded.  A resumed run keeps such frames, so they have to be measured again.
+    """
+    rows: list[dict[str, Any]] = []
+    with records_path.open() as fh:
+        for line in fh:
+            record = json.loads(line)
+            if 'frame' not in record or 'error' in record:
+                continue
+            frame = record['frame']
+            if ('stars' in record and any('width_ok' not in s for s in record['stars'])) or (
+                'stars' not in record and 'width_fix' not in record
+            ):
+                raise ValueError(
+                    f'{records_path}: frame {frame["image_id"]} was measured before the width '
+                    'rule, so its stars carry no width_ok and a refused frame never got the '
+                    'looser fix; delete its line and run the measurement again'
+                )
+            for key, strict in (('stars', True), ('width_stars', False)):
+                for star in record.get(key, []):
+                    if star.get('psf') is None or not star.get('width_ok'):
+                        continue
+                    rows.append(
+                        {
+                            'camera': frame['camera'],
+                            'spacecraft': record.get('spacecraft'),
+                            'image_id': frame['image_id'],
+                            'filter': frame['filter_name'],
+                            'texp': frame['texp'],
+                            'mode': frame['mode'],
+                            'strict': strict,
+                            'core_cleaned': star.get('core_cleaned', False),
+                            'smear_px': star['smear_px'],
+                            'psf': star['psf'],
+                        }
+                    )
+    return rows
+
+
+def _width_group(members: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize one group of width stars.
+
+    Parameters:
+        members: The group's rows.
+
+    Returns:
+        Counts, the median circular sigma with its p16-p84 spread and a bootstrap standard
+        error of the median, the median axis ratio, and the median over frames of each
+        frame's median sigma with a bootstrap standard error over frames (which a few
+        frames with many stars do not dominate; None when only one frame contributes).
+    """
+    # Sorted, so that the seeded bootstrap gives the same error whatever order the
+    # measurement workers wrote the records in.
+    sig = np.sort([m['psf']['sigma'] for m in members])
+    by_frame: dict[str, list[float]] = defaultdict(list)
+    for m in members:
+        by_frame[m['image_id']].append(m['psf']['sigma'])
+    frame_sig = np.sort([np.median(v) for v in by_frame.values()])
+    ratio = np.array([m['psf']['sigma_major'] / m['psf']['sigma_minor'] for m in members])
+    rng = np.random.default_rng(0)
+    draws = rng.choice(sig, size=(_BOOTSTRAP_DRAWS, sig.size))
+    return {
+        'n_stars': len(members),
+        'n_frames': len({m['image_id'] for m in members}),
+        'sigma_median': float(np.median(sig)),
+        'sigma_p16_p84': [float(np.percentile(sig, 16)), float(np.percentile(sig, 84))],
+        'sigma_median_error': float(np.median(draws, axis=1).std()),
+        'frame_sigma_median': float(np.median(frame_sig)),
+        'frame_sigma_median_error': (
+            float(
+                np.median(
+                    rng.choice(frame_sig, size=(_BOOTSTRAP_DRAWS, frame_sig.size)), axis=1
+                ).std()
+            )
+            if frame_sig.size >= 2
+            else None
+        ),
+        'axis_ratio_median': float(np.median(ratio)),
+    }
+
+
+def width_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize the star widths per spacecraft and camera.
+
+    Stars smeared past :data:`PSF_MAX_SMEAR_PX` are left out.  Each group is summarized
+    over every star, over the stars whose cores the archive's cleaning left intact, over
+    the long exposures (:data:`LONG_EXPOSURE_S` and more) alone, and over the stars of
+    frames the strict fix fixed alone.  A group of fewer than 3 stars is left out.
+
+    Parameters:
+        rows: Rows from :func:`width_rows`.
+
+    Returns:
+        Group name (``'spacecraft S camera C'`` plus the subset) to its summary.
+    """
+    base: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        if r['smear_px'] > PSF_MAX_SMEAR_PX:
+            continue
+        base[f'spacecraft {r["spacecraft"]} camera {r["camera"]}'].append(r)
+    subsets: dict[str, Callable[[dict[str, Any]], bool]] = {
+        'all': lambda r: True,
+        'intact cores': lambda r: not r['core_cleaned'],
+        'long exposures': lambda r: r['texp'] >= LONG_EXPOSURE_S,
+        'strict-fix frames': lambda r: r['strict'],
+        'under trailed exposure': lambda r: r['texp'] < TRAILED_EXPOSURE_S,
+        'trailed exposures': lambda r: r['texp'] >= TRAILED_EXPOSURE_S,
+    }
+    out: dict[str, Any] = {}
+    for name, members in sorted(base.items()):
+        for subset, keep in subsets.items():
+            picked = [m for m in members if keep(m)]
+            if len(picked) >= 3:
+                out[f'{name}: {subset}'] = _width_group(picked)
+        for mode in sorted({m['mode'] for m in members}):
+            picked = [m for m in members if m['mode'] == mode]
+            if len(picked) >= 3:
+                out[f'{name}: mode {mode}'] = _width_group(picked)
     return out

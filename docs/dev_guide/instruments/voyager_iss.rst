@@ -288,24 +288,42 @@ frames) and 1.1 px for the wide-angle camera (213 stars on 26 frames). A star's 
 about 0.8 px, and platform motion elongates a long exposure. The archive's despike step
 cut the cores of some of those stars, which makes them look wider; without them the
 medians are 1.21 px (42 stars) and 1.06 px (149 stars), which round to the same values.
-The Voyager 1 values are a 3.0 px placeholder, since its one frame holds too few stars to
-fit.
+The width depends on exposure: the wide-angle camera measures 1.12 px on frames under
+100 s, 1.38 px on frames of 100 s and over, and 1.18 px as the median over frames of
+all exposures, so its value is a short-exposure value. The narrow-angle frames are mostly
+100 s or longer (1.25 px there; 0.99 px from 7 stars under 100 s). Readout mode matters
+less: at matched exposure 1:1 is about 0.1 px narrower on the wide-angle camera.
 
-**Despiked star cores.** The archive's despike step, which makes the cleaned product
-that the calibrated and GEOMED products are made from, takes the sharp core of a faint
-star for a spike and replaces its brightest pixels with values near the sky. On 83
-Voyager 2 frames, it changed a pixel within 2.5 raw pixels of 23 to 57% of the stars
-peaking 8 to 100 DN above the sky. Such a star reads up to 44% faint, its fitted width
-grows by 0.1 to 0.5 px, and its centroid lands about 0.2 px farther from the star's
-position on the raw product than an intact star's. The navigator still detects nearly
-all of them. Putting the raw core values back into GEOMED left the pointing error the
-same overall: over the 49 frames navigated within 5 px of the raw stars' pointing, the
-median error stayed 0.68 px, with 6 frames better and 6 worse by more than 0.1 px. So
-the navigator uses these stars as they are, and the measurement tools leave them out of
-the star width and the star brightness fits. Each camera block's
-own ``star_psf_sigma``, 3.0 px in all four, is read only by the simulator.
-``star_psf_sizes`` is a single ``100: [7, 7]``, so every star gets a 7x7 cutout regardless
-of magnitude and regardless of camera.
+The Voyager 1 values are 1.1 px for the narrow-angle camera and 1.2 px for the wide-angle
+camera, each the median over frames of each frame's median sigma (1.12 and 1.22 px; star
+medians 1.09 and 1.21 px). They come from 23 stars on 8 frames and 135 stars on 23 frames,
+all on frames under 100 s and almost all read out at 1:1. A star counts when the frame's
+pointing is fixed by two or more stars agreeing within 3 px, and the star passes the usual
+isolation, saturation, smear, and signal-to-noise tests, is detected, has a fitted center
+within 3 px of its prediction, a fitted sigma of at least 0.6 px, a fit residual of at
+most 0.15, and an axis ratio of at most 2. The despike step below cut the cores of 12 and
+62 of those stars; the intact stars alone give frame medians of 1.12 px on both cameras.
+The measurement covers 943 of the 3,888 frames in the spacecraft's kernel coverage; the
+rest are short body exposures, on which width stars per 250 frames fell 140, 17, 1, 1, so
+they were not run. Voyager 1 measures about 0.1 to 0.2 px wider than Voyager 2 at the same
+readout and exposure.
+
+**Despiked star cores.** The archive's despike step, which makes the cleaned product that
+the calibrated and GEOMED products are made from, takes the sharp core of a faint star for
+a spike and replaces its brightest pixels with values near the sky. On 83 Voyager 2
+frames, it changed a pixel within 2.5 raw pixels of 23 to 57% of the stars peaking 8 to
+100 DN above the sky. Such a star reads up to 44% faint, its fitted width grows by 0.1 to
+0.5 px, and its centroid lands about 0.2 px farther from the star's position on the raw
+product than an intact star's. The navigator still detects nearly all of them. Putting the
+raw core values back into GEOMED left the pointing error the same overall: over the 49
+frames navigated within 5 px of the raw stars' pointing, the median error stayed 0.68 px,
+with 6 frames better and 6 worse by more than 0.1 px. So the navigator uses these stars as
+they are, and the star brightness fits leave them out. The width summary reports each
+camera's width over all stars and over intact cores alone; the configured widths are taken
+over all stars, the way the navigator meets them. Each camera block's own
+``star_psf_sigma``, 3.0 px in all four, is read only by the simulator. ``star_psf_sizes``
+is a single ``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude and
+regardless of camera.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
 entry with a default of 0.0. Both are placeholders.
@@ -991,8 +1009,7 @@ Open items
   accepting the loss of corrected C-kernels for this instrument, or recording
   the rotation pivot so the two can coexist.
 * The Voyager 1 star limits are scaled from Voyager 2 by bench sensitivities, and
-  the Voyager 1 star sigma is a placeholder: only one Voyager 1 star frame gave a
-  pointing fix.
+  the Voyager 1 narrow-angle star sigma rests on 8 frames.
 * The wide-angle rate rests on 13 bright stars, and fainter stars read brighter than
   it predicts.
 * The four simulator cameras carry the same distortion block, although each camera's
