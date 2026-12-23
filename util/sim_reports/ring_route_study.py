@@ -562,6 +562,30 @@ def result_record(
     return record
 
 
+def result_failure(result: Any) -> str | None:
+    """Describe a result that the orchestrator failed for a component's exception.
+
+    The orchestrator turns a model's or a technique's exception into a failed result rather
+    than raising it, so the study records such a result as an error, as it records an
+    exception that is raised.
+
+    Parameters:
+        result: The orchestrator's ``NavResult``.
+
+    Returns:
+        The component and exception class of an internal error, the reason of a contract
+        violation, or None when the result is not one of those.
+    """
+    from spindoctor.support.status_reason import NavStatusReason
+
+    if result.status_reason is NavStatusReason.INTERNAL_ERROR:
+        detail = result.internal_error
+        return f'{result.status_reason}: {detail.component}: {detail.exception_type}'
+    if result.status_reason is NavStatusReason.CONTRACT_VIOLATION:
+        return str(result.status_reason)
+    return None
+
+
 def usable_resolution(value: float | None) -> float | None:
     """Return a ring model's mean radial resolution when it measured one.
 
@@ -630,7 +654,11 @@ def run_frame(task: tuple[float, float, str, int, tuple[str, ...]]) -> list[dict
                 if str(model.name).startswith('rings'):
                     resolution = usable_resolution(getattr(model, '_km_per_pixel_radial', None))
             record['mean_resolution_km_px'] = resolution
-            record.update(result_record(result, planted, model_names=[m.name for m in models]))
+            failure = result_failure(result)
+            if failure is not None:
+                record['error'] = failure
+            else:
+                record.update(result_record(result, planted, model_names=[m.name for m in models]))
         except Exception as exc:  # one frame's failure must not stop the grid
             record['error'] = f'{type(exc).__name__}: {exc}'
         record['seconds'] = time.time() - started
@@ -771,6 +799,14 @@ def main(argv: list[str] | None = None) -> int:
         help='the routes to navigate (the production route repeats one of the forced ones)',
     )
     args = parser.parse_args(argv)
+    from tests.integration.sim_sweep import SWEEP_DRAWS
+
+    bad_draws = [d for d in args.draws or () if not 0 <= d < len(SWEEP_DRAWS)]
+    if bad_draws:
+        parser.error(
+            f'--draws {bad_draws} is not a draw index; the indices run from 0 to '
+            f'{len(SWEEP_DRAWS) - 1}'
+        )
     outside = [scale for scale in args.scales or () if scale not in SCALES_KM_PER_PX]
     if outside:
         parser.error(

@@ -366,3 +366,25 @@ def test_build_report_counts_the_records_left_out_of_every_band() -> None:
     text, tabulated = tables.build_report([*records, *unmeasured], threshold=25.0)
     assert '2 records are left out of every band' in text
     assert [row['frames'] for row in tabulated['route edge, technique answer, all frames']] == [1]
+
+
+def test_with_production_routes_a_navigated_record_that_emitted_both_by_resolution() -> None:
+    """A production record that emitted both feature types takes the route its resolution picks."""
+    threshold = tables.production_threshold_km_per_px()
+    fine = _record('production', threshold / 2, key='f')
+    coarse = _record('production', threshold * 2, key='g')
+    for record in (fine, coarse):
+        record['emitted'] = {'RING_EDGE': 2, 'RING_ANNULUS': 1}
+    records, _, _ = tables.with_production([fine, coarse], threshold=threshold)
+    assert [r['route_chosen'] for r in records] == ['edge', 'annulus']
+
+
+def test_main_refuses_a_missing_results_file_and_writes_nothing(
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A mistyped results path is an error that leaves the output directory untouched."""
+    out = tmp_path / 'out'
+    with pytest.raises(SystemExit):
+        tables.main(['--results', str(tmp_path / 'typo.jsonl'), '--out', str(out)])
+    assert 'typo.jsonl is not a file' in capsys.readouterr().err
+    assert not out.exists()

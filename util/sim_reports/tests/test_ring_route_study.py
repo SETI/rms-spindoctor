@@ -297,3 +297,32 @@ def test_main_refuses_a_scale_off_the_grid(
     with pytest.raises(SystemExit):
         study.main(['--results', str(tmp_path / 'r.jsonl'), '--scales', '7.0'])
     assert '[7.0] is not on the grid' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('index', [-1, 24])
+def test_main_refuses_a_draw_index_off_the_sweep(
+    index: int, tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A draw index outside the sweep's draws is an error before any worker starts."""
+    with pytest.raises(SystemExit):
+        study.main(['--results', str(tmp_path / 'r.jsonl'), '--draws', str(index)])
+    assert f'--draws [{index}] is not a draw index' in capsys.readouterr().err
+
+
+def test_result_failure_describes_an_internal_error_and_a_contract_violation() -> None:
+    """A result that the orchestrator failed for a component's exception is an error."""
+    from types import SimpleNamespace
+
+    from spindoctor.support.status_reason import NavStatusReason
+
+    internal = SimpleNamespace(
+        status_reason=NavStatusReason.INTERNAL_ERROR,
+        internal_error=SimpleNamespace(component='RingEdgeNav', exception_type='ValueError'),
+    )
+    contract = SimpleNamespace(
+        status_reason=NavStatusReason.CONTRACT_VIOLATION, internal_error=None
+    )
+    ordinary = SimpleNamespace(status_reason=NavStatusReason.OK, internal_error=None)
+    assert study.result_failure(internal) == 'internal_error: RingEdgeNav: ValueError'
+    assert study.result_failure(contract) == 'contract_violation'
+    assert study.result_failure(ordinary) is None

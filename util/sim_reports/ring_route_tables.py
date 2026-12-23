@@ -368,7 +368,9 @@ def with_production(
     navigation, with the same configuration but for the threshold.  Every record of a
     navigated production route is kept as it is, and compared with the derived one when the
     frame has both.  The resolution is the ring model's, which does not depend on the forced
-    route, so it comes from whichever forced record is usable.  A frame without a production
+    route, so it comes from whichever forced record is usable, or else the production
+    record's own.  Every production record, navigated or derived, takes the route that the
+    resolution selects, whatever feature types its model emitted.  A frame without a production
     record gets the derived one when the forced route that the resolution selects navigated.
 
     Parameters:
@@ -383,25 +385,28 @@ def with_production(
     for record in records:
         by_key.setdefault(str(record['key']), {})[str(record['route_forced'])] = record
     out = [dict(r) for r in records]
-    for record in out:
-        taken = route_taken(record)
-        if record['route_forced'] == 'production' and taken in ('edge', 'annulus'):
-            record.setdefault('route_chosen', taken)
-    matched = differed = 0
-    for routes in by_key.values():
-        derived = None
-        resolution = next(
+    resolutions: dict[str, float | None] = {}
+    for key, routes in by_key.items():
+        resolutions[key] = next(
             (
-                r['mean_resolution_km_px']
-                for r in (routes.get('edge'), routes.get('annulus'))
+                float(r['mean_resolution_km_px'])
+                for r in (routes.get('edge'), routes.get('annulus'), routes.get('production'))
                 if r is not None
                 and 'error' not in r
                 and band_of(r.get('mean_resolution_km_px')) is not None
             ),
             None,
         )
+    for record in out:
+        resolution = resolutions[str(record['key'])]
+        if record['route_forced'] == 'production' and resolution is not None:
+            record['route_chosen'] = 'edge' if resolution < threshold else 'annulus'
+    matched = differed = 0
+    for key, routes in by_key.items():
+        derived = None
+        resolution = resolutions[key]
         if resolution is not None:
-            chosen = 'edge' if float(resolution) < threshold else 'annulus'
+            chosen = 'edge' if resolution < threshold else 'annulus'
             source = routes.get(chosen)
             if source is not None and 'error' not in source:
                 derived = {**source, 'route_forced': 'production', 'route_chosen': chosen}
@@ -600,6 +605,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--results', type=Path, required=True, help='JSON Lines results file')
     parser.add_argument('--out', type=Path, required=True, help='directory for the tables')
     args = parser.parse_args(argv)
+    if not args.results.is_file():
+        parser.error(f'--results {args.results} is not a file; no tables were written')
     text, tables = build_report(
         read_records(args.results), threshold=production_threshold_km_per_px()
     )
