@@ -380,11 +380,13 @@ class TestSingleScale:
         assert sorted(result) == [
             'all_candidates',
             'offset',
+            'peak_on_slope',
             'peak_quality',
             'peak_val',
             'peak_vu',
             'quality',
             'rc',
+            'window_stopped_vu',
         ]
 
     def test_a_model_smaller_than_the_image_is_refused(self) -> None:
@@ -474,7 +476,7 @@ class TestWinnerCovariance:
         """Every listed candidate has its offset and scores but no covariance."""
         result = _multi_star_single_scale(logger=None)
         assert {frozenset(c) for c in result['all_candidates']} == {
-            frozenset({'offset', 'quality', 'peak_quality', 'peak_val', 'rc'})
+            frozenset({'offset', 'quality', 'peak_quality', 'peak_val', 'rc', 'window_stopped_vu'})
         }
 
     def test_covariance_false_measures_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -725,12 +727,30 @@ class TestMaxOffsetVu:
         assert dx == pytest.approx(0.0, abs=0.1)
 
     def test_pyramid_peak_at_window_edge_is_spurious(self) -> None:
-        """Pyramid result sitting within 1 pixel of the max-offset edge is spurious.
+        """A pyramid result on the slope of a peak beyond the max-offset window is spurious.
 
-        Reason: a correlation peak at the boundary usually means the true peak
-        is clipped outside the search window, so the reported offset cannot be
-        trusted.
+        Reason: the star lies 3.4 px away and the window ends at 3, so the best cell
+        inside it has a higher neighbor outside it: the true peak is clipped out of the
+        search window, and the reported offset cannot be trusted.
         """
+        image, model, mask = _make_single_star(image_offset=(3.4, 0.0))
+        result = navigate_with_pyramid_kpeaks(
+            image,
+            model,
+            mask,
+            pyramid_levels=3,
+            max_peaks=5,
+            upsample_factor=16,
+            metric='psr',
+            quality_thresh=0.0,
+            consistency_tol=10.0,
+            max_offset_vu=(3, 10),
+        )
+        assert result['at_edge']
+        assert result['spurious']
+
+    def test_pyramid_local_maximum_one_pixel_inside_the_window_is_kept(self) -> None:
+        """A peak that is the surface's local maximum is kept one pixel inside the window."""
         image, model, mask = _make_single_star(image_offset=(2.0, 0.0))
         result = navigate_with_pyramid_kpeaks(
             image,
@@ -744,7 +764,7 @@ class TestMaxOffsetVu:
             consistency_tol=10.0,
             max_offset_vu=(3, 10),
         )
-        assert result['spurious']
+        assert not result['at_edge']
 
 
 # =========================================================================
@@ -1638,6 +1658,8 @@ def _pyramid_with_final_candidates(
             **winner,
             'offset': (10.0 / factor, 0.0),
             'peak_vu': (10, 0),
+            'peak_on_slope': False,
+            'window_stopped_vu': (False, False),
             'all_candidates': [winner, runner_up],
             'cov': np.eye(2),
             'sigma_xy': (1.0, 1.0),

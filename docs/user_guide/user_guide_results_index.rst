@@ -1284,7 +1284,8 @@ pair with ``ON DELETE CASCADE``.
      - True when the technique flagged its own result as spurious.
    * - ``at_edge``
      - BOOLEAN
-     - True when the fit landed at the edge of its search space.
+     - True when the solution may be only the best answer inside its search window,
+       because a better one could lie beyond the window's boundary.
    * - ``source_names``
      - JSON
      - Body / ring / catalog names the technique used.

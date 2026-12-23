@@ -39,8 +39,9 @@ venv/bin/python util/cohort_curation/build_review_batch.py --batch N
 
 Support files:
 
-- `pdsmeta.py` — minimal PDS3 label/table reader (ITEMS-aware column
-  mapping; `.tab`/`.csv`; `-999`/`-1e32`/`-99.9999` sentinels).
+- `pdsmeta.py` — PDS3 metadata-table access through `pdstable.PdsTable`
+  (layout, types, and null constants from each label; a vector column
+  reads as its first item; values at or below `-99` read as missing).
 - `ring_resolution_survey.py` — counts Cassini ISS main-ring frames by ring
   radial resolution and ring opening angle from the cumulative PDS3 ring
   summary and index tables (no images opened); `--csv` writes the frames.
