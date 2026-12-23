@@ -112,6 +112,8 @@ def test_load_ring_system_block_round_trips(
         'sub_observer_lat_deg': 90.0,
         'rotation_z': 180.0,
         'range_km': 1000.0,
+        # The generic camera has no filter table, so Saturn states its own albedo.
+        'normal_albedo': 0.5,
     }
     _load_scene_with(monkeypatch, model, tmp_path, {'ring_system': ring_system, 'bodies': [planet]})
     assert model.sim_params['ring_system'] == ring_system
