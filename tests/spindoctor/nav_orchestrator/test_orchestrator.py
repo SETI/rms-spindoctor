@@ -29,7 +29,11 @@ from spindoctor.feature.geometry import (
 from spindoctor.nav_model import NavModel
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.nav_result import NavResult
-from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator, _agreed_rotation_rad
+from spindoctor.nav_orchestrator.orchestrator import (
+    NavOrchestrator,
+    _agreed_rotation_rad,
+    read_image,
+)
 from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
@@ -779,7 +783,7 @@ def test_no_context_product_depends_on_the_value_of_an_unread_pixel(
     """Garbage at every unread pixel leaves each image-side product bit-identical."""
     orchestrator = NavOrchestrator([])
     obs = _unread_frame()
-    read = orchestrator._read_image(obs)  # type: ignore[arg-type]
+    read = read_image(obs)  # type: ignore[arg-type]
     assert read.unread.any()
     values = {
         'normal': np.random.default_rng(2).normal(0.0, 1.0e6, read.raw_image.shape),

@@ -313,7 +313,7 @@ def _bodies_with_non_spurious_primary(
 
 
 @dataclass(frozen=True)
-class _ImageRead:
+class ImageRead:
     """The image of one observation and the decision of which pixels were read.
 
     Attributes:
@@ -333,6 +333,58 @@ class _ImageRead:
     sensor_missing: np.ndarray
     unread: np.ndarray
     settings: InstrumentSettings
+
+
+def read_image(obs: ObsSnapshotInst) -> ImageRead:
+    """Read the image of ``obs`` and decide which of its pixels hold a measurement.
+
+    A pixel is unread when it is a missing sensor pixel or is off the sensor: the
+    extended-FOV padding, the exterior of a commanded window, an unreliable edge
+    column.  The image holds 0.0 at the unread pixels, and nothing downstream may
+    use the value of one.
+
+    Parameters:
+        obs: The observation.
+
+    Returns:
+        The sanitized image, the masks, and the instrument settings.
+    """
+    settings = instrument_settings_from_obs(obs)
+    # The frame's own level: an instrument whose full well depends on the readout mode
+    # and gain state gives it, and the others give their one level (#1350).
+    settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
+    raw_image = obs.extdata.astype('float64')
+    sensor_mask = obs.extfov_data_sensor_mask()
+    # A camera block may set the missing-data marker to NaN.  ``missing_mask`` is
+    # computed for both the ``== marker`` case and the ``isnan(marker)`` case, and the
+    # matching pixels are replaced with 0.0 so that no NaN reaches a filter; the
+    # unread mask, not that value, is what keeps them out of every measurement.  The
+    # mask is threaded into the classifier so missing/dropout detection still fires for
+    # calibrated images and the unread lines of a truncated readout are found (#1207).
+    missing_mask = missing_data_mask(raw_image, settings.marker_value)
+    if missing_mask.any():
+        raw_image = np.where(missing_mask, 0.0, raw_image)
+    # The area outside the frame's commanded window holds no data, so the techniques
+    # see it as missing, whatever the product wrote there.  The classifier counts
+    # missing data over the window alone.
+    frame = np.zeros(sensor_mask.shape, dtype=bool)
+    margin_v, margin_u = obs.extfov_margin_vu
+    data_v, data_u = obs.data_shape_vu
+    frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
+    outside_window = frame & ~obs.extfov_window_mask()
+    raw_image = np.where(outside_window, 0.0, raw_image)
+    sensor_missing = (missing_mask & sensor_mask) | outside_window
+    # Everything that is not a read sensor pixel: the missing pixels, the padding, the
+    # exterior of the window, and the unreliable edge columns of a summed frame.
+    unread = sensor_missing | ~sensor_mask
+    return ImageRead(
+        raw_image=raw_image,
+        sensor_mask=sensor_mask,
+        missing_mask=missing_mask,
+        sensor_missing=sensor_missing,
+        unread=unread,
+        settings=settings,
+    )
 
 
 class NavOrchestrator(NavBase):
@@ -1350,64 +1402,13 @@ class NavOrchestrator(NavBase):
         rectangle).  ``obs.extdata`` is the canonical source for the
         extfov-shaped image and matches the extfov sensor mask shape
         regardless of the per-instrument ``extfov_margin_vu``.  The work is two
-        steps: :meth:`_read_image` decides which pixels were read, and
+        steps: :func:`read_image` decides which pixels were read, and
         :meth:`_build_context` derives everything else from the image and that mask.
         """
-        return self._build_context(obs, self._read_image(obs), provenance)
-
-    def _read_image(self, obs: ObsSnapshotInst) -> _ImageRead:
-        """Read the image of ``obs`` and decide which of its pixels hold a measurement.
-
-        A pixel is unread when it is a missing sensor pixel or is off the sensor: the
-        extended-FOV padding, the exterior of a commanded window, an unreliable edge
-        column.  The image holds 0.0 at the unread pixels, and nothing downstream may
-        use the value of one.
-
-        Parameters:
-            obs: The observation.
-
-        Returns:
-            The sanitized image, the masks, and the instrument settings.
-        """
-        settings = instrument_settings_from_obs(obs)
-        # The frame's own level: an instrument whose full well depends on the readout mode
-        # and gain state gives it, and the others give their one level (#1350).
-        settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
-        raw_image = obs.extdata.astype('float64')
-        sensor_mask = obs.extfov_data_sensor_mask()
-        # A camera block may set the missing-data marker to NaN.  ``missing_mask`` is
-        # computed for both the ``== marker`` case and the ``isnan(marker)`` case, and the
-        # matching pixels are replaced with 0.0 so that no NaN reaches a filter; the
-        # unread mask, not that value, is what keeps them out of every measurement.  The
-        # mask is threaded into the classifier so missing/dropout detection still fires for
-        # calibrated images and the unread lines of a truncated readout are found (#1207).
-        missing_mask = missing_data_mask(raw_image, settings.marker_value)
-        if missing_mask.any():
-            raw_image = np.where(missing_mask, 0.0, raw_image)
-        # The area outside the frame's commanded window holds no data, so the techniques
-        # see it as missing, whatever the product wrote there.  The classifier counts
-        # missing data over the window alone.
-        frame = np.zeros(sensor_mask.shape, dtype=bool)
-        margin_v, margin_u = obs.extfov_margin_vu
-        data_v, data_u = obs.data_shape_vu
-        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
-        outside_window = frame & ~obs.extfov_window_mask()
-        raw_image = np.where(outside_window, 0.0, raw_image)
-        sensor_missing = (missing_mask & sensor_mask) | outside_window
-        # Everything that is not a read sensor pixel: the missing pixels, the padding, the
-        # exterior of the window, and the unreliable edge columns of a summed frame.
-        unread = sensor_missing | ~sensor_mask
-        return _ImageRead(
-            raw_image=raw_image,
-            sensor_mask=sensor_mask,
-            missing_mask=missing_mask,
-            sensor_missing=sensor_missing,
-            unread=unread,
-            settings=settings,
-        )
+        return self._build_context(obs, read_image(obs), provenance)
 
     def _build_context(
-        self, obs: ObsSnapshotInst, read: _ImageRead, provenance: Provenance
+        self, obs: ObsSnapshotInst, read: ImageRead, provenance: Provenance
     ) -> tuple[NavContext, NavImageClassifierResult]:
         """Derive the image-side products of a NavContext from a read image.
 
@@ -1417,7 +1418,7 @@ class NavOrchestrator(NavBase):
 
         Parameters:
             obs: The observation.
-            read: The result of :meth:`_read_image`.
+            read: The result of :func:`read_image`.
             provenance: The per-image provenance envelope.
 
         Returns:

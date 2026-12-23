@@ -47,6 +47,7 @@ from PyQt6.QtWidgets import (
 from spindoctor._version import __version__ as _spindoctor_version
 from spindoctor.annotation import Annotations
 from spindoctor.config import DEFAULT_CONFIG, Config
+from spindoctor.nav_orchestrator.orchestrator import read_image
 from spindoctor.obs import ObsSnapshot
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import masked_ncc, navigate_with_pyramid_kpeaks
@@ -338,7 +339,11 @@ class ManualNavDialog(QDialog):
 
         # Image and model arrays
         self._img_fov = obs.data  # V x U, float64
-        self._img_ext = obs.extdata  # for correlation
+        # The correlation reads the pixels the orchestrator reads: a missing pixel, the
+        # padding, and the exterior of the window are unread, not zeros.
+        read = read_image(obs)
+        self._img_ext = read.raw_image
+        self._data_mask_ext = ~read.unread
         if model_img_ext.shape != model_mask_ext.shape:
             raise ValueError(
                 f'model_img_ext shape {model_img_ext.shape} does not match '
@@ -414,8 +419,7 @@ class ManualNavDialog(QDialog):
         # composite-template stream this dialog consumes from
         # ``compose_template_features``; without data_mask the zero-padded
         # extfov margin biases the peak toward |dV| = extfov_margin_v.
-        data_mask = self._obs.extfov_data_sensor_mask()
-        self._corr_surface, _ = masked_ncc(image, model, mask, data_mask=data_mask)
+        self._corr_surface, _ = masked_ncc(image, model, mask, data_mask=self._data_mask_ext)
         self._corr_h, self._corr_w = self._corr_surface.shape
 
     def _offset_to_corr_indices(self, dv: float, du: float) -> tuple[float, float]:
@@ -872,7 +876,7 @@ class ManualNavDialog(QDialog):
             mask=self._model_mask_ext,
             upsample_factor=up_factor,
             max_offset_vu=self._obs.extfov_margin_vu,
-            data_mask=self._obs.extfov_data_sensor_mask(),
+            data_mask=self._data_mask_ext,
             logger=None,
         )
         dv, du = float(res['offset'][0]), float(res['offset'][1])
