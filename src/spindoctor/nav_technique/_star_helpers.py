@@ -480,11 +480,12 @@ def _region_centroid(
 
     When ``saturated_mask_ext`` (``None`` when no pixel is saturated) marks a pixel of
     the region, the star's core is clipped and the moment is pulled by which pixels
-    clipped.  The centroid is then the fit of
-    :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, started at
-    ``psf_sigma_px``, which leaves the clipped and the missing pixels out.  Clipped pixels
-    as long as the centroid box (``2 * box_half_px + 1``) are a bleed or a streak, which
-    keeps the moment, as does a star the fit does not center.
+    clipped; a missing pixel in the region pulls it by the light it took.  The centroid is
+    then the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`,
+    started at ``psf_sigma_px``, which leaves the clipped and the missing pixels out.
+    Clipped pixels as long as the centroid box (``2 * box_half_px + 1``) are a bleed or a
+    streak, which keeps the moment, as does a clipped star the fit does not center.  A
+    region with a missing pixel and no clipped one whose fit fails has no centroid.
     """
     v_lo, v_hi, u_lo, u_hi = region
     box = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
@@ -500,16 +501,19 @@ def _region_centroid(
         if saturated_mask_ext is None
         else np.asarray(saturated_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
     )
-    if clipped.any():
+    lost = ~present
+    if clipped.any() or lost.any():
         center = centroid_fit_masked(
             box,
-            clipped,
+            clipped if clipped.any() else None,
             psf_sigma_px=psf_sigma_px,
-            ignored=~present,
+            ignored=lost,
             max_core_px=2 * box_half_px + 1,
         )
         if center is not None:
             return v_lo + center[0], u_lo + center[1]
+        if not clipped.any():
+            return None
     weights = np.where(present, np.clip(box - float(np.median(box[present])), 0.0, None), 0.0)
     total = float(weights.sum())
     if total <= 0.0:

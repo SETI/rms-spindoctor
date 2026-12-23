@@ -347,20 +347,23 @@ refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitte
 centroid in place.
 
 The same fit centers an unsaturated star whose box holds a lost pixel, with no pixel
-bounded from below; the detector drops that star when the fit returns no center.
+bounded from below. The detector drops that star when the fit returns no center, and
+``StarUniqueMatchNav`` and ``StarRefineNav`` drop the star of a box whose fit fails in the
+same way.
 
 Six kinds of box keep the moment. A box without a saturated or lost pixel does, so an
-unsaturated star with every pixel read is measured as before. So does a box whose clipped pixels run as long as
-the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
-where charge past the full well has moved along the column into the clipped pixels and
-the unclipped ones beside them, or a streak, and no point-spread function describes the
-pixels around it. On the simulated Galileo field ``gossi_star_field_short_exposure``,
-fitting a star bled over 12 rows put the fused offset 0.19 px from the planted one,
-against 0.043 px with the moment over its whole core. The fit also fails to return a center, so
-the moment stands, when the technique's ``psf_sigma_px`` is below the fit's width floor of
-0.05 px, when the box has at most six unclipped pixels left after its missing pixels are
-left out (the fit's six free parameters), when the fit does not converge, and when the
-fitted center leaves the box.
+unsaturated star with every pixel read is measured as before. So does a box whose clipped
+pixels run as long as the box along either axis (``2 * centroid_box_half_px + 1``): that is
+a column bleed, where charge past the full well has moved along the column into the clipped
+pixels and the unclipped ones beside them, or a streak, and no point-spread function
+describes the pixels around it. On the simulated Galileo field
+``gossi_star_field_short_exposure``, fitting a star bled over 12 rows put the fused offset
+0.19 px from the planted one, against 0.043 px with the moment over its whole core. A box
+with a clipped pixel also keeps its moment when the fit fails to return a center: when the
+technique's ``psf_sigma_px`` is below the fit's width floor of 0.05 px, when the box has at
+most six unclipped pixels left after its missing pixels are left out (the fit's six free
+parameters), when the fit does not converge, and when the fitted center leaves the box. A
+box with a lost pixel and no clipped one is dropped in those cases instead.
 
 The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
 A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that

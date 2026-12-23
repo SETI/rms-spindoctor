@@ -578,3 +578,35 @@ def test_star_refine_drops_a_saturated_star_whose_core_runs_into_lost_lines(
     result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 2
+
+
+def test_star_refine_centers_stars_with_a_lost_pixel_beside_the_peak(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A pixel lost beside each star's peak leaves the refined offset on the planted one.
+
+    The pixel is three columns out, light enough to keep the star, and a moment that leaves
+    it out misses by 0.003 to 0.004 px.
+    """
+    stars = ((60.4, 70.3), (160.4, 130.3), (110.4, 170.3))
+    image = np.zeros((220, 220), dtype=np.float64)
+    for center in stars:
+        draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    for v, u in stars:
+        missing[int(v), int(u) + 3] = True
+    image[missing] = 0.0
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}',
+            predicted_vu=(v - _LOST_LINES_OFFSET[0], u - _LOST_LINES_OFFSET[1]),
+            predicted_snr=30.0,
+        )
+        for i, (v, u) in enumerate(stars)
+    ]
+    context = dataclasses.replace(make_nav_context(image), missing_data_mask_ext=missing)
+    context = _attach_prior(context, prior_offset_px=_LOST_LINES_OFFSET)
+    result = StarRefineNav().navigate(features, context)
+    assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.001)

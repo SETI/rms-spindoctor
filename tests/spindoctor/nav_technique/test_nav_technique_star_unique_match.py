@@ -1558,3 +1558,28 @@ def test_star_unique_match_leaves_a_missing_pixel_out_of_a_saturated_detection(
     assert det == pytest.approx(center, abs=0.01)
     assert len(found) == 1
     assert found[0] == pytest.approx(center, abs=0.01)
+
+
+def test_star_unique_match_centers_a_star_whose_core_row_is_lost(
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A line lost through a star's core does not pull the detection off the star."""
+    center = (50.4, 60.3)
+    image = np.zeros((100, 100), dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=300.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, :] = True
+    image[missing] = 0.0
+    star = make_star_feature('star:UCAC4:0', predicted_vu=center, predicted_snr=60.0)
+    det = StarUniqueMatchNav()._isolated_detection_at(
+        image,
+        star,
+        center,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=np.zeros(image.shape, dtype=bool),
+    )
+    assert det is not None
+    assert det == pytest.approx(center, abs=0.03)
