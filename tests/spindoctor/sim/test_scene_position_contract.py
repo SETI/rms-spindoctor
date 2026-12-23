@@ -3,9 +3,10 @@
 A scene states every position as a pixel corner, so ``(60.5, 60.5)`` is the
 center of array pixel ``(60, 60)``.  A star, a lit body, a Titan with its haze,
 and a face-on ringlet each stated there must render centered on that pixel, and
-each simulated navigation model must predict its object there too: the body's
-disc and blob payloads, the Titan limb payload, and the ring annulus payload,
-all in pixel centric extfov coordinates less the margin.  The body disc and
+the simulated body model and the Titan model must predict their objects there too: the
+body's disc and blob payloads and the Titan limb payload, in pixel centric extfov
+coordinates less the margin.  The ring model predicts the frame center for its annulus,
+so only the painted template is checked for the ringlet.  The body disc and
 ring annulus templates must also be painted there: each template's masked
 centroid, placed at its bbox origin, lands on the rendered centroid.  The rendered
 centroids are the anchor, so a renderer or a model that read the scene's corner
@@ -18,15 +19,20 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.shims import bare_nav_context
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, ring_system_block, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    ring_system_block,
+    star_entry,
+)
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
+from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
@@ -58,24 +64,50 @@ def _titan() -> dict[str, Any]:
     )
 
 
+# The ring plane's scale, set so that Saturn's 60,268 km equatorial radius is 16.74 px and the
+# ringlet 30 px out is 108,000 km from the planet, in the C ring's neighborhood of the A ring.
+_RING_KM_PER_PX = 3600.0
+
+
+def _ring_range_km() -> float:
+    """The range at which a pixel spans :data:`_RING_KM_PER_PX` of the ring plane."""
+    return _RING_KM_PER_PX / resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def _saturn() -> dict[str, Any]:
+    """The ring planet, a face-on sphere centered on the probe position."""
+    return disc_body(
+        _STATED,
+        _STATED,
+        60268.0 / _RING_KM_PER_PX,
+        name='SATURN',
+        range_km=_ring_range_km(),
+        sub_observer_lat_deg=90.0,
+        rotation_z=180.0,
+        normal_albedo=0.5,
+    )
+
+
 def _ring_system() -> dict[str, Any]:
-    """A face-on circular ringlet centered on the probe position."""
+    """A face-on circular ringlet around Saturn, centered on the probe position."""
     feature = {
         'name': 'RINGLET',
         'kind': 'ringlet',
         'tau': 1.0,
         'width_px': 4.0,
         'navigable': True,
-        'orbit': {'a_px': 20.0},
+        'orbit': {'a_px': 30.0},
     }
-    return ring_system_block(_STATED, _STATED, [feature])
+    return ring_system_block(
+        _STATED, _STATED, [feature], planet='SATURN', range_km=_ring_range_km()
+    )
 
 
 _SCENES: dict[str, Callable[[], dict[str, Any]]] = {
     'star': lambda: _scene(stars=[star_entry(_STATED, _STATED, 2.0)]),
     'body': lambda: _scene(bodies=[_sphere(shape_model='polyhedral_mesh', mesh_lumpiness=0.0)]),
     'titan': lambda: _scene(bodies=[_titan()]),
-    'ringlet': lambda: _scene(ring_system=_ring_system()),
+    'ringlet': lambda: _scene(bodies=[_saturn()], ring_system=_ring_system()),
 }
 
 
@@ -108,14 +140,13 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
         return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
     if kind == 'titan':
         return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
-    return NavModelRingsSimulated.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    return NavModelRings.instances_for_obs(obs, config=DEFAULT_CONFIG)
 
 
 _PAYLOADS: list[tuple[str, NavFeatureType]] = [
     ('body', NavFeatureType.BODY_DISC),
     ('body', NavFeatureType.BODY_BLOB),
     ('titan', NavFeatureType.TITAN_LIMB),
-    ('ringlet', NavFeatureType.RING_ANNULUS),
 ]
 
 

@@ -15,7 +15,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, render_ring_mapping, ring_system_block
+from tests.spindoctor.sim.scenes import (
+    render_ring_mapping,
+    ring_frame_scene,
+    ring_system_block,
+)
 
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -465,7 +469,7 @@ def test_tabulated_envelope_is_zero_outside_its_samples() -> None:
 
 def _envelope_scene(profile: list[dict[str, float]]) -> dict[str, Any]:
     """A valid scene whose one feature is a tabulated envelope with ``profile``."""
-    return frame_scene(
+    return ring_frame_scene(
         size=128,
         seed=7,
         ring_system={
@@ -528,7 +532,7 @@ def test_envelope_table_refuses_a_sample_with_no_offset() -> None:
 
 def test_envelope_refuses_both_gaussian_widths() -> None:
     """An envelope that gives both fwhm_px and fwhm_km is refused."""
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=128,
         seed=7,
         ring_system={
@@ -542,7 +546,7 @@ def test_envelope_refuses_both_gaussian_widths() -> None:
 
 def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
     """An envelope that gives both fwhm_px and a profile is refused."""
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=128,
         seed=7,
         ring_system={
@@ -561,7 +565,7 @@ def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
 
 def test_envelope_refuses_having_no_shape_key() -> None:
     """An envelope that gives none of fwhm_px, fwhm_km, and profile is refused."""
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=128,
         seed=7,
         ring_system={

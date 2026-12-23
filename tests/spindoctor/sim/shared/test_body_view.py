@@ -16,6 +16,7 @@ from scipy.spatial.transform import Rotation
 
 from spindoctor.sim.shared.body_view import (
     PERSPECTIVE_SAFETY_FACTOR,
+    RING_EDGE_TOLERANCE_PX,
     WHOLE_GRID_PX,
     BodyView,
     perspective_cutoff_px,
@@ -450,6 +451,41 @@ def test_a_coarser_anti_aliasing_raises_the_cutoff() -> None:
     kwargs = {'reach_px': 89.0, 'offset_px': 0.0, 'focal_px': 16674.0}
     assert uses_perspective('auto', supersampling=4, **kwargs)
     assert not uses_perspective('auto', supersampling=1, **kwargs)
+
+
+def test_a_ring_edge_tolerance_draws_a_centered_150_px_reach_in_perspective() -> None:
+    """A 150 px reach at 6 microradians per pixel is under the cutoff and over the tolerance."""
+    kwargs: dict[str, Any] = {
+        'reach_px': 150.0,
+        'offset_px': 0.0,
+        'focal_px': 1.0 / 6.0e-6,
+        'supersampling': 4,
+    }
+    assert not uses_perspective('auto', **kwargs)
+    assert uses_perspective('auto', tolerance_px=RING_EDGE_TOLERANCE_PX, **kwargs)
+
+
+def test_a_tolerance_above_the_cutoff_leaves_the_cutoff_in_force() -> None:
+    """The tolerance only lowers the gap at which the automatic rule draws in perspective."""
+    kwargs: dict[str, Any] = {
+        'reach_px': 45.0,
+        'offset_px': 0.0,
+        'focal_px': 100000.0,
+        'supersampling': 4,
+    }
+    assert not uses_perspective('auto', tolerance_px=1.0, **kwargs)
+
+
+def test_a_tolerance_does_not_change_a_forced_projection() -> None:
+    """An explicit orthographic projection stays orthographic whatever the tolerance."""
+    assert not uses_perspective(
+        'orthographic',
+        reach_px=150.0,
+        offset_px=0.0,
+        focal_px=1.0 / 6.0e-6,
+        supersampling=4,
+        tolerance_px=RING_EDGE_TOLERANCE_PX,
+    )
 
 
 def test_a_vertex_on_the_axis_lands_where_the_orthographic_view_puts_it() -> None:

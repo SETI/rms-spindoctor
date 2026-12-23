@@ -713,7 +713,8 @@ Each element of ``per_technique`` records what one technique answered:
        here.
    * - ``at_edge``
      - boolean
-     - True when the solution touched its search-window boundary.
+     - True when the solution may be only the best answer inside its search window,
+       because a better one could lie beyond the window's boundary.
    * - ``diagnostics``
      - object
      - Technique-specific diagnostic values. Each technique publishes its own

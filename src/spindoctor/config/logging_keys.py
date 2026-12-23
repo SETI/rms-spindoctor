@@ -102,8 +102,8 @@ def log_key_for(cls: type) -> str:
     converted from CamelCase to snake_case.  ``TitanHazeNav`` becomes
     ``titan_haze`` and ``NavTechniqueManual`` becomes ``manual``.  A simulated
     model shares its real sibling's key, because the two are one component
-    differing only in where their inputs come from, so both ``NavModelRings``
-    and ``NavModelRingsSimulated`` become ``rings``.
+    differing only in where their inputs come from, so both ``NavModelBody``
+    and ``NavModelBodySimulated`` become ``body``.
 
     A class whose derived key would be wrong may declare a ``log_key`` class
     attribute instead.  An inherited one counts, so a family that should share

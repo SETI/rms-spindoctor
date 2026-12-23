@@ -48,7 +48,10 @@ from spindoctor.support.correlate import (
     peak_to_runner_up_ratio,
     sensor_gradient_magnitude,
 )
-from spindoctor.support.correlate_subpixel import SubpixelRefinement
+from spindoctor.support.correlate_subpixel import (
+    CROSS_POWER_WINDOW_HALF_WIDTH_PX,
+    SubpixelRefinement,
+)
 from spindoctor.support.image_quality import grow_cosmic_ray_hits
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -318,6 +321,14 @@ class BodyDiscCorrelateNav(NavTechnique):
             covariance_2x2 = covariance_2x2 + np.diag(
                 [outside_light_shift**2, outside_light_shift**2]
             )
+            # A refinement that stopped at the border of its window along an axis may
+            # have more to go there, by up to the window's half-width; that axis gets
+            # that much more variance (#1061).
+            stopped_v, stopped_u = (bool(f) for f in ncc_result['window_stopped_vu'])
+            half_width_sq = CROSS_POWER_WINDOW_HALF_WIDTH_PX**2
+            covariance_2x2 = covariance_2x2 + np.diag(
+                [half_width_sq * stopped_v, half_width_sq * stopped_u]
+            )
             peak_holds = self._peak_holds_without_hits(
                 context,
                 template_img,
@@ -348,6 +359,8 @@ class BodyDiscCorrelateNav(NavTechnique):
                 used_gradient=used_gradient,
                 body_count=len(eligible),
                 outside_light_shift_px=outside_light_shift,
+                window_stopped_v=stopped_v,
+                window_stopped_u=stopped_u,
             )
             # A disc does not measure the roll; with rotation fitting on, its shift
             # is the motion of the composite's pivot, for the orchestrator to convert.
