@@ -44,7 +44,7 @@ def _frame(camera: str, finest: float, coarsest: float, opening: float) -> dict[
 def test_band_labels() -> None:
     """Band labels name closed bands and the open last band."""
     labels = survey.band_labels((0.0, 2.0, 25.0, np.inf))
-    assert labels == ['0-2', '2-25', '>25']
+    assert labels == ['0-2', '2-25', '25+']
 
 
 def test_overlaps_span() -> None:

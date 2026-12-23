@@ -88,14 +88,14 @@ _INDEX_COLUMNS = [
 
 
 def band_label(low: float, high: float) -> str:
-    """Return the label of a band, such as ``0-2`` or ``>1000``.
+    """Return the label of a band, such as ``0-2`` or ``1000+``.
 
     Parameters:
         low: Lower edge of the band.
         high: Upper edge of the band; infinity for an open band.
     """
     if np.isinf(high):
-        return f'>{low:g}'
+        return f'{low:g}+'
     return f'{low:g}-{high:g}'
 
 
@@ -412,6 +412,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         help='drop frames whose maximum ring radius exceeds this',
     )
     args = parser.parse_args(argv)
+    if args.span[0] >= args.span[1]:
+        parser.error('--span LOW_KM must be below HIGH_KM')
     holdings = os.environ.get('PDS3_HOLDINGS_DIR')
     if not holdings:
         print('PDS3_HOLDINGS_DIR is not set', file=sys.stderr)
