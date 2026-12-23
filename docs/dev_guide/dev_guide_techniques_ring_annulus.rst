@@ -126,8 +126,8 @@ Restrictions and assumptions
 ----------------------------
 
 - The orchestrator must populate
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` and
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` and
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext`,
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`, and
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. Only
   the sensor pixels that were read take part in the correlation, so the fill of a lost line
   is not data.
