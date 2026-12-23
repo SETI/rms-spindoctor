@@ -512,14 +512,15 @@ def render_single_body(
     try:
         return draw(img, body, shift_v)
     except UnmeasuredDiscError as refusal:
-        # The body's photometry is not measured.  The refusal stands only if the body
-        # puts light in the image or its margin, which is found by drawing it with a
-        # stand-in albedo through the same placement, so a body that the placement
-        # leaves out of the image is left out here too.
-        scratch = np.zeros_like(img)
-        result = draw(scratch, replace(body, normal_albedo=1.0), shift_v)
-        if scratch.any():
+        # The body's photometry is not measured.  Drawn with a stand-in albedo through the
+        # same placement and compositing, it shows whether the body puts light in the image
+        # or its margin, so a body that the placement leaves out is left out here too.  A
+        # drawing that adds no light is the body's own, as the albedo multiplies zero.
+        trial = img.copy()
+        result = draw(trial, replace(body, normal_albedo=1.0), shift_v)
+        if (trial > img).any():
             raise refusal
+        img[...] = trial
         return result
 
 

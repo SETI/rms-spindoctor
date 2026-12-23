@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, ring_system_block
 
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
 from spindoctor.sim.render.bodies import render as render_module
@@ -993,3 +993,24 @@ def test_the_refusal_of_an_unmeasured_disc_survives_a_pickle_round_trip() -> Non
     copy = pickle.loads(pickle.dumps(refusal))
     assert str(copy) == str(refusal)
     assert copy.body_name == 'SATURN'
+
+
+def test_a_dark_saturn_in_an_unmeasured_filter_hides_the_rings_behind_it() -> None:
+    """A back-lit disc adds no light, yet its opaque silhouette is composited as any body's."""
+    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 6.0, 'orbit': {'a_px': 12.0}}
+
+    def scene(**keys: Any) -> dict[str, Any]:
+        return frame_scene(
+            instrument='coiss_nac',
+            size=64,
+            bodies=[disc_body(32.0, 32.0, 20.0, name='SATURN', range_km=5.6e6, **keys)],
+            sun={'illumination_angle': 20.0, 'phase_angle': 180.0},
+            detector={'filter': 'P0+GRN'},
+            ring_system=ring_system_block(
+                32.0, 32.0, [ringlet], opening_deg_obs=60.0, range_km=1e7
+            ),
+        )
+
+    bare, _ = render_scene(scene())
+    stated, _ = render_scene(scene(normal_albedo=0.5))
+    np.testing.assert_array_equal(bare, stated)
