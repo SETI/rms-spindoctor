@@ -770,8 +770,9 @@ def _measure_star(
 def width_accepts(star: dict[str, Any], params: MeasureParams) -> bool:
     """Return whether a measured star passes the width rule's sharpness test.
 
-    The star must be isolated, unsaturated, unsmeared, and detected, with a PSF fit (all
-    required to attempt the fit) whose circular sigma is at least ``width_min_sigma`` (a
+    The star must be detected (the fit is attempted on peak signal-to-noise alone, which a
+    single spiked pixel can reach), and isolated, unsaturated, and unsmeared, with a PSF fit
+    whose circular sigma is at least ``width_min_sigma`` (a
     cosmic ray is sharper than the optics), whose residual is at most ``width_max_residual``,
     and whose elliptical axes differ by at most ``width_max_axis_ratio`` (a track or blemish
     is elongated).  The fitted center must also lie within ``width_match_px`` of the predicted
@@ -786,7 +787,7 @@ def width_accepts(star: dict[str, Any], params: MeasureParams) -> bool:
         True when the star counts toward the width.
     """
     psf = star.get('psf')
-    if psf is None:
+    if psf is None or not star.get('detected', False):
         return False
     offset = math.hypot(psf['center_v'] - star['v'], psf['center_u'] - star['u'])
     return bool(

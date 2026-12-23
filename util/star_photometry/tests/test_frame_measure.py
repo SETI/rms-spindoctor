@@ -209,7 +209,7 @@ def _fitted_star(**psf: float) -> dict[str, Any]:
         'center_v': 20.0,
         'center_u': 30.0,
     }
-    return {'v': 20.0, 'u': 30.0, 'psf': fit | psf}
+    return {'v': 20.0, 'u': 30.0, 'detected': True, 'psf': fit | psf}
 
 
 WIDTH_PARAMS = dataclasses.replace(PARAMS, width_agree_px=3.0, psf_half=6)
@@ -221,6 +221,11 @@ def test_a_round_sharp_star_passes_the_width_rule() -> None:
 
 def test_a_star_without_a_fit_fails_the_width_rule() -> None:
     assert not width_accepts({}, WIDTH_PARAMS)
+
+
+def test_a_fitted_source_that_failed_detection_fails_the_width_rule() -> None:
+    """A fit reached on peak signal-to-noise alone, with too few pixels above 3 sigma, fails."""
+    assert not width_accepts(_fitted_star() | {'detected': False}, WIDTH_PARAMS)
 
 
 def test_a_fit_centered_past_the_match_radius_is_an_unrelated_source() -> None:

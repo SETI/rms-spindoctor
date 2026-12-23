@@ -527,13 +527,15 @@ def _width_group(members: list[dict[str, Any]]) -> dict[str, Any]:
         Counts, the median circular sigma with its p16-p84 spread and a bootstrap standard
         error of the median, the median axis ratio, and the median over frames of each
         frame's median sigma with a bootstrap standard error over frames (which a few
-        frames with many stars do not dominate).
+        frames with many stars do not dominate; None when only one frame contributes).
     """
-    sig = np.array([m['psf']['sigma'] for m in members])
+    # Sorted, so that the seeded bootstrap gives the same error whatever order the
+    # measurement workers wrote the records in.
+    sig = np.sort([m['psf']['sigma'] for m in members])
     by_frame: dict[str, list[float]] = defaultdict(list)
     for m in members:
         by_frame[m['image_id']].append(m['psf']['sigma'])
-    frame_sig = np.array([np.median(v) for v in by_frame.values()])
+    frame_sig = np.sort([np.median(v) for v in by_frame.values()])
     ratio = np.array([m['psf']['sigma_major'] / m['psf']['sigma_minor'] for m in members])
     rng = np.random.default_rng(0)
     draws = rng.choice(sig, size=(_BOOTSTRAP_DRAWS, sig.size))
@@ -544,8 +546,14 @@ def _width_group(members: list[dict[str, Any]]) -> dict[str, Any]:
         'sigma_p16_p84': [float(np.percentile(sig, 16)), float(np.percentile(sig, 84))],
         'sigma_median_error': float(np.median(draws, axis=1).std()),
         'frame_sigma_median': float(np.median(frame_sig)),
-        'frame_sigma_median_error': float(
-            np.median(rng.choice(frame_sig, size=(_BOOTSTRAP_DRAWS, frame_sig.size)), axis=1).std()
+        'frame_sigma_median_error': (
+            float(
+                np.median(
+                    rng.choice(frame_sig, size=(_BOOTSTRAP_DRAWS, frame_sig.size)), axis=1
+                ).std()
+            )
+            if frame_sig.size >= 2
+            else None
         ),
         'axis_ratio_median': float(np.median(ratio)),
     }

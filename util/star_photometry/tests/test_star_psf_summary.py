@@ -411,6 +411,28 @@ def test_a_smeared_star_is_left_out_of_the_width(tmp_path: Path) -> None:
     assert summary['spacecraft 1 camera NAC: all']['n_stars'] == 3
 
 
+def test_one_frame_gives_no_frame_error(tmp_path: Path) -> None:
+    """Stars of a single frame say nothing about the spread between frames."""
+    records = [_width_record('A', 1.0, stars=[_width_star(s) for s in (1.0, 1.2, 1.4)])]
+    group = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))[
+        'spacecraft 1 camera NAC: all'
+    ]
+    assert group['frame_sigma_median_error'] is None
+
+
+def test_the_errors_do_not_depend_on_record_order(tmp_path: Path) -> None:
+    """The same measurements written in another order give the same bootstrap errors."""
+    sigmas = [1.0, 1.3, 1.1, 1.7, 1.2, 1.5]
+    (tmp_path / 'f').mkdir()
+    (tmp_path / 'b').mkdir()
+    forward = width_summary(_rows(tmp_path / 'f', sigmas))['spacecraft 1 camera NAC: all']
+    backward = width_summary(_rows(tmp_path / 'b', sigmas[::-1]))['spacecraft 1 camera NAC: all']
+    assert (forward['sigma_median_error'], forward['frame_sigma_median_error']) == (
+        backward['sigma_median_error'],
+        backward['frame_sigma_median_error'],
+    )
+
+
 def test_the_long_exposure_subset_holds_only_long_frames(tmp_path: Path) -> None:
     records = [
         _width_record('A', 1.0, stars=[_width_star(1.0)]),
