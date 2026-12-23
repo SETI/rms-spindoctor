@@ -24,6 +24,7 @@ from spindoctor.nav_model.stars.detection import (
     centroid_gaussian_fit,
     detect_ccd_bloom_columns,
     detect_sources,
+    masked_matched_filter_image,
     matched_filter_image,
 )
 
@@ -375,12 +376,10 @@ def test_centroid_fit_masked_refuses_pixels_from_two_columns() -> None:
 
 
 def test_centroid_fit_masked_needs_more_unclipped_pixels_than_parameters() -> None:
-    """A box with only six unclipped pixels, one per fitted parameter, has no center."""
-    box = np.full((3, 3), 3687.0)
-    clipped = np.ones(box.shape, dtype=bool)
-    clipped[0, :] = False
-    clipped[2, :] = False
-    box[~clipped] = 100.0
+    """Six unclipped pixels, one per fitted parameter, in three rows and columns, have no center."""
+    box = np.full((3, 3), 100.0)
+    clipped = np.eye(3, dtype=bool)
+    box[clipped] = 3687.0
     assert centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
 
 
@@ -390,3 +389,97 @@ def test_centroid_fit_masked_leaves_a_bleed_to_the_caller() -> None:
     box[:, 3] = 3687.0
     clipped[:, 3] = True
     assert centroid_fit_masked(box, clipped, psf_sigma_px=0.54, ignored=None, max_core_px=7) is None
+
+
+def _masked_response(
+    image: np.ndarray, unread: np.ndarray, *, min_energy_fraction: float = 0.75
+) -> np.ndarray:
+    """Return the masked matched-filter response against a sigma-1.2, 7 px kernel."""
+    return masked_matched_filter_image(
+        image,
+        unread,
+        kernel=_gaussian_kernel(7, 1.2),
+        min_energy_fraction=min_energy_fraction,
+    )
+
+
+def _planted_star_image() -> np.ndarray:
+    """Return a 40 px image holding a sigma-1.2 star of peak 100 DN at (20, 20) on 10 DN sky."""
+    v, u = np.mgrid[0:40, 0:40]
+    return 10.0 + 100.0 * np.exp(-((v - 20.0) ** 2 + (u - 20.0) ** 2) / (2.0 * 1.2**2))
+
+
+def test_masked_matched_filter_equals_the_unmasked_one_where_all_is_read() -> None:
+    """With nothing unread, away from the edge, the response is the unmasked one."""
+    image = _planted_star_image()
+    masked = _masked_response(image, np.zeros(image.shape, dtype=bool))
+    unmasked = matched_filter_image(image, kernel=_gaussian_kernel(7, 1.2))
+    assert masked[5:-5, 5:-5] == pytest.approx(unmasked[5:-5, 5:-5], abs=1e-9)
+
+
+def test_masked_matched_filter_is_invalid_where_the_core_is_unread() -> None:
+    """A pixel whose core holds an unread pixel has no response."""
+    image = _planted_star_image()
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[21, 20] = True
+    response = _masked_response(image, unread)
+    assert response[20, 20] == -np.inf
+
+
+def test_masked_matched_filter_is_invalid_where_too_little_energy_is_read() -> None:
+    """A pixel with its core read but under the energy fraction read has no response."""
+    image = _planted_star_image()
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[:, 23:] = True
+    response = _masked_response(image, unread, min_energy_fraction=0.99)
+    assert response[20, 20] == -np.inf
+
+
+def test_masked_matched_filter_is_valid_with_the_rim_of_the_kernel_unread() -> None:
+    """A pixel with its core read and most of its energy read has a response."""
+    image = _planted_star_image()
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[:, 23:] = True
+    response = _masked_response(image, unread)
+    assert np.isfinite(response[20, 20])
+
+
+def test_masked_matched_filter_ignores_the_beyond_of_the_array() -> None:
+    """The part of the kernel beyond the array is unread, so a corner pixel has no response."""
+    image = _planted_star_image()
+    response = _masked_response(image, np.zeros(image.shape, dtype=bool))
+    assert response[0, 0] == -np.inf
+
+
+def test_masked_matched_filter_reads_no_unread_value() -> None:
+    """Changing only the unread pixels leaves the response bit for bit the same."""
+    image = _planted_star_image()
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[18:23, 25:28] = True
+    unread[:, 5] = True
+    rng = np.random.default_rng(1)
+    garbage = np.where(unread, rng.normal(0.0, 1.0e6, image.shape), image)
+    first = _masked_response(np.where(unread, 1.0e12, image), unread)
+    second = _masked_response(np.where(unread, -1.0e12, garbage), unread)
+    assert np.array_equal(first, second)
+
+
+def test_masked_matched_filter_rejects_a_mask_of_another_shape() -> None:
+    """A mask that does not match the image is refused."""
+    image = _planted_star_image()
+    with pytest.raises(ValueError, match='unread shape'):
+        _masked_response(image, np.zeros((3, 3), dtype=bool))
+
+
+def test_centroid_fit_masked_refuses_a_center_pinned_at_the_box_bound() -> None:
+    """A star centered outside the rows read is held at the box edge, which is no center.
+
+    A sigma 2 px star at row 45 with only rows 50 onward read: a 7 px box whose first
+    row is 47 sees the star's wing, and the fit's best center is above the box.
+    """
+    v, u = np.mgrid[0:80, 0:80]
+    image = 1000.0 * np.exp(-((v - 45.0) ** 2 + (u - 30.0) ** 2) / (2.0 * 2.0**2)) + 10.0
+    box = image[47:54, 27:34]
+    ignored = np.zeros(box.shape, dtype=bool)
+    ignored[:3] = True
+    assert centroid_fit_masked(box, None, psf_sigma_px=2.0, ignored=ignored, max_core_px=7) is None
