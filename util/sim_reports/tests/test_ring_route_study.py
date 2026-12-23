@@ -154,6 +154,11 @@ def test_mahalanobis_of_an_isotropic_covariance() -> None:
     assert value == pytest.approx(1.0)
 
 
+def _by_name(features: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Index scene features by name."""
+    return {feature['name']: feature for feature in features}
+
+
 def test_build_scene_looks_at_the_chosen_radius_and_is_valid() -> None:
     """A built scene validates and holds the four sheets and Saturn."""
     from spindoctor.sim.scene.validate import validate_scene
@@ -174,11 +179,70 @@ def test_build_scene_applies_the_draw_seed() -> None:
     assert scene['random_seed'] == 101
 
 
-def test_build_scene_keeps_only_the_boundary_edge() -> None:
-    """Only the one-sided edge that marks a sheet boundary stays in the scene."""
-    scene = study.build_scene(100.0, 25.0, 'ansa', 'committed', None, key='k')
-    edges = [f['name'] for f in scene['ring_system']['features'] if f['kind'] == 'edge']
-    assert edges == ['A_RING_INNER_EDGE']
+def test_every_one_sided_catalog_edge_is_navigable_without_material() -> None:
+    """Each of the catalog's 13 one-sided edges is in the scene, navigable, with no material."""
+    from util.ring_frame import ring_epoch
+
+    edges = [f for f in study.ring_features(ring_epoch()) if f['kind'] == 'edge']
+    assert len(edges) == 13
+    assert all(edge['navigable'] is True for edge in edges)
+    assert all(edge['tau'] == 0.0 for edge in edges)
+
+
+@pytest.mark.parametrize(
+    ('name', 'band_shift'), [('FEATURE_144_OER', 0.0), ('FEATURE_77_OEG', -1.0)]
+)
+def test_edge_inside_a_sheet_empties_the_sheet_on_its_empty_side(
+    name: str, band_shift: float
+) -> None:
+    """An edge with a sheet on its material side empties a band on its other side.
+
+    FEATURE_144_OER has material inward, so its band lies outward; FEATURE_77_OEG has material
+    outward, so its band lies inward.  The band's gap and recovering ramp share the band's
+    inner orbit, the edge's catalog orbit moved by ``band_shift`` widths.
+    """
+    from util.ring_frame import ring_epoch
+
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    edge = by_name[name]
+    gap, ramp = by_name[f'{name}_STEP_GAP'], by_name[f'{name}_STEP_RAMP']
+    width = study.EDGE_STEP_KM
+    inner = {**edge['orbit'], 'a_km': edge['orbit']['a_km'] + band_shift * width}
+    assert gap['orbit'] == inner
+    assert gap['outer_orbit'] == {**inner, 'a_km': inner['a_km'] + width}
+    assert ramp['orbit'] == inner
+    assert ramp['width_km'] == width
+    assert ramp['side'] == ('out' if edge['side'] == 'in' else 'in')
+    assert gap['tau'] == ramp['tau'] == study.region_tau(edge['orbit']['a_km'])
+    assert not gap['navigable']
+    assert not ramp['navigable']
+
+
+def test_edge_without_a_sheet_on_its_material_side_draws_material_there() -> None:
+    """FEATURE_135_IEG has material inward of the C ring, where no sheet lies."""
+    from util.ring_frame import ring_epoch
+
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    edge, step = by_name['FEATURE_135_IEG'], by_name['FEATURE_135_IEG_STEP']
+    assert step['kind'] == 'ramp'
+    assert step['side'] == 'out'
+    assert step['tau'] == study.RINGLET_TAU
+    assert step['orbit'] == {**edge['orbit'], 'a_km': edge['orbit']['a_km'] - study.EDGE_STEP_KM}
+    assert not step['navigable']
+
+
+def test_keeler_gap_is_emptied_between_its_inner_edge_and_the_outer_edge_ringlet() -> None:
+    """The Keeler gap spans its inner edge to the A ring outer-edge ringlet's inner edge."""
+    from util.ring_frame import ring_epoch
+
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    gap = by_name['KEELER_GAP_SPAN']
+    ringlet = by_name['KEELER_A_RING_OE_2006_01_01_2009_07_01']
+    assert gap['kind'] == 'gap'
+    assert gap['orbit'] == by_name['KEELER_GAP']['orbit']
+    assert gap['outer_orbit'] == ringlet['orbit']
+    assert gap['tau'] == study.region_tau(gap['orbit']['a_km'])
+    assert not any(n.startswith('KEELER_GAP_STEP') for n in by_name)
 
 
 def test_features_in_frame_names_the_edges_the_frame_holds() -> None:
@@ -188,16 +252,14 @@ def test_features_in_frame_names_the_edges_the_frame_holds() -> None:
     assert len(study.features_in_frame(fine)) < len(study.features_in_frame(coarse))
 
 
-def test_sheet_boundary_edge_is_navigable_without_material() -> None:
-    """The A ring inner edge is navigable, draws no material, and sits at the A sheet boundary."""
+def test_sheet_boundary_edge_takes_the_sheet_step() -> None:
+    """The A ring inner edge sits at the A sheet boundary and draws no step of its own."""
     from util.ring_frame import ring_epoch
 
-    features = study.ring_features(ring_epoch())
-    edges = [feature for feature in features if feature['kind'] == 'edge']
-    assert [edge['name'] for edge in edges] == ['A_RING_INNER_EDGE']
-    assert edges[0]['navigable'] is True
-    assert edges[0]['tau'] == 0.0
-    assert edges[0]['orbit']['a_km'] == pytest.approx(study.SHEETS_KM['A_RING'][0], abs=0.001)
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    edge = by_name['A_RING_INNER_EDGE']
+    assert edge['orbit']['a_km'] == pytest.approx(study.SHEETS_KM['A_RING'][0], abs=0.001)
+    assert not any(n.startswith('A_RING_INNER_EDGE_STEP') for n in by_name)
 
 
 def test_edge_inside_a_sheet_marks_no_boundary() -> None:
@@ -224,11 +286,6 @@ def test_features_in_frame_checks_the_outer_edge_of_a_feature_defined_by_width()
         {'name': 'SHEET', 'orbit': {'a_km': inner}, 'width_km': middle - inner}
     ]
     assert study.features_in_frame(scene) == ['SHEET']
-
-
-def _by_name(features: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Index scene features by name."""
-    return {feature['name']: feature for feature in features}
 
 
 def test_sheet_boundaries_take_the_catalog_edges_full_orbit() -> None:

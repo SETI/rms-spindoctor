@@ -10,12 +10,16 @@ no navigator code or packaged value changes.
 
 The grid is image scale by ring opening by look point by draw.  Every frame is a 512 px
 NAC frame of Saturn's catalog rings around Saturn at its catalog radii.  The scene builder
-reuses :mod:`util.ring_frame`.  Each ring sheet's boundaries follow the catalog's orbits where
-they coincide with a catalog edge, so a sheet's brightness step is the edge the navigator
-predicts.  The look point is the ring-plane point under the frame center: an ansa, or a
-point 45 deg of ring longitude from it, at one ring radius.  The draws are the 24 of
-:data:`tests.integration.sim_sweep.SWEEP_DRAWS`.  Each frame carries its own planted offset of
-a few pixels.
+reuses :mod:`util.ring_frame`.  The navigator is given every feature the real catalog has:
+each two-edge ringlet and gap, and each one-sided edge, each on its full catalog orbit.
+Each draws a brightness step where the navigator predicts it.  The four ring sheets draw the
+rest of the rings' brightness, and the catalog defines none of them as a feature of its own,
+so a sheet is not itself navigable; where a sheet boundary coincides with a catalog edge,
+the boundary follows that edge's orbit and the edge is navigable.  The look point is the
+ring-plane point under the frame center: an ansa, or a point 45 deg of ring longitude from
+it, at one ring radius.  The draws are the 24 of
+:data:`tests.integration.sim_sweep.SWEEP_DRAWS`.  Each frame carries its own planted offset
+of a few pixels.
 
 Each frame gives one record per route, appended to a JSON Lines file as it finishes, so a
 stopped run loses only the frames in flight and the next run skips the frames done.  The
@@ -119,7 +123,8 @@ SHEETS_KM: dict[str, tuple[float, float]] = {
 """The four ring sheets, each as its nominal inner and outer radius, in km.
 
 The ring catalog does not carry a sheet as a two-edge feature, so a sheet renders with its
-optical depth and is not navigable: the navigator sees only what the catalog gives it.  A
+optical depth and is not itself navigable: the navigator is given only what the catalog
+holds.  The catalog edges that bound a sheet are navigable.  A
 nominal radius that lies within :data:`EDGE_MATCH_KM` of a catalog edge marks that edge's
 place, and the sheet's boundary then follows the edge's full catalog orbit (see
 :func:`boundary_orbit`).  Three boundaries do: the B ring's outer boundary and the Cassini
@@ -137,7 +142,26 @@ boundary's nominal radius.  A one-sided edge must also have its material on the 
 side."""
 
 RINGLET_TAU = 0.5
-"""The optical depth of a catalog ringlet."""
+"""The optical depth of a catalog ringlet, and of the material a one-sided catalog edge draws
+where no sheet lies on its material side."""
+
+EDGE_STEP_KM = 50.0
+"""The radial width of the band in which a one-sided catalog edge's step recovers.
+
+The catalog has no second edge for a one-sided edge, so its step is sharp at the edge and
+fades linearly across this band, which draws no edge the catalog lacks.  The width is
+narrower than the room beside every one-sided catalog edge on the side its step is drawn
+(93 km at the least, outward of the C ring's FEATURE_28_OER to the Bond gap), so no step
+reaches another feature."""
+
+GAP_PAIR_KM = 100.0
+"""A one-sided catalog edge and a catalog ringlet edge that face each other across an empty
+side within this many km bound a gap.
+
+An edge with material inward pairs with a ringlet inner edge outward of it, and an edge with
+material outward with a ringlet outer edge inward of it.  The catalog holds one such pair: the
+Keeler gap, 37 km from its inner edge (KEELER_GAP) to the inner edge of the A ring's outer-edge
+ringlet.  The next closest facing ringlet edge of any one-sided edge is 166 km away."""
 
 _EXPOSURE_SEC = 0.26
 _BASE_SEED = 7
@@ -209,23 +233,138 @@ def boundary_orbit(radius_km: float, catalog: Iterable[Mapping[str, Any]]) -> di
     return {'a_km': radius_km}
 
 
-def ring_features(epoch_et: float) -> list[dict[str, Any]]:
-    """Return the scene's ring features: the four ring sheets and the catalog's two-edge features.
+def _in_sheet(radius_km: float) -> bool:
+    """Tell whether a ring radius lies inside one of the four sheets.
 
-    The navigator sees what the real catalog offers.  The two-edge ringlets and gaps are
-    navigable.  The sheets (C ring, B ring, Cassini Division, A ring) are not, because the
-    catalog has no two-edge feature for any of them; each renders with its optical depth so
-    the frame keeps its brightness structure.
+    Parameters:
+        radius_km: The radius, in km.
+
+    Returns:
+        True when the radius lies between a sheet's nominal inner and outer radius.
+    """
+    return any(inner < radius_km < outer for inner, outer in SHEETS_KM.values())
+
+
+def _moved(orbit: Mapping[str, Any], delta_km: float) -> dict[str, Any]:
+    """Return a copy of an orbit with its semimajor axis moved by ``delta_km``."""
+    moved = copy.deepcopy(dict(orbit))
+    moved['a_km'] = float(moved['a_km']) + delta_km
+    return moved
+
+
+def edge_step(edge: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Return the features that draw a one-sided catalog edge's brightness step.
+
+    The step is sharp on the edge's full catalog orbit and fades across
+    :data:`EDGE_STEP_KM`.  Where a sheet lies on the edge's material side, the step empties
+    the sheet at the edge, on its empty side, and the sheet recovers linearly across the band:
+    a gap over the band and a ramp over the same band that rises from nothing at the edge to
+    the sheet's optical depth.  The gap's far end and the ramp's far end cancel, so the band
+    draws one sharp boundary, at the edge.  A step that added material would not show inside
+    the A and B rings, whose brightness has leveled off at their optical depths.  Where no
+    sheet lies on the material side, a ramp draws :data:`RINGLET_TAU` of material there, sharp
+    at the edge and fading away from it.  An outward ramp drops to nothing at its orbit widened
+    by its width, which adds the width to the semimajor axis and keeps every other element.
+    None of these features is navigable; the edge is.
+
+    Parameters:
+        edge: A one-sided catalog edge feature, with ``name``, ``side``, and ``orbit``.
+
+    Returns:
+        The feature mappings, in km.
+    """
+    name, orbit, width = edge['name'], edge['orbit'], EDGE_STEP_KM
+    radius = float(orbit['a_km'])
+    inward = edge['side'] == 'in'
+    if not _in_sheet(radius - width / 2.0 if inward else radius + width / 2.0):
+        return [
+            {
+                'name': f'{name}_STEP',
+                'kind': 'ramp',
+                'tau': RINGLET_TAU,
+                'side': 'out' if inward else 'in',
+                'width_km': width,
+                'navigable': False,
+                'orbit': _moved(orbit, -width) if inward else copy.deepcopy(dict(orbit)),
+            }
+        ]
+    tau = region_tau(radius)
+    inner = copy.deepcopy(dict(orbit)) if inward else _moved(orbit, -width)
+    return [
+        {
+            'name': f'{name}_STEP_GAP',
+            'kind': 'gap',
+            'tau': tau,
+            'navigable': False,
+            'orbit': inner,
+            'outer_orbit': _moved(inner, width),
+        },
+        {
+            'name': f'{name}_STEP_RAMP',
+            'kind': 'ramp',
+            'tau': tau,
+            'side': 'out' if inward else 'in',
+            'width_km': width,
+            'navigable': False,
+            'orbit': copy.deepcopy(inner),
+        },
+    ]
+
+
+def edge_gap(
+    edge: Mapping[str, Any], catalog: Iterable[Mapping[str, Any]]
+) -> dict[str, Any] | None:
+    """Return the gap a one-sided catalog edge bounds with a facing catalog ringlet edge.
+
+    Parameters:
+        edge: A one-sided catalog edge feature, with ``name``, ``side``, and ``orbit``.
+        catalog: The catalog features as scene mappings, in km.
+
+    Returns:
+        A gap from one edge's orbit to the other's, which empties the ring region it cuts,
+        when the two face each other within :data:`GAP_PAIR_KM`; else None.  The gap is not
+        navigable; the edge and the ringlet are.
+    """
+    radius = float(edge['orbit']['a_km'])
+    for feature in catalog:
+        if feature['kind'] != 'ringlet':
+            continue
+        if edge['side'] == 'in':
+            facing = feature['orbit']
+            inner, outer = edge['orbit'], facing
+        else:
+            facing = feature['outer_orbit']
+            inner, outer = facing, edge['orbit']
+        if 0.0 < float(outer['a_km']) - float(inner['a_km']) <= GAP_PAIR_KM:
+            return {
+                'name': f'{edge["name"]}_SPAN',
+                'kind': 'gap',
+                'tau': region_tau(radius),
+                'navigable': False,
+                'orbit': copy.deepcopy(dict(inner)),
+                'outer_orbit': copy.deepcopy(dict(outer)),
+            }
+    return None
+
+
+def ring_features(epoch_et: float) -> list[dict[str, Any]]:
+    """Return the scene's ring features: the four ring sheets and every catalog feature.
+
+    The navigator is given what the real catalog holds: every two-edge ringlet and gap and
+    every one-sided edge is navigable.  The sheet bands (C ring, B ring, Cassini Division,
+    A ring) are not features of the catalog, so they are not navigable; each renders with its
+    optical depth so the frame keeps its brightness structure.
 
     Each sheet is a band whose inner and outer edges are orbits.  An edge that coincides with
     a catalog edge takes that edge's full orbit (see :func:`boundary_orbit`), so the sheet's
     step and the edge the navigator predicts are the same curve.  The other edges are circles.
 
-    A one-sided catalog edge that marks a sheet boundary (see :func:`marks_sheet_boundary`) is
-    navigable and has an optical depth of 0, so it draws no material and the sheet's step
-    is the edge the navigator fits.  The other one-sided edges lie inside a sheet, or on a
-    side the sheet does not fill, and the scene draws no step for them, so they are left
-    out.  A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring
+    Every one-sided catalog edge is navigable and has an optical depth of 0, so it draws no
+    material itself.  One that marks a sheet boundary (see :func:`marks_sheet_boundary`) takes
+    the sheet's step.  One that faces a ringlet edge across a narrow empty side takes the gap
+    between them (:func:`edge_gap`), and any other takes a step that fades away from it
+    (:func:`edge_step`).
+    A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring
     region it cuts, so it empties it.
 
     Parameters:
@@ -261,9 +400,10 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
         feature = dict(feature)
         if feature['kind'] == 'edge':
             if not marks_sheet_boundary(feature):
-                continue
-            # The sheet draws the material, so the edge carries none and only tells the
-            # navigator where the boundary is.
+                gap = edge_gap(feature, found.features)
+                features.extend([gap] if gap is not None else edge_step(feature))
+            # The sheet, gap, or step draws the brightness change, so the edge carries no
+            # material and only tells the navigator where it is.
             feature['tau'] = 0.0
             features.append(feature)
             continue
