@@ -42,6 +42,7 @@ __all__ = [
     'apply_filter',
     'apply_filter_to_read_pixels',
     'normalized_gaussian',
+    'read_weighted_blur',
 ]
 
 
@@ -56,6 +57,37 @@ raises its noise by at most ``sqrt(1 / 0.25)``, a factor of 2.
 """
 
 
+def read_weighted_blur(
+    values: NDArrayFloatType,
+    read: NDArrayBoolType,
+    sigma_px: float,
+    *,
+    weight_min: float,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Blur an image from its read pixels only, by normalized convolution.
+
+    The blurred value at a pixel is the Gaussian-weighted mean of the read pixels
+    around it: ``G(where(read, values, 0)) / G(read)``.  An unread pixel enters
+    neither sum, so its value cannot reach any output, and no value is filled in for
+    it.
+
+    Parameters:
+        values: The image.  Its values at unread pixels are never used.
+        read: Where ``values`` was read, the shape of ``values``.
+        sigma_px: The Gaussian's sigma in pixels.
+        weight_min: The smallest ``G(read)`` at which a blurred value counts.
+
+    Returns:
+        The blurred values, ``0.0`` wherever ``G(read)`` is below ``weight_min``, and
+        ``G(read)``, the fraction of the Gaussian's weight that falls on read pixels.
+    """
+    weight = gaussian_filter(read.astype(np.float64), sigma_px)
+    num = gaussian_filter(np.where(read, np.asarray(values, np.float64), 0.0), sigma_px)
+    enough = weight >= weight_min
+    blurred = np.where(enough, num / np.where(enough, weight, 1.0), 0.0)
+    return cast(NDArrayFloatType, blurred), cast(NDArrayFloatType, weight)
+
+
 def normalized_gaussian(
     image: NDArrayFloatType,
     read_mask: NDArrayBoolType,
@@ -65,9 +97,8 @@ def normalized_gaussian(
 ) -> tuple[NDArrayFloatType, NDArrayBoolType]:
     """Blur ``image`` with a Gaussian that sees only the read pixels.
 
-    The blur is a normalized convolution: the Gaussian of the read pixels' values
-    (unread pixels count as 0.0 in the numerator) divided by the Gaussian of the read
-    indicator.  No value an unread pixel holds enters the result.
+    The blur is :func:`read_weighted_blur`, kept at the read pixels whose read weight
+    reaches ``min_weight``.
 
     Parameters:
         image: 2-D image array; its values at unread pixels are never used.
@@ -79,11 +110,9 @@ def normalized_gaussian(
         ``(smoothed, valid)``: the blurred image, 0.0 where it is not valid, and the mask
         of valid pixels (read pixels whose read weight is at least ``min_weight``).
     """
-    numerator = gaussian_filter(np.where(read_mask, image, 0.0).astype(np.float64), sigma_px)
-    weight = gaussian_filter(read_mask.astype(np.float64), sigma_px)
+    blurred, weight = read_weighted_blur(image, read_mask, sigma_px, weight_min=min_weight)
     valid = read_mask & (weight >= min_weight)
-    smoothed = np.where(valid, numerator / np.where(valid, weight, 1.0), 0.0)
-    return cast(NDArrayFloatType, smoothed), cast(NDArrayBoolType, valid)
+    return cast(NDArrayFloatType, np.where(valid, blurred, 0.0)), valid
 
 
 class NavFilterKind(Enum):

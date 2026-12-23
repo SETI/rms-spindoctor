@@ -18,6 +18,7 @@ from spindoctor.support.correlate_subpixel import (
     ncc_quadratic_vertex,
     ncc_vertex_window_steps,
 )
+from spindoctor.support.filters import read_weighted_blur
 from spindoctor.support.image import crop_center, normalize_array, pad_top_left, real_ifft2
 from spindoctor.support.misc import mad_std
 from spindoctor.support.types import NDArrayBoolType, NDArrayComplexType, NDArrayFloatType
@@ -919,37 +920,6 @@ def matched_filter_covariance(
 # ==============================================================
 # Single-scale, K-peak evaluation (with optional prior)
 # ==============================================================
-
-
-def read_weighted_blur(
-    values: NDArrayFloatType,
-    read: NDArrayBoolType,
-    sigma_px: float,
-    *,
-    weight_min: float,
-) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """Blur an image from its read pixels only, by normalized convolution.
-
-    The blurred value at a pixel is the Gaussian-weighted mean of the read pixels
-    around it: ``G(where(read, values, 0)) / G(read)``.  An unread pixel enters
-    neither sum, so its value cannot reach any output, and no value is filled in for
-    it.
-
-    Parameters:
-        values: The image.  Its values at unread pixels are never used.
-        read: Where ``values`` was read, the shape of ``values``.
-        sigma_px: The Gaussian's sigma in pixels.
-        weight_min: The smallest ``G(read)`` at which a blurred value counts.
-
-    Returns:
-        The blurred values, ``0.0`` wherever ``G(read)`` is below ``weight_min``, and
-        ``G(read)``, the fraction of the Gaussian's weight that falls on read pixels.
-    """
-    weight = gaussian_filter(read.astype(np.float64), sigma_px)
-    num = gaussian_filter(np.where(read, np.asarray(values, np.float64), 0.0), sigma_px)
-    enough = weight >= weight_min
-    blurred = np.where(enough, num / np.where(enough, weight, 1.0), 0.0)
-    return cast(NDArrayFloatType, blurred), cast(NDArrayFloatType, weight)
 
 
 def refinement_cross_spectrum(

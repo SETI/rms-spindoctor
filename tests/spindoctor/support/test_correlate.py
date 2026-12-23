@@ -33,10 +33,10 @@ from spindoctor.support.correlate import (
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
-    read_weighted_blur,
     replace_outside_light,
     sensor_gradient_magnitude,
 )
+from spindoctor.support.filters import read_weighted_blur
 from spindoctor.support.image import normalize_array, pad_top_left
 from spindoctor.support.misc import mad_std
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
