@@ -446,8 +446,7 @@ class TitanHazeNav(NavTechnique):
             arc_params = nav_config.arc
             symmetry, arc, offset_vu, recentered = fit_titan_center(
                 np.asarray(context.image_ext, np.float64),
-                np.asarray(context.sensor_mask_ext, bool)
-                & ~np.asarray(context.missing_data_mask_ext, bool),
+                ~context.unread_mask_ext,
                 geometry.predicted_center_vu,
                 contaminant_mask=geometry.contaminant_mask,
                 theta0_rad=geometry.sun_angle_rad,

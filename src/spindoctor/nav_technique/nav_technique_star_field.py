@@ -1035,9 +1035,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             # A star no offset in the search window puts on a read sensor pixel
             # cannot be seen, so it is left out of the catalog budget, the
             # false-lock trial count, and the catalog count of the confidence.
-            read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
-                context.missing_data_mask_ext, bool
-            )
+            read_mask = ~context.unread_mask_ext
             margin_vu = search_window_for_obs(context)
             seeable = [f for f in usable if _seen_at_some_offset(f, read_mask, margin_vu)]
             if len(seeable) < len(usable):
@@ -1311,9 +1309,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             # Detections fall on pixels that were read, so their density is over that
             # area: the window of a windowed frame less the pixels lost in it, not the
             # padded extended frame.
-            image_area = float(
-                np.count_nonzero(context.sensor_mask_ext & ~context.missing_data_mask_ext)
-            )
+            image_area = float(np.count_nonzero(~context.unread_mask_ext))
             wide = self._wide_offset_asterism_match(
                 det_points_arr=det_points_arr,
                 det_dn=det_dn,
