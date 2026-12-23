@@ -1534,7 +1534,7 @@ class NavOrchestrator(NavBase):
         a dilation uses only valid or read pixels (see
         :func:`~spindoctor.support.filters.apply_filter_to_read_pixels`).  The filtered
         image is 0.0 wherever it is not valid, which includes every unread pixel; the
-        unread mask, not that value, tells a technique the pixel holds no measurement.
+        unread mask tells a technique that the pixel holds no measurement.
 
         Parameters:
             image: The image to filter.
