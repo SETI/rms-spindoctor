@@ -313,7 +313,7 @@ def test_a_higher_neighbor_inside_the_window_is_not_a_slope() -> None:
 
 
 def test_odd_upsampling_stops_alike_on_mirrored_scenes() -> None:
-    """At an upsample factor of 3 a scene and its mirror along v stop on v alike."""
+    """At an upsample factor of 3 a scene and its mirror along v both stop on v."""
     image, model, mask = _sloped_scene()
     stops = [
         navigate_single_scale_kpeaks(
@@ -326,7 +326,7 @@ def test_odd_upsampling_stops_alike_on_mirrored_scenes() -> None:
         )['window_stopped_vu'][0]
         for im, mo, ma in ((image, model, mask), (image[::-1], model[::-1], mask[::-1]))
     ]
-    assert stops[0] == stops[1]
+    assert stops == [True, True]
 
 
 def test_a_refined_offset_at_the_window_bound_flags_at_edge(

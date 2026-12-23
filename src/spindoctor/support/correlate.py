@@ -1085,8 +1085,9 @@ def evaluate_candidate(
         ``window_stopped_vu`` is a ``(v, u)`` pair of booleans, each True when the
         refinement stopped at the border of its search window on that axis: the
         maximum of the upsampled cross-power lies on the border of the grid, or the
-        NCC quadratic fit is limited to ``NCC_QUADRATIC_MAX_SHIFT_PX``.  The true
-        maximum then lies at least that far from the whole-pixel candidate.
+        NCC quadratic fit is limited to ``NCC_QUADRATIC_MAX_SHIFT_PX``.  The flag
+        marks a sampled maximum on the border; it does not bound where the true
+        maximum lies.
 
     Raises:
         ValueError: If ``refinement`` is not one of the names above, or when it is

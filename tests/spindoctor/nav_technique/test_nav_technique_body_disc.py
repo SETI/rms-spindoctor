@@ -725,17 +725,23 @@ def _covariance_with_window_stops(
     return [BodyDiscCorrelateNav().navigate([feature], context) for _ in stops]
 
 
+@pytest.mark.parametrize(
+    ('stops_vu', 'added_vu'),
+    [((True, False), (0.25, 0.0)), ((False, True), (0.0, 0.25)), ((True, True), (0.25, 0.25))],
+)
 def test_body_disc_window_stop_adds_the_half_width_squared_on_that_axis_only(
+    stops_vu: tuple[bool, bool],
+    added_vu: tuple[float, float],
     disc_image: DiscImageFactory,
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A refinement stopped along V adds 0.25 px squared to the V variance and no other."""
+    """Each stopped axis gains 0.25 px squared of variance, and an unstopped axis none."""
     free, stopped = _covariance_with_window_stops(
-        [(False, False), (True, False)], disc_image, make_nav_context, monkeypatch
+        [(False, False), stops_vu], disc_image, make_nav_context, monkeypatch
     )
     diff = np.asarray(stopped.covariance_px2) - np.asarray(free.covariance_px2)
-    assert diff == pytest.approx(np.diag([0.25, 0.0]), abs=1e-12)
+    assert diff == pytest.approx(np.diag(added_vu), abs=1e-12)
 
 
 def test_body_disc_records_the_axes_where_the_refinement_stopped(

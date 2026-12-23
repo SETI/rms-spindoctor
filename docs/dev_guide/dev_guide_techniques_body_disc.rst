@@ -394,8 +394,8 @@ body size and resolution instead of pinning to a constant floor:
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
   camera distortion, sub-pixel interpolation);
 - a **window-stop** term, 0.25 px² (the half-width of the refinement's window squared) on
-  each axis along which the refinement stopped at its window's border, since the maximum
-  lies at least that far on;
+  each axis along which the refinement stopped at its window's border, since the sampled
+  maximum sits on that border and the true one may lie beyond it;
 - an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
   when the light far from the template is replaced by the sky level (see "Outside-light
   probe" above). Light the template leaves out pulls the refinement, and this move is a
