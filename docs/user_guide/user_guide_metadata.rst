@@ -822,9 +822,12 @@ The image-quality verdict for this frame:
        pixels never count as saturated.
    * - ``missing_frac``
      - number
-     - Fraction of pixels that are missing, 3 decimals. Pixels outside the commanded
-       window are left out of the count, and so are the lines that were not read out at
-       all; missing pixels on read-out lines inside the window are included.
+     - Fraction of the pixels inside the commanded window that are missing, 3 decimals.
+       Pixels outside the window are left out of the count. Lines on which every pixel is
+       missing are counted, so a window with half its lines unread and no other loss
+       reports 0.5. The limit that refuses a frame as mostly missing data uses a
+       narrower share: only the missing pixels on lines that were partly read, so unread
+       lines never raise it.
    * - ``unread_line_frac``
      - number
      - Fraction of the image's lines on which every pixel is missing, 3 decimals.
