@@ -1055,7 +1055,7 @@ class StarFieldFromCatalogNav(NavTechnique):
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
                 saturated_mask=np.asarray(context.saturation_mask_ext, bool),
-                missing_mask=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask=context.unread_mask_ext,
             )
             n_all_sources = len(detected)
             brightest = detected[: self.tuning.max_sources]
@@ -1148,7 +1148,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         )
         h, w = image.shape
         saturated = np.asarray(context.saturation_mask_ext, bool)
-        missing = np.asarray(context.missing_data_mask_ext, bool)
+        missing = context.unread_mask_ext
         refined = det_inliers.copy()
         n_refined = 0
         for i, (v, u) in enumerate(det_inliers):

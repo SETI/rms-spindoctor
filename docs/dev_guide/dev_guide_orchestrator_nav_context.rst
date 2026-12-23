@@ -99,6 +99,11 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
   values leaves these pixels out. The orchestrator leaves them out of ``image_noise_sigma``, the cosmic-ray
   mask, and the three derivative images. :func:`~spindoctor.support.missing_light.missing_light_shift_px` predicts how
   far leaving them out moves a source's centroid.
+- :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.unread_mask_ext` — boolean mask
+  ``True`` where a pixel holds no measurement: the pixels of ``missing_data_mask_ext`` and the
+  pixels off the sensor (the extfov padding, which ``missing_data_mask_ext`` leaves ``False``).
+  The star centroid fits ignore this mask, so a source at the edge of the sensor is not
+  centered on the padding's zeros.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_classifier` — the
   :class:`~spindoctor.nav_orchestrator.image_classifier_result.NavImageClassifierResult` verdict.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.provenance` — per-image

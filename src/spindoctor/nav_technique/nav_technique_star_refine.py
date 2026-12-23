@@ -315,7 +315,7 @@ class StarRefineNav(NavTechnique):
                     expected_vu,
                     image_ext,
                     noise_sigma,
-                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                    missing_mask_ext=context.unread_mask_ext,
                     saturated_mask_ext=np.asarray(context.saturation_mask_ext, bool),
                 )
             )

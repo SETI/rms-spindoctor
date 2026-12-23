@@ -64,7 +64,7 @@ flat; a ridge along a ring or a limb runs through the annulus at nearly the peak
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
-against the median of the box. A box that holds a lost pixel is centered instead by the
+against the median of the box. A box that holds a lost pixel, or a pixel off the sensor (the extfov padding), is centered instead by the
 fit described under Saturated stars, which reads only the pixels that were read: the light
 a lost line took from a star would otherwise pull a moment off it by up to 0.44 px, and
 every star so pulled moves the fitted offset. A star whose fit fails on such a box is left

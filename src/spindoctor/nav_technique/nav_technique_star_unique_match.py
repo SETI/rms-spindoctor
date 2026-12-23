@@ -265,7 +265,7 @@ class StarUniqueMatchNav(NavTechnique):
                     star,
                     noise_sigma,
                     search_half_vu=window_vu,
-                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                    missing_mask_ext=context.unread_mask_ext,
                     saturated_mask_ext=context.saturation_mask_ext,
                 )
                 for star in searched
@@ -425,7 +425,7 @@ class StarUniqueMatchNav(NavTechnique):
                 target,
                 noise_sigma,
                 search_half_vu=half_vu,
-                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask_ext=context.unread_mask_ext,
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             detect_star_like_at=lambda star, target, half_vu, scale: self._star_like_detection_at(
@@ -435,7 +435,7 @@ class StarUniqueMatchNav(NavTechnique):
                 noise_sigma,
                 search_half_vu=half_vu,
                 peak_per_snr=scale,
-                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask_ext=context.unread_mask_ext,
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             margin_vu=search_window_for_obs(context),
@@ -445,7 +445,7 @@ class StarUniqueMatchNav(NavTechnique):
             contradiction_stars=self.tuning.pair_contradiction_stars,
             absent_stars_needed=self.tuning.pair_absent_stars,
             box_half_px=self.tuning.centroid_box_half_px,
-            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            missing_mask_ext=context.unread_mask_ext,
         )
 
     def _search_window(self, context: NavContext) -> tuple[float, float]:
@@ -788,7 +788,7 @@ class StarUniqueMatchNav(NavTechnique):
             peak_factor=self.tuning.pair_vote_peak_factor,
             absent_stars_needed=self.tuning.one_star_absent_stars,
             box_half_px=half,
-            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            missing_mask_ext=context.unread_mask_ext,
             max_background_spread=self.tuning.one_star_max_background_spread,
             max_peak_per_snr=self._max_peak_per_snr(context, noise_sigma),
         )

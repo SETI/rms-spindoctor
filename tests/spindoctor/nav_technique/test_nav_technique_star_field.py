@@ -1731,7 +1731,7 @@ def test_wide_offset_false_lock_expectation_uses_the_sensor_area(
     )
     padded = make_nav_context(image, extfov_margin_vu=(150, 150))
     sensor_mask = np.zeros(image.shape, dtype=bool)
-    sensor_mask[:, :320] = True
+    sensor_mask[:, :340] = True
     windowed = replace(padded, sensor_mask_ext=sensor_mask)
     technique = StarFieldFromCatalogNav()
     diagnostics = technique.navigate(features, windowed).diagnostics
@@ -1754,7 +1754,7 @@ def test_wide_offset_false_lock_expectation_leaves_out_the_pixels_that_were_lost
     )
     context = make_nav_context(image, extfov_margin_vu=(150, 150))
     sensor_mask = np.zeros(image.shape, dtype=bool)
-    sensor_mask[:, :320] = True
+    sensor_mask[:, :340] = True
     windowed = replace(context, sensor_mask_ext=sensor_mask)
     missing = np.zeros(image.shape, dtype=bool)
     missing[::2, :] = True
@@ -2271,3 +2271,45 @@ def test_detect_image_sources_drops_a_star_whose_core_is_lost(
         draw_gaussian_star, (50.4, 60.3), (slice(50, 51), slice(58, 63))
     )
     assert detected == []
+
+
+def test_detect_image_sources_leaves_sensor_padding_out_of_a_masked_fit(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A star on the first sensor row, with the next row lost, is centered on the rows read.
+
+    The padding above the sensor holds zeros that are not measurements, so the fit
+    leaves them out with the lost row (the context's unread mask) and recovers the planted
+    center.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        make_nav_context: Builds a context around the image.
+    """
+    center = (5.0, 50.3)
+    image = np.zeros((60, 100), dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
+    sensor = np.ones(image.shape, dtype=bool)
+    sensor[:5, :] = False
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[6, :] = True
+    image[~sensor | missing] = 0.0
+    context = replace(
+        make_nav_context(image), sensor_mask_ext=sensor, missing_data_mask_ext=missing
+    )
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=context.unread_mask_ext,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.05)
+    assert detected[0].u == pytest.approx(center[1], abs=0.05)
