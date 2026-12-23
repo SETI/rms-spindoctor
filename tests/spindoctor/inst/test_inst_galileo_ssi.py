@@ -49,14 +49,22 @@ def test_a_galileo_twin_states_the_gain_state_number_of_the_labels_gain_mode(
     gain: str, state: int
 ) -> None:
     """Each ``GAIN_MODE_ID`` maps to the gain state number of the ``gossi`` instrument."""
-    settings = _star_obs(gain=gain).twin_frame_settings()
-    assert settings.gain_state == state
-    assert settings.filter_name is None
+    assert _star_obs(gain=gain).twin_frame_settings().gain_state == state
 
 
 def test_a_galileo_twin_states_no_gain_for_a_label_without_a_known_one() -> None:
     """A label whose gain mode is not one of the camera's leaves the gain state unstated."""
     assert _star_obs(gain='7K').twin_frame_settings().gain_state is None
+
+
+def test_a_galileo_twin_states_the_labels_filter() -> None:
+    """The label's filter is the twin's, spelled as the ``gossi`` filter table keys it."""
+    assert _star_obs(filter_name='IR-7560').twin_frame_settings().filter_name == 'IR-7560'
+
+
+def test_a_galileo_twin_states_no_filter_for_a_label_without_one() -> None:
+    """A label that gives no filter leaves the twin's filter unstated."""
+    assert _star_obs(filter_name=None).twin_frame_settings().filter_name is None
 
 
 @REQUIRES_EXTERNAL_DATA

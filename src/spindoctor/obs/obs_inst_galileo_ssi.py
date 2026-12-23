@@ -192,21 +192,23 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
         return 0.0
 
     def twin_frame_settings(self) -> TwinFrameSettings:
-        """The frame's gain state number, which a simulated twin states.
+        """The frame's filter and gain state number, which a simulated twin states.
 
-        The simulated ``gossi`` instrument numbers its gain states as the label's
-        ``GAIN_MODE_ID`` spellings are ordered: 0 is ``400K``, 1 is ``100K``, 2 is ``40K``,
-        and 3 is ``10K``.  The instrument has no filter table, so the frame's filter is not
-        reported; a filter would only add a note that it is not cataloged.
+        The filter is the label's ``FILTER_NAME``, which the simulated ``gossi``
+        instrument's filter table spells the same way.  The instrument numbers its gain
+        states as the label's ``GAIN_MODE_ID`` spellings are ordered: 0 is ``400K``, 1 is
+        ``100K``, 2 is ``40K``, and 3 is ``10K``.
 
         Returns:
-            The settings; the gain state is None for a label that does not give a known gain
-            state.
+            The settings; the filter is None for a label that does not give one, and the
+            gain state is None for a label that does not give a known gain state.
         """
+        filter_name = self.subfields.get('filter')
         gain_item = self.dict.get('GAIN_MODE_ID', None)
-        if gain_item not in _GAIN_STATES:
-            return TwinFrameSettings()
-        return TwinFrameSettings(gain_state=_GAIN_STATES.index(gain_item))
+        return TwinFrameSettings(
+            filter_name=filter_name,
+            gain_state=_GAIN_STATES.index(gain_item) if gain_item in _GAIN_STATES else None,
+        )
 
     def star_max_usable_vmag(self) -> float:
         """Returns the faintest camera magnitude of a catalog star the star model uses.
