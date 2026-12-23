@@ -227,6 +227,8 @@ def _coarse_correlation_offset(
     kernel: NDArrayFloatType,
     predicted_center_vu: tuple[float, float],
     margin_vu: tuple[int, int],
+    unread_mask_ext: NDArrayBoolType,
+    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a matched-filter correlation.
 
@@ -250,6 +252,13 @@ def _coarse_correlation_offset(
     the residual the caller forms against ``predicted_center_vu``.  For a
     symmetric disc the offset is zero and the shift is just peak-minus-center.
 
+    The response at a placement is the signal the kernel collects divided by the
+    kernel mass that lies on read pixels there, so a placement over an unread area
+    scores as the read part of the kernel does and not lower for the part that was not
+    read.  A placement where less than ``min_read_kernel_fraction`` of the kernel mass
+    is on read pixels (the part past the image edge counts as unread) is not a
+    candidate.
+
     Parameters:
         image_signal: ``(H, W)`` lit signal (image minus background, clipped
             at zero, sky-masked), in extfov coordinates.
@@ -257,13 +266,23 @@ def _coarse_correlation_offset(
         predicted_center_vu: Predicted body lit centroid in extfov coordinates.
         margin_vu: ``(margin_v, margin_u)`` search half-window about the
             predicted center.
+        unread_mask_ext: ``True`` where a pixel was not read, in extfov coordinates.
+        min_read_kernel_fraction: The smallest fraction of the kernel mass that must
+            lie on read pixels at a placement for it to be a candidate.
 
     Returns:
         ``(dv, du)`` integer bbox shift (observed minus predicted lit
         centroid); ``(0, 0)`` when the search window is degenerate or carries
         no signal.
     """
-    response = fftconvolve(image_signal, kernel[::-1, ::-1], mode='same')
+    kernel_mass = float(kernel.sum())
+    if kernel_mass <= 0.0:
+        return (0, 0)
+    flipped = kernel[::-1, ::-1]
+    response = fftconvolve(image_signal, flipped, mode='same')
+    read_mass = fftconvolve((~unread_mask_ext).astype(np.float64), flipped, mode='same')
+    enough = read_mass >= min_read_kernel_fraction * kernel_mass
+    response = np.where(enough, response / np.where(enough, read_mass, 1.0), -np.inf)
     h, w = image_signal.shape
     pred_v = round(predicted_center_vu[0])
     pred_u = round(predicted_center_vu[1])
@@ -275,7 +294,7 @@ def _coarse_correlation_offset(
     if v1 <= v0 or u1 <= u0:
         return (0, 0)
     sub = response[v0:v1, u0:u1]
-    if float(sub.max()) <= 0.0:
+    if not float(sub.max()) > 0.0:
         return (0, 0)
     rv, ru = np.unravel_index(int(np.argmax(sub)), sub.shape)
     centroid_off_v, centroid_off_u = _kernel_centroid_offset(kernel)
@@ -333,6 +352,8 @@ def _coarse_disc_offset(
     predicted_center_vu: tuple[float, float],
     predicted_diameter_px: float,
     margin_vu: tuple[int, int],
+    unread_mask_ext: NDArrayBoolType,
+    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a filled-disc matched filter.
 
@@ -344,7 +365,12 @@ def _coarse_disc_offset(
     """
     radius = _clamped_kernel_radius(predicted_diameter_px, image_signal.shape)
     return _coarse_correlation_offset(
-        image_signal, _disc_kernel(radius), predicted_center_vu, margin_vu
+        image_signal,
+        _disc_kernel(radius),
+        predicted_center_vu,
+        margin_vu,
+        unread_mask_ext,
+        min_read_kernel_fraction,
     )
 
 
@@ -355,6 +381,8 @@ def _coarse_crescent_offset(
     phase_deg: float,
     sub_solar_dir_vu: tuple[float, float],
     margin_vu: tuple[int, int],
+    unread_mask_ext: NDArrayBoolType,
+    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a phase-aware crescent matched filter.
 
@@ -367,7 +395,14 @@ def _coarse_crescent_offset(
     """
     radius = _clamped_kernel_radius(predicted_diameter_px, image_signal.shape)
     kernel = _crescent_kernel(radius, math.radians(phase_deg), sub_solar_dir_vu)
-    return _coarse_correlation_offset(image_signal, kernel, predicted_center_vu, margin_vu)
+    return _coarse_correlation_offset(
+        image_signal,
+        kernel,
+        predicted_center_vu,
+        margin_vu,
+        unread_mask_ext,
+        min_read_kernel_fraction,
+    )
 
 
 def _shift_bbox(
@@ -385,7 +420,7 @@ def _brightness_weighted_centroid(
     background: float,
     coarse_offset_vu: tuple[int, int] = (0, 0),
     *,
-    missing_mask_ext: NDArrayBoolType,
+    unread_mask_ext: NDArrayBoolType,
 ) -> tuple[tuple[float, float] | None, float, int, tuple[int, int, int, int]]:
     """Return the brightness-weighted centroid + signal stats for one blob.
 
@@ -403,7 +438,7 @@ def _brightness_weighted_centroid(
     those exceeding ``background + 3 * image_noise_sigma``.  Subtracting the
     background is what keeps a uniform pedestal from dragging the centroid
     toward the bbox center (a phase-dependent bias on high-phase crescents).
-    A pixel that ``missing_mask_ext`` marks as missing is never counted as lit.
+    A pixel that ``unread_mask_ext`` marks as unread is never counted as lit.
     A blob whose (shifted) bbox carries no above-background pixels returns
     ``(None, 0.0, 0, clamped_bbox)`` so the caller can drop it from the
     joint fit and still log its bbox in the per-blob rejection line.
@@ -423,7 +458,7 @@ def _brightness_weighted_centroid(
         return None, 0.0, 0, clamped_bbox
     patch = image_ext[v_min:v_max, u_min:u_max]
     noise_threshold = background + _BLOB_NOISE_THRESHOLD_SIGMA * max(image_noise_sigma, 1e-9)
-    signal_mask: NDArrayBoolType = (patch > noise_threshold) & ~missing_mask_ext[
+    signal_mask: NDArrayBoolType = (patch > noise_threshold) & ~unread_mask_ext[
         v_min:v_max, u_min:u_max
     ]
     n_lit = int(signal_mask.sum())
@@ -445,7 +480,7 @@ def _missing_shift_px(
     feature: NavFeature,
     coarse_offset_vu: tuple[int, int],
     clamped_bbox: tuple[int, int, int, int],
-    missing_mask_ext: NDArrayBoolType,
+    unread_mask_ext: NDArrayBoolType,
 ) -> float:
     """Return how far a blob's missing pixels would move its centroid.
 
@@ -464,16 +499,16 @@ def _missing_shift_px(
         coarse_offset_vu: The integer offset the centroid box was moved by.
         clamped_bbox: ``(v_min, u_min, v_max, u_max)`` of the moved box, clamped to
             the image.
-        missing_mask_ext: ``True`` where a pixel is missing.
+        unread_mask_ext: ``True`` where a pixel was not read.
 
     Returns:
         The shift in pixels; ``math.inf`` when all of the model's light is missing.
     """
     assert isinstance(feature.geometry, BodyBlobGeometry)
     v_min, u_min, v_max, u_max = clamped_bbox
-    if not missing_mask_ext[v_min:v_max, u_min:u_max].any():
+    if not unread_mask_ext[v_min:v_max, u_min:u_max].any():
         return 0.0
-    radius = _clamped_kernel_radius(feature.geometry.predicted_diameter_px, missing_mask_ext.shape)
+    radius = _clamped_kernel_radius(feature.geometry.predicted_diameter_px, unread_mask_ext.shape)
     phase_deg = float(getattr(feature.flags, 'phase_angle_deg', 0.0))
     sub_solar_dir_vu = getattr(feature.flags, 'sub_solar_dir_vu', (0.0, 0.0))
 
@@ -498,7 +533,7 @@ def _missing_shift_px(
     pixel_v, pixel_u = round(center_v), round(center_u)
     kernel = silhouette((center_v - pixel_v, center_u - pixel_u))
     half_v, half_u = kernel.shape[0] // 2, kernel.shape[1] // 2
-    return missing_light_shift_px(kernel, (pixel_v - half_v, pixel_u - half_u), missing_mask_ext)
+    return missing_light_shift_px(kernel, (pixel_v - half_v, pixel_u - half_u), unread_mask_ext)
 
 
 def _collect_per_blob_residuals(
@@ -511,8 +546,9 @@ def _collect_per_blob_residuals(
     image_signal: NDArrayFloatType,
     margin_vu: tuple[int, int],
     prior_offset_vu: tuple[float, float] | None,
-    missing_mask_ext: NDArrayBoolType,
+    unread_mask_ext: NDArrayBoolType,
     max_missing_shift_frac: float,
+    min_read_kernel_fraction: float,
 ) -> _BlobResiduals:
     """Extract the per-blob ``observed - predicted`` residuals + weights.
 
@@ -526,7 +562,7 @@ def _collect_per_blob_residuals(
     bounding box (a few pixels) to the full extfov window; without it the
     centroid silently clips and biases once the body leaves the predicted
     box.  Blobs with no above-background signal in their (shifted) bbox are
-    dropped (and logged at DEBUG).  Missing pixels (``missing_mask_ext``) are
+    dropped (and logged at DEBUG).  Unread pixels (``unread_mask_ext``) are
     left out of the centroid, and a blob whose missing pixels would move the
     centroid of its predicted lit silhouette by more than
     ``max_missing_shift_frac`` of its radius (:func:`_missing_shift_px`) is
@@ -568,6 +604,8 @@ def _collect_per_blob_residuals(
                 feature.geometry.predicted_center_vu,
                 feature.geometry.predicted_diameter_px,
                 margin_vu,
+                unread_mask_ext,
+                min_read_kernel_fraction,
             )
         elif sub_solar_dir_vu != (0.0, 0.0):
             coarse_offset = _coarse_crescent_offset(
@@ -577,6 +615,8 @@ def _collect_per_blob_residuals(
                 phase_deg,
                 sub_solar_dir_vu,
                 margin_vu,
+                unread_mask_ext,
+                min_read_kernel_fraction,
             )
         else:
             coarse_offset = (0, 0)
@@ -586,7 +626,7 @@ def _collect_per_blob_residuals(
             feature.geometry,
             background,
             coarse_offset,
-            missing_mask_ext=missing_mask_ext,
+            unread_mask_ext=unread_mask_ext,
         )
         if centroid is None:
             logger.debug(
@@ -599,7 +639,7 @@ def _collect_per_blob_residuals(
             )
             continue
         radius_px = feature.geometry.predicted_diameter_px / 2.0
-        missing_shift = _missing_shift_px(feature, coarse_offset, clamped_bbox, missing_mask_ext)
+        missing_shift = _missing_shift_px(feature, coarse_offset, clamped_bbox, unread_mask_ext)
         if missing_shift > max_missing_shift_frac * radius_px:
             logger.debug(
                 'Blob %s: missing pixels would move its centroid %.3f px, over %.3f px '
@@ -932,12 +972,11 @@ class BodyBlobNav(NavTechnique):
             # the right threshold floor (see estimate_background_and_sky_sigma).
             # Missing pixels hold 0.0, which would pull the background below the
             # sky (#1207).
-            missing_mask = np.asarray(context.missing_data_mask_ext, bool)
+            unread_mask = np.asarray(context.unread_mask_ext, bool)
             valid_mask = (
-                np.asarray(context.sensor_mask_ext, bool)
+                ~unread_mask
                 & ~np.asarray(context.saturation_mask_ext, bool)
                 & ~np.asarray(context.cosmic_ray_mask_ext, bool)
-                & ~missing_mask
             )
             background, noise_sigma = estimate_background_and_sky_sigma(
                 image_ext,
@@ -977,8 +1016,9 @@ class BodyBlobNav(NavTechnique):
                 image_signal=image_signal,
                 margin_vu=(margin_v, margin_u),
                 prior_offset_vu=prior_offset_vu,
-                missing_mask_ext=missing_mask,
+                unread_mask_ext=unread_mask,
                 max_missing_shift_frac=self.tuning.max_missing_shift_frac,
+                min_read_kernel_fraction=self.tuning.min_read_kernel_fraction,
             )
             if not residuals.consumed:
                 return self._fail_no_signal(
