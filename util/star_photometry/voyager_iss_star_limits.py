@@ -62,6 +62,7 @@ from util.star_photometry.frame_measure import (
     run_frames,
 )
 from util.star_photometry.star_field import KernelStarFit, StarCutout, fit_kernel_star
+from util.star_photometry.star_psf_summary import width_rows, width_summary
 from vicar import VicarImage
 
 from spindoctor.obs import ObsVoyagerISS
@@ -122,6 +123,13 @@ DEEP_MAX_STARS = 3000
 _COL_VOLUME, _COL_PRODUCT, _COL_TARGET, _COL_TIME, _COL_INSTRUMENT = 0, 2, 6, 9, 11
 _COL_SCAN, _COL_SHUTTER, _COL_GAIN, _COL_FILTER, _COL_EXPOSURE = 12, 13, 14, 16, 18
 
+#: The index column of the spacecraft name, and its spelling for each spacecraft digit.
+_COL_SPACECRAFT = 4
+_SPACECRAFT_NAME = 'VOYAGER {}'
+
+#: Targets that are star fields or a bare patch of sky rather than a body.
+_STAR_TARGETS = frozenset({'SKY', 'VEGA', 'TAURUS', 'THETA CAR', 'SCORPIUS', 'ORION'})
+
 #: GEOMED product suffix, and the cleaned and tiepoint products beside it.
 _GEOMED, _CLEANED, _GEOMA = '_GEOMED.IMG', '_CLEANED.IMG', '_GEOMA.TAB'
 
@@ -156,6 +164,7 @@ PARAMS = MeasureParams(
     ee_n_bins=16,
     highpass_subsample=2,
     missing_value=0.0,
+    width_agree_px=3.0,
 )
 
 
@@ -184,16 +193,33 @@ def _exposure_octave(texp: float) -> int:
     return math.floor(math.log2(texp)) if texp > 0 else -99
 
 
-def voyager_frames(holdings: Path, per_group: int) -> list[FrameInput]:
-    """Return a stratified sample of Voyager ISS star-field frames from the PDS3 indexes.
+def _priority(frame: FrameInput) -> tuple[bool, float, str]:
+    """Return the sort key that puts long exposures of sky and star targets first.
+
+    Parameters:
+        frame: The frame.
+
+    Returns:
+        A key that sorts frames of a sky or star target before the rest, each longest
+        exposure first, with the image ID breaking ties.
+    """
+    return (frame.extra['target'] not in _STAR_TARGETS, -frame.texp, frame.image_id)
+
+
+def voyager_frames(
+    holdings: Path, per_group: int | None, *, spacecraft: str | None = None
+) -> list[FrameInput]:
+    """Return Voyager ISS star-field frames from the PDS3 indexes.
 
     Parameters:
         holdings: The PDS3 holdings root (``$PDS3_HOLDINGS_DIR``).
         per_group: The most frames kept per encounter, camera, filter, and exposure
-            octave.
+            octave; None keeps every frame, ordered so that long exposures of sky and star
+            targets come first (:func:`_priority`).
+        spacecraft: The spacecraft digit (``'1'`` or ``'2'``) to keep, or None for both.
 
     Returns:
-        The sampled frames.
+        The frames.
     """
     groups: dict[tuple[str, str, str, int], list[FrameInput]] = defaultdict(list)
     for volume_set in VOLUME_SETS:
@@ -209,6 +235,10 @@ def voyager_frames(holdings: Path, per_group: int) -> list[FrameInput]:
                 if not product.endswith(_GEOMED):
                     continue
                 if row[_COL_TARGET].strip() in EXCLUDED_TARGETS:
+                    continue
+                if spacecraft is not None and row[
+                    _COL_SPACECRAFT
+                ].strip() != _SPACECRAFT_NAME.format(spacecraft):
                     continue
                 if not _in_spice_window(row[_COL_TIME]):
                     continue
@@ -246,6 +276,8 @@ def voyager_frames(holdings: Path, per_group: int) -> list[FrameInput]:
                 )
                 key = (volume_set, camera, frame.filter_name, _exposure_octave(texp))
                 groups[key].append(frame)
+    if per_group is None:
+        return sorted((frame for members in groups.values() for frame in members), key=_priority)
     sample: list[FrameInput] = []
     for key in sorted(groups):
         members = groups[key]
@@ -952,7 +984,8 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     (:func:`cleaned_cores`, at its fixed position carried to the raw geometry).  Such a
     star stays in the detection limit, since the navigator meets it so, and is left out of
     the aperture correction, the zero point, and the PSF summary of
-    :mod:`util.star_photometry.star_limit_fit`.
+    :mod:`util.star_photometry.star_limit_fit`.  The stars of a frame only the width rule's
+    looser fix could fix (``width_stars``) carry it too.
 
     Parameters:
         frame: The frame.
@@ -977,12 +1010,13 @@ def measure(frame: FrameInput) -> dict[str, Any]:
         phot_image=cleaned,
         phot_map=to_cleaned,
     )
-    stars = record.get('stars', [])
-    if stars:
-        raw_vu = mapping(np.array([[s['v'], s['u']] for s in stars], dtype=np.float64))
-        flags = cleaned_cores(_image(frame.path.replace(_GEOMED, _RAW)), cleaned, raw_vu)
-        for star, flag in zip(stars, flags, strict=True):
-            star['core_cleaned'] = bool(flag)
+    for key in ('stars', 'width_stars'):
+        stars = record.get(key, [])
+        if stars:
+            raw_vu = mapping(np.array([[s['v'], s['u']] for s in stars], dtype=np.float64))
+            flags = cleaned_cores(_image(frame.path.replace(_GEOMED, _RAW)), cleaned, raw_vu)
+            for star, flag in zip(stars, flags, strict=True):
+                star['core_cleaned'] = bool(flag)
     record['obs_texp'] = float(obs.texp)
     record['obs_detector'] = str(obs.detector)
     record['spacecraft'] = obs.spacecraft_digit
@@ -1001,19 +1035,34 @@ def main() -> None:
         default=None,
         help='Cut the stars of this star-limit output out of the raw frames into OUT',
     )
-    parser.add_argument('--per-group', type=int, default=5)
+    parser.add_argument(
+        '--per-group', type=int, default=5, help='Frames per group; 0 keeps every frame'
+    )
+    parser.add_argument('--spacecraft', choices=['1', '2'], default=None)
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--limit', type=int, default=0, help='Measure only the first N frames')
     parser.add_argument('--only', nargs='*', default=[], help='Measure only these image IDs')
     parser.add_argument('--list', action='store_true', help='Print the sample and stop')
+    parser.add_argument(
+        '--width-summary',
+        action='store_true',
+        help='Print the star-width summary of the OUT records and stop',
+    )
     args = parser.parse_args()
     if args.list and args.raw_cutouts_from is not None:
         parser.error('--list cannot be combined with --raw-cutouts-from')
+    if args.width_summary:
+        print(json.dumps(width_summary(width_rows(args.out)), indent=2))
+        return
     if args.raw_cutouts_from is not None:
         count = extract_raw_cutouts(args.raw_cutouts_from, args.out, workers=args.workers)
         print(count, 'stars cut out')
         return
-    frames = voyager_frames(Path(os.environ['PDS3_HOLDINGS_DIR']), args.per_group)
+    frames = voyager_frames(
+        Path(os.environ['PDS3_HOLDINGS_DIR']),
+        args.per_group or None,
+        spacecraft=args.spacecraft,
+    )
     if args.only:
         frames = [f for f in frames if f.image_id in set(args.only)]
     if args.limit:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -17,6 +19,8 @@ from util.star_photometry.star_psf_summary import (
     kernel_encircled_energy_like_stars,
     psf_summary,
     resampled_kernel,
+    width_rows,
+    width_summary,
 )
 
 # A kernel of the simulator's form, narrow enough that pixel sampling matters.
@@ -271,3 +275,118 @@ def test_a_star_whose_core_was_despiked_is_left_out_of_the_psf_summary() -> None
     """Three intact stars of width 1 px set the median; three despiked ones of 2 px do not."""
     rows = [_psf_row(1.0, despiked=False)] * 3 + [_psf_row(2.0, despiked=True)] * 3
     assert psf_summary(rows)['mode 1:1']['sigma_median'] == 1.0
+
+
+def _width_star(sigma: float, *, ok: bool = True, smear: float = 0.0) -> dict[str, Any]:
+    """Return a star record of a width-run frame.
+
+    Parameters:
+        sigma: The fitted circular sigma.
+        ok: Whether the star passed the width rule.
+        smear: The star's smear in pixels.
+
+    Returns:
+        The record.
+    """
+    return {
+        'smear_px': smear,
+        'width_ok': ok,
+        'core_cleaned': False,
+        'psf': {'sigma': sigma, 'sigma_major': sigma * 1.1, 'sigma_minor': sigma},
+    }
+
+
+def _width_record(image_id: str, texp: float, **stars: list[dict[str, Any]]) -> dict[str, Any]:
+    """Return a width-run frame record.
+
+    Parameters:
+        image_id: The frame's ID.
+        texp: Exposure in seconds.
+        **stars: The frame's star lists, by key (``stars`` or ``width_stars``).
+
+    Returns:
+        The record.
+    """
+    frame = {'image_id': image_id, 'camera': 'NAC', 'filter_name': 'CLEAR', 'texp': texp}
+    return {'frame': frame, 'spacecraft': '1'} | stars
+
+
+def _write(path: Path, records: list[dict[str, Any]]) -> Path:
+    """Write records as JSON lines.
+
+    Parameters:
+        path: The file.
+        records: The records.
+
+    Returns:
+        ``path``.
+    """
+    path.write_text(''.join(json.dumps(r) + '\n' for r in records))
+    return path
+
+
+def test_width_rows_read_the_stars_of_both_fixes(tmp_path: Path) -> None:
+    records = [
+        _width_record('A', 1.0, stars=[_width_star(1.0)]),
+        _width_record('B', 1.0, width_stars=[_width_star(1.2)]),
+    ]
+    rows = width_rows(_write(tmp_path / 'r.jsonl', records))
+    assert [r['strict'] for r in rows] == [True, False]
+
+
+def test_width_rows_leave_out_a_star_that_failed_the_rule(tmp_path: Path) -> None:
+    records = [_width_record('A', 1.0, stars=[_width_star(1.0, ok=False)])]
+    assert width_rows(_write(tmp_path / 'r.jsonl', records)) == []
+
+
+def test_width_rows_leave_out_a_failed_frame(tmp_path: Path) -> None:
+    records = [{'frame': {'image_id': 'A'}, 'error': 'boom'}]
+    assert width_rows(_write(tmp_path / 'r.jsonl', records)) == []
+
+
+def _rows(tmp_path: Path, sigmas: list[float], *, texp: float = 1.0) -> list[dict[str, Any]]:
+    """Return width rows of one star per frame.
+
+    Parameters:
+        tmp_path: A directory for the records.
+        sigmas: The stars' sigmas.
+        texp: Exposure of every frame.
+
+    Returns:
+        The rows.
+    """
+    records = [_width_record(f'F{k}', texp, stars=[_width_star(s)]) for k, s in enumerate(sigmas)]
+    return width_rows(_write(tmp_path / 'r.jsonl', records))
+
+
+def test_the_width_is_the_median_sigma(tmp_path: Path) -> None:
+    summary = width_summary(_rows(tmp_path, [1.0, 1.2, 1.4, 5.0]))
+    assert summary['spacecraft 1 camera NAC: all']['sigma_median'] == pytest.approx(1.3)
+
+
+def test_the_width_counts_stars_and_frames(tmp_path: Path) -> None:
+    summary = width_summary(_rows(tmp_path, [1.0, 1.2, 1.4]))
+    group = summary['spacecraft 1 camera NAC: all']
+    assert (group['n_stars'], group['n_frames']) == (3, 3)
+
+
+def test_a_group_of_two_stars_is_left_out(tmp_path: Path) -> None:
+    assert width_summary(_rows(tmp_path, [1.0, 1.2])) == {}
+
+
+def test_a_smeared_star_is_left_out_of_the_width(tmp_path: Path) -> None:
+    records = [
+        _width_record('A', 1.0, stars=[_width_star(1.0), _width_star(1.2), _width_star(1.4)]),
+        _width_record('B', 1.0, stars=[_width_star(9.0, smear=2.0)]),
+    ]
+    summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
+    assert summary['spacecraft 1 camera NAC: all']['n_stars'] == 3
+
+
+def test_the_long_exposure_subset_holds_only_long_frames(tmp_path: Path) -> None:
+    records = [
+        _width_record('A', 1.0, stars=[_width_star(1.0)]),
+        *[_width_record(f'L{k}', 10.0, stars=[_width_star(1.5)]) for k in range(3)],
+    ]
+    summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
+    assert summary['spacecraft 1 camera NAC: long exposures']['sigma_median'] == 1.5

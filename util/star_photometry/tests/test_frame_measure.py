@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 import util.star_photometry.frame_measure as frame_measure
-from util.star_photometry.frame_measure import FrameInput, MeasureParams, deep_config, measure_frame
+from util.star_photometry.frame_measure import (
+    FrameInput,
+    MeasureParams,
+    deep_config,
+    measure_frame,
+    width_accepts,
+)
 
 from spindoctor.nav_model.stars.catalog import CatalogSearch
 from spindoctor.obs import ObsSnapshotInst
@@ -183,3 +190,43 @@ def test_a_star_does_not_blend_itself() -> None:
         np.array([20.0]), np.array([30.0]), np.array([10.0]), np.array([0], dtype=np.intp), PARAMS
     )
     assert flags == [False]
+
+
+def _fitted_star(**psf: float) -> dict[str, Any]:
+    """Return a star record whose fit passes the width rule, with ``psf`` entries replaced.
+
+    Parameters:
+        **psf: Entries of the fit to replace.
+
+    Returns:
+        The record.
+    """
+    fit = {'sigma': 1.2, 'sigma_major': 1.25, 'sigma_minor': 1.15, 'rms_residual': 0.05}
+    return {'psf': fit | psf}
+
+
+WIDTH_PARAMS = dataclasses.replace(PARAMS, width_agree_px=3.0, psf_half=6)
+
+
+def test_a_round_sharp_star_passes_the_width_rule() -> None:
+    assert width_accepts(_fitted_star(), WIDTH_PARAMS)
+
+
+def test_a_star_without_a_fit_fails_the_width_rule() -> None:
+    assert not width_accepts({}, WIDTH_PARAMS)
+
+
+def test_a_source_sharper_than_the_optics_is_a_cosmic_ray() -> None:
+    assert not width_accepts(_fitted_star(sigma=0.3), WIDTH_PARAMS)
+
+
+def test_a_source_as_wide_as_the_cutout_is_not_a_star() -> None:
+    assert not width_accepts(_fitted_star(sigma=5.5), WIDTH_PARAMS)
+
+
+def test_a_poor_fit_is_a_blemish_or_a_blend() -> None:
+    assert not width_accepts(_fitted_star(rms_residual=0.4), WIDTH_PARAMS)
+
+
+def test_an_elongated_source_is_a_track() -> None:
+    assert not width_accepts(_fitted_star(sigma_major=3.0, sigma_minor=1.0), WIDTH_PARAMS)
