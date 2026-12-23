@@ -243,8 +243,10 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
 
         The FITS header lists each window in the numbered ``WINX_nnn``, ``WINY_nnn``,
         ``WINW_nnn``, and ``WINH_nnn`` keywords (first column, first row, width, and
-        height, counted from 0).  The housekeeping header window and a window that lies
-        off the array are left out, and a frame that lists no other window is whole.
+        height, counted from 0).  A window of zero height is the encoding of a full-frame
+        read, and a frame that lists one is whole however many partial windows it also
+        lists.  Otherwise the housekeeping header window and a window that lies off the
+        array are left out, and a frame that lists no other window is whole.
 
         Returns:
             Boolean array with the shape of ``extdata``; True inside a science window.
@@ -257,6 +259,8 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
             n_u = int(self.dict[f'WINW_{index:03d}'])
             n_v = int(self.dict[f'WINH_{index:03d}'])
             index += 1
+            if n_v == 0:
+                return super().extfov_window_mask()
             rect = (first_v, first_u, n_v, n_u)
             if rect != _HOUSEKEEPING_WINDOW:
                 rects.append(rect)

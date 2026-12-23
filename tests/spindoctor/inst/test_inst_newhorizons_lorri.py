@@ -198,3 +198,10 @@ def test_a_header_without_windows_gives_the_whole_frame() -> None:
     """A frame whose header lists no window is whole."""
     mask = _windowed_obs([]).extfov_window_mask()
     assert int(mask.sum()) == 1024 * 1024
+
+
+def test_a_full_frame_entry_among_partial_windows_gives_the_whole_frame() -> None:
+    """A zero-height entry marks a full-frame read, so a sub-window listed beside it is moot."""
+    windows = [(0, 0, 34, 1), (0, 0, 1028, 0), (287, 287, 450, 450)]
+    mask = _windowed_obs(windows).extfov_window_mask()
+    assert int(mask.sum()) == 1024 * 1024

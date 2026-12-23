@@ -61,10 +61,12 @@ still holds the full array, with every pixel outside the windows at 0. The heade
 each window in the numbered ``WINX_nnn``, ``WINY_nnn``, ``WINW_nnn``, and ``WINH_nnn``
 keywords (first column, first row, width, and height, counted from 0). The first window
 of every frame is the 34-pixel housekeeping header in row 0, and a window can lie wholly
-off the array.
+off the array. A window of zero height is the encoding of a full-frame read: a frame that
+lists one holds data in every pixel, whatever partial windows are listed beside it, and
+its label says it is not windowed.
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.extfov_window_mask`
-unites the windows on the array, leaves out the housekeeping header, and gives the
-frame's sensor mask. The image classifier counts missing data only inside that mask, and
+gives such a frame a sensor mask of the whole array. Otherwise it unites the windows on
+the array, leaves out the housekeeping header, and gives the frame's sensor mask. The image classifier counts missing data only inside that mask, and
 the techniques treat the pixels outside it as missing. The single ``WINDOWX``, ``WINDOWY``,
 ``WINDOWW``, and ``WINDOWH`` keywords hold only the last window, so they are not read.
 
