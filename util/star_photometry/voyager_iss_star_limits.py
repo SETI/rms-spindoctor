@@ -55,6 +55,7 @@ import numpy as np
 import scipy.interpolate
 from numpy.typing import NDArray
 from pdstable import PdsTable
+from util.cohort_curation.pdsmeta import _label_widened_to_formats
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -237,8 +238,8 @@ def voyager_frames(
         meta = holdings / 'metadata' / volume_set / stem
         bodies: dict[str, list[str]] = {}
         with (meta / f'{stem}_inventory.csv').open() as fh:
-            for row in csv.reader(fh):
-                bodies[Path(row[1].strip()).name.split('_')[0]] = [b.strip() for b in row[3:]]
+            for fields in csv.reader(fh):
+                bodies[Path(fields[1].strip()).name.split('_')[0]] = [b.strip() for b in fields[3:]]
         label = meta / f'{stem}_index.lbl'
         # The volume sets name the spacecraft column differently.
         host_column = (
@@ -246,7 +247,11 @@ def voyager_frames(
             if 'INSTRUMENT_HOST_NAME' in label.read_text()
             else 'SPACECRAFT_NAME'
         )
-        table = PdsTable(label, columns=[*_INDEX_COLUMNS, host_column], label_method='fast')
+        table = PdsTable(
+            label,
+            label_contents=_label_widened_to_formats(label),
+            columns=[*_INDEX_COLUMNS, host_column],
+        )
         for row in table.dicts_by_row():
             product = str(row['PRODUCT_ID']).strip()
             if not product.endswith(_GEOMED):
@@ -263,8 +268,6 @@ def voyager_frames(
             image_id = product.split('_')[0]
             if PLANETS & set(bodies.get(image_id, [])):
                 continue
-            # The label gives EXPOSURE_DURATION 7 bytes where the values take 8 from 100 s up, so
-            # pdstable drops the last digit there (672.005 reads as 672.0).
             texp = float(row['EXPOSURE_DURATION'])
             camera = 'NAC' if str(row['INSTRUMENT_NAME']).strip().startswith('NARROW') else 'WAC'
             if texp < MIN_EXPOSURE_S[camera]:
