@@ -1,8 +1,8 @@
 {
-  "confidence": 0.6658978270957601,
+  "confidence": 0.8892443408656293,
   "confidence_rank": "medium",
-  "offset_du_px": 0.047531729539295825,
-  "offset_dv_px": 1.1308915200051939,
+  "offset_du_px": 0.04897900814024203,
+  "offset_dv_px": 1.1661758483294895,
   "scene_name": "edge_wave_gap",
   "status": "success"
 }
