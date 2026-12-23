@@ -85,7 +85,7 @@ from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_detector import DetectorOverride
 from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.sim.shared.body_view import uses_perspective
+from spindoctor.sim.shared.body_view import RING_EDGE_TOLERANCE_PX, uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
 from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
@@ -498,16 +498,18 @@ def _place_ring_system(
     # of the system carries, the reach of its navigable features and a fixed supersampling,
     # so the drawing and the prediction pick the same projection.  A moonlet or a feature
     # that the navigator is not told about does not change it.
+    navigable = tuple(f for f in ring_system.features or () if f.navigable is True)
     in_perspective = range_km is not None and uses_perspective(
         mode,
         reach_px=ring_system_reach_px(
-            tuple(f for f in ring_system.features or () if f.navigable is True),
+            navigable,
             km_per_pixel=ring_km_per_pixel(scene, readout),
             height_shift=ring_height_shift(float(geometry.opening_deg_obs), focal_det),
         ),
         offset_px=grid.to_detector(math.hypot(axis_dv, axis_du)),
         focal_px=focal_det,
         supersampling=supersampling_scale(1.0),
+        tolerance_px=RING_EDGE_TOLERANCE_PX if navigable else None,
     )
     if in_perspective:
         projection = RingProjection(

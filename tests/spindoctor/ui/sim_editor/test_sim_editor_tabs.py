@@ -214,15 +214,24 @@ def test_an_object_edit_that_restores_validation_reorders_the_body_tabs(
 ) -> None:
     """The body tabs return to nearest first when an object edit makes the scene valid."""
     ring_system = {
+        'planet': 'A',
         'geometry': {'opening_deg_obs': 30.0},
-        'range_km': 5.0e5,
+        'range_km': 2.0e6,
         'features': [{'name': 'R', 'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 1.0e5}}],
     }
     model.apply_scene(
         {
             **_SCENE,
             'bodies': [
-                {'name': 'A', 'semi_a_px': 40.0, 'semi_b_px': 40.0, 'semi_c_px': 40.0},
+                {
+                    'name': 'A',
+                    'semi_a_px': 40.0,
+                    'semi_b_px': 40.0,
+                    'semi_c_px': 40.0,
+                    'sub_observer_lat_deg': 30.0,
+                    'rotation_z': 180.0,
+                    'range_km': 2.0e6,
+                },
                 {'name': 'MIMAS', 'semi_a_px': 40.0, 'semi_b_px': 40.0, 'semi_c_px': 40.0},
             ],
             'stars': [{'name': 'S'}],
@@ -238,7 +247,7 @@ def test_an_object_edit_that_restores_validation_reorders_the_body_tabs(
     tabs.refresh_ranges()
     assert _body_tab_order(tabs) == [0, 1]
     # Restoring the range through an object edit makes the scene valid again.
-    model.sim_params['ring_system']['range_km'] = 5.0e5
+    model.sim_params['ring_system']['range_km'] = 2.0e6
     if edit == 'ring_system':
         tabs._on_ring_system_panel_edited(tabs.ring_system_panel)
     elif edit == 'ring_feature':

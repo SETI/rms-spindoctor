@@ -1,0 +1,102 @@
+schema_version: 2
+scene_name: edge_wave_gap_closeup
+instrument: coiss_nac
+size_v: 220
+size_u: 220
+random_seed: 11
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's pixel scale of about 2 km per pixel, ring opening of 50 degrees, Sun elevation
+# of 50 degrees (the Sun and the observer on the same side of the ring plane), and phase
+# of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 180 degrees
+# in phase, and 24 degrees in each ring angle. The frames cover ring radii of 74,000 to
+# 137,000 km. Among 116 real frames in those windows (Cassini ISS PDS3 index tables,
+# gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s is its
+# median exposure.
+detector:
+  filter: CL1+CL2
+# A close-up regression fixture of the planted feature in edge_wave_gap: the Keeler gap at the
+# outer edge of the A ring at 2 km/px (range 333,333 km), in a 220 px frame, viewed inclined
+# (B = 50, node 30).  The whole-feature scene shows the full edge wave and is not navigable.
+# This frame keeps the close-up geometry in which the edge fit runs on the wave.  The
+# navigable gap runs from its cataloged inner edge, 136,485 km, to the cataloged inner edge of
+# the A ring's outer ringlet, 136,522 km: 18.6 px wide.  The A ring fills inward from its outer
+# edge, 136,770 km.  The gap's orbit carries a satellite edge wave.  Its planted amplitude is
+# 2 px and its wavelength is 10 px of arc, with edge_wave_damping_deg about 34.38 (0.6 rad)
+# downstream of lam0_deg = 45.  The catalog carries no edge wave.  No real value applies.
+# The frame is centered at ring longitude 50 deg.  The ring center lies about 49,500 px
+# off-frame.  The edges are therefore close to straight, and RingEdgeNav constrains the offset
+# mainly across them.  Saturn is the planet at the ring center, 30,134 px in equatorial radius.
+# It lies far outside the frame.
+# The ring catalog holds the sharp edges.  The renderer draws the scalloped edges.  The
+# production ring model predicts the smooth ones.  The scene therefore tests the offset
+# recovered from edges that carry content the navigator is not told about.
+bodies:
+- name: SATURN
+  center_v: 46906.547
+  center_u: -15826.405
+  semi_a_px: 27182.027
+  semi_b_px: 30134.03
+  semi_c_px: 30134.03
+  sub_observer_lat_deg: 50.0
+  rotation_z: 150.0
+  range_km: 333333.0
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 50 degrees above the ring plane.
+sun:
+  illumination_angle: 0.0
+  phase_angle: 0.0
+ring_system:
+  planet: SATURN
+  range_km: 333333.0
+  geometry:
+    center_v: 46906.547
+    center_u: -15826.405
+    opening_deg_obs: 50.0
+    node_deg: 30.0
+  features:
+  - name: SHEET
+    kind: edge
+    side: in
+    tau: 1.2
+    navigable: false
+    orbit:
+      a_km: 136770.09
+  - name: WAVYGAP
+    kind: gap
+    tau: 1.2
+    navigable: true
+    width_km: 37.177
+    orbit:
+      a_km: 136484.91
+      ae_km: 0.0
+      long_peri_deg: 0.0
+      rate_peri_deg_per_day: 0.0
+      edge_wave:
+        amp_px: 2.0
+        wavelength_px: 10.0
+        edge_wave_damping_deg: 34.37746770784939
+        lam0_deg: 45.0
+artifacts:
+  instrument_defaults: [noise]
+offset_v: 1.2
+offset_u: -0.9
+offset_rotation_deg: 0.0
+# Measured outcome: success at medium tier on every draw (confidence 0.662 to 0.668).
+# RingEdgeNav answers 50.478 to 50.485 px from the planted offset and is not flagged
+# spurious.  The fused answer lands 0.950 px from the planted offset at 0.05 to 0.06 times
+# the reported sigma.  Its covariance is wide in that direction.  The measurement covers
+# the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
+# distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
+# only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
+# error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
+# measured range: [50.428, 50.535] px.
+expected:
+  status: success
+  confidence_tier: medium
+  techniques:
+    fused:
+      tolerance: {error_px: 0.950, worst_px: 0.950, spread_px: 0.000, margin_px: 0.2}
+    RingEdgeNav:
+      known_error: {smallest: 50.478, largest: 50.485, margin: 0.05, low: 50.428, high: 50.535}

@@ -668,6 +668,7 @@ def summary_dict(results: RealismResults) -> dict[str, Any]:
                 if results.law_study is not None
                 else {}
             ),
+            'twins_without_rings': sorted(comparison.twins_without_rings),
             'limb_bins_real_only': list(comparison.limb_bins_real_only),
             'limb_bins_sim_only': list(comparison.limb_bins_sim_only),
             'spike_split_real': [

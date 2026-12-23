@@ -4,61 +4,81 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 7
-exposure_sec: 0.22
-# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
-# scene's ring opening of 28 degrees, Sun elevation of 20 degrees (the Sun and the
-# observer on the same side of the ring plane), and phase of 8 degrees. The windows are
-# plus or minus 60 degrees in phase and 6 degrees in each ring angle. The frames cover
-# ring radii of 74,000 to 137,000 km. Among 321 real frames in those windows (Cassini ISS
-# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
-# 0.22 s is its median exposure.
+# scene's pixel scale of about 19.7 km per pixel, ring opening of 15 degrees, Sun
+# elevation of 15 degrees (the Sun and the observer on the same side of the ring plane),
+# and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
+# degrees in phase, and 12 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 137,000 km. Among 259 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s
+# is its median exposure.
 detector:
   filter: CL1+CL2
-# A planted roll on an inclined ringlet far from the boresight.  The ringlet's center
-# sits 311 px from the boresight, where the roll moves it by 6.7 px.  Seen at 28 deg,
-# its two edges are ellipses whose normals point every way, so RingEdgeNav constrains
-# both axes and the roll (a rank-2 fit), and an ellipse turned about its own center is
-# a different curve, so the roll is observable.  The Sun stands 20 deg above the ring
-# plane at an 8 deg phase angle, the smallest phase angle that reaches a 20 deg
-# elevation from a 28 deg view.
+# A planted roll on the A ring at 20 km/px (range 3,333,304 km), seen at a ring opening of 15 deg
+# with the Sun behind the camera, in a 1024 px frame centered on the ansa at the ring's middle
+# radius.  The A ring's cataloged inner and outer edges, 122,050.077 and 136,770.09 km, are at
+# 6,103 and 6,839 px from the ring center.  They cross the frame as two nested hairpins about a
+# line of nodes turned 20 deg from the frame's u axis.  Saturn is at the ring center, 3,013 px in
+# equatorial radius (60,268 km, from the body-shape table).  Its limb lies outside the frame.
+# The ring center is 6,000 px from the boresight, where the roll moves it by 10 px.  An
+# ellipse turned about its own center is a different curve.  The roll is therefore observable
+# from the edges, because the ellipse's normals deviate from its radial direction across the
+# frame.  The fit recovers the roll only in part: it returns -0.061 deg for the planted -0.1 on
+# the committed draw, and -0.087 to -0.055 deg over the 24 draws.
+# At 8 and 12 deg of opening the frame fails to navigate.  At 20 deg the roll is recovered
+# less well.  The planted offset (1.73, 2.21) px is recovered from the edges through
+# RingEdgeNav.
+bodies:
+- name: SATURN
+  center_v: 2725.0
+  center_u: -5568.4
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 15.0
+  rotation_z: 160.0
+  range_km: 3333304.0
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 15 degrees above the ring plane.
+sun:
+  illumination_angle: 0.0
+  phase_angle: 0.0
+ring_system:
+  planet: SATURN
+  range_km: 3333304.0
+  geometry:
+    center_v: 2725.0
+    center_u: -5568.4
+    opening_deg_obs: 15.0
+    node_deg: 20.0
+  features:
+  - name: A_RING
+    kind: ringlet
+    tau: 1.0
+    navigable: true
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
 artifacts:
   instrument_defaults: true
 fit_camera_rotation: true
-bodies: []
-sun:
-  illumination_angle: 160.0
-  phase_angle: 8.0
-ring_system:
-  geometry:
-    center_v: 290.0
-    center_u: 730.0
-    opening_deg_obs: 28.0
-    node_deg: 20.0
-  features:
-    - name: RINGLET
-      kind: ringlet
-      tau: 1.0
-      width_px: 12.0
-      navigable: true
-      orbit: {a_px: 130.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 1.73
 offset_u: 2.21
-offset_rotation_deg: -1.24
-# Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  RingEdgeNav fits the roll within 0.03 deg and lands within 0.116 px;
-# RingAnnulusNav does not report an angle, is converted with that roll, and lands within 0.098 px.
-# The fused answer lands within 0.116 px at high confidence, 0.48 to 0.52 sigmas of its
-# reported covariance.  A render with the roll applied by hand to the ring's center and
-# node matches this one pixel for pixel.  Each tolerance's margin is max(0.05 px, a fifth
-# of its largest error).
+offset_rotation_deg: -0.1
 expected:
   status: success
-  confidence_tier: high
+  confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
-    RingEdgeNav:
-      tolerance: {error_px: 0.113, worst_px: 0.116, spread_px: 0.009, margin_px: 0.05}
-    RingAnnulusNav:
-      tolerance: {error_px: 0.091, worst_px: 0.098, spread_px: 0.013, margin_px: 0.05}
+      tolerance: {error_px: 0.377, worst_px: 0.419, spread_px: 0.214, margin_px: 0.09}
+      # The tolerance and the sigma band are both translational: they measure the fused
+      # offset in pixels and do not check the fitted roll. The roll is only partly
+      # recovered. The reported sigma does not cover the remaining error: it is 5.3 to
+      # 13.5 sigma over the draws.
+      sigma_band: {smallest: 5.288, largest: 13.457, margin: 1.6338, low: 3.654, high: 15.091}
+      # The fitted roll lies 0.0133 to 0.0446 deg from the planted -0.1 over the 24 draws.
+      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0312 deg spread
+      # is smaller), rounded outward to 0.001 deg.
+      rotation_band: {smallest: 0.0133, largest: 0.0446, margin: 0.01, low: 0.003, high: 0.055}

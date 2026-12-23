@@ -16,8 +16,8 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import (
-    frame_scene,
     render_ring_mapping,
+    ring_frame_scene,
     ring_system_block,
     star_entry,
     typed_ring_feature,
@@ -165,7 +165,7 @@ def test_moonlet_extinguishes_a_background_star() -> None:
 
     def _scene(stars: list[dict[str, Any]]) -> dict[str, Any]:
         return validate_sim_params(
-            frame_scene(
+            ring_frame_scene(
                 size=_SIZE,
                 seed=3,
                 stars=stars,
@@ -207,7 +207,7 @@ def test_propeller_carves_local_tau_dips() -> None:
 def test_full_scene_with_spokes_renders_deterministically() -> None:
     """Two renders of a spoked scene are bit-identical (seeded stream)."""
     scene = validate_sim_params(
-        frame_scene(
+        ring_frame_scene(
             size=_SIZE,
             seed=11,
             ring_system=ring_system_block(
@@ -672,7 +672,7 @@ def test_the_frame_truth_records_a_features_planted_structure() -> None:
         'clumps': [{'lam_deg': 60.0, 'fwhm_deg': 10.0, 'tau_gain': 0.5}],
     }
     scene = validate_sim_params(
-        frame_scene(
+        ring_frame_scene(
             size=_SIZE,
             seed=3,
             ring_system=ring_system_block(_CENTER, _CENTER, [_feature(structure=structure)]),
@@ -702,7 +702,7 @@ _KINK_POPULATION: dict[str, Any] = {
 def _drawn_features(features: list[dict[str, Any]], *, seed: int = 3) -> tuple[Any, ...]:
     """The features of the scene's ring system after its populations are drawn."""
     scene = parse_scene(
-        frame_scene(
+        ring_frame_scene(
             size=_SIZE, seed=seed, ring_system=ring_system_block(_CENTER, _CENTER, features)
         )
     )
@@ -813,7 +813,7 @@ def test_an_arc_start_beyond_360_degrees_is_the_reduced_start() -> None:
 def test_the_frame_truth_lists_every_drawn_entry() -> None:
     """The recorded structure lists every drawn clump and kink and drops the population keys."""
     scene = validate_sim_params(
-        frame_scene(
+        ring_frame_scene(
             size=_SIZE,
             seed=3,
             ring_system=ring_system_block(_CENTER, _CENTER, [_populated()]),
@@ -862,7 +862,7 @@ def test_the_frame_truth_lists_every_drawn_entry() -> None:
 )
 def test_a_bad_population_is_refused(key: str, bad: dict[str, Any], message: str) -> None:
     """A count, range, or amplitude key that breaks its rule is refused with what to set."""
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=_SIZE,
         seed=3,
         ring_system=ring_system_block(_CENTER, _CENTER, [_feature(structure={key: bad})]),
@@ -874,7 +874,7 @@ def test_a_bad_population_is_refused(key: str, bad: dict[str, Any], message: str
 def test_a_kink_population_in_the_other_unit_is_refused() -> None:
     """A kink population in km on an orbit in pixels is refused."""
     population = {'count': 3, 'fwhm_deg': [3.0, 9.0], 'amp_km': [-1.0, 1.0]}
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=_SIZE,
         seed=3,
         ring_system=ring_system_block(
@@ -888,7 +888,7 @@ def test_a_kink_population_in_the_other_unit_is_refused() -> None:
 def test_drawn_kinks_that_reach_a_zero_radius_are_refused() -> None:
     """Forty kinks of -30 to -29 px across the ring put the orbit at a radius below 0."""
     population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_px': [-30.0, -29.0]}
-    scene = frame_scene(
+    scene = ring_frame_scene(
         size=_SIZE,
         seed=3,
         ring_system=ring_system_block(
@@ -902,7 +902,9 @@ def test_drawn_kinks_that_reach_a_zero_radius_are_refused() -> None:
 def _validate_features(features: list[dict[str, Any]]) -> dict[str, Any]:
     """Validate a scene whose ring system holds ``features``, and return it."""
     return validate_sim_params(
-        frame_scene(size=_SIZE, seed=3, ring_system=ring_system_block(_CENTER, _CENTER, features))
+        ring_frame_scene(
+            size=_SIZE, seed=3, ring_system=ring_system_block(_CENTER, _CENTER, features)
+        )
     )
 
 

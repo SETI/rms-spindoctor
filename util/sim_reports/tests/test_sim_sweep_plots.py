@@ -9,6 +9,7 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import pytest
+from matplotlib.axes import Axes
 from matplotlib.colors import to_rgba
 from tests.integration.sim_sweep import SweepRow
 from util.sim_reports import sim_sweep_plots
@@ -143,3 +144,28 @@ def test_the_ring_opening_angle_figure_plots_each_technique_answer(
     assert ax_err.collections[1].get_facecolor().shape[0] == 0
     assert ax_conf.collections[3].get_facecolor().shape[0] == 0
     assert ax_conf.collections[2].get_facecolor().tolist() == [list(to_rgba('tab:orange'))]
+
+
+def test_an_offset_figure_leaves_out_a_failed_step(
+    plot_dirs: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A step whose navigation failed is not plotted as a recovered offset."""
+    results, figures = plot_dirs
+    figures.mkdir()
+    rows = [
+        {'value': 1.0, 'status': 'success', 'offset_error_px': 0.1},
+        {'value': 2.0, 'status': 'failed', 'offset_error_px': 5.6},
+        {'value': 3.0, 'status': 'failed', 'offset_error_px': None},
+    ]
+    for _key, _fine, wide, _marker, _label in sim_sweep_plots._OFFSET_TECHNIQUES:
+        (results / f'{wide}.json').write_text(json.dumps({'rows': rows}))
+    drawn: list[list[float]] = []
+    real_plot = Axes.plot
+
+    def record(self: Axes, xs: list[float], *args: Any, **kwargs: Any) -> Any:
+        drawn.append(list(xs))
+        return real_plot(self, xs, *args, **kwargs)
+
+    monkeypatch.setattr(Axes, 'plot', record)
+    sim_sweep_plots._offset_figure('wide', 'probe', 'probe.png')
+    assert drawn[0] == [1.0]

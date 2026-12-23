@@ -272,7 +272,8 @@ Each ring feature has a tab of its own, with four pages:
 
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
-structure, and the moonlets. The planet row offers the scene's bodies.
+structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
+or their planet on the picture moves both together.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
@@ -707,17 +708,15 @@ pixels.
 
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
-line of nodes (``node_deg``). A ring system that sets ``range_km`` is drawn as a camera at
-that range sees it: the near side of the rings looks larger than the far side, and
-circular orbits of different radii are drawn as ellipses with different centers when
-the view is inclined and the whole orbit lies in front of the camera. Points of an
-orbit at or behind the camera's plane are not drawn, and a face-on view centered on the
-rings draws concentric circles. One pixel of the ring plane spans the range times
-the angle that one pixel of the frame spans, so the range also sets the size of the rings
-in kilometers per pixel. A ring system that leaves out ``range_km`` is drawn with every
-line of sight parallel, as from a camera very far away, and every circular orbit is drawn
-as an ellipse around the same center. Perspective matters most in a close view of a whole
-ring system, where the two views can place an edge tens of pixels apart.
+line of nodes (``node_deg``). Every ring system states its planet and its ``range_km``, and a
+scene that leaves either out is refused. The system is drawn as a camera at that range sees
+it: the near side of the rings looks larger than the far side, and circular orbits of
+different radii are drawn as ellipses with different centers when the view is inclined and
+the whole orbit lies in front of the camera. Points of an orbit at or behind the camera's
+plane are not drawn, and a face-on view centered on the rings draws concentric circles.
+One pixel of the ring plane spans the range times the angle that one pixel of the frame
+spans, so the range also sets the size of the rings in kilometers per pixel. Perspective matters most in a close view of a whole ring system,
+where an edge lies tens of pixels from where a view with parallel lines of sight would put it.
 
 The vertical thickness of the rings is a scene setting, ``thickness_km`` in the
 ``ring_system`` section. A single feature can set its own. A scene that leaves it out has
@@ -732,7 +731,19 @@ than the simulator draws them.
 
 .. code-block:: yaml
 
+   # The planet sits at the frame center with its pole on the ring pole.
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 50.0
+       rotation_z: 150.0
+       range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
+     planet: SATURN
+     range_km: 1666650.0
      geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
@@ -767,8 +778,8 @@ negative, and at least one level is above 0. The largest level in a profile is s
 envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
 that doesn't take it, because it would draw a different feature than the one intended.
 
-A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` also needs the ring system's
-``range_km``, even for an orbit given in pixels, and a scene that leaves it out is refused. This example draws a dusty halo
+A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` is a length in kilometers, so
+it is placed through the ring system's ``range_km``, even for an orbit given in pixels. This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
@@ -777,7 +788,17 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 
 .. code-block:: yaml
 
+   bodies:
+     - name: SATURN
+       semi_a_px: 18.0
+       semi_b_px: 20.0
+       semi_c_px: 20.0
+       sub_observer_lat_deg: 18.0
+       rotation_z: 186.0
+       range_km: 1666650.0
+       normal_albedo: 0.5
    ring_system:
+     planet: SATURN
      # On a Cassini narrow-angle frame this range gives 10 km per pixel.
      range_km: 1666650.0
      geometry: {opening_deg_obs: 18.0, node_deg: -6.0}
@@ -810,10 +831,10 @@ the frame's angle per pixel. A body away from the center then has a different ph
 ``phase_angle`` 0 in the ``sun`` section, a body near the edge of the frame has a small
 nonzero phase angle, at most the half field of view.
 
-To draw the shadows between the rings and their planet, set the ring system's ``planet``
-to the planet's body name. The planet then casts its shadow across the rings, and the
-rings cast theirs on the planet. The planet must sit where the rings put it, and a scene
-that breaks one of these rules is refused with a message that states the rule:
+Every ring system sets ``planet`` to the planet's body name. The planet casts its shadow
+across the rings, and the rings cast theirs on the planet. The planet must sit where the
+rings put it, and a scene that breaks one of these rules is refused with a message that
+states the rule:
 
 * The planet is drawn as an ellipsoid with no limb relief, centered on the ring system,
   at the ring system's ``range_km``.

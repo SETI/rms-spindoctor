@@ -59,6 +59,7 @@ from util.sim_realism.limb_peak import (
     fit_limb_peak_offset,
     gradient_peak_positions,
 )
+from util.sim_realism.sim_realism_scenes import matched_subject_bodies
 
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.support.constants import HALFPI, PIXEL_CENTER_TO_CORNER_PX
@@ -479,10 +480,10 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
         A :data:`SilhouetteOffsets` for the frame; it ignores the model's name.
 
     Raises:
-        ValueError: If the scene does not hold exactly one body, or its body is not a
-            sphere.
+        ValueError: If the scene does not hold exactly one body beside its ring planet, or
+            that body is not a sphere.
     """
-    bodies = scene.get('bodies', [])
+    bodies = matched_subject_bodies(scene)
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]

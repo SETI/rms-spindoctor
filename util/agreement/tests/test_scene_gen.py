@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,6 +22,13 @@ from scene_gen import (  # noqa: E402
     FRAME_SIZE,
     generate_scenes,
 )
+from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
+
+from spindoctor.feature.feature_type import NavFeatureType  # noqa: E402
+from spindoctor.nav_model.nav_model import build_models_for_obs  # noqa: E402
+from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator  # noqa: E402
+from spindoctor.obs.obs_inst_sim import ObsSim  # noqa: E402
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 _SEED = 987654
 
@@ -89,13 +97,45 @@ def test_limb_disc_psf_geometry_matches_limb_disc() -> None:
     assert all('optics' in params for _, params, _ in psf)
 
 
+def _ring_radius_px(params: dict[str, Any]) -> float:
+    """The ringlet's mid radius in the frame's pixels, from its catalog radii and range."""
+    ring = params['ring_system']
+    feature = ring['features'][0]
+    km_per_px = ring['range_km'] * resolve_frame_rad_per_px(params['instrument'], 1)
+    return float(0.5 * (feature['orbit']['a_km'] + feature['outer_orbit']['a_km']) / km_per_px)
+
+
+@pytest.mark.parametrize('family', FAMILIES[2:6])
+def test_ring_scenes_circle_saturn_inside_the_edge_regime(family: str) -> None:
+    """A ring scene's planet is Saturn at a range whose scale is below the edge limit."""
+    for _, params, _ in generate_scenes(family, 10, campaign_seed=_SEED):
+        ring = params['ring_system']
+        km_per_px = ring['range_km'] * resolve_frame_rad_per_px(params['instrument'], 1)
+        assert ring['planet'] == 'SATURN'
+        assert km_per_px < edge_scale_limit_km_per_px()
+        assert params['bodies'][-1]['name'] == 'SATURN'
+
+
+def test_the_ring_model_emits_an_edge_of_a_redrawn_ringlet(tmp_path: Path) -> None:
+    """Scene 13 of the 20260719 campaign's aniso family gives the ring model an edge.
+
+    Its first ringlet draw left both edges to the annulus, and the draw is repeated.
+    """
+    _, params, _ = generate_scenes('limb_ring_aniso_diverse', 14, campaign_seed=20260719)[13]
+    obs = ObsSim.from_file(str(tmp_path / 'ring.yaml'), sim_params=params)
+    prep = NavOrchestrator(build_models_for_obs(obs), only_models='rings:*').prepare(
+        obs, apply_gate=False
+    )
+    assert any(feature.feature_type == NavFeatureType.RING_EDGE for feature in prep.features)
+
+
 def test_ring_line_clears_framed_body() -> None:
     """The ringlet mid-line keeps clear of the fully-framed body."""
     for _, params, geometry in generate_scenes('limb_disc_ring_diverse', 25, campaign_seed=_SEED):
         body = params['bodies'][0]
         phi = math.radians(geometry['ring_radial_deg'])
         geom = params['ring_system']['geometry']
-        a = params['ring_system']['features'][0]['orbit']['a_px']
+        a = _ring_radius_px(params)
         # Mid-line point: ring center plus a along the radial direction.
         pv = geom['center_v'] + a * math.cos(phi)
         pu = geom['center_u'] + a * math.sin(phi)
@@ -114,7 +154,7 @@ def test_aniso_ring_line_clears_clipped_body() -> None:
             body = params['bodies'][0]
             phi = math.radians(geometry['ring_radial_deg'])
             geom = params['ring_system']['geometry']
-            a = params['ring_system']['features'][0]['orbit']['a_px']
+            a = _ring_radius_px(params)
             pv = geom['center_v'] + a * math.cos(phi)
             pu = geom['center_u'] + a * math.sin(phi)
             dist = abs(
@@ -160,3 +200,10 @@ def test_multi_body_names_and_separation() -> None:
         b1, b2 = params['bodies']
         gap = math.hypot(b1['center_v'] - b2['center_v'], b1['center_u'] - b2['center_u'])
         assert gap > b1['semi_a_px'] + b2['semi_a_px'] + 20.0
+
+
+@pytest.mark.parametrize('family', FAMILIES[2:6])
+def test_ring_scenes_state_saturns_sun_distance_at_the_catalog_epoch(family: str) -> None:
+    """A ring scene pins its Sun distance, so the radiometry ignores the loaded kernels."""
+    for _, params, _ in generate_scenes(family, 3, campaign_seed=_SEED):
+        assert params['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU

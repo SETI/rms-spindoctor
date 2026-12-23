@@ -1,14 +1,17 @@
 sweep_name: ring_orbit_error
-# Ring-ephemeris-mismatch axis (Section 8): a navigable ringlet's rendered orbit
-# is displaced radially (delta_a_px, a truth key) off the catalog orbit the
-# navigator predicts from.  At delta_a_px 0 the render matches the catalog -- the
+# Ring-ephemeris-mismatch axis (Section 8): the rendered orbits of the two navigable
+# ringlets are displaced radially (delta_a_km, a truth key) off the catalog orbit the
+# navigator predicts from.  The base scene draws 20 km per pixel, so the steps are 0 to
+# 4 px.  At delta_a_km 0 the render matches the catalog -- the
 # self-consistency floor -- and the sweep walks the radial error up; a uniform
-# radial misplacement has no exact translational equivalent, so the robust edge
-# fit absorbs the error into the recovered offset and the recovered-offset error
+# radial misplacement is not exactly a translation.  The robust edge
+# fit absorbs the error into the recovered offset, and the recovered-offset error
 # grows with the planted displacement.  Pinned to RingEdgeNav.  The base scene's
-# own committed delta_a_px is overridden per step; its declared_orbit_sigma is
+# own committed delta_a_km is overridden per step; its declared_orbit_sigma is
 # the error bar the navigator is entitled to (see the scene's own note).
 base_scene: ring_system/orbit_error_ringlet.yaml
-parameters: [ring_system.features.0.orbit_error.delta_a_px]
-values: [0.0, 0.5, 1.0, 2.0, 3.0, 4.0]
+parameters:
+  - ring_system.features.0.orbit_error.delta_a_km
+  - ring_system.features.1.orbit_error.delta_a_km
+values: [0.0, 10.0, 20.0, 40.0, 60.0, 80.0]
 technique: RingEdgeNav

@@ -16,8 +16,8 @@ from typing import Any
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import (
-    frame_scene,
     render_ring_mapping,
+    ring_frame_scene,
     ring_system_block,
     typed_ring_feature,
     typed_ring_system,
@@ -34,6 +34,8 @@ from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 
 _SIZE = 96
 _CENTER = 48.5
+# The committed ring scene plants its orbit error on the second feature, the ENCKE gap.
+_PLANTED = 1
 _SCENES = Path(__file__).resolve().parents[2] / 'integration' / 'sim_scenes'
 
 
@@ -279,7 +281,7 @@ def test_a_hidden_profile_leaves_the_catalog_profile_as_it_is() -> None:
 def _refused(feature: dict[str, Any], message: str, **geometry: Any) -> None:
     """Assert validation refuses a scene whose one feature is ``feature``."""
     system = ring_system_block(_CENTER, _CENTER, [feature], **geometry)
-    scene = frame_scene(size=_SIZE, seed=1, ring_system=system)
+    scene = ring_frame_scene(size=_SIZE, seed=1, ring_system=system)
     with pytest.raises(SimSceneValidationError, match=message):
         validate_sim_params(scene)
 
@@ -456,7 +458,7 @@ def test_an_extra_mode_in_km_on_an_orbit_in_km_is_accepted() -> None:
     band = {'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 20.0}}
     feature = {**band, 'orbit_error': {'extra_modes': [{'m': 7, 'amp_km': 1.0}]}}
     system = ring_system_block(_CENTER, _CENTER, [feature], range_km=1.0e6)
-    scene = frame_scene(size=_SIZE, seed=1, ring_system=system)
+    scene = ring_frame_scene(size=_SIZE, seed=1, ring_system=system)
     assert validate_sim_params(scene) is scene
 
 
@@ -509,12 +511,12 @@ def test_a_committed_scene_renders_the_same_with_empty_hidden_blocks() -> None:
     """A feature with empty error blocks takes the path of a feature without them.
 
     The committed ring scene is rendered as it is and again with an empty ``shape_error``
-    and empty ``extra_modes`` on its ringlet.
+    and empty ``extra_modes`` on its planted feature, the ENCKE gap.
     """
     scene = load_sim_scene(_SCENES / 'ring_system' / 'orbit_error_ringlet.yaml')
     plain, _ = render_scene(validate_sim_params(copy.deepcopy(scene)))
     blocks = copy.deepcopy(scene)
-    feature = blocks['ring_system']['features'][0]
+    feature = blocks['ring_system']['features'][_PLANTED]
     feature['shape_error'] = {}
     feature['orbit_error']['extra_modes'] = []
     empty, _ = render_scene(validate_sim_params(blocks))
@@ -561,8 +563,8 @@ def test_a_nonfinite_radius_from_planted_modes_points_at_the_orbit_error(
 def test_the_truth_of_a_scene_with_every_hidden_key_serializes_to_json() -> None:
     """The ring-feature truth carries the shape error, extra modes, and edge wave as plain data."""
     scene = load_sim_scene(_SCENES / 'ring_system' / 'orbit_error_ringlet.yaml')
-    feature = scene['ring_system']['features'][0]
-    feature['orbit_error']['extra_modes'] = [{'m': 3, 'amp_px': 1.0}]
+    feature = scene['ring_system']['features'][_PLANTED]
+    feature['orbit_error']['extra_modes'] = [{'m': 3, 'amp_km': 1300.0}]
     feature['orbit_error']['edge_wave'] = {
         'amp_px': 0.5,
         'wavelength_px': 30.0,
@@ -570,7 +572,7 @@ def test_the_truth_of_a_scene_with_every_hidden_key_serializes_to_json() -> None
     }
     feature['shape_error'] = {'delta_tau': 0.1}
     _, truth = render_scene(validate_sim_params(scene))
-    decoded = json.loads(json.dumps(truth['ring_features']))[0]
+    decoded = json.loads(json.dumps(truth['ring_features']))[_PLANTED]
     assert decoded['shape_error'] == {'delta_tau': 0.1}
     assert decoded['orbit_error']['extra_modes'][0]['m'] == 3
     assert decoded['orbit_error']['edge_wave']['wavelength_px'] == 30.0

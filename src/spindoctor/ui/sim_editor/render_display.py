@@ -76,7 +76,7 @@ from spindoctor.ui.sim_editor.frame_status import (
 )
 from spindoctor.ui.sim_editor.full_render import FullRender, FullRenderRunner, render_full_frame
 from spindoctor.ui.sim_editor.real_background import LoadedFrame, RealBackground, real_frame_key
-from spindoctor.ui.sim_editor.ring import scene_ring_features
+from spindoctor.ui.sim_editor.ring import ring_planet_index, scene_ring_features
 from spindoctor.ui.sim_editor.scene_panel import ScenePanel
 from spindoctor.ui.sim_editor.star import star_position
 from spindoctor.ui.sim_editor.verdict import NavigatedFrame, VerdictRunner
@@ -853,23 +853,29 @@ class RenderDisplay:
         dv = img_v - prev_v
         du = img_u - prev_u
         kind, idx = self.selected_model_key
-        if kind == 'body' and 0 <= idx < len(self._scene()['bodies']):
-            body = self._scene()['bodies'][idx]
-            center_v, center_u = _center_vu(body, self._scene())
-            body['center_v'] = center_v + dv
-            body['center_u'] = center_u + du
-        elif kind == 'ring' and isinstance(self._scene().get('ring_system'), dict):
+        scene = self._scene()
+        # The ring planet stands at the ring system's center, so a drag of either moves both.
+        planet = ring_planet_index(scene)
+        moved: list[dict[str, Any]] = []
+        if kind == 'body' and 0 <= idx < len(scene['bodies']):
+            moved.append(scene['bodies'][idx])
+            if idx == planet:
+                moved.append(scene['ring_system'].setdefault('geometry', {}))
+        elif kind == 'ring' and isinstance(scene.get('ring_system'), dict):
             # Dragging any ring feature moves the whole system's shared center.
-            geometry = self._scene()['ring_system'].setdefault('geometry', {})
-            center_v, center_u = _center_vu(geometry, self._scene())
-            geometry['center_v'] = center_v + dv
-            geometry['center_u'] = center_u + du
+            moved.append(scene['ring_system'].setdefault('geometry', {}))
+            if planet is not None:
+                moved.append(scene['bodies'][planet])
         elif kind == 'star' and 0 <= idx < len(self._scene()['stars']):
             star_v, star_u = star_position(self._scene()['stars'][idx], self._scene())
             self._scene()['stars'][idx]['v'] = star_v + dv
             self._scene()['stars'][idx]['u'] = star_u + du
         else:
             raise AssertionError(f'Unknown kind: {kind}')
+        for block in moved:
+            center_v, center_u = _center_vu(block, scene)
+            block['center_v'] = center_v + dv
+            block['center_u'] = center_u + du
         self._on_moved(kind, idx)
         self.last_drag_img_vu = (img_v, img_u)
 

@@ -142,6 +142,30 @@ def ring_planet_choices(scene: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def ring_planet_index(scene: Mapping[str, Any]) -> int | None:
+    """The index of the body that ``ring_system.planet`` names, matched as validation matches.
+
+    The ring planet stands at the ring system's center, so a drag of either moves both.
+
+    Parameters:
+        scene: The scene being edited.
+
+    Returns:
+        The index of the first body of that name, or None when the scene has no ring
+        system, its ring system names no planet, or no body has that name.
+    """
+    ring_system = scene.get('ring_system')
+    if not isinstance(ring_system, dict) or not isinstance(ring_system.get('planet'), str):
+        return None
+    wanted = ring_system['planet'].upper()
+    bodies = scene.get('bodies')
+    for index, body in enumerate(bodies if isinstance(bodies, list) else ()):
+        name = str(body['name']) if 'name' in body else default_body_name(index)
+        if name.upper() == wanted:
+            return index
+    return None
+
+
 def scene_ring_features(scene: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The scene's ``ring_system.features`` list, or an empty list when it has none.
 
