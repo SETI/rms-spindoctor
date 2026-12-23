@@ -70,7 +70,8 @@ a lost line took from a star would otherwise pull a moment off it by up to 0.44 
 every star so pulled moves the fitted offset. A star whose fit fails on such a box is left
 out, unless the box also holds a saturated pixel; that box falls back to the moment, and
 the sky the moment is measured against is then the median of the box's pixels that were
-read, so that lost pixels holding the fill do not pull it down. Up to
+read, and the moment's weights are zero at the lost pixels, so that the fill does not pull
+the sky down or the centroid toward the lost lines. Up to
 ``max_sources`` detections feed the hash-space search; the catalog side is capped at the
 ``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread

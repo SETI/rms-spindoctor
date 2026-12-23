@@ -2126,6 +2126,38 @@ def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
     assert detected[0].u == pytest.approx(center[1], abs=0.01)
 
 
+def test_detect_image_sources_moment_gives_lost_pixels_no_weight(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A lost line beside a star whose fit fails does not pull the moment, under a negative sky.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    center = (50.4, 60.3)
+    image = np.full((100, 100), -200.0, dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=300.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[52:54, :] = True
+    image[missing] = 0.0
+    clipped = np.zeros(image.shape, dtype=bool)
+    clipped[50, 60] = True
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=0.04,  # below the fit's width floor, so the fit fails and the moment runs
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=clipped,
+        missing_mask=missing,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.3)
+
+
 def _detect_with_lost_pixels(
     draw: DrawGaussianStarFactory, center: tuple[float, float], read: tuple[slice, slice]
 ) -> list[_DetectedSource]:

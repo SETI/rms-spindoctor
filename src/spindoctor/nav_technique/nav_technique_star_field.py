@@ -418,9 +418,11 @@ def _detect_image_sources(
                 continue
         # The sky around the source is that of the pixels read: a lost line beside it
         # holds the fill, which would pull the median below the sky.
-        read_box = box[~missing_mask[v_lo:v_hi, u_lo:u_hi]]
+        read_box = box[~lost]
         bg = float(np.median(read_box if read_box.size else box))
-        weights = np.clip(box - bg, 0.0, None)
+        # A lost pixel holds the fill, which a negative sky (after a bandpass filter)
+        # would weigh as light, so it carries no weight.
+        weights = np.where(lost, 0.0, np.clip(box - bg, 0.0, None))
         total = float(weights.sum())
         if total <= 0.0:
             continue
