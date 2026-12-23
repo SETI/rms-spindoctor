@@ -342,7 +342,12 @@ kernel, run ``util.star_photometry.voyager_iss_star_limits`` over its star frame
 run it again with ``--raw-cutouts-from`` on that output, which cuts every pointed
 frame's isolated stars out of the raw product and refits each frame's translation and
 twist on them. Fit the cutouts with ``fit_psf_kernel`` and carry the result to GEOMED
-pixels with ``resampled_kernel``, as that section describes.
+pixels with ``resampled_kernel``, as that section describes. To measure a camera's wing,
+run ``python -m util.star_photometry.voyager_iss_star_psf fit OUT_DIR RECORDS.jsonl ...
+--camera NAC`` (or ``WAC``) on star-limit records; ``--max-texp`` lifts the exposure
+limit. Its summary gives each fitted kernel, the form and kernel it adopts, and the
+adopted kernel's aperture factor. ``python -m util.star_photometry.voyager_iss_star_psf
+stretch OUT.json`` measures each camera's GEOMED stretch and area factor.
 
 Frames, attitude, and rotation fitting
 ======================================
@@ -585,22 +590,33 @@ Voyager 2 entry states its rate as a total there, with two measured factors (202
 * Aperture. Each camera's raw kernel (see PSF kernel), drawn at 200 sub-pixel centers
   with the simulator's kernel half-width of 16 GEOMED pixels (14 raw pixels) and
   measured with the same aperture and annulus, keeps 0.977 of its light on the narrow
-  angle camera and 0.980 on the wide angle camera, so the factor is 1.024 and 1.020.
-  With 13 raw pixels for the half-width the factors are 1.023 and 1.020.
+  angle camera and 0.993 on the wide angle camera, so the factor is 1.024 and 1.007.
 
 The stated rates are 8.7e4 x 1.381 x 1.024 = 1.23e5 DN per second on the narrow angle
-camera and 4.6e3 x 1.391 x 1.020 = 6.53e3 on the wide angle camera, each 0.38 mag
-brighter than its raw rate. The real stars likely lose more light outside the aperture
-than the kernel does. In the Voyager 2 records of the star-width measurement (see PSF
-under Photometric and PSF calibration), the isolated, unsaturated stars with intact cores
-on the cleaned product hold a median 1.96 (narrow angle, 5:1 readout, 60 stars) and 1.34
-(wide angle, 5:1 readout, 548 stars) times as much light in the 6-pixel aperture as in a
-3-pixel one, where the kernel gives 1.025 and 1.097. Those stars include long, trailed
-exposures, their apertures sit where the frame's GEOMED pointing places them, and the
-faint wide angle stars hold more light far from the center than the kernel draws (see
-the encircled energy under PSF kernel). The Voyager 1 estimate is sized in the
-simulator's own DN chain rather than measured as a raw-pixel aperture sum, so the two
-factors do not apply to it.
+camera, 0.38 mag brighter than its raw rate, and 4.6e3 x 1.391 x 1.007 = 6.44e3 on the
+wide angle camera, 0.37 mag brighter. Both factors come from
+``util/star_photometry/voyager_iss_star_psf.py``: the area factor from its ``stretch``
+command (output in ``util/star_photometry/voyager_geomed_stretch.json``) and the
+aperture factor from ``aperture_factor``, which its ``fit`` command reports in each
+camera's ``summary.json``.
+
+The kernel's aperture factor holds for the stars it was fitted on. In the Voyager 2
+records of the star-width measurement (see PSF under Photometric and PSF calibration),
+the isolated, unsaturated stars with intact cores on the cleaned product hold a median
+1.96 (narrow angle, 5:1 readout, 60 stars) and 1.34 (wide angle, 5:1 readout, 548 stars)
+times as much light in the 6-pixel aperture as in a 3-pixel one, where the kernels give
+1.025 and 1.086. Those records take every exposure, and the light between 3 and 6 pixels
+comes from the long ones, whose stars the platform's motion smears. On the raw stars of
+the wing measurement (see PSF kernel), measured the same way about the place the frame's
+GEOMED pointing gives, the median is 1.02 on the narrow angle camera's 15 stars of 0.96
+to 5.76 s and 1.17 on the wide angle camera's 90 stars of 0.48 to 15.36 s. Through the
+clear filter with no limit on the exposure, the same selection gives 1.49 on 65 narrow
+angle stars and 1.28 on 334 wide angle stars, with a fitted core sigma of 1.49 and 1.26
+raw pixels against 0.68 and 0.65 on the short exposures (``all_exposures_summary.json``
+beside each camera's ``summary.json``). The zero-point fits do not limit the exposure,
+so a smeared zero-point star loses more light outside the aperture than the kernel (see
+the open item on the zero-point stars' exposures). The Voyager 1 estimate is sized in the simulator's own DN chain rather than measured as a
+raw-pixel aperture sum, so the two factors do not apply to it.
 
 The simulator's vidicon chain works in raw DN, and it converts DN to I/F at 127.5
 DN per unit I/F at every exposure. The archive's calibration depends on the
@@ -613,8 +629,15 @@ same.
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
 frames, and includes the blur of the archive's resampling to the GEOMED grid:
 
-* ``vgiss_2_nac``: ``{sigma_v: 0.946, sigma_u: 0.946, w: 0.089, r0: 2.331, n: 3.0}``.
-* ``vgiss_2_wac``: ``{sigma_v: 0.948, sigma_u: 0.948, w: 0.649, r0: 2.344, n: 5.0}``.
+* ``vgiss_2_nac``: ``{sigma_v: 0.954, sigma_u: 0.954, w: 0.090, r0: 2.350, n: 3.0}``,
+  from the core fit below; the wing measurement (see Wing below) does not fix the wing's
+  form, so the core fit's wing stays.
+* ``vgiss_2_wac``: ``{sigma_v: 0.922, sigma_u: 0.922, w: 0.498, r0: 4.002, n: 8.0}``,
+  from the wing measurement.
+
+The core fit below describes the earlier raw fit (2026-11-28), which gave each camera's
+kernel until the wing measurement (2026-12-23); its checks and encircled energies are of
+those kernels.
 
 The two Voyager 1 entries keep the estimate ``{sigma_v: 0.85, sigma_u: 0.85, w: 1.2e-2,
 r0: 2.0, n: 3.0}``. Of the Voyager 1 frames the measurement tried, the pointing fix
@@ -697,15 +720,18 @@ navigator reads are GEOMED products, so the kernel carries the archive's resampl
 kernel spread over a raw pixel, stretches it by the tiepoints' GEOMED pixels per raw
 pixel, blurs it with the response of the archive's bilinear interpolation, and fits the
 kernel that, spread over a GEOMED pixel, draws the same light. ``r0`` is stretched with
-the grid and ``n`` kept. The stretch is the median over the stars, 1.165 on the narrow
-angle camera and 1.172 on the wide angle camera. It varies over the field, from 1.16 at
-the center to about 1.20 most of the way to the corners and 1.3 in the corners
-themselves. Over the stars the fit uses, the single factor holds to 3% for all the
-narrow angle stars and for 91% of the wide angle stars (see GEOMED stretch below for the
-stretch over the whole frame). The fitted kernel matches its target to 0.3% (narrow angle)
-and 0.4% (wide angle) of the peak. Without the interpolation's blur the GEOMED kernel
-would be sigma 0.812 and ``w`` 0.091 (narrow angle) and sigma 0.778 and ``w`` 0.608
-(wide angle). The blur widens the core by about 0.13 and 0.17 pixel.
+the grid and ``n`` kept. The stretch is the median over the frame (see GEOMED stretch
+below), 1.175 on the narrow angle camera and 1.180 on the wide angle camera, the
+stretch of a star at a typical place in the frame, which is also the stretch whose
+square is the star zero points' area factor. The core fit's stars have a median stretch
+of 1.165 and 1.172, lower, since they lie nearer the center than the frame's area does
+on average: carried with that stretch, the narrow angle kernel would be sigma 0.946 and
+``r0`` 2.331, and the wide angle kernel sigma 0.916 and ``r0`` 3.976. The stretch varies
+over the field, from 1.16 at the center to about 1.20 most of the way to the corners and
+1.3 in the corners themselves. The fitted GEOMED kernel matches its target to 0.3% of
+the peak on both cameras. Without the interpolation's blur the GEOMED kernel would be
+sigma 0.819 and ``w`` 0.092 (narrow angle) and sigma 0.790 and ``w`` 0.466 (wide
+angle). The blur widens the core by about 0.13 pixel.
 
 *Checks.* A star's core sigma grows with its brightness on both cameras. Fitted in bins
 of peak DN with the wing fraction held at the camera's fitted value, the core sigma in
@@ -807,12 +833,83 @@ the raw stars do not (see the open item on modeling the archive despike). The se
 draws stars within 0.06 pixel of the real GEOMED stars' EE50 on both cameras, and within
 0.17 pixel of their EE80.
 
+*Wing.* The wing is measured on the stacked radial profile of each camera's isolated,
+unsaturated stars with the method of the Cassini wing measurement
+(``util/star_photometry/star_wing.py``), by the ``fit`` command of
+``util/star_photometry/voyager_iss_star_psf.py``; its frame and star lists and summary are
+in ``util/star_photometry/voyager_2_nac_psf/`` and ``voyager_2_wac_psf/``. The stars are
+measured on the raw product, for the reasons the core fit gives: on the cleaned,
+calibrated, and GEOMED products the despike step cuts the light within the 4-pixel
+reference radius that every profile is divided by, and the GEOMED resample stretches the
+frame unevenly and blurs it. Each frame's star-limit record (see Photometric and PSF
+calibration) gives its stars' places, carried to the raw frame through its tiepoints;
+the records are those of the star-width measurement and, for the narrow angle camera,
+of its 160 frames of star targets exposed under 100 s. A star is cut
+out 48 raw pixels about its place, its sky taken between 36 and 46 pixels, outside the
+simulator's kernel, and its center fitted anew with the core fit's kernel. In its wing,
+the pixels within 3.5 raw pixels of a reseau mark, the pixels the cleaning changed beyond
+4 pixels (spikes), hits, and fainter neighbors take their ring's level. A star is used
+when it lies in a clear-filter frame of at most 16 s (the core fit's frames reach 15.36
+s), peaks 15 to 100 DN above the sky, has no reseau mark within 7.5 pixels and no
+catalog neighbor within 24 pixels less than 3 magnitudes fainter or within 46 pixels
+less than 1 magnitude fainter, and lies 48 pixels or more inside the frame. The stack's
+uncertainties are the scatter of bootstrap resamples of whole frames. Kernels with a
+Moffat wing (four parameters) and a power-law wing (five) are fitted to the stack with
+the simulator's half-width, 14 raw pixels. The power law is chosen when it lowers the
+chi-square by more than two for its extra parameter (the Akaike criterion), and a fitted
+kernel replaces the core fit's when it lowers the chi-square by more than the 95% point
+of chi-square with its number of parameters (9.49 for four).
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - Narrow angle
+     - Wide angle
+   * - Stars, frames
+     - 15, 9 (0.96 to 5.76 s)
+     - 90, 29 (0.48 to 15.36 s)
+   * - Light within 8 px over light within 4 px
+     - 1.022 +- 0.021
+     - 1.028 +- 0.020
+   * - Ring 6 to 8 px, of the light within 4 px
+     - 8e-5 +- 13e-5
+     - -1e-5 +- 17e-5
+   * - Chi-square over 25 points: core fit's kernel, Moffat, power law
+     - 15.1, 8.4, 8.1
+     - 20.0, 6.5, 5.2
+   * - Fitted Moffat, raw pixels: sigma, ``w``, ``r0``, ``n``
+     - 0.72, 0.06, 2.7 +- 8.3, 2.2 (bound)
+     - 0.651 +- 0.035, 0.464 +- 0.072, 3.39 +- 1.02, 8.0 (bound)
+   * - Fitted power law, raw pixels: sigma, ``w``, index, inner and outer radius
+     - 0.74, 0.17, 2.2 +- 0.7, 0.1, 13.5
+     - 0.74, 0.25, 4.2 +- 0.2, 2.7, 5.2
+   * - Kernel set
+     - Core fit's kept
+     - Fitted Moffat
+
+The stars of both cameras show no light beyond 6 raw pixels: every ring from 6 to 32
+pixels is zero within 1.2 times its uncertainty, which is 0.6e-4 to 1.7e-4 of the light
+within 4 pixels. On the narrow angle
+camera the 15 stars do not fix the wing's form: the best Moffat's index runs to its
+bound and its ``r0`` is unconstrained, and it improves on the core fit's kernel by 6.7
+in chi-square, short of 9.49, so that kernel stays. On the wide angle camera the fitted
+Moffat improves on the core fit's kernel by 13.5, and the power law's fifth parameter
+buys 1.3, so the Moffat is set. Its index sits at the fit's bound of 8, so its wing
+falls as the sixteenth power of the radius beyond ``r0``: the stars show a shoulder of
+the core within about 5 raw pixels rather than a far wing, where the core fit, with its
+sky taken 7 pixels from the star, gave ``n`` 5 and ``r0`` 2. The reduced chi-squares,
+0.27 to 0.43, show the bootstrap uncertainties are larger than the stack's scatter about
+the fits.
+
 **GEOMED stretch.** The archive resamples each 800 by 800 raw frame onto the 1000 by 1000
 GEOMED grid through the frame's ``*_GEOMA.TAB`` tiepoints, which carry the reseau marks
 of the raw frame to fixed places on the GEOMED grid. The stretch is GEOMED pixels per raw
 pixel, one over the square root of the raw area a GEOMED pixel covers, from the map's
-derivatives (``geomed_stretch`` in ``util/star_photometry/voyager_iss_star_limits.py``).
-It was measured on 2026-12-23 on 40 frames of each camera, spaced evenly through the
+derivatives (``geomed_stretch_grid`` in ``util/star_photometry/voyager_iss_star_limits.py``,
+run by the ``stretch`` command of ``util/star_photometry/voyager_iss_star_psf.py``, output
+in ``util/star_photometry/voyager_geomed_stretch.json``). It was measured on 2026-12-23 on
+40 frames of each camera, spaced evenly through the
 camera's GEOMED products in the PDS3 indexes of ``VGISS_5xxx`` to ``VGISS_8xxx``, on a
 10-pixel grid over the 92% of the GEOMED frame the tiepoints cover:
 
@@ -1117,10 +1214,17 @@ Open items
   are round and do not depend on brightness. Real Voyager 2 stars are 1.4 (narrow
   angle) and 1.2 to 1.7 (wide angle) times longer than wide, and a star's core sigma
   grows with its peak brightness.
-* The Voyager 2 star zero points take their aperture factor from the round kernel,
-  1.02 on each camera, where the real stars on the cleaned product hold more light
-  between 3 and 6 pixels than the kernel does. A curve of growth measured on the raw
-  zero-point stars would give the real factor.
+* Check the exposures of the Voyager 2 zero-point stars. The zero-point fits do not
+  limit the exposure, and stars smeared by a long exposure hold more light outside the
+  6-pixel aperture than the kernel (1.49 and 1.28 times the light within 3 pixels on the
+  narrow and wide angle cameras' raw stars of every exposure, against 1.02 and 1.17 at
+  16 s or less), so the aperture factor is low for such stars.
+* Measure the Voyager 2 narrow angle wing on more stars. Its 9 short clear-filter
+  frames give 15 stars, which do not fix the wing's form, so the kernel keeps the core
+  fit's wing. Short frames through other filters, or the frames only the width rule's
+  looser fix points, would add stars.
+* Redo the encircled-energy comparisons under PSF kernel with the kernels the entries
+  set. They compare the core fit's kernels, at the fitted stars' median stretch.
 * Draw the real reseau layout. The simulator draws a uniform triangular lattice thinned
   to 202 marks, where each camera's marks sit at fixed GEOMED places: a square grid of
   92 pixels inside a denser border.

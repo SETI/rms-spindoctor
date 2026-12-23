@@ -449,14 +449,24 @@ vgiss_2_nac:
   psf:
     # Fitted 2026-11-28 (#1259) to 12 images of 6 stars on 6 RAW Pleiades frames
     # at 0.96 and 1.44 s, peaks 15 to 100 DN, with r0 2 raw px and n 3 held (no
-    # wing form of a grid fits better).  Carried to GEOMED pixels with the archive's
-    # resample folded in: stretched 1.165 per raw pixel and blurred by its bilinear
-    # interpolation.  The Voyager ISS chapter of the developer guide gives the fit.
+    # wing form of a grid fits better): in raw pixels, core sigma 0.679, wing
+    # fraction 0.093.  The wing measured 2026-12-23 (#1490) on the stacked profile of
+    # 15 isolated, unsaturated stars on 9 RAW clear-filter frames of 0.96 to 5.76 s
+    # (the fit command of util/star_photometry/voyager_iss_star_psf.py; results in
+    # util/star_photometry/voyager_2_nac_psf/) does not replace it: the best Moffat
+    # wing lowers the chi-square against the stack from 15.1 to 8.4 over 25 points,
+    # short of the 9.5 that four fitted parameters need, and its index runs to the
+    # fit's bound of 2.2 with r0 2.7 +- 8.3 raw px, so the stars do not fix the
+    # wing's form.  A power-law wing gives 8.1.  Carried to GEOMED pixels with the
+    # archive's resample folded in: stretched 1.175 per raw pixel, the median over
+    # the frame (util/star_photometry/voyager_geomed_stretch.json), and blurred by
+    # its bilinear interpolation.  The Voyager ISS chapter of the developer guide
+    # gives both fits.
     kernel:
-      sigma_v: 0.946
-      sigma_u: 0.946
-      w: 0.089
-      wing: {form: moffat, r0: 2.331, n: 3.0}
+      sigma_v: 0.954
+      sigma_u: 0.954
+      w: 0.090
+      wing: {form: moffat, r0: 2.350, n: 3.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -489,8 +499,11 @@ vgiss_2_nac:
   # - Aperture, 1.024.  The camera's raw kernel (#1259: core sigma 0.679 raw
   #   pixels, wing fraction 0.093, Moffat r0 2 and n 3), drawn at 200 sub-pixel
   #   centers with the simulator's 16 GEOMED pixel half-width (14 raw pixels) and
-  #   measured with the same aperture and annulus, keeps 0.977 of its light.
-  # 8.7e+4 * 1.381 * 1.024 = 1.23e+5, 0.38 mag brighter than the raw rate.
+  #   measured with the same aperture and annulus, keeps 0.977 of its light.  The
+  #   wing measured on this camera's stars (#1490) keeps that kernel (see psf).
+  # 8.7e+4 * 1.381 * 1.024 = 1.23e+5, 0.38 mag brighter than the raw rate.  The area
+  # and aperture factors are the stretch and aperture_factor of
+  # util/star_photometry/voyager_iss_star_psf.py.
   # Brighter stars read low because the vidicon compresses at high signal: on
   # C1205021 (the Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and
   # 140 DN and hold 0.64 of what the raw rate predicts.  The simulated vidicon is
@@ -668,16 +681,29 @@ vgiss_2_wac:
   native_frame_size_px: 1000
 
   psf:
-    # Fitted 2026-11-28 (#1259) to 215 images of 57 stars on 43 RAW frames at
-    # 0.48 to 15.36 s, peaks 15 to 100 DN, with r0 2 raw px and n 5 held, the best
-    # wing form of a grid.  Carried to GEOMED pixels with the archive's resample
-    # folded in: stretched 1.172 per raw pixel and blurred by its bilinear
-    # interpolation.  The Voyager ISS chapter of the developer guide gives the fit.
+    # FITTED 2026-12-23 (#1490): a Gaussian core with a Moffat wing, the four values
+    # fitted together to the stacked profile of 90 isolated, unsaturated stars,
+    # peaks 15 to 100 DN above the sky, on 29 RAW clear-filter frames of 0.48 to
+    # 15.36 s (the fit command of util/star_photometry/voyager_iss_star_psf.py;
+    # results in util/star_photometry/voyager_2_wac_psf/).  In raw pixels: core
+    # sigma 0.651 +- 0.035, wing fraction 0.464 +- 0.072, r0 3.39 +- 1.02, and n 8.0,
+    # the fit's upper bound (formal errors).  Its chi-square against the stack is 6.5
+    # over 25 points, where the kernel of the earlier raw fit (#1259: sigma 0.643, w
+    # 0.604, r0 2, n 5) gives 20.0, more than the 9.5 that four fitted parameters
+    # need; a power-law wing gives 5.2, which does not repay its fifth parameter.
+    # The stars' rings beyond 6 px are zero within 1.7e-4 of the light within 4 px,
+    # so the wing is a shoulder of the core within about 5 px: the light within 8 px
+    # is 1.028 +- 0.020 times the light within 4 px, against 1.035 for this kernel.
+    # Carried to GEOMED pixels with the archive's resample folded in: stretched
+    # 1.180 per raw pixel, the median over the frame
+    # (util/star_photometry/voyager_geomed_stretch.json), and blurred by its
+    # bilinear interpolation.  The Voyager ISS chapter of the developer guide gives
+    # the fit.
     kernel:
-      sigma_v: 0.948
-      sigma_u: 0.948
-      w: 0.649
-      wing: {form: moffat, r0: 2.344, n: 5.0}
+      sigma_v: 0.922
+      sigma_u: 0.922
+      w: 0.498
+      wing: {form: moffat, r0: 4.002, n: 8.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -706,11 +732,13 @@ vgiss_2_wac:
   #   at the frame's center and 1.239 at the 90th percentile of the frame's area;
   #   the factor is the square of its median over the frame's area, 1.180, the
   #   factor of a star at a typical place in the frame.
-  # - Aperture, 1.020.  The camera's raw kernel (#1259: core sigma 0.643 raw
-  #   pixels, wing fraction 0.604, Moffat r0 2 and n 5), drawn at 200 sub-pixel
+  # - Aperture, 1.007.  The camera's raw kernel (#1490: core sigma 0.651 raw
+  #   pixels, wing fraction 0.464, Moffat r0 3.39 and n 8), drawn at 200 sub-pixel
   #   centers with the simulator's 16 GEOMED pixel half-width (14 raw pixels) and
-  #   measured with the same aperture and annulus, keeps 0.980 of its light.
-  # 4.6e+3 * 1.391 * 1.020 = 6.53e+3, 0.38 mag brighter than the raw rate.
+  #   measured with the same aperture and annulus, keeps 0.993 of its light.
+  # 4.6e+3 * 1.391 * 1.007 = 6.44e+3, 0.37 mag brighter than the raw rate.  The area
+  # and aperture factors are the stretch and aperture_factor of
+  # util/star_photometry/voyager_iss_star_psf.py.
   # The 13 bright stars peak at 140 to 200 DN, where the vidicon compresses, and
   # 55 fainter catalog stars of V 4 to 7 (peaks near 85 DN) give the same raw
   # rate, 4.0e+3 to 5.1e+3.  Stars of V 8 to
@@ -723,7 +751,7 @@ vgiss_2_wac:
   # near the simulator's fixed 127.5 DN per unit I/F, so a simulated star of
   # the same raw DN has about the real star's I/F at that exposure.
   star_flux:
-    dn_per_s_vmag0: 6.53e+3
+    dn_per_s_vmag0: 6.44e+3
 
   # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
   # of the Voyager 2 wide angle GEOMED labels in the PDS Voyager ISS volumes, 3.3640E-03 degrees,

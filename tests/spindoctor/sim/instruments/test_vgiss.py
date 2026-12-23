@@ -106,27 +106,29 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
         load_instrument_catalog().entry('vgiss')
 
 
-# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames (#1259), carried
-# to GEOMED pixels through the archive's resample, bilinear blur included: the core sigma
-# and the wing fraction with their formal errors, and the wing's r0 and n, which the fit
-# holds (r0 is 2 raw pixels in GEOMED pixels).  The narrow angle fit uses 12 images of 6
-# stars, the wide angle fit 215 images of 57 stars.
-_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.946, 0.003
+# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, carried to GEOMED
+# pixels through the archive's resample at the frame's median stretch, bilinear blur
+# included: the core sigma and the wing fraction with their formal errors, and the wing's
+# r0 and n.  The narrow angle kernel is the fit to 12 images of 6 stars (#1259), with r0
+# and n held, which the wing measured on 15 stars (#1490) does not replace; the wide angle
+# kernel is the Moffat fit to the stacked profile of 90 stars (#1490), its n at the fit's
+# bound.
+_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.954, 0.003
 
 
-_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
+_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.090, 0.019
 
 
-_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.331, 3.0
+_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.350, 3.0
 
 
-_VGISS_2_WAC_FIT_SIGMA_PX, _VGISS_2_WAC_FIT_SIGMA_ERR_PX = 0.948, 0.004
+_VGISS_2_WAC_FIT_SIGMA_PX, _VGISS_2_WAC_FIT_SIGMA_ERR_PX = 0.922, 0.041
 
 
-_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.006
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.498, 0.072
 
 
-_VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.344, 5.0
+_VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 4.002, 8.0
 
 
 def test_the_voyager_2_narrow_angle_kernel_is_its_fit_to_real_stars() -> None:
