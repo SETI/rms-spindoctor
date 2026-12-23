@@ -47,7 +47,6 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     SCALED_DISC_MEAN_REACH_PX,
     DiscMeanNotReproducibleError,
-    UnmeasuredDiscError,
     body_law,
     scale_by_normal_albedo,
 )
@@ -498,47 +497,6 @@ def render_single_body(
         ``pose_scatter_drawn_deg``.  The mask and the coverage are on the image, the
         frame and its margin.
     """
-    draw = partial(
-        _draw_single_body,
-        shift_u=shift_u,
-        body_streams_seed=body_streams_seed,
-        body_index=body_index,
-        grid=grid,
-        margin=margin,
-        roll_deg=roll_deg,
-        ring_shadow=ring_shadow,
-        psf_sigma=psf_sigma,
-    )
-    try:
-        return draw(img, body, shift_v)
-    except UnmeasuredDiscError as refusal:
-        # The body's photometry is not measured.  Drawn with a stand-in albedo through the
-        # same placement and compositing, it shows whether the body puts light in the image
-        # or its margin, so a body that the placement leaves out is left out here too.  A
-        # drawing that adds no light is the body's own, as the albedo multiplies zero.
-        trial = img.copy()
-        result = draw(trial, replace(body, normal_albedo=1.0), shift_v)
-        if (trial > img).any():
-            raise refusal
-        img[...] = trial
-        return result
-
-
-def _draw_single_body(
-    img: NDArrayFloatType,
-    body: LitBody,
-    shift_v: float,
-    *,
-    shift_u: float,
-    body_streams_seed: int,
-    body_index: int = 0,
-    grid: RenderGrid,
-    margin: int = 0,
-    roll_deg: float = 0.0,
-    ring_shadow: RingShadowCaster | None = None,
-    psf_sigma: float = 0.0,
-) -> tuple[NDArrayBoolType, dict[str, Any]]:
-    """Draw one body and composite it over the image (see :func:`render_single_body`)."""
     size_v = img.shape[0] - 2 * margin
     size_u = img.shape[1] - 2 * margin
     center_v = (size_v / 2.0 if body.center_v is None else body.center_v) + shift_v

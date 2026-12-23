@@ -21,9 +21,7 @@ except (ImportError, OSError) as exc:
 
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
-from tests.spindoctor.ui.sim_editor.sim_editor_waits import render_fully
 
-from spindoctor.sim.render.bodies.photometry import UnmeasuredDiscError
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import place_scene_body
@@ -644,23 +642,6 @@ def test_checking_a_blank_row_of_a_refused_saturn_waits_for_a_value(
     assert _shown(row) == ''
 
 
-def test_the_panel_shows_values_for_a_small_unseen_saturn_in_a_filter_without_a_curve(
-    model: Any,
-) -> None:
-    """A small disc far outside the frame is not refused, so its law row shows a value."""
-    scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0].update({'center_v': 3000.0})
-    render_scene(scene, ignore_offset=True, preview=True)
-    model.apply_scene(scene)
-    panel = model.object_tabs.body_panels[0]
-    panel.show_effective(model.sim_params)
-    panel.show_refusal(None)
-    row = next(
-        c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
-    )
-    assert _shown(row) != ''
-
-
 def test_a_refusal_of_another_key_does_not_blank_the_photometry_rows(model: Any) -> None:
     """Only the photometry refusal of the body blanks its law row."""
     model.apply_scene(_saturn_scene('CL1+GRN'))
@@ -671,20 +652,3 @@ def test_a_refusal_of_another_key_does_not_blank_the_photometry_rows(model: Any)
         c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
     )
     assert _shown(row) != ''
-
-
-def test_a_refusal_of_the_verdict_render_blanks_the_photometry_rows(model: Any) -> None:
-    """The planted offset brings the disc into the frame, so only the verdict render refuses."""
-    scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0]['center_u'] = 400.0
-    scene['offset_u'] = -330.0
-    model.apply_scene(scene)
-    refusals: list[Any] = []
-    model.display.verdict_runner.failed_with.connect(refusals.append)
-    render_fully(model)
-    assert isinstance(refusals[0], UnmeasuredDiscError)
-    panel = model.object_tabs.body_panels[0]
-    row = next(
-        c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
-    )
-    assert _shown(row) == ''

@@ -58,7 +58,6 @@ class _Job:
         work: The function the worker calls with ``sim_params``.
         result: The work function's return value, set by :meth:`run` on success.
         error: ``'<ExceptionType>: <message>'``, set by :meth:`run` on failure.
-        exception: The exception itself, set by :meth:`run` on failure.
         detail: The failure's formatted traceback, printed to standard error.
         done: Set by :meth:`run` after it has written the outcome fields.
     """
@@ -68,7 +67,6 @@ class _Job:
     work: Callable[[dict[str, Any]], Any]
     result: Any = None
     error: str = ''
-    exception: BaseException | None = None
     detail: str = ''
     done: threading.Event = field(default_factory=threading.Event)
 
@@ -85,7 +83,6 @@ class _Job:
             self.result = self.work(self.sim_params)
         except BaseException as exc:
             self.error = f'{type(exc).__name__}: {exc}'
-            self.exception = exc
             self.detail = traceback.format_exc()
         finally:
             self.done.set()
@@ -103,9 +100,6 @@ class LatestRequestRunner(QObject):
 
     failed = pyqtSignal(str)
     """Emitted with ``'<ExceptionType>: <message>'`` when the latest request fails."""
-
-    failed_with = pyqtSignal(object)
-    """Emitted with the exception itself, just before ``failed``, for the latest request."""
 
     def __init__(
         self,
@@ -194,7 +188,6 @@ class LatestRequestRunner(QObject):
         if job.generation != self._generation:
             return
         if job.error:
-            self.failed_with.emit(job.exception)
             self.failed.emit(job.error)
         else:
             self.ready.emit(job.sim_params, job.result)

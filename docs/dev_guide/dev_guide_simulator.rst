@@ -3622,20 +3622,25 @@ names none. A body named by such a row that leaves ``photometric_law``, ``minnae
 linearly in phase between bin centers. Between the centers of the first and last bins and the
 ends of the measured range, ``K`` takes the end bin's value.
 
-The renderer does not extend a curve, in phase or in filter. A disc at a phase outside the
-measured range is refused with a ``SimSceneValidationError`` whose message names the phase
-and the measured range and says to give the body a ``normal_albedo``, unless the body states a
-``photometric_law`` or a ``minnaert_k``, which takes the geometric-albedo derivation of the
-row's ``value`` at that phase. A disc through a filter
-that has no curve is refused with a ``SimSceneValidationError`` whose message names the filter
-and the filters that have a curve. A camera without a filter table has no filter, and a disc
-that states none of its law, exponent, and normal albedo is refused there too. A body that
-states a ``normal_albedo``, a ``photometric_law``, or a ``minnaert_k`` is drawn as stated and
-never refused, so a scene that puts the disc in an unmeasured filter, or outside the measured
-range, states the albedo and law of its disc. A key that such a body leaves out takes the
-declared default, the exponent included. A body that states the default law takes the
-geometric-albedo derivation of the row's ``value``, as for a row without a curve. The scene
-editor shows no law and no derived albedo for a disc that the render refuses.
+The renderer does not extend a curve, in phase or in filter. The refusal is made when the
+scene is validated, from the scene alone, and does not depend on whether the disc reaches the
+frame: the scene is refused with an ``UnmeasuredDiscError``, a ``SimSceneValidationError``,
+for a body whose row has curves and that states none of its law, exponent, and normal albedo,
+when the scene's filter combination has no curve, or when the phase of the Sun on the body (the
+scene's ``sun.phase_angle``, shifted by the body's place in the frame as for every body) is
+outside the selected curve's measured range. A refusal for the phase names the phase and the
+measured range, and one for the filter names the filter and the filters that have a curve; a
+mesh body is told to state a ``normal_albedo``, the only one of the three keys that a mesh
+takes. A camera without a filter table has no filter, so a disc that states none of the three
+keys is refused there too. A body that states a ``normal_albedo``, a ``photometric_law``, or a
+``minnaert_k`` is never refused by the scene check, so a scene that puts the disc in an
+unmeasured filter, or outside the measured range, states the albedo or the law of its disc,
+even when the disc lies outside the frame. A body that states a law or an exponent, but no
+albedo, at a phase outside the range takes the geometric-albedo derivation of the row's
+``value``. A key that such a body leaves out takes the declared default, the exponent
+included. A body that states the default law takes the geometric-albedo derivation of the
+row's ``value``, as for a row without a curve. The scene editor shows no law and no derived
+albedo for a disc that the scene check refuses.
 
 Saturn is the one body with curves, one for each of three filters: CL1+GRN, CL1+CL2, and
 CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of the

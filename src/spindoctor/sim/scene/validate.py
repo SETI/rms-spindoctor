@@ -30,6 +30,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.rules_body import (
     check_body_names_unique,
     check_model_atmosphere_filters,
+    check_scene_photometry,
     check_shape_attributes_named,
 )
 from spindoctor.sim.scene.rules_common import _refuse_nulls
@@ -59,7 +60,9 @@ def _validate_scene_json(scene_json: str, source: str) -> Scene:
     every time, since ``lru_cache`` does not cache exceptions.  The typed scene is
     frozen, so every caller can share the cached one.
     """
-    return parse_scene(json.loads(scene_json), source=source)
+    scene = parse_scene(json.loads(scene_json), source=source)
+    check_scene_photometry(scene)
+    return scene
 
 
 def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') -> Scene:

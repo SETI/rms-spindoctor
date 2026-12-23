@@ -121,6 +121,10 @@ bodies:
   sub_observer_lat_deg: -49.5
   rotation_z: 180.0
   range_km: 469233.0
+  # Saturn is far outside the frame and not drawn.  Its measured CL1+CL2 curve does not cover
+  # this scene's phase of 156 degrees, so the law and exponent of that curve are stated.
+  photometric_law: minnaert
+  minnaert_k: 0.88
 stars:
   - {name: S01, v: 730.04, u: 913.92, vmag: 7.68}
   - {name: S02, v: 917.91, u: 741.23, vmag: 7.89}

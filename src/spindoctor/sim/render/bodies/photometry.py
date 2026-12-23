@@ -71,11 +71,13 @@ A row of the table may instead carry a measured Minnaert curve for each of sever
 one exponent and a coefficient for each phase bin.  A body whose row does leaves its law out
 and draws with the Minnaert law of its scene's filter (:func:`body_law`), and a body that also
 leaves ``normal_albedo`` out takes that curve's coefficient at the scene's phase as its normal
-albedo (:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A disc drawn
-at a phase outside it is refused, with a message that names the phase and the measured range.
-A disc drawn through a filter that has no curve is refused too, with a message that names the
-filter and the filters that have one, unless the body states its law, exponent, or normal
-albedo.  A filter is the combination the scene's camera catalogs, as
+albedo (:func:`table_minnaert_albedo`).  The measurement covers a range of phase.  A scene
+whose disc is at a phase outside it is refused, with a message that names the phase and the
+measured range.  A scene whose disc is in a filter that has no curve is refused too, with a
+message that names the filter and the filters that have one, unless the body states its law,
+exponent, or normal albedo.  :func:`~spindoctor.sim.scene.rules_body.check_scene_photometry`
+makes both refusals when the scene is validated, whether or not the disc reaches the frame.
+A filter is the combination the scene's camera catalogs, as
 :func:`~spindoctor.sim.instruments.resolvers.resolve_filter_combination` gives it, or None for
 a camera without a filter table.
 """
@@ -87,8 +89,9 @@ from typing import cast
 
 import numpy as np
 
-from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.errors import UnmeasuredDiscError
 from spindoctor.sim.scene.fields import body_albedo_row, body_minnaert_curve, value_or
+from spindoctor.sim.scene.rules_body import unmeasured_filter_error
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_NORMAL_ALBEDO,
@@ -286,43 +289,6 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
-class UnmeasuredDiscError(SimSceneValidationError):
-    """The refusal of a disc that its row's measured curves do not cover, by filter or phase.
-
-    Parameters:
-        message: The refusal as text.
-        body_name: The name of the body that is refused.
-    """
-
-    def __init__(self, message: str, *, body_name: str | None = None) -> None:
-        """Build the error from its text and the refused body's name.
-
-        The name is an attribute, restored on unpickling after the message alone has
-        rebuilt the error.
-        """
-        super().__init__(message)
-        self.body_name = body_name
-
-
-def _unmeasured_filter_error(body: Body, filter_name: str | None) -> UnmeasuredDiscError:
-    """The refusal of a body whose row has Minnaert curves but none for the scene's filter."""
-    entry = body_albedo_row(body.name)
-    assert entry is not None
-    assert entry.minnaert_curves is not None
-    where = 'a camera without a filter table' if filter_name is None else f'filter {filter_name}'
-    # A mesh body is drawn with Lambert shading and refuses a law or an exponent of its own.
-    offer = (
-        'a normal_albedo'
-        if body.effective_shape_model() == 'polyhedral_mesh'
-        else 'a photometric_law, a minnaert_k, or a normal_albedo'
-    )
-    return UnmeasuredDiscError(
-        f'{body.name} has no measured disc photometry in {where}: the measured filters are '
-        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.',
-        body_name=body.name,
-    )
-
-
 def body_law(body: Body, *, filter_name: str | None) -> tuple[str, float]:
     """The photometric law and Minnaert exponent a body is drawn with.
 
@@ -355,7 +321,7 @@ def body_law(body: Body, *, filter_name: str | None) -> tuple[str, float]:
     curve = body_minnaert_curve(body.name, filter_name)
     if curve is None:
         if body.photometric_law is None and body.minnaert_k is None and body.normal_albedo is None:
-            raise _unmeasured_filter_error(body, filter_name)
+            raise unmeasured_filter_error(body, filter_name)
         return (
             value_or(body.photometric_law, 'minnaert'),
             value_or(body.minnaert_k, DEFAULT_MINNAERT_K),

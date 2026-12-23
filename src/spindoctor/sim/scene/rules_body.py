@@ -14,6 +14,8 @@ module also holds what the model covers: :data:`TITAN_HAZE_SPAN_NM`,
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from spindoctor.sim.instruments.passbands import (
@@ -21,10 +23,13 @@ from spindoctor.sim.instruments.passbands import (
     has_passbands,
     solar_weighted_passband,
 )
-from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS
-from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.instruments.resolvers import resolve_filter_combination
+from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
+from spindoctor.sim.scene.fields import body_albedo_row, body_minnaert_curve
+from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, frame_rad_per_px
+from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.shared.albedo import UnmeasuredPhaseError, minnaert_curve_albedo
 
 __all__ = [
     'MAX_METHANE_BAND_FRACTION',
@@ -33,9 +38,11 @@ __all__ = [
     'TITAN_HAZE_SPAN_NM',
     'check_body_names_unique',
     'check_model_atmosphere_filters',
+    'check_scene_photometry',
     'check_shape_attributes_named',
     'methane_band_fraction',
     'uncovered_fraction',
+    'unmeasured_filter_error',
 ]
 
 TITAN_HAZE_SPAN_NM: tuple[float, float] = (430.0, 1078.0)
@@ -241,3 +248,61 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
             at='detector.filter',
             reads=['detector.filter', 'instrument', *hazy],
         )
+
+
+def unmeasured_filter_error(body: Body, filter_name: str | None) -> UnmeasuredDiscError:
+    """The refusal of a body whose row has Minnaert curves but none for the scene's filter."""
+    entry = body_albedo_row(body.name)
+    assert entry is not None
+    assert entry.minnaert_curves is not None
+    where = 'a camera without a filter table' if filter_name is None else f'filter {filter_name}'
+    # A mesh body is drawn with Lambert shading and refuses a law or an exponent of its own.
+    offer = (
+        'a normal_albedo'
+        if body.effective_shape_model() == 'polyhedral_mesh'
+        else 'a photometric_law, a minnaert_k, or a normal_albedo'
+    )
+    return UnmeasuredDiscError(
+        f'{body.name} has no measured disc photometry in {where}: the measured filters are '
+        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.',
+        body_name=body.name,
+    )
+
+
+def check_scene_photometry(scene: Scene) -> None:
+    """Refuse a scene whose body has no measured disc photometry in the scene's filter or phase.
+
+    A body whose albedo row has Minnaert curves and that states none of ``photometric_law``,
+    ``minnaert_k``, and ``normal_albedo`` is refused when the scene's filter combination has
+    no curve, or when the phase of the Sun on the body, as the renderer reads it from the
+    scene's Sun keys and the body's place in the frame, is outside the selected curve's
+    measured range.  Whether the body reaches the frame does not matter.
+
+    Parameters:
+        scene: The typed scene.
+
+    Raises:
+        UnmeasuredDiscError: If a body is refused.
+    """
+    readout = scene_readout(scene)
+    filter_name = resolve_filter_combination(
+        scene.instrument, None if scene.detector is None else scene.detector.filter
+    )
+    for body in scene.bodies or ():
+        entry = body_albedo_row(body.name)
+        if entry is None or entry.minnaert_curves is None:
+            continue
+        if body.photometric_law is not None or body.minnaert_k is not None:
+            continue
+        if body.normal_albedo is not None:
+            continue
+        curve = body_minnaert_curve(body.name, filter_name)
+        if curve is None:
+            raise unmeasured_filter_error(body, filter_name)
+        _, phase_deg = body.light_angles(
+            scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, readout)
+        )
+        try:
+            minnaert_curve_albedo(curve, math.radians(phase_deg), name=body.name or '')
+        except UnmeasuredPhaseError as error:
+            raise UnmeasuredDiscError(str(error), body_name=body.name) from error

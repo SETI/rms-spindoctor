@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 from spindoctor.schema.errors import Issue
 
-__all__ = ['SimSceneValidationError']
+__all__ = ['SimSceneValidationError', 'UnmeasuredDiscError']
 
 
 class SimSceneValidationError(ValueError):
@@ -55,3 +55,21 @@ class SimSceneValidationError(ValueError):
         """
         issue = Issue(source, at, reason, tuple(reads))
         return cls(f'{source}: {reason}', issues=(issue,))
+
+
+class UnmeasuredDiscError(SimSceneValidationError):
+    """The refusal of a disc that its row's measured curves do not cover, by filter or phase.
+
+    Parameters:
+        message: The refusal as text.
+        body_name: The name of the body that is refused.
+    """
+
+    def __init__(self, message: str, *, body_name: str | None = None) -> None:
+        """Build the error from its text and the refused body's name.
+
+        The name is an attribute, restored on unpickling after the message alone has
+        rebuilt the error.
+        """
+        super().__init__(message)
+        self.body_name = body_name

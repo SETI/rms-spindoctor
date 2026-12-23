@@ -49,7 +49,6 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import resolve_filter_combination
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
-    UnmeasuredDiscError,
     body_law,
     effective_normal_albedo,
 )
@@ -58,7 +57,7 @@ from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
-from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
     MESH_UNSUPPORTED_KEYS,

@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, ring_system_block
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
 from spindoctor.sim.render.bodies import render as render_module
@@ -21,7 +21,6 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
-    UnmeasuredDiscError,
     body_law,
     effective_normal_albedo,
     shade_surface,
@@ -36,14 +35,14 @@ from spindoctor.sim.render.bodies.render import (
 )
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
 from spindoctor.sim.scene.fields import body_albedo_row
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_PHOTOMETRIC_LAW,
     PHOTOMETRIC_LAWS,
 )
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import validate_scene, validate_sim_params
 from spindoctor.sim.shared import albedo
 from spindoctor.sim.shared.albedo import (
     UnmeasuredPhaseError,
@@ -288,7 +287,7 @@ def test_a_small_moon_row_has_one_albedo_at_every_phase(name: str) -> None:
     row = body_albedo_row(name)
     assert row is not None
     assert row.phase_curve is None
-    assert row.minnaert_curve is None
+    assert row.minnaert_curves is None
 
 
 @pytest.mark.parametrize('name', list(_SMALL_MOON_ROWS))
@@ -1011,45 +1010,58 @@ def test_a_mesh_saturn_refusal_recommends_only_the_normal_albedo() -> None:
     assert 'photometric_law' not in str(caught.value)
 
 
-def test_a_small_saturn_outside_the_frame_in_an_unmeasured_filter_is_not_refused() -> None:
-    """A disc that reaches no pixel of the frame needs no measured curve, whatever its size."""
+def _saturn_keys(**keys: Any) -> dict[str, Any]:
+    """The Saturn body of a scene, with further keys."""
+    return disc_body(64.0, 64.0, 30.0, name='SATURN', range_km=5.6e6, **keys)
+
+
+def test_the_scene_check_refuses_saturn_in_an_unmeasured_filter() -> None:
+    """The scene check names the filter, before anything is drawn."""
+    with pytest.raises(UnmeasuredDiscError, match=r'in filter P0\+GRN'):
+        validate_scene(_saturn_scene(filter='P0+GRN'))
+
+
+def test_the_scene_check_refuses_saturn_at_an_unmeasured_phase() -> None:
+    """The scene check names the phase, from the Sun keys the renderer reads."""
+    scene = _saturn_scene(filter='CL1+CL2')
+    scene['sun']['phase_angle'] = 10.0
+    with pytest.raises(UnmeasuredDiscError, match='phase of 10 degrees'):
+        validate_scene(scene)
+
+
+def test_the_scene_check_refuses_a_saturn_outside_the_frame() -> None:
+    """The refusal does not depend on whether the disc reaches the frame."""
     scene = _saturn_scene(filter='P0+GRN')
-    scene['bodies'][0]['center_v'] = 3000.0
-    image, _ = render_scene(scene)
-    assert np.isfinite(image).all()
-
-
-def test_a_tiny_saturn_outside_the_frame_in_an_unmeasured_filter_is_not_refused() -> None:
-    """A disc drawn in a box of its own that lies outside the image is not refused."""
-    scene = _saturn_scene(filter='P0+GRN')
-    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 1.0, 'semi_b_px': 1.0})
-    image, _ = render_scene(scene)
-    assert np.isfinite(image).all()
-
-
-def test_a_saturn_just_outside_the_image_in_an_unmeasured_filter_draws_nothing() -> None:
-    """A disc whose padding but not whose drawing reaches the image is not refused."""
-
-    def scene(**keys: Any) -> dict[str, Any]:
-        return frame_scene(
-            instrument='coiss_nac',
-            size=64,
-            bodies=[disc_body(90.0, 32.0, 20.0, name='SATURN', range_km=5.6e6, **keys)],
-            sun={'illumination_angle': 20.0, 'phase_angle': 40.0},
-            detector={'filter': 'P0+GRN'},
-        )
-
-    bare, _ = render_scene(scene())
-    stated, _ = render_scene(scene(normal_albedo=0.5))
-    np.testing.assert_array_equal(bare, stated)
-
-
-def test_a_saturn_in_an_unmeasured_filter_inside_the_image_is_still_refused() -> None:
-    """A disc that puts light in the image is refused, whichever way it is drawn."""
-    scene = _saturn_scene(filter='P0+GRN')
-    scene['bodies'][0].update({'semi_a_px': 1.0, 'semi_b_px': 1.0})
-    with pytest.raises(SimSceneValidationError, match=r'in filter P0\+GRN'):
+    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 200.0, 'semi_b_px': 200.0})
+    with pytest.raises(UnmeasuredDiscError, match=r'in filter P0\+GRN'):
         render_scene(scene)
+
+
+def test_the_scene_check_refuses_a_mesh_saturn_with_the_albedo_alone_offered() -> None:
+    """A mesh body is offered only a normal albedo."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'] = [_saturn_keys(shape_model='polyhedral_mesh', mesh_lumpiness=0.3)]
+    with pytest.raises(UnmeasuredDiscError) as caught:
+        validate_scene(scene)
+    assert 'State a normal_albedo of its own' in str(caught.value)
+
+
+def test_the_scene_check_takes_a_stated_law_at_an_unmeasured_phase() -> None:
+    """A Saturn that states its law takes the geometric-albedo derivation there."""
+    scene = _saturn_scene(filter='CL1+CL2')
+    scene['sun']['phase_angle'] = 10.0
+    scene['bodies'] = [_saturn_keys(photometric_law='minnaert')]
+    image, _ = render_scene(scene)
+    assert np.isfinite(image).all()
+
+
+@pytest.mark.parametrize('keys', [{'photometric_law': 'minnaert'}, {'normal_albedo': 0.5}])
+def test_the_scene_check_takes_a_stated_key_in_an_unmeasured_filter(keys: dict[str, Any]) -> None:
+    """A Saturn that states its law or albedo draws in a filter with no curve."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'] = [_saturn_keys(**keys)]
+    image, _ = render_scene(scene)
+    assert np.isfinite(image).all()
 
 
 def test_the_refusal_of_an_unmeasured_disc_survives_a_pickle_round_trip() -> None:
@@ -1058,24 +1070,3 @@ def test_the_refusal_of_an_unmeasured_disc_survives_a_pickle_round_trip() -> Non
     copy = pickle.loads(pickle.dumps(refusal))
     assert str(copy) == str(refusal)
     assert copy.body_name == 'SATURN'
-
-
-def test_a_dark_saturn_in_an_unmeasured_filter_hides_the_rings_behind_it() -> None:
-    """A back-lit disc adds no light, yet its opaque silhouette is composited as any body's."""
-    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 6.0, 'orbit': {'a_px': 12.0}}
-
-    def scene(**keys: Any) -> dict[str, Any]:
-        return frame_scene(
-            instrument='coiss_nac',
-            size=64,
-            bodies=[disc_body(32.0, 32.0, 20.0, name='SATURN', range_km=5.6e6, **keys)],
-            sun={'illumination_angle': 20.0, 'phase_angle': 180.0},
-            detector={'filter': 'P0+GRN'},
-            ring_system=ring_system_block(
-                32.0, 32.0, [ringlet], opening_deg_obs=60.0, range_km=1e7
-            ),
-        )
-
-    bare, _ = render_scene(scene())
-    stated, _ = render_scene(scene(normal_albedo=0.5))
-    np.testing.assert_array_equal(bare, stated)

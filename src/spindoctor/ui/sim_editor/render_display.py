@@ -60,7 +60,6 @@ from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.schema import parse
 from spindoctor.sim.instruments.navigator_link import scene_camera_block
-from spindoctor.sim.render.bodies.photometry import UnmeasuredDiscError
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
@@ -229,7 +228,6 @@ class RenderDisplay:
         self.verdict_runner = VerdictRunner(parent, work=self._run_verdict)
         self.verdict_runner.ready.connect(self._show_verdict)
         self.verdict_runner.failed.connect(self._show_verdict_failure)
-        self.verdict_runner.failed_with.connect(self._show_worker_refusal)
         # The real frame behind the picture, with which the navigated frame blends.
         self.background = RealBackground(
             parent,
@@ -246,7 +244,6 @@ class RenderDisplay:
         self.full_render_runner = FullRenderRunner(parent, work=full_render_work)
         self.full_render_runner.ready.connect(self._show_full_render)
         self.full_render_runner.failed.connect(self._show_full_render_failure)
-        self.full_render_runner.failed_with.connect(self._show_worker_refusal)
         self._idle_timer = QTimer(parent)
         self._idle_timer.setSingleShot(True)
         self._idle_timer.setInterval(round(full_render_delay_sec * 1000.0))
@@ -465,20 +462,6 @@ class RenderDisplay:
         self._show_picture(result.image, result.meta, scene, full_render=True)
         if not self._reads_navigated_frame(scene):
             self.units_label.setText(self._with_camera_note(result.units_summary, scene))
-
-    def _show_worker_refusal(self, error: BaseException) -> None:
-        """Show a disc photometry refusal from a background render in the scene panels.
-
-        The preview can succeed where a background render refuses, since the full render
-        draws the scene with another margin and the verdict render with the planted offset.
-        The runner emits only for its latest request, so the refusal is of the scene on screen.
-
-        Parameters:
-            error: The exception that the failed render raised.
-        """
-        if isinstance(error, UnmeasuredDiscError):
-            for panel in self._panels():
-                panel.show_refusal(error)
 
     def _show_full_render_failure(self, error: str) -> None:
         """Report a failed full render in the status bar.
