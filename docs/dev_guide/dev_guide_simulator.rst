@@ -3640,8 +3640,12 @@ keys is refused there too. A body that states a ``normal_albedo``, a ``photometr
 unmeasured filter, or outside the measured range, states the albedo or the law of its disc,
 even when the disc lies outside the frame. A body that states a law or an exponent, but no
 albedo, at a phase outside the range takes the geometric-albedo derivation of the row's
-``value``. A key that such a body leaves out takes the declared default, the exponent
-included. A body that states the default law takes the geometric-albedo derivation of the
+``value``. The law that such a body leaves out is the Minnaert law, as for every row with
+curves. An exponent that it leaves out takes the declared default only when the filter has
+no curve. When the filter has a curve, the omitted exponent is the curve's whatever the
+phase, so for Saturn through ``CL1+CL2`` a scene that states ``photometric_law: minnaert``
+and no ``minnaert_k`` draws with 0.88 outside the measured range, and only the albedo
+falls back. A body that states the default law takes the geometric-albedo derivation of the
 row's ``value``, as for a row without a curve. The scene editor shows no law and no derived
 albedo for a disc that the scene check refuses.
 
@@ -3692,8 +3696,9 @@ the wide-angle wavelength and the cameras the frames came from. The narrow-angle
 no ``CL1+BL1`` combination.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
-summary tables, up to 5 frames in each 15 degree bin, each with the disc center and the limb
-in view. Clear-combination exposures longer than 20 ms saturate the lit disc, so the CL1+CL2
+summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
+shows the disc center and the limb; from 135 degrees on the frames show the lit part near the
+limb. Clear-combination exposures longer than 20 ms saturate the lit disc, so the CL1+CL2
 frames are exposures of 20 ms or less. All three curves use the same masks and the same
 frame limits: a limb margin of at most 15 px and a Minnaert fit residual of at most 0.25 in
 ln I/F, which every CL1+GRN frame meets (its largest residual is 0.12 and its largest margin

@@ -852,10 +852,11 @@ centers of the first and last bins, ``K`` holds the end bin's value inside the m
 range. A phase outside the measured range is refused (see :ref:`the simulator guide
 <sim-minnaert-curves>`), since a curve is not extended beyond its frames. A filter that has
 no curve is refused too. The renderer raises a scene validation error that names the filter
-and the filters that have a curve. A body that states its own ``normal_albedo``,
-``photometric_law``, or ``minnaert_k`` is drawn as stated and never refused. A camera
-without a filter table has no filter, so a body that states none of the three is refused
-there as well.
+and the filters that have a curve. An ellipsoid body that states its own ``normal_albedo``,
+``photometric_law``, or ``minnaert_k`` is drawn as stated and never refused. A mesh body
+(``polyhedral_mesh``) refuses the law and the exponent, so it states ``normal_albedo``. A
+camera without a filter table has no filter, so a body that states none of the three is
+refused there as well.
 
 Saturn's curve is the disc photometry measured in issue 1672 on Cassini ISS frames of the
 planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4

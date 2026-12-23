@@ -63,8 +63,9 @@
 # refuses the disc with a message that names the phase and the range, never holding the
 # nearest value (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A filter with no
 # curve has no measurement either: the renderer refuses the disc with a message that names
-# the filter and the filters that have a curve.  A scene that states normal_albedo,
-# photometric_law, or minnaert_k is not refused.  The navigator reads only quantity and value.
+# the filter and the filters that have a curve.  An ellipsoid body that states normal_albedo,
+# photometric_law, or minnaert_k is not refused.  A polyhedral_mesh body refuses the law and
+# the exponent, so it states normal_albedo.  The navigator reads only quantity and value.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published
