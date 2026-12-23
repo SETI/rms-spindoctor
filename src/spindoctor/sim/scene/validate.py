@@ -27,6 +27,7 @@ from typing import Any
 from spindoctor.schema import SchemaError, parse
 from spindoctor.schema.errors import describe_value
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.fields import configuration_digest
 from spindoctor.sim.scene.rules_body import (
     check_body_names_unique,
     check_model_atmosphere_filters,
@@ -52,16 +53,25 @@ __all__ = [
 # A handful of entries.  Validation is cheap next to a render, so a scene that has
 # dropped out of the cache costs little to check again.
 @lru_cache(maxsize=8)
-def _validate_scene_json(scene_json: str, source: str) -> Scene:
+def _validate_scene_json(scene_json: str, source: str, config_digest: str) -> Scene:
     """Validate the scene that ``scene_json`` encodes, once per scene and source.
 
     The mapping checked is decoded from the scene's JSON, as the renderer's input
     is, so validation sees the values the pipeline reads.  A refused scene raises
     every time, since ``lru_cache`` does not cache exceptions.  The typed scene is
-    frozen, so every caller can share the cached one.
+    frozen, so every caller can share the cached one.  The scene check reads the installed
+    albedo table, which the scene's JSON does not hold, so the configuration's digest is part of
+    the key.
     """
     scene = parse_scene(json.loads(scene_json), source=source)
-    check_scene_photometry(scene)
+    check_scene_photometry(scene, source=source)
+    return scene
+
+
+def _parse_checked(sim_params: Mapping[str, Any], source: str) -> Scene:
+    """Parse a scene outside the cache and refuse a disc whose photometry is not measured."""
+    scene = parse_scene(sim_params, source=source)
+    check_scene_photometry(scene, source=source)
     return scene
 
 
@@ -97,12 +107,12 @@ def validate_scene(sim_params: dict[str, Any], *, source: str = 'sim_params') ->
     """
     integer_keys = _refuse_non_file_values(sim_params, source=source)
     if integer_keys:
-        return parse_scene(sim_params, source=source)
+        return _parse_checked(sim_params, source)
     try:
         scene_json = json.dumps(sim_params, sort_keys=True)
     except (TypeError, ValueError):
-        return parse_scene(sim_params, source=source)
-    scene = _validate_scene_json(scene_json, source)
+        return _parse_checked(sim_params, source)
+    scene = _validate_scene_json(scene_json, source, configuration_digest())
     # The Sun-distance body is checked against the loaded kernels, which the cache key
     # does not hold, so a cached scene is checked again.
     check_distance_body(scene, source=source)
@@ -311,7 +321,7 @@ def _refuse_non_file_value(value: Any, path: str, *, source: str) -> bool:
 def validate_sim_params(
     sim_params: dict[str, Any], *, source: str = 'sim_params'
 ) -> dict[str, Any]:
-    """Validate a flat ``sim_params`` mapping with :func:`parse_scene`.
+    """Validate a flat ``sim_params`` mapping with :func:`parse_scene` and the scene check.
 
     This is the validation core shared by
     :func:`~spindoctor.sim.scene.io.load_sim_scene`,
@@ -331,5 +341,5 @@ def validate_sim_params(
         SimSceneValidationError: On any unknown or invalid field, or a null at any
             depth.
     """
-    parse_scene(sim_params, source=source)
+    _parse_checked(sim_params, source)
     return sim_params

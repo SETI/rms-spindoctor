@@ -652,3 +652,21 @@ def test_a_refusal_of_another_key_does_not_blank_the_photometry_rows(model: Any)
         c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
     )
     assert _shown(row) != ''
+
+
+def test_the_panel_blanks_the_photometry_rows_from_the_scene_before_any_preview(model: Any) -> None:
+    """Removing the only override of a refused Saturn blanks its rows, and fixing the filter
+    shows their values again, with no preview in between."""
+    scene = _saturn_scene('P0+GRN')
+    scene['bodies'][0]['normal_albedo'] = 0.5
+    model.apply_scene(scene)
+    panel = model.object_tabs.body_panels[0]
+    panel.show_effective(model.sim_params)
+    rows = {key: row for c in panel.groups.values() for key, row in c.rows.items()}
+    rows['normal_albedo'].set_check.setChecked(False)
+    rows['minnaert_k'].set_check.setChecked(True)
+    assert rows['minnaert_k'].value() is None
+    model.sim_params['detector']['filter'] = 'CL1+GRN'
+    rows['minnaert_k'].set_check.setChecked(False)
+    panel.show_effective(model.sim_params)
+    assert _shown(rows['minnaert_k']) != ''

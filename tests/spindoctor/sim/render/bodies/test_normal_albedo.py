@@ -9,12 +9,15 @@ out takes the value derived from its published row, and a stated value overrides
 
 import pickle
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
@@ -37,6 +40,7 @@ from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
 from spindoctor.sim.scene.fields import body_albedo_row
+from spindoctor.sim.scene.io import save_sim_scene
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_PHOTOMETRIC_LAW,
@@ -1069,4 +1073,75 @@ def test_the_refusal_of_an_unmeasured_disc_survives_a_pickle_round_trip() -> Non
     refusal = UnmeasuredDiscError('SATURN has no measured disc photometry', body_name='SATURN')
     copy = pickle.loads(pickle.dumps(refusal))
     assert str(copy) == str(refusal)
+    assert copy.body_name == 'SATURN'
+
+
+def test_saving_a_scene_that_the_scene_check_refuses_raises(tmp_path: Path) -> None:
+    """A scene that load would refuse is not written."""
+    with pytest.raises(UnmeasuredDiscError, match=r'in filter P0\+GRN'):
+        save_sim_scene(_saturn_scene(filter='P0+GRN'), tmp_path / 'refused.yaml')
+    assert not (tmp_path / 'refused.yaml').exists()
+
+
+def test_validating_sim_params_applies_the_scene_check() -> None:
+    """The validation core that scene authors call refuses the disc as the renderer does."""
+    with pytest.raises(UnmeasuredDiscError, match=r'in filter P0\+GRN'):
+        validate_sim_params(_saturn_scene(filter='P0+GRN'))
+
+
+def test_the_scene_check_reads_the_installed_albedo_table(
+    nav_config_with: NavConfigWith, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scene that passed is checked again once the table's measured range narrows."""
+    scene = _saturn_scene(filter='CL1+CL2')
+    scene['sun']['phase_angle'] = 13.0
+    validate_scene(scene)
+    narrow = nav_config_with(
+        {
+            'sky': {
+                'bodies': {
+                    'albedo': {
+                        'SATURN': {'minnaert_curves': {'CL1+CL2': {'measured_phase_min_deg': 14.0}}}
+                    }
+                }
+            }
+        }
+    )
+    monkeypatch.setattr(DEFAULT_CONFIG, '_nav_config', narrow.nav_config)
+    with pytest.raises(UnmeasuredDiscError, match='phase of 13 degrees'):
+        validate_scene(scene)
+
+
+@pytest.mark.parametrize(
+    ('scene', 'path', 'read'),
+    [
+        (_saturn_scene(filter='P0+GRN'), 'bodies[0].photometric_law', 'detector.filter'),
+        (
+            {**_saturn_scene(filter='CL1+CL2'), 'sun': {'phase_angle': 10.0}},
+            'bodies[0].photometric_law',
+            'sun.phase_angle',
+        ),
+    ],
+    ids=['filter', 'phase'],
+)
+def test_the_refusal_names_the_source_the_body_and_the_keys_that_clear_it(
+    scene: dict[str, Any], path: str, read: str
+) -> None:
+    """The refusal carries the file, the body's key at fault, and the keys it reads."""
+    with pytest.raises(UnmeasuredDiscError) as caught:
+        validate_scene(scene, source='scene.yaml')
+    issue = caught.value.issues[0]
+    assert str(caught.value).startswith(f'scene.yaml: {path}: ')
+    assert issue.source == 'scene.yaml'
+    assert issue.path == path
+    assert read in issue.reads
+    assert 'bodies[0].normal_albedo' in issue.reads
+
+
+def test_the_refusal_keeps_its_issues_through_a_pickle_round_trip() -> None:
+    """A worker process sends the refusal back with its structure."""
+    with pytest.raises(UnmeasuredDiscError) as caught:
+        validate_scene(_saturn_scene(filter='P0+GRN'), source='scene.yaml')
+    copy = pickle.loads(pickle.dumps(caught.value))
+    assert copy.issues == caught.value.issues
     assert copy.body_name == 'SATURN'

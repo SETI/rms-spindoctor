@@ -18,6 +18,7 @@ import math
 
 import numpy as np
 
+from spindoctor.schema.errors import Issue
 from spindoctor.sim.instruments.passbands import (
     Passband,
     has_passbands,
@@ -37,6 +38,7 @@ __all__ = [
     'METHANE_BANDS_NM',
     'TITAN_HAZE_SPAN_NM',
     'check_body_names_unique',
+    'check_body_photometry',
     'check_model_atmosphere_filters',
     'check_scene_photometry',
     'check_shape_attributes_named',
@@ -250,8 +252,44 @@ def check_model_atmosphere_filters(scene: Scene, *, source: str) -> None:
         )
 
 
-def unmeasured_filter_error(body: Body, filter_name: str | None) -> UnmeasuredDiscError:
-    """The refusal of a body whose row has Minnaert curves but none for the scene's filter."""
+def _unmeasured_disc_error(
+    body: Body, reason: str, *, source: str | None, index: int | None, at: str
+) -> UnmeasuredDiscError:
+    """The refusal of a body whose measured photometry does not cover the scene.
+
+    Parameters:
+        body: The refused body.
+        reason: What is wrong.
+        source: The label that begins the message, or None for a message without a place.
+        index: The body's position in the scene's ``bodies`` list, or None when unknown.
+        at: The key that the refusal names beside the body's own: ``'detector.filter'`` or
+            ``'sun.phase_angle'``.
+
+    Returns:
+        The error, with its issue when ``source`` and ``index`` are given.
+    """
+    if source is None or index is None:
+        return UnmeasuredDiscError(reason, body_name=body.name)
+    keys = [f'bodies[{index}].{key}' for key in ('photometric_law', 'minnaert_k', 'normal_albedo')]
+    issue = Issue(source, keys[0], reason, (at, *keys))
+    return UnmeasuredDiscError(str(issue), body_name=body.name, issues=(issue,))
+
+
+def unmeasured_filter_error(
+    body: Body, filter_name: str | None, *, source: str | None = None, index: int | None = None
+) -> UnmeasuredDiscError:
+    """The refusal of a body whose row has Minnaert curves but none for the scene's filter.
+
+    Parameters:
+        body: The refused body.
+        filter_name: The scene's filter combination, or None for a camera without a filter
+            table.
+        source: The label that begins the message, or None for a message without a place.
+        index: The body's position in the scene's ``bodies`` list, or None when unknown.
+
+    Returns:
+        The error.
+    """
     entry = body_albedo_row(body.name)
     assert entry is not None
     assert entry.minnaert_curves is not None
@@ -262,15 +300,15 @@ def unmeasured_filter_error(body: Body, filter_name: str | None) -> UnmeasuredDi
         if body.effective_shape_model() == 'polyhedral_mesh'
         else 'a photometric_law, a minnaert_k, or a normal_albedo'
     )
-    return UnmeasuredDiscError(
+    reason = (
         f'{body.name} has no measured disc photometry in {where}: the measured filters are '
-        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.',
-        body_name=body.name,
+        f'{", ".join(sorted(entry.minnaert_curves))}. State {offer} of its own to draw it here.'
     )
+    return _unmeasured_disc_error(body, reason, source=source, index=index, at='detector.filter')
 
 
-def check_scene_photometry(scene: Scene) -> None:
-    """Refuse a scene whose body has no measured disc photometry in the scene's filter or phase.
+def check_body_photometry(scene: Scene, index: int, *, source: str) -> None:
+    """Refuse a body that has no measured disc photometry in the scene's filter or phase.
 
     A body whose albedo row has Minnaert curves and that states none of ``photometric_law``,
     ``minnaert_k``, and ``normal_albedo`` is refused when the scene's filter combination has
@@ -280,29 +318,47 @@ def check_scene_photometry(scene: Scene) -> None:
 
     Parameters:
         scene: The typed scene.
+        index: The body's position in the scene's ``bodies`` list.
+        source: The label that begins the message, such as the path of the scene file.
+
+    Raises:
+        UnmeasuredDiscError: If the body is refused.
+    """
+    body = (scene.bodies or ())[index]
+    entry = body_albedo_row(body.name)
+    if entry is None or entry.minnaert_curves is None:
+        return
+    if body.photometric_law is not None or body.minnaert_k is not None:
+        return
+    if body.normal_albedo is not None:
+        return
+    filter_name = resolve_filter_combination(
+        scene.instrument, None if scene.detector is None else scene.detector.filter
+    )
+    curve = body_minnaert_curve(body.name, filter_name)
+    if curve is None:
+        raise unmeasured_filter_error(body, filter_name, source=source, index=index)
+    _, phase_deg = body.light_angles(
+        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
+    )
+    try:
+        minnaert_curve_albedo(curve, math.radians(phase_deg), name=body.name or '')
+    except UnmeasuredPhaseError as error:
+        raise _unmeasured_disc_error(
+            body, str(error), source=source, index=index, at='sun.phase_angle'
+        ) from error
+
+
+def check_scene_photometry(scene: Scene, *, source: str = 'sim_params') -> None:
+    """Refuse a scene whose bodies have no measured disc photometry (see
+    :func:`check_body_photometry`).
+
+    Parameters:
+        scene: The typed scene.
+        source: The label that begins the message, such as the path of the scene file.
 
     Raises:
         UnmeasuredDiscError: If a body is refused.
     """
-    readout = scene_readout(scene)
-    filter_name = resolve_filter_combination(
-        scene.instrument, None if scene.detector is None else scene.detector.filter
-    )
-    for body in scene.bodies or ():
-        entry = body_albedo_row(body.name)
-        if entry is None or entry.minnaert_curves is None:
-            continue
-        if body.photometric_law is not None or body.minnaert_k is not None:
-            continue
-        if body.normal_albedo is not None:
-            continue
-        curve = body_minnaert_curve(body.name, filter_name)
-        if curve is None:
-            raise unmeasured_filter_error(body, filter_name)
-        _, phase_deg = body.light_angles(
-            scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, readout)
-        )
-        try:
-            minnaert_curve_albedo(curve, math.radians(phase_deg), name=body.name or '')
-        except UnmeasuredPhaseError as error:
-            raise UnmeasuredDiscError(str(error), body_name=body.name) from error
+    for index in range(len(scene.bodies or ())):
+        check_body_photometry(scene, index, source=source)

@@ -63,13 +63,16 @@ class UnmeasuredDiscError(SimSceneValidationError):
     Parameters:
         message: The refusal as text.
         body_name: The name of the body that is refused.
+        issues: The problems that the text describes (see :class:`SimSceneValidationError`).
     """
 
-    def __init__(self, message: str, *, body_name: str | None = None) -> None:
-        """Build the error from its text and the refused body's name.
+    def __init__(
+        self, message: str, *, body_name: str | None = None, issues: Sequence[Issue] = ()
+    ) -> None:
+        """Build the error from its text, the refused body's name, and its issues.
 
-        The name is an attribute, restored on unpickling after the message alone has
-        rebuilt the error.
+        The name and the issues are attributes, restored on unpickling after the message
+        alone has rebuilt the error.
         """
-        super().__init__(message)
+        super().__init__(message, issues=issues)
         self.body_name = body_name

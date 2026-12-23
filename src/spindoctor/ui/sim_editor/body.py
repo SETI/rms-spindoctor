@@ -70,7 +70,7 @@ from spindoctor.sim.scene.idealized import (
     body_km_per_pixel,
     body_range_km,
 )
-from spindoctor.sim.scene.rules_body import check_body_names_unique
+from spindoctor.sim.scene.rules_body import check_body_names_unique, check_body_photometry
 from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
@@ -217,6 +217,25 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
         )
     except (DiscMeanNotReproducibleError, SimSceneValidationError):
         return None
+
+
+def _photometry_refused(scene: Mapping[str, Any], index: int) -> bool:
+    """Whether the scene check refuses one body for lack of measured disc photometry.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        True if the check raises an unmeasured-disc refusal for the body.
+    """
+    try:
+        check_body_photometry(parse_scene(scene), index, source='scene')
+    except UnmeasuredDiscError:
+        return True
+    except (SimSceneValidationError, IndexError):
+        return False
+    return False
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -428,8 +447,6 @@ class BodyPanel:
         self._owned = {key for _, keys in BODY_SUB_PANELS for key in keys}
         # The loaded body's keys that no control edits, kept as loaded.
         self._unowned: dict[str, Any] = {}
-        # The photometry keys that the last preview's refusal says the render cannot draw.
-        self._refused_keys: tuple[str, ...] = ()
         low_box, high_box = self._crater_boxes()
         self._crater_ranges = (
             (low_box.minimum(), low_box.maximum()),
@@ -484,21 +501,27 @@ class BodyPanel:
 
     def show_effective(self, scene: Mapping[str, Any]) -> None:
         """Show the renderer's value of each unset key, and the size that the range gives."""
-        self._show_values(body_effective_values(scene, self.index))
+        self._show_values(body_effective_values(scene, self.index), scene)
         self.range_info.setText(body_range_info(scene, self.index))
 
-    def _show_values(self, values: Mapping[str, Any]) -> None:
-        """Show the renderer's values in the unset rows."""
+    def _show_values(self, values: Mapping[str, Any], scene: Mapping[str, Any]) -> None:
+        """Show the renderer's values in the unset rows, and the refused photometry rows blank."""
         self._widen_crater_bounds()
         for controls in self.groups.values():
             controls.show_unset(values)
-        self._show_refused_keys()
+        self._show_refused_keys(scene)
         self._show_unused()
 
-    def _show_refused_keys(self) -> None:
-        """Show the keys that the last preview refused blank, with their rows refused."""
+    def _show_refused_keys(self, scene: Mapping[str, Any]) -> None:
+        """Show the photometry rows blank and refused when the scene's check refuses the body.
+
+        The refusal is a function of the scene alone, so it is read from the scene as it
+        stands and not from the last preview.
+        """
+        if not _photometry_refused(scene, self.index):
+            return
         for controls in self.groups.values():
-            for key in self._refused_keys:
+            for key in ('photometric_law', 'minnaert_k', 'normal_albedo'):
                 if key in controls.rows:
                     controls.rows[key].show_unset(REFUSED)
 
@@ -516,13 +539,7 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
-        name = (self._scene().get('bodies') or [{}])[self.index].get('name')
-        self._refused_keys = (
-            ('photometric_law', 'minnaert_k', 'normal_albedo')
-            if isinstance(error, UnmeasuredDiscError) and error.body_name == name
-            else ()
-        )
-        self._show_refused_keys()
+            self._show_refused_keys(self._scene())
         reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)
@@ -533,10 +550,11 @@ class BodyPanel:
         values = body_effective_values(scene, self.index)
         self.range_info.setText(body_range_info(scene, self.index))
         if values:
-            self._show_values(values)
+            self._show_values(values, scene)
         else:
             for controls in self.groups.values():
                 controls.show_refused()
+            self._show_refused_keys(scene)
 
     def _show_unused(self) -> None:
         """Gray out each key that the body does not use, and tie the crater radii."""
