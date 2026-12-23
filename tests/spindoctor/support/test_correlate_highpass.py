@@ -329,9 +329,14 @@ def test_odd_upsampling_stops_alike_on_mirrored_scenes() -> None:
     assert stops == [True, True]
 
 
+@pytest.mark.parametrize('blob_shift_v', [10.0, 10.2])
 def test_a_refined_offset_at_the_window_bound_flags_at_edge(
-    monkeypatch: pytest.MonkeyPatch,
+    blob_shift_v: float, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The offset test alone sets at_edge: the peak is a local maximum, not on a slope."""
-    result = _pyramid_with_ncc_peaking_at(monkeypatch, 9.4, (128, 0), 10.2)
+    """The offset test alone sets at_edge, on the 10 px bound and past it.
+
+    The peak is a local maximum, not on a slope.
+    """
+    result = _pyramid_with_ncc_peaking_at(monkeypatch, 9.4, (128, 0), blob_shift_v)
+    assert result['offset'][0] == pytest.approx(blob_shift_v, abs=1.0 / 128.0)
     assert result['at_edge']

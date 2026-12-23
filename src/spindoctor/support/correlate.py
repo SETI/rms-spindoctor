@@ -696,8 +696,9 @@ def nms_topk(
             ``|dU| < max_offset_vu[1]`` are eligible (strict inequality:
             peaks at the exact window boundary are excluded because they
             signal a clipped search and cannot be trusted; the pyramid
-            driver additionally marks a final peak that has a higher
-            neighbor, which can lie on the boundary, as spurious).
+            driver additionally marks a final peak as at the edge when a
+            higher neighbor lies on or beyond the boundary; a higher
+            neighbor inside the window does not count).
             Signed offsets are derived from the
             FFT-convention wrap-around used by :func:`int_to_signed`.
 
