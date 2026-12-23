@@ -413,3 +413,24 @@ def test_blob_detection_snr_is_that_of_the_pixels_that_were_read(fake_obs: FakeO
     lost[missing] = 0.0
     context = dataclasses.replace(bare_nav_context(fake_obs, lost), missing_data_mask_ext=missing)
     assert model._blob_detection_snr(context) == pytest.approx(complete, rel=0.2)
+
+
+def test_blob_detection_snr_sees_a_body_the_pointing_error_moves_off_lost_lines(
+    fake_obs: FakeObs,
+) -> None:
+    """A body predicted wholly over lost lines is seen where the margin lets it move off them.
+
+    The true body sits five rows below its predicted place, the extended-FOV margin, so its
+    lower part falls on lines that were read.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    rng = np.random.default_rng(seed=5)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    assert model._body_mask is not None
+    image[np.roll(model._body_mask, 5, axis=0)] += 20.0
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[rows[0] : rows[-1] + 1, :] = True
+    image[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, image), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) > 5.0

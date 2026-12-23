@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import scipy.ndimage as ndimage
+from scipy import signal
 
 from spindoctor.annotation import (
     TEXTINFO_BOTTOM_ARROW,
@@ -238,23 +239,24 @@ class NavModelBodyBase(NavModel):
         assert self._model_img is not None
         assert self._body_mask is not None
         image_ext = np.asarray(context.image_ext, np.float64)
-        valid_mask = (
+        observable_mask = (
             np.asarray(context.sensor_mask_ext, bool)
             & ~np.asarray(context.saturation_mask_ext, bool)
             & ~np.asarray(context.cosmic_ray_mask_ext, bool)
-            & ~np.asarray(context.missing_data_mask_ext, bool)
         )
+        missing_mask = np.asarray(context.missing_data_mask_ext, bool)
+        valid_mask = observable_mask & ~missing_mask
         # Count only *observable* lit pixels: a mostly-offscreen body's
         # silhouette extends past the sensor, and predicted flux that can
         # never land on a valid pixel must not inflate N (it would push
         # the top-N median into the sky population and falsely veto the
         # visible part of the body).
-        lit_mask = self._body_mask & (self._model_img > 0.0) & valid_mask
-        lit_weights = np.asarray(self._model_img, np.float64)[lit_mask]
-        weight_sq_sum = float((lit_weights * lit_weights).sum())
+        lit_mask = self._body_mask & (self._model_img > 0.0) & observable_mask
+        lit_model = np.where(lit_mask, np.asarray(self._model_img, np.float64), 0.0)
+        weight_sum, weight_sq_sum = self._lit_weight_sums(lit_model, missing_mask)
         if weight_sq_sum <= 0.0:
             return 0.0
-        n_lit = max(1, int(float(lit_weights.sum()) ** 2 / weight_sq_sum))
+        n_lit = max(1, int(weight_sum**2 / weight_sq_sum))
         background, sky_sigma = estimate_background_and_sky_sigma(
             image_ext,
             valid_mask,
@@ -283,6 +285,47 @@ class NavModelBodyBase(NavModel):
         # n_top == n_window gives quantile 0.5, i.e. no correction.
         null_sigma = NormalDist().inv_cdf(1.0 - n_top / (2.0 * n_window))
         return max(0.0, observed_sigma - null_sigma)
+
+    def _lit_weight_sums(
+        self, lit_model: NDArrayFloatType, missing_mask: NDArrayBoolType
+    ) -> tuple[float, float]:
+        """Return the sums of the lit weights and their squares that can land on read pixels.
+
+        The body's true position differs from the prediction by the pointing error, up to
+        the extended-FOV margins, so lost pixels under the predicted silhouette do not hide
+        the body: the sums are those at the offset within the margins that puts the most lit
+        flux on pixels that were read.  With no missing pixel that is the predicted position.
+
+        Parameters:
+            lit_model: The rendered brightness at the observable lit pixels, zero elsewhere.
+            missing_mask: ``True`` where a pixel is missing.
+
+        Returns:
+            The sum of the weights and the sum of their squares.
+        """
+        if not missing_mask.any():
+            return float(lit_model.sum()), float((lit_model * lit_model).sum())
+        rows, cols = np.nonzero(lit_model)
+        if rows.size == 0:
+            return 0.0, 0.0
+        margin_v = int(self._obs.extfov_margin_v)
+        margin_u = int(self._obs.extfov_margin_u)
+        r0, r1 = int(rows.min()), int(rows.max()) + 1
+        c0, c1 = int(cols.min()), int(cols.max()) + 1
+        weights = lit_model[r0:r1, c0:c1]
+        # The read pixels over the silhouette's box grown by the margins; beyond the array
+        # nothing is read.
+        read = np.zeros((r1 - r0 + 2 * margin_v, c1 - c0 + 2 * margin_u), dtype=np.float64)
+        src_r0, src_r1 = max(0, r0 - margin_v), min(lit_model.shape[0], r1 + margin_v)
+        src_c0, src_c1 = max(0, c0 - margin_u), min(lit_model.shape[1], c1 + margin_u)
+        read[
+            src_r0 - (r0 - margin_v) : src_r1 - (r0 - margin_v),
+            src_c0 - (c0 - margin_u) : src_c1 - (c0 - margin_u),
+        ] = ~missing_mask[src_r0:src_r1, src_c0:src_c1]
+        flux_read = signal.correlate(read, weights, mode='valid', method='fft')
+        best = np.unravel_index(int(np.argmax(flux_read)), flux_read.shape)
+        sq_read = signal.correlate(read, weights * weights, mode='valid', method='fft')
+        return max(0.0, float(flux_read[best])), max(0.0, float(sq_read[best]))
 
     def _build_blob_feature(self, shape: BodyShape, *, context: 'NavContext') -> NavFeature:
         """Construct the BODY_BLOB feature.
