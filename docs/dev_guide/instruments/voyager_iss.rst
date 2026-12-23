@@ -572,12 +572,35 @@ clips. The Voyager 1 cameras keep the
 3.0e3 estimate from the published limiting magnitudes, since no Voyager 1 star
 frame has been measured.
 
-Each rate is a sum over raw pixels, and the simulator spreads it over GEOMED pixels. The
-archive's resample keeps each pixel's DN, so a real star holds about 1.36 times its raw
-sum on the GEOMED grid, and a simulated star is drawn about a third of a magnitude faint
-against it. On the wide angle camera the 6-pixel aperture the rate was measured in also
-misses part of the light the measured wing spreads (see the open item on restating the
-star zero points on the GEOMED grid).
+Each rate is a sum over raw pixels in a 6-pixel aperture, less the median of an 8 to 13
+pixel sky annulus. The simulator draws a star's whole light on the GEOMED grid, so each
+Voyager 2 entry states its rate as a total there, with two measured factors (2026-12-23):
+
+* Area. The archive's bilinear resample keeps each pixel's DN, so a star's sum on the
+  GEOMED grid is its raw sum times the square of the GEOMED pixels per raw pixel (see
+  GEOMED stretch below). The factor is the square of that stretch's median over the
+  frame, the factor of a star at a typical place: 1.381 on the narrow angle camera and
+  1.391 on the wide angle camera. A star at the frame's center gets 1.35 and 1.36, and
+  one at the 90th percentile of the frame's area 1.51 and 1.54.
+* Aperture. Each camera's raw kernel (see PSF kernel), drawn at 200 sub-pixel centers
+  with the simulator's kernel half-width of 16 GEOMED pixels (14 raw pixels) and
+  measured with the same aperture and annulus, keeps 0.977 of its light on the narrow
+  angle camera and 0.980 on the wide angle camera, so the factor is 1.024 and 1.020.
+  With 13 raw pixels for the half-width the factors are 1.023 and 1.020.
+
+The stated rates are 8.7e4 x 1.381 x 1.024 = 1.23e5 DN per second on the narrow angle
+camera and 4.6e3 x 1.391 x 1.020 = 6.53e3 on the wide angle camera, each 0.38 mag
+brighter than its raw rate. The real stars likely lose more light outside the aperture
+than the kernel does. In the Voyager 2 records of the star-width measurement (see PSF
+under Photometric and PSF calibration), the isolated, unsaturated stars with intact cores
+on the cleaned product hold a median 1.96 (narrow angle, 5:1 readout, 60 stars) and 1.34
+(wide angle, 5:1 readout, 548 stars) times as much light in the 6-pixel aperture as in a
+3-pixel one, where the kernel gives 1.025 and 1.097. Those stars include long, trailed
+exposures, their apertures sit where the frame's GEOMED pointing places them, and the
+faint wide angle stars hold more light far from the center than the kernel draws (see
+the encircled energy under PSF kernel). The Voyager 1 estimate is sized in the
+simulator's own DN chain rather than measured as a raw-pixel aperture sum, so the two
+factors do not apply to it.
 
 The simulator's vidicon chain works in raw DN, and it converts DN to I/F at 127.5
 DN per unit I/F at every exposure. The archive's calibration depends on the
@@ -678,8 +701,8 @@ the grid and ``n`` kept. The stretch is the median over the stars, 1.165 on the 
 angle camera and 1.172 on the wide angle camera. It varies over the field, from 1.16 at
 the center to about 1.20 most of the way to the corners and 1.3 in the corners
 themselves. Over the stars the fit uses, the single factor holds to 3% for all the
-narrow angle stars and for 91% of the wide angle stars (see the open item on using the
-measured GEOMED stretch). The fitted kernel matches its target to 0.3% (narrow angle)
+narrow angle stars and for 91% of the wide angle stars (see GEOMED stretch below for the
+stretch over the whole frame). The fitted kernel matches its target to 0.3% (narrow angle)
 and 0.4% (wide angle) of the peak. Without the interpolation's blur the GEOMED kernel
 would be sigma 0.812 and ``w`` 0.091 (narrow angle) and sigma 0.778 and ``w`` 0.608
 (wide angle). The blur widens the core by about 0.13 and 0.17 pixel.
@@ -784,6 +807,84 @@ the raw stars do not (see the open item on modeling the archive despike). The se
 draws stars within 0.06 pixel of the real GEOMED stars' EE50 on both cameras, and within
 0.17 pixel of their EE80.
 
+**GEOMED stretch.** The archive resamples each 800 by 800 raw frame onto the 1000 by 1000
+GEOMED grid through the frame's ``*_GEOMA.TAB`` tiepoints, which carry the reseau marks
+of the raw frame to fixed places on the GEOMED grid. The stretch is GEOMED pixels per raw
+pixel, one over the square root of the raw area a GEOMED pixel covers, from the map's
+derivatives (``geomed_stretch`` in ``util/star_photometry/voyager_iss_star_limits.py``).
+It was measured on 2026-12-23 on 40 frames of each camera, spaced evenly through the
+camera's GEOMED products in the PDS3 indexes of ``VGISS_5xxx`` to ``VGISS_8xxx``, on a
+10-pixel grid over the 92% of the GEOMED frame the tiepoints cover:
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - ``vgiss_1_nac``
+     - ``vgiss_1_wac``
+     - ``vgiss_2_nac``
+     - ``vgiss_2_wac``
+   * - Center (within 50 px)
+     - 1.166
+     - 1.173
+     - 1.162
+     - 1.166
+   * - Median over the frame
+     - 1.180
+     - 1.186
+     - 1.175
+     - 1.180
+   * - 90th percentile over the frame
+     - 1.236
+     - 1.240
+     - 1.228
+     - 1.239
+   * - 500 px or more from the center
+     - 1.237
+     - 1.245
+     - 1.228
+     - 1.241
+   * - Reseau marks: median neighbor distance, GEOMED and raw pixels
+     - 57.34, 47.30
+     - 57.33, 47.27
+     - 57.37, 47.60
+     - 57.40, 47.32
+   * - 440-sample band: middle line, median over lines, widest line
+     - 515.2, 515.4, 527
+     - 518.3, 518.4, 532
+     - 514.3, 515.3, 528
+     - 514.5, 514.7, 527
+
+Each length takes the value that suits how the simulator draws it:
+
+* The star zero points take the square of the median over the frame, the area factor of
+  a star at a typical place (see Star zero points).
+* ``reseau_scars.spacing_px`` takes the marks' own median distance to their nearest
+  neighbor on the GEOMED grid, 57 pixels on every camera. Each frame's
+  ``*_RESLOC.TAB`` gives the 202 marks in the raw frame, and the tiepoints carry each
+  to the GEOMED grid, where a camera's marks sit at the same place on every frame.
+  Between neighboring marks the stretch is 1.18 to 1.19, larger than at the center,
+  because the marks reach the frame's edges. The marks are not one uniform lattice: the
+  82 marks within 400 pixels of the center along each axis form a square grid 92 GEOMED
+  pixels on a side, and the other 120 lie in a denser border, so the median is set by
+  the border. The simulator draws a uniform triangular lattice at the stated spacing and
+  thins it to the mark count, a layout unlike the real square interior and border (see
+  the open item on drawing the real reseau layout).
+* ``edited_frame.band_width_px`` takes the band's median width over the GEOMED lines.
+  On each line the width is the distance between the two points the tiepoints carry to
+  the band's raw edges. The band widens toward the top and bottom lines, and the
+  simulated band has straight edges. On the raw product of one 1:2 edited frame of
+  each camera (C1570945, C1570956, C1996650, and C1996657) the band is the middle 440
+  samples, with zero DN outside it. On the GEOMED products of C1570956 and C2041429,
+  where the scene lets the band's edges be read against the calibrated zero DN outside
+  it, the band is 518.7 and 514.2 pixels wide at the middle line, within 0.4 pixel of
+  the tiepoints' width. Other edited raw products sampled hold bands of 400, 480, 544,
+  and 88 samples, which the published list of edited modes does not give.
+
+The simulator writes the missing-data marker outside the band. On the two edited GEOMED
+products read for this (C1570945 and C1996650), the pixels outside the band hold the
+calibration of zero raw DN, a negative I/F.
+
 **Distortion residuals.**
 ``{k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}``. The non-radial wander
 is non-zero: the resampled vidicon geometry carries coherent tangential
@@ -805,16 +906,15 @@ through) are telemetry-stage modes applied after the structured-loss modes,
 because they emulate archive processing rather than a detector or transmission
 defect.
 
-The entry's shape defaults give ``edited_frame`` a centered band 550 pixels wide.
 The edited modes downlink a centered band of 608, 440, 272, 160, or 80 of the 800
-samples in a raw line. The GEOMED resample spreads those 800 samples over 1000
-pixels, so the 440-sample band covers 550 pixels of the GEOMED frame. A scene that
-sets only a ``probability`` gets that band. ``instrument_defaults`` turns on
-``banding``, which draws the published coherent component as vertical bands of
-0.25 DN at 8 pixels. The shape defaults give
-``reseau_scars`` 202 marks on a 59-pixel lattice. The camera's 202 reseau marks
-sit about 47 pixels apart in a raw frame, and the GEOMED resample stretches that
-to about 59 pixels.
+samples in a raw line. Each entry's shape defaults give ``edited_frame`` the
+440-sample band on the GEOMED grid (see GEOMED stretch above): 515 pixels on
+``vgiss_1_nac``, ``vgiss_2_nac``, and ``vgiss_2_wac``, and 518 on ``vgiss_1_wac``. A
+scene that sets only a ``probability`` gets that band. ``instrument_defaults`` turns
+on ``banding``, which draws the published coherent component as vertical bands of
+0.25 DN at 8 pixels. The shape defaults give ``reseau_scars`` 202 marks on a
+57-pixel lattice, the median distance between neighboring marks on the GEOMED grid
+(see GEOMED stretch above).
 ``native_frame_size_px`` is 1000, the GEOMED product's size, which the realism
 match uses to tell a full frame from a subframe.
 
@@ -934,10 +1034,9 @@ keeps its brightness relative to the disc.
   twist measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has
   a V 4.5 companion, beta2 Scorpii, 1.1 px away. The pair peaks 24 DN above the
   simulated sky, against the real frame's 44. In a 6-pixel raw aperture the real
-  pair holds 0.47 magnitude more than the camera's star zero point gives it, and
-  the simulator spreads the zero point's raw-pixel flux over GEOMED pixels, where
-  a real star holds about 1.36 times its raw sum (see the open item on restating
-  the star zero points on the GEOMED grid). The twist of +0.358 degrees moves the
+  pair holds 0.47 magnitude more than the camera's raw rate gives it. The stated
+  zero point is 0.38 magnitude brighter than the raw rate, for the GEOMED area and
+  the light outside the aperture (see Star zero points). The twist of +0.358 degrees moves the
   stars the navigator measures by 0.07 to 3.2 px, and their mean position by 1.6
   px, so the answer lands 1.0 to 1.4 px off over 24 draws. Without the twist it
   lands 0.16 px off.
@@ -1018,14 +1117,19 @@ Open items
   are round and do not depend on brightness. Real Voyager 2 stars are 1.4 (narrow
   angle) and 1.2 to 1.7 (wide angle) times longer than wide, and a star's core sigma
   grows with its peak brightness.
-* Restate the Voyager star zero points on the GEOMED grid. The rates are raw-pixel sums
-  the simulator spreads over GEOMED pixels, where a real star holds about 1.36 times its
-  raw sum, and the wide angle aperture misses part of the wing.
+* The Voyager 2 star zero points take their aperture factor from the round kernel,
+  1.02 on each camera, where the real stars on the cleaned product hold more light
+  between 3 and 6 pixels than the kernel does. A curve of growth measured on the raw
+  zero-point stars would give the real factor.
+* Draw the real reseau layout. The simulator draws a uniform triangular lattice thinned
+  to 202 marks, where each camera's marks sit at fixed GEOMED places: a square grid of
+  92 pixels inside a denser border.
+* Fill the outside of a simulated edited band as the archive does. The simulator
+  writes the missing-data marker there, where the edited GEOMED products read hold the
+  calibration of zero raw DN, and real edited bands of 400, 480, 544, and 88 raw samples
+  are not among the published widths.
 * Model the archive despike that damages Voyager star cores. The cleaned, calibrated,
   and GEOMED products carry it, and simulated stars have undamaged cores.
-* Use the measured GEOMED stretch in the Voyager entries. The entries scale raw lengths
-  to the GEOMED grid by 1.25, where the tiepoints give 1.165 to 1.172 at the center,
-  rising toward the corners.
 * The Voyager 1 simulator cameras keep an estimated star zero point, and the
   simulator converts vidicon DN to I/F at one scale for every exposure and
   filter, so for equal raw DN a simulated star's I/F is the real one's times
