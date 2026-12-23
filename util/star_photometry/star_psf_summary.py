@@ -475,6 +475,11 @@ def width_rows(records_path: Path) -> list[dict[str, Any]]:
         One row per star: ``camera``, ``spacecraft``, ``image_id``, ``filter``, ``texp``,
         ``mode`` (the frame's readout mode), ``strict`` (the strict fix fixed the frame),
         ``core_cleaned``, ``smear_px``, ``psf``.
+
+    Raises:
+        ValueError: If a frame was measured before the width rule: a star of its strict fix
+            lacks ``width_ok``, or the strict fix refused it and no ``width_fix`` was
+            recorded.  A resumed run keeps such frames, so they have to be measured again.
     """
     rows: list[dict[str, Any]] = []
     with records_path.open() as fh:
@@ -483,6 +488,14 @@ def width_rows(records_path: Path) -> list[dict[str, Any]]:
             if 'frame' not in record or 'error' in record:
                 continue
             frame = record['frame']
+            if ('stars' in record and any('width_ok' not in s for s in record['stars'])) or (
+                'stars' not in record and 'width_fix' not in record
+            ):
+                raise ValueError(
+                    f'{records_path}: frame {frame["image_id"]} was measured before the width '
+                    'rule, so its stars carry no width_ok and a refused frame never got the '
+                    'looser fix; delete its line and run the measurement again'
+                )
             for key, strict in (('stars', True), ('width_stars', False)):
                 for star in record.get(key, []):
                     if star.get('psf') is None or not star.get('width_ok'):

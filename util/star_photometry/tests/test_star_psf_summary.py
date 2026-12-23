@@ -317,7 +317,10 @@ def _width_record(
         'texp': texp,
         'mode': mode,
     }
-    return {'frame': frame, 'spacecraft': '1'} | stars
+    record: dict[str, Any] = {'frame': frame, 'spacecraft': '1'} | stars
+    if 'stars' not in stars:
+        record['width_fix'] = {}
+    return record
 
 
 def _write(path: Path, records: list[dict[str, Any]]) -> Path:
@@ -341,6 +344,22 @@ def test_width_rows_read_the_stars_of_both_fixes(tmp_path: Path) -> None:
     ]
     rows = width_rows(_write(tmp_path / 'r.jsonl', records))
     assert [r['strict'] for r in rows] == [True, False]
+
+
+def test_width_rows_refuse_a_frame_measured_before_the_width_rule(tmp_path: Path) -> None:
+    star = _width_star(1.0)
+    star.pop('width_ok')
+    path = _write(tmp_path / 'r.jsonl', [_width_record('A', 1.0, stars=[star])])
+    with pytest.raises(ValueError, match='frame A was measured before the width rule'):
+        width_rows(path)
+
+
+def test_width_rows_refuse_a_refused_frame_without_the_looser_fix(tmp_path: Path) -> None:
+    record = _width_record('B', 1.0)
+    record.pop('width_fix')
+    path = _write(tmp_path / 'r.jsonl', [record])
+    with pytest.raises(ValueError, match='frame B was measured before the width rule'):
+        width_rows(path)
 
 
 def test_width_rows_leave_out_a_star_that_failed_the_rule(tmp_path: Path) -> None:
