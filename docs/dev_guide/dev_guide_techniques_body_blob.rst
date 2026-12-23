@@ -193,8 +193,8 @@ Restrictions and assumptions
 - **Undetected bodies are gated out; small detected ones are not.** The ``BODY_BLOB``
   feature's reliability is driven by a *measured* detection SNR: the model computes the
   flux-weighted effective count ``N`` of its *observable* lit pixels (the Kish effective
-  sample size of the rendered brightnesses over on-sensor, unsaturated pixels that were read -- a Lambert
-  crescent's near-terminator tail and any off-sensor overhang do not inflate it), takes the
+  sample size of the rendered brightnesses over on-sensor, unsaturated pixels that were
+  read -- a Lambert crescent's near-terminator tail and any off-sensor overhang do not inflate it), takes the
   median of the ``N`` brightest valid pixels in the search window (a missing pixel is not one)
   (the predicted bbox expanded by the extfov margins, since the pointing error is unknown),
   and subtracts the level pure noise's top-``N`` order statistics would produce. The SNR
