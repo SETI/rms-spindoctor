@@ -246,19 +246,32 @@ _LORRI_WINDOWED = 'NHxxLO_xxxx/NHPELO_2001/data/20150510_029354/lor_0293546183_0
 is the marker."""
 
 
-def test_a_windowed_lorri_frame_is_not_declined_for_its_unsent_border(tmp_path: Path) -> None:
+@pytest.fixture(scope='module')
+def lorri_windowed_nav_meta(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
+    """The navigation result of the windowed LORRI frame, navigated once for the module."""
+    return _navigate_holdings_frame(
+        ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path_factory.mktemp('lorri_windowed')
+    )
+
+
+def test_a_windowed_lorri_frame_is_not_declined_for_its_unsent_border(
+    lorri_windowed_nav_meta: dict[str, Any],
+) -> None:
     """The unsent area outside the commanded window does not decline the frame."""
-    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
-    assert nav_meta['status_reason'] != 'missing_data_dominant'
+    assert lorri_windowed_nav_meta['status_reason'] != 'missing_data_dominant'
 
 
-def test_a_windowed_lorri_frame_counts_no_missing_data_inside_its_window(tmp_path: Path) -> None:
+def test_a_windowed_lorri_frame_counts_no_missing_data_inside_its_window(
+    lorri_windowed_nav_meta: dict[str, Any],
+) -> None:
     """The window of the frame holds no marker pixel, so its missing share is near 0."""
-    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
-    assert nav_meta['image_classifier']['missing_frac'] == pytest.approx(0.0, abs=0.01)
+    assert lorri_windowed_nav_meta['image_classifier']['missing_frac'] == pytest.approx(
+        0.0, abs=0.01
+    )
 
 
-def test_a_windowed_lorri_frame_runs_its_techniques(tmp_path: Path) -> None:
+def test_a_windowed_lorri_frame_runs_its_techniques(
+    lorri_windowed_nav_meta: dict[str, Any],
+) -> None:
     """Techniques run on the windowed frame, which the decline had prevented."""
-    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
-    assert nav_meta['per_technique']
+    assert lorri_windowed_nav_meta['per_technique']
