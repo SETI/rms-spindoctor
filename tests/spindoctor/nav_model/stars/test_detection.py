@@ -362,6 +362,18 @@ def test_centroid_fit_masked_refuses_pixels_from_a_single_column() -> None:
     assert centroid_fit_masked(box, None, psf_sigma_px=0.9, ignored=ignored, max_core_px=7) is None
 
 
+def test_centroid_fit_masked_refuses_pixels_from_two_rows() -> None:
+    """Two rows read leave the vertical center, width, and flux unable to be told apart."""
+    box, ignored = _star_read_in((slice(3, 5), slice(0, 9)))
+    assert centroid_fit_masked(box, None, psf_sigma_px=1.2, ignored=ignored, max_core_px=7) is None
+
+
+def test_centroid_fit_masked_refuses_pixels_from_two_columns() -> None:
+    """Two columns read leave the horizontal center, width, and flux unable to be told apart."""
+    box, ignored = _star_read_in((slice(0, 9), slice(3, 5)))
+    assert centroid_fit_masked(box, None, psf_sigma_px=1.2, ignored=ignored, max_core_px=7) is None
+
+
 def test_centroid_fit_masked_needs_more_unclipped_pixels_than_parameters() -> None:
     """A box with only six unclipped pixels, one per fitted parameter, has no center."""
     box = np.full((3, 3), 3687.0)

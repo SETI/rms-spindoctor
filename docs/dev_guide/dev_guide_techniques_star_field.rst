@@ -362,8 +362,10 @@ describes the pixels around it. A box
 with a clipped pixel also keeps its moment when the fit fails to return a center: when the
 technique's ``psf_sigma_px`` is below the fit's width floor of 0.05 px, when the box has at
 most six unclipped pixels left after its missing pixels are left out (the fit's six free
-parameters), when those pixels lie in a single row or a single column (the other axis has
-no spread to fit), when the fit does not converge, and when the fitted center leaves the box. A
+parameters), when those pixels lie in fewer than three rows or fewer than three columns (a
+free-width axis read along fewer than three lines cannot tell its center, width, and flux
+apart; a count of lines, not a rank test of the fit's Jacobian, which a fit started at a
+poor width can pass), when the fit does not converge, and when the fitted center leaves the box. A
 box with a lost pixel and no clipped one is dropped in those cases instead.
 
 The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
