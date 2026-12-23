@@ -122,6 +122,67 @@ gossi:
     1: {}
     2: {read_noise_e: 44.0}
 
+  # Electrons per second per native pixel at I/F 1.0, by filter, in sunlight at 5.2 AU.
+  # The keys are the label's FILTER_NAME spellings of the eight positions of the one wheel.
+  #
+  # Published: the SSI Calibration Report Part 2 (Klaasen 1993, on the PDS volume GO_0001
+  # as DOCUMENT/CALRPT2.PDF), Table 3-8 on report page 27, "SSI Sensitivity in
+  # Radiometric Units (gain state 2)", gives the DN per ms of a surface of unit
+  # reflectivity in sunlight at 5.2 AU, from the best fit to the whole +8 C ground
+  # calibration with the optics cover off: CLEAR 32.16, GREEN 5.092, RED 5.375, VIOLET
+  # 1.263, IR-7560 0.7373, IR-9680 0.1124, IR-7270 0.4311, and IR-8890 0.1233.  The
+  # report's gain state 2 is the 100K state, about 380 e-/DN.  Each entry is the table
+  # value times 1000 and this entry's 100K gain, 377 e-/DN, so a simulated 100K frame
+  # reads the published DN per ms, rounded to three figures.  The report puts the
+  # systematic error of its luminance standard at about 4%.  Belton et al. 1992 (Table
+  # II) list the same quantity from an earlier reduction, at about 10%: CLEAR 35.0,
+  # VIOLET 2.0, GREEN 5.5, RED 4.9, IR-7270 0.44, IR-7560 0.78, IR-8890 0.17, and
+  # IR-9680 0.16.
+  #
+  # Checked 2026-12-23 (#885) against the star zero point above, which real 1992 frames
+  # measured: a pixel of 2.0942 arcsec seeing a surface of I/F 1.0 at 5.2 AU, with the
+  # Sun at V = -26.76, collects 1.41e7 e-/s by the zero point, and the CLEAR entry is
+  # 0.86 of that.
+  #
+  # Checked 2026-12-23 (#885) against real frames: in 11 multi-filter sequences of Io,
+  # Europa, Ganymede, and Callisto (GO_0017 to GO_0023, 1996 to 2002), the median ratio
+  # of two frames' background-subtracted DN over the body, per ms and converted to
+  # electrons by the report's Table 3-2 gain ratios, was compared with the ratio that the
+  # report's Table 3-4 filter factors give for that body's spectrum.  The measured ratio
+  # over the predicted one:
+  # - RED over GREEN: 0.94 to 1.04 (3 Io sequences).
+  # - IR-7560 over GREEN: 1.02 to 1.25, mean 1.14 (3 Io and 2 Europa sequences).
+  # - VIOLET over GREEN: 0.93 on Ganymede, 0.90 on Callisto, 0.90 and 1.03 on Europa's
+  #   leading side, 1.73 on its trailing side, and 0.55 to 0.74 on Io (over GREEN or
+  #   RED).  Table 3-4's Io factors run from 25 to 86 between Io's whitest and reddest
+  #   terrain, so the violet ratio of Io and Europa follows the terrain in view.  VIOLET
+  #   over CLEAR on one Io sequence gives 0.73, as VIOLET over GREEN does on Io.
+  # - IR-9680 over GREEN: 1.48 on Ganymede, 1.52 on Callisto, and 1.56 to 1.80 on Europa
+  #   (3 sequences); on Io, over IR-7560, 1.35.
+  # - IR-8890 over GREEN: 1.63 on Europa; on Io, over RED 1.56 and over IR-7560 1.33.
+  # So the real frames read IR-8890 and IR-9680 about 1.5 times brighter, relative to
+  # GREEN, than the report predicts, and IR-7560 about 1.14 times; the frames cannot tell
+  # an in-flight change of the camera from an error in the report's body spectra.  The
+  # entries keep the published values.  The sky beside each body reads 2 to 8 DN in every
+  # filter, the bias and dark level.
+  #
+  # The entry states no reference Sun distance, so a scene renders the 5.2 AU rate at any
+  # distance, and a scene that sets no filter takes the nominal scale of the detector
+  # block.  The Venus and Earth frames of 1990 were taken through the optics cover, which
+  # the report's Table 3-9 puts at 0.39 of the CLEAR value; the simulator does not model
+  # the cover.
+  filters:
+    throughput_e_per_s_per_if:
+      CLEAR: 12100000.0
+      GREEN: 1920000.0
+      RED: 2030000.0
+      VIOLET: 476000.0
+      IR-7270: 163000.0
+      IR-7560: 278000.0
+      IR-8890: 46500.0
+      IR-9680: 42400.0
+    clear: CLEAR
+
   artifact_modes:
     offered:
       - missing_lines
