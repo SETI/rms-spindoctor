@@ -179,3 +179,24 @@ def test_load_frames_takes_the_volume_from_the_volume_id_column(tmp_path: Path) 
         metadata_dir=tmp_path, span=(90000.0, 100000.0), windows=[['2004-01-01', '2004-12-31']]
     )
     assert [f['volume_dir'] for f in frames] == ['COISS_2008']
+
+
+def test_write_csv_of_no_frames_replaces_a_stale_file_with_a_header(tmp_path: Path) -> None:
+    """A run that selects no frame leaves a header-only file, not the last run's rows."""
+    path = tmp_path / 'frames.csv'
+    path.write_text('stale\nrow\n')
+    survey.write_csv([], path)
+    assert path.read_text().splitlines() == [','.join(survey.CSV_COLUMNS)]
+
+
+def test_main_writes_the_csv_when_no_frame_matches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command line replaces a stale CSV file when no frame matches."""
+    path = tmp_path / 'frames.csv'
+    path.write_text('stale\nrow\n')
+    monkeypatch.setenv('PDS3_HOLDINGS_DIR', str(tmp_path))
+    monkeypatch.setattr(survey, 'load_frames', lambda **_: [])
+    monkeypatch.setattr(survey, 'report', lambda frames: 'no frames')
+    assert survey.main(['--csv', str(path)]) == 0
+    assert path.read_text().splitlines() == [','.join(survey.CSV_COLUMNS)]

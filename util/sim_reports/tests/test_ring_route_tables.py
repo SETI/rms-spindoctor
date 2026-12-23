@@ -330,3 +330,39 @@ def test_band_positions_share_one_axis_between_the_routes() -> None:
     )
     assert list(positions.values()) == [0, 1, 2]
     assert positions[tables.BANDS_KM_PER_PX[2]] == 2
+
+
+def test_with_production_takes_the_resolution_from_the_usable_forced_record() -> None:
+    """A frame whose edge navigation raised gets the annulus record its resolution picks."""
+    pair = _pair(50.0, edge_error=0.1, annulus_error=5.0)
+    pair[0]['error'] = 'boom'
+    records, _, _ = tables.with_production(pair, threshold=25.0)
+    chosen = [r for r in records if r['route_forced'] == 'production']
+    assert [r['route_chosen'] for r in chosen] == ['annulus']
+
+
+def test_technique_row_gives_the_share_of_frames_on_which_the_other_technique_ran() -> None:
+    """On the edge route the annulus technique ran on one frame of two, and answered on none."""
+    ran = _record('edge', 10.0, RingEdgeNav=_technique(0.1), RingAnnulusNav=_technique(2.0))
+    ran['RingAnnulusNav']['spurious'] = True
+    alone = _record('edge', 10.0, RingEdgeNav=_technique(0.1), RingAnnulusNav=None)
+    row = tables.technique_row([ran, alone], 'RingEdgeNav')
+    assert row['share_other_ran'] == pytest.approx(0.5)
+    assert row['share_other_answered'] == pytest.approx(0.0)
+
+
+def test_band_of_a_zero_resolution_is_none() -> None:
+    """A resolution of 0.0 is the ring model's mark for none measured, and it is in no band."""
+    assert tables.band_of(0.0) is None
+    assert tables.band_of(math.nan) is None
+
+
+def test_build_report_counts_the_records_left_out_of_every_band() -> None:
+    """A frame with no resolution is in no band, and the report says how many were left out."""
+    records = _pair(10.0, edge_error=0.1, annulus_error=5.0)
+    unmeasured = _pair(0.0, edge_error=0.1, annulus_error=5.0)
+    for record in unmeasured:
+        record['key'] = 'g'
+    text, tabulated = tables.build_report([*records, *unmeasured], threshold=25.0)
+    assert '2 records are left out of every band' in text
+    assert [row['frames'] for row in tabulated['route edge, technique answer, all frames']] == [1]

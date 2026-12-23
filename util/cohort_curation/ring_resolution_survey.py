@@ -294,15 +294,33 @@ def load_frames(
     return frames
 
 
+CSV_COLUMNS: tuple[str, ...] = (
+    'file',
+    'volume_dir',
+    'camera',
+    'filter',
+    'image_time',
+    'min_radius_km',
+    'max_radius_km',
+    'finest_kmpp',
+    'coarsest_kmpp',
+    'opening_deg',
+)
+"""The columns of the CSV file, in the order :func:`load_frames` fills them."""
+
+
 def write_csv(frames: Sequence[dict[str, object]], path: Path) -> None:
     """Write the selected frames to a CSV file.
+
+    The columns are :data:`CSV_COLUMNS` whether or not any frame matched, so a run that
+    selects none replaces an earlier file with a header-only one.
 
     Parameters:
         frames: Records from :func:`load_frames`.
         path: Output file.
     """
     with path.open('w', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=list(frames[0]))
+        writer = csv.DictWriter(f, fieldnames=list(CSV_COLUMNS))
         writer.writeheader()
         writer.writerows(frames)
 
@@ -404,7 +422,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         span=(args.span[0], args.span[1]),
         max_radius_km=args.max_radius,
     )
-    if args.csv is not None and frames:
+    if args.csv is not None:
         write_csv(frames, args.csv)
     print(report(frames))
     return 0

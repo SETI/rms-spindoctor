@@ -13,6 +13,12 @@ along the axes its covariance observes is :data:`WRONG_PX` or more.  A ring edge
 straight line in the frame leaves the offset along it unobserved, and the full error then
 holds a component that no result can recover; the tables give both errors.
 
+Each technique table counts the route's frames that a band holds, and its last columns give
+the share of those frames on which the other ring technique also ran and on which it also
+answered.  The ring model emits an annulus for a short curved edge on the edge route, and an
+edge on the annulus route, as production does, so those shares are not zero.  A frame whose
+ring model measured no resolution belongs to no band, and the report counts those frames.
+
 The production route's records are the forced route that the resolution selects, since
 the production routing is the same navigation with the packaged threshold.  Where a
 production route was navigated, its record replaces the derived one.
@@ -73,9 +79,10 @@ def band_of(resolution: float | None) -> int | None:
         resolution: The mean radial resolution, in km per pixel.
 
     Returns:
-        The band's index, or None when there is no resolution.
+        The band's index, or None unless the resolution is positive and finite.  The ring model
+        leaves a resolution of 0.0 when it measured none.
     """
-    if resolution is None:
+    if resolution is None or not math.isfinite(resolution) or resolution <= 0.0:
         return None
     for index, (low, high) in enumerate(BANDS_KM_PER_PX):
         if low <= resolution < high:
@@ -172,6 +179,15 @@ def _summarize(
     }
 
 
+_OTHER_TECHNIQUE = {'RingEdgeNav': 'RingAnnulusNav', 'RingAnnulusNav': 'RingEdgeNav'}
+"""Each ring technique's counterpart."""
+
+
+def _answered(entry: Mapping[str, Any] | None) -> bool:
+    """Tell whether a technique's entry is an accepted answer: an offset not flagged spurious."""
+    return entry is not None and not entry['spurious'] and entry['error_px'] is not None
+
+
 def technique_row(records: Sequence[Mapping[str, Any]], technique: str) -> dict[str, Any]:
     """Summarize one ring technique's own answers over some records.
 
@@ -186,9 +202,12 @@ def technique_row(records: Sequence[Mapping[str, Any]], technique: str) -> dict[
             record's production route chose.
 
     Returns:
-        The fields of :func:`_summarize`.
+        The fields of :func:`_summarize`, then ``share_other_ran`` and
+        ``share_other_answered``: the shares of the frames on which the other ring technique
+        ran, and ran and gave an accepted answer.
     """
-    accepted = []
+    accepted: list[Mapping[str, Any]] = []
+    other_ran = other_answered = 0
     for record in records:
         name = (
             technique_for_route(str(record.get('route_chosen')))
@@ -196,9 +215,15 @@ def technique_row(records: Sequence[Mapping[str, Any]], technique: str) -> dict[
             else technique
         )
         entry = record.get(name)
-        if entry is not None and not entry['spurious'] and entry['error_px'] is not None:
+        if entry is not None and _answered(entry):
             accepted.append(entry)
-    return _summarize(records, accepted)
+        other = record.get(_OTHER_TECHNIQUE[name])
+        other_ran += other is not None
+        other_answered += _answered(other)
+    row = _summarize(records, accepted)
+    row['share_other_ran'] = (other_ran / len(records)) if records else None
+    row['share_other_answered'] = (other_answered / len(records)) if records else None
+    return row
 
 
 def fused_row(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -222,7 +247,9 @@ def fused_row(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         for r in records
         if r.get('status') == 'success' and r.get('fused_error_px') is not None
     ]
-    return _summarize(records, accepted)
+    row = _summarize(records, accepted)
+    row['share_other_ran'] = row['share_other_answered'] = None
+    return row
 
 
 def band_table(
@@ -268,8 +295,9 @@ def format_table(rows: Sequence[Mapping[str, Any]]) -> str:
     The columns are the band, the frames, the answers, the share answered and the share of
     those answers that used one axis only, the median and 90th percentile of the error along
     the observed axes (obs) and of the full error (2d), the median error in sigmas, and the
-    share of answers wrong by the observed-axis error and by the full error, and the share of
-    all the band's frames with an accepted answer that is right.
+    share of answers wrong by the observed-axis error and by the full error, the share of
+    all the band's frames with an accepted answer that is right, and the shares of frames on
+    which the other ring technique also ran and also answered.
 
     Parameters:
         rows: The rows from :func:`band_table`.
@@ -284,7 +312,7 @@ def format_table(rows: Sequence[Mapping[str, Any]]) -> str:
 
     lines = [
         'band km/px      frames  ans share rank1 | med_obs p90_obs  med_2d  p90_2d | '
-        'med_sig | wrong wrong2d | right_of_frames'
+        'med_sig | wrong wrong2d | right_of_frames | oth_ran oth_ans'
     ]
     for row in rows:
         high = 'inf' if math.isinf(row['high']) else f'{row["high"]:g}'
@@ -295,7 +323,9 @@ def format_table(rows: Sequence[Mapping[str, Any]]) -> str:
             f'{cell(row["median_2d_px"], ".3f", 7)} {cell(row["p90_2d_px"], ".3f", 7)} | '
             f'{cell(row["median_error_sigmas"], ".1f", 7)} | '
             f'{cell(row["share_wrong"], ".2f", 5)} {cell(row["share_wrong_2d"], ".2f", 7)} | '
-            f'{cell(row["share_right_of_frames"], ".2f", 15)}'
+            f'{cell(row["share_right_of_frames"], ".2f", 15)} | '
+            f'{cell(row["share_other_ran"], ".2f", 7)} '
+            f'{cell(row["share_other_answered"], ".2f", 7)}'
         )
     return '\n'.join(lines)
 
@@ -337,8 +367,9 @@ def with_production(
     resolution is below it and the annulus route otherwise.  That is the forced route's own
     navigation, with the same configuration but for the threshold.  Every record of a
     navigated production route is kept as it is, and compared with the derived one when the
-    frame has both.  A frame without a production record gets the derived one when the forced
-    route that its resolution selects navigated.
+    frame has both.  The resolution is the ring model's, which does not depend on the forced
+    route, so it comes from whichever forced record is usable.  A frame without a production
+    record gets the derived one when the forced route that the resolution selects navigated.
 
     Parameters:
         records: The records of the forced routes, and any production records.
@@ -358,14 +389,19 @@ def with_production(
             record.setdefault('route_chosen', taken)
     matched = differed = 0
     for routes in by_key.values():
-        edge = routes.get('edge')
         derived = None
-        if (
-            edge is not None
-            and 'error' not in edge
-            and edge.get('mean_resolution_km_px') is not None
-        ):
-            chosen = 'edge' if float(edge['mean_resolution_km_px']) < threshold else 'annulus'
+        resolution = next(
+            (
+                r['mean_resolution_km_px']
+                for r in (routes.get('edge'), routes.get('annulus'))
+                if r is not None
+                and 'error' not in r
+                and band_of(r.get('mean_resolution_km_px')) is not None
+            ),
+            None,
+        )
+        if resolution is not None:
+            chosen = 'edge' if float(resolution) < threshold else 'annulus'
             source = routes.get(chosen)
             if source is not None and 'error' not in source:
                 derived = {**source, 'route_forced': 'production', 'route_chosen': chosen}
@@ -426,11 +462,16 @@ def build_report(
     records = unique_records(records)
     full, matched, differed = with_production(records, threshold=threshold)
     failed = sum(1 for r in records if 'error' in r)
+    unmeasured = sum(
+        1 for r in records if 'error' not in r and band_of(r.get('mean_resolution_km_px')) is None
+    )
     lines = [
         f'{len(records)} records, {failed} that raised.  Production records derived from the '
         f'forced route the resolution selects (threshold {threshold:g} km/px); navigated '
         f'production records agreed with the derived ones on {matched} frames and differed on '
         f'{differed}.',
+        f'{unmeasured} records are left out of every band because the ring model measured no '
+        'resolution for the frame.',
         f'An accepted answer is wrong at {WRONG_PX:g} px or more from the planted offset.',
     ]
     tables: dict[str, Any] = {}

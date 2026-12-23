@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 import pytest
 from util.sim_reports import ring_route_study as study
 
@@ -223,3 +224,76 @@ def test_features_in_frame_checks_the_outer_edge_of_a_feature_defined_by_width()
         {'name': 'SHEET', 'orbit': {'a_km': inner}, 'width_km': middle - inner}
     ]
     assert study.features_in_frame(scene) == ['SHEET']
+
+
+def _by_name(features: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Index scene features by name."""
+    return {feature['name']: feature for feature in features}
+
+
+def test_sheet_boundaries_take_the_catalog_edges_full_orbit() -> None:
+    """Each boundary that coincides with a catalog edge carries that edge's whole orbit."""
+    from util.ring_frame import ring_epoch
+
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    huygens = by_name['HUYGENS_GAP']['orbit']
+    assert huygens['modes']
+    assert by_name['B_RING']['outer_orbit'] == huygens
+    assert by_name['CASSINI_DIVISION']['orbit'] == huygens
+    assert by_name['CASSINI_DIVISION']['outer_orbit'] == by_name['A_RING_INNER_EDGE']['orbit']
+    assert by_name['A_RING']['orbit'] == by_name['A_RING_INNER_EDGE']['orbit']
+    keeler = by_name['KEELER_A_RING_OE_2006_01_01_2009_07_01']
+    assert keeler['outer_orbit']['modes']
+    assert by_name['A_RING']['outer_orbit'] == keeler['outer_orbit']
+
+
+def test_sheet_boundaries_without_a_catalog_edge_stay_circles() -> None:
+    """The C ring's edges and the B ring's inner edge match no catalog edge."""
+    from util.ring_frame import ring_epoch
+
+    by_name = _by_name(study.ring_features(ring_epoch()))
+    assert by_name['C_RING']['orbit'] == {'a_km': 74615.0}
+    assert by_name['C_RING']['outer_orbit'] == {'a_km': 92000.0}
+    assert by_name['B_RING']['orbit'] == {'a_km': 92000.0}
+
+
+def test_b_ring_outer_step_sits_at_the_huygens_gap_edge_radius() -> None:
+    """At the ansa the B sheet's outer radius is the catalog edge's radius, not the circle."""
+    from util.ring_frame import ring_epoch
+
+    from spindoctor.schema import parse
+    from spindoctor.sim.scene.truth import Scene
+    from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
+
+    scene = study.build_scene(5.0, 25.0, 'ansa', 'committed', None, key='k')
+    typed: Any = parse(Scene, scene, source='test')
+    features: dict[str, Any] = {f.name: f for f in typed.ring_system.features}
+    epoch = ring_epoch()
+    radii = {}
+    for name, block in (
+        ('sheet', features['B_RING'].outer_orbit),
+        ('edge', features['HUYGENS_GAP'].orbit),
+    ):
+        orbit = ring_orbit(block, km_per_pixel=1.0)
+        radii[name] = float(compute_orbit_radii(np.array([0.0]), orbit, epoch=epoch, time=epoch)[0])
+    assert radii['sheet'] == pytest.approx(radii['edge'], abs=1e-6)
+    assert abs(radii['sheet'] - 117569.41) > 20.0
+
+
+def test_usable_resolution_is_none_unless_positive_and_finite() -> None:
+    """A model that measured no value leaves 0.0, which is no resolution."""
+    assert study.usable_resolution(12.5) == 12.5
+    assert study.usable_resolution(0.0) is None
+    assert study.usable_resolution(-3.0) is None
+    assert study.usable_resolution(float('nan')) is None
+    assert study.usable_resolution(float('inf')) is None
+    assert study.usable_resolution(None) is None
+
+
+def test_main_refuses_a_scale_off_the_grid(
+    tmp_path: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A scale that the grid does not enumerate is an error, not an empty run."""
+    with pytest.raises(SystemExit):
+        study.main(['--results', str(tmp_path / 'r.jsonl'), '--scales', '7.0'])
+    assert '[7.0] is not on the grid' in capsys.readouterr().err

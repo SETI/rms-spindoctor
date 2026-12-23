@@ -10,15 +10,26 @@ no navigator code or packaged value changes.
 
 The grid is image scale by ring opening by look point by draw.  Every frame is a 512 px
 NAC frame of Saturn's catalog rings around Saturn at its catalog radii.  The scene builder
-reuses :mod:`util.ring_frame`.  The look point is the ring-plane point under the frame
-center: an ansa, or a point 45 deg of ring longitude from it, at one ring radius.  The draws
-are the 24 of :data:`tests.integration.sim_sweep.SWEEP_DRAWS`.  Each frame carries its own
-planted offset of a few pixels.
+reuses :mod:`util.ring_frame`.  Each ring sheet's boundaries follow the catalog's orbits where
+they coincide with a catalog edge, so a sheet's brightness step is the edge the navigator
+predicts.  The look point is the ring-plane point under the frame center: an ansa, or a
+point 45 deg of ring longitude from it, at one ring radius.  The draws are the 24 of
+:data:`tests.integration.sim_sweep.SWEEP_DRAWS`.  Each frame carries its own planted offset of
+a few pixels.
 
 Each frame gives one record per route, appended to a JSON Lines file as it finishes, so a
 stopped run loses only the frames in flight and the next run skips the frames done.  The
 records hold the mean radial resolution as the ring model computed it, the route taken,
-the status, the fused error and its reported sigma, and each ring technique's own error.
+the status, the fused error and its reported sigma, and each ring technique's own error.  A
+ring technique's entry is present when the technique ran, and its offset and ``spurious``
+flag say whether it answered.  The mean radial resolution is None when the model measured
+none.
+
+A forced route changes only which route the ring model's system-level test picks.  The model
+also emits an annulus for a curved edge whose radial extent is at most ``max_radial_px``
+(5 px for Saturn), whichever route is forced, as production does, so a frame on the edge
+route can run the annulus technique and one on the annulus route can run the edge technique.
+The tables count those frames.
 :mod:`util.sim_reports.ring_route_tables` turns the records into the per-route, per-band tables.
 
 Invoked as ``python -m util.sim_reports.ring_route_study``.  The study is a characterization:
@@ -29,6 +40,7 @@ hold, which :func:`features_in_frame` lists for each look point.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import random
@@ -104,16 +116,25 @@ SHEETS_KM: dict[str, tuple[float, float]] = {
     'CASSINI_DIVISION': (117569.41, 122050.07651),
     'A_RING': (122050.07651, 136770.09),
 }
-"""The four ring sheets, each as its inner and outer radius, in km.
+"""The four ring sheets, each as its nominal inner and outer radius, in km.
 
 The ring catalog does not carry a sheet as a two-edge feature, so a sheet renders with its
-optical depth and is not navigable: the navigator sees only what the catalog gives it.
-The B ring's outer radius is the inner edge of the catalog's Huygens gap, and the A ring's
-inner radius is the catalog's A ring inner edge."""
+optical depth and is not navigable: the navigator sees only what the catalog gives it.  A
+nominal radius that lies within :data:`EDGE_MATCH_KM` of a catalog edge marks that edge's
+place, and the sheet's boundary then follows the edge's full catalog orbit (see
+:func:`boundary_orbit`).  Three boundaries do: the B ring's outer boundary and the Cassini
+Division's inner one are the inner edge of the catalog's Huygens gap, the Cassini Division's
+outer boundary and the A ring's inner one are the catalog's A ring inner edge, and the A ring's
+outer boundary is the outer edge of the catalog's A ring outer-edge ringlet (the Keeler
+feature).  The other boundaries match no catalog edge and stay circles at their nominal
+radii.  The C ring's inner boundary lies 0.26 km from a one-sided catalog edge whose material
+is inward; the C ring's material is outward, so that edge is not its boundary and the
+boundary stays a circle."""
 
 EDGE_MATCH_KM = 1.0
-"""A catalog edge marks a sheet boundary when it lies within this many km of the boundary and
-its material side is the sheet's."""
+"""A catalog edge coincides with a sheet boundary when it lies within this many km of the
+boundary's nominal radius.  A one-sided edge must also have its material on the sheet's
+side."""
 
 RINGLET_TAU = 0.5
 """The optical depth of a catalog ringlet."""
@@ -140,14 +161,16 @@ def region_tau(radius_km: float) -> float:
 
 
 def marks_sheet_boundary(edge: Mapping[str, Any]) -> bool:
-    """Tell whether a catalog edge lies on a sheet boundary that holds material on its side.
+    """Tell whether a one-sided catalog edge lies on a sheet boundary with material on its side.
 
     Parameters:
         edge: A one-sided catalog edge feature, with ``side`` and ``orbit``.
 
     Returns:
         True when a sheet's inner radius (material outward) or outer radius (material
-        inward) matches the edge's radius and side.
+        inward) matches the edge's semimajor axis and side.  The sheet's boundary then
+        takes the edge's whole orbit, and the edge stays in the scene as the navigable
+        feature that marks it.
     """
     radius = float(edge['orbit']['a_km'])
     for inner_km, outer_km in SHEETS_KM.values():
@@ -158,6 +181,34 @@ def marks_sheet_boundary(edge: Mapping[str, Any]) -> bool:
     return False
 
 
+def boundary_orbit(radius_km: float, catalog: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Return the orbit that draws a sheet boundary.
+
+    A boundary that coincides with a catalog edge takes that edge's full orbit: its semimajor
+    axis, eccentric amplitude, pericenter, and each radial and inclination mode, so the
+    brightness step sits where the navigator predicts the edge at every longitude.  An edge
+    belongs to a two-edge feature (a gap's or ringlet's inner or outer edge) or stands alone;
+    a standing edge counts when :func:`marks_sheet_boundary` accepts it.  A boundary that
+    coincides with no catalog edge is a circle.
+
+    Parameters:
+        radius_km: The boundary's nominal radius, in km.
+        catalog: The catalog features as scene mappings, in km.
+
+    Returns:
+        A copy of the matching edge's orbit mapping, or ``{'a_km': radius_km}``.
+    """
+    for feature in catalog:
+        if feature['kind'] == 'edge':
+            blocks = [feature['orbit']] if marks_sheet_boundary(feature) else []
+        else:
+            blocks = [feature['orbit'], feature['outer_orbit']]
+        for block in blocks:
+            if abs(float(block['a_km']) - radius_km) < EDGE_MATCH_KM:
+                return copy.deepcopy(dict(block))
+    return {'a_km': radius_km}
+
+
 def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     """Return the scene's ring features: the four ring sheets and the catalog's two-edge features.
 
@@ -166,13 +217,16 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     catalog has no two-edge feature for any of them; each renders with its optical depth so
     the frame keeps its brightness structure.
 
+    Each sheet is a band whose inner and outer edges are orbits.  An edge that coincides with
+    a catalog edge takes that edge's full orbit (see :func:`boundary_orbit`), so the sheet's
+    step and the edge the navigator predicts are the same curve.  The other edges are circles.
+
     A one-sided catalog edge that marks a sheet boundary (see :func:`marks_sheet_boundary`) is
     navigable and has an optical depth of 0, so it draws no material and the sheet's step
     is the edge the navigator fits.  The other one-sided edges lie inside a sheet, or on a
     side the sheet does not fill, and the scene draws no step for them, so they are left
-    out.  Each sheet's edges are catalog radii.
-    A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring region
-    it cuts, so it empties it.
+    out.  A ringlet takes :data:`RINGLET_TAU`.  A gap takes the optical depth of the ring
+    region it cuts, so it empties it.
 
     Parameters:
         epoch_et: The catalog epoch, in TDB seconds.
@@ -182,18 +236,6 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
     """
     from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 
-    features: list[dict[str, Any]] = []
-    for name, (inner_km, outer_km) in SHEETS_KM.items():
-        features.append(
-            {
-                'name': name,
-                'kind': 'ringlet',
-                'tau': region_tau(inner_km),
-                'navigable': False,
-                'width_km': outer_km - inner_km,
-                'orbit': {'a_km': inner_km},
-            }
-        )
     found = catalog_ring_features(
         'SATURN',
         time=epoch_et,
@@ -203,6 +245,18 @@ def ring_features(epoch_et: float) -> list[dict[str, Any]]:
         navigable=True,
         radii_km=_CATALOG_RADII_KM,
     )
+    features: list[dict[str, Any]] = []
+    for name, (inner_km, outer_km) in SHEETS_KM.items():
+        features.append(
+            {
+                'name': name,
+                'kind': 'ringlet',
+                'tau': region_tau(inner_km),
+                'navigable': False,
+                'orbit': boundary_orbit(inner_km, found.features),
+                'outer_orbit': boundary_orbit(outer_km, found.features),
+            }
+        )
     for feature in found.features:
         feature = dict(feature)
         if feature['kind'] == 'edge':
@@ -508,6 +562,25 @@ def result_record(
     return record
 
 
+def usable_resolution(value: float | None) -> float | None:
+    """Return a ring model's mean radial resolution when it measured one.
+
+    The model starts its resolution at 0.0 and keeps it there when it returns before it
+    measures, so a zero, a negative value, or a value that is not finite means no
+    resolution.
+
+    Parameters:
+        value: The model's ``_km_per_pixel_radial``, or None.
+
+    Returns:
+        The resolution in km per pixel, or None unless it is positive and finite.
+    """
+    if value is None:
+        return None
+    resolution = float(value)
+    return resolution if math.isfinite(resolution) and resolution > 0.0 else None
+
+
 def run_frame(task: tuple[float, float, str, int, tuple[str, ...]]) -> list[dict[str, Any]]:
     """Navigate one frame by each route asked for.
 
@@ -554,9 +627,8 @@ def run_frame(task: tuple[float, float, str, int, tuple[str, ...]]) -> list[dict
                 result = orchestrator.navigate(obs)
             resolution = None
             for model in models:
-                value = getattr(model, '_km_per_pixel_radial', None)
-                if str(model.name).startswith('rings') and value is not None:
-                    resolution = float(value)
+                if str(model.name).startswith('rings'):
+                    resolution = usable_resolution(getattr(model, '_km_per_pixel_radial', None))
             record['mean_resolution_km_px'] = resolution
             record.update(result_record(result, planted, model_names=[m.name for m in models]))
         except Exception as exc:  # one frame's failure must not stop the grid
@@ -699,6 +771,12 @@ def main(argv: list[str] | None = None) -> int:
         help='the routes to navigate (the production route repeats one of the forced ones)',
     )
     args = parser.parse_args(argv)
+    outside = [scale for scale in args.scales or () if scale not in SCALES_KM_PER_PX]
+    if outside:
+        parser.error(
+            f'--scales {outside} is not on the grid; the scales are '
+            + ', '.join(f'{scale:g}' for scale in SCALES_KM_PER_PX)
+        )
 
     frames: list[tuple[float, float, str, int]] = []
     for scale in args.scales or SCALES_KM_PER_PX:
