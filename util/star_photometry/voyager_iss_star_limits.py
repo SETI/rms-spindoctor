@@ -990,6 +990,30 @@ def extract_raw_cutouts(records_path: Path, out_path: Path, *, workers: int) -> 
     return len(rows)
 
 
+def _core_positions(stars: list[dict[str, Any]], *, width_stars: bool) -> FloatArray:
+    """Return the positions whose cleaned cores decide ``core_cleaned``.
+
+    A width star sits up to the width rule's match radius from its predicted position, about
+    the raw core radius, so a successful PSF fit's center stands in for the prediction: the
+    flag then covers the pixels actually measured.  A strict-fix star keeps its prediction.
+
+    Parameters:
+        stars: The star records of one frame.
+        width_stars: Whether they are the frame's ``width_stars``.
+
+    Returns:
+        The (line, sample) positions, one row per star, in the GEOMED image.
+    """
+    positions = []
+    for star in stars:
+        psf = star.get('psf')
+        if width_stars and psf is not None:
+            positions.append([psf['center_v'], psf['center_u']])
+        else:
+            positions.append([star['v'], star['u']])
+    return np.array(positions, dtype=np.float64)
+
+
 def measure(frame: FrameInput) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
@@ -999,7 +1023,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     star stays in the detection limit, since the navigator meets it so, and is left out of
     the aperture correction, the zero point, and the PSF summary of
     :mod:`util.star_photometry.star_limit_fit`.  The stars of a frame only the width rule's
-    looser fix could fix (``width_stars``) carry it too.
+    looser fix could fix (``width_stars``) carry it too, judged at the fitted center.
 
     Parameters:
         frame: The frame.
@@ -1027,7 +1051,7 @@ def measure(frame: FrameInput) -> dict[str, Any]:
     for key in ('stars', 'width_stars'):
         stars = record.get(key, [])
         if stars:
-            raw_vu = mapping(np.array([[s['v'], s['u']] for s in stars], dtype=np.float64))
+            raw_vu = mapping(_core_positions(stars, width_stars=key == 'width_stars'))
             flags = cleaned_cores(_image(frame.path.replace(_GEOMED, _RAW)), cleaned, raw_vu)
             for star, flag in zip(stars, flags, strict=True):
                 star['core_cleaned'] = bool(flag)
