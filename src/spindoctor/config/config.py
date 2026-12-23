@@ -421,11 +421,11 @@ class Config:
     def with_layer(self, layer: Layer) -> Config:
         """Return a configuration holding every layer of this one plus one more.
 
-        The new configuration merges the packaged files, then every override this one
-        holds in the order it merges them, including each file :meth:`update_config`
-        merged, then ``layer``.  This configuration is left as it is.  The result is
-        read when a section is first asked for, as for any configuration, so a bad key
-        in ``layer`` is refused then, with the label of ``layer`` in the message, and
+        The new configuration merges the packaged files, then every override that this one
+        holds in the order it merges them, including each file that :meth:`update_config`
+        merged, then ``layer``.  This configuration is left as it is.  The result is read
+        when a section is first asked for, as for any configuration, so a bad key in
+        ``layer`` is refused then, with the label of ``layer`` in the message, and
         :meth:`resolved_config_hash` of the result covers ``layer``.  A reread of the
         result keeps all of its layers.  :attr:`override_paths` of the result is that of
         this configuration, since ``layer`` came from no file.
@@ -438,8 +438,13 @@ class Config:
 
         Returns:
             The new configuration.
+
+        Raises:
+            TypeError: If ``layer`` is not a :class:`Layer`.
         """
 
+        if not isinstance(layer, Layer):
+            raise TypeError(f'with_layer takes a Layer, not {type(layer).__name__}')
         return Config(overrides=(*self._overrides, layer), override_paths=self._override_paths)
 
     @property

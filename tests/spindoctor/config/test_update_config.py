@@ -276,6 +276,14 @@ def test_with_layer_keeps_a_file_merged_into_the_original(tmp_path: Path) -> Non
     assert derived.override_paths == (str(user_path),)
     derived.read_config(reread=True)
     assert derived.navigation.orchestrator.ensemble.min_confidence == 0.1
+    assert derived.navigation.orchestrator.ensemble.agreement_sigma == 3.5
+    assert derived.override_paths == (str(user_path),)
+
+
+def test_with_layer_refuses_what_is_not_a_layer() -> None:
+    """Anything but a Layer is refused at once, naming its type."""
+    with pytest.raises(TypeError, match='not dict'):
+        Config().with_layer({'navigation': {}})  # type: ignore[arg-type]
 
 
 def test_with_layer_refuses_a_bad_key_naming_the_layer() -> None:

@@ -47,7 +47,7 @@ class SummaryTable:
     """
 
     def __init__(self, label_path: Path) -> None:
-        """Read the table the label describes.
+        """Read the table described by the label.
 
         Parameters:
             label_path: The .lbl label of the table.

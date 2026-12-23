@@ -92,7 +92,7 @@ shipped technique its confidence formula and tuning (see
 
 :meth:`~spindoctor.config.config.Config.with_layer` takes one in-memory override and
 returns a new configuration holding every layer of the original, including the files
-:meth:`~spindoctor.config.config.Config.update_config` merged, with that override last.
+that :meth:`~spindoctor.config.config.Config.update_config` merged, with that override last.
 The original is unchanged. The new configuration is read when first used, so a bad key
 in the override is refused then, with the override's label in the message, and its
 hash covers the override. Reading it assigns the shipped techniques their tuning from
