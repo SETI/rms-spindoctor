@@ -9,13 +9,14 @@ import math
 from typing import cast
 
 import numpy as np
-from scipy.ndimage import map_coordinates, maximum_filter1d
+from scipy.ndimage import distance_transform_edt, map_coordinates, maximum_filter1d
 
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'axis_vectors',
     'dilate_along_t',
+    'fill_unread',
     'grid_axis',
     'resample_rotated_grid',
     'rotated_sample_coords',
@@ -41,6 +42,28 @@ def axis_vectors(theta_rad: float) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     c_hat = np.array([cos_t, -sin_t], dtype=np.float64)
     a_hat = np.array([sin_t, cos_t], dtype=np.float64)
     return c_hat, a_hat
+
+
+def fill_unread(image: NDArrayFloatType, valid_mask: NDArrayBoolType) -> NDArrayFloatType:
+    """Return ``image`` with every pixel ``valid_mask`` excludes set to its nearest valid pixel.
+
+    The cubic interpolation of the resamplers reads the pixels around a sample, so a
+    sample beside a lost line would otherwise blend the line's fill into its value and
+    show an edge that is not in the scene.  The validity mask still decides which samples
+    count; this only keeps the excluded pixels' values out of the neighbors that do.
+
+    Parameters:
+        image: 2-D image.
+        valid_mask: Boolean array of the image shape, ``True`` where a pixel was read.
+
+    Returns:
+        ``image`` itself when every pixel is valid or none is, otherwise a copy with the
+        excluded pixels filled.
+    """
+    if valid_mask.all() or not valid_mask.any():
+        return image
+    nearest = distance_transform_edt(~valid_mask, return_distances=False, return_indices=True)
+    return cast(NDArrayFloatType, image[nearest[0], nearest[1]])
 
 
 def grid_axis(half_extent_px: float) -> NDArrayFloatType:

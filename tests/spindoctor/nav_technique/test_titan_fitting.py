@@ -23,6 +23,7 @@ along-track error has a standard deviation of 0.30 px, a 95th percentile of
 
 import math
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -40,6 +41,8 @@ from spindoctor.nav_technique.titan_fitting import (
     resample_rotated_grid,
     symmetry_scan,
 )
+from spindoctor.nav_technique.titan_fitting import driver as driver_module
+from spindoctor.nav_technique.titan_fitting.grid import fill_unread
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 SHAPE_VU = (170, 170)
@@ -1107,6 +1110,55 @@ def test_resample_rotated_grid_marks_off_frame_samples_invalid() -> None:
         t_half_extent_px=20.0,
     )
     assert not bool(grid_valid[0, 0])
+
+
+def test_resample_after_fill_unread_reads_a_flat_surface_beside_a_lost_row() -> None:
+    """Samples 0.6 px from a lost row of a constant 100 DN surface read 100 DN within 1 DN."""
+    image = np.full(SHAPE_VU, 100.0)
+    valid = all_valid(SHAPE_VU)
+    valid[40, :] = False
+    image[40, :] = 0.0
+    grid, grid_valid = resample_rotated_grid(
+        fill_unread(image, valid),
+        valid,
+        (39.4, 60.0),
+        theta_rad=0.0,
+        s_half_extent_px=3.0,
+        t_half_extent_px=3.0,
+    )
+    assert grid_valid.any()
+    assert np.abs(grid[grid_valid] - 100.0).max() < 1.0
+
+
+def test_fit_titan_center_fills_the_excluded_pixels_before_it_interpolates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The image the fits resample holds no excluded pixel's value."""
+    seen: list[NDArrayFloatType] = []
+
+    def _spy(image: NDArrayFloatType, *args: Any, **kwargs: Any) -> SymmetryFitResult:
+        seen.append(image)
+        return symmetry_scan(image, *args, **kwargs)
+
+    monkeypatch.setattr(driver_module, 'symmetry_scan', _spy)
+    image = render_haze_scene(SHAPE_VU, CENTER_VU)
+    valid = all_valid(SHAPE_VU)
+    valid[40, :] = False
+    image[40, :] = 0.0
+    fit_titan_center(
+        image,
+        valid,
+        CENTER_VU,
+        contaminant_mask=None,
+        theta0_rad=0.0,
+        r_solid_px=R_SOLID_PX,
+        r_env_px=R_ENV_PX,
+        window_px=WINDOW_PX,
+        sym_params=SYM_PARAMS,
+        arc_params=ARC_PARAMS,
+        recenter_threshold_px=RECENTER_PX,
+    )
+    assert seen[0][40, 60] == pytest.approx(float(seen[0][39, 60]))
 
 
 def test_resample_rotated_grid_rejects_a_mismatched_valid_mask() -> None:

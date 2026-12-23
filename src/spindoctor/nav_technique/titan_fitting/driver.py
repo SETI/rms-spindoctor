@@ -18,7 +18,7 @@ from spindoctor.nav_technique.titan_fitting.arc import (
     limb_radii_from_profiles,
     radial_profiles,
 )
-from spindoctor.nav_technique.titan_fitting.grid import axis_vectors
+from spindoctor.nav_technique.titan_fitting.grid import axis_vectors, fill_unread
 from spindoctor.nav_technique.titan_fitting.symmetry import (
     SymmetryFitParams,
     SymmetryFitResult,
@@ -126,7 +126,8 @@ def fit_titan_center(
 
     Parameters:
         image: 2-D image to fit.
-        valid_mask: Static per-pixel validity of ``image``.
+        valid_mask: Static per-pixel validity of ``image``.  The excluded pixels are
+            replaced by their nearest valid pixel before the fits interpolate.
         center_vu: ``(v, u)`` predicted body center.
         contaminant_mask: Undilated boolean array of the image shape marking
             pixels the fits must ignore, or None when nothing is masked.
@@ -149,6 +150,9 @@ def fit_titan_center(
         accumulate.
     """
     center = np.asarray(center_vu, dtype=np.float64)
+    # Both the symmetry resampling and the radial profiles interpolate the image, so the
+    # pixels the validity mask excludes are filled from those read before either runs.
+    image = fill_unread(image, valid_mask)
     symmetry = symmetry_scan(
         image,
         valid_mask,

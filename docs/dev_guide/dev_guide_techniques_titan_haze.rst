@@ -181,7 +181,10 @@ predicted position to shift with the hypothesis, so a static mask for them would
 soon as the pointing error is non-zero.
 
 A missing pixel holds a fill value. The fit counts a missing pixel like a pixel
-off the sensor: a mirror pair or a radial sample that falls on one is invalid.
+off the sensor: a mirror pair or a radial sample that falls on one is invalid. The
+cubic interpolation of both resamplers also reads the pixels around a sample, so before
+either runs each excluded pixel is replaced by the nearest pixel that was read; a valid
+sample beside a lost line then reads the surface rather than a blend with the fill.
 
 Covariance and rotation
 -----------------------
