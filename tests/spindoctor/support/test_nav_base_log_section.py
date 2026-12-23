@@ -22,7 +22,7 @@ from spindoctor.config import (
 from spindoctor.config.logging_keys import OTHER_LOG_KEYS
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
-from spindoctor.nav_model.simulated.rings import NavModelRingsSimulated
+from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_technique.nav_technique_body_limb import BodyLimbNav
 from spindoctor.nav_technique.nav_technique_titan_haze import TitanHazeNav
 from spindoctor.support.nav_base import NavBase
@@ -95,8 +95,8 @@ def test_a_model_is_keyed_by_its_family() -> None:
 
 def test_a_simulated_model_shares_its_siblings_key() -> None:
     """A simulated model is configured with the model it stands in for."""
-    real = NavModelRings.__new__(NavModelRings).resolved_log_key
-    simulated = NavModelRingsSimulated.__new__(NavModelRingsSimulated).resolved_log_key
+    real = NavModelBody.__new__(NavModelBody).resolved_log_key
+    simulated = NavModelBodySimulated.__new__(NavModelBodySimulated).resolved_log_key
     assert real == simulated
 
 

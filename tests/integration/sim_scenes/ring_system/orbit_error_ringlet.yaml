@@ -1,90 +1,88 @@
 schema_version: 2
 scene_name: orbit_error_ringlet
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 512
+size_u: 512
 random_seed: 15
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched in phase
-# only. The scene's ring opening of 90 degrees and its Sun elevation of 90 degrees (the
-# Sun at the observer's elevation, as at phase 0) are not shared by any real frame: every
-# frame in the index tables lies more than 24 degrees from one of the two angles or on the
-# other side of the ring plane. The phase window is 0 to 180 degrees. The frames cover
-# ring radii of 74,000 to 137,000 km. Among 2302 real frames in that window (Cassini ISS
-# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
-# 0.38 s is its median exposure.
+exposure_sec: 0.26
+# The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
+# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
+# scene's pixel scale of about 19.7 km per pixel, ring opening of 15 degrees, Sun
+# elevation of 15 degrees (the Sun and the observer on the same side of the ring plane),
+# and phase of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 60
+# degrees in phase, and 12 degrees in each ring angle. The frames cover ring radii of
+# 74,000 to 137,000 km. Among 259 real frames in those windows (Cassini ISS PDS3 index
+# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s
+# is its median exposure.
 detector:
   filter: CL1+CL2
-# The planted-ephemeris-error axis: a centered navigable ringlet whose
-# rendered orbit is displaced 2.5 px outward of the catalog orbit the
-# navigator predicts from (delta_a_px, a truth key).  A uniform radial
-# misplacement has no exact translational equivalent, but the robust
-# edge fit down-weights the far arc and locks onto one side of the
-# annulus, absorbing the ephemeris error into the recovered offset
-# instead of the residuals -- through 2026-07-18 that recovery fused as
-# a CONFIDENT high-tier success (conf 0.89, sigma 0.17 px, ~3 px wrong),
-# this scene's standing ensemble-gap evidence.
-# Both ring techniques consume the declared sigma_a_px error bar.  The
-# declared radial uncertainty is added to each technique's reported
-# covariance through the translation such a displacement is absorbed
-# into: RingEdgeNav from its fit vertices, RingAnnulusNav from the same
-# edge normals painted into its composite template.  On this CLOSED
-# ringlet the linearized absorption is near zero for both (a uniform
-# radial error dilates a full ring rather than translating it), yet the
-# nonlinear acquisition demonstrably does lock onto a translation, so the
-# term is reported isotropically -- the bound on every axis, since which
-# direction it locks is exactly what cannot be predicted.  Because the
-# two ring techniques read one catalog model, the ensemble collapses them
-# to a single witness before the fuse, so the declared error bar isn't
-# shrunk by a second, correlated view of the same misplaced annulus.
-# Measured outcome (2026-11-30, with the camera's own noise):
-# success/LOW at (4.12, -2.29) px against the planted (1.13, -1.37), fused
-# error 3.13 px, 1.25 times the fused sigma, confidence 0.90 -- the error bar
-# holds the tier at low and keeps the error well inside 3 sigma.  That wide
-# error bar is the point: the frame reports a radial precision consistent with
-# how far it can actually be from truth.
-# Over 24 draws (the committed seed, random_seed 101, 202, ..., 1515, and
-# noise_seed 2101 to 2808) the error is 3.118 to 3.147 px.  Under the 4 DN read
-# noise the scene first carried, the fit locked onto the other side of the
-# annulus and the error was 1.633 to 1.636 px; while the ring edges were drawn
-# with a tau-scaled anti-aliasing ramp (#891), the arc the fit locked onto
-# depended on the noise draw, and the error ranged from 1.77 to 3.18 px.  The
-# band (#960) puts each end a margin of max(0.05 px, a fifth of the 0.029 px
-# spread) outside the measured range, giving [3.068, 3.197] px.  The fused
-# error stays within 1.26 sigma on every draw.
-# NOTE ON WHAT THIS SCENE GUARDS: the recovered error staying in the
-# [3.068, 3.197] px band and the tier staying at low.  The tier is a coarse
-# sigma check: the frame rises to medium only once the fused sigma falls to
-# the medium tier's 2.0 px bound.  The truth checks add a finer one: the fused
-# error must stay within 3 sigma (test_sim_truth_checks).  The original
-# recovery was confidently wrong: about 3 px off, with an error bar that did
-# not cover that error.  Both sigma checks catch that coming back.  The
-# standing hazard it documents is that a planted radial catalog error is
-# still absorbed into the offset at all.
-expected:
-  status: success
-  confidence_tier: low
-  known_offset_error_px: 3.1325
-  known_offset_error_tol_px: 0.0645
-bodies: []
+# The planted-ephemeris-error axis on the frame of planted_offset_ring: the outer A ring at 20
+# km/px (range 3,333,304 km), a 512 px frame spanning the Encke gap and the outer A ring edge, at a ring
+# opening of 15 deg with the Sun behind the camera.  The A ring's outer edge and the Encke
+# gap, whose edges are 16 px apart, are the navigable features.  Each rendered orbit is
+# displaced 60 km (3 px) outward of the catalog orbit that the navigator predicts from
+# (delta_a_km, a truth key).  The declared sigma_a_km is the same 60 km.  The planted error is
+# far larger than any catalog uncertainty.  Those stay under about 10 km.  Saturn is at the
+# ring center and 3,013 px in equatorial radius.  Its limb lies outside the frame.
+# At the ansa a radial displacement of the edges is nearly a translation along the line of
+# nodes.  The ring-edge fit therefore locks onto a translation and absorbs the ephemeris error
+# into the recovered offset instead of the residuals.  The hazard is read on the ring technique's
+# own result.  RingEdgeNav answers about 3 px from the planted offset.  The scene tests
+# that the fused answer carries an error bar that covers this error.  The absorbed error is
+# then not reported as a confident translation.
+bodies:
+- name: SATURN
+  center_v: 256.0
+  center_u: -6499.2
+  semi_a_px: 2718.2
+  semi_b_px: 3013.4
+  semi_c_px: 3013.4
+  sub_observer_lat_deg: 15.0
+  rotation_z: 180.0
+  range_km: 3333304.0
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 15 degrees above the ring plane.
+sun:
+  illumination_angle: 0.0
+  phase_angle: 0.0
 ring_system:
+  planet: SATURN
+  range_km: 3333304.0
   geometry:
-    center_v: 110.0
-    center_u: 110.0
-    opening_deg_obs: 90.0
+    center_v: 256.0
+    center_u: -6499.2
+    opening_deg_obs: 15.0
     node_deg: 0.0
   features:
-    - name: MISPLACED
-      kind: ringlet
-      tau: 2.0
-      width_px: 20.0
-      navigable: true
-      orbit: {a_px: 60.0, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
-      orbit_error: {delta_a_px: 2.5}
-      declared_orbit_sigma: {sigma_a_px: 2.5}
+  - name: A_RING
+    kind: ringlet
+    tau: 2.0
+    navigable: true
+    width_km: 14720.013
+    orbit:
+      a_km: 122050.077
+    orbit_error:
+      delta_a_km: 60.0
+    declared_orbit_sigma:
+      sigma_a_km: 60.0
+  - name: ENCKE
+    kind: gap
+    tau: 2.0
+    navigable: true
+    width_km: 321.6
+    orbit:
+      a_km: 133423.238
+    orbit_error:
+      delta_a_km: 60.0
+    declared_orbit_sigma:
+      sigma_a_km: 60.0
 artifacts:
   instrument_defaults: [noise]
 offset_v: 1.13
 offset_u: -1.37
 offset_rotation_deg: 0.0
+expected:
+  status: success
+  confidence_tier: low
+  known_offset_error_px: 3.1045
+  known_offset_error_tol_px: 0.07

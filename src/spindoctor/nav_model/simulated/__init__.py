@@ -13,12 +13,8 @@ Modules:
         ``NavModelBodySimulated``, the body model.
     ``body_arcs``
         The body model's limb and terminator arcs.
-    ``rings``
-        ``NavModelRingsSimulated``, one model per navigable ring feature.
     ``predicted_body``
-        The predicted body image and silhouette the body and haze models draw.
-    ``predicted_ring``
-        The predicted-ring renderer the ring model uses.
+        The predicted body image and silhouette the body model draws.
 
 The model classes are exported from :mod:`spindoctor.nav_model`, which imports them in
 the order the model registry requires, so this package re-exports nothing.

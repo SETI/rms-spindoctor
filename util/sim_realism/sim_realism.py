@@ -85,7 +85,13 @@ from util.sim_realism.sim_realism_limb_peak import (
     pair_limb_peaks,
     real_silhouette_offsets,
 )
-from util.sim_realism.sim_realism_scenes import STAR_CLASSES, matched_scene
+from util.sim_realism.sim_realism_scenes import (
+    RING_CLASSES,
+    STAR_CLASSES,
+    RingPlacementError,
+    matched_scene,
+    matched_subject_bodies,
+)
 from util.sim_realism.sim_realism_sky import SkyPair, code_step_model, pair_sky, twins_have_sky
 from util.sim_realism.sim_realism_support import (
     FrameSamples,
@@ -99,6 +105,7 @@ from util.sim_realism.sim_realism_support import (
 )
 from util.sim_realism.sim_realism_twin_stars import catalog_twin_stars
 
+from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
@@ -116,6 +123,7 @@ __all__ = [
     'RealismResults',
     'pool_frame_pairs',
     'run_realism_match',
+    'sample_twins',
 ]
 
 # (mission, spacecraft or None, camera) -> sim instrument whose signal chain and units match the
@@ -124,7 +132,7 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 
 
 # Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:/rings_sim:, and the production body model of an ellipsoid body
+# are registered as body_sim:, and the production body model of an ellipsoid body
 # as body:, so both spellings appear).  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
@@ -132,7 +140,9 @@ INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instrume
 # forward-model fidelity.
 _STAR_MODELS = ['stars']
 _BODY_MODELS = ['body:*', 'body_sim:*']
-_RING_MODELS = ['rings:*', 'rings_sim:*']
+_RING_MODELS = ['rings:*']
+# The features the production ring model emits.
+_RING_FEATURE_TYPES = frozenset({NavFeatureType.RING_EDGE, NavFeatureType.RING_ANNULUS})
 _TITAN_MODELS = ['titan:*']
 MODELS_FOR_CLASS: dict[str, list[str]] = {
     'star_dominated': _STAR_MODELS,
@@ -268,6 +278,9 @@ class InstrumentComparison:
         limb_peaks: Per FOM 3 stratum, the limb gradient-peak comparison.
         limb_peak_refusals: Why each frame whose limb was measured gave no gradient
             peak (:func:`~util.sim_realism.sim_realism_limb_peak.limb_peak_refusals`).
+        twins_without_rings: The image_ids of the ring frames whose twin could not be
+            placed or gave no ring feature to the production ring model.  Each pair is left
+            out of both sides.
     """
 
     instrument: str
@@ -289,6 +302,7 @@ class InstrumentComparison:
     sky_pairs: list[SkyPair] = field(default_factory=list)
     limb_peaks: dict[str, LimbPeakBin] = field(default_factory=dict)
     limb_peak_refusals: list[dict[str, str]] = field(default_factory=list)
+    twins_without_rings: list[str] = field(default_factory=list)
     real_rates: list[ArtifactRates] = field(default_factory=list)
     sim_rates: list[ArtifactRates] = field(default_factory=list)
     spike_split_real: tuple[float, float] = (float('nan'), float('nan'))
@@ -490,8 +504,20 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
     return obs, scene
 
 
-def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates]:
-    """Extract the matched sim frame's samples (same machinery as real)."""
+def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates] | None:
+    """Extract the matched sim frame's samples (same machinery as real).
+
+    The generator checks a ring frame by geometry alone, so the production ring model may
+    emit no ring feature from a frame it accepts.  Such a twin cannot stand for its real
+    frame's rings.
+
+    Parameters:
+        record: The real frame's record.
+
+    Returns:
+        The twin's samples and artifact rates, or None when its class has rings and the
+        production ring model emits no ring feature from it.
+    """
     obs, scene = _sim_obs_for_record(record)
     saturation = saturation_level(record.instrument)
     samples, rates = extract_pixel_samples(
@@ -502,10 +528,14 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
     only_models = MODELS_FOR_CLASS.get(record.scene_class)
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
+        if record.scene_class in RING_CLASSES and not any(
+            feature.feature_type in _RING_FEATURE_TYPES for feature in features
+        ):
+            return None
         if not record.limb_emitted:
             # The real frame has no limb of this body, so neither does its twin.
             features = [f for f in features if not isinstance(f.geometry, LimbPolyline)]
-        bodies = scene.get('bodies') or []
+        bodies = matched_subject_bodies(scene)
         body_model = twin_body_model(model_metadata, bodies[0]['name']) if bodies else None
         # The twin's limb peak is measured over the directions the real fit kept, and its
         # widths near the directions of the real widths.
@@ -682,6 +712,49 @@ def _kinds_of(frame: FrameSamples) -> frozenset[str]:
     return frozenset(frame.samples) | frozenset(frame.curves)
 
 
+def sample_twins(
+    comparison: InstrumentComparison, real_frames: list[FrameSamples]
+) -> tuple[list[FrameSamples], list[FrameSamples]]:
+    """Sample each record's matched frame, leaving out a ring pair whose twin shows no rings.
+
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, leaves both sides, so the two sides keep one scene mixture.  Its image_id joins
+    the comparison's ``twins_without_rings``.
+
+    Parameters:
+        comparison: The instrument's comparison, with one record and one real artifact rate
+            per frame.  It keeps the records and real rates of the pairs that remain, and
+            receives the matched frames' rates.
+        real_frames: The real frames' samples, in the records' order.
+
+    Returns:
+        The real and matched frames' samples of the pairs that remain, in the records' order.
+    """
+    kept_real: list[FrameSamples] = []
+    sim_frames: list[FrameSamples] = []
+    records: list[FrameRecord] = []
+    real_rates: list[ArtifactRates] = []
+    for record, real_samples, rates in zip(
+        comparison.records, real_frames, comparison.real_rates, strict=True
+    ):
+        try:
+            twin = _frame_samples_sim(record)
+        except RingPlacementError:
+            twin = None
+        release_transient_memory()
+        if twin is None:
+            comparison.twins_without_rings.append(record.image_id)
+            continue
+        records.append(record)
+        real_rates.append(rates)
+        kept_real.append(real_samples)
+        sim_frames.append(twin[0])
+        comparison.sim_rates.append(twin[1])
+    comparison.records = records
+    comparison.real_rates = real_rates
+    return kept_real, sim_frames
+
+
 def pool_frame_pairs(
     comparison: InstrumentComparison,
     real_frames: list[FrameSamples],
@@ -736,6 +809,9 @@ def run_realism_match(
 ) -> RealismResults:
     """Run the full realism match and return the per-instrument comparisons.
 
+    A ring frame whose twin cannot be placed, or gives the production ring model no ring
+    feature, is left out of both sides (see :func:`sample_twins`).
+
     Parameters:
         instruments: Restrict to these sim instrument names (None = all).
         max_frames_per_instrument: Cap the cohort per instrument (for smoke
@@ -775,12 +851,7 @@ def run_realism_match(
             comparison.records.append(record)
             real_frames.append(frame_samples)
             comparison.real_rates.append(rates)
-        sim_frames: list[FrameSamples] = []
-        for record in comparison.records:
-            sim_samples, sim_frame_rates = _frame_samples_sim(record)
-            release_transient_memory()
-            sim_frames.append(sim_samples)
-            comparison.sim_rates.append(sim_frame_rates)
+        real_frames, sim_frames = sample_twins(comparison, real_frames)
         pool_frame_pairs(comparison, real_frames, sim_frames)
         if not skip_fom7:
             comparison.fom7_rows = _run_fom7(comparison.records, sidecars_by_id)

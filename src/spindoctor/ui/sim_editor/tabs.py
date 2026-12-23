@@ -27,6 +27,7 @@ from spindoctor.ui.sim_editor.ring import (
     RingFeaturePanel,
     RingSystemPanel,
     ring_planet_choices,
+    ring_planet_index,
     scene_ring_features,
 )
 from spindoctor.ui.sim_editor.scene_panel import BlockPanel, ScenePanel, scrolled
@@ -129,6 +130,25 @@ class ObjectTabs:
         panels: Sequence[ScenePanel] = self.body_panels if kind == 'body' else self.star_panels
         if 0 <= data_index < len(panels):
             panels[data_index].load(self._scene())
+
+    def reload_dragged(self, kind: str, data_index: int) -> None:
+        """Show a dragged object's new position in its panel, and its partner's.
+
+        The ring planet stands at the ring system's center, and a drag of either moves both
+        (see ``RenderDisplay.move_selected_by``), so both panels reload.
+
+        Parameters:
+            kind: ``'body'``, ``'ring'``, or ``'star'``.
+            data_index: The object's index in the scene's list.
+        """
+        self.reload_object(kind, data_index)
+        planet = ring_planet_index(self._scene())
+        if planet is None:
+            return
+        if kind == 'ring':
+            self.reload_object('body', planet)
+        elif kind == 'body' and data_index == planet:
+            self.reload_object('ring', 0)
 
     def _scene_list(self, key: str) -> list[dict[str, Any]]:
         """The scene's list of bodies or stars, empty when the scene leaves the key out.

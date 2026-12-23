@@ -54,6 +54,7 @@ from util.sim_realism.sim_realism_support import (
 )
 from util.sim_realism.sim_realism_twin_stars import twin_star_entries
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import (
     resolve_calibrated_sky_if,
@@ -165,6 +166,17 @@ def test_a_twin_star_sits_at_its_prediction_moved_by_the_verified_offset() -> No
     assert (entry['v'], entry['u']) == (103.5, 166.25)
 
 
+@pytest.mark.parametrize('image_id', [f'W{number}' for number in range(24)])
+def test_a_binned_wide_angle_ring_frame_keeps_its_camera_outside_saturn(image_id: str) -> None:
+    """A SUM4 wide-angle ring frame draws a scale that puts the camera beyond 1.5 Saturn radii."""
+    scene = matched_scene(
+        image_id, 'ring_only_curved', 'coiss_calib_wac', 0.68, size_vu=(256, 256), stars=_STARS
+    )
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape['SATURN'].radii_km
+    assert radii_km is not None
+    assert scene['ring_system']['range_km'] >= 1.5 * max(radii_km)
+
+
 def test_matched_scene_is_deterministic() -> None:
     """The same image_id yields byte-identical scene dicts."""
     a = matched_scene(
@@ -193,6 +205,62 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     )
     _obs, scene = sim_realism._sim_obs_for_record(record)
     assert scene['sun']['illumination_angle'] == 123.0
+
+
+def _ring_record(image_id: str) -> FrameRecord:
+    """A curved ring frame record on a 256 px wide-angle frame."""
+    return FrameRecord(
+        image_id=image_id,
+        scene_class='ring_only_curved',
+        instrument='coiss_calib_wac',
+        exposure_sec=0.68,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+    )
+
+
+def test_a_ring_twin_with_no_ring_feature_gives_no_samples() -> None:
+    """The twin of W1, whose rings the production ring model drops, gives no samples."""
+    assert sim_realism._frame_samples_sim(_ring_record('W1')) is None
+
+
+def _sample_twins_without(monkeypatch: pytest.MonkeyPatch, image_id: str) -> Any:
+    """Sample two records' twins, the one named ``image_id`` giving no ring feature."""
+    records = [_ring_record('W0'), _ring_record('W1')]
+    twin = (FrameSamples(), SimpleNamespace())
+    monkeypatch.setattr(
+        sim_realism,
+        '_frame_samples_sim',
+        lambda record: None if record.image_id == image_id else twin,
+    )
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=records)
+    comparison.real_rates = [SimpleNamespace(), SimpleNamespace()]
+    real_frames, sim_frames = sim_realism.sample_twins(comparison, [FrameSamples(), FrameSamples()])
+    return comparison, real_frames, sim_frames
+
+
+def test_a_twin_with_no_ring_feature_leaves_both_sides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings leaves the records and both sides' samples."""
+    comparison, real_frames, sim_frames = _sample_twins_without(monkeypatch, 'W1')
+    assert [r.image_id for r in comparison.records] == ['W0']
+    assert len(real_frames) == 1
+    assert len(sim_frames) == 1
+
+
+def test_a_twin_with_no_ring_feature_is_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pair whose twin shows no rings is listed by its image_id."""
+    comparison, _real, _sim = _sample_twins_without(monkeypatch, 'W1')
+    assert comparison.twins_without_rings == ['W1']
+
+
+def test_a_ring_twin_with_no_placement_leaves_the_match() -> None:
+    """A 150 px body on a 256 px wide-angle frame has no placement, and its pair is listed."""
+    record = replace(_ring_record('W0'), scene_class='ring_plus_body', diameter_px=150.0)
+    comparison = sim_realism.InstrumentComparison(instrument='coiss_calib_wac', records=[record])
+    comparison.real_rates = [SimpleNamespace()]
+    sim_realism.sample_twins(comparison, [FrameSamples()])
+    assert comparison.twins_without_rings == ['W0']
 
 
 def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
