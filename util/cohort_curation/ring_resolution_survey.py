@@ -69,6 +69,7 @@ FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
 
 _RING_COLUMNS = [
+    'VOLUME_ID',
     'FILE_SPECIFICATION_NAME',
     'MINIMUM_RING_RADIUS',
     'MAXIMUM_RING_RADIUS',
@@ -279,7 +280,7 @@ def load_frames(
         frames.append(
             {
                 'file': stem.rsplit('/', 1)[-1],
-                'volume_dir': stem.split('/', 1)[0],
+                'volume_dir': str(rv['VOLUME_ID'][i]).strip(),
                 'camera': camera_name(str(iv['INSTRUMENT_ID'][j])),
                 'filter': '+'.join(str(f) for f in filters),
                 'image_time': image_time,

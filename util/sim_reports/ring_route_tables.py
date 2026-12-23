@@ -311,6 +311,23 @@ def production_threshold_km_per_px() -> float:
     return edge_scale_limit_km_per_px()
 
 
+def unique_records(records: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the last record of each frame and forced route.
+
+    A results file that a rerun appended to can hold a frame and route twice.
+
+    Parameters:
+        records: The records read from a results file.
+
+    Returns:
+        One record per (key, route_forced), in the order of each one's first appearance.
+    """
+    last: dict[tuple[str, str], dict[str, Any]] = {}
+    for record in records:
+        last[(str(record['key']), str(record['route_forced']))] = dict(record)
+    return list(last.values())
+
+
 def with_production(
     records: Sequence[Mapping[str, Any]], *, threshold: float
 ) -> tuple[list[dict[str, Any]], int, int]:
@@ -318,45 +335,56 @@ def with_production(
 
     With the packaged threshold a frame takes the edge route when the model's mean
     resolution is below it and the annulus route otherwise.  That is the forced route's own
-    navigation, with the same configuration but for the threshold.  The record of a frame
-    whose production route was navigated is kept, and compared with the derived one.
+    navigation, with the same configuration but for the threshold.  Every record of a
+    navigated production route is kept as it is, and compared with the derived one when the
+    frame has both.  A frame without a production record gets the derived one when the forced
+    route that its resolution selects navigated.
 
     Parameters:
         records: The records of the forced routes, and any production records.
         threshold: The production threshold, in km per pixel.
 
     Returns:
-        The records with a production record for every frame that has the forced route its
-        resolution selects, the number of frames whose navigated production record matched
-        the derived one in status and fused error, and the number that did not.
+        The records, the number of frames whose navigated production record matched the
+        derived one in status and fused error, and the number that did not.
     """
     by_key: dict[str, dict[str, Mapping[str, Any]]] = {}
     for record in records:
         by_key.setdefault(str(record['key']), {})[str(record['route_forced'])] = record
-    out = [dict(r) for r in records if r.get('route_forced') != 'production']
+    out = [dict(r) for r in records]
+    for record in out:
+        taken = route_taken(record)
+        if record['route_forced'] == 'production' and taken in ('edge', 'annulus'):
+            record.setdefault('route_chosen', taken)
     matched = differed = 0
     for routes in by_key.values():
         edge = routes.get('edge')
-        if edge is None or 'error' in edge or edge.get('mean_resolution_km_px') is None:
-            continue
-        chosen = 'edge' if float(edge['mean_resolution_km_px']) < threshold else 'annulus'
-        source = routes.get(chosen)
-        if source is None or 'error' in source:
-            continue
-        derived = {**source, 'route_forced': 'production', 'route_chosen': chosen}
+        derived = None
+        if (
+            edge is not None
+            and 'error' not in edge
+            and edge.get('mean_resolution_km_px') is not None
+        ):
+            chosen = 'edge' if float(edge['mean_resolution_km_px']) < threshold else 'annulus'
+            source = routes.get(chosen)
+            if source is not None and 'error' not in source:
+                derived = {**source, 'route_forced': 'production', 'route_chosen': chosen}
         actual = routes.get('production')
-        if actual is not None and 'error' not in actual:
-            same_error = actual.get('fused_error_px') == derived.get('fused_error_px') or (
-                actual.get('fused_error_px') is not None
-                and derived.get('fused_error_px') is not None
-                and abs(actual['fused_error_px'] - derived['fused_error_px']) < 1.0e-6
-            )
-            if actual.get('status') == derived.get('status') and same_error:
-                matched += 1
-            else:
-                differed += 1
-            derived = {**actual, 'route_chosen': chosen}
-        out.append(derived)
+        if actual is None:
+            if derived is not None:
+                out.append(derived)
+            continue
+        if derived is None or 'error' in actual:
+            continue
+        same_error = actual.get('fused_error_px') == derived.get('fused_error_px') or (
+            actual.get('fused_error_px') is not None
+            and derived.get('fused_error_px') is not None
+            and abs(actual['fused_error_px'] - derived['fused_error_px']) < 1.0e-6
+        )
+        if actual.get('status') == derived.get('status') and same_error:
+            matched += 1
+        else:
+            differed += 1
     return out, matched, differed
 
 
@@ -395,6 +423,7 @@ def build_report(
     Returns:
         The report text and the same tables as a mapping for a JSON file.
     """
+    records = unique_records(records)
     full, matched, differed = with_production(records, threshold=threshold)
     failed = sum(1 for r in records if 'error' in r)
     lines = [
@@ -426,6 +455,46 @@ _FIGURE_ROUTES = (
 )
 
 
+def band_positions(tables: Mapping[str, Any]) -> dict[tuple[float, float], int]:
+    """Map each band that a figure route holds to its position on the shared axis.
+
+    A route leaves out a band that holds none of its frames, so a position from a route's own
+    row index would put its later points under the wrong labels.
+
+    Parameters:
+        tables: The tables from :func:`build_report`, keyed by title.
+
+    Returns:
+        The position of each (low, high) band that either figure route has a row for, in
+        band order.
+    """
+    present = {
+        (row['low'], row['high'])
+        for route, _, _ in _FIGURE_ROUTES
+        for row in tables.get(f'route {route}, technique answer, all frames', [])
+    }
+    return {band: index for index, band in enumerate(b for b in BANDS_KM_PER_PX if b in present)}
+
+
+def tables_json(tables: Mapping[str, Any]) -> str:
+    """Write the tables as strict JSON.
+
+    The last band is open-ended, so its upper limit is infinite; it is written as null,
+    because JSON has no infinity.
+
+    Parameters:
+        tables: The tables from :func:`build_report`, keyed by title.
+
+    Returns:
+        The JSON text.
+    """
+    finite = {
+        title: [{**row, 'high': None if math.isinf(row['high']) else row['high']} for row in rows]
+        for title, rows in tables.items()
+    }
+    return json.dumps(finite, indent=1, allow_nan=False)
+
+
 def plot_bands(tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path) -> None:
     """Draw each ring technique's answers by resolution band.
 
@@ -444,13 +513,16 @@ def plot_bands(tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path) ->
         ('median_obs_px', 'median error along observed axes (px)', True),
         ('share_wrong', f'share of accepted answers wrong (>= {WRONG_PX:g} px)', False),
     )
-    labels: list[str] = []
+    positions = band_positions(tables)
+    labels = [_band_label({'low': low, 'high': high}) for low, high in positions]
     for route, label, color in _FIGURE_ROUTES:
         rows = tables.get(f'route {route}, technique answer, all frames', [])
-        if len(rows) > len(labels):
-            labels = [_band_label(row) for row in rows]
         for axis, (key, _, _) in zip(axes, panels, strict=True):
-            points = [(index, row[key]) for index, row in enumerate(rows) if row[key] is not None]
+            points = [
+                (positions[(row['low'], row['high'])], row[key])
+                for row in rows
+                if row[key] is not None
+            ]
             if points:
                 axis.plot(*zip(*points, strict=True), 'o-', color=color, label=label)
     for axis, (_, title, logarithmic) in zip(axes, panels, strict=True):
@@ -492,7 +564,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / 'band_tables.txt').write_text(text + '\n')
-    (args.out / 'band_tables.json').write_text(json.dumps(tables, indent=1) + '\n')
+    (args.out / 'band_tables.json').write_text(tables_json(tables) + '\n')
     plot_bands(tables, args.out / 'band_errors.png')
     print(text)
     return 0

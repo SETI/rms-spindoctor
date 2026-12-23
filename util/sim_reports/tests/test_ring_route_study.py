@@ -79,25 +79,36 @@ def test_draws_for_full_grid_runs_every_draw() -> None:
     assert len(study.draws_for(1000.0, cut=False)) == 24
 
 
-def test_completed_keys_needs_every_route() -> None:
-    """A frame counts as done only with a record for each route."""
-    records = [{'key': 'a', 'route_forced': route} for route in study.ROUTES] + [
-        {'key': 'b', 'route_forced': 'edge'}
+_FRAMES = [(2.0, 5.0, 'ansa', 0), (3.0, 5.0, 'ansa', 0)]
+
+
+def test_pending_work_skips_a_frame_with_every_route() -> None:
+    """A frame with a record for each route asked for leaves the work."""
+    records = [
+        {'key': study.frame_key(*_FRAMES[0]), 'route_forced': route}
+        for route in ('edge', 'annulus')
     ]
-    assert study.completed_keys(records, study.ROUTES) == {'a'}
+    work = study.pending_work(_FRAMES, records, ['edge', 'annulus'])
+    assert work == [(*_FRAMES[1], ('edge', 'annulus'))]
 
 
-def test_completed_keys_asks_only_for_the_routes_run() -> None:
-    """A frame with the two forced routes is done when only those are asked for."""
-    records = [{'key': 'a', 'route_forced': route} for route in ('edge', 'annulus')]
-    assert study.completed_keys(records, ['edge', 'annulus']) == {'a'}
+def test_pending_work_asks_only_for_the_routes_run() -> None:
+    """A frame done for the two forced routes is done when only those are asked for."""
+    records = [
+        {'key': study.frame_key(*_FRAMES[0]), 'route_forced': route}
+        for route in ('edge', 'annulus')
+    ]
+    assert study.pending_work(_FRAMES[:1], records, ['edge']) == []
 
 
-def test_pending_frames_skips_the_done_ones() -> None:
-    """The frames that are done leave the list."""
-    frames = [(2.0, 5.0, 'ansa', 0), (3.0, 5.0, 'ansa', 0)]
-    done = {study.frame_key(*frames[0])}
-    assert study.pending_frames(frames, done) == [frames[1]]
+def test_pending_work_runs_only_the_missing_routes() -> None:
+    """A rerun with more routes than before runs the new route and repeats no old one."""
+    records = [
+        {'key': study.frame_key(*_FRAMES[0]), 'route_forced': route}
+        for route in ('edge', 'annulus')
+    ]
+    work = study.pending_work(_FRAMES[:1], records, ['production', 'edge', 'annulus'])
+    assert work == [(*_FRAMES[0], ('production',))]
 
 
 def test_read_records_of_a_missing_file_is_empty(tmp_path: Any) -> None:
@@ -196,3 +207,19 @@ def test_edge_inside_a_sheet_marks_no_boundary() -> None:
     assert not study.marks_sheet_boundary(inside)
     assert not study.marks_sheet_boundary(wrong_side)
     assert study.marks_sheet_boundary(on_boundary)
+
+
+def test_features_in_frame_checks_the_outer_edge_of_a_feature_defined_by_width() -> None:
+    """A sheet whose inner edge lies off the frame but whose outer edge lies in it is named."""
+    from util.ring_frame import _ring_view, _sample_ring
+
+    scene = study.build_scene(2.0, 45.0, 'ansa', 'committed', None, key='k')
+    geometry, size_v, size_u, km_per_px, view = _ring_view(dict(scene))
+    radius, _, _ = _sample_ring(view, geometry, km_per_px, (0.0, size_v), (0.0, size_u))
+    low, high = float(radius.min()), float(radius.max())
+    inner = low - 100.0
+    middle = 0.5 * (low + high)
+    scene['ring_system']['features'] = [
+        {'name': 'SHEET', 'orbit': {'a_km': inner}, 'width_km': middle - inner}
+    ]
+    assert study.features_in_frame(scene) == ['SHEET']

@@ -600,19 +600,34 @@ def draws_for(scale: float, *, cut: bool) -> list[int]:
     return list(range(24))
 
 
-def pending_frames(
-    frames: Iterable[tuple[float, float, str, int]], done_keys: set[str]
-) -> list[tuple[float, float, str, int]]:
-    """Return the frames that a results file does not yet hold in full.
+def pending_work(
+    frames: Iterable[tuple[float, float, str, int]],
+    records: Iterable[Mapping[str, Any]],
+    routes: Iterable[str],
+) -> list[tuple[float, float, str, int, tuple[str, ...]]]:
+    """Return each frame with the routes that a results file holds no record for.
+
+    A frame with a record for every route asked for is left out, and a frame with some of
+    them keeps only the rest, so a rerun with more routes does not repeat the old ones.
 
     Parameters:
         frames: The frames to run.
-        done_keys: The keys of the frames with a record for every route.
+        records: The records read from a results file.
+        routes: The routes asked for.
 
     Returns:
-        The frames left to run, in order.
+        The frames left to run, in order, each followed by the routes to run on it.
     """
-    return [f for f in frames if frame_key(*f) not in done_keys]
+    seen: dict[str, set[str]] = {}
+    for record in records:
+        seen.setdefault(str(record['key']), set()).add(str(record['route_forced']))
+    wanted = tuple(dict.fromkeys(routes))
+    work = []
+    for frame in frames:
+        missing = tuple(r for r in wanted if r not in seen.get(frame_key(*frame), set()))
+        if missing:
+            work.append((*frame, missing))
+    return work
 
 
 def read_records(path: Path) -> list[dict[str, Any]]:
@@ -627,23 +642,6 @@ def read_records(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-
-
-def completed_keys(records: Iterable[Mapping[str, Any]], routes: Iterable[str]) -> set[str]:
-    """Return the keys of the frames that have a record for every route asked for.
-
-    Parameters:
-        records: The records read from a results file.
-        routes: The routes a frame must have a record for.
-
-    Returns:
-        The keys.
-    """
-    by_key: dict[str, set[str]] = {}
-    for record in records:
-        by_key.setdefault(str(record['key']), set()).add(str(record['route_forced']))
-    wanted = set(routes)
-    return {key for key, seen in by_key.items() if wanted <= seen}
 
 
 def features_in_frame(scene: Mapping[str, Any]) -> list[str]:
@@ -670,6 +668,8 @@ def features_in_frame(scene: Mapping[str, Any]) -> list[str]:
         radii = [feature['orbit']['a_km']]
         if 'outer_orbit' in feature:
             radii.append(feature['outer_orbit']['a_km'])
+        elif 'width_km' in feature:
+            radii.append(feature['orbit']['a_km'] + feature['width_km'])
         if any(low <= a <= high for a in radii):
             names.append(str(feature['name']))
     return names
@@ -705,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
         scale_draws = args.draws if args.draws is not None else draws_for(scale, cut=args.cut)
         frames.extend(f for f in grid(scale_draws) if f[0] == scale)
     frames.sort(key=lambda f: (f[3], f[0], f[1], f[2]))
-    todo = pending_frames(frames, completed_keys(read_records(args.results), args.routes))
+    todo = pending_work(frames, read_records(args.results), args.routes)
     if args.limit is not None:
         todo = todo[: args.limit]
     print(f'{len(frames)} frames in the grid, {len(todo)} to run', flush=True)
@@ -713,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     started = time.time()
     done = 0
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(run_frame, (*frame, tuple(args.routes))) for frame in todo]
+        futures = [pool.submit(run_frame, task) for task in todo]
         for future in as_completed(futures):
             records = future.result()
             with args.results.open('a') as out:

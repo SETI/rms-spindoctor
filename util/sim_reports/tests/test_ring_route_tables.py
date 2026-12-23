@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
@@ -268,3 +269,64 @@ def test_plot_bands_writes_a_png(tmp_path: Any) -> None:
     path = tmp_path / 'bands.png'
     tables.plot_bands(tabulated, path)
     assert path.stat().st_size > 0
+
+
+def test_with_production_keeps_a_navigated_production_record_when_a_forced_route_raised() -> None:
+    """A production navigation survives a frame whose forced navigation raised."""
+    pair = _pair(10.0, edge_error=0.1, annulus_error=5.0)
+    pair[0]['error'] = 'boom'
+    production = _record('production', 10.0, RingEdgeNav=_technique(0.1), key='f')
+    production['emitted'] = {'RING_EDGE': 3}
+    records, _, _ = tables.with_production([*pair, production], threshold=25.0)
+    kept = [r for r in records if r['route_forced'] == 'production']
+    assert len(kept) == 1
+    assert kept[0]['route_chosen'] == 'edge'
+    assert kept[0]['RingEdgeNav'] == production['RingEdgeNav']
+
+
+def test_build_report_tabulates_a_run_of_the_production_route_alone() -> None:
+    """A run with only the production route gives the production table."""
+    production = _record('production', 10.0, RingEdgeNav=_technique(0.1), key='f')
+    production['emitted'] = {'RING_EDGE': 3}
+    _, tabulated = tables.build_report([production], threshold=25.0)
+    assert 'route production, technique answer, all frames' in tabulated
+
+
+def test_build_report_counts_a_duplicated_record_once() -> None:
+    """A frame and route that a rerun appended twice count as one frame."""
+    records = _pair(10.0, edge_error=0.1, annulus_error=5.0)
+    _, tabulated = tables.build_report([*records, *records], threshold=25.0)
+    rows = tabulated['route edge, technique answer, all frames']
+    assert [row['frames'] for row in rows] == [1]
+
+
+def test_tables_json_is_strict_and_writes_the_open_band_limit_as_null() -> None:
+    """The open-ended band's upper limit is null, so the file parses as strict JSON."""
+
+    def refuse(token: str) -> None:
+        raise ValueError(token)
+
+    rows = [{'low': 1000.0, 'high': math.inf, 'frames': 1}]
+    text = tables.tables_json({'t': rows})
+    assert json.loads(text, parse_constant=refuse) == {
+        't': [{'low': 1000.0, 'high': None, 'frames': 1}]
+    }
+
+
+def test_band_positions_share_one_axis_between_the_routes() -> None:
+    """A band that one route lacks has the same position for the other route."""
+
+    def rows(*bands: int) -> list[dict[str, Any]]:
+        return [
+            {'low': tables.BANDS_KM_PER_PX[i][0], 'high': tables.BANDS_KM_PER_PX[i][1]}
+            for i in bands
+        ]
+
+    positions = tables.band_positions(
+        {
+            'route edge, technique answer, all frames': rows(0, 1, 2),
+            'route annulus, technique answer, all frames': rows(0, 2),
+        }
+    )
+    assert list(positions.values()) == [0, 1, 2]
+    assert positions[tables.BANDS_KM_PER_PX[2]] == 2

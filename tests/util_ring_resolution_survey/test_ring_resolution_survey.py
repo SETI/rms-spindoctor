@@ -117,3 +117,65 @@ def test_report_counts_a_tiny_table() -> None:
     text = survey.report(frames)
     assert 'Selected frames: 2' in text
     assert 'all: 1 finer than 25 km/px (edge route), 1 at or coarser' in text
+
+
+def _write_table(directory: Path, name: str, fields: list[tuple[str, str, str]]) -> None:
+    """Write a one-row comma-delimited PDS3 table and its label.
+
+    Each field is a column name, its PDS3 data type, and its text.  Character text is
+    quoted in the table, as the archive tables do, with the quotes outside the column's bytes.
+    """
+    cells = [f'"{text}"' if kind == 'CHARACTER' else text for _, kind, text in fields]
+    row = ','.join(cells)
+    start = 1
+    objects = []
+    for (column, kind, text), cell in zip(fields, cells, strict=True):
+        quote = int(kind == 'CHARACTER')
+        objects.append(
+            f'OBJECT = COLUMN\n NAME = {column}\n DATA_TYPE = {kind}\n'
+            f' START_BYTE = {start + quote}\n BYTES = {len(text)}\nEND_OBJECT = COLUMN\n'
+        )
+        start += len(cell) + 1
+    (directory / f'{name}.tab').write_text(row + '\r\n')
+    (directory / f'{name}.lbl').write_text(
+        'PDS_VERSION_ID = PDS3\nRECORD_TYPE = FIXED_LENGTH\n'
+        f'RECORD_BYTES = {len(row) + 2}\nFILE_RECORDS = 1\n'
+        f'^TABLE = "{name}.tab"\nOBJECT = TABLE\n INTERCHANGE_FORMAT = ASCII\n'
+        f' ROWS = 1\n COLUMNS = {len(fields)}\n ROW_BYTES = {len(row) + 2}\n'
+        + ''.join(objects)
+        + 'END_OBJECT = TABLE\nEND\n'
+    )
+
+
+def test_load_frames_takes_the_volume_from_the_volume_id_column(tmp_path: Path) -> None:
+    """A file specification is relative to its volume, so the volume name is its own column."""
+    spec = 'data/1454725799_1455008789/N1454729699_1.LBL'
+    _write_table(
+        tmp_path,
+        'COISS_2999_ring_summary',
+        [
+            ('VOLUME_ID', 'CHARACTER', 'COISS_2008'),
+            ('FILE_SPECIFICATION_NAME', 'CHARACTER', spec),
+            ('MINIMUM_RING_RADIUS', 'ASCII_REAL', '80000.00'),
+            ('MAXIMUM_RING_RADIUS', 'ASCII_REAL', '140000.0'),
+            ('FINEST_RADIAL_RESOLUTION', 'ASCII_REAL', '3.000000'),
+            ('COARSEST_RADIAL_RESOLUTION', 'ASCII_REAL', '5.000000'),
+            ('OBSERVER_RING_OPENING_ANGLE', 'ASCII_REAL', '-10.0000'),
+        ],
+    )
+    _write_table(
+        tmp_path,
+        'COISS_2999_index',
+        [
+            ('FILE_SPECIFICATION_NAME', 'CHARACTER', spec),
+            ('IMAGE_TIME', 'CHARACTER', '2004-100T00:00:00.000'),
+            ('SHUTTER_STATE_ID', 'CHARACTER', 'ENABLED'),
+            ('CALIBRATION_LAMP_STATE_FLAG', 'CHARACTER', 'OFF'),
+            ('FILTER_NAME', 'CHARACTER', 'CL1'),
+            ('INSTRUMENT_ID', 'CHARACTER', 'ISSNA'),
+        ],
+    )
+    frames = survey.load_frames(
+        metadata_dir=tmp_path, span=(90000.0, 100000.0), windows=[['2004-01-01', '2004-12-31']]
+    )
+    assert [f['volume_dir'] for f in frames] == ['COISS_2008']
