@@ -34,6 +34,7 @@ class _FakeObs:
 
     extfov_margin_v: int = 0
     extfov_margin_u: int = 0
+    data_shape_vu: tuple[int, int] = (20, 20)
 
     def star_psf(self) -> _FakePSF:
         """Return a fixed isotropic PSF."""
