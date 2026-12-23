@@ -59,7 +59,7 @@ def _label_widened_to_formats(label_path: Path) -> Pds3Label:
     Returns:
         The parsed label, with any such column widened.
     """
-    label = Pds3Label(label_path)
+    label = Pds3Label(label_path, method='fast')
     for obj in label.dict.values():
         if not isinstance(obj, dict) or not str(obj.get('OBJECT', '')).endswith('TABLE'):
             continue
@@ -95,9 +95,7 @@ class SummaryTable:
         Parameters:
             label_path: The .lbl label of the table.
         """
-        self.table = PdsTable(
-            label_path, label_contents=_label_widened_to_formats(label_path), merge_masks=True
-        )
+        self.table = PdsTable(label_path, label_contents=_label_widened_to_formats(label_path))
         self.rows = list(range(self.table.rows))
         self._columns: dict[str, tuple[list[Any], list[Any]]] = {}
 
@@ -143,6 +141,7 @@ class SummaryTable:
             # A vector column (ITEMS = n) reads as its first item.
             if isinstance(val, (list, tuple)):
                 val = val[0]
+                masked = masked[0] if isinstance(masked, (list, tuple)) else masked
             if masked or not isinstance(val, (int, float)):
                 return None
             # Sentinels beyond the labels' own null constants: -999 family
