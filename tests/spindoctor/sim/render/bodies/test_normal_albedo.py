@@ -38,8 +38,9 @@ from spindoctor.sim.render.bodies.render import (
 )
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene import rules_body
 from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
-from spindoctor.sim.scene.fields import body_albedo_row
+from spindoctor.sim.scene.fields import body_albedo_row, body_minnaert_curve
 from spindoctor.sim.scene.io import save_sim_scene
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
@@ -1136,6 +1137,34 @@ def test_the_refusal_names_the_source_the_body_and_the_keys_that_clear_it(
     assert issue.path == path
     assert read in issue.reads
     assert 'bodies[0].normal_albedo' in issue.reads
+
+
+def test_the_scene_check_looks_up_an_unnamed_body_by_its_positional_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unnamed body whose positional name is a row with curves is checked as it is drawn."""
+
+    def saturn_for_first(lookup: Any) -> Any:
+        return lambda name, *rest: lookup('SATURN' if name == 'SIM-BODY-1' else name, *rest)
+
+    monkeypatch.setattr(rules_body, 'body_albedo_row', saturn_for_first(body_albedo_row))
+    monkeypatch.setattr(rules_body, 'body_minnaert_curve', saturn_for_first(body_minnaert_curve))
+    scene = _saturn_scene(filter='P0+GRN')
+    del scene['bodies'][0]['name']
+    with pytest.raises(UnmeasuredDiscError) as caught:
+        validate_scene(scene, source='scene.yaml')
+    assert caught.value.body_name == 'SIM-BODY-1'
+
+
+def test_a_mesh_body_refusal_names_only_its_albedo_key() -> None:
+    """A mesh body's refusal points at normal_albedo, the one key a mesh can state."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'] = [{**scene['bodies'][0], 'shape_model': 'polyhedral_mesh'}]
+    with pytest.raises(UnmeasuredDiscError) as caught:
+        validate_scene(scene, source='scene.yaml')
+    issue = caught.value.issues[0]
+    assert issue.path == 'bodies[0].normal_albedo'
+    assert 'bodies[0].minnaert_k' not in issue.reads
 
 
 def test_the_refusal_keeps_its_issues_through_a_pickle_round_trip() -> None:

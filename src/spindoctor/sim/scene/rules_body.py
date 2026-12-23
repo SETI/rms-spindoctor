@@ -14,6 +14,7 @@ module also holds what the model covers: :data:`TITAN_HAZE_SPAN_NM`,
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
@@ -270,7 +271,13 @@ def _unmeasured_disc_error(
     """
     if source is None or index is None:
         return UnmeasuredDiscError(reason, body_name=body.name)
-    keys = [f'bodies[{index}].{key}' for key in ('photometric_law', 'minnaert_k', 'normal_albedo')]
+    # A mesh body refuses a law or an exponent of its own, so only its albedo clears it.
+    names = (
+        ('normal_albedo',)
+        if body.effective_shape_model() == 'polyhedral_mesh'
+        else ('photometric_law', 'minnaert_k', 'normal_albedo')
+    )
+    keys = [f'bodies[{index}].{key}' for key in names]
     issue = Issue(source, keys[0], reason, (at, *keys))
     return UnmeasuredDiscError(str(issue), body_name=body.name, issues=(issue,))
 
@@ -325,6 +332,8 @@ def check_body_photometry(scene: Scene, index: int, *, source: str) -> None:
         UnmeasuredDiscError: If the body is refused.
     """
     body = (scene.bodies or ())[index]
+    # The renderer names an unnamed body by its position, so the row is looked up by that name.
+    body = dataclasses.replace(body, name=body.name_at(index))
     entry = body_albedo_row(body.name)
     if entry is None or entry.minnaert_curves is None:
         return
