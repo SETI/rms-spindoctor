@@ -57,7 +57,8 @@ Cross-track: mirror correlation
 -------------------------------
 
 The extended image is resampled onto a grid rotated to the symmetry axis and centered on the
-predicted disc center, with cubic interpolation. Both grid axes span
+predicted disc center, with local cubic interpolation (Keys cubic convolution over the 4 x 4
+stencil of each sample). Both grid axes span
 :math:`\pm(r_{\mathrm{env}} + \mathtt{annulus\_outer\_pad\_px} + W)`, so the whole disc stays
 in-grid wherever the body actually sits inside the pointing window.
 
@@ -180,11 +181,12 @@ of samples in a median-filtered radial profile; cosmic rays and hot pixels addit
 predicted position to shift with the hypothesis, so a static mask for them would be wrong as
 soon as the pointing error is non-zero.
 
-A missing pixel holds a fill value. The fit counts a missing pixel like a pixel
-off the sensor: a mirror pair or a radial sample that falls on one is invalid. The
-cubic interpolation of both resamplers also reads the pixels around a sample, so before
-either runs each excluded pixel is replaced by the nearest pixel that was read; a valid
-sample beside a lost line then reads the surface rather than a blend with the fill.
+A missing pixel holds a fill value that no result may depend on. The fit counts a missing
+pixel like a pixel off the sensor: a mirror pair or a radial sample that falls on one is invalid.
+Both resamplers interpolate locally, so a sample is valid only when all sixteen pixels of its
+cubic stencil lie in the frame and were read; a sample beside a lost line is dropped rather
+than blended with the fill. No excluded pixel is replaced by a value taken from another pixel,
+and setting every excluded pixel to any value leaves the fit bit-identical.
 
 Covariance and rotation
 -----------------------

@@ -13,13 +13,17 @@ from typing import Annotated, cast
 
 import numpy as np
 from annotated_types import Le
-from scipy.ndimage import map_coordinates, median_filter, minimum_filter1d
+from scipy.ndimage import median_filter, minimum_filter1d
 
 from spindoctor.nav_technique.dt_fitting import (
     information_matrix_to_covariance,
     tukey_biweight_weights,
 )
-from spindoctor.nav_technique.titan_fitting.grid import sample_bool_nearest, validate_image
+from spindoctor.nav_technique.titan_fitting.grid import (
+    sample_bool_nearest,
+    sample_cubic_read,
+    validate_image,
+)
 from spindoctor.schema import SCHEMA_CONFIG, NonNeg, Positive, PositiveInt, Unit
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -151,10 +155,10 @@ def radial_profiles(
     """Sample outward brightness profiles along a fan of rays.
 
     Each ray leaves ``center_vu`` in the direction ``(sin phi, cos phi)``
-    and is sampled by cubic interpolation at evenly spaced radii.  A sample
-    is invalid when it falls outside the image, on a pixel ``valid_mask``
-    rejects, or on the contaminant mask once that mask has been shifted by
-    ``mask_shift_vu`` and dilated along ``axis_dir_vu`` by ``pass_pad_px``.
+    and is sampled by local cubic interpolation at evenly spaced radii.  A sample
+    is invalid when its 4 x 4 stencil reaches outside the image or a pixel
+    ``valid_mask`` rejects, or when it falls on the contaminant mask once that mask has
+    been shifted by ``mask_shift_vu`` and dilated along ``axis_dir_vu`` by ``pass_pad_px``.
 
     Parameters:
         image: 2-D image to sample.
@@ -194,19 +198,7 @@ def radial_profiles(
     du = np.cos(phis)[:, np.newaxis] * radii[np.newaxis, :]
     vv = center_vu[0] + dv
     uu = center_vu[1] + du
-    samples = map_coordinates(
-        np.asarray(image, dtype=np.float64),
-        np.stack([vv, uu], axis=0),
-        order=3,
-        mode='nearest',
-    )
-    valid = (
-        (vv >= 0.0)
-        & (vv <= image.shape[0] - 1)
-        & (uu >= 0.0)
-        & (uu <= image.shape[1] - 1)
-        & sample_bool_nearest(valid_mask, vv, uu)
-    )
+    samples, valid = sample_cubic_read(np.asarray(image, dtype=np.float64), valid_mask, vv, uu)
     if contaminant_mask is not None:
         k = math.ceil(pass_pad_px)
         base_v = vv - mask_shift_vu[0]
