@@ -212,7 +212,7 @@ def radial_profiles(
             )
         valid &= ~hit
     profiles = np.where(valid, samples, 0.0)
-    return cast(NDArrayFloatType, profiles), cast(NDArrayBoolType, valid)
+    return cast(NDArrayFloatType, profiles), valid
 
 
 def limb_radii_from_profiles(
