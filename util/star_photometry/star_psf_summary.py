@@ -454,6 +454,9 @@ def psf_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
 #: Exposure (seconds) from which a frame counts as a long exposure for the elongation note.
 LONG_EXPOSURE_S = 5.0
 
+#: Exposure (seconds) from which platform motion trails a star enough to widen it.
+TRAILED_EXPOSURE_S = 100.0
+
 #: Resamples of the bootstrap of the width's median.
 _BOOTSTRAP_DRAWS = 2000
 
@@ -470,7 +473,8 @@ def width_rows(records_path: Path) -> list[dict[str, Any]]:
 
     Returns:
         One row per star: ``camera``, ``spacecraft``, ``image_id``, ``filter``, ``texp``,
-        ``strict`` (the strict fix fixed the frame), ``core_cleaned``, ``smear_px``, ``psf``.
+        ``mode`` (the frame's readout mode), ``strict`` (the strict fix fixed the frame),
+        ``core_cleaned``, ``smear_px``, ``psf``.
     """
     rows: list[dict[str, Any]] = []
     with records_path.open() as fh:
@@ -490,6 +494,7 @@ def width_rows(records_path: Path) -> list[dict[str, Any]]:
                             'image_id': frame['image_id'],
                             'filter': frame['filter_name'],
                             'texp': frame['texp'],
+                            'mode': frame['mode'],
                             'strict': strict,
                             'core_cleaned': star.get('core_cleaned', False),
                             'smear_px': star['smear_px'],
@@ -507,9 +512,15 @@ def _width_group(members: list[dict[str, Any]]) -> dict[str, Any]:
 
     Returns:
         Counts, the median circular sigma with its p16-p84 spread and a bootstrap standard
-        error of the median, and the median axis ratio.
+        error of the median, the median axis ratio, and the median over frames of each
+        frame's median sigma with a bootstrap standard error over frames (which a few
+        frames with many stars do not dominate).
     """
     sig = np.array([m['psf']['sigma'] for m in members])
+    by_frame: dict[str, list[float]] = defaultdict(list)
+    for m in members:
+        by_frame[m['image_id']].append(m['psf']['sigma'])
+    frame_sig = np.array([np.median(v) for v in by_frame.values()])
     ratio = np.array([m['psf']['sigma_major'] / m['psf']['sigma_minor'] for m in members])
     rng = np.random.default_rng(0)
     draws = rng.choice(sig, size=(_BOOTSTRAP_DRAWS, sig.size))
@@ -519,6 +530,10 @@ def _width_group(members: list[dict[str, Any]]) -> dict[str, Any]:
         'sigma_median': float(np.median(sig)),
         'sigma_p16_p84': [float(np.percentile(sig, 16)), float(np.percentile(sig, 84))],
         'sigma_median_error': float(np.median(draws, axis=1).std()),
+        'frame_sigma_median': float(np.median(frame_sig)),
+        'frame_sigma_median_error': float(
+            np.median(rng.choice(frame_sig, size=(_BOOTSTRAP_DRAWS, frame_sig.size)), axis=1).std()
+        ),
         'axis_ratio_median': float(np.median(ratio)),
     }
 
@@ -547,6 +562,8 @@ def width_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         'intact cores': lambda r: not r['core_cleaned'],
         'long exposures': lambda r: r['texp'] >= LONG_EXPOSURE_S,
         'strict-fix frames': lambda r: r['strict'],
+        'under trailed exposure': lambda r: r['texp'] < TRAILED_EXPOSURE_S,
+        'trailed exposures': lambda r: r['texp'] >= TRAILED_EXPOSURE_S,
     }
     out: dict[str, Any] = {}
     for name, members in sorted(base.items()):
@@ -554,4 +571,8 @@ def width_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             picked = [m for m in members if keep(m)]
             if len(picked) >= 3:
                 out[f'{name}: {subset}'] = _width_group(picked)
+        for mode in sorted({m['mode'] for m in members}):
+            picked = [m for m in members if m['mode'] == mode]
+            if len(picked) >= 3:
+                out[f'{name}: mode {mode}'] = _width_group(picked)
     return out

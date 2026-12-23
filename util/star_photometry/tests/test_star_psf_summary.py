@@ -296,18 +296,27 @@ def _width_star(sigma: float, *, ok: bool = True, smear: float = 0.0) -> dict[st
     }
 
 
-def _width_record(image_id: str, texp: float, **stars: list[dict[str, Any]]) -> dict[str, Any]:
+def _width_record(
+    image_id: str, texp: float, *, mode: str = '1:1', **stars: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Return a width-run frame record.
 
     Parameters:
         image_id: The frame's ID.
         texp: Exposure in seconds.
+        mode: The frame's readout mode.
         **stars: The frame's star lists, by key (``stars`` or ``width_stars``).
 
     Returns:
         The record.
     """
-    frame = {'image_id': image_id, 'camera': 'NAC', 'filter_name': 'CLEAR', 'texp': texp}
+    frame = {
+        'image_id': image_id,
+        'camera': 'NAC',
+        'filter_name': 'CLEAR',
+        'texp': texp,
+        'mode': mode,
+    }
     return {'frame': frame, 'spacecraft': '1'} | stars
 
 
@@ -390,3 +399,36 @@ def test_the_long_exposure_subset_holds_only_long_frames(tmp_path: Path) -> None
     ]
     summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
     assert summary['spacecraft 1 camera NAC: long exposures']['sigma_median'] == 1.5
+
+
+def test_the_frame_median_is_not_led_by_a_frame_with_many_stars(tmp_path: Path) -> None:
+    records = [
+        _width_record('A', 1.0, stars=[_width_star(2.0) for _ in range(5)]),
+        _width_record('B', 1.0, stars=[_width_star(1.0)]),
+        _width_record('C', 1.0, stars=[_width_star(1.2)]),
+    ]
+    group = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))[
+        'spacecraft 1 camera NAC: all'
+    ]
+    assert group['frame_sigma_median'] == pytest.approx(1.2)
+    assert group['sigma_median'] == pytest.approx(2.0)
+
+
+def test_the_trailed_subsets_split_at_the_trailed_exposure(tmp_path: Path) -> None:
+    records = [
+        *[_width_record(f'S{k}', 99.0, stars=[_width_star(1.0)]) for k in range(3)],
+        *[_width_record(f'T{k}', 100.0, stars=[_width_star(1.5)]) for k in range(3)],
+    ]
+    summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
+    assert summary['spacecraft 1 camera NAC: under trailed exposure']['sigma_median'] == 1.0
+    assert summary['spacecraft 1 camera NAC: trailed exposures']['sigma_median'] == 1.5
+
+
+def test_each_readout_mode_is_summarized_alone(tmp_path: Path) -> None:
+    records = [
+        *[_width_record(f'A{k}', 1.0, mode='1:1', stars=[_width_star(1.0)]) for k in range(3)],
+        *[_width_record(f'B{k}', 1.0, mode='5:1', stars=[_width_star(1.4)]) for k in range(3)],
+    ]
+    summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
+    assert summary['spacecraft 1 camera NAC: mode 1:1']['sigma_median'] == 1.0
+    assert summary['spacecraft 1 camera NAC: mode 5:1']['sigma_median'] == 1.4
