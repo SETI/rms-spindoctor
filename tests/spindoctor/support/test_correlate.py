@@ -136,6 +136,21 @@ def _make_multi_star(
 class TestMaskedNcc:
     """Tests for the masked_ncc function."""
 
+    def test_nonzero_fill_outside_the_data_mask_is_ignored(self) -> None:
+        """Fill values outside the data mask leave the data-mask NCC surface unchanged."""
+        size = (32, 32)
+        model = np.zeros(size)
+        mask = np.zeros(size, dtype=bool)
+        model[10:20, 10:20] = _gaussian_patch((10, 10), 2.0)
+        mask[10:20, 10:20] = True
+        data_mask = np.ones(size, dtype=bool)
+        data_mask[:, 24:] = False
+        clean = np.where(data_mask, model, 0.0)
+        filled = np.where(data_mask, model, 500.0)
+        ncc_clean, _ = masked_ncc(clean, model, mask, data_mask)
+        ncc_filled, _ = masked_ncc(filled, model, mask, data_mask)
+        assert np.array_equal(ncc_filled, ncc_clean)
+
     def test_ncc_perfect_match_peaks_at_one(self) -> None:
         """NCC at zero shift should be 1.0 when image == model."""
         size = (32, 32)

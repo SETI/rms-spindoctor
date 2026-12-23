@@ -419,7 +419,10 @@ def _masked_ncc_bidir(
     margin.  Shifts with small overlap or degenerate variance are set to
     ``-inf`` so that peak finding does not chase floating-point noise.
     """
-    image = np.asarray(image, np.float64)
+    # The sums below assume the image is zero outside the data mask, so that is
+    # enforced here rather than left to each caller (a downsampled pyramid
+    # level or a window's nonzero exterior fill would otherwise leak in).
+    image = np.where(data_mask, np.asarray(image, np.float64), 0.0)
     model = np.asarray(model, np.float64)
     mask_f = mask.astype(np.float64)
     dmask_f = data_mask.astype(np.float64)
@@ -449,7 +452,7 @@ def _masked_ncc_bidir(
     w_min = max(math.ceil(_NCC_BIDIR_W_FRAC_MIN * w_d_max), 1)
     overlap_ok = w_d >= w_min
 
-    # Shift-wise sums.  ``image`` is already zero outside data_mask, so the
+    # Shift-wise sums.  ``image`` has been zeroed outside data_mask, so the
     # I*mask and I^2*mask sums are equivalent to dmask*I*mask and
     # dmask*I^2*mask respectively.
     # The squared-image spectrum goes first and is dropped before the image's

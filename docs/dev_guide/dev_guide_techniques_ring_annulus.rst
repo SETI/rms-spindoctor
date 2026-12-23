@@ -130,7 +130,9 @@ Restrictions and assumptions
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`, and
   :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. Only
   the sensor pixels that were read take part in the correlation, so the fill of a lost line
-  is not data.
+  is not data. The masked correlator zeroes the image outside the data mask it is given, so
+  the blurred levels of the coarse-to-fine search and the interactive manual-navigation
+  correlation both leave excluded pixels out of every sum without the caller preparing the image.
 - The composite template must have non-empty support in the search window. An empty
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.
