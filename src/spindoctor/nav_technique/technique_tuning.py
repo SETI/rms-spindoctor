@@ -254,6 +254,9 @@ class StarTuning:
             the brightest single pixel.
         centroid_box_half_px: The half-width in pixels of the centroid box around a
             detection's peak, and of the matched-filter kernel.
+        min_read_energy_fraction: The least fraction of the matched-filter kernel's
+            energy the read pixels under it must carry for the response there to count;
+            the kernel's core must be read in full as well.
         detection_sigma: A detection whose brightest pixel stands less than this many
             noise sigmas above the median of its centroid box is noise.
         at_edge_tolerance_px: Pixels of slack around the search-window bounds for the
@@ -266,6 +269,7 @@ class StarTuning:
 
     psf_sigma_px: Positive
     centroid_box_half_px: PositiveInt
+    min_read_energy_fraction: Unit
     detection_sigma: NonNeg
     at_edge_tolerance_px: NonNeg
     rotation_at_edge_fraction: Unit
@@ -288,6 +292,8 @@ class StarUniqueMatchTuning(StarTuning):
         source_isolation_max_ratio: A detection is kept only when the brightest
             response in the annulus exceeds the annulus mean by less than this fraction
             of the detection's own height above that mean.
+        source_isolation_min_valid_fraction: The least fraction of that annulus that must
+            hold a valid response for a detection to be judged isolated.
         max_residual_px: The largest residual in pixels of a pair in the 2-star path.
         pair_search_stars: The number of brightest usable stars whose candidates the
             2-star path pairs.
@@ -325,6 +331,7 @@ class StarUniqueMatchTuning(StarTuning):
     source_isolation_inner_px: NonNegInt
     source_isolation_outer_px: PositiveInt
     source_isolation_max_ratio: NonNeg
+    source_isolation_min_valid_fraction: Unit
     max_residual_px: Positive
     pair_search_stars: NonNegInt
     pair_search_sources: PositiveInt
@@ -393,6 +400,8 @@ class StarFieldTuning(StarTuning):
         source_isolation_max_ratio: A detection is kept only when the brightest
             response in the annulus exceeds the annulus mean by less than this fraction
             of the detection's own height above that mean.
+        source_isolation_min_valid_fraction: The least fraction of that annulus that must
+            hold a valid response for a detection to be judged isolated.
         hash_match_tolerance: The match radius in the weighted triplet-hash space.
         hash_ratio_weight: The weight of the two side ratios in the hash distance.
         hash_angle_weight: The weight of the angle in the hash distance.
@@ -446,6 +455,7 @@ class StarFieldTuning(StarTuning):
     source_isolation_inner_px: NonNegInt
     source_isolation_outer_px: PositiveInt
     source_isolation_max_ratio: NonNeg
+    source_isolation_min_valid_fraction: Unit
     hash_match_tolerance: NonNeg
     hash_ratio_weight: NonNeg
     hash_angle_weight: NonNeg

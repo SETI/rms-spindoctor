@@ -18,6 +18,7 @@ from tests.spindoctor.nav_technique.conftest import (
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.nav_technique._star_helpers import LocalDetection
 from spindoctor.nav_technique.diagnostics import StarRefineDiagnostics
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
@@ -610,3 +611,27 @@ def test_star_refine_centers_stars_with_a_lost_pixel_beside_the_peak(
     context = _attach_prior(context, prior_offset_px=_LOST_LINES_OFFSET)
     result = StarRefineNav().navigate(features, context)
     assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.001)
+
+
+def _shift_with_lost(lost_blocks: list[tuple[slice, slice]]) -> float:
+    """Return the missing-light shift of a star at (10, 10) with pixel blocks lost."""
+    vs, us = np.mgrid[0:21, 0:21]
+    image = 100.0 * np.exp(-((vs - 10.0) ** 2 + (us - 10.0) ** 2) / (2.0 * 1.2**2))
+    missing = np.zeros(image.shape, dtype=bool)
+    for block in lost_blocks:
+        missing[block] = True
+    detection = LocalDetection(centroid_vu=(10.0, 10.0), peak_dn=100.0, region=(0, 21, 0, 21))
+    return StarRefineNav()._missing_shift_px(
+        detection, np.where(missing, 0.0, image), missing, core_tolerance_dn=1.0
+    )
+
+
+def test_missing_shift_estimates_the_light_of_a_lost_block_from_its_mirror() -> None:
+    """A lost block whose mirror image is read is modeled with the light there."""
+    assert _shift_with_lost([(slice(12, 14), slice(10, 12))]) > 0.0
+
+
+def test_missing_shift_drops_a_mirror_sample_whose_stencil_touches_a_lost_pixel() -> None:
+    """With the mirror image lost too, no sample is read and the model holds no lost light."""
+    shift = _shift_with_lost([(slice(12, 14), slice(10, 12)), (slice(7, 9), slice(9, 11))])
+    assert shift == 0.0

@@ -30,7 +30,7 @@ from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
 from spindoctor.feature.geometry import StarGeometry
-from spindoctor.nav_model.stars.detection import centroid_fit_masked, matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_fit_masked, masked_matched_filter_image
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -46,6 +46,7 @@ __all__ = [
     'local_detection',
     'predicted_snr',
     'predicted_vu',
+    'read_region',
     'search_window_bounds',
     'similarity_transform_fit',
     'star_features',
@@ -355,6 +356,8 @@ def _window_peaks(
     bounds: tuple[int, int, int, int],
     *,
     kernel: NDArrayFloatType,
+    missing_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
 ) -> NDArrayFloatType:
     """Return the matched-filter response at the window's peaks, ``-inf`` elsewhere.
 
@@ -366,10 +369,18 @@ def _window_peaks(
     window padded by twice the kernel's half-width (clamped to the image), so every
     response value the rule reads sees the neighborhood a whole-image filter would.
 
+    The response is the masked one of
+    :func:`~spindoctor.nav_model.stars.detection.masked_matched_filter_image`, which reads
+    only the pixels ``missing_mask_ext`` leaves read; where it is invalid it is ``-inf``,
+    so an invalid pixel is never a peak and never hides one.
+
     Parameters:
         image_ext: 2-D extfov image array.
         bounds: ``(v_lo, v_hi, u_lo, u_hi)`` from :func:`search_window_bounds`.
         kernel: Matched-filter kernel from :func:`gaussian_psf_kernel`.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+            for the response to be valid.
 
     Returns:
         Array with the window's shape holding the response at each peak and ``-inf`` at
@@ -383,9 +394,11 @@ def _window_peaks(
     pu_lo = max(0, u_lo - pad)
     pv_hi = min(h, v_hi + pad)
     pu_hi = min(w, u_hi + pad)
-    padded = np.asarray(image_ext[pv_lo:pv_hi, pu_lo:pu_hi], np.float64)
-    response = matched_filter_image(padded, kernel=kernel)
-    local_max = maximum_filter(response, size=size, mode='nearest')
+    padded, read = read_region(image_ext, missing_mask_ext, (pv_lo, pv_hi, pu_lo, pu_hi))
+    response = masked_matched_filter_image(
+        padded, ~read, kernel=kernel, min_energy_fraction=min_energy_fraction
+    )
+    local_max = maximum_filter(response, size=size, mode='constant', cval=-np.inf)
     peaks = np.where(response == local_max, response, -np.inf)
     return peaks[v_lo - pv_lo : v_hi - pv_lo, u_lo - pu_lo : u_hi - pu_lo]
 
@@ -394,13 +407,32 @@ _MAX_RECENTER = 5
 _MAX_CANDIDATES = 16
 
 
-def _box(image_ext: NDArrayFloatType, v: int, u: int, half: int) -> NDArrayFloatType:
-    """Return the ``(2 * half + 1)`` box around pixel ``(v, u)``, clamped to the image."""
-    h, w = image_ext.shape
-    return np.asarray(
-        image_ext[max(0, v - half) : min(h, v + half + 1), max(0, u - half) : min(w, u + half + 1)],
-        np.float64,
-    )
+def read_region(
+    image_ext: NDArrayFloatType,
+    missing_mask_ext: NDArrayBoolType | None,
+    region: tuple[int, int, int, int],
+) -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Return a region's pixels and which of them are read.
+
+    Every box statistic of the star techniques (a maximum, a median, a spread) is taken
+    over the pixels this reports as read, so no unread value reaches a result.  The
+    values of the unread pixels are set to ``0.0``, so a statistic taken over the whole
+    array by mistake still cannot carry an unread pixel's value.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        region: ``(v_lo, v_hi, u_lo, u_hi)``, upper bounds exclusive, inside the image.
+
+    Returns:
+        ``(values, read)``, both of the region's shape.
+    """
+    v_lo, v_hi, u_lo, u_hi = region
+    values = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
+    if missing_mask_ext is None:
+        return values, np.ones(values.shape, dtype=bool)
+    read = ~np.asarray(missing_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
+    return np.where(read, values, 0.0), read
 
 
 def too_sharp(
@@ -412,16 +444,24 @@ def too_sharp(
     max_sharpness: float,
     noise_sigma: float,
     detection_sigma: float,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> bool:
     """Return whether the brightest pixel of a candidate's box is sharper than a star.
 
-    The brightest pixel of the box around ``(v, u)`` is compared with the mean of its
-    four edge neighbors, both above the box median.  A star spreads its light over its
-    neighbors by at least what the narrowest point-spread function allows; a cosmic ray
-    or hot pixel puts nearly all of it in one pixel.  The candidate is too sharp when the
-    pixel's excess exceeds ``max_sharpness`` times the neighbors' excess by more than
-    ``detection_sigma`` times the noise of that difference.  A pixel on the image's edge
-    has no complete set of neighbors and is never judged too sharp.
+    The brightest read pixel of the box around ``(v, u)`` is compared with the mean of
+    its four edge neighbors, both above the median of the box's read pixels.  A star
+    spreads its light over its neighbors by at least what the narrowest point-spread
+    function allows; a cosmic ray or hot pixel puts nearly all of it in one pixel.  The
+    candidate is too sharp when the pixel's excess exceeds ``max_sharpness`` times the
+    neighbors' excess by more than ``detection_sigma`` times the noise of that
+    difference.  A pixel on the image's edge has no complete set of neighbors and is
+    never judged too sharp.
+
+    No unread pixel is read.  A candidate whose own pixel is unread is never a
+    candidate.  When some of the brightest pixel's four neighbors are unread, the
+    sharpness is judged on the neighbors that are read, and when fewer than two are read
+    the sharpness cannot be measured and the candidate is dropped as well, so a
+    candidate is never kept or refused on the strength of an unread pixel.
 
     Parameters:
         image_ext: 2-D extfov image array.
@@ -432,27 +472,35 @@ def too_sharp(
             excess.
         noise_sigma: Robust per-pixel noise sigma in DN units.
         detection_sigma: Noise multiplier the difference must exceed.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
 
     Returns:
-        True when the candidate is too sharp to be a star.
+        True when the candidate is too sharp to be a star, or its sharpness cannot be
+        measured from the pixels read.
     """
     h, w = image_ext.shape
-    v_lo, u_lo = max(0, v - half), max(0, u - half)
-    box = np.asarray(image_ext[v_lo : min(h, v + half + 1), u_lo : min(w, u + half + 1)])
-    bv, bu = (int(x) for x in np.unravel_index(int(np.argmax(box)), box.shape))
-    pv, pu = v_lo + bv, u_lo + bu
+    region = _box_region(image_ext.shape, v, u, half)
+    box, read = read_region(image_ext, missing_mask_ext, region)
+    if missing_mask_ext is not None and missing_mask_ext[v, u]:
+        return True
+    bv, bu = (
+        int(x) for x in np.unravel_index(int(np.argmax(np.where(read, box, -np.inf))), box.shape)
+    )
+    pv, pu = region[0] + bv, region[2] + bu
     if not (0 < pv < h - 1 and 0 < pu < w - 1):
         return False
-    background = float(np.median(box))
+    background = float(np.median(box[read]))
     peak = float(image_ext[pv, pu]) - background
-    neighbors = (
-        float(image_ext[pv - 1, pu])
-        + float(image_ext[pv + 1, pu])
-        + float(image_ext[pv, pu - 1])
-        + float(image_ext[pv, pu + 1])
-    ) / 4.0 - background
+    neighbors = [
+        float(image_ext[nv, nu])
+        for nv, nu in ((pv - 1, pu), (pv + 1, pu), (pv, pu - 1), (pv, pu + 1))
+        if missing_mask_ext is None or not missing_mask_ext[nv, nu]
+    ]
+    if len(neighbors) < 2:
+        return True
+    neighbor_excess = sum(neighbors) / len(neighbors) - background
     noise = noise_sigma * math.sqrt(1.0 + max_sharpness * max_sharpness / 4.0)
-    return peak - max_sharpness * neighbors > detection_sigma * noise
+    return peak - max_sharpness * neighbor_excess > detection_sigma * noise
 
 
 def _box_region(shape: tuple[int, ...], v: int, u: int, half: int) -> tuple[int, int, int, int]:
@@ -528,6 +576,7 @@ def _region_centroid(
 
 def _flank_outshines(
     window: NDArrayFloatType,
+    read: NDArrayBoolType,
     peaks: NDArrayFloatType,
     peak_dn: float,
     *,
@@ -543,6 +592,8 @@ def _flank_outshines(
 
     Parameters:
         window: The search window's pixels.
+        read: ``True`` where a pixel of ``window`` is read; the brightest pixel is the
+            brightest read one.
         peaks: The window's peak map from :func:`_window_peaks`.
         peak_dn: The brightest DN of the chosen detection's centroid box.
         half: Centroid-box (and kernel) half-width in pixels.
@@ -550,7 +601,7 @@ def _flank_outshines(
     Returns:
         ``True`` when the window should be refused.
     """
-    flat_idx = int(np.argmax(window))
+    flat_idx = int(np.argmax(np.where(read, window, -np.inf)))
     bv, bu = (int(x) for x in np.unravel_index(flat_idx, window.shape))
     if float(window[bv, bu]) <= peak_dn:
         return False
@@ -575,6 +626,7 @@ def local_centroid(
     refuse_outshone: bool,
     missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
 ) -> tuple[tuple[float, float] | None, float]:
     """Return the strongest local detection's centroid and its peak DN.
 
@@ -647,8 +699,10 @@ def local_centroid(
             from outside means the star has left the window.
             ``StarUniqueMatchNav`` does not: its wide window often cuts a
             ring, whose flank would refuse windows that hold their star.
-        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
+        min_energy_fraction: Least fraction of the matched-filter kernel's energy the
+            read pixels must carry for the response to be valid.
 
     Returns:
         ``(centroid, peak_dn)`` where ``centroid`` is the
@@ -670,6 +724,7 @@ def local_centroid(
         refuse_outshone=refuse_outshone,
         missing_mask_ext=missing_mask_ext,
         saturated_mask_ext=saturated_mask_ext,
+        min_energy_fraction=min_energy_fraction,
     )
     return detection.centroid_vu, detection.peak_dn
 
@@ -705,6 +760,7 @@ def local_detection(
     refuse_outshone: bool,
     missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
 ) -> LocalDetection:
     """Return the detection :func:`local_centroid` measures, with the region it measured.
 
@@ -727,8 +783,10 @@ def local_detection(
         image_noise_sigma: Robust per-pixel noise sigma in DN units.
         detection_sigma: Threshold multiplier on ``image_noise_sigma``.
         refuse_outshone: Refuse a window outshone by a source outside it.
-        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
+        min_energy_fraction: Least fraction of the matched-filter kernel's energy the
+            read pixels must carry for the response to be valid.
 
     Returns:
         The detection, with its centroid, peak DN, and measured region.
@@ -736,10 +794,16 @@ def local_detection(
     bounds = search_window_bounds(predicted_vu_pos, search_half_vu, image_ext.shape)
     if bounds is None:
         return LocalDetection(centroid_vu=None, peak_dn=0.0, region=None)
-    v_lo, v_hi, u_lo, u_hi = bounds
+    v_lo, _v_hi, u_lo, _u_hi = bounds
     half = centroid_box_half_px
     kernel = gaussian_psf_kernel(psf_sigma_px, size=2 * half + 1)
-    peaks = _window_peaks(image_ext, bounds, kernel=kernel)
+    peaks = _window_peaks(
+        image_ext,
+        bounds,
+        kernel=kernel,
+        missing_mask_ext=missing_mask_ext,
+        min_energy_fraction=min_energy_fraction,
+    )
     order = np.argsort(-peaks, axis=None, kind='stable')[:_MAX_CANDIDATES]
     candidate: tuple[int, int] | None = None
     for flat_idx in order:
@@ -754,22 +818,26 @@ def local_detection(
             max_sharpness=max_peak_sharpness,
             noise_sigma=image_noise_sigma,
             detection_sigma=detection_sigma,
+            missing_mask_ext=missing_mask_ext,
         ):
             candidate = (v_lo + pv, u_lo + pu)
             break
     if candidate is None:
         # No peak in the window, or none that is not a single-pixel spike.
-        window = image_ext[v_lo:v_hi, u_lo:u_hi]
-        return LocalDetection(centroid_vu=None, peak_dn=float(np.max(window)), region=None)
+        window, window_read = read_region(image_ext, missing_mask_ext, bounds)
+        window_peak = float(window[window_read].max()) if window_read.any() else 0.0
+        return LocalDetection(centroid_vu=None, peak_dn=window_peak, region=None)
     peak_v, peak_u = candidate
-    box = _box(image_ext, peak_v, peak_u, half)
-    peak_dn = float(box.max())
+    box, box_read = read_region(
+        image_ext, missing_mask_ext, _box_region(image_ext.shape, peak_v, peak_u, half)
+    )
+    peak_dn = float(box[box_read].max())
     rejected = LocalDetection(centroid_vu=None, peak_dn=peak_dn, region=None)
-    if peak_dn - float(np.median(box)) < detection_sigma * image_noise_sigma:
+    if peak_dn - float(np.median(box[box_read])) < detection_sigma * image_noise_sigma:
         return rejected
     if refuse_outshone:
-        window = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
-        if _flank_outshines(window, peaks, peak_dn, half=half):
+        window, window_read = read_region(image_ext, missing_mask_ext, bounds)
+        if _flank_outshines(window, window_read, peaks, peak_dn, half=half):
             return rejected
     measured = _recentered_centroid(
         image_ext,
@@ -799,6 +867,7 @@ def _flat_top_region(
     half: int,
     tolerance_dn: float,
     bounds: tuple[int, int, int, int],
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> tuple[int, int, int, int] | Literal[False] | None:
     """Return the region that holds a clipped core as long as the candidate's box.
 
@@ -823,6 +892,9 @@ def _flat_top_region(
         half: Centroid-box half-width in pixels.
         tolerance_dn: Largest step below the brightest pixel that is still the flat top.
         bounds: ``(v_lo, v_hi, u_lo, u_hi)`` of the search window.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.  The
+            brightest pixel, the box's median, the flat top, and the median of the wall
+            are those of the read pixels; an unread pixel is in none of them.
 
     Returns:
         ``None`` when the candidate's box holds no such clipped core;
@@ -834,16 +906,21 @@ def _flat_top_region(
     h, w = image_ext.shape
     side = 2 * half + 1
     box_v_lo, box_u_lo = max(0, peak_v - half), max(0, peak_u - half)
-    box = _box(image_ext, peak_v, peak_u, half)
-    top = float(box.max())
-    if top - float(np.median(box)) < _FLAT_TOP_WALL * tolerance_dn:
+    box, box_read = read_region(
+        image_ext, missing_mask_ext, _box_region(image_ext.shape, peak_v, peak_u, half)
+    )
+    top = float(box[box_read].max())
+    if top - float(np.median(box[box_read])) < _FLAT_TOP_WALL * tolerance_dn:
         return None
-    bv, bu = (int(x) for x in np.unravel_index(int(np.argmax(box)), box.shape))
+    bv, bu = (
+        int(x)
+        for x in np.unravel_index(int(np.argmax(np.where(box_read, box, -np.inf))), box.shape)
+    )
     v_lo, v_hi, u_lo, u_hi = bounds
     r_v_lo, r_v_hi = max(0, v_lo - half), min(h, v_hi + half)
     r_u_lo, r_u_hi = max(0, u_lo - half), min(w, u_hi + half)
-    region = np.asarray(image_ext[r_v_lo:r_v_hi, r_u_lo:r_u_hi])
-    labels, _count = label(region >= top - tolerance_dn)
+    region, region_read = read_region(image_ext, missing_mask_ext, (r_v_lo, r_v_hi, r_u_lo, r_u_hi))
+    labels, _count = label(region_read & (region >= top - tolerance_dn))
     flat = labels == labels[box_v_lo + bv - r_v_lo, box_u_lo + bu - r_u_lo]
     rows, cols = np.nonzero(flat)
     f_v_lo, f_v_hi = int(rows.min()), int(rows.max())
@@ -853,7 +930,9 @@ def _flat_top_region(
     off_core = max(f_v_lo - cand_v, cand_v - f_v_hi, f_u_lo - cand_u, cand_u - f_u_hi) > 1
     if extents[1] < side or extents[0] > side or off_core:
         return None
-    wall = binary_dilation(flat) & ~flat
+    wall = binary_dilation(flat) & ~flat & region_read
+    if not wall.any():
+        return None
     if top - float(np.median(region[wall])) < _FLAT_TOP_WALL * tolerance_dn:
         return None
     if f_v_lo == 0 or f_u_lo == 0 or f_v_hi == flat.shape[0] - 1 or f_u_hi == flat.shape[1] - 1:
@@ -905,7 +984,7 @@ def _recentered_centroid(
         bounds: ``(v_lo, v_hi, u_lo, u_hi)`` of the search window.
         flat_tolerance_dn: Largest step below the brightest pixel of the candidate's box
             that is still its flat top.
-        missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
         psf_sigma_px: PSF sigma in pixels, where a saturated star's fit starts.
 
@@ -916,7 +995,13 @@ def _recentered_centroid(
     """
     v_lo, v_hi, u_lo, u_hi = bounds
     flat = _flat_top_region(
-        image_ext, peak_v, peak_u, half=half, tolerance_dn=flat_tolerance_dn, bounds=bounds
+        image_ext,
+        peak_v,
+        peak_u,
+        half=half,
+        tolerance_dn=flat_tolerance_dn,
+        bounds=bounds,
+        missing_mask_ext=missing_mask_ext,
     )
     if flat is False:
         return None
@@ -996,6 +1081,7 @@ def window_sources(
     max_sources: int,
     missing_mask_ext: NDArrayBoolType | None,
     saturated_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
 ) -> list[WindowSource]:
     """Return the strongest star-like sources in a search window, strongest first.
 
@@ -1028,6 +1114,8 @@ def window_sources(
         max_sources: Most sources returned.
         missing_mask_ext: ``True`` where a pixel is missing; ``None`` when none is.
         saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
+        min_energy_fraction: Least fraction of the matched-filter kernel's energy the
+            read pixels must carry for the response to be valid.
 
     Returns:
         Up to ``max_sources`` sources, strongest response first; empty when the window
@@ -1039,7 +1127,13 @@ def window_sources(
     v_lo, _v_hi, u_lo, _u_hi = bounds
     half = centroid_box_half_px
     kernel = gaussian_psf_kernel(psf_sigma_px, size=2 * half + 1)
-    peaks = _window_peaks(image_ext, bounds, kernel=kernel)
+    peaks = _window_peaks(
+        image_ext,
+        bounds,
+        kernel=kernel,
+        missing_mask_ext=missing_mask_ext,
+        min_energy_fraction=min_energy_fraction,
+    )
     flat = peaks.ravel()
     live = np.flatnonzero(np.isfinite(flat))
     order = live[np.argsort(-flat[live], kind='stable')]
@@ -1047,8 +1141,11 @@ def window_sources(
     for flat_idx in order:
         pv, pu = (int(x) for x in np.unravel_index(int(flat_idx), peaks.shape))
         peak_v, peak_u = v_lo + pv, u_lo + pu
-        box = _box(image_ext, peak_v, peak_u, half)
-        if float(box.max()) - float(np.median(box)) < detection_sigma * image_noise_sigma:
+        box, box_read = read_region(
+            image_ext, missing_mask_ext, _box_region(image_ext.shape, peak_v, peak_u, half)
+        )
+        read_box = box[box_read]
+        if float(read_box.max()) - float(np.median(read_box)) < detection_sigma * image_noise_sigma:
             continue
         if too_sharp(
             image_ext,
@@ -1058,6 +1155,7 @@ def window_sources(
             max_sharpness=max_peak_sharpness,
             noise_sigma=image_noise_sigma,
             detection_sigma=detection_sigma,
+            missing_mask_ext=missing_mask_ext,
         ):
             continue
         measured = _recentered_centroid(
@@ -1095,6 +1193,7 @@ def detection_peak_ratio(
     *,
     search_half_vu: tuple[float, float],
     exclude_half_px: int,
+    missing_mask_ext: NDArrayBoolType | None,
 ) -> float:
     """Return the detection's background-subtracted peak-to-runner-up ratio.
 
@@ -1128,19 +1227,24 @@ def detection_peak_ratio(
         exclude_half_px: Half-width of the exclusion box around the
             detection; use at least the centroid-box half-width so the
             source's own wings do not masquerade as the runner-up.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.  The
+            window median, the peak, and the runner-up are taken over read pixels only.
 
     Returns:
         ``(peak - background) / (runner_up - background)`` with the
         window median as background, clamped to ``>= 0``; ``inf`` when
         the runner-up does not exceed the background.  0.0 when the
-        window is degenerate or the exclusion box misses it.
+        window is degenerate, the exclusion box misses it, or the exclusion box holds
+        no read pixel.
     """
     bounds = search_window_bounds(predicted_vu_pos, search_half_vu, image_ext.shape)
     if bounds is None:
         return 0.0
-    v_lo, v_hi, u_lo, u_hi = bounds
-    window = np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64)
-    background = float(np.median(window))
+    v_lo, _v_hi, u_lo, _u_hi = bounds
+    window, read = read_region(image_ext, missing_mask_ext, bounds)
+    if not read.any():
+        return 0.0
+    background = float(np.median(window[read]))
     det_v, det_u = detection_vu
     bv_lo = max(0, round(det_v) - exclude_half_px - v_lo)
     bu_lo = max(0, round(det_u) - exclude_half_px - u_lo)
@@ -1148,10 +1252,13 @@ def detection_peak_ratio(
     bu_hi = min(window.shape[1], round(det_u) + exclude_half_px + 1 - u_lo)
     if bv_hi <= bv_lo or bu_hi <= bu_lo:
         return 0.0
-    peak = float(window[bv_lo:bv_hi, bu_lo:bu_hi].max()) - background
+    box_read = read[bv_lo:bv_hi, bu_lo:bu_hi]
+    if not box_read.any():
+        return 0.0
+    peak = float(window[bv_lo:bv_hi, bu_lo:bu_hi][box_read].max()) - background
     if peak <= 0.0:
         return 0.0
-    masked = window.copy()
+    masked = np.where(read, window, background)
     masked[bv_lo:bv_hi, bu_lo:bu_hi] = background
     runner_up = float(masked.max()) - background
     if runner_up <= 0.0:

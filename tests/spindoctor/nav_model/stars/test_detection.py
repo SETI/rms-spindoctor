@@ -406,7 +406,8 @@ def _masked_response(
 def _planted_star_image() -> np.ndarray:
     """Return a 40 px image holding a sigma-1.2 star of peak 100 DN at (20, 20) on 10 DN sky."""
     v, u = np.mgrid[0:40, 0:40]
-    return 10.0 + 100.0 * np.exp(-((v - 20.0) ** 2 + (u - 20.0) ** 2) / (2.0 * 1.2**2))
+    star: np.ndarray = 10.0 + 100.0 * np.exp(-((v - 20.0) ** 2 + (u - 20.0) ** 2) / (2.0 * 1.2**2))
+    return star
 
 
 def test_masked_matched_filter_equals_the_unmasked_one_where_all_is_read() -> None:

@@ -15,7 +15,7 @@ from collections.abc import Callable
 import numpy as np
 from scipy.ndimage import correlate, maximum_filter
 
-from spindoctor.nav_model.stars.detection import matched_filter_image
+from spindoctor.nav_model.stars.detection import masked_matched_filter_image
 from spindoctor.nav_technique._star_helpers import gaussian_psf_kernel
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -71,6 +71,7 @@ def isolated_response(
     inner_px: int,
     outer_px: int,
     max_ratio: float,
+    min_valid_fraction: float,
 ) -> NDArrayBoolType:
     """Return where a matched-filter response is an isolated peak.
 
@@ -81,23 +82,73 @@ def isolated_response(
     ring or a limb, or a cosmic-ray track, crosses the annulus and lifts its
     maximum to nearly the peak.
 
+    A response of ``-inf`` is invalid (``masked_matched_filter_image`` returns it where
+    too little of the kernel was read).  The annulus mean and maximum are taken over its
+    valid pixels only.  A pixel is isolated only when its own response is valid and at
+    least ``min_valid_fraction`` of its annulus is valid, the part of the annulus beyond
+    the array counting as invalid.
+
     Parameters:
-        response: Matched-filter response image.
+        response: Matched-filter response image, ``-inf`` where invalid.
         inner_px: Inner annulus radius in pixels.
         outer_px: Outer annulus radius in pixels.
         max_ratio: Largest allowed ratio of the annulus maximum's excess over
             the annulus mean to the pixel's excess over it.
+        min_valid_fraction: Least fraction of the annulus's pixels that must be valid.
 
     Returns:
         Boolean array of ``response``'s shape, True where the pixel is isolated.
     """
     annulus = _annulus_footprint(inner_px, outer_px)
-    annulus_mean = correlate(
-        response, annulus.astype(np.float64) / float(annulus.sum()), mode='reflect'
+    weights = annulus.astype(np.float64)
+    valid = np.isfinite(response)
+    valid_count = correlate(valid.astype(np.float64), weights, mode='constant', cval=0.0)
+    valid_sum = correlate(np.where(valid, response, 0.0), weights, mode='constant', cval=0.0)
+    has_valid = valid_count > 0.0
+    annulus_mean = np.where(has_valid, valid_sum / np.where(has_valid, valid_count, 1.0), 0.0)
+    annulus_max = maximum_filter(response, footprint=annulus, mode='constant', cval=-np.inf)
+    annulus_max = np.where(np.isfinite(annulus_max), annulus_max, 0.0)
+    own = np.where(valid, response, 0.0)
+    isolated: NDArrayBoolType = (
+        valid
+        & has_valid
+        & (valid_count >= min_valid_fraction * float(annulus.sum()))
+        & (annulus_max - annulus_mean < max_ratio * (own - annulus_mean))
     )
-    annulus_max = maximum_filter(response, footprint=annulus, mode='reflect')
-    isolated: NDArrayBoolType = annulus_max - annulus_mean < max_ratio * (response - annulus_mean)
     return isolated
+
+
+def _padded_patch(
+    image_ext: NDArrayFloatType,
+    missing_mask_ext: NDArrayBoolType | None,
+    rows: tuple[int, int],
+    cols: tuple[int, int],
+) -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Return the image rows and columns ``[lo, hi)``, the part beyond the image unread.
+
+    Parameters:
+        image_ext: 2-D extfov image array.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        rows: ``(lo, hi)`` rows of the patch, which may reach beyond the image.
+        cols: ``(lo, hi)`` columns of the patch, which may reach beyond the image.
+
+    Returns:
+        ``(patch, unread)``; a pixel beyond the image holds ``0.0`` and is unread.
+    """
+    h, w = image_ext.shape
+    v_lo, v_hi = max(0, rows[0]), min(h, rows[1])
+    u_lo, u_hi = max(0, cols[0]), min(w, cols[1])
+    pad = ((v_lo - rows[0], rows[1] - v_hi), (u_lo - cols[0], cols[1] - u_hi))
+    unread = (
+        np.zeros((v_hi - v_lo, u_hi - u_lo), dtype=bool)
+        if missing_mask_ext is None
+        else np.asarray(missing_mask_ext[v_lo:v_hi, u_lo:u_hi], bool)
+    )
+    patch = np.where(unread, 0.0, np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64))
+    return (
+        np.pad(patch, pad, mode='constant', constant_values=0.0),
+        np.pad(unread, pad, mode='constant', constant_values=True),
+    )
 
 
 def is_isolated_point_source(
@@ -109,13 +160,18 @@ def is_isolated_point_source(
     inner_px: int,
     outer_px: int,
     max_ratio: float,
+    missing_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
+    min_valid_fraction: float,
 ) -> bool:
     """Return whether a detection is an isolated point source.
 
     Applies :func:`isolated_response` to the matched-filter response of a patch
     of the image around the detection, at the brightest response within a pixel
     of the detection's centroid.  This is the test the star field's source
-    detection applies to every source, applied to one detection.
+    detection applies to every source, applied to one detection.  The response is the
+    masked one, which reads no unread pixel; a detection near the array edge gets a patch
+    completed with unread pixels.
 
     Parameters:
         image_ext: 2-D extfov image array the detection was made in.
@@ -126,6 +182,11 @@ def is_isolated_point_source(
         outer_px: Outer annulus radius in pixels.
         max_ratio: Largest allowed ratio of the annulus maximum's excess over
             the annulus mean to the peak's excess over it.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+            for the response to be valid.
+        min_valid_fraction: Least fraction of the annulus that must hold a valid
+            response.
 
     Returns:
         True when the detection's peak is isolated.
@@ -134,23 +195,24 @@ def is_isolated_point_source(
     h, w = image_ext.shape
     v_c = min(max(round(detection_vu[0]), 0), h - 1)
     u_c = min(max(round(detection_vu[1]), 0), w - 1)
-    v_lo, v_hi = max(0, v_c - reach), min(h, v_c + reach + 1)
-    u_lo, u_hi = max(0, u_c - reach), min(w, u_c + reach + 1)
-    # A detection near the array edge gets a patch completed by reflection, as
-    # the whole-image filter in the star field's detection does.
-    patch = np.pad(
-        np.asarray(image_ext[v_lo:v_hi, u_lo:u_hi], np.float64),
-        (
-            (v_lo - (v_c - reach), (v_c + reach + 1) - v_hi),
-            (u_lo - (u_c - reach), (u_c + reach + 1) - u_hi),
-        ),
-        mode='reflect',
+    patch, unread = _padded_patch(
+        image_ext,
+        missing_mask_ext,
+        (v_c - reach, v_c + reach + 1),
+        (u_c - reach, u_c + reach + 1),
     )
-    response = matched_filter_image(
-        patch, kernel=gaussian_psf_kernel(sigma_px, size=2 * kernel_half_px + 1)
+    response = masked_matched_filter_image(
+        patch,
+        unread,
+        kernel=gaussian_psf_kernel(sigma_px, size=2 * kernel_half_px + 1),
+        min_energy_fraction=min_energy_fraction,
     )
     isolated = isolated_response(
-        response, inner_px=inner_px, outer_px=outer_px, max_ratio=max_ratio
+        response,
+        inner_px=inner_px,
+        outer_px=outer_px,
+        max_ratio=max_ratio,
+        min_valid_fraction=min_valid_fraction,
     )
     core = response[reach - 1 : reach + 2, reach - 1 : reach + 2]
     dv, du = np.unravel_index(int(np.argmax(core)), core.shape)
@@ -166,12 +228,15 @@ def isolation_lookup(
     inner_px: int,
     outer_px: int,
     max_ratio: float,
+    missing_mask_ext: NDArrayBoolType | None,
+    min_energy_fraction: float,
+    min_valid_fraction: float,
 ) -> Callable[[tuple[float, float]], bool]:
     """Return :func:`is_isolated_point_source` for detections in one window, built once.
 
     The matched-filter response and its isolation map are computed once over the window
     grown by the reach the single-detection test reads, with the image completed by
-    reflection beyond its edges as that test completes it, so each lookup returns what
+    unread pixels beyond its edges as that test completes it, so each lookup returns what
     :func:`is_isolated_point_source` returns for a detection in the window, at the cost of
     one array read instead of one filter pass per detection.
 
@@ -185,6 +250,11 @@ def isolation_lookup(
         outer_px: Outer annulus radius in pixels.
         max_ratio: Largest allowed ratio of the annulus maximum's excess over the annulus
             mean to the peak's excess over it.
+        missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+            for the response to be valid.
+        min_valid_fraction: Least fraction of the annulus that must hold a valid
+            response.
 
     Returns:
         A function of a detection's ``(v, u)`` centroid, which must lie in the window,
@@ -195,21 +265,19 @@ def isolation_lookup(
     v_lo, v_hi, u_lo, u_hi = bounds
     pv_lo, pv_hi = v_lo - reach - 1, v_hi + reach + 1
     pu_lo, pu_hi = u_lo - reach - 1, u_hi + reach + 1
-    patch = np.pad(
-        np.asarray(
-            image_ext[max(0, pv_lo) : min(h, pv_hi), max(0, pu_lo) : min(w, pu_hi)], np.float64
-        ),
-        (
-            (max(0, pv_lo) - pv_lo, pv_hi - min(h, pv_hi)),
-            (max(0, pu_lo) - pu_lo, pu_hi - min(w, pu_hi)),
-        ),
-        mode='reflect',
-    )
-    response = matched_filter_image(
-        patch, kernel=gaussian_psf_kernel(sigma_px, size=2 * kernel_half_px + 1)
+    patch, unread = _padded_patch(image_ext, missing_mask_ext, (pv_lo, pv_hi), (pu_lo, pu_hi))
+    response = masked_matched_filter_image(
+        patch,
+        unread,
+        kernel=gaussian_psf_kernel(sigma_px, size=2 * kernel_half_px + 1),
+        min_energy_fraction=min_energy_fraction,
     )
     isolated = isolated_response(
-        response, inner_px=inner_px, outer_px=outer_px, max_ratio=max_ratio
+        response,
+        inner_px=inner_px,
+        outer_px=outer_px,
+        max_ratio=max_ratio,
+        min_valid_fraction=min_valid_fraction,
     )
 
     def lookup(detection_vu: tuple[float, float]) -> bool:

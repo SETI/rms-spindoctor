@@ -837,9 +837,21 @@ navigation:
         source_isolation_inner_px: 4
         source_isolation_outer_px: 6
         source_isolation_max_ratio: 0.5
+        # A detection also needs at least this fraction of its isolation
+        # annulus to hold a valid response, so a peak beside a gap is not
+        # judged isolated from the few pixels that remain.  A starting value.
+        source_isolation_min_valid_fraction: 0.5
         # Centroid box half-width around the detection's peak (px); also the
         # half-width of the matched-filter kernel.
         centroid_box_half_px: 3
+        # Matched-filter response where part of the kernel falls on unread
+        # pixels (missing pixels, the extended field's padding, columns outside
+        # the commanded window): the kernel is re-centered over the pixels
+        # read, and the response counts only where those pixels carry at least
+        # this fraction of the kernel's energy and the kernel's core (within
+        # 1 px of its center) is read in full.  A starting value, set from
+        # the library frames that hold stars.
+        min_read_energy_fraction: 0.75
         # Maximum allowed residual of a pair in the 2-star path (px).
         # The residual is half the difference between the two stars'
         # offsets.  On ISS_006RI_LPHRLFMOV001_PRIME, with the tolerance
@@ -1064,6 +1076,14 @@ navigation:
         # Centroid box half-width around the brightness peak (px); also the
         # half-width of the matched-filter kernel.
         centroid_box_half_px: 3
+        # Matched-filter response where part of the kernel falls on unread
+        # pixels (missing pixels, the extended field's padding, columns outside
+        # the commanded window): the kernel is re-centered over the pixels
+        # read, and the response counts only where those pixels carry at least
+        # this fraction of the kernel's energy and the kernel's core (within
+        # 1 px of its center) is read in full.  A starting value, set from
+        # the library frames that hold stars.
+        min_read_energy_fraction: 0.75
         # Gaussian PSF sigma (px) of the matched-filter kernel that picks the
         # detection inside each refine window; see star_unique_match.
         psf_sigma_px: 1.0
@@ -1180,6 +1200,14 @@ navigation:
         psf_sigma_px: 1.0
         # Centroid box half-width around each detection peak (px).
         centroid_box_half_px: 3
+        # Matched-filter response where part of the kernel falls on unread
+        # pixels (missing pixels, the extended field's padding, columns outside
+        # the commanded window): the kernel is re-centered over the pixels
+        # read, and the response counts only where those pixels carry at least
+        # this fraction of the kernel's energy and the kernel's core (within
+        # 1 px of its center) is read in full.  A starting value, set from
+        # the library frames that hold stars.
+        min_read_energy_fraction: 0.75
         # Source isolation.  A detection is kept only when, over an annulus
         # of these radii (px) around it, the brightest matched-filter
         # response exceeds the annulus mean by less than
@@ -1195,6 +1223,10 @@ navigation:
         source_isolation_inner_px: 4
         source_isolation_outer_px: 6
         source_isolation_max_ratio: 0.5
+        # A detection also needs at least this fraction of its isolation
+        # annulus to hold a valid response, so a peak beside a gap is not
+        # judged isolated from the few pixels that remain.  A starting value.
+        source_isolation_min_valid_fraction: 0.5
         # Match radius in the (ratio, ratio, angle_rad) hash
         # space; weighted Euclidean.  0.05 is the empirical default for
         # centroid sigma ~0.1 px against typical triplet scales (Part 3

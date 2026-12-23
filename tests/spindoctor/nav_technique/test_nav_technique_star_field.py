@@ -119,6 +119,8 @@ def test_detect_image_sources_finds_planted_stars(
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -133,9 +135,9 @@ def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
 ) -> None:
     """Lost pixels around a star do not lower the sky its moment is measured against.
 
-    A saturated star sits where most of its box is lost and its fit fails, so the moment
-    runs.  The median of the whole box is the fill, but the centroid is the one the same
-    star has on a dark sky.
+    A saturated star sits where part of its box is lost and its fit fails, so the moment
+    runs.  The median of the whole box would be pulled by the lost pixels, but the
+    centroid is the one the same star has on a dark sky.
 
     Parameters:
         draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
@@ -143,8 +145,8 @@ def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
     """
     monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
     center = (150.0, 150.0)
-    missing = np.ones((300, 300), dtype=bool)
-    missing[147:152, 149:152] = False
+    missing = np.zeros((300, 300), dtype=bool)
+    missing[:, 152:] = True
     clipped = np.zeros((300, 300), dtype=bool)
     clipped[150, 150] = True
     centroids = []
@@ -163,6 +165,8 @@ def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
             isolation_max_ratio=10.0,
             saturated_mask=clipped,
             missing_mask=missing,
+            isolation_min_valid_fraction=0.5,
+            min_energy_fraction=0.75,
         )
         assert len(detected) == 1
         centroids.append((detected[0].v, detected[0].u))
@@ -254,6 +258,8 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert detected == []
 
@@ -284,6 +290,8 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -1757,7 +1765,7 @@ def test_wide_offset_false_lock_expectation_leaves_out_the_pixels_that_were_lost
     sensor_mask[:, :340] = True
     windowed = replace(context, sensor_mask_ext=sensor_mask)
     missing = np.zeros(image.shape, dtype=bool)
-    missing[::2, :] = True
+    missing[180:280, :] = True
     lost = replace(windowed, missing_data_mask_ext=missing)
     technique = StarFieldFromCatalogNav()
     diagnostics = technique.navigate(features, windowed).diagnostics
@@ -2169,6 +2177,8 @@ def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
         isolation_max_ratio=0.5,
         saturated_mask=clipped,
         missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.01)
@@ -2202,6 +2212,8 @@ def test_detect_image_sources_moment_gives_lost_pixels_no_weight(
         isolation_max_ratio=10.0,
         saturated_mask=clipped,
         missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.3)
@@ -2226,6 +2238,8 @@ def _detect_with_lost_pixels(
         isolation_max_ratio=10.0,
         saturated_mask=None,
         missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
 
 
@@ -2253,6 +2267,8 @@ def test_detect_image_sources_centers_a_star_whose_core_row_is_lost(
         isolation_max_ratio=10.0,
         saturated_mask=None,
         missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.05)
@@ -2277,23 +2293,24 @@ def test_detect_image_sources_leaves_sensor_padding_out_of_a_masked_fit(
     draw_gaussian_star: DrawGaussianStarFactory,
     make_nav_context: NavContextFactory,
 ) -> None:
-    """A star on the first sensor row, with the next row lost, is centered on the rows read.
+    """A star two rows inside the sensor, with a row lost beside it, is centered on the rows read.
 
     The padding above the sensor holds zeros that are not measurements, so the fit
     leaves them out with the lost row (the context's unread mask) and recovers the planted
-    center.
+    center.  The isolation test needs none of its annulus valid, so the test is of the
+    fit alone.
 
     Parameters:
         draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
         make_nav_context: Builds a context around the image.
     """
-    center = (5.0, 50.3)
+    center = (7.0, 50.3)
     image = np.zeros((60, 100), dtype=np.float64)
     draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
     sensor = np.ones(image.shape, dtype=bool)
     sensor[:5, :] = False
     missing = np.zeros(image.shape, dtype=bool)
-    missing[6, :] = True
+    missing[10, :] = True
     image[~sensor | missing] = 0.0
     context = replace(
         make_nav_context(image), sensor_mask_ext=sensor, missing_data_mask_ext=missing
@@ -2309,6 +2326,8 @@ def test_detect_image_sources_leaves_sensor_padding_out_of_a_masked_fit(
         isolation_max_ratio=10.0,
         saturated_mask=None,
         missing_mask=context.unread_mask_ext,
+        isolation_min_valid_fraction=0.0,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.05)

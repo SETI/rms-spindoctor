@@ -63,8 +63,9 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import centroid_fit_masked, matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_fit_masked, masked_matched_filter_image
 from spindoctor.nav_technique._star_helpers import (
+    SAME_SOURCE_PX,
     SimilarityFit,
     brightness_margin_mag,
     gaussian_psf_kernel,
@@ -315,6 +316,8 @@ def _detect_image_sources(
     isolation_inner_px: int,
     isolation_outer_px: int,
     isolation_max_ratio: float,
+    isolation_min_valid_fraction: float,
+    min_energy_fraction: float,
     saturated_mask: NDArrayBoolType | None,
     missing_mask: NDArrayBoolType,
 ) -> list[_DetectedSource]:
@@ -324,7 +327,11 @@ def _detect_image_sources(
 
     1. Matched-filter the image against a Gaussian kernel sized by
        ``sigma_px``; the response peak amplitude at each pixel is the
-       maximum-likelihood signal estimate at that location.
+       maximum-likelihood signal estimate at that location.  The response reads only
+       the pixels ``missing_mask`` leaves read, with the kernel re-centered over them
+       (:func:`~spindoctor.nav_model.stars.detection.masked_matched_filter_image`); it
+       is ``-inf``, so no candidate, where under ``min_energy_fraction`` of the
+       kernel's energy is read or its core is not.
     2. Find pixels that are local maxima within a
        ``(2 * centroid_box_half_px + 1)`` window AND clear
        ``detection_sigma * image_noise_sigma``.
@@ -336,7 +343,9 @@ def _detect_image_sources(
        annulus is flat; a ridge along a ring or a limb crosses the annulus and
        lifts its maximum to nearly the peak.  Without this, every pixel along a
        bright ring is a local maximum brighter than any star, and the
-       ``max_sources`` brightest detections are all ring.
+       ``max_sources`` brightest detections are all ring.  The annulus is judged over
+       its valid response pixels, and a peak with under ``isolation_min_valid_fraction``
+       of its annulus valid is not isolated.
     4. For each surviving peak, fit a brightness-weighted moment in a
        small box around the peak to pull a sub-pixel centroid.  A box that
        holds a saturated pixel (``saturated_mask``) or a lost pixel (``missing_mask``) is
@@ -348,7 +357,9 @@ def _detect_image_sources(
        over its zero-filled pixels is pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
-    u ascending)``; :func:`_matcher_cohort` chooses those the matcher takes.
+    u ascending)``, a detection within ``SAME_SOURCE_PX`` of a brighter one is that
+    source again and is dropped (a star whose core is unread is found from each side of
+    the gap); :func:`_matcher_cohort` chooses those the matcher takes.
 
     Parameters:
         image: 2-D float input.
@@ -362,10 +373,15 @@ def _detect_image_sources(
         isolation_outer_px: Outer radius of the isolation annulus (px).
         isolation_max_ratio: Largest allowed ratio of the annulus maximum's
             excess over the annulus mean to the peak's excess over it.
+        isolation_min_valid_fraction: Least fraction of the annulus that must hold a
+            valid response.
+        min_energy_fraction: Least fraction of the kernel's energy the read pixels must
+            carry for the response to be valid.
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
-        missing_mask: ``True`` where a pixel of ``image`` is missing; the centroid fit
-            and the background around a source leave those pixels out.
+        missing_mask: ``True`` where a pixel of ``image`` is unread; the response, the
+            isolation test, the centroid fit and the background around a source leave
+            those pixels out.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -373,9 +389,11 @@ def _detect_image_sources(
     """
     kernel_size = 2 * centroid_box_half_px + 1
     kernel = gaussian_psf_kernel(sigma_px, size=kernel_size)
-    response = matched_filter_image(image, kernel=kernel)
+    response = masked_matched_filter_image(
+        image, missing_mask, kernel=kernel, min_energy_fraction=min_energy_fraction
+    )
     threshold = detection_sigma * image_noise_sigma
-    local_max = maximum_filter(response, size=kernel_size, mode='reflect')
+    local_max = maximum_filter(response, size=kernel_size, mode='constant', cval=-np.inf)
     candidate_mask = (
         (response == local_max)
         & (response > threshold)
@@ -384,6 +402,7 @@ def _detect_image_sources(
             inner_px=isolation_inner_px,
             outer_px=isolation_outer_px,
             max_ratio=isolation_max_ratio,
+            min_valid_fraction=isolation_min_valid_fraction,
         )
     )
     h, w = image.shape
@@ -395,9 +414,9 @@ def _detect_image_sources(
         u_lo = max(0, u_i - centroid_box_half_px)
         v_hi = min(h, v_i + centroid_box_half_px + 1)
         u_hi = min(w, u_i + centroid_box_half_px + 1)
-        box = image[v_lo:v_hi, u_lo:u_hi].astype(np.float64)
-        clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
         lost = missing_mask[v_lo:v_hi, u_lo:u_hi]
+        box = np.where(lost, 0.0, image[v_lo:v_hi, u_lo:u_hi].astype(np.float64))
+        clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
         if clipped is not None and not clipped.any():
             clipped = None
         if clipped is not None or lost.any():
@@ -416,12 +435,10 @@ def _detect_image_sources(
                 # Lost light cannot be recovered by a moment; a star whose fit fails
                 # is left out rather than measured off its zero-filled pixels.
                 continue
-        # The sky around the source is that of the pixels read: a lost line beside it
-        # holds the fill, which would pull the median below the sky.
-        read_box = box[~lost]
-        bg = float(np.median(read_box if read_box.size else box))
-        # A lost pixel holds the fill, which a negative sky (after a bandpass filter)
-        # would weigh as light, so its weight is zero.
+        # The sky around the source is that of the pixels read, and a lost pixel weighs
+        # nothing.  The response is valid only where the core is read, so the box holds
+        # read pixels.
+        bg = float(np.median(box[~lost]))
         weights = np.where(lost, 0.0, np.clip(box - bg, 0.0, None))
         total = float(weights.sum())
         if total <= 0.0:
@@ -432,7 +449,16 @@ def _detect_image_sources(
         cu = float(np.sum(us[None, :] * weights) / total)
         out.append(_DetectedSource(v=cv, u=cu, peak_dn=float(response[v_i, u_i])))
     out.sort(key=lambda s: (-s.peak_dn, s.v, s.u))
-    return out
+    # A star whose core pixels are unread has no valid response at its own peak, but has
+    # one on each side of the gap, so two peaks can center the same star.  A centroid
+    # within SAME_SOURCE_PX of a brighter one is that source again.
+    distinct: list[_DetectedSource] = []
+    for source in out:
+        if all(
+            math.hypot(source.v - kept.v, source.u - kept.u) >= SAME_SOURCE_PX for kept in distinct
+        ):
+            distinct.append(source)
+    return distinct
 
 
 def _chance_agreement_floor(
@@ -1054,6 +1080,8 @@ class StarFieldFromCatalogNav(NavTechnique):
                 isolation_inner_px=isolation_inner_px,
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
+                isolation_min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
+                min_energy_fraction=self.tuning.min_read_energy_fraction,
                 saturated_mask=np.asarray(context.saturation_mask_ext, bool),
                 missing_mask=context.unread_mask_ext,
             )
