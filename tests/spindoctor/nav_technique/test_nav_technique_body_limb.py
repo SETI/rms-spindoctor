@@ -26,7 +26,6 @@ from spindoctor.nav_orchestrator.image_derivatives import compute_all_image_deri
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique import nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
-from spindoctor.nav_technique.dt_fitting import drop_unread_vertices
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     outline_angle_variance_ratio,
@@ -918,8 +917,7 @@ def test_body_limb_nav_ignores_the_values_of_unread_pixels(
             image_edge_dt_ext=edge_dt,
             image_gradient_vu_ext=gradient_vu,
         )
-        features = drop_unread_vertices([feature], context.unread_mask_ext)
-        results.append(BodyLimbNav().navigate(features, context))
+        results.append(BodyLimbNav().navigate([feature], context))
     assert results[0].offset_px == results[1].offset_px
     assert results[0].offset_px == results[2].offset_px
     assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)

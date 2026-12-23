@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
@@ -20,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
     rolled_lm_refine,
 )
 
+from spindoctor.nav_orchestrator.image_derivatives import compute_all_image_derivatives
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique import nav_technique_ring_edge
 from spindoctor.nav_technique.diagnostics import RingEdgeDiagnostics
@@ -1323,3 +1326,36 @@ def test_ring_edge_nav_answer_does_not_depend_on_a_sub_mask_catalog_sigma(
     sigma_coarse = float(np.sqrt(coarse.covariance_px2[0, 0]))
     sigma_fine = float(np.sqrt(fine.covariance_px2[0, 0]))
     assert sigma_fine == pytest.approx(sigma_coarse, rel=0.5)
+
+
+def test_ring_edge_nav_counts_a_vertex_where_it_lands_at_the_trial_offset(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A ring edge predicted in the padding is found where it lies on the sensor.
+
+    The sensor is the middle 80 x 80 of a 200 x 200 array.  The model circle sits 52 px
+    above the true one, so all but a cap of it is in the padding at the model position,
+    and all of it is on the sensor at the true offset.
+    """
+    shape = (200, 200)
+    unread = np.ones(shape, dtype=bool)
+    unread[60:140, 60:140] = False
+    image = np.where(unread, 0.0, disc_image(shape, (100.0, 100.0), 25.0))
+    vertices, outward = circle_polyline((48.0, 100.0), 25.0, 160)
+    feature = make_ring_feature(
+        'outer', vertices=vertices, outward_normals=outward, is_straight_line=False
+    )
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image, extfov_margin_vu=(60, 60)),
+        sensor_mask_ext=~unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = RingEdgeNav().navigate([feature], context)
+    assert result.offset_px[0] == pytest.approx(52.0, abs=0.5)
+    assert result.offset_px[1] == pytest.approx(0.0, abs=0.5)

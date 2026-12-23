@@ -33,8 +33,10 @@ from spindoctor.nav_technique.dt_fitting import (
     _rotate_vertices,
     coarse_polarity_search_scored,
     coarse_search_over_rotation,
+    counted_vertices_at_pose,
     find_secondary_dt_minimum,
     lm_subpixel_refine,
+    read_gradient_mask,
 )
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
@@ -164,7 +166,6 @@ class BodyTerminatorNav(NavTechnique):
     Tuning = BodyTerminatorTuning
     tuning: ClassVar[BodyTerminatorTuning]
     accepts_feature_types = frozenset({NavFeatureType.TERMINATOR_ARC})
-    drops_unread_vertices = True
     requires_prior = False
     tier = 'fallback'
     confidence_attributes = frozenset(
@@ -288,6 +289,9 @@ class BodyTerminatorNav(NavTechnique):
                 )
             edge_dt = context.image_edge_dt_ext
             gradient_vu = context.image_gradient_vu_ext
+            # A vertex counts at an offset only where it lands on a pixel the gradient
+            # stencil read; that is decided at each offset, not once at the model position.
+            read_mask = read_gradient_mask(context.unread_mask_ext)
             edge_mask = edge_dt <= 0.5
             margin_v, margin_u = search_window_for_obs(context)
             self.logger.debug(
@@ -321,6 +325,7 @@ class BodyTerminatorNav(NavTechnique):
                     seed_vertices,
                     seed_normals,
                     (margin_v, margin_u),
+                    read_mask=read_mask,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
@@ -348,6 +353,7 @@ class BodyTerminatorNav(NavTechnique):
                 pivot_distance_px=pivot_distance,
                 trust_region_px=self.tuning.lm_trust_region_px,
                 tikhonov_alpha=self.tuning.lm_tikhonov_alpha,
+                read_mask=read_mask,
             )
             dv_final, du_final = result.offset_vu
             max_rotation_rad = math.radians(context.max_rotation_deg)
@@ -405,7 +411,17 @@ class BodyTerminatorNav(NavTechnique):
                 or rotation_at_edge
             )
             sigma_min_px = float(sigmas.min()) if sigmas.size else 1.0
-            n_vertices = int(vertices.shape[0])
+            n_vertices = int(
+                np.count_nonzero(
+                    counted_vertices_at_pose(
+                        vertices,
+                        pivot_vu,
+                        (dv_final, du_final),
+                        float(result.rotation_rad),
+                        read_mask,
+                    )
+                )
+            )
             inlier_fraction = (
                 float(result.inlier_count) / float(n_vertices) if n_vertices > 0 else 0.0
             )
@@ -482,6 +498,7 @@ class BodyTerminatorNav(NavTechnique):
                     converged_offset_vu=(dv_final, du_final),
                     search_window_vu=(margin_v, margin_u),
                     exclude_radius_px=self.tuning.basin_exclude_radius_px,
+                    read_mask=read_mask,
                 )
                 if basin is not None:
                     denominator = max(basin.converged_cost_px, self.tuning.basin_cost_epsilon_px)

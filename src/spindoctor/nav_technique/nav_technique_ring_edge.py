@@ -34,8 +34,10 @@ from spindoctor.nav_technique.dt_fitting import (
     coarse_edge_strength_search_scored,
     coarse_ncc_search_scored,
     coarse_search_over_rotation,
+    counted_vertices_at_pose,
     edge_strength_score,
     lm_subpixel_refine,
+    read_gradient_mask,
 )
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
@@ -176,7 +178,6 @@ class RingEdgeNav(NavTechnique):
     Tuning = RingEdgeTuning
     tuning: ClassVar[RingEdgeTuning]
     accepts_feature_types = frozenset({NavFeatureType.RING_EDGE})
-    drops_unread_vertices = True
     requires_prior = False
     confidence_attributes = frozenset(
         {
@@ -269,6 +270,9 @@ class RingEdgeNav(NavTechnique):
             )
             edge_dt = context.image_edge_dt_ext
             gradient_vu = context.image_gradient_vu_ext
+            # A vertex counts at an offset only where it lands on a pixel the gradient
+            # stencil read; that is decided at each offset, not once at the model position.
+            read_mask = read_gradient_mask(context.unread_mask_ext)
             edge_mask = edge_dt <= 0.5
             margin_v, margin_u = search_window_for_obs(context)
             model_sigma_min = float(sigmas.min()) if sigmas.size else 0.0
@@ -323,6 +327,7 @@ class RingEdgeNav(NavTechnique):
                     seed_normals,
                     (margin_v, margin_u),
                     valid_mask=sensor_interior,
+                    read_mask=read_mask,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
@@ -352,6 +357,7 @@ class RingEdgeNav(NavTechnique):
                 trust_region_px=self.tuning.lm_trust_region_px,
                 tikhonov_alpha=self.tuning.lm_tikhonov_alpha,
                 final_gradient_ridge=self.tuning.gradient_ridge_refine,
+                read_mask=read_mask,
             )
             dv_final, du_final = result.offset_vu
             max_rotation_rad = math.radians(context.max_rotation_deg)
@@ -386,8 +392,15 @@ class RingEdgeNav(NavTechnique):
             sigma_min_px = float(sigmas.min()) if sigmas.size else 1.0
             covariance = result.covariance
             total_edge_length_px = float(vertices.shape[0])
-            per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px)
-            per_edge_median_max = _per_edge_median_max(features, result.residuals_px)
+            counted = counted_vertices_at_pose(
+                vertices,
+                pivot_vu,
+                (dv_final, du_final),
+                float(result.rotation_rad),
+                read_mask,
+            )
+            per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px, counted)
+            per_edge_median_max = _per_edge_median_max(features, result.residuals_px, counted)
             edge_count = len(feature_ids)
             # ``result.rms_px`` is the *Tukey-weighted* residual RMS; when
             # the LM converges to a local minimum where one edge fits
@@ -439,12 +452,12 @@ class RingEdgeNav(NavTechnique):
             # edges constrain both offset axes on their own.  A
             # single-edge fit never qualifies (its own fraction IS the
             # aggregate), so single-edge behavior is unchanged.
-            total_vertices = int(vertices.shape[0])
+            total_vertices = int(np.count_nonzero(counted))
             inlier_fraction = (
                 float(result.inlier_count) / float(total_vertices) if total_vertices else 0.0
             )
             edge_stats = _per_edge_fit_stats(
-                features, residuals=result.residuals_px, weights=result.weights
+                features, residuals=result.residuals_px, weights=result.weights, counted=counted
             )
             well_fit: list[_EdgeFitStat] = []
             rejected: list[_EdgeFitStat] = []
@@ -536,6 +549,7 @@ class RingEdgeNav(NavTechnique):
                 _rotate_directions(polarity_normals, fitted_rotation_rad),
                 (dv_final, du_final),
                 valid_mask=sensor_interior,
+                read_mask=read_mask,
             )
             faint_edge_veto = (
                 edge_strength_fraction < self.tuning.spurious_min_edge_strength_fraction
@@ -740,6 +754,7 @@ class RingEdgeNav(NavTechnique):
         search_window_vu: tuple[int, int],
         *,
         valid_mask: NDArrayBoolType,
+        read_mask: NDArrayBoolType | None = None,
     ) -> CoarseSearchResult:
         """Choose the integer seed the refinement starts from.
 
@@ -764,22 +779,45 @@ class RingEdgeNav(NavTechnique):
             search_window_vu: ``(margin_v, margin_u)`` search window.
             valid_mask: Pixels whose edges may count toward the strength
                 scores: the sensor interior.
+            read_mask: Pixels where a vertex counts at a shift; ``None`` counts every vertex
+                inside the array.
 
         Returns:
             The chosen seed and its plain match fraction.
         """
         overlap = coarse_ncc_search_scored(
-            edge_mask, build_polyline_mask(vertices, edge_mask.shape), search_window_vu
+            edge_mask,
+            build_polyline_mask(vertices, edge_mask.shape),
+            search_window_vu,
+            read_mask=read_mask,
         )
         valid = valid_mask
         strongest = coarse_edge_strength_search_scored(
-            edge_mask, gradient_vu, vertices, normals, search_window_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            search_window_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
         )
         overlap_strength = edge_strength_score(
-            edge_mask, gradient_vu, vertices, normals, overlap.offset_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            overlap.offset_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
         )
         best_strength = edge_strength_score(
-            edge_mask, gradient_vu, vertices, normals, strongest.offset_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            strongest.offset_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
         )
         ratio = overlap_strength / best_strength if best_strength > 0.0 else 1.0
         self.logger.debug(

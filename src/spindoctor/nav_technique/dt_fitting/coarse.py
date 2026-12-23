@@ -7,18 +7,18 @@ classify each vertex by gradient polarity.
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, replace
 from typing import cast
 
 import numpy as np
-from scipy.ndimage import binary_erosion
 
-from spindoctor.feature.feature import NavFeature
-from spindoctor.feature.geometry import LimbPolyline, RingEdgePolyline, TerminatorPolyline
 from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 )
-from spindoctor.nav_technique.dt_fitting.transforms import _rotate_directions, _rotate_vertices
+from spindoctor.nav_technique.dt_fitting.transforms import (
+    _rotate_directions,
+    _rotate_vertices,
+)
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -29,7 +29,6 @@ __all__ = [
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
     'coarse_search_over_rotation',
-    'drop_unread_vertices',
     'edge_strength_score',
     'polarity_filter',
     'rotation_seed_angles_rad',
@@ -109,6 +108,7 @@ def coarse_ncc_search(
     polyline_mask: NDArrayBoolType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 ) -> tuple[int, int]:
     """Return the integer offset that maximizes the normalized overlap of two masks.
@@ -141,6 +141,11 @@ def coarse_ncc_search(
             ``edge_mask``.  Must have the same shape as ``edge_mask``.
         search_window_vu: ``(margin_v, margin_u)`` non-negative integers
             bounding the search range in v and u.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
         min_support_fraction: Minimum fraction of the polyline's vertices
             that must remain in bounds after a candidate shift for that
             shift to be eligible.  The zero shift keeps every mask vertex
@@ -161,6 +166,7 @@ def coarse_ncc_search(
         edge_mask,
         polyline_mask,
         search_window_vu,
+        read_mask=read_mask,
         min_support_fraction=min_support_fraction,
     ).offset_vu
 
@@ -170,6 +176,7 @@ def coarse_ncc_search_scored(
     polyline_mask: NDArrayBoolType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 ) -> CoarseSearchResult:
     """Run :func:`coarse_ncc_search` and also report the winning peak's score.
@@ -184,6 +191,7 @@ def coarse_ncc_search_scored(
         edge_mask: See :func:`coarse_ncc_search`.
         polyline_mask: See :func:`coarse_ncc_search`.
         search_window_vu: See :func:`coarse_ncc_search`.
+        read_mask: See :func:`coarse_ncc_search`.
         min_support_fraction: See :func:`coarse_ncc_search`.
 
     Returns:
@@ -237,6 +245,10 @@ def coarse_ncc_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = poly_us + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
@@ -269,6 +281,7 @@ def coarse_polarity_search_scored(
     normals_vu: NDArrayFloatType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by polarity-weighted edge overlap.
@@ -334,6 +347,11 @@ def coarse_polarity_search_scored(
             internally.
         search_window_vu: ``(margin_v, margin_u)`` non-negative integers
             bounding the search range in v and u.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
         min_support_fraction: Minimum fraction of the polyline's vertices
             that must remain in bounds after a candidate shift for that
             shift to be eligible.  See :func:`coarse_ncc_search`.
@@ -397,6 +415,10 @@ def coarse_polarity_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = base_u + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
@@ -514,13 +536,14 @@ def edge_strength_score(
     offset_vu: tuple[int, int],
     *,
     valid_mask: NDArrayBoolType | None = None,
+    read_mask: NDArrayBoolType | None = None,
 ) -> float:
     """Return the edge-strength score of one integer shift.
 
     The same quantity :func:`coarse_edge_strength_search_scored` maximizes: the
     sum over model vertices landing on a counted edge pixel of ``|g . n|``,
-    divided by the total vertex count.  A caller uses it to ask how strong the
-    edges under a seed chosen some other way are, against the strongest the
+    divided by the number of vertices that count at the shift.  A caller uses it to ask
+    how strong the edges under a seed chosen some other way are, against the strongest the
     search window offers.
 
     Parameters:
@@ -530,6 +553,8 @@ def edge_strength_score(
         normals_vu: ``(N, 2)`` model normals, either sign, any length.
         offset_vu: ``(dv, du)`` integer shift to score.
         valid_mask: Optional ``(H, W)`` mask of pixels whose edges may count.
+        read_mask: Optional ``(H, W)`` mask of valid pixels; the score is taken over the
+            vertices that land on one at the shift.
 
     Returns:
         The score, ``0.0`` for an empty polyline.
@@ -548,13 +573,17 @@ def edge_strength_score(
     shifted_v = terms.base_v + int(offset_vu[0])
     shifted_u = terms.base_u + int(offset_vu[1])
     valid = (shifted_v >= 0) & (shifted_v < height) & (shifted_u >= 0) & (shifted_u < width)
+    if read_mask is not None:
+        valid &= read_mask[np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)]
+    if not valid.any():
+        return 0.0
     sv = shifted_v[valid]
     su = shifted_u[valid]
     projected = (
         terms.unit_n_v[valid] * terms.strength_v[sv, su]
         + terms.unit_n_u[valid] * terms.strength_u[sv, su]
     )
-    return float(np.abs(projected).sum()) / float(n_vertices)
+    return float(np.abs(projected).sum()) / float(sv.size)
 
 
 def coarse_edge_strength_search_scored(
@@ -565,6 +594,7 @@ def coarse_edge_strength_search_scored(
     search_window_vu: tuple[int, int],
     *,
     valid_mask: NDArrayBoolType | None = None,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by the strength of the edges the model lands on.
@@ -585,9 +615,9 @@ def coarse_edge_strength_search_scored(
     polarity-blind (a ring edge can be brighter on either side), the projection
     discounts an edge crossing the model at an angle, and the magnitude lets
     the cataloged step outweigh any number of faint texture edges.  The score
-    of a shift is the sum of those weights divided by the total vertex count,
-    so a shift that pushes model vertices off the image or off ``valid_mask``
-    simply loses their contribution.
+    of a shift is the sum of those weights divided by the number of vertices that count,
+    so a shift that pushes model vertices off the image or off ``read_mask`` simply
+    leaves them out of the count.
 
     ``valid_mask`` excludes pixels whose gradient is not a property of the
     scene: the boundary between the sensor and the zero-padded margin of the
@@ -619,6 +649,11 @@ def coarse_edge_strength_search_scored(
             bounding the search range in v and u.
         valid_mask: Optional ``(H, W)`` boolean mask of pixels whose edges may
             contribute; ``None`` admits every pixel.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
         min_support_fraction: Minimum fraction of the vertices that must stay
             inside the array for a shift to be eligible.  See
             :func:`coarse_ncc_search`.
@@ -659,6 +694,10 @@ def coarse_edge_strength_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = base_u + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
@@ -666,7 +705,7 @@ def coarse_edge_strength_search_scored(
             if float(sv.size) < min_support:
                 continue
             projected = unit_n_v[valid] * strength_v[sv, su] + unit_n_u[valid] * strength_u[sv, su]
-            score = float(np.abs(projected).sum()) / float(n_vertices)
+            score = float(np.abs(projected).sum()) / float(sv.size)
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
@@ -678,6 +717,8 @@ def coarse_edge_strength_search_scored(
     win_v = base_v + best_dv
     win_u = base_u + best_du
     in_bounds = (win_v >= 0) & (win_v < height) & (win_u >= 0) & (win_u < width)
+    if read_mask is not None:
+        in_bounds &= read_mask[np.clip(win_v, 0, height - 1), np.clip(win_u, 0, width - 1)]
     counted = edge_mask if valid_mask is None else edge_mask & valid_mask
     match_fraction = float(counted[win_v[in_bounds], win_u[in_bounds]].mean())
     return CoarseSearchResult(offset_vu=(best_dv, best_du), score=match_fraction)
@@ -910,51 +951,3 @@ def polarity_filter(
     gu = image_gradient_vu[sample_v, sample_u, 1]
     dot = norms[:, 0] * gv + norms[:, 1] * gu
     return cast(NDArrayBoolType, in_bounds & (dot > 0.0))
-
-
-def drop_unread_vertices(
-    features: list[NavFeature], unread_mask: NDArrayBoolType
-) -> list[NavFeature]:
-    """Return ``features`` without the polyline vertices that lie on no valid gradient.
-
-    A vertex whose rounded position is an unread pixel, a pixel beside one, or off the
-    array has no image gradient to compare with: the gradient there is 0.0 because it is
-    not valid, not because the image is flat.  Such a vertex takes no part in a fit, as a
-    body pixel on an unread pixel takes none in a disc correlation.  The position is the
-    model's own, before any offset.  Every per-vertex array of the geometry is cut with
-    its vertices, and a feature left with no vertex is removed.  A feature that is not a
-    limb, terminator, or ring-edge polyline is returned unchanged.
-
-    Parameters:
-        features: The features offered to a technique.
-        unread_mask: ``True`` where a pixel is unread, shaped like the image.
-
-    Returns:
-        The features that keep at least one vertex, with their vertices cut.
-    """
-    valid = binary_erosion(~unread_mask, structure=np.ones((3, 3), bool))
-    height, width = valid.shape
-    kept: list[NavFeature] = []
-    for feature in features:
-        geometry = feature.geometry
-        if not isinstance(geometry, LimbPolyline | TerminatorPolyline | RingEdgePolyline):
-            kept.append(feature)
-            continue
-        rows = np.rint(geometry.vertices_vu[:, 0]).astype(np.int64)
-        cols = np.rint(geometry.vertices_vu[:, 1]).astype(np.int64)
-        inside = (rows >= 0) & (rows < height) & (cols >= 0) & (cols < width)
-        keep = inside & valid[np.clip(rows, 0, height - 1), np.clip(cols, 0, width - 1)]
-        if keep.all():
-            kept.append(feature)
-            continue
-        if not keep.any():
-            continue
-        n_vertices = geometry.vertices_vu.shape[0]
-        cut = {
-            f.name: getattr(geometry, f.name)[keep]
-            for f in fields(geometry)
-            if isinstance(getattr(geometry, f.name), np.ndarray)
-            and getattr(geometry, f.name).shape[:1] == (n_vertices,)
-        }
-        kept.append(replace(feature, geometry=replace(geometry, **cut)))
-    return kept

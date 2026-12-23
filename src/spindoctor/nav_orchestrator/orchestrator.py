@@ -58,7 +58,6 @@ from spindoctor.nav_orchestrator.provenance import (
     collect_provenance_metadata,
 )
 from spindoctor.nav_orchestrator.status_reason_info import STATUS_REASON_INFO_TEMPLATE
-from spindoctor.nav_technique.dt_fitting import drop_unread_vertices
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
     boresight_extfov_vu,
@@ -1346,10 +1345,6 @@ class NavOrchestrator(NavBase):
                     )
                 if post_filter_count == 0:
                     continue
-            if cls.drops_unread_vertices:
-                available_features = drop_unread_vertices(
-                    available_features, context.unread_mask_ext
-                )
             feasibility = technique.is_feasible(available_features)
             if not feasibility.feasible:
                 self._logger.debug(

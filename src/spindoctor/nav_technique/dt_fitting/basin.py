@@ -12,8 +12,9 @@ import numpy as np
 from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 )
+from spindoctor.nav_technique.dt_fitting.transforms import _counted_vertices
 from spindoctor.support.distance_transform import sample_dt_bilinear
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'SecondaryBasin',
@@ -45,19 +46,22 @@ def _mean_dt_cost(
     offset_vu: tuple[float, float],
     *,
     min_support: float,
+    read_mask: NDArrayBoolType | None,
 ) -> float | None:
-    """Mean DT value over the in-bounds vertices at ``offset_vu``.
+    """Mean DT value over the counted vertices at ``offset_vu``.
 
     Parameters:
         image_edge_dt: 2-D edge distance transform.
         vertices_vu: ``(N, 2)`` polyline vertex positions in ``(v, u)``.
         offset_vu: ``(dv, du)`` shift applied to every vertex.
-        min_support: Minimum number of in-bounds vertices for the cost to
+        min_support: Minimum number of counted vertices for the cost to
             be trustworthy.
+        read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex counts only if
+            it is in bounds and, with a mask, lands on one.
 
     Returns:
         The mean DT value, or None when fewer than ``min_support`` vertices
-        remain in bounds.
+        count.
     """
     height, width = image_edge_dt.shape
     shifted = vertices_vu + np.asarray(offset_vu, np.float64)
@@ -67,6 +71,8 @@ def _mean_dt_cost(
         & (shifted[:, 1] >= 0.0)
         & (shifted[:, 1] <= width - 1.0)
     )
+    if read_mask is not None:
+        in_bounds &= _counted_vertices(shifted, read_mask)
     if float(np.count_nonzero(in_bounds)) < min_support:
         return None
     values = sample_dt_bilinear(image_edge_dt, shifted[in_bounds])
@@ -81,6 +87,7 @@ def find_secondary_dt_minimum(
     search_window_vu: tuple[int, int],
     exclude_radius_px: float,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    read_mask: NDArrayBoolType | None = None,
 ) -> SecondaryBasin | None:
     """Search the offset window for a competing DT-cost basin.
 
@@ -108,6 +115,9 @@ def find_secondary_dt_minimum(
             candidates.
         min_support_fraction: Minimum fraction of vertices that must stay
             in bounds for a shift to be scored.
+        read_mask: Optional ``(H, W)`` mask of valid pixels; the cost at a shift is the
+            mean over the vertices that land on one, and ``min_support_fraction``
+            applies to their number.
 
     Returns:
         The best competing basin, or None when the polyline is empty, the
@@ -118,7 +128,11 @@ def find_secondary_dt_minimum(
         return None
     min_support = min_support_fraction * float(n_vertices)
     converged_cost = _mean_dt_cost(
-        image_edge_dt, vertices_vu, converged_offset_vu, min_support=min_support
+        image_edge_dt,
+        vertices_vu,
+        converged_offset_vu,
+        min_support=min_support,
+        read_mask=read_mask,
     )
     if converged_cost is None:
         return None
@@ -131,7 +145,11 @@ def find_secondary_dt_minimum(
             if distance <= exclude_radius_px:
                 continue
             cost = _mean_dt_cost(
-                image_edge_dt, vertices_vu, (float(dv), float(du)), min_support=min_support
+                image_edge_dt,
+                vertices_vu,
+                (float(dv), float(du)),
+                min_support=min_support,
+                read_mask=read_mask,
             )
             if cost is None:
                 continue

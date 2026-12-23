@@ -22,6 +22,7 @@ from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_TUKEY_C,
 )
 from spindoctor.nav_technique.dt_fitting.transforms import (
+    _counted_vertices,
     _rotate_directions,
     _rotate_vertices,
     _shift_vertices,
@@ -30,7 +31,7 @@ from spindoctor.nav_technique.dt_fitting.transforms import (
 )
 from spindoctor.nav_technique.dt_fitting.weights import tukey_biweight_weights
 from spindoctor.support.distance_transform import sample_dt_bilinear
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'RidgeRefineResult',
@@ -49,6 +50,7 @@ def _ridge_normal_distances(
     dtheta: float,
     t_samples: NDArrayFloatType,
     sample_step_px: float,
+    read_mask: NDArrayBoolType | None,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Locate the sub-pixel gradient-magnitude ridge along each vertex normal.
 
@@ -69,6 +71,8 @@ def _ridge_normal_distances(
         dtheta: current rotation (radians).
         t_samples: ``(K,)`` monotone normal offsets to sample.
         sample_step_px: spacing of ``t_samples`` (pixels).
+        read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex that does not land
+            on one carries no residual.
 
     Returns:
         ``(t_star, normals_current, valid)``:
@@ -79,7 +83,8 @@ def _ridge_normal_distances(
         - ``valid`` ``(N,)`` boolean: True where the sampled maximum is a
           strict interior peak (a usable sub-pixel residual).  A maximum at
           either sampling boundary means the true ridge lies outside the
-          search window, so that vertex carries no usable ridge residual.
+          search window, so that vertex carries no usable ridge residual.  A vertex
+          that does not count (``read_mask``) is not valid either.
     """
     norms_current = _rotate_directions(normals_vu, dtheta)
     pos = _shift_vertices(_rotate_vertices(vertices_vu, pivot_vu, dtheta), dv, du)
@@ -109,6 +114,8 @@ def _ridge_normal_distances(
     # throw ``t*`` past the neighboring samples.
     delta = np.clip(delta, -0.5, 0.5)
     t_star = t_samples[kc] + delta * sample_step_px
+    if read_mask is not None:
+        interior = interior & _counted_vertices(pos, read_mask)
     return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, interior)
 
 
@@ -154,6 +161,7 @@ def gradient_ridge_refine(
     half_width_px: float = DEFAULT_RIDGE_HALF_WIDTH_PX,
     sample_step_px: float = DEFAULT_RIDGE_SAMPLE_STEP_PX,
     max_total_displacement_px: float = DEFAULT_RIDGE_MAX_TOTAL_DISPLACEMENT_PX,
+    read_mask: NDArrayBoolType | None = None,
 ) -> RidgeRefineResult:
     """Polish a polyline alignment against the continuous gradient-ridge field.
 
@@ -202,6 +210,8 @@ def gradient_ridge_refine(
         sample_step_px: spacing of the normal sample points.
         max_total_displacement_px: cap on cumulative displacement from
             ``initial_offset_vu``; exceeding it discards the refinement.
+        read_mask: optional ``(H, W)`` mask of valid pixels; a vertex counts at a pose
+            only if it lands on one.  ``None`` counts every vertex.
 
     Returns:
         :class:`RidgeRefineResult`.
@@ -264,6 +274,7 @@ def gradient_ridge_refine(
             dtheta=dtheta,
             t_samples=t_samples,
             sample_step_px=step,
+            read_mask=read_mask,
         )
         scaled = t_star / sigmas
         tukey_w = tukey_biweight_weights(scaled, c=tukey_c)
@@ -282,6 +293,7 @@ def gradient_ridge_refine(
                 dtheta=dtheta + eps_t,
                 t_samples=t_samples,
                 sample_step_px=step,
+                read_mask=read_mask,
             )
             t_minus, _, _ = _ridge_normal_distances(
                 vertices_vu=verts,
@@ -293,6 +305,7 @@ def gradient_ridge_refine(
                 dtheta=dtheta - eps_t,
                 t_samples=t_samples,
                 sample_step_px=step,
+                read_mask=read_mask,
             )
             drdth = (t_plus - t_minus) / (2.0 * eps_t)
             jacobian = np.stack([-norms_current[:, 0], -norms_current[:, 1], drdth], axis=-1)

@@ -25,7 +25,9 @@ _EDGE_STRENGTH_MATCH_RADIUS_PX = 1.5
 _EDGE_STRENGTH_REFERENCE_PERCENTILE = 99.9
 
 
-def _per_edge_rms_summed(features: list[NavFeature], residuals: NDArrayFloatType) -> float:
+def _per_edge_rms_summed(
+    features: list[NavFeature], residuals: NDArrayFloatType, counted: NDArrayBoolType
+) -> float:
     """Sum each consumed edge's UNWEIGHTED RMS DT residual.
 
     Each edge contributes ``sqrt(mean(r**2))`` over its own slice of the
@@ -46,10 +48,12 @@ def _per_edge_rms_summed(features: list[NavFeature], residuals: NDArrayFloatType
             concatenated for the LM fit.
         residuals: Per-vertex raw DT residuals from the fit, in the same
             concatenation order.
+        counted: Per-vertex flags, in the same order, of the vertices that count at the
+            fitted pose; the others carry a sentinel residual and are left out.
 
     Returns:
         The summed per-edge RMS in pixels; ``0.0`` when no consumed edge has
-        vertices.
+        a counted vertex.
     """
     total = 0.0
     cursor = 0
@@ -59,7 +63,7 @@ def _per_edge_rms_summed(features: list[NavFeature], residuals: NDArrayFloatType
         n = feat.geometry.vertices_vu.shape[0]
         if n == 0:
             continue
-        slice_residuals = residuals[cursor : cursor + n]
+        slice_residuals = residuals[cursor : cursor + n][counted[cursor : cursor + n]]
         cursor += n
         if slice_residuals.size == 0:
             continue
@@ -77,7 +81,7 @@ class _EdgeFitStat:
             weight (prior precision times Tukey biweight) -- the same
             criterion ``LMRefineResult.inlier_count`` applies to the
             aggregated vertex set.
-        vertex_count: Total vertices of this edge.
+        vertex_count: Vertices of this edge that count at the fitted pose.
         median_abs_residual_px: Median absolute DT residual of this edge's
             vertices at the converged offset.  Small when the edge lies
             along a detected image edge (whether or not the robust fit
@@ -102,6 +106,7 @@ def _per_edge_fit_stats(
     *,
     residuals: NDArrayFloatType,
     weights: NDArrayFloatType,
+    counted: NDArrayBoolType,
 ) -> list[_EdgeFitStat]:
     """Return per-edge fit statistics from the final LM residuals and weights.
 
@@ -118,9 +123,11 @@ def _per_edge_fit_stats(
             concatenation order.
         weights: Per-vertex final weights from the fit, in the same
             concatenation order.
+        counted: Per-vertex flags, in the same order, of the vertices that count at the
+            fitted pose.
 
     Returns:
-        One :class:`_EdgeFitStat` per consumed non-empty edge, in
+        One :class:`_EdgeFitStat` per consumed edge with a counted vertex, in
         concatenation order.
     """
     stats: list[_EdgeFitStat] = []
@@ -131,13 +138,16 @@ def _per_edge_fit_stats(
         n = feat.geometry.vertices_vu.shape[0]
         if n == 0:
             continue
-        slice_weights = weights[cursor : cursor + n]
-        slice_residuals = residuals[cursor : cursor + n]
+        slice_counted = counted[cursor : cursor + n]
+        slice_weights = weights[cursor : cursor + n][slice_counted]
+        slice_residuals = residuals[cursor : cursor + n][slice_counted]
         cursor += n
+        if slice_residuals.size == 0:
+            continue
         stats.append(
             _EdgeFitStat(
                 inlier_count=int(np.count_nonzero(slice_weights > 0.0)),
-                vertex_count=n,
+                vertex_count=int(slice_residuals.size),
                 median_abs_residual_px=float(np.median(np.abs(slice_residuals))),
                 is_straight=bool(feat.geometry.is_straight_line),
             )
@@ -145,7 +155,9 @@ def _per_edge_fit_stats(
     return stats
 
 
-def _per_edge_median_max(features: list[NavFeature], residuals: NDArrayFloatType) -> float:
+def _per_edge_median_max(
+    features: list[NavFeature], residuals: NDArrayFloatType, counted: NDArrayBoolType
+) -> float:
     """Return the largest per-edge median absolute DT residual across edges.
 
     A mis-convergence *diagnostic* (surfaced through
@@ -163,10 +175,12 @@ def _per_edge_median_max(features: list[NavFeature], residuals: NDArrayFloatType
             concatenated for the LM fit.
         residuals: Per-vertex signed DT residuals from the fit, in the same
             concatenation order.
+        counted: Per-vertex flags, in the same order, of the vertices that count at the
+            fitted pose; the others are left out.
 
     Returns:
         ``max_e median(|residuals_e|)`` over the consumed edges, or ``0.0``
-        when no edge has vertices.
+        when no edge has a counted vertex.
     """
     worst = 0.0
     cursor = 0
@@ -176,7 +190,7 @@ def _per_edge_median_max(features: list[NavFeature], residuals: NDArrayFloatType
         n = feat.geometry.vertices_vu.shape[0]
         if n == 0:
             continue
-        slice_residuals = residuals[cursor : cursor + n]
+        slice_residuals = residuals[cursor : cursor + n][counted[cursor : cursor + n]]
         cursor += n
         if slice_residuals.size == 0:
             continue
@@ -192,6 +206,7 @@ def _matched_edge_strength_fraction(
     offset_vu: tuple[float, float],
     *,
     valid_mask: NDArrayBoolType,
+    read_mask: NDArrayBoolType | None = None,
     match_radius_px: float = _EDGE_STRENGTH_MATCH_RADIUS_PX,
 ) -> float:
     """Return how strong the edges under a fit are, relative to the frame's strongest.
@@ -217,6 +232,8 @@ def _matched_edge_strength_fraction(
         normals: ``(N, 2)`` model normals, either sign.
         offset_vu: The fitted ``(dv, du)`` offset.
         valid_mask: Pixels whose edges may count; the sensor interior.
+        read_mask: Pixels where a vertex counts (see ``read_gradient_mask``); a vertex off
+            them is left out; ``None`` counts every vertex inside the array.
         match_radius_px: Largest distance to a detected edge at which a vertex
             counts as having matched it.
 
@@ -228,6 +245,8 @@ def _matched_edge_strength_fraction(
     vs = np.rint(vertices[:, 0] + offset_vu[0]).astype(np.int64)
     us = np.rint(vertices[:, 1] + offset_vu[1]).astype(np.int64)
     inside = (vs >= 0) & (vs < height) & (us >= 0) & (us < width)
+    if read_mask is not None:
+        inside &= read_mask[np.clip(vs, 0, height - 1), np.clip(us, 0, width - 1)]
     vs, us = vs[inside], us[inside]
     unit = (
         normals[inside]
