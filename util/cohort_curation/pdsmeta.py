@@ -11,10 +11,12 @@ plans/COHORT_CURATION_PLAN.md Stage A.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from pdsparser import Pds3Label
 from pdstable import PdsTable
 
 # Derived from the same environment variable the pipeline uses (set by
@@ -39,6 +41,47 @@ def _as_list(values: Any) -> list[Any]:
     return list(values)
 
 
+_FORMAT_WIDTH = re.compile(r'^[AIFE](\d+)')
+
+
+def _label_widened_to_formats(label_path: Path) -> Pds3Label:
+    """Parse a table label, widening each scalar column its FORMAT says is wider.
+
+    Some archive index labels declare a column narrower than its own ``FORMAT`` and the
+    data: the Voyager ISS indexes give ``EXPOSURE_DURATION`` ``BYTES = 7`` for an ``F9.4``
+    field, so a reader that follows ``BYTES`` drops the last two digits.  A column is
+    widened to its ``FORMAT`` width only when that still ends before the next column
+    starts.
+
+    Parameters:
+        label_path: The .lbl label of the table.
+
+    Returns:
+        The parsed label, with any such column widened.
+    """
+    label = Pds3Label(label_path)
+    for obj in label.dict.values():
+        if not isinstance(obj, dict) or not str(obj.get('OBJECT', '')).endswith('TABLE'):
+            continue
+        columns = sorted(
+            (v for v in obj.values() if isinstance(v, dict) and v.get('OBJECT') == 'COLUMN'),
+            key=lambda c: int(c['START_BYTE']),
+        )
+        for column, following in zip(columns, [*columns[1:], None], strict=True):
+            match = _FORMAT_WIDTH.match(str(column.get('FORMAT', '')).strip('"'))
+            if match is None or 'ITEMS' in column:
+                continue
+            width = int(match.group(1))
+            end = (
+                int(following['START_BYTE']) - 1
+                if following is not None
+                else int(obj.get('ROW_BYTES', 0))
+            )
+            if width > int(column['BYTES']) and int(column['START_BYTE']) + width - 1 <= end:
+                column['BYTES'] = width
+    return label
+
+
 class SummaryTable:
     """One <VOLUME>_<kind>.lbl table with named-column access.
 
@@ -52,7 +95,9 @@ class SummaryTable:
         Parameters:
             label_path: The .lbl label of the table.
         """
-        self.table = PdsTable(label_path, label_method='fast')
+        self.table = PdsTable(
+            label_path, label_contents=_label_widened_to_formats(label_path), merge_masks=True
+        )
         self.rows = list(range(self.table.rows))
         self._columns: dict[str, tuple[list[Any], list[Any]]] = {}
 
@@ -84,7 +129,7 @@ class SummaryTable:
             if column is not None:
                 val = column[0][row]
                 # A vector column (ITEMS = n) reads as its first item.
-                return str(val[0] if isinstance(val, list) else val).strip()
+                return str(val[0] if isinstance(val, (list, tuple)) else val).strip()
         return None
 
     def num(self, row: int, name: str, *alt_names: str) -> float | None:
@@ -96,9 +141,8 @@ class SummaryTable:
             val = column[0][row]
             masked = column[1][row]
             # A vector column (ITEMS = n) reads as its first item.
-            if isinstance(val, list):
+            if isinstance(val, (list, tuple)):
                 val = val[0]
-                masked = masked[0] if isinstance(masked, list) else masked
             if masked or not isinstance(val, (int, float)):
                 return None
             # Sentinels beyond the labels' own null constants: -999 family
