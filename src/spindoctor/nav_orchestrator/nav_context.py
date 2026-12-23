@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -107,14 +108,15 @@ class NavContext:
     fit_camera_rotation: bool = False
     max_rotation_deg: float = 5.0
 
-    @property
+    @cached_property
     def unread_mask_ext(self) -> NDArrayBoolType:
         """Return ``True`` where a pixel holds no measurement.
 
         That is a missing sensor pixel (``missing_data_mask_ext``) or a pixel that is not on
         the sensor at all (outside ``sensor_mask_ext``: the extended-FOV padding or the
         exterior of a commanded window).  A fit that must not read fill values ignores
-        this mask.
+        this mask.  The mask is built on first use and kept: the context is immutable, and
+        ``dataclasses.replace`` gives a new context that builds its own.
         """
         missing: NDArrayBoolType = np.asarray(self.missing_data_mask_ext, bool)
         off_sensor: NDArrayBoolType = ~np.asarray(self.sensor_mask_ext, bool)
