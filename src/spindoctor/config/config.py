@@ -418,6 +418,30 @@ class Config:
         layer = read_layer(Path(config_path), label=str(config_path))
         self._install((*self._overrides, layer), (*self._override_paths, str(config_path)))
 
+    def with_layer(self, layer: Layer) -> Config:
+        """Return a configuration holding every layer of this one plus one more.
+
+        The new configuration merges the packaged files, then every override this one
+        holds in the order it merges them, including each file :meth:`update_config`
+        merged, then ``layer``.  This configuration is left as it is.  The result is
+        read when a section is first asked for, as for any configuration, so a bad key
+        in ``layer`` is refused then, with the label of ``layer`` in the message, and
+        :meth:`resolved_config_hash` of the result covers ``layer``.  A reread of the
+        result keeps all of its layers.  :attr:`override_paths` of the result is that of
+        this configuration, since ``layer`` came from no file.
+
+        Reading the result assigns the shipped techniques their confidence formula and
+        tuning from it, as reading any configuration does.
+
+        Parameters:
+            layer: The override to merge last, with a label for messages.
+
+        Returns:
+            The new configuration.
+        """
+
+        return Config(overrides=(*self._overrides, layer), override_paths=self._override_paths)
+
     @property
     def override_paths(self) -> tuple[str, ...]:
         """The user override files applied by :meth:`update_config`, in order.
