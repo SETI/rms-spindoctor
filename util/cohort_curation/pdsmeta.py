@@ -19,10 +19,24 @@ from pdstable import PdsTable
 
 # Derived from the same environment variable the pipeline uses (set by
 # /seti/newnav/setup.sh); the literal fallback matches the operator host.
-METADATA_ROOT = (
-    Path(os.environ.get('PDS3_HOLDINGS_DIR', '/mnt/ganymede/PDS/holdings'))
-    / 'metadata'
-)
+METADATA_ROOT = Path(os.environ.get('PDS3_HOLDINGS_DIR', '/mnt/ganymede/PDS/holdings')) / 'metadata'
+
+
+def _as_list(values: Any) -> list[Any]:
+    """Return a column's values as a list, keeping each value's own type.
+
+    A numeric column with an unparseable field reads as a list mixing numbers and
+    strings; converting it to an array would turn every value into text.
+
+    Parameters:
+        values: A column of :attr:`pdstable.PdsTable.column_values` or ``column_masks``.
+
+    Returns:
+        The values as a list (a vector column as a list per row).
+    """
+    if isinstance(values, np.ndarray):
+        return values.tolist()
+    return list(values)
 
 
 class SummaryTable:
@@ -48,8 +62,8 @@ class SummaryTable:
             if name not in self.table.column_values:
                 return None
             self._columns[name] = (
-                np.asarray(self.table.column_values[name]).tolist(),
-                np.asarray(self.table.column_masks[name]).tolist(),
+                _as_list(self.table.column_values[name]),
+                _as_list(self.table.column_masks[name]),
             )
         return self._columns[name]
 
@@ -80,7 +94,12 @@ class SummaryTable:
             if column is None:
                 continue
             val = column[0][row]
-            if column[1][row] or not isinstance(val, (int, float)):
+            masked = column[1][row]
+            # A vector column (ITEMS = n) reads as its first item.
+            if isinstance(val, list):
+                val = val[0]
+                masked = masked[0] if isinstance(masked, list) else masked
+            if masked or not isinstance(val, (int, float)):
                 return None
             # Sentinels beyond the labels' own null constants: -999 family
             # (COISS/GO) and -99.9999 (VGISS exposure).
@@ -103,6 +122,8 @@ def volumes(volset: str) -> list[str]:
     root = METADATA_ROOT / volset
     if not root.exists():
         return []
-    return sorted(p.name for p in root.iterdir()
-                  if p.is_dir() and not p.name.startswith('.')
-                  and not p.name.endswith('999'))
+    return sorted(
+        p.name
+        for p in root.iterdir()
+        if p.is_dir() and not p.name.startswith('.') and not p.name.endswith('999')
+    )
