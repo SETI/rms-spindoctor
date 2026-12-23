@@ -186,7 +186,8 @@ filters and high gain follow from the published calibration of Benesh and Jepsen
 measure. Only one Voyager 1 frame could be fixed that way, so the Voyager 1 limits
 are scaled from Voyager 2's by the cameras' sensitivities measured before launch. The
 Voyager 1 star width was measured on frames where a looser agreement among at least
-two stars fixed the pointing; the narrow-angle value rests on 8 frames.
+two stars fixed the pointing: 23 stars on 8 narrow-angle frames and 135 stars on 23
+wide-angle frames, all of exposures under 100 seconds.
 
 **Missing pixels.** The marker is ``0``.
 

@@ -105,7 +105,9 @@ instruments:
         # most 2 (width-only acceptance).  The remaining ~2,950 Voyager 1 frames (short body
         # exposures, which gave width stars per 250 frames of 140, 17, 1, 1) were not run.
         # Voyager 1 measures about 0.1 to 0.2 px wider than Voyager 2 at the same readout
-        # and exposure.  The narrow-angle value rests on 8 frames.
+        # and exposure.  The narrow-angle value rests on 8 frames.  The archive's despike
+        # step cut the cores of 12 of those stars, which widens them; the 11 intact stars
+        # on 7 frames give 1.11 px (frame median 1.12), the same value.
         psf_sigma:
           ALL: 1.1
 
@@ -181,7 +183,10 @@ instruments:
         # most 2 (width-only acceptance).  The remaining ~2,950 Voyager 1 frames (short body
         # exposures, which gave width stars per 250 frames of 140, 17, 1, 1) were not run.
         # Voyager 1 measures about 0.1 to 0.2 px wider than Voyager 2 at the same readout
-        # and exposure.
+        # and exposure.  The archive's despike step cut the cores of 62 of those stars,
+        # which widens them; the 73 intact stars on 21 frames give 1.13 px (frame median
+        # 1.12).  The value is taken over all stars, as for Voyager 2, because the navigator
+        # uses despiked stars as they are.
         psf_sigma:
           ALL: 1.2
 
