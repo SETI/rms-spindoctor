@@ -1280,9 +1280,12 @@ class StarFieldFromCatalogNav(NavTechnique):
             # agreement with the catalog chose the triplet matcher's.
             det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
             det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
-            # Detections fall on the sensor, so their density is over the sensor's area:
-            # the window of a windowed frame, not the padded extended frame.
-            image_area = float(np.count_nonzero(context.sensor_mask_ext))
+            # Detections fall on pixels that were read, so their density is over that
+            # area: the window of a windowed frame less the pixels lost in it, not the
+            # padded extended frame.
+            image_area = float(
+                np.count_nonzero(context.sensor_mask_ext & ~context.missing_data_mask_ext)
+            )
             wide = self._wide_offset_asterism_match(
                 det_points_arr=det_points_arr,
                 det_dn=det_dn,

@@ -1743,6 +1743,32 @@ def test_wide_offset_false_lock_expectation_uses_the_sensor_area(
     )
 
 
+def test_wide_offset_false_lock_expectation_leaves_out_the_pixels_that_were_lost(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Rows lost inside the window do not count in the area the detections' density is over."""
+    image, features = _wide_offset_field(
+        make_star_feature, draw_gaussian_star, offset=(55.0, -70.0), n_stars=3
+    )
+    context = make_nav_context(image, extfov_margin_vu=(150, 150))
+    sensor_mask = np.zeros(image.shape, dtype=bool)
+    sensor_mask[:, :320] = True
+    windowed = replace(context, sensor_mask_ext=sensor_mask)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[::2, :] = True
+    lost = replace(windowed, missing_data_mask_ext=missing)
+    technique = StarFieldFromCatalogNav()
+    diagnostics = technique.navigate(features, windowed).diagnostics
+    lost_diagnostics = technique.navigate(features, lost).diagnostics
+    assert isinstance(diagnostics, StarFieldDiagnostics)
+    assert isinstance(lost_diagnostics, StarFieldDiagnostics)
+    assert lost_diagnostics.wide_offset_false_lock_expectation > (
+        diagnostics.wide_offset_false_lock_expectation
+    )
+
+
 def test_wide_offset_lock_recovers_sparse_three_star_field(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
