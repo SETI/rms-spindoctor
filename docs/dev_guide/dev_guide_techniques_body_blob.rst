@@ -106,7 +106,15 @@ them. The orchestrator fills those pixels with 0.0 and marks them in
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. The
 technique leaves them out of the frame's background and sky-noise estimate, where 0.0
 would pull the background below the sky, and out of the lit pixels the centroid is taken
-over.
+over. The pixels off the sensor (the extended-FOV padding, the outside of a commanded
+window, and unreliable edge columns) are left out in the same ways, so the technique reads
+no value of an unread pixel.
+
+The coarse correlation divides what a placement of the matched filter collects by the
+mass of the filter that lies on read pixels there, so a body over an unread area scores as
+the read part of the filter does, and not lower for the part that was not read. A
+placement with less than ``min_read_kernel_fraction`` of the filter's mass on read pixels
+is not a candidate.
 
 Leaving them out cannot restore the light that fell on them. Lines lost across one side of
 a disc take that side's light away, and the centroid of what is left moves toward the other
@@ -203,7 +211,12 @@ Restrictions and assumptions
   body, since the pointing error may move it off them or into the window: the uncut silhouette
   is correlated against the pixels that were read (on the sensor and not missing; the padding
   of the extended field of view is never read), and the lit flux is counted at the offset
-  within the margins that puts most of it on them. A frame with no window and no lost pixel
+  within the margins that puts most of it on them. Each such offset has its own ``N``, the
+  count of lit pixels read at that offset, and is scored with it: the median of the
+  brightest ``N`` pixels against the median pure noise would reach for that ``N``. The
+  detection SNR is the best of those scores, so a body whose predicted place is partly over
+  lost lines is scored with the pixels that were read there, and not with the larger count
+  of another offset. A frame with no window and no lost pixel
   counts the silhouette on the sensor at its predicted place. The SNR
   sigmoid is centered at the technique's own 3-sigma lit-pixel threshold. A window with no
   body-scale signal above the noise floor therefore sits decisively below the keep
@@ -257,6 +270,10 @@ has a default in the code, so the values below are the ones in the packaged file
   of its predicted lit silhouette by more than this (see "Lost lines"). The value is a
   fifth of ``model_error_size_frac``: a bias that size raises the centroid error the
   covariance already allows by 2%, since :math:`\sqrt{0.05^2 + 0.01^2} = 1.02 \times 0.05`.
+- ``min_read_kernel_fraction`` — float, packaged value ``0.5``. The smallest fraction of the
+  coarse matched filter's mass that must lie on read pixels at a placement for the placement
+  to be a candidate (see "Lost lines"). Half of a template is the least that tells a body from
+  one bright patch of sky.
 
 The remaining numeric thresholds (the per-blob CRLB scaling constants, the noise-floor
 detection threshold) are derived from the per-image
