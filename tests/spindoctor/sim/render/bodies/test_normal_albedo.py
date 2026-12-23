@@ -7,6 +7,7 @@ positive and one that is not finite.  A body named in the albedo table that leav
 out takes the value derived from its published row, and a stated value overrides the row.
 """
 
+import pickle
 from dataclasses import replace
 from typing import Any
 
@@ -20,6 +21,7 @@ from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
+    UnmeasuredDiscError,
     body_law,
     effective_normal_albedo,
     shade_surface,
@@ -950,3 +952,44 @@ def test_a_small_saturn_outside_the_frame_in_an_unmeasured_filter_is_not_refused
     scene['bodies'][0]['center_v'] = 3000.0
     image, _ = render_scene(scene)
     assert np.isfinite(image).all()
+
+
+def test_a_tiny_saturn_outside_the_frame_in_an_unmeasured_filter_is_not_refused() -> None:
+    """A disc drawn in a box of its own that lies outside the image is not refused."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'][0].update({'center_v': 3000.0, 'semi_a_px': 1.0, 'semi_b_px': 1.0})
+    image, _ = render_scene(scene)
+    assert np.isfinite(image).all()
+
+
+def test_a_saturn_just_outside_the_image_in_an_unmeasured_filter_draws_nothing() -> None:
+    """A disc whose padding but not whose drawing reaches the image is not refused."""
+
+    def scene(**keys: Any) -> dict[str, Any]:
+        return frame_scene(
+            instrument='coiss_nac',
+            size=64,
+            bodies=[disc_body(90.0, 32.0, 20.0, name='SATURN', range_km=5.6e6, **keys)],
+            sun={'illumination_angle': 20.0, 'phase_angle': 40.0},
+            detector={'filter': 'P0+GRN'},
+        )
+
+    bare, _ = render_scene(scene())
+    stated, _ = render_scene(scene(normal_albedo=0.5))
+    np.testing.assert_array_equal(bare, stated)
+
+
+def test_a_saturn_in_an_unmeasured_filter_inside_the_image_is_still_refused() -> None:
+    """A disc that puts light in the image is refused, whichever way it is drawn."""
+    scene = _saturn_scene(filter='P0+GRN')
+    scene['bodies'][0].update({'semi_a_px': 1.0, 'semi_b_px': 1.0})
+    with pytest.raises(SimSceneValidationError, match=r'in filter P0\+GRN'):
+        render_scene(scene)
+
+
+def test_the_refusal_of_an_unmeasured_disc_survives_a_pickle_round_trip() -> None:
+    """A worker process sends the refusal back by pickle, and it keeps the body's name."""
+    refusal = UnmeasuredDiscError('SATURN has no measured disc photometry', body_name='SATURN')
+    copy = pickle.loads(pickle.dumps(refusal))
+    assert str(copy) == str(refusal)
+    assert copy.body_name == 'SATURN'

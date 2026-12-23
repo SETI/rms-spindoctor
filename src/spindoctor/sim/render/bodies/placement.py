@@ -241,8 +241,7 @@ def body_canvas(
     """The canvas a body is drawn on before it is translated into the frame.
 
     A body that lies at least one pixel inside the frame edge when drawn at the frame
-    center is drawn on the frame itself, wherever it is placed, unless it lands wholly
-    outside the frame and its margin, which leaves the canvas empty.  The translation
+    center is drawn on the frame itself, wherever it is placed.  The translation
     reads nothing beyond the drawing, so a body lighting the drawing's outermost
     pixels would lose part of their light there.  Any other body is drawn on the
     part of the reference plane where the body and the pixels the translation into
@@ -274,6 +273,17 @@ def body_canvas(
     ref_u = size_u / 2.0
     frame_rows = slice(0, size_v)
     frame_cols = slice(0, size_u)
+    if _fits(ref_v, reach_v, size_v) and _fits(ref_u, reach_u, size_u):
+        return BodyCanvas(
+            rows=frame_rows,
+            cols=frame_cols,
+            ref_center_v=ref_v,
+            ref_center_u=ref_u,
+            plane_rows=frame_rows,
+            plane_cols=frame_cols,
+            on_frame=True,
+            frame_margin=frame_margin,
+        )
     # The grid factor is the size of a detector pixel's block of render pixels, the
     # alignment of every canvas edge.
     step = grid.factor
@@ -286,23 +296,9 @@ def body_canvas(
     )
     read_rows = _read_span(center_v - ref_v, size_v, margin + frame_margin, step)
     read_cols = _read_span(center_u - ref_u, size_u, margin + frame_margin, step)
-    rows = _intersect(body_rows, read_rows)
-    cols = _intersect(body_cols, read_cols)
-    fits = _fits(ref_v, reach_v, size_v) and _fits(ref_u, reach_u, size_u)
-    if fits and rows.start < rows.stop and cols.start < cols.stop:
-        return BodyCanvas(
-            rows=frame_rows,
-            cols=frame_cols,
-            ref_center_v=ref_v,
-            ref_center_u=ref_u,
-            plane_rows=frame_rows,
-            plane_cols=frame_cols,
-            on_frame=True,
-            frame_margin=frame_margin,
-        )
     return BodyCanvas(
-        rows=rows,
-        cols=cols,
+        rows=_intersect(body_rows, read_rows),
+        cols=_intersect(body_cols, read_cols),
         ref_center_v=ref_v,
         ref_center_u=ref_u,
         plane_rows=frame_rows if reach_v >= WHOLE_GRID_PX else _union(frame_rows, body_rows),
