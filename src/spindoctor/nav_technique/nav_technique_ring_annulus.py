@@ -225,7 +225,7 @@ class RingAnnulusNav(NavTechnique):
                 types.  Features without a template payload are dropped
                 before fitting.
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, ``missing_data_mask_ext``, ``obs.extfov_margin_vu``, and
+                ``unread_mask_ext``, ``obs.extfov_margin_vu``, and
                 ``fit_camera_rotation``.
 
         Returns:
@@ -275,11 +275,10 @@ class RingAnnulusNav(NavTechnique):
                 margin_u,
                 up_factor,
             )
-            # The filled pixels of a lost line hold a fill value, so only the pixels
-            # that were read take part in the correlation.
-            read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
-                context.missing_data_mask_ext, bool
-            )
+            # Only the pixels that were read take part in the correlation; no value of
+            # a lost line, the extended-FOV padding, or an unreliable edge column
+            # reaches any pyramid level, refinement, or covariance.
+            read_mask = ~np.asarray(context.unread_mask_ext, bool)
             ncc_result = navigate_with_pyramid_kpeaks(
                 image=context.image_ext,
                 model=template_img,
