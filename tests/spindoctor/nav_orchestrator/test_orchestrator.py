@@ -759,6 +759,49 @@ def test_an_excluded_column_does_not_change_the_gradients_of_the_read_pixels(
     assert np.array_equal(gradients[0], gradients[1])
 
 
+def _unread_frame() -> _FakeObs:
+    """Build a frame with padding, lost lines, and an excluded column."""
+    rng = np.random.default_rng(seed=11)
+    image = rng.standard_normal((48, 48)) * 3.0 + 100.0
+    image[:, 20:30] += 400.0
+    image[30:33, :] = 0.0
+    margin = 6
+    sensor_mask = np.zeros((48 + 2 * margin, 48 + 2 * margin), bool)
+    sensor_mask[margin:-margin, margin:-margin] = True
+    sensor_mask[:, margin] = False
+    return _FakeObs(image=image, sensor_mask=sensor_mask, extfov_margin=(margin, margin))
+
+
+@pytest.mark.parametrize('garbage', ['normal', 'high', 'low'])
+def test_no_context_product_depends_on_the_value_of_an_unread_pixel(
+    provenance: Provenance, garbage: str
+) -> None:
+    """Garbage at every unread pixel leaves each image-side product bit-identical."""
+    orchestrator = NavOrchestrator([])
+    obs = _unread_frame()
+    read = orchestrator._read_image(obs)  # type: ignore[arg-type]
+    assert read.unread.any()
+    values = {
+        'normal': np.random.default_rng(2).normal(0.0, 1.0e6, read.raw_image.shape),
+        'high': np.full(read.raw_image.shape, 1.0e12),
+        'low': np.full(read.raw_image.shape, -1.0e12),
+    }[garbage]
+    clean, clean_result = orchestrator._build_context(obs, read, provenance)  # type: ignore[arg-type]
+    garbled_read = replace(read, raw_image=np.where(read.unread, values, read.raw_image))
+    dirty, dirty_result = orchestrator._build_context(obs, garbled_read, provenance)  # type: ignore[arg-type]
+    assert np.array_equal(dirty.unread_mask_ext, read.unread)
+    assert dirty.image_noise_sigma == clean.image_noise_sigma
+    assert dirty_result == clean_result
+    for name in (
+        'image_gradient_ext',
+        'image_gradient_vu_ext',
+        'image_edge_dt_ext',
+        'cosmic_ray_mask_ext',
+        'saturation_mask_ext',
+    ):
+        assert np.array_equal(getattr(dirty, name), getattr(clean, name)), name
+
+
 class _RaisingModel(NavModel):
     """NavModel whose ``to_features`` always raises a RuntimeError."""
 
