@@ -201,8 +201,15 @@ def _fitted_star(**psf: float) -> dict[str, Any]:
     Returns:
         The record.
     """
-    fit = {'sigma': 1.2, 'sigma_major': 1.25, 'sigma_minor': 1.15, 'rms_residual': 0.05}
-    return {'psf': fit | psf}
+    fit = {
+        'sigma': 1.2,
+        'sigma_major': 1.25,
+        'sigma_minor': 1.15,
+        'rms_residual': 0.05,
+        'center_v': 20.0,
+        'center_u': 30.0,
+    }
+    return {'v': 20.0, 'u': 30.0, 'psf': fit | psf}
 
 
 WIDTH_PARAMS = dataclasses.replace(PARAMS, width_agree_px=3.0, psf_half=6)
@@ -214,6 +221,15 @@ def test_a_round_sharp_star_passes_the_width_rule() -> None:
 
 def test_a_star_without_a_fit_fails_the_width_rule() -> None:
     assert not width_accepts({}, WIDTH_PARAMS)
+
+
+def test_a_fit_centered_past_the_match_radius_is_an_unrelated_source() -> None:
+    """A source fitted 5 px from the prediction, whose wing the search found, fails."""
+    assert not width_accepts(_fitted_star(center_v=25.0), WIDTH_PARAMS)
+
+
+def test_a_fit_centered_within_the_match_radius_passes() -> None:
+    assert width_accepts(_fitted_star(center_v=22.5, center_u=31.0), WIDTH_PARAMS)
 
 
 def test_a_source_sharper_than_the_optics_is_a_cosmic_ray() -> None:

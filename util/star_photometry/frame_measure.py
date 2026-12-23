@@ -774,8 +774,9 @@ def width_accepts(star: dict[str, Any], params: MeasureParams) -> bool:
     required to attempt the fit) whose circular sigma is at least ``width_min_sigma`` (a
     cosmic ray is sharper than the optics), whose residual is at most ``width_max_residual``,
     and whose elliptical axes differ by at most ``width_max_axis_ratio`` (a track or blemish
-    is elongated).  The peak's distance from the predicted position is already bounded by the
-    detection search.
+    is elongated).  The fitted center must also lie within ``width_match_px`` of the predicted
+    position: the detection search picks the brightest pixel inside its disk, which can be
+    the wing of a source outside it, and the fit may then move on to that source.
 
     Parameters:
         star: The star's record, with its ``psf`` entry when the fit was attempted.
@@ -787,8 +788,10 @@ def width_accepts(star: dict[str, Any], params: MeasureParams) -> bool:
     psf = star.get('psf')
     if psf is None:
         return False
+    offset = math.hypot(psf['center_v'] - star['v'], psf['center_u'] - star['u'])
     return bool(
-        psf['sigma'] >= params.width_min_sigma
+        offset <= params.width_match_px
+        and psf['sigma'] >= params.width_min_sigma
         and psf['sigma'] < params.psf_half - 1
         and psf['rms_residual'] <= params.width_max_residual
         and psf['sigma_major'] <= params.width_max_axis_ratio * psf['sigma_minor']
