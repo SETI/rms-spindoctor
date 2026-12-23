@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -202,24 +203,56 @@ class ObsSnapshot(Obs, Snapshot):
         """
         return np.zeros(self.extdata.shape, dtype=bool)
 
+    def extfov_window_mask(self) -> NDArrayBoolType:
+        """Boolean mask over extdata that is True where the frame carries data.
+
+        A camera commanded to send back only part of the detector (a windowed frame) still
+        gives a full-size array, with the area outside the window filled.  The mask is
+        True inside the window and False outside it, and False in the zero-padded margin
+        that ``extdata`` adds around the original field of view.
+
+        Returns:
+            Boolean array with the same shape as ``extdata``.  This default is True over
+            the whole original field of view; an instrument whose products record a
+            window overrides it, building the mask with :meth:`_window_mask_from_rects`.
+        """
+        return self._window_mask_from_rects([(0, 0, *self._data_shape_vu)])
+
+    def _window_mask_from_rects(
+        self, rects: Sequence[tuple[int, int, int, int]]
+    ) -> NDArrayBoolType:
+        """Return the mask of the union of some rectangles of the original field of view.
+
+        Parameters:
+            rects: Each rectangle as ``(first_v, first_u, n_v, n_u)``, counted from 0 in
+                the original field of view.  The part of a rectangle outside the field of
+                view is ignored.
+
+        Returns:
+            Boolean array with the same shape as ``extdata``; True inside any rectangle.
+        """
+        mask = np.zeros(self.extdata.shape, dtype=bool)
+        mv, mu = self._extfov_margin_vu
+        dv, du = self._data_shape_vu
+        for first_v, first_u, n_v, n_u in rects:
+            v0, v1 = max(first_v, 0), min(first_v + n_v, dv)
+            u0, u1 = max(first_u, 0), min(first_u + n_u, du)
+            if v0 < v1 and u0 < u1:
+                mask[mv + v0 : mv + v1, mu + u0 : mu + u1] = True
+        return mask
+
     def extfov_data_sensor_mask(self) -> NDArrayBoolType:
         """Boolean mask over extdata that is True where real sensor data lives.
 
         ``extdata`` wraps ``data`` in a zero-padded margin so that correlation
         can search offsets outside the original field of view. The returned
-        mask is True inside the original-FOV rectangle and False in the
-        zero-padded margin.
+        mask is True where the frame's window lies inside the original-FOV rectangle
+        (see :meth:`extfov_window_mask`) and False in the zero-padded margin.
 
         Returns:
-            Boolean array with the same shape as ``extdata``; True for the
-            inner ``extfov_margin_v : extfov_margin_v + data_shape_v`` x
-            ``extfov_margin_u : extfov_margin_u + data_shape_u`` region.
+            Boolean array with the same shape as ``extdata``.
         """
-        mask = np.zeros(self.extdata.shape, dtype=bool)
-        mv, mu = self._extfov_margin_vu
-        dv, du = self._data_shape_vu
-        mask[mv : mv + dv, mu : mu + du] = True
-        return mask
+        return self.extfov_window_mask()
 
     def unpad_array_to_extfov(self, array: NDArrayType[NPType]) -> NDArrayType[NPType]:
         """Crop an array down to the extended-FOV (extdata) shape.

@@ -79,7 +79,8 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` — extended-FOV image array
   post any source-image filter.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` — boolean mask;
-  ``True`` where the pixel is real sensor data, ``False`` for extfov padding.
+  ``True`` where the pixel is real sensor data, ``False`` for extfov padding and for the area
+  outside the frame's commanded window.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_noise_sigma` — robust MAD-based
   noise sigma in the image's native units (DN for ``raw_dn``, I/F for ``calibrated_if``).
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` — boolean mask
@@ -88,7 +89,8 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
   ``True`` where single-pixel cosmic-ray spikes were detected.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext` — boolean
   mask ``True`` where a sensor pixel carries the instrument's missing-data marker, as lost
-  lines and dropped packets do; ``False`` on the extfov padding. ``image_ext`` holds 0.0
+  lines and dropped packets do, and ``True`` on the area inside the frame but outside its
+  commanded window, which the product does not carry; ``False`` on the extfov padding. ``image_ext`` holds 0.0
   there. A source-image filter reads a copy in which these pixels are filled from the read
   pixels around them, so the 0.0 does not spread into the read pixels, and its output is
   0.0 at these pixels again. The 0.0 is not a measurement, so a technique that reads pixel

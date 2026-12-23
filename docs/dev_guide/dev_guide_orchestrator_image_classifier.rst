@@ -75,7 +75,10 @@ Restrictions and assumptions
   ``ImageQualityThresholds`` configured for a different instrument will mis-classify
   exposures.
 - The classifier reads pixel statistics over the *sensor* mask only; extfov padding is
-  excluded. When the caller passes ``sensor_mask=None`` every pixel is treated as sensor
+  excluded, and so is the area outside a windowed frame's commanded window, so the
+  missing share is the missing pixels inside the window over the pixels inside it. A
+  window that is itself mostly missing still declines the frame; the unsent border does
+  not. When the caller passes ``sensor_mask=None`` every pixel is treated as sensor
   data.
 - A line is a row of the image, as a readout sends it. A row counts as unread only when
   every one of its sensor pixels is missing; a row that keeps any read pixel is read, and

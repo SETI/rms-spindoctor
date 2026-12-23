@@ -50,7 +50,8 @@ class NavContext:
             were detected.
         missing_data_mask_ext: ``True`` where a sensor pixel carries the
             instrument's missing-data marker, as lost lines and dropped packets
-            do.  ``image_ext`` holds 0.0 there, whether or not a source-image
+            do, and the pixels outside the frame's commanded window, which the
+            product does not carry.  ``image_ext`` holds 0.0 there, whether or not a source-image
             filter runs; the filter reads these pixels as filled from the read
             pixels around them.  The 0.0 is not a measurement, so a technique
             that reads pixel values leaves these pixels out.  The extfov padding

@@ -145,9 +145,14 @@ this file.
 
 A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
 field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
-cutout window can leave part of its array unread. The image classifier's
-``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
-unread, so those lines do not count against it.
+cutout window can leave part of its array unread. The label's ``CUT_OUT_WINDOW`` item gives
+the window as the first line, the first sample, the number of lines, and the number of
+samples, counted from 1 in the frame's own array (400 x 400 for a summed format), and
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.extfov_window_mask` turns it
+into the frame's sensor mask. A label without the item describes a whole frame. The image
+classifier's ``max_missing_frac_clean`` counts only the missing pixels inside the window
+and outside lines left wholly unread, so the unsent area and those lines do not count
+against it, and the techniques treat the unsent area as missing.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.

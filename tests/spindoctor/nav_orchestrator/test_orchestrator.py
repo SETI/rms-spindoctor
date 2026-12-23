@@ -34,6 +34,7 @@ from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
+from spindoctor.nav_technique.nav_technique_star_field import _seen_at_some_offset
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.cmatrix import PointingSolution
 from spindoctor.support.exceptions import NavContractError, NavPointingError
@@ -54,6 +55,7 @@ class _FakeObs:
         extfov_margin: tuple[int, int] = (0, 0),
         inst_config: CameraBlock | None = None,
         saturation_dn: float | None = None,
+        window: tuple[int, int, int, int] | None = None,
     ) -> None:
         self.inst_config = raw_camera() if inst_config is None else inst_config
         self.saturation_dn = (
@@ -73,19 +75,24 @@ class _FakeObs:
         ext = np.zeros(ext_shape, dtype=image.dtype)
         ext[margin_v : margin_v + image.shape[0], margin_u : margin_u + image.shape[1]] = image
         self.extdata = ext
-        if sensor_mask is None:
-            sensor_mask = np.zeros(ext_shape, bool)
-            sensor_mask[
-                margin_v : margin_v + image.shape[0],
-                margin_u : margin_u + image.shape[1],
-            ] = True
-        self._sensor_mask = sensor_mask
+        # The window is ``(first_v, first_u, n_v, n_u)`` of the original frame; the
+        # default is the whole frame, as a real frame without a window has.
+        first_v, first_u, n_v, n_u = (0, 0, *image.shape) if window is None else window
+        self._window_mask = np.zeros(ext_shape, bool)
+        self._window_mask[
+            margin_v + first_v : margin_v + first_v + n_v,
+            margin_u + first_u : margin_u + first_u + n_u,
+        ] = True
+        self._sensor_mask = self._window_mask.copy() if sensor_mask is None else sensor_mask
         self.midtime = midtime
         self.reset_all_calls = 0
         self.resets_seen_by_a_technique: int | None = None
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
+
+    def extfov_window_mask(self) -> np.ndarray:
+        return self._window_mask
 
     def star_catalog_names(self, config: Any) -> tuple[str, ...]:
         """The catalogs the frame queries, as a real frame names them."""
@@ -2023,3 +2030,83 @@ def test_orchestrator_pass2_receives_the_agreed_roll() -> None:
     _PassTwoTechnique.captured_rotation = None
     _navigate_fixed([_roll_solver(0.02)], extra_techniques=('_PassTwoTechnique',))
     assert _PassTwoTechnique.captured_rotation == pytest.approx(0.02)
+
+
+# --- Windowed frames (#1431) ---
+
+
+def _windowed_image(*, window_fill: float = 0.0) -> np.ndarray:
+    """Return a 64 x 64 frame whose columns 20 to 43 hold data and the rest the marker.
+
+    Parameters:
+        window_fill: The share of the window's rows that carry the marker on their first
+            column, so a row stays read but the window loses that share of its pixels.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[:, 20:44] = 100.0
+    if window_fill:
+        image[:, 20 : 20 + round(24 * window_fill)] = 0.0
+    return image
+
+
+def test_orchestrator_the_border_outside_a_window_does_not_decline_the_frame() -> None:
+    """A frame whose window is clean is not declined, though most of its array is marker."""
+    obs = _FakeObs(image=_windowed_image(), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    result = orch.navigate(obs)  # type: ignore[arg-type]
+    assert result.status == 'success'
+
+
+def test_orchestrator_a_window_that_is_mostly_missing_still_declines_the_frame() -> None:
+    """A window whose own pixels are over the limit missing declines the frame."""
+    obs = _FakeObs(image=_windowed_image(window_fill=0.5), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    result = orch.navigate(obs)  # type: ignore[arg-type]
+    assert result.status_reason == NavStatusReason.MISSING_DATA_DOMINANT
+
+
+def test_orchestrator_missing_frac_counts_only_the_window() -> None:
+    """The classifier's missing share is the window's own: here a quarter of its pixels."""
+    obs = _FakeObs(image=_windowed_image(window_fill=0.25), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert prep.image_classifier.missing_frac == pytest.approx(0.25)
+
+
+def test_orchestrator_context_marks_the_area_outside_the_window_missing() -> None:
+    """A technique reads the area outside the window as missing data."""
+    obs = _FakeObs(image=_windowed_image(), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    expected = np.ones((64, 64), bool)
+    expected[:, 20:44] = False
+    assert np.array_equal(prep.context.missing_data_mask_ext, expected)
+
+
+def test_orchestrator_context_leaves_a_frame_without_a_window_whole() -> None:
+    """A frame with no window has no pixel marked missing for lack of a window."""
+    obs = _FakeObs(image=np.full((64, 64), 100.0))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert not prep.context.missing_data_mask_ext.any()
+
+
+def test_star_predicted_outside_the_window_is_not_seen_at_any_offset() -> None:
+    """A star the search window cannot reach onto the window is left out, not unmatched."""
+    obs = _FakeObs(image=_windowed_image(), extfov_margin=(4, 4), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    context = prep.context
+    read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
+        context.missing_data_mask_ext, bool
+    )
+    feature = prep.features[0]
+    assert isinstance(feature.geometry, StarGeometry)
+    star = replace(feature, geometry=replace(feature.geometry, predicted_vu=(36.0, 10.0)))
+    assert not _seen_at_some_offset(star, read_mask, (4, 4))

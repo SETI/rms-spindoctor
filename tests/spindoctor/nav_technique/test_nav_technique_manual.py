@@ -59,6 +59,14 @@ class _FakeObsForRunManual:
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
 
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
+
 
 class _StubStarModel(NavModel):
     """NavModel that emits a single STAR feature with a tiny template."""

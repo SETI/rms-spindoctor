@@ -9,9 +9,9 @@ from filecache import FCPath
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
-from spindoctor.support.types import NDArrayAnyType, PathLike
+from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
-from .obs_snapshot_inst import ObsSnapshotInst
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst
 
 _STAR_PHOTOMETRY = 'newhorizons_lorri.star_photometry'
 """The key path of the camera block's star photometry."""
@@ -21,6 +21,11 @@ NewHorizonsLORRIBinning = Literal['1X1', '4X4']
 
 _BINNING_BY_ROWS: dict[int, NewHorizonsLORRIBinning] = {1024: '1X1', 256: '4X4'}
 """The binning mode of a frame of each row count, as the image host reads it."""
+
+_HOUSEKEEPING_WINDOW = (0, 0, 1, 34)
+"""The window ``(first row, first column, rows, columns)`` that holds the 34-pixel
+housekeeping header at the start of row 0, which every frame lists beside its science
+windows and which is not image data."""
 
 # SCLK01_MODULI_98 and SCLK01_OFFSETS_98 of the New Horizons spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/New-Horizons/SCLK/new_horizons_2132.tsc: whole seconds, then
@@ -67,7 +72,7 @@ def _published_sclk(start: str | None, stop: str | None) -> dict[str, float | No
     )
 
 
-class ObsNewHorizonsLORRI(ObsSnapshotInst):
+class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
     """Implements an observation of a New Horizons LORRI image.
 
     This class provides specialized functionality for accessing and analyzing New
@@ -232,6 +237,33 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst):
             ValueError: If the block has no ``star_photometry``.
         """
         return self._star_photometry(_STAR_PHOTOMETRY).color_term
+
+    def extfov_window_mask(self) -> NDArrayBoolType:
+        """Return the mask of the windows the frame was commanded to send back.
+
+        The FITS header lists each window in the numbered ``WINX_nnn``, ``WINY_nnn``,
+        ``WINW_nnn``, and ``WINH_nnn`` keywords (first column, first row, width, and
+        height, counted from 0).  The housekeeping header window and a window that lies
+        off the array are left out, and a frame that lists no other window is whole.
+
+        Returns:
+            Boolean array with the shape of ``extdata``; True inside a science window.
+        """
+        rects: list[tuple[int, int, int, int]] = []
+        index = 0
+        while f'WINX_{index:03d}' in self.dict:
+            first_u = int(self.dict[f'WINX_{index:03d}'])
+            first_v = int(self.dict[f'WINY_{index:03d}'])
+            n_u = int(self.dict[f'WINW_{index:03d}'])
+            n_v = int(self.dict[f'WINH_{index:03d}'])
+            index += 1
+            rect = (first_v, first_u, n_v, n_u)
+            if rect != _HOUSEKEEPING_WINDOW:
+                rects.append(rect)
+        mask = self._window_mask_from_rects(rects)
+        if not mask.any():
+            return super().extfov_window_mask()
+        return mask
 
     @property
     def camera(self) -> str:

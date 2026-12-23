@@ -216,3 +216,49 @@ def _primary_technique(per_technique: list[dict[str, Any]]) -> str:
         key=lambda entry: (-float(entry.get('confidence', 0.0)), str(entry.get('technique_name'))),
     )
     return str(ordered[0].get('technique_name'))
+
+
+# ---------------------------------------------------------------------------
+# Windowed frames
+# ---------------------------------------------------------------------------
+
+
+def _navigate_holdings_frame(
+    obs_class: type[ObsSnapshotInst], relative_path: str, tmp_path: Path
+) -> dict[str, Any]:
+    """Navigate one frame of the holdings and return its navigation result."""
+    root = os.environ['PDS3_HOLDINGS_DIR'].rstrip('/')
+    url = FCPath(f'{root}/volumes/{relative_path}')
+    image_files = ImageFiles(
+        image_files=[
+            ImageFile(image_file_url=url, label_file_url=url, results_path_stub='windowed')
+        ]
+    )
+    _success, metadata = navigate_image_files(
+        obs_class, image_files, FCPath(str(tmp_path)), write_output_files=False
+    )
+    nav_meta: dict[str, Any] = metadata.get('navigation_result') or {}
+    return nav_meta
+
+
+_LORRI_WINDOWED = 'NHxxLO_xxxx/NHPELO_2001/data/20150510_029354/lor_0293546183_0x630_sci.fit'
+"""A Pluto frame whose science window is columns 386 to 630 of every row; 76% of its array
+is the marker."""
+
+
+def test_a_windowed_lorri_frame_is_not_declined_for_its_unsent_border(tmp_path: Path) -> None:
+    """The unsent area outside the commanded window does not decline the frame."""
+    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
+    assert nav_meta['status_reason'] != 'missing_data_dominant'
+
+
+def test_a_windowed_lorri_frame_counts_no_missing_data_inside_its_window(tmp_path: Path) -> None:
+    """The window of the frame holds no marker pixel, so its missing share is near 0."""
+    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
+    assert nav_meta['image_classifier']['missing_frac'] == pytest.approx(0.0, abs=0.01)
+
+
+def test_a_windowed_lorri_frame_runs_its_techniques(tmp_path: Path) -> None:
+    """Techniques run on the windowed frame, which the decline had prevented."""
+    nav_meta = _navigate_holdings_frame(ObsNewHorizonsLORRI, _LORRI_WINDOWED, tmp_path)
+    assert nav_meta['per_technique']

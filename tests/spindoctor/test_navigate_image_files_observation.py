@@ -77,6 +77,14 @@ class _BlankSnapshot(OopsSeam):
         """
         return np.ones(self.data.shape, bool)
 
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
+
     def get_public_metadata(self) -> dict[str, Any]:
         """Publish the made-up host's facts about the image.
 

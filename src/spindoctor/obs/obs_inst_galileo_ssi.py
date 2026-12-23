@@ -10,7 +10,7 @@ from filecache import FCPath
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
-from spindoctor.support.types import NDArrayAnyType, PathLike
+from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
@@ -286,6 +286,24 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             ValueError: If the block has no ``star_photometry``.
         """
         return self._star_photometry(_STAR_PHOTOMETRY).color_term
+
+    def extfov_window_mask(self) -> NDArrayBoolType:
+        """Return the mask of the window the frame was cut out to.
+
+        The label's ``CUT_OUT_WINDOW`` item gives the window as the first line, the first
+        sample, the number of lines, and the number of samples, counted from 1.  A label
+        without the item describes a whole frame.
+
+        Returns:
+            Boolean array with the shape of ``extdata``; True inside the window.
+        """
+        window = self.dict.get('CUT_OUT_WINDOW', None)
+        if window is None:
+            return super().extfov_window_mask()
+        first_line, first_sample, n_lines, n_samples = (int(item) for item in window)
+        return self._window_mask_from_rects(
+            [(first_line - 1, first_sample - 1, n_lines, n_samples)]
+        )
 
     @property
     def camera(self) -> str:

@@ -1389,6 +1389,10 @@ class NavOrchestrator(NavBase):
         data_v, data_u = obs.data_shape_vu
         frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
         unread = sensor_missing | (frame & ~sensor_mask)
+        # The area outside the frame's commanded window holds no data, so the techniques
+        # see it as missing, whatever the product wrote there.  The classifier above has
+        # already counted missing data over the window alone.
+        outside_window = frame & ~obs.extfov_window_mask()
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1407,7 +1411,7 @@ class NavOrchestrator(NavBase):
             image_noise_sigma=noise_sigma,
             saturation_mask_ext=sat_mask,
             cosmic_ray_mask_ext=cr_mask,
-            missing_data_mask_ext=sensor_missing,
+            missing_data_mask_ext=sensor_missing | outside_window,
             image_classifier=classifier_result,
             provenance=provenance,
             image_gradient_ext=gradient_ext,
