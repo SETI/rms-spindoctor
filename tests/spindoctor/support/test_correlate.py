@@ -18,6 +18,7 @@ from spindoctor.support.correlate import (
     _NCC_BIDIR_VAR_FRAC_MIN,
     _NCC_BIDIR_W_FRAC_MIN,
     _NCC_EPS,
+    OutsideLightProbe,
     _correlate_from_spectra,
     _crop_circular,
     _masked_ncc_bidir,
@@ -32,6 +33,7 @@ from spindoctor.support.correlate import (
     nms_topk,
     peak_to_runner_up_ratio,
     psr_metric,
+    read_weighted_blur,
     replace_outside_light,
     sensor_gradient_magnitude,
 )
@@ -1557,10 +1559,10 @@ def test_replace_outside_light_counts_footprint_beyond_the_image_edge() -> None:
     assert replaced[9, 9] == 500.0
 
 
-def test_replace_outside_light_leaves_the_unsensed_pixels_alone() -> None:
-    """Pixels outside the data mask keep their padding values, not the sky level."""
+def test_replace_outside_light_zeroes_the_unread_pixels() -> None:
+    """Pixels outside the data mask become zero, neither their own value nor the sky level."""
     image = np.full((1, 30), 10.0)
-    image[0, 20:] = 0.0
+    image[0, 20:] = 777.0
     data_mask = np.ones((1, 30), dtype=bool)
     data_mask[0, 20:] = False
     mask = np.zeros((1, 30), dtype=bool)
@@ -1691,3 +1693,114 @@ def test_pyramid_keeps_a_stronger_peak_within_the_consistency_tolerance(
     """A stronger final peak within the consistency tolerance is the same answer."""
     result = _pyramid_with_final_candidates(monkeypatch, (12.0, 0.0))
     assert result['prior_overruled'] is False
+
+
+# =========================================================================
+# No result depends on the value of an unread pixel
+# =========================================================================
+
+_GARBAGE = [1.0e12, -1.0e12, None]
+"""The values written at unread pixels; ``None`` draws normal(0, 1e6) noise."""
+
+
+def _unread_scene() -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayBoolType, NDArrayBoolType]:
+    """Return a ring-like image, its model, the model mask, and a read mask.
+
+    The image holds the model displaced by (2, -3) px on a 20 DN sky with noise.  A
+    band of rows across the ring and a strip of columns at the right edge are unread.
+    """
+    shape = (96, 96)
+    vv, uu = np.meshgrid(np.arange(96.0), np.arange(96.0), indexing='ij')
+
+    def ring(center_v: float, center_u: float) -> NDArrayFloatType:
+        radius = np.hypot(vv - center_v, uu - center_u)
+        return np.asarray(np.exp(-((radius - 22.0) ** 2) / (2.0 * 2.5**2)) * 40.0)
+
+    model = ring(48.0, 48.0)
+    image = ring(50.0, 45.0) + 20.0 + np.random.default_rng(3).normal(0.0, 0.5, shape)
+    read = np.ones(shape, dtype=bool)
+    read[40:46, :] = False
+    read[:, 88:] = False
+    return image, model, model > 4.0, read
+
+
+@pytest.mark.parametrize(
+    ('use_gradient', 'refinement', 'lowpass', 'probe'),
+    [
+        # The ring technique's settings.
+        ('auto', 'ncc_quadratic', 0.0, None),
+        # The disc technique's settings.
+        ('auto', 'highpass_cross_power', 1.0, OutsideLightProbe(6.0, 4.0)),
+    ],
+)
+@pytest.mark.parametrize('garbage', _GARBAGE)
+def test_the_pyramid_correlation_does_not_depend_on_the_value_of_an_unread_pixel(
+    garbage: float | None,
+    use_gradient: bool | str,
+    refinement: Any,
+    lowpass: float,
+    probe: OutsideLightProbe | None,
+) -> None:
+    """Changing only the unread pixels leaves every field of the correlation unchanged.
+
+    The comparison runs the pyramid, the refinement, the outside-light probe, and the
+    covariance, once with zeros at the unread pixels and once with a garbage value.
+    """
+    image, model, mask, read = _unread_scene()
+
+    def run(values: NDArrayFloatType) -> dict[str, Any]:
+        return navigate_with_pyramid_kpeaks(
+            values,
+            model,
+            mask,
+            data_mask=read,
+            max_offset_vu=(12, 12),
+            use_gradient=use_gradient,  # type: ignore[arg-type]
+            final_refinement=refinement,
+            refine_lowpass_sigma_px=lowpass,
+            outside_light=probe,
+            localization_uncertainty_scale=0.5,
+        )
+
+    if garbage is None:
+        noise = np.random.default_rng(7).normal(0.0, 1.0e6, image.shape)
+    else:
+        noise = np.full(image.shape, garbage)
+    clean = run(np.where(read, image, 0.0))
+    dirty = run(np.where(read, image, noise))
+    assert clean['offset'] == dirty['offset']
+    assert np.array_equal(clean['cov'], dirty['cov'])
+    assert clean['quality'] == dirty['quality']
+    assert clean['consistency'] == dirty['consistency']
+    assert clean['top_k_peaks'] == dirty['top_k_peaks']
+    assert clean.get('outside_light_shift_px') == dirty.get('outside_light_shift_px')
+
+
+def test_the_unread_scene_is_navigated_to_the_planted_offset() -> None:
+    """The scene of the invariance test locks onto its planted (2, -3) px shift."""
+    image, model, mask, read = _unread_scene()
+    result = navigate_with_pyramid_kpeaks(
+        image, model, mask, data_mask=read, max_offset_vu=(12, 12), final_refinement='ncc_quadratic'
+    )
+    assert result['offset'] == pytest.approx((2.0, -3.0), abs=0.5)
+
+
+def test_a_read_weighted_blur_of_a_flat_image_is_flat_beside_an_unread_band() -> None:
+    """A constant image blurs to the constant next to a band whose values are garbage."""
+    image = np.full((40, 40), 7.0)
+    read = np.ones(image.shape, dtype=bool)
+    read[15:20, :] = False
+    image[~read] = 1.0e12
+    blurred, weight = read_weighted_blur(image, read, 2.0, weight_min=0.5)
+    assert float(blurred[weight >= 0.5].max()) == pytest.approx(7.0)
+    assert float(blurred[weight >= 0.5].min()) == pytest.approx(7.0)
+
+
+def test_the_residual_correlation_area_counts_only_read_pairs() -> None:
+    """A band of unread rows with garbage values does not change the correlation area."""
+    rng = np.random.default_rng(11)
+    resid = gaussian_filter(rng.normal(size=(64, 64)), 2.0)
+    read = np.ones(resid.shape, dtype=bool)
+    read[30:36, :] = False
+    garbage = np.where(read, resid, 1.0e12)
+    assert _residual_correlation_area(resid, read) == _residual_correlation_area(garbage, read)

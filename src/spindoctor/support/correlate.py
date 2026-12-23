@@ -25,6 +25,16 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayComplexType, NDArra
 # Floor for masked NCC denominators and weight sums (avoid divide-by-zero).
 _NCC_EPS = 1e-12
 
+# The smallest fraction of a Gaussian's weight that must fall on read pixels for a
+# blurred value to count.  Below it the blurred value rests on too little data and is
+# unread.  The pyramid's decimated grid uses 0.5: a coarse pixel is read when at least
+# half of its footprint is.  The sub-pixel refinement's filters use 0.25, which keeps
+# a read pixel half a sigma inside a read region while still dropping one whose
+# neighbors are almost all unread.  correlate.py has no configuration section of its
+# own, so these two are module constants.
+_PYRAMID_READ_WEIGHT_MIN = 0.5
+_REFINE_READ_WEIGHT_MIN = 0.25
+
 # ==============================================================
 # Small utilities
 # ==============================================================
@@ -756,7 +766,9 @@ def nms_topk(
 _MIN_EFFECTIVE_SAMPLES: float = 4.0
 
 
-def _residual_correlation_area(resid: NDArrayFloatType) -> float:
+def _residual_correlation_area(
+    resid: NDArrayFloatType, read: NDArrayBoolType | None = None
+) -> float:
     """Estimate the residual's spatial correlation area in pixels.
 
     The matched-filter Cramer-Rao bound assumes white (per-pixel
@@ -775,34 +787,57 @@ def _residual_correlation_area(resid: NDArrayFloatType) -> float:
     the first non-positive lag).  A white residual yields ``A_c ~ 1``; a
     residual correlated over ``L`` pixels per axis yields ``A_c ~ L**2``.
 
+    Only read pixels enter.  The mean is taken over them, and each lag's
+    autocorrelation sums the products of read pairs and divides by the number of
+    read pairs at that lag, so a gap in the image neither adds a zero residual to
+    the statistic nor shortens the correlation length.  A lag with no read pair
+    ends the lobe.
+
     Parameters:
-        resid: 2-D residual field (image minus aligned model), any scale.
+        resid: 2-D residual field (image minus aligned model), any scale.  Its
+            values at unread pixels are not used.
+        read: Where ``resid`` was read, the shape of ``resid``, or ``None`` when
+            every pixel was.
 
     Returns:
         Correlation area in pixels, floored at ``1.0``.
     """
     r = np.asarray(resid, np.float64)
-    r = r - float(r.mean())
-    if r.size == 0 or float(np.mean(r * r)) <= 1e-30:
+    if read is None:
+        read = np.ones(r.shape, bool)
+    read_count = int(np.count_nonzero(read))
+    if read_count == 0:
         return 1.0
+    r = np.where(read, r - float(r[read].mean()), 0.0)
+    if float(np.sum(r * r)) / read_count <= 1e-30:
+        return 1.0
+    read_f = read.astype(np.float64)
+
+    def _lagged_sum(field: NDArrayFloatType, axis: int) -> NDArrayFloatType:
+        """Return the circular autocorrelation sum over lags, summed along the other axis."""
+        n = field.shape[axis]
+        spec = rfft(field, axis=axis)
+        power = (spec * np.conj(spec)).real
+        return cast(NDArrayFloatType, irfft(power, n=n, axis=axis).sum(axis=1 - axis))
 
     def _axis_length(axis: int) -> float:
         n = r.shape[axis]
         if n < 3:
             return 1.0
-        spec = rfft(r, axis=axis)
-        power = (spec * np.conj(spec)).real
-        autocorr = irfft(power, n=n, axis=axis)
-        # Collapse the perpendicular axis so the 1-D autocorrelation is the
-        # per-lag average across the other axis's lines.
-        autocorr_1d = autocorr.mean(axis=1 - axis)
-        zero_lag = float(autocorr_1d[0])
+        # The per-lag average over the read pairs: the sum of the products of every
+        # read pair at the lag, over the number of read pairs at it.
+        autocorr_1d = _lagged_sum(r, axis)
+        pairs = np.rint(_lagged_sum(read_f, axis))
+        if pairs[0] <= 0.0:
+            return 1.0
+        zero_lag = float(autocorr_1d[0]) / float(pairs[0])
         if zero_lag <= 0.0:
             return 1.0
-        rho = autocorr_1d / zero_lag
         length = 1.0
         for k in range(1, n // 2):
-            rho_k = float(rho[k])
+            if pairs[k] <= 0.0:
+                break
+            rho_k = float(autocorr_1d[k]) / float(pairs[k]) / zero_lag
             if rho_k <= 0.0:
                 break
             length += 2.0 * rho_k
@@ -811,7 +846,7 @@ def _residual_correlation_area(resid: NDArrayFloatType) -> float:
     area = _axis_length(0) * _axis_length(1)
     # Never claim fewer than a handful of independent samples: cap the area
     # so the effective count N_pixels / A_c stays at or above the floor.
-    max_area = max(r.size / _MIN_EFFECTIVE_SAMPLES, 1.0)
+    max_area = max(read_count / _MIN_EFFECTIVE_SAMPLES, 1.0)
     return float(min(max(area, 1.0), max_area))
 
 
@@ -820,6 +855,7 @@ def matched_filter_covariance(
     sigma_n: float,
     *,
     correlation_area: float = 1.0,
+    read: NDArrayBoolType | None = None,
 ) -> NDArrayFloatType:
     """Peak-curvature (matched-filter) covariance of a 2-D translation fit.
 
@@ -853,6 +889,9 @@ def matched_filter_covariance(
         correlation_area: Residual correlation area in pixels (``>= 1``);
             multiplies the covariance.  Default ``1.0`` reproduces the
             white-noise Cramer-Rao bound.
+        read: Where the image was read, the shape of ``model_aligned``, or ``None`` when
+            every pixel was.  Only the read pixels carry information about the shift,
+            so the gradient sums run over them.
 
     Returns:
         The ``2x2`` translation covariance in pixels squared.  A degenerate
@@ -861,6 +900,9 @@ def matched_filter_covariance(
     """
     sy = np.gradient(model_aligned, axis=0)
     sx = np.gradient(model_aligned, axis=1)
+    if read is not None:
+        sy = np.where(read, sy, 0.0)
+        sx = np.where(read, sx, 0.0)
     Sxx = float(np.sum(sx * sx))
     Syy = float(np.sum(sy * sy))
     Sxy = float(np.sum(sx * sy))
@@ -879,10 +921,42 @@ def matched_filter_covariance(
 # ==============================================================
 
 
+def read_weighted_blur(
+    values: NDArrayFloatType,
+    read: NDArrayBoolType,
+    sigma_px: float,
+    *,
+    weight_min: float,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Blur an image from its read pixels only, by normalized convolution.
+
+    The blurred value at a pixel is the Gaussian-weighted mean of the read pixels
+    around it: ``G(where(read, values, 0)) / G(read)``.  An unread pixel enters
+    neither sum, so its value cannot reach any output, and no value is filled in for
+    it.
+
+    Parameters:
+        values: The image.  Its values at unread pixels are never used.
+        read: Where ``values`` was read, the shape of ``values``.
+        sigma_px: The Gaussian's sigma in pixels.
+        weight_min: The smallest ``G(read)`` at which a blurred value counts.
+
+    Returns:
+        The blurred values, ``0.0`` wherever ``G(read)`` is below ``weight_min``, and
+        ``G(read)``, the fraction of the Gaussian's weight that falls on read pixels.
+    """
+    weight = gaussian_filter(read.astype(np.float64), sigma_px)
+    num = gaussian_filter(np.where(read, np.asarray(values, np.float64), 0.0), sigma_px)
+    enough = weight >= weight_min
+    blurred = np.where(enough, num / np.where(enough, weight, 1.0), 0.0)
+    return cast(NDArrayFloatType, blurred), cast(NDArrayFloatType, weight)
+
+
 def refinement_cross_spectrum(
     image_pad: NDArrayFloatType,
     model_pad: NDArrayFloatType,
     mask_pad: NDArrayBoolType,
+    read_pad: NDArrayBoolType,
     *,
     lowpass_sigma_px: float = 0.0,
     highpass_sigma_px: float = 0.0,
@@ -893,6 +967,13 @@ def refinement_cross_spectrum(
     the inputs.  It is the same for every candidate peak of one correlation, so it is
     built once and handed to :func:`evaluate_candidate` for each.
 
+    No value of an unread pixel reaches the spectrum.  The image is zero wherever it
+    was not read, so those pixels add nothing to any product with the model.  The
+    low-pass and the high-pass are normalized convolutions over the read pixels (see
+    :func:`read_weighted_blur`): a blurred pixel is the mean of the read pixels around
+    it, and a pixel with less than a quarter of its Gaussian's weight on read pixels
+    is dropped to zero, as is every pixel that was not read itself.
+
     When the coarse peak is found on gradient-magnitude surfaces, pass the
     raw-intensity image and model here: the Sobel *magnitude* rectifies the signal,
     so its cross-power peak is non-smooth at the apex and the upsampled-DFT sub-pixel
@@ -900,9 +981,11 @@ def refinement_cross_spectrum(
     reaches the upsample-factor resolution.
 
     Parameters:
-        image_pad: Zero-padded image.
+        image_pad: Zero-padded image.  Its values at unread pixels are not used.
         model_pad: Zero-padded model, the same shape as ``image_pad``.
         mask_pad: Zero-padded model mask, the same shape as ``image_pad``.
+        read_pad: Where ``image_pad`` holds a read pixel, the same shape as
+            ``image_pad``.  The padding is not read.
         lowpass_sigma_px: Sigma in pixels of the Gaussian low-pass applied to the
             image and to the masked model before the transform; ``0.0`` applies none.
         highpass_sigma_px: Sigma in pixels of the Gaussian blur subtracted from the
@@ -913,7 +996,8 @@ def refinement_cross_spectrum(
     Returns:
         The complex cross-power spectrum, of the inputs' shape.
     """
-    refine_image = image_pad
+    read = np.asarray(read_pad, bool)
+    refine_image = np.where(read, np.asarray(image_pad, np.float64), 0.0)
     refine_model_masked = model_pad * mask_pad
     # Band-limit both surfaces before the cross-power.  The sub-pixel peak of two
     # sharp, anti-aliased (but non-PSF-blurred) surfaces with differing edge
@@ -926,14 +1010,24 @@ def refinement_cross_spectrum(
     # support edge is not re-sharpened by the mask afterwards.  Default 0.0 is a
     # no-op.
     if lowpass_sigma_px > 0.0:
-        refine_image = gaussian_filter(refine_image, lowpass_sigma_px)
+        refine_image, weight = read_weighted_blur(
+            refine_image, read, lowpass_sigma_px, weight_min=_REFINE_READ_WEIGHT_MIN
+        )
+        # A blurred pixel counts only where the pixel itself was read and enough of
+        # its Gaussian was; no value is made up at an unread pixel.
+        read = read & (weight >= _REFINE_READ_WEIGHT_MIN)
+        refine_image = np.where(read, refine_image, 0.0)
         refine_model_masked = gaussian_filter(refine_model_masked, lowpass_sigma_px)
     # Subtracting each surface's own blur removes light that varies slowly across the
     # body, such as stray light or a sloped background the model leaves out, which
     # otherwise drags the cross-power maximum away from the edges that carry the
     # alignment (#791).
     if highpass_sigma_px > 0.0:
-        refine_image = refine_image - gaussian_filter(refine_image, highpass_sigma_px)
+        smooth, weight = read_weighted_blur(
+            refine_image, read, highpass_sigma_px, weight_min=_REFINE_READ_WEIGHT_MIN
+        )
+        read = read & (weight >= _REFINE_READ_WEIGHT_MIN)
+        refine_image = np.where(read, refine_image - smooth, 0.0)
         refine_model_masked = refine_model_masked - gaussian_filter(
             refine_model_masked, highpass_sigma_px
         )
@@ -981,26 +1075,30 @@ def replace_outside_light(
     The model's footprint is ``mask`` moved by the whole-pixel shift ``peak_vu``, the
     ``(dv, du)`` lag that carries the model onto the image.  Every pixel farther than
     ``margin_px`` from that footprint takes the sky level, which is the median of the
-    sensor pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
+    read pixels lying between ``margin_px`` and ``margin_px + sky_band_px`` from it.
     The pixels within ``margin_px`` keep their values, so the limb and the sky just
-    beyond it stay as they were, and so do the pixels outside ``data_mask``.  The
-    footprint may reach past the image edge, and its pixels there count toward the
-    distances.  When no sensor pixel lies in that band, the sky level is ``0.0``.
+    beyond it stay as they were.  A pixel outside ``data_mask`` was not read and
+    becomes ``0.0`` wherever it lies, so its value reaches nothing.  The footprint may
+    reach past the image edge, and its pixels there count toward the distances.  When
+    no read pixel lies in that band, the sky level is ``0.0``.
 
     Parameters:
         image: The image, unpadded.
         mask: The model's mask, at least the shape of ``image``.
         peak_vu: The whole-pixel shift of the model, as a signed ``(v, u)`` lag.
-        data_mask: Where ``image`` holds sensor data, the shape of ``image``, or
-            ``None`` when every pixel does.
+        data_mask: Where ``image`` was read, the shape of ``image``, or ``None`` when
+            every pixel was.
         margin_px: The distance in pixels from the footprint within which the image
             keeps its values.
         sky_band_px: The width in pixels of the band beyond ``margin_px`` whose median
             is the sky level.
 
     Returns:
-        A new array of the shape of ``image``.
+        A new array of the shape of ``image``, ``0.0`` at the pixels outside
+        ``data_mask``.
     """
+    if data_mask is not None:
+        image = np.where(data_mask, image, 0.0)
     image_h, image_w = image.shape
     mask_h, mask_w = mask.shape
     shift_v, shift_u = peak_vu
@@ -1021,10 +1119,10 @@ def replace_outside_light(
     if data_mask is not None:
         band &= data_mask
     sky = float(np.median(image[band])) if band.any() else 0.0
-    keep = distance <= margin_px
+    result = np.where(distance <= margin_px, image, sky)
     if data_mask is not None:
-        keep |= ~data_mask
-    return cast(NDArrayFloatType, np.where(keep, image, sky))
+        result = np.where(data_mask, result, 0.0)
+    return cast(NDArrayFloatType, result)
 
 
 def evaluate_candidate(
@@ -1196,6 +1294,7 @@ def _candidate_covariance(
     offset: tuple[float, float],
     model_shape: tuple[int, int],
     image_shape: tuple[int, int],
+    read: NDArrayBoolType | None = None,
 ) -> NDArrayFloatType:
     """Matched-filter covariance of a candidate at its refined offset.
 
@@ -1204,7 +1303,9 @@ def _candidate_covariance(
     residual noise is the MAD standard deviation of their difference (its plain
     standard deviation, at least ``1e-6``, when that is ``1e-12`` or less), and the
     covariance is :func:`matched_filter_covariance` of the normalized model at that
-    noise, inflated by the residual's :func:`_residual_correlation_area`.
+    noise, inflated by the residual's :func:`_residual_correlation_area`.  Every
+    statistic, the normalizations, the noise, the correlation area, and the gradient
+    sums, runs over the read pixels only.
 
     Parameters:
         image_pad: The padded image; its top-left ``image_shape`` block is the image.
@@ -1213,6 +1314,8 @@ def _candidate_covariance(
         offset: The candidate's refined ``(dv, du)`` offset.
         model_shape: The shape of the model.
         image_shape: The shape of the image.
+        read: Where the image was read, the shape of the image, or ``None`` when every
+            pixel was.
 
     Returns:
         The ``2x2`` translation covariance in pixels squared.
@@ -1227,19 +1330,43 @@ def _candidate_covariance(
     # the residual noise and the template gradients that feed the
     # matched-filter covariance share one intensity scale (a raw-DN
     # template would otherwise shrink the covariance by its own variance).
-    model_norm = normalize_array(model_crop)
-    resid = normalize_array(image_crop) - model_norm
-    sigma_n = mad_std(resid)
+    if read is None:
+        read = np.ones((image_h, image_w), bool)
+    if not read.any():
+        return np.diag([1e6, 1e6])
+    model_norm = _normalize_over(model_crop, read)
+    resid = _normalize_over(image_crop, read) - model_norm
+    sigma_n = mad_std(resid[read])
     if sigma_n <= 1e-12:
         # Near-perfect match (or a constant residual): fall back to the plain
         # std so the covariance stays finite rather than dividing by zero.
-        sigma_n = max(resid.std(), 1e-6)
+        sigma_n = max(float(resid[read].std()), 1e-6)
     # Inflate the white-noise bound by the residual correlation area: the
     # residual is spatially correlated (PSF, anti-alias / refine low-pass,
     # and coherent silhouette / photometric model error), so its pixels are
     # not independent samples.
-    correlation_area = _residual_correlation_area(resid)
-    return matched_filter_covariance(model_norm, sigma_n, correlation_area=correlation_area)
+    correlation_area = _residual_correlation_area(resid, read)
+    return matched_filter_covariance(
+        model_norm, sigma_n, correlation_area=correlation_area, read=read
+    )
+
+
+def _normalize_over(values: NDArrayFloatType, read: NDArrayBoolType) -> NDArrayFloatType:
+    """Normalize an array to zero mean and unit standard deviation over its read pixels.
+
+    Parameters:
+        values: The array.  Its values at unread pixels are not used.
+        read: Where ``values`` was read, the shape of ``values``, with at least one
+            ``True``.
+
+    Returns:
+        The array normalized by the mean and standard deviation of its read pixels (see
+        :func:`~spindoctor.support.image.normalize_array`), and ``0.0`` at the unread
+        pixels.
+    """
+    normalized = np.zeros(values.shape, np.float64)
+    normalized[read] = normalize_array(np.asarray(values, np.float64)[read])
+    return normalized
 
 
 def navigate_single_scale_kpeaks(
@@ -1282,11 +1409,11 @@ def navigate_single_scale_kpeaks(
             Typically set to the extended-FOV margins so that offsets
             outside the physically-plausible range are never evaluated.
         data_mask: Optional boolean mask (same shape as ``image``) that
-            is True where the image contains real sensor data and False
-            inside the zero-padded extended-FOV margin.  When provided,
-            the NCC is computed in its bi-directional form so that the
-            model extending into the padded margin does not bias the
-            peak toward ``|dV| = margin_v``.
+            is True where the image was read and False where it was not: missing
+            pixels and the extended-FOV margin.  When provided, the NCC is computed in
+            its bi-directional form so that the model extending into the padded margin
+            does not bias the peak toward ``|dV| = margin_v``, and no value of an
+            unread pixel reaches the NCC, the sub-pixel refinement, or the covariance.
         use_gradient: When True, replace ``image`` and ``model`` with their
             Sobel gradient magnitudes before the NCC, the image's measured only
             from sensor data (:func:`sensor_gradient_magnitude`). Use this when the
@@ -1331,6 +1458,8 @@ def navigate_single_scale_kpeaks(
     # normalization, and using normalized-and-then-padded images biases the
     # unnormalized numerator surface used in refinement.
     image_raw = np.asarray(image, np.float64)
+    if data_mask is not None:
+        image_raw = np.where(data_mask, image_raw, 0.0)
     model_raw = np.asarray(model, np.float64)
     ncc_data_mask = data_mask
     if use_gradient:
@@ -1401,6 +1530,13 @@ def navigate_single_scale_kpeaks(
     # same arrays, so the refinement is unchanged.  The NCC quadratic refinement
     # reads only ``corr``, so it is spared the spectrum's two full-period transforms.
     refine_spectrum: NDArrayComplexType | None = None
+    # The refinement reads the raw intensity, whose read pixels are those of
+    # ``data_mask`` (the whole image without one); the padding is not read.
+    refine_read_pad = pad_top_left(
+        np.ones((image_h, image_w), bool) if data_mask is None else data_mask.astype(bool),
+        padded_h,
+        padded_w,
+    )
     if refinement in ('cross_power', 'highpass_cross_power'):
         if use_gradient:
             refine_image_pad = pad_top_left(image_raw, padded_h, padded_w)
@@ -1412,6 +1548,7 @@ def navigate_single_scale_kpeaks(
             refine_image_pad,
             refine_model_pad,
             mask_pad[:padded_h, :padded_w],
+            refine_read_pad,
             lowpass_sigma_px=refine_lowpass_sigma_px,
             highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
         )
@@ -1490,6 +1627,7 @@ def navigate_single_scale_kpeaks(
             ),
             pad_top_left(model_raw, padded_h, padded_w),
             mask_pad[:padded_h, :padded_w],
+            refine_read_pad,
             lowpass_sigma_px=refine_lowpass_sigma_px,
             highpass_sigma_px=HIGHPASS_SIGMA_PX if refinement == 'highpass_cross_power' else 0.0,
         )
@@ -1521,6 +1659,7 @@ def navigate_single_scale_kpeaks(
             offset=winner['offset'],
             model_shape=(model_h, model_w),
             image_shape=(image_h, image_w),
+            read=ncc_data_mask,
         )
         result['cov'] = cov
         result['sigma_xy'] = (float(np.sqrt(cov[0, 0])), float(np.sqrt(cov[1, 1])))
@@ -1884,9 +2023,20 @@ def navigate_with_pyramid_kpeaks(
     coarser_prior_fullres: tuple[float, float] | None = None
     for lvl in range(pyramid_levels, 0, -1):
         s = 2 ** (lvl - 1)
-        # Anti-alias the image prior to decimation to avoid peak shifts at coarse levels
-        image_blurred = gaussian_filter(image, sigma=s / 2.0)
-        image_downsampled = image_blurred[::s, ::s]
+        # Anti-alias the image prior to decimation to avoid peak shifts at coarse levels.
+        # With a data mask the blur is a normalized convolution over the read pixels,
+        # so an unread pixel contributes to no coarse pixel, and a coarse pixel is
+        # read where at least half of its Gaussian footprint was.
+        data_mask_downsampled: NDArrayBoolType | None = None
+        if data_mask is None:
+            image_blurred = gaussian_filter(image, sigma=s / 2.0)
+            image_downsampled = image_blurred[::s, ::s]
+        else:
+            image_blurred, read_weight = read_weighted_blur(
+                image, data_mask, s / 2.0, weight_min=_PYRAMID_READ_WEIGHT_MIN
+            )
+            image_downsampled = image_blurred[::s, ::s]
+            data_mask_downsampled = read_weight[::s, ::s] >= _PYRAMID_READ_WEIGHT_MIN
 
         # Downsample model & mask with anti-aliasing
         # First blur them both with an appropriate Gaussian kernel so that simple downsampling
@@ -1896,11 +2046,6 @@ def navigate_with_pyramid_kpeaks(
         mask_blurred = gaussian_filter(mask.astype(float), sigma=sigma)
         model_downsampled = model_blurred[::s, ::s]
         mask_downsampled = mask_blurred[::s, ::s] > 0.5
-
-        data_mask_downsampled: NDArrayBoolType | None = None
-        if data_mask is not None:
-            data_mask_blurred = gaussian_filter(data_mask.astype(float), sigma=sigma)
-            data_mask_downsampled = data_mask_blurred[::s, ::s] > 0.5
 
         # Scale the full-res prior down to the current pyramid level's coordinates.
         prior_at_scale: tuple[float, float] | None = (
