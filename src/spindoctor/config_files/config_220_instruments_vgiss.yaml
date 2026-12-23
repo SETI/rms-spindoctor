@@ -96,10 +96,18 @@ instruments:
           GREEN: 1.48
           ORANGE: 2.51
           UV: 4.03
-        # PLACEHOLDER: not measured.  Only 1 Voyager 1 frame gave a pointing fix, too few
-        # stars to fit a width.
+        # Gaussian sigma of a star, in pixels of the geometrically corrected image: the
+        # median over frames of each frame's median sigma, 1.12 +- 0.07.  The star median is
+        # 1.09 (23 stars on 8 frames, p16-p84 0.97-1.28).  Every star is on a
+        # frame under 100 s and almost all read out at 1:1.  A star counts only if the stars
+        # alone fix the frame, its peak lies within 3 px of the prediction, and its fitted
+        # sigma is at least 0.6 px with a residual of at most 0.15 and an axis ratio of at
+        # most 2 (width-only acceptance).  The remaining ~2,950 Voyager 1 frames (short body
+        # exposures, which gave width stars per 250 frames of 140, 17, 1, 1) were not run.
+        # Voyager 1 measures about 0.1 to 0.2 px wider than Voyager 2 at the same readout
+        # and exposure.  The narrow-angle value rests on 8 frames.
         psf_sigma:
-          ALL: 3.0
+          ALL: 1.1
 
     # Voyager 1 wide-angle camera.
     vgiss_1_wac:
@@ -164,10 +172,18 @@ instruments:
           CH4_JS: 4.82
           SODIUM: 5.18
           CH4_U: 4.08
-        # PLACEHOLDER: not measured.  Only 1 Voyager 1 frame gave a pointing fix, too few
-        # stars to fit a width.
+        # Gaussian sigma of a star, in pixels of the geometrically corrected image: the
+        # median over frames of each frame's median sigma, 1.22 +- 0.03.  The star median is
+        # 1.21 (135 stars on 23 frames, p16-p84 1.06-1.44).  Every star is on a
+        # frame under 100 s and almost all read out at 1:1.  A star counts only if the stars
+        # alone fix the frame, its peak lies within 3 px of the prediction, and its fitted
+        # sigma is at least 0.6 px with a residual of at most 0.15 and an axis ratio of at
+        # most 2 (width-only acceptance).  The remaining ~2,950 Voyager 1 frames (short body
+        # exposures, which gave width stars per 250 frames of 140, 17, 1, 1) were not run.
+        # Voyager 1 measures about 0.1 to 0.2 px wider than Voyager 2 at the same readout
+        # and exposure.
         psf_sigma:
-          ALL: 3.0
+          ALL: 1.2
 
     # Voyager 2 narrow-angle camera.
     vgiss_2_nac:
@@ -235,6 +251,8 @@ instruments:
         # about 0.8 px; platform motion elongates a long exposure.  The archive's despike
         # step cut the cores of 11 of those stars, which widens them; the 42 intact stars on
         # 13 frames give 1.21 px, the same value.
+        # Most of those frames are 100 s or longer (1.25 px there); under 100 s, 7 stars
+        # give 0.99 px.
         psf_sigma:
           ALL: 1.2
 
@@ -306,5 +324,7 @@ instruments:
         # median of 213 stars on 26 frames read out at 5:1 (p16-p84 0.99-1.49).  The
         # archive's despike step cut the cores of 64 of those stars, which widens them; the
         # 149 intact stars give 1.06 px, which rounds to the same value.
+        # This is a short-exposure value: over frames of all exposures the median is 1.18 px
+        # (1.12 px under 100 s, 1.38 px at 100 s and over).
         psf_sigma:
           ALL: 1.1

@@ -176,15 +176,17 @@ navigation of Voyager images reached stars about 2 magnitudes fainter. Each fact
 ten in exposure reaches 2.5 magnitudes deeper, high gain reaches about 1.5 magnitudes
 deeper, and the other filters reach 0.7 to 5.4 magnitudes less deep than the clear
 one. The navigator expects a star's light to spread with a Gaussian sigma of 1.2
-pixels on the Voyager 2 narrow-angle camera and 1.1 pixels on the Voyager 2
-wide-angle camera. For each Voyager 2 camera the star width, how bright a star reads
-through the clear filter at low gain, and the faintest signal the camera shows were
-measured on star fields where the stars alone fixed the pointing. The other filters
-and high gain follow from the published calibration of Benesh and Jepsen (1978),
-because too few of the stars in those fields were taken through them to measure.
-Only one Voyager 1 frame could be fixed that way, so the Voyager 1 limits are scaled
-from Voyager 2's by the cameras' sensitivities measured before launch, and the
-Voyager 1 star width is a placeholder of 3 pixels.
+pixels on the Voyager 2 narrow-angle camera, 1.1 pixels on the Voyager 2 wide-angle
+camera, 1.1 pixels on the Voyager 1 narrow-angle camera, and 1.2 pixels on the
+Voyager 1 wide-angle camera. For each Voyager 2 camera the star width, how bright a
+star reads through the clear filter at low gain, and the faintest signal the camera
+shows were measured on star fields where the stars alone fixed the pointing. The other
+filters and high gain follow from the published calibration of Benesh and Jepsen
+(1978), because too few of the stars in those fields were taken through them to
+measure. Only one Voyager 1 frame could be fixed that way, so the Voyager 1 limits
+are scaled from Voyager 2's by the cameras' sensitivities measured before launch. The
+Voyager 1 star width was measured on frames where a looser agreement among at least
+two stars fixed the pointing; the narrow-angle value rests on 8 frames.
 
 **Missing pixels.** The marker is ``0``.
 
@@ -373,8 +375,7 @@ Known limitations
 * The Voyager 1 cameras have no twist or distortion measurement at all: the
   cohort holds no Voyager 1 frame that locked.
 * The Voyager 1 star limits are scaled from Voyager 2 rather than measured, and the
-  Voyager 1 star width is a placeholder, about two and a half times the Voyager 2
-  values.
+  Voyager 1 narrow-angle star width rests on 8 frames.
 * The four simulator cameras carry the same distortion parameters, taken
   from the Voyager 2 wide angle measurement, which under-represents the spread
   between the four cameras' optics.
