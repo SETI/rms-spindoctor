@@ -49,6 +49,13 @@ Each surface minus its blur keeps limbs, terminators, and surface detail, and dr
 brightness that varies over more than a few pixels.
 """
 
+CROSS_POWER_WINDOW_HALF_WIDTH_PX: float = 0.5
+"""Half the width, per axis, of the window the cross-power refinements search.
+
+The window is centered on the whole-pixel candidate, or for ``'highpass_cross_power'`` on
+the NCC quadratic fit's maximum.  A maximum on its border is where the search stopped.
+"""
+
 NCC_QUADRATIC_MAX_SHIFT_PX: float = 1.0
 """Largest distance, per axis, the quadratic fit may move the offset from the whole pixel.
 
