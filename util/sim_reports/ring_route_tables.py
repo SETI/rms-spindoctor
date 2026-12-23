@@ -1,0 +1,502 @@
+"""Band tables of the ring route study (#1693).
+
+:mod:`util.sim_reports.ring_route_study` navigates the grid of simulated Saturn ring frames
+and appends one record per frame and route to a JSON Lines file.  This module turns those
+records into the tables of the report: for each route and each band of the mean radial
+resolution that the ring model computed, the share of frames that give an answer, the
+error against the planted offset, the error in units of the reported sigma, and the share
+of accepted answers that are wrong.
+
+An answer is accepted when the technique reports an offset and does not flag it spurious
+(or, for the fused answer, when the status is ``success``).  It is wrong when its error
+along the axes its covariance observes is :data:`WRONG_PX` or more.  A ring edge that is a
+straight line in the frame leaves the offset along it unobserved, and the full error then
+holds a component that no result can recover; the tables give both errors.
+
+The production route's records are the forced route that the resolution selects, since
+the production routing is the same navigation with the packaged threshold.  Where a
+production route was navigated, its record replaces the derived one.
+
+Invoked as ``python -m util.sim_reports.ring_route_tables --results FILE --out DIR``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import matplotlib
+
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import numpy as np
+from util.sim_reports.ring_route_study import (
+    LOOK_LONGITUDE_DEG,
+    OPENINGS_DEG,
+    ROUTES,
+    read_records,
+)
+
+BANDS_KM_PER_PX: tuple[tuple[float, float], ...] = (
+    (0.0, 2.0),
+    (2.0, 5.0),
+    (5.0, 10.0),
+    (10.0, 25.0),
+    (25.0, 50.0),
+    (50.0, 100.0),
+    (100.0, 300.0),
+    (300.0, 1000.0),
+    (1000.0, math.inf),
+)
+"""The resolution bands of the report, in km per pixel.  The last one lies past the 131-frame
+study's coarsest band."""
+
+
+WRONG_PX = 1.0
+"""An accepted answer this far from the planted offset is wrong, in pixels.  The 131-frame
+study's own definition is not recorded in the repository; the radius is this study's."""
+
+
+ROUTED = 'routed'
+"""The technique argument that means the technique a production record's route chose."""
+
+
+def band_of(resolution: float | None) -> int | None:
+    """Return the index in :data:`BANDS_KM_PER_PX` of a resolution.
+
+    Parameters:
+        resolution: The mean radial resolution, in km per pixel.
+
+    Returns:
+        The band's index, or None when there is no resolution.
+    """
+    if resolution is None:
+        return None
+    for index, (low, high) in enumerate(BANDS_KM_PER_PX):
+        if low <= resolution < high:
+            return index
+    return None
+
+
+def route_taken(record: Mapping[str, Any]) -> str:
+    """Return the route a frame's ring model took, from the features it emitted.
+
+    Parameters:
+        record: One frame-and-route record.
+
+    Returns:
+        ``'edge'``, ``'annulus'``, ``'both'``, or ``'none'``.
+    """
+    emitted = record.get('emitted') or {}
+    edge = int(emitted.get('RING_EDGE', 0)) > 0
+    annulus = int(emitted.get('RING_ANNULUS', 0)) > 0
+    if edge and annulus:
+        return 'both'
+    if edge:
+        return 'edge'
+    if annulus:
+        return 'annulus'
+    return 'none'
+
+
+def technique_for_route(route: str) -> str:
+    """Return the ring technique a forced route feeds.
+
+    Parameters:
+        route: ``'edge'`` or ``'annulus'``.
+
+    Returns:
+        The technique's name.
+    """
+    return 'RingEdgeNav' if route == 'edge' else 'RingAnnulusNav'
+
+
+def percentile(values: Sequence[float], q: float) -> float | None:
+    """Return a percentile of some values, or None when there are none.
+
+    Parameters:
+        values: The values.
+        q: The percentile, from 0 to 100.
+
+    Returns:
+        The percentile.
+    """
+    if not values:
+        return None
+    return float(np.percentile(np.asarray(values, dtype=np.float64), q))
+
+
+def _summarize(
+    records: Sequence[Mapping[str, Any]], accepted: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """Summarize the accepted answers among some records.
+
+    Each accepted answer is a mapping with ``error_px`` (the distance from the planted
+    offset), ``error_obs_px`` (the error along the observed axes), ``rank`` (the number of
+    observed axes), and ``error_sigmas``.
+
+    Parameters:
+        records: All the records of the band.
+        accepted: The accepted answers among them.
+
+    Returns:
+        The frame count and the number answered.  Then the shares answered, answered on one
+        axis only, and wrong by each measure.  Then the median and 90th percentile of the
+        observed-axis error and of the full error, and the median error in sigmas.  Last, the
+        share of all the band's frames that got an accepted answer within :data:`WRONG_PX`.
+    """
+    obs = [float(e['error_obs_px']) for e in accepted if e.get('error_obs_px') is not None]
+    full = [float(e['error_px']) for e in accepted]
+    sigmas = [float(e['error_sigmas']) for e in accepted if e.get('error_sigmas') is not None]
+    count = len(accepted)
+    return {
+        'frames': len(records),
+        'answered': count,
+        'share_answered': (count / len(records)) if records else None,
+        'share_rank1': (sum(1 for e in accepted if e.get('rank') == 1) / count) if count else None,
+        'median_obs_px': percentile(obs, 50.0),
+        'p90_obs_px': percentile(obs, 90.0),
+        'median_2d_px': percentile(full, 50.0),
+        'p90_2d_px': percentile(full, 90.0),
+        'median_error_sigmas': percentile(sigmas, 50.0),
+        'share_wrong': (sum(1 for x in obs if x >= WRONG_PX) / len(obs)) if obs else None,
+        'share_right_of_frames': (
+            (sum(1 for x in obs if x < WRONG_PX) / len(records)) if records else None
+        ),
+        'share_wrong_2d': (sum(1 for x in full if x >= WRONG_PX) / count) if count else None,
+    }
+
+
+def technique_row(records: Sequence[Mapping[str, Any]], technique: str) -> dict[str, Any]:
+    """Summarize one ring technique's own answers over some records.
+
+    An answer is accepted when the technique reported an offset and did not flag it
+    spurious.  It is wrong when its error along the observed axes is :data:`WRONG_PX` or
+    more.  The full error counts the along-edge component too, which a straight edge leaves
+    unobserved.
+
+    Parameters:
+        records: The records of one route, all in one band.
+        technique: The technique's name, or :data:`ROUTED` for the technique that the
+            record's production route chose.
+
+    Returns:
+        The fields of :func:`_summarize`.
+    """
+    accepted = []
+    for record in records:
+        name = (
+            technique_for_route(str(record.get('route_chosen')))
+            if technique == ROUTED
+            else technique
+        )
+        entry = record.get(name)
+        if entry is not None and not entry['spurious'] and entry['error_px'] is not None:
+            accepted.append(entry)
+    return _summarize(records, accepted)
+
+
+def fused_row(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize the fused result over some records.
+
+    A fused answer is accepted when the status is ``success``.
+
+    Parameters:
+        records: The records of one route, all in one band.
+
+    Returns:
+        The fields of :func:`_summarize`.
+    """
+    accepted = [
+        {
+            'error_px': r['fused_error_px'],
+            'error_obs_px': r.get('fused_error_obs_px'),
+            'rank': r.get('fused_rank'),
+            'error_sigmas': r.get('fused_error_sigmas'),
+        }
+        for r in records
+        if r.get('status') == 'success' and r.get('fused_error_px') is not None
+    ]
+    return _summarize(records, accepted)
+
+
+def band_table(
+    records: Iterable[Mapping[str, Any]],
+    route: str,
+    *,
+    technique: str | None,
+    where: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Tabulate one forced route by resolution band.
+
+    The band of a frame is the mean radial resolution that its ring model computed.
+
+    Parameters:
+        records: All the records.
+        route: The forced route: a key of :data:`ROUTES`.
+        technique: The ring technique to summarize, or None for the fused result.
+        where: Record fields that a record must equal to count, such as ``{'look': 'ansa'}``.
+
+    Returns:
+        One row per band that holds a frame, each with the band's limits.
+    """
+    chosen = [
+        r
+        for r in records
+        if r.get('route_forced') == route
+        and 'error' not in r
+        and all(r.get(k) == v for k, v in (where or {}).items())
+    ]
+    rows = []
+    for index, (low, high) in enumerate(BANDS_KM_PER_PX):
+        in_band = [r for r in chosen if band_of(r.get('mean_resolution_km_px')) == index]
+        if not in_band:
+            continue
+        row = technique_row(in_band, technique) if technique else fused_row(in_band)
+        rows.append({'low': low, 'high': high, **row})
+    return rows
+
+
+def format_table(rows: Sequence[Mapping[str, Any]]) -> str:
+    """Format band rows as a plain-text table.
+
+    The columns are the band, the frames, the answers, the share answered and the share of
+    those answers that used one axis only, the median and 90th percentile of the error along
+    the observed axes (obs) and of the full error (2d), the median error in sigmas, and the
+    share of answers wrong by the observed-axis error and by the full error, and the share of
+    all the band's frames with an accepted answer that is right.
+
+    Parameters:
+        rows: The rows from :func:`band_table`.
+
+    Returns:
+        The table.
+    """
+
+    def cell(value: Any, spec: str, width: int) -> str:
+        """Format one value, or a dash when it is missing."""
+        return ('-' if value is None else format(value, spec)).rjust(width)
+
+    lines = [
+        'band km/px      frames  ans share rank1 | med_obs p90_obs  med_2d  p90_2d | '
+        'med_sig | wrong wrong2d | right_of_frames'
+    ]
+    for row in rows:
+        high = 'inf' if math.isinf(row['high']) else f'{row["high"]:g}'
+        lines.append(
+            f'{row["low"]:>5g}-{high:<8} {row["frames"]:>6} {row["answered"]:>4} '
+            f'{cell(row["share_answered"], ".2f", 5)} {cell(row["share_rank1"], ".2f", 5)} | '
+            f'{cell(row["median_obs_px"], ".3f", 7)} {cell(row["p90_obs_px"], ".3f", 7)} '
+            f'{cell(row["median_2d_px"], ".3f", 7)} {cell(row["p90_2d_px"], ".3f", 7)} | '
+            f'{cell(row["median_error_sigmas"], ".1f", 7)} | '
+            f'{cell(row["share_wrong"], ".2f", 5)} {cell(row["share_wrong_2d"], ".2f", 7)} | '
+            f'{cell(row["share_right_of_frames"], ".2f", 15)}'
+        )
+    return '\n'.join(lines)
+
+
+def production_threshold_km_per_px() -> float:
+    """Return the packaged Saturn threshold that the production routing applies.
+
+    Returns:
+        The threshold, in km per pixel.
+    """
+    from util.ring_frame import edge_scale_limit_km_per_px
+
+    return edge_scale_limit_km_per_px()
+
+
+def with_production(
+    records: Sequence[Mapping[str, Any]], *, threshold: float
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Add the production route's record to each frame that lacks one.
+
+    With the packaged threshold a frame takes the edge route when the model's mean
+    resolution is below it and the annulus route otherwise.  That is the forced route's own
+    navigation, with the same configuration but for the threshold.  The record of a frame
+    whose production route was navigated is kept, and compared with the derived one.
+
+    Parameters:
+        records: The records of the forced routes, and any production records.
+        threshold: The production threshold, in km per pixel.
+
+    Returns:
+        The records with a production record for every frame that has the forced route its
+        resolution selects, the number of frames whose navigated production record matched
+        the derived one in status and fused error, and the number that did not.
+    """
+    by_key: dict[str, dict[str, Mapping[str, Any]]] = {}
+    for record in records:
+        by_key.setdefault(str(record['key']), {})[str(record['route_forced'])] = record
+    out = [dict(r) for r in records if r.get('route_forced') != 'production']
+    matched = differed = 0
+    for routes in by_key.values():
+        edge = routes.get('edge')
+        if edge is None or 'error' in edge or edge.get('mean_resolution_km_px') is None:
+            continue
+        chosen = 'edge' if float(edge['mean_resolution_km_px']) < threshold else 'annulus'
+        source = routes.get(chosen)
+        if source is None or 'error' in source:
+            continue
+        derived = {**source, 'route_forced': 'production', 'route_chosen': chosen}
+        actual = routes.get('production')
+        if actual is not None and 'error' not in actual:
+            same_error = actual.get('fused_error_px') == derived.get('fused_error_px') or (
+                actual.get('fused_error_px') is not None
+                and derived.get('fused_error_px') is not None
+                and abs(actual['fused_error_px'] - derived['fused_error_px']) < 1.0e-6
+            )
+            if actual.get('status') == derived.get('status') and same_error:
+                matched += 1
+            else:
+                differed += 1
+            derived = {**actual, 'route_chosen': chosen}
+        out.append(derived)
+    return out, matched, differed
+
+
+def splits(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """List the subsets that the report tabulates, each as a name and a record filter.
+
+    Parameters:
+        records: The records.
+
+    Returns:
+        The all-frames subset, then one per look point, then one per ring opening.
+    """
+    out: list[tuple[str, dict[str, Any]]] = [('all frames', {})]
+    out.extend((f'look {look}', {'look': look}) for look in LOOK_LONGITUDE_DEG)
+    out.extend(
+        (f'opening {opening:g} deg', {'opening': opening})
+        for opening in OPENINGS_DEG
+        if any(r.get('opening') == opening for r in records)
+    )
+    return out
+
+
+def build_report(
+    records: Sequence[Mapping[str, Any]], *, threshold: float
+) -> tuple[str, dict[str, Any]]:
+    """Tabulate the records by route and resolution band.
+
+    The tables are the ring technique's own answers on each route, then the fused answers,
+    each for all frames and for each look point and opening.  The production route's tables
+    read the technique that the production routing chose.
+
+    Parameters:
+        records: The records read from the results file.
+        threshold: The production threshold, in km per pixel.
+
+    Returns:
+        The report text and the same tables as a mapping for a JSON file.
+    """
+    full, matched, differed = with_production(records, threshold=threshold)
+    failed = sum(1 for r in records if 'error' in r)
+    lines = [
+        f'{len(records)} records, {failed} that raised.  Production records derived from the '
+        f'forced route the resolution selects (threshold {threshold:g} km/px); navigated '
+        f'production records agreed with the derived ones on {matched} frames and differed on '
+        f'{differed}.',
+        f'An accepted answer is wrong at {WRONG_PX:g} px or more from the planted offset.',
+    ]
+    tables: dict[str, Any] = {}
+    for route in ROUTES:
+        for scope, technique in (
+            ('technique', ROUTED if route == 'production' else technique_for_route(route)),
+            ('fused', None),
+        ):
+            for name, where in splits(full):
+                rows = band_table(full, route, technique=technique, where=where)
+                if not rows:
+                    continue
+                title = f'route {route}, {scope} answer, {name}'
+                tables[title] = rows
+                lines.extend(['', title, format_table(rows)])
+    return '\n'.join(lines), tables
+
+
+_FIGURE_ROUTES = (
+    ('edge', 'RingEdgeNav, edge route forced', '#c0392b'),
+    ('annulus', 'RingAnnulusNav, annulus route forced', '#1f77b4'),
+)
+
+
+def plot_bands(tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path) -> None:
+    """Draw each ring technique's answers by resolution band.
+
+    The three panels are the share of frames that give an answer, the median error along the
+    observed axes, and the share of accepted answers that are wrong.  Each has a line for the
+    edge route forced and one for the annulus route forced, over all frames.  The bands are
+    equally spaced on the axis, and the dashed line marks the packaged threshold.
+
+    Parameters:
+        tables: The tables from :func:`build_report`, keyed by title.
+        path: The PNG to write.
+    """
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.2), sharex=True)
+    panels = (
+        ('share_answered', 'share of frames with an accepted answer', False),
+        ('median_obs_px', 'median error along observed axes (px)', True),
+        ('share_wrong', f'share of accepted answers wrong (>= {WRONG_PX:g} px)', False),
+    )
+    labels: list[str] = []
+    for route, label, color in _FIGURE_ROUTES:
+        rows = tables.get(f'route {route}, technique answer, all frames', [])
+        if len(rows) > len(labels):
+            labels = [_band_label(row) for row in rows]
+        for axis, (key, _, _) in zip(axes, panels, strict=True):
+            points = [(index, row[key]) for index, row in enumerate(rows) if row[key] is not None]
+            if points:
+                axis.plot(*zip(*points, strict=True), 'o-', color=color, label=label)
+    for axis, (_, title, logarithmic) in zip(axes, panels, strict=True):
+        axis.set_title(title, fontsize=10)
+        axis.set_xticks(range(len(labels)), labels, rotation=45, ha='right')
+        axis.set_xlabel('mean radial resolution (km/px)')
+        axis.grid(alpha=0.3)
+        if logarithmic:
+            axis.set_yscale('log')
+        else:
+            axis.set_ylim(-0.03, 1.03)
+    axes[0].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
+
+def _band_label(row: Mapping[str, Any]) -> str:
+    """Return the axis label of a band row."""
+    high = 'inf' if math.isinf(row['high']) else f'{row["high"]:g}'
+    return f'{row["low"]:g}-{high}'
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Write the band tables of a results file.
+
+    Parameters:
+        argv: The command line, or None for ``sys.argv``.
+
+    Returns:
+        The exit status.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--results', type=Path, required=True, help='JSON Lines results file')
+    parser.add_argument('--out', type=Path, required=True, help='directory for the tables')
+    args = parser.parse_args(argv)
+    text, tables = build_report(
+        read_records(args.results), threshold=production_threshold_km_per_px()
+    )
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / 'band_tables.txt').write_text(text + '\n')
+    (args.out / 'band_tables.json').write_text(json.dumps(tables, indent=1) + '\n')
+    plot_bands(tables, args.out / 'band_errors.png')
+    print(text)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
