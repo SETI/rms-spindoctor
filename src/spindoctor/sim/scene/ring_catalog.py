@@ -612,8 +612,8 @@ def scene_ring_occlusion_config(
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        A new configuration made of ``config``'s overrides, with the same override files
-        reported, and a layer that sets ``sky.titan.navigation.ring_occlusion_radii_km``.
+        A new configuration holding every layer of ``config``, with the same override files
+        reported, and then a layer that sets ``sky.titan.navigation.ring_occlusion_radii_km``.
     """
     inner = math.inf
     outer = -math.inf
@@ -628,4 +628,4 @@ def scene_ring_occlusion_config(
         {'sky': {'titan': {'navigation': {'ring_occlusion_radii_km': list(annulus)}}}},
         'scene ring extent',
     )
-    return Config(overrides=(*config._overrides, layer), override_paths=config.override_paths)
+    return config.with_layer(layer)
