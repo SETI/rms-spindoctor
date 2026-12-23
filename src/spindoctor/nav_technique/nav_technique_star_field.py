@@ -291,7 +291,7 @@ def _wide_offset_false_lock_expectation(
         n_catalog: Number of predicted catalog stars.
         n_detected: Number of detected image sources.
         tolerance_px: Inlier match radius in pixels.
-        image_area_px2: Area in square pixels of the pixels the sensor read, where the
+        image_area_px2: Area in square pixels of the pixels that the sensor read, where the
             detections fall (detection density denominator).
 
     Returns:
@@ -421,7 +421,7 @@ def _detect_image_sources(
         read_box = box[~lost]
         bg = float(np.median(read_box if read_box.size else box))
         # A lost pixel holds the fill, which a negative sky (after a bandpass filter)
-        # would weigh as light, so it carries no weight.
+        # would weigh as light, so its weight is zero.
         weights = np.where(lost, 0.0, np.clip(box - bg, 0.0, None))
         total = float(weights.sum())
         if total <= 0.0:
