@@ -25,6 +25,7 @@ from typing import cast
 
 import numpy as np
 from scipy.ndimage import (
+    binary_erosion,
     distance_transform_edt,
     gaussian_filter,
     grey_dilation,  # codespell:ignore grey -- scipy spells it that way
@@ -32,13 +33,57 @@ from scipy.ndimage import (
     sobel,
 )
 
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'NORMALIZED_BLUR_MIN_WEIGHT',
     'NavFilterKind',
     'NavFilterSpec',
     'apply_filter',
+    'apply_filter_to_read_pixels',
+    'normalized_gaussian',
 ]
+
+
+NORMALIZED_BLUR_MIN_WEIGHT: float = 0.25
+"""Smallest read weight at which a normalized blur is valid.
+
+The read weight of a pixel is the Gaussian-blurred fraction of its neighborhood that
+was read.  A read pixel on a straight boundary of unread pixels has a weight near 0.66
+and one at a convex corner near 0.43, so 0.25 keeps every read pixel beside a boundary
+and drops isolated read specks.  The blurred value is divided by the weight, which
+raises its noise by at most ``sqrt(1 / 0.25)``, a factor of 2.
+"""
+
+
+def normalized_gaussian(
+    image: NDArrayFloatType,
+    read_mask: NDArrayBoolType,
+    sigma_px: float,
+    *,
+    min_weight: float = NORMALIZED_BLUR_MIN_WEIGHT,
+) -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Blur ``image`` with a Gaussian that sees only the read pixels.
+
+    The blur is a normalized convolution: the Gaussian of the read pixels' values
+    (unread pixels count as 0.0 in the numerator) divided by the Gaussian of the read
+    indicator.  No value an unread pixel holds enters the result.
+
+    Parameters:
+        image: 2-D image array; its values at unread pixels are never used.
+        read_mask: ``True`` where a pixel was read, of the same shape as ``image``.
+        sigma_px: Gaussian sigma in pixels, the same on both axes.
+        min_weight: Smallest read weight at which the output is valid.
+
+    Returns:
+        ``(smoothed, valid)``: the blurred image, 0.0 where it is not valid, and the mask
+        of valid pixels (read pixels whose read weight is at least ``min_weight``).
+    """
+    numerator = gaussian_filter(np.where(read_mask, image, 0.0).astype(np.float64), sigma_px)
+    weight = gaussian_filter(read_mask.astype(np.float64), sigma_px)
+    valid = read_mask & (weight >= min_weight)
+    smoothed = np.where(valid, numerator / np.where(valid, weight, 1.0), 0.0)
+    return cast(NDArrayFloatType, smoothed), cast(NDArrayBoolType, valid)
 
 
 class NavFilterKind(Enum):
@@ -261,6 +306,50 @@ def _apply_distance_transform(arr: NDArrayFloatType, spec: NavFilterSpec) -> NDA
     if spec.dt_half_width_px > 0:
         dt = np.minimum(dt, spec.dt_half_width_px)
     return cast(NDArrayFloatType, dt.astype(np.float64))
+
+
+def apply_filter_to_read_pixels(
+    image: NDArrayFloatType, spec: NavFilterSpec, read_mask: NDArrayBoolType
+) -> NDArrayFloatType:
+    """Apply an image filter that uses the read pixels alone.
+
+    Each Gaussian is a normalized convolution (:func:`normalized_gaussian`).  A bandpass
+    is valid where both of its Gaussians are, a gradient of a Gaussian where every pixel
+    of the 3x3 Sobel stencil is valid, and a dilation where a read pixel lies under its
+    element.  The result is 0.0 wherever it is not valid, and no value of an unread pixel
+    enters it.
+
+    Parameters:
+        image: 2-D image array; its values at unread pixels are never used.
+        spec: The filter; its kind is ``BANDPASS_DOG``, ``ISOTROPIC_GAUSSIAN``,
+            ``GRADIENT_OF_GAUSSIAN``, or ``MORPH_DILATE``.
+        read_mask: ``True`` where a pixel was read, of the same shape as ``image``.
+
+    Returns:
+        The filtered float64 image.
+
+    Raises:
+        ValueError: if ``spec.kind`` is not one of those four.
+    """
+    if spec.kind is NavFilterKind.BANDPASS_DOG:
+        lo, hi = spec.bandpass_cutoffs_px
+        light, light_valid = normalized_gaussian(image, read_mask, hi)
+        heavy, heavy_valid = normalized_gaussian(image, read_mask, lo)
+        return cast(NDArrayFloatType, np.where(light_valid & heavy_valid, light - heavy, 0.0))
+    if spec.kind is NavFilterKind.ISOTROPIC_GAUSSIAN:
+        smoothed, _ = normalized_gaussian(image, read_mask, spec.sigma_xy[0])
+        return smoothed
+    if spec.kind is NavFilterKind.GRADIENT_OF_GAUSSIAN:
+        smoothed, valid = normalized_gaussian(image, read_mask, spec.sigma_xy[0])
+        stencil = binary_erosion(valid, structure=np.ones((3, 3), bool))
+        gv = sobel(smoothed, axis=0, mode='constant', cval=0.0)
+        gu = sobel(smoothed, axis=1, mode='constant', cval=0.0)
+        return cast(NDArrayFloatType, np.where(stencil, np.hypot(gv, gu), 0.0))
+    if spec.kind is NavFilterKind.MORPH_DILATE:
+        reads = np.where(read_mask, image, -np.inf).astype(np.float64)
+        dilated = _apply_morph_dilate(reads, spec)
+        return cast(NDArrayFloatType, np.where(np.isfinite(dilated), dilated, 0.0))
+    raise ValueError(f'{spec.kind.name} has no read-pixel form')
 
 
 def apply_filter(arr: NDArrayFloatType, spec: NavFilterSpec) -> NDArrayFloatType:
