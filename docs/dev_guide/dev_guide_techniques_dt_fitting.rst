@@ -14,7 +14,12 @@ the pipeline:
 numerical helpers — coarse integer cross-correlation, polarity filtering, Tukey biweight
 weights, Levenberg-Marquardt sub-pixel refinement, and an information-matrix-to-covariance
 helper — and lets each technique assemble its own vertex / normal / sigma arrays before calling
-in.
+in. The orchestrator first removes, with
+:func:`~spindoctor.nav_technique.dt_fitting.drop_unread_vertices`, every polyline vertex whose
+rounded position is an unread pixel or the neighbor of one, because the image gradient there is
+not valid and a zero would read as a disagreement of polarity. Each technique's minimum-vertex
+test then counts only the vertices that remain. The position is the model's own, before any
+offset.
 
 Because this page documents algorithmic infrastructure rather than a directly-configurable
 component, the Configuration section is short: the only knobs are module-level default

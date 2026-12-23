@@ -87,10 +87,10 @@ the magnitude lets one strong step outweigh any number of faint texture edges.
 :func:`~spindoctor.nav_technique.dt_fitting.coarse_edge_strength_search_scored` finds the
 shift that maximizes it. The overlap seed is kept when its own edge-strength score is at
 least ``coarse_strength_keep_ratio`` of that maximum, and the strongest alignment seeds
-the fit otherwise. Edges within ``coarse_sensor_margin_px`` of the sensor boundary are left
-out of both scores: the step from the image onto the zero-padded margin of the extended
-frame is usually the strongest edge present, and a ring edge running near the frame border
-would otherwise lock onto it. A fit is marked spurious when the plain match fraction at
+the fit otherwise. Edges within ``coarse_sensor_margin_px`` of an unread pixel are left
+out of both scores: the margin of the extended frame and the lines the sensor never read
+hold no measurement, and a ring edge running near them would otherwise lock onto the strong
+edge a read pixel makes against them. A fit is marked spurious when the plain match fraction at
 the chosen shift is below ``spurious_min_coarse_peak_fraction``. When rotation is fit, the
 whole choice is made at each angle of a grid within the rotation limit, with the model
 turned about its vertex centroid, and the seed with the highest match fraction, within its
@@ -440,7 +440,7 @@ below are the packaged ones.
   alignment in the search window; otherwise the strongest alignment seeds the fit (see
   `The coarse seed`_). Must lie in ``[0, 1]``.
 - ``coarse_sensor_margin_px`` — int, packaged value ``5`` px. Detected edges within this
-  many pixels of the sensor boundary are left out of the edge-strength scores (see `The
+  many pixels of an unread pixel are left out of the edge-strength scores (see `The
   coarse seed`_). Five pixels covers the reach of the 1.2 px gradient smoothing into the
   frame. Must be a non-negative integer.
 - ``spurious_min_edge_strength_fraction`` — float, packaged value ``0.005``. A converged
@@ -559,7 +559,7 @@ Call path traced through
    concatenate the per-feature vertex / normal / sigma arrays.
 3. Pull the search-window margin off the observation via
    :func:`~spindoctor.nav_technique.nav_technique.search_window_for_obs` and erode the
-   sensor mask by ``coarse_sensor_margin_px``. Run
+   read-pixel mask by ``coarse_sensor_margin_px``. Run
    :func:`~spindoctor.nav_technique.dt_fitting.coarse_ncc_search_scored` for the overlap
    seed and :func:`~spindoctor.nav_technique.dt_fitting.coarse_edge_strength_search_scored`
    for the strongest alignment, and keep the overlap seed unless its edge-strength score

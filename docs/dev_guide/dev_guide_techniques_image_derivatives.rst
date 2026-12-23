@@ -31,8 +31,8 @@ products that downstream polyline fitters can sample cheaply.
 Gaussian smoothing then Sobel
 -----------------------------
 
-The raw image is first smoothed by an isotropic Gaussian with a per-pixel standard deviation
-matched to the typical instrument PSF. The smoothing serves two purposes: it removes
+The raw image is first smoothed by an isotropic Gaussian, taken over the read pixels (see
+`Unread pixels`_), with a per-pixel standard deviation matched to the typical instrument PSF. The smoothing serves two purposes: it removes
 single-pixel noise spikes that would otherwise dominate the gradient, and it rounds the
 discrete edge profile so the bilinear-DT samples taken later by the LM refiner are
 differentiable.
@@ -90,33 +90,31 @@ gradient at that location. An entirely empty thresholded mask falls back to a sa
 (every pixel at the cap), so downstream consumers always see a fully defined array even when
 the input image carries no signal above noise.
 
-Missing pixels
---------------
+Unread pixels
+-------------
 
-A missing pixel, on a line the sensor never read out or in a dropped packet, holds only the
-fill the orchestrator gave it. Next to lit sky or a lit body the fill is a step, and the
-smoothing and the Sobel pass would turn it into a strong edge along every boundary between
-read and missing pixels, which the DT techniques could fit. So each entry point takes the
-missing-pixel mask and the sensor mask, and before the smoothing it fills every missing
-pixel from the read pixels with ``fill_missing_pixels``. A missing pixel with read pixels
-above and below it in its column takes the value on the straight line between them, so a
-lost line inside a brightness ramp continues the ramp. Copying the nearest read line into
-the gap would leave half a step on one side of it: on a ramp that rises 10 DN per line,
-which the pass reads as a gradient of 80, the line beside the gap would read about 90, high
-enough to cross an edge threshold between the two. A missing pixel with read pixels on one
-side of it in its column only, as below the last line of a truncated readout, repeats the
-nearest one, and a missing pixel whose column has no read pixel takes the nearest read
-pixel in the frame. That takes the step out of the boundary and leaves the read pixels as
-they are. Leaving out every gradient whose smoothing reaches a missing pixel would also
-take the step out, but it would hide real edges within about six pixels of every lost
-line. The zero padding of the extended frame is not sensor data, so it never gives its
-value: lost lines at the edge of the sensor, nearer the padding than the read lines, would
-otherwise read as 0.0 and put the step back two or three lines from the read data. After
-the Sobel pass, the gradient at every missing pixel is set to 0.0. The filled values say
-nothing about what lies in the missing lines, so no edge is placed there, and an edge that
-runs into the missing lines stops where they begin.
-The orchestrator passes the sensor part of the missing-pixel mask, the one on
-:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`.
+An unread pixel holds no measurement: a sensor pixel on a line the sensor never read out or
+in a dropped packet, and every pixel off the sensor (the extended-FOV padding, the exterior
+of a commanded window, an unreliable edge column). Each entry point takes the mask of unread
+pixels, and no value an unread pixel holds enters any product. Two runs that differ only at
+the unread pixels give identical derivatives.
+
+- The smoothing is a normalized convolution: the Gaussian of the read pixels' values, with
+  unread pixels counting as 0.0, divided by the Gaussian of the read indicator. The result is
+  valid at a read pixel whose read weight is at least 0.25. A read pixel on a straight
+  boundary of unread pixels has a weight near 0.66 and one at a convex corner near 0.43, so
+  the threshold keeps every read pixel beside a boundary and drops isolated read specks.
+  Dividing by the weight raises the noise by at most a factor of 2.
+- The Sobel gradient is valid only where all nine pixels of its stencil are valid, and is
+  0.0 elsewhere, which includes the outermost ring of the array. An edge that runs into
+  unread pixels stops one pixel short of them.
+- The non-maximum suppression compares a pixel only with valid neighbors, and a pixel with
+  an invalid neighbor along its gradient direction is not an edge. No edge lies on a pixel
+  whose gradient is not valid.
+
+No fill of any kind feeds the computation. The step the sensor edge makes against the zero
+padding is not in the products, so the edge strength near the frame border is that of the
+read pixels alone.
 
 Restrictions and assumptions
 ----------------------------
@@ -158,12 +156,12 @@ Restrictions and assumptions
   hold the sky value almost everywhere. With Gaussian noise of 0.2 counts, a tenth of the neighborhoods
   hold more than one value, and below that noise a clean frame's estimate is already the
   count floor.
-- The input image must be 2-D and contain only finite values. NaN or +/-inf pixels would
-  propagate through the Gaussian and Sobel passes and poison every downstream consumer; the
-  pass raises rather than silently degrading. The orchestrator replaces the pixels that
-  carry the per-instrument missing-data marker (``NaN`` pixels too, for a ``NaN`` marker)
-  with a finite fill before invoking this pass, so frames with dropout markers reach the
-  derivative kernels as finite data.
+- The input image must be 2-D and contain only finite values at its read pixels. NaN or +/-inf
+  at a read pixel would propagate through the Gaussian and Sobel passes and poison every
+  downstream consumer; the pass raises rather than silently degrading. The value at an unread
+  pixel is never used and may be anything. The orchestrator writes 0.0 at the pixels that
+  carry the per-instrument missing-data marker (``NaN`` pixels too, for a ``NaN`` marker), so
+  frames with dropout markers reach the derivative kernels as finite data.
 
 Sources of uncertainty
 ----------------------
