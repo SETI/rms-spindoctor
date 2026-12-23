@@ -195,9 +195,6 @@ class BodyBlobTuning:
         max_missing_shift_frac: A blob is dropped when leaving its missing pixels out
             would move the centroid of the body's predicted lit silhouette by more than
             this fraction of the body radius.
-        min_read_kernel_fraction: The smallest fraction of the coarse matched filter's
-            mass that must lie on read pixels at a placement for the placement to be a
-            candidate.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -206,7 +203,6 @@ class BodyBlobTuning:
     model_error_size_frac: NonNeg
     model_error_floor_px: NonNeg
     max_missing_shift_frac: Positive
-    min_read_kernel_fraction: Unit
 
 
 #: A ratio of one brightness to another that a rule requires to be at least 1.

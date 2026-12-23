@@ -282,12 +282,6 @@ navigation:
         # adds 2% to the centroid error the covariance already allows,
         # sqrt(0.05^2 + 0.01^2) = 1.02 * 0.05 (#1207).
         max_missing_shift_frac: 0.01
-        # The coarse matched filter divides what a placement collects by the kernel
-        # mass that lies on read pixels there, so a body over an unread area is not
-        # scored down for the part that was not read.  A placement with less than
-        # this fraction of the kernel read is not a candidate: half of a template
-        # is the least that tells a body from one bright patch of sky.
-        min_read_kernel_fraction: 0.5
 
     body_limb:
       # Sim campaign (seed 20260718, full-truth-axis renderer): n=461

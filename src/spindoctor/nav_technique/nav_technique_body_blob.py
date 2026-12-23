@@ -228,7 +228,6 @@ def _coarse_correlation_offset(
     predicted_center_vu: tuple[float, float],
     margin_vu: tuple[int, int],
     unread_mask_ext: NDArrayBoolType,
-    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a matched-filter correlation.
 
@@ -252,12 +251,8 @@ def _coarse_correlation_offset(
     the residual the caller forms against ``predicted_center_vu``.  For a
     symmetric disc the offset is zero and the shift is just peak-minus-center.
 
-    The response at a placement is the signal the kernel collects divided by the
-    kernel mass that lies on read pixels there, so a placement over an unread area
-    scores as the read part of the kernel does and not lower for the part that was not
-    read.  A placement where less than ``min_read_kernel_fraction`` of the kernel mass
-    is on read pixels (the part past the image edge counts as unread) is not a
-    candidate.
+    The response at a placement is the summed signal under the kernel, with an unread
+    pixel contributing zero.
 
     Parameters:
         image_signal: ``(H, W)`` lit signal (image minus background, clipped
@@ -267,22 +262,16 @@ def _coarse_correlation_offset(
         margin_vu: ``(margin_v, margin_u)`` search half-window about the
             predicted center.
         unread_mask_ext: ``True`` where a pixel was not read, in extfov coordinates.
-        min_read_kernel_fraction: The smallest fraction of the kernel mass that must
-            lie on read pixels at a placement for it to be a candidate.
 
     Returns:
         ``(dv, du)`` integer bbox shift (observed minus predicted lit
         centroid); ``(0, 0)`` when the search window is degenerate or carries
         no signal.
     """
-    kernel_mass = float(kernel.sum())
-    if kernel_mass <= 0.0:
+    if float(kernel.sum()) <= 0.0:
         return (0, 0)
     flipped = kernel[::-1, ::-1]
-    response = fftconvolve(image_signal, flipped, mode='same')
-    read_mass = fftconvolve((~unread_mask_ext).astype(np.float64), flipped, mode='same')
-    enough = read_mass >= min_read_kernel_fraction * kernel_mass
-    response = np.where(enough, response / np.where(enough, read_mass, 1.0), -np.inf)
+    response = fftconvolve(np.where(unread_mask_ext, 0.0, image_signal), flipped, mode='same')
     h, w = image_signal.shape
     pred_v = round(predicted_center_vu[0])
     pred_u = round(predicted_center_vu[1])
@@ -353,7 +342,6 @@ def _coarse_disc_offset(
     predicted_diameter_px: float,
     margin_vu: tuple[int, int],
     unread_mask_ext: NDArrayBoolType,
-    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a filled-disc matched filter.
 
@@ -370,7 +358,6 @@ def _coarse_disc_offset(
         predicted_center_vu,
         margin_vu,
         unread_mask_ext,
-        min_read_kernel_fraction,
     )
 
 
@@ -382,7 +369,6 @@ def _coarse_crescent_offset(
     sub_solar_dir_vu: tuple[float, float],
     margin_vu: tuple[int, int],
     unread_mask_ext: NDArrayBoolType,
-    min_read_kernel_fraction: float,
 ) -> tuple[int, int]:
     """Coarse integer offset from a phase-aware crescent matched filter.
 
@@ -401,7 +387,6 @@ def _coarse_crescent_offset(
         predicted_center_vu,
         margin_vu,
         unread_mask_ext,
-        min_read_kernel_fraction,
     )
 
 
@@ -548,7 +533,6 @@ def _collect_per_blob_residuals(
     prior_offset_vu: tuple[float, float] | None,
     unread_mask_ext: NDArrayBoolType,
     max_missing_shift_frac: float,
-    min_read_kernel_fraction: float,
 ) -> _BlobResiduals:
     """Extract the per-blob ``observed - predicted`` residuals + weights.
 
@@ -605,7 +589,6 @@ def _collect_per_blob_residuals(
                 feature.geometry.predicted_diameter_px,
                 margin_vu,
                 unread_mask_ext,
-                min_read_kernel_fraction,
             )
         elif sub_solar_dir_vu != (0.0, 0.0):
             coarse_offset = _coarse_crescent_offset(
@@ -616,7 +599,6 @@ def _collect_per_blob_residuals(
                 sub_solar_dir_vu,
                 margin_vu,
                 unread_mask_ext,
-                min_read_kernel_fraction,
             )
         else:
             coarse_offset = (0, 0)
@@ -1018,7 +1000,6 @@ class BodyBlobNav(NavTechnique):
                 prior_offset_vu=prior_offset_vu,
                 unread_mask_ext=unread_mask,
                 max_missing_shift_frac=self.tuning.max_missing_shift_frac,
-                min_read_kernel_fraction=self.tuning.min_read_kernel_fraction,
             )
             if not residuals.consumed:
                 return self._fail_no_signal(
