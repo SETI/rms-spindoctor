@@ -73,22 +73,33 @@
 # is not a row is not scaled.
 #
 # Every value was read from the document named in its source during the session that
-# populated the table, with one exception.  The five Verbiscer et al. values were read
+# populated the table, with these exceptions.  The five Verbiscer et al. values were read
 # through a later paper that quotes them, and Phoebe's from the published abstract.
 # Hyperion's row was taken from a secondary source that quotes Verbiscer et al. 2018.  The
 # Janus row was taken from a secondary source that cites Verbiscer et al. 2007.  The primary
-# source of each was not read (operator choice 2026-12-15, #1652).
+# source of each was not read (operator choice 2026-12-15, #1652).  The Epimetheus row was
+# read in Ciarniello et al. 2024, which quotes Verbiscer et al. 2007.  The Pan, Atlas,
+# Prometheus, and Calypso rows were taken from the infobox of each moon's Wikipedia page,
+# which cites Verbiscer et al. 2018 (Pan, Atlas, Prometheus) and Verbiscer et al. 2007
+# (Calypso); no primary source of these four was read (#1683).  The Callirrhoe row was
+# read in its primary source.
 #
 # The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
 # the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
-# body's own geometric albedo, as a stand-in.  Saturn's row carries a Minnaert curve for each filter that a committed scene draws it
-# through (below).
-# Every other row keeps the law at one normal albedo at every phase.
+# body's own geometric albedo, as a stand-in.  Saturn's row carries one measured Minnaert
+# curve for each of three filter combinations (below).  Every other row keeps the law at one
+# normal albedo at every phase.  No published curve was read for Epimetheus, Prometheus,
+# Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
-# simulator draws its haze, not a surface), Epimetheus, and Iapetus (both
-# terrains).
+# simulator draws its haze, not a surface) and Iapetus.  Iapetus has two terrains, a leading
+# hemisphere about a tenth as bright as the trailing one, and the table holds one value per
+# body.  The albedo texture key is a noise field with spots, not a map, so it cannot carry a
+# published Iapetus map.  The sources read give the contrast only as a ratio of about 10
+# (Spencer and Denk 2010, Science 327, 432, abstract as quoted by the ESA Cassini archive;
+# Tamayo, Burns, and Hamilton 2011, Icarus 215, 260, abstract).  No readable source gave
+# the hemisphere values of a geometric or normal albedo, so none is stated (#1683).
 
 sky:
   bodies:
@@ -416,6 +427,50 @@ sky:
           phase_min_deg: 10
           phase_max_deg: 120
           source: 'Mimas curve of Filacchione et al. 2022, Icarus (arXiv:2111.15541), Table .2, the 549 nm row, with each coefficient multiplied by 0.71 / 0.96; a stand-in for a Janus curve, primary Janus curve not read; the fitted phase range from sections 3 and 4'
+      # Epimetheus: the geometric albedo 0.73 +- 0.03 of Verbiscer et al. 2007, read in
+      # Ciarniello et al. 2024 (Space Science Reviews 220, 72, open access), section 6.1,
+      # which quotes it.  The band is not stated there.  The primary source was not read.
+      EPIMETHEUS:
+        quantity: geometric_albedo
+        value: 0.73
+        band: visible (band not stated in the text read)
+        source: 'Primary source: Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815 (not read). Value read in Ciarniello et al. 2024, Space Science Reviews 220, 72, section 6.1, which quotes it; quoted uncertainty 0.03'
+      # Pan, Atlas, and Prometheus: the geometric albedos of Verbiscer et al. 2018, as the
+      # infobox of each moon's Wikipedia page quotes them (page 325 of the chapter).  The
+      # chapter was not read, and the infobox states no band.  Ciarniello et al. 2024, Table 2,
+      # gives whole-disk albedos at 10 degrees of phase (Cassini ISS CL1/CL2, 610 nm) that
+      # are lower: Pan 0.52, Atlas 0.49, Prometheus 0.67.  That quantity is not a row of
+      # this table, so those values are not used.
+      PAN:
+        quantity: geometric_albedo
+        value: 0.86
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Pan (moon) quotes it; quoted uncertainty 0.07; primary source not read'
+      ATLAS:
+        quantity: geometric_albedo
+        value: 0.82
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Atlas (moon) quotes it; quoted uncertainty 0.13; primary source not read'
+      PROMETHEUS:
+        quantity: geometric_albedo
+        value: 1.05
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, Helfenstein, Buratti, and Royer 2018, in Enceladus and the Icy Moons of Saturn (University of Arizona Press), p. 325, as the Wikipedia infobox of Prometheus (moon) quotes it; quoted uncertainty 0.11; primary source not read'
+      # Calypso: the geometric albedo 1.34 +- 0.10 that the Wikipedia infobox of Calypso (moon)
+      # cites from Verbiscer et al. 2007, supporting table S1.  The primary source was not read.
+      CALYPSO:
+        quantity: geometric_albedo
+        value: 1.34
+        band: visible (band not stated in the source quoted)
+        source: 'Verbiscer, French, Showalter, and Helfenstein 2007, Science 315, 815, supporting table S1, as the Wikipedia infobox of Calypso (moon) quotes it; quoted uncertainty 0.10; primary source not read'
+      # Callirrhoe, an irregular moon of Jupiter in the New Horizons LORRI library frames: the
+      # visible geometric albedo from the thermal fit of NEOWISE photometry, read in the
+      # primary source.
+      CALLIRRHOE:
+        quantity: geometric_albedo
+        value: 0.052
+        band: visible (band not stated in the passage read)
+        source: 'Grav et al. 2015, ApJ 809, 3 (arXiv:1505.07820), Table 3 (visible albedo 5.2 +- 1.6 percent) and section 4.9'
       PHOEBE:
         quantity: geometric_albedo
         value: 0.0856
