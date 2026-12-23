@@ -296,7 +296,7 @@ def app_diam_px(target: str, center_res: float | None) -> float | None:
     return 2.0 * r / center_res
 
 
-def resolved(t: pm.SummaryTable, row: list[str]) -> bool:
+def resolved(t: pm.SummaryTable, row: int) -> bool:
     """True when the summary row carries surface lat/lon coverage."""
     return (t.num(row, 'MINIMUM_PLANETOCENTRIC_LATITUDE') is not None
             and t.num(row, 'MINIMUM_IAU_LONGITUDE') is not None)
@@ -429,7 +429,7 @@ def _scan_coiss_volume(vs: dict, volume: str, *,
     def key(fs: str | None) -> str:
         return (fs or '').rsplit('.', 1)[0]
 
-    moon_rows: dict[str, list[list[str]]] = defaultdict(list)
+    moon_rows: dict[str, list[int]] = defaultdict(list)
     for row in moon.rows:
         moon_rows[key(moon.get(row, 'FILE_SPECIFICATION_NAME'))].append(row)
     ring_rows = ({key(ring.get(r, 'FILE_SPECIFICATION_NAME')): r
@@ -847,9 +847,8 @@ def scan_go() -> dict[str, list[dict]]:
         idx = pm.load_table(volset, volume, 'index')
         if not (idx and sky):
             continue
-        inv = pm.load_inventory(volset, volume)
 
-        body_rows: dict[str, list[list[str]]] = defaultdict(list)
+        body_rows: dict[str, list[int]] = defaultdict(list)
         if body:
             for row in body.rows:
                 body_rows[body.get(row, 'FILE_SPECIFICATION_NAME')].append(row)
