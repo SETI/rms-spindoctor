@@ -267,8 +267,15 @@ def test_plot_bands_writes_a_png(tmp_path: Any) -> None:
     records = _pair(10.0, edge_error=0.1, annulus_error=5.0)
     _, tabulated = tables.build_report(records, threshold=25.0)
     path = tmp_path / 'bands.png'
-    tables.plot_bands(tabulated, path)
+    tables.plot_bands(tabulated, path, threshold=25.0)
     assert path.stat().st_size > 0
+
+
+def test_threshold_position_falls_between_the_bands_it_separates() -> None:
+    """The threshold sits between the last band below it and the first above it."""
+    positions = {(10.0, 25.0): 0, (25.0, 50.0): 1, (50.0, 100.0): 2}
+    assert tables.threshold_position(positions, 25.0) == 0.5
+    assert tables.threshold_position(positions, 5.0) is None
 
 
 def test_with_production_keeps_a_navigated_production_record_when_a_forced_route_raised() -> None:

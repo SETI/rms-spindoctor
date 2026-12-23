@@ -885,7 +885,7 @@ def read_records(path: Path) -> list[dict[str, Any]]:
 
 
 def features_in_frame(scene: Mapping[str, Any]) -> list[str]:
-    """List the catalog ring features whose edges fall in a scene's frame.
+    """List the navigable catalog ring features whose edges fall in a scene's frame.
 
     The test traces each feature's edges as circles at their catalog radii through the
     renderer's ring projection, on a coarse grid over the frame.
@@ -905,6 +905,9 @@ def features_in_frame(scene: Mapping[str, Any]) -> list[str]:
     low, high = float(radius.min()), float(radius.max())
     names = []
     for feature in scene['ring_system']['features']:
+        if not feature.get('navigable', True):
+            # A sheet and the helpers that draw a one-sided edge's step are not catalog features.
+            continue
         radii = [feature['orbit']['a_km']]
         if 'outer_orbit' in feature:
             radii.append(feature['outer_orbit']['a_km'])

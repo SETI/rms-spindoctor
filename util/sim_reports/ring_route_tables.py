@@ -522,6 +522,25 @@ def band_positions(tables: Mapping[str, Any]) -> dict[tuple[float, float], int]:
     return {band: index for index, band in enumerate(b for b in BANDS_KM_PER_PX if b in present)}
 
 
+def threshold_position(
+    positions: Mapping[tuple[float, float], int], threshold: float
+) -> float | None:
+    """Return where a threshold falls on the shared band axis.
+
+    Parameters:
+        positions: The band positions from :func:`band_positions`.
+        threshold: The threshold, in km per pixel.
+
+    Returns:
+        The position between the last band below the threshold and the first above it, or
+        None when every band shown lies on one side of it.
+    """
+    below = sum(1 for _, high in positions if high <= threshold)
+    if below in (0, len(positions)):
+        return None
+    return below - 0.5
+
+
 def tables_json(tables: Mapping[str, Any]) -> str:
     """Write the tables as strict JSON.
 
@@ -541,17 +560,20 @@ def tables_json(tables: Mapping[str, Any]) -> str:
     return json.dumps(finite, indent=1, allow_nan=False)
 
 
-def plot_bands(tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path) -> None:
+def plot_bands(
+    tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path, *, threshold: float
+) -> None:
     """Draw each ring technique's answers by resolution band.
 
     The three panels are the share of frames that give an answer, the median error along the
     observed axes, and the share of accepted answers that are wrong.  Each has a line for the
     edge route forced and one for the annulus route forced, over all frames.  The bands are
-    equally spaced on the axis, and the dashed line marks the packaged threshold.
+    equally spaced on the axis, and the dashed line marks the production threshold.
 
     Parameters:
         tables: The tables from :func:`build_report`, keyed by title.
         path: The PNG to write.
+        threshold: The production threshold, in km per pixel.
     """
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.2), sharex=True)
     panels = (
@@ -571,7 +593,10 @@ def plot_bands(tables: Mapping[str, Sequence[Mapping[str, Any]]], path: Path) ->
             ]
             if points:
                 axis.plot(*zip(*points, strict=True), 'o-', color=color, label=label)
+    marker = threshold_position(positions, threshold)
     for axis, (_, title, logarithmic) in zip(axes, panels, strict=True):
+        if marker is not None:
+            axis.axvline(marker, color='gray', linestyle='--', linewidth=1)
         axis.set_title(title, fontsize=10)
         axis.set_xticks(range(len(labels)), labels, rotation=45, ha='right')
         axis.set_xlabel('mean radial resolution (km/px)')
@@ -607,13 +632,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.results.is_file():
         parser.error(f'--results {args.results} is not a file; no tables were written')
-    text, tables = build_report(
-        read_records(args.results), threshold=production_threshold_km_per_px()
-    )
+    threshold = production_threshold_km_per_px()
+    text, tables = build_report(read_records(args.results), threshold=threshold)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / 'band_tables.txt').write_text(text + '\n')
     (args.out / 'band_tables.json').write_text(tables_json(tables) + '\n')
-    plot_bands(tables, args.out / 'band_errors.png')
+    plot_bands(tables, args.out / 'band_errors.png', threshold=threshold)
     print(text)
     return 0
 

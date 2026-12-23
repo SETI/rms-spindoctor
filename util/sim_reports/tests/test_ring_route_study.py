@@ -252,6 +252,13 @@ def test_features_in_frame_names_the_edges_the_frame_holds() -> None:
     assert len(study.features_in_frame(fine)) < len(study.features_in_frame(coarse))
 
 
+def test_features_in_frame_leaves_out_the_sheets_and_step_helpers() -> None:
+    """Only navigable features are listed."""
+    coarse = study.build_scene(1000.0, 45.0, 'ansa', 'committed', None, key='k')
+    navigable = {f['name'] for f in coarse['ring_system']['features'] if f['navigable']}
+    assert set(study.features_in_frame(coarse)) <= navigable
+
+
 def test_sheet_boundary_edge_takes_the_sheet_step() -> None:
     """The A ring inner edge sits at the A sheet boundary and draws no step of its own."""
     from util.ring_frame import ring_epoch
