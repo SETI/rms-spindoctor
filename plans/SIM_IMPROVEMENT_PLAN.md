@@ -776,6 +776,7 @@ The rows below are deferred by the operator. Each moved here from its phase with
 | #907 (was 4e) | **Closed (operator 2026-12-13): the plate scale is done (PRs #1118 and #1561), and #1612 holds the rest.** **Deferred (operator 2026-12-01).** GEOMED plate scale, beam-bend sign, reseau lattice, and a fixed DN scale with no exposure term; each is measured and stated per camera | |
 | #935 (was 4e) | **Deferred (operator 2026-12-01).** The vidicon chain renders no fixed-pattern structure, so `vgiss` does not offer `fixed_pattern`; measure the residual pattern on calibrated frames before adding a stage | |
 | #1490 | **Deferred (operator 2026-12-01).** Measure each Voyager camera's PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
+| #1700 | **Deferred (filed 2026-12-23).** **Affects every Voyager scene.** The four Voyager entries share a vidicon read noise of 0.25 DN per component that the 2026-07-17 realism match chose, fitted to a paired-difference sky sigma that reads about a third low on resampled GEOMED frames; set each camera's value from a cited source or a measurement ahead of the resample, and rerun the comparison with the resample texture on | |
 
 ### Galileo
 
