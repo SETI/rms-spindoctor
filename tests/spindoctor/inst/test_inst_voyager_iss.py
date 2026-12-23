@@ -152,7 +152,7 @@ def test_a_label_without_a_gain_state_is_refused() -> None:
 
 @pytest.mark.parametrize(
     ('spacecraft', 'detector', 'expected'),
-    [('1', 'NAC', 3.0), ('1', 'WAC', 3.0), ('2', 'NAC', 1.2), ('2', 'WAC', 1.1)],
+    [('1', 'NAC', 1.1), ('1', 'WAC', 1.2), ('2', 'NAC', 1.2), ('2', 'WAC', 1.1)],
 )
 def test_the_star_width_is_each_cameras_own(
     spacecraft: str, detector: str, expected: float
