@@ -750,7 +750,10 @@ def test_ring_annulus_correlation_leaves_out_the_missing_pixels(
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The correlation's data mask holds the sensor pixels that were read, not the fill."""
+    """The correlation's data mask holds the pixels that were read, and it finds the offset.
+
+    The missing lines hold zeros, and the planted offset is recovered to within half a pixel.
+    """
     shape = (180, 180)
     image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
     feature = _make_annulus_feature(
@@ -763,6 +766,7 @@ def test_ring_annulus_correlation_leaves_out_the_missing_pixels(
     )
     missing = np.zeros(shape, dtype=bool)
     missing[100:, :] = True
+    image[missing] = 0.0
     masks: list[NDArrayBoolType] = []
 
     def _spy(*args: Any, **kwargs: Any) -> Any:
@@ -773,6 +777,7 @@ def test_ring_annulus_correlation_leaves_out_the_missing_pixels(
     context = dataclasses.replace(
         make_nav_context(image, extfov_margin_vu=(16, 16)), missing_data_mask_ext=missing
     )
-    RingAnnulusNav().navigate([feature], context)
+    result = RingAnnulusNav().navigate([feature], context)
     assert len(masks) == 1
     assert np.array_equal(masks[0], ~missing)
+    assert result.offset_px == pytest.approx((2.0, -3.0), abs=0.5)
