@@ -1342,7 +1342,16 @@ class NavOrchestrator(NavBase):
         missing_mask = missing_data_mask(raw_image, settings.marker_value)
         if missing_mask.any():
             raw_image = np.where(missing_mask, 0.0, raw_image)
-        sensor_missing = missing_mask & sensor_mask
+        # The area outside the frame's commanded window holds no data, so the techniques
+        # see it as missing, whatever the product wrote there; it reads zero, as a missing
+        # pixel does.  The classifier counts missing data over the window alone.
+        frame = np.zeros(sensor_mask.shape, dtype=bool)
+        margin_v, margin_u = obs.extfov_margin_vu
+        data_v, data_u = obs.data_shape_vu
+        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
+        outside_window = frame & ~obs.extfov_window_mask()
+        raw_image = np.where(outside_window, 0.0, raw_image)
+        sensor_missing = (missing_mask & sensor_mask) | outside_window
         image, pre_filter = self._apply_source_image_filter(
             raw_image,
             settings.source_image_filter,
@@ -1384,15 +1393,7 @@ class NavOrchestrator(NavBase):
         # A pixel the sensor mask excludes inside the frame (the unreliable edge columns
         # of a summed frame) is not read, so the smoothing treats it as a missing pixel
         # and fills it from the read pixels, as it fills the missing ones.
-        frame = np.zeros(sensor_mask.shape, dtype=bool)
-        margin_v, margin_u = obs.extfov_margin_vu
-        data_v, data_u = obs.data_shape_vu
-        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
         unread = sensor_missing | (frame & ~sensor_mask)
-        # The area outside the frame's commanded window holds no data, so the techniques
-        # see it as missing, whatever the product wrote there.  The classifier above has
-        # already counted missing data over the window alone.
-        outside_window = frame & ~obs.extfov_window_mask()
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1411,7 +1412,7 @@ class NavOrchestrator(NavBase):
             image_noise_sigma=noise_sigma,
             saturation_mask_ext=sat_mask,
             cosmic_ray_mask_ext=cr_mask,
-            missing_data_mask_ext=sensor_missing | outside_window,
+            missing_data_mask_ext=sensor_missing,
             image_classifier=classifier_result,
             provenance=provenance,
             image_gradient_ext=gradient_ext,

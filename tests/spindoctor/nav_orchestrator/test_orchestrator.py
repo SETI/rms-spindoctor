@@ -2087,6 +2087,32 @@ def test_orchestrator_context_marks_the_area_outside_the_window_missing() -> Non
     assert np.array_equal(prep.context.missing_data_mask_ext, expected)
 
 
+def test_orchestrator_zeroes_a_border_that_is_not_marker_valued() -> None:
+    """The area outside the window reads zero in the working image, whatever the product wrote."""
+    image = _windowed_image()
+    image[:, :20] = 55.0
+    obs = _FakeObs(image=image, window=(0, 20, 64, 24))
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert not prep.context.image_ext[:, :20].any()
+
+
+def test_orchestrator_source_filter_reads_the_border_outside_a_window_as_no_data() -> None:
+    """A difference of Gaussians takes a flat window to 0 right up to its edge.
+
+    Read as data, a border of 55 DN beside the window's 100 DN would be a step.
+    """
+    image = _windowed_image()
+    image[:, :20] = 55.0
+    dog = BandpassFilter(kind='BANDPASS_DOG', enabled=True, lo_sigma_px=4.0, hi_sigma_px=1.0)
+    obs = _FakeObs(
+        image=image, window=(0, 20, 64, 24), inst_config=raw_camera(source_image_filter=dog)
+    )
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    np.testing.assert_allclose(prep.context.image_ext[:, 20:44], 0.0, atol=1e-9)
+
+
 def test_orchestrator_context_leaves_a_frame_without_a_window_whole() -> None:
     """A frame with no window has no pixel marked missing for lack of a window."""
     obs = _FakeObs(image=np.full((64, 64), 100.0))

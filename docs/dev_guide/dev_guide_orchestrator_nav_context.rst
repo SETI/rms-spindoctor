@@ -77,7 +77,9 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.obs` — the observation snapshot
   under navigation. Typed loosely as :class:`object` to avoid an import cycle.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` — extended-FOV image array
-  post any source-image filter.
+  post any source-image filter. The area outside the frame's commanded window reads zero, as a
+  missing pixel does, and the source-image filter and the cosmic-ray detection leave it out with
+  the missing pixels.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` — boolean mask;
   ``True`` where the pixel is real sensor data, ``False`` for extfov padding and for the area
   outside the frame's commanded window.
