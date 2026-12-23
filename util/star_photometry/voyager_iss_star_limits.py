@@ -78,6 +78,7 @@ __all__ = [
     'frame_raw_cutouts',
     'geoma_map',
     'geomed_stretch',
+    'geomed_stretch_grid',
     'main',
     'measure',
     'raw_star_cutouts',
@@ -577,11 +578,35 @@ def cleaned_cores(raw: FloatArray, cleaned: FloatArray, raw_vu: FloatArray) -> N
     return flags
 
 
-def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
-    """Return the GEOMED pixels per raw pixel at a GEOMED position.
+def geomed_stretch_grid(mapping: GeomaMap, v: FloatArray, u: FloatArray) -> FloatArray:
+    """Return the GEOMED pixels per raw pixel at GEOMED positions.
 
     The stretch is one over the square root of the area a GEOMED pixel covers in the raw
     frame, from the map's derivatives one pixel either side.
+
+    Parameters:
+        mapping: The GEOMED-to-raw map.
+        v: The GEOMED lines.
+        u: The GEOMED samples, of the same shape.
+
+    Returns:
+        The stretch at each position, NaN where the map is undefined.
+    """
+    flat_v, flat_u = np.ravel(v), np.ravel(u)
+
+    def raw(dv: float, du: float) -> FloatArray:
+        return mapping(np.column_stack([flat_v + dv, flat_u + du]))
+
+    jac_v = (raw(1.0, 0.0) - raw(-1.0, 0.0)) / 2.0
+    jac_u = (raw(0.0, 1.0) - raw(0.0, -1.0)) / 2.0
+    area = np.abs(jac_v[:, 0] * jac_u[:, 1] - jac_v[:, 1] * jac_u[:, 0])
+    with np.errstate(divide='ignore'):
+        stretch = np.where(area > 0.0, 1.0 / np.sqrt(area), np.nan)
+    return stretch.reshape(np.shape(v))
+
+
+def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
+    """Return the GEOMED pixels per raw pixel at one GEOMED position.
 
     Parameters:
         mapping: The GEOMED-to-raw map.
@@ -589,14 +614,9 @@ def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
         u: The GEOMED sample.
 
     Returns:
-        The stretch, or NaN where the map is undefined.
+        The stretch (:func:`geomed_stretch_grid`), or NaN where the map is undefined.
     """
-    points = np.array([[v + 1, u], [v - 1, u], [v, u + 1], [v, u - 1]], dtype=np.float64)
-    raw = mapping(points)
-    jac_v = (raw[0] - raw[1]) / 2.0
-    jac_u = (raw[2] - raw[3]) / 2.0
-    area = abs(jac_v[0] * jac_u[1] - jac_v[1] * jac_u[0])
-    return float(1.0 / math.sqrt(area)) if area > 0 else math.nan
+    return float(geomed_stretch_grid(mapping, np.array([v]), np.array([u]))[0])
 
 
 @dataclass(frozen=True)

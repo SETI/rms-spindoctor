@@ -156,14 +156,16 @@ def test_sky_clip_ignores_contamination_that_inflates_the_std() -> None:
     assert len(annulus) > 2000
     image[tuple(annulus[0])] = 4000.0
     image[tuple(annulus[-1])] = 250.0
-    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    everywhere = np.ones(image.shape, dtype=bool)
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX), valid=everywhere)
     assert variance == pytest.approx(0.25, abs=0.01)
 
 
 def test_a_flat_sky_keeps_the_quantization_variance() -> None:
     """A sky that reads one DN level everywhere still has a positive pixel variance."""
     image = np.full((SIZE, SIZE), 100.0)
-    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    everywhere = np.ones(image.shape, dtype=bool)
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX), valid=everywhere)
     assert variance == pytest.approx(QUANTIZATION_VARIANCE_DN2)
 
 
@@ -173,9 +175,32 @@ def test_a_pixel_on_the_reference_radius_is_not_replaced() -> None:
     image = 1.0e5 * model
     image[HALF_PX, HALF_PX + 4] += 1.0e4
     _, replaced = _replace_outliers(
-        image, 1.0e5 * model, float(HALF_PX), float(HALF_PX), sky_var=1.0, gain_e_per_dn=GAIN
+        image,
+        1.0e5 * model,
+        float(HALF_PX),
+        float(HALF_PX),
+        sky_var=1.0,
+        gain_e_per_dn=GAIN,
+        valid=np.ones(image.shape, dtype=bool),
     )
     assert not replaced.any()
+
+
+def test_an_unusable_patch_takes_its_rings_level() -> None:
+    """A patch outside the valid mask, too faint to stand out, leaves the rings as they were."""
+    star = _star(500.3, 499.8)
+    clean = _cutout(HALF_PX + 0.3, HALF_PX - 0.2)
+    marked = clean.copy()
+    patch = (slice(HALF_PX + 9, HALF_PX + 14), slice(HALF_PX - 2, HALF_PX + 3))
+    marked[patch] -= 1.0
+    valid = np.ones(marked.shape, dtype=bool)
+    valid[patch] = False
+    common = {'image_id': 'N1', 'gain_e_per_dn': GAIN, 'kernel': KERNEL}
+    reference = star_profile(clean, star, truncation_px=TRUNCATION_PX, **common)
+    masked = star_profile(marked, star, truncation_px=TRUNCATION_PX, valid=valid, **common)
+    assert reference is not None
+    assert masked is not None
+    np.testing.assert_allclose(masked.rings, reference.rings, rtol=1e-3, atol=1e-9)
 
 
 def test_an_undefined_diagnostic_serializes_as_null() -> None:

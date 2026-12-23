@@ -129,7 +129,7 @@ class StarProfile:
         ee80: EE80 at the fitted center.
         ee50_fix: EE50 at the pointing fix's place.
         ee80_fix: EE80 at the pointing fix's place.
-        n_replaced: Pixels replaced as hits, hot pixels, or neighbors' light.
+        n_replaced: Pixels replaced as hits, hot pixels, neighbors' light, or unusable.
     """
 
     image_id: str
@@ -216,7 +216,9 @@ def _curves(
     return ee, ee_var, rings, rings_var
 
 
-def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, float, int]:
+def _sky(
+    image: FloatArray, center_v: float, center_u: float, *, valid: NDArray[np.bool_]
+) -> tuple[float, float, int]:
     """Return the clipped mean of the sky annulus, its pixel variance, and its pixel count.
 
     The pixels kept for the variance and the count lie within :data:`CLIP_SIGMA` robust noise
@@ -229,14 +231,15 @@ def _sky(image: FloatArray, center_v: float, center_u: float) -> tuple[float, fl
         image: The cutout.
         center_v: The star's line.
         center_u: The star's sample.
+        valid: The pixels that hold the sky's light.
 
     Returns:
         ``(sky, pixel_variance, n_pixels)``.
     """
     gv, gu = np.indices(image.shape, dtype=np.float64)
     radius = np.hypot(gv - center_v, gu - center_u)
-    values = image[(radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX)]
-    levels = np.unique(image[np.isfinite(image)])
+    values = image[(radius >= SKY_INNER_PX) & (radius < SKY_OUTER_PX) & valid]
+    levels = np.unique(image[np.isfinite(image) & valid])
     sky = clipped_mean(values, levels=levels)
     sigma = noise_sigma(values, levels=levels)
     kept = values[np.abs(values - sky) <= CLIP_SIGMA * max(sigma, MIN_SKY_SIGMA_DN)]
@@ -251,8 +254,9 @@ def _replace_outliers(
     *,
     sky_var: float,
     gain_e_per_dn: float,
+    valid: NDArray[np.bool_],
 ) -> tuple[FloatArray, NDArray[np.bool_]]:
-    """Return a star with its hits, hot pixels, and fainter neighbors replaced.
+    """Return a star with its hits, hot pixels, fainter neighbors, and unread pixels replaced.
 
     A pixel more than :data:`REFERENCE_RADIUS_PX` from the center is an outlier when it lies
     :data:`OUTLIER_SIGMA` noise sigmas from its ring's level: the star's model plus the
@@ -260,7 +264,9 @@ def _replace_outliers(
     between the rings' mean radii.  A wing that the model draws too faint raises a whole
     ring, so it stays.  Each outlier's four neighbors beyond the reference radius go with
     it, so a hit's skirt goes too, and each replaced pixel takes its ring's level.  The
-    light within the reference radius, which every profile is divided by, is kept.
+    light within the reference radius, which every profile is divided by, is kept.  A
+    pixel outside ``valid`` does not hold the star's light: it sets no ring's level and
+    takes its ring's level, wherever it lies.
 
     Parameters:
         image: The star, its sky subtracted.
@@ -269,6 +275,7 @@ def _replace_outliers(
         center_u: Its center sample.
         sky_var: The sky's pixel variance, in DN squared.
         gain_e_per_dn: Electrons per DN, which sets the shot noise of the star's light.
+        valid: The pixels that hold the star's light.
 
     Returns:
         ``(image, replaced)``, a copy with the outliers replaced and the mask of the pixels
@@ -278,7 +285,7 @@ def _replace_outliers(
     radius = np.hypot(gv - center_v, gu - center_u)
     residual = image - model
     ring = np.floor(radius / OUTLIER_RING_PX).astype(np.int64)
-    members = [ring == k for k in np.unique(ring)]
+    members = [(ring == k) & valid for k in np.unique(ring[valid])]
     level = model + np.interp(
         radius,
         [float(np.mean(radius[m])) for m in members],
@@ -288,7 +295,7 @@ def _replace_outliers(
     noise = np.sqrt(max(sky_var, QUANTIZATION_VARIANCE_DN2) + light / gain_e_per_dn)
     far = radius > REFERENCE_RADIUS_PX
     off = np.abs(image - level) > OUTLIER_SIGMA * noise
-    outliers = scipy.ndimage.binary_dilation(far & off) & far
+    outliers = (scipy.ndimage.binary_dilation(far & off & valid) & far) | ~valid
     return np.where(outliers, level, image), outliers
 
 
@@ -323,6 +330,7 @@ def star_profile(
     gain_e_per_dn: float,
     kernel: dict[str, float],
     truncation_px: int,
+    valid: NDArray[np.bool_] | None = None,
 ) -> StarProfile | None:
     """Measure one star's encircled light and wing at its own fitted center.
 
@@ -338,13 +346,17 @@ def star_profile(
         gain_e_per_dn: The frame's gain.
         kernel: The kernel used to fit the center.
         truncation_px: The kernel's half-width in pixels.
+        valid: The pixels that hold light, or None when every pixel does.  A pixel outside
+            it (a reseau mark, a spike, an unread pixel) is left out of the sky and the
+            center fit and takes its ring's level, as a hit does.
 
     Returns:
         The profile, or None when the center fit does not converge.
     """
     fix_v = HALF_PX + float(star['v']) - round(float(star['v']))
     fix_u = HALF_PX + float(star['u']) - round(float(star['u']))
-    sky, sky_var, n_sky = _sky(cutout, fix_v, fix_u)
+    usable = np.ones(cutout.shape, dtype=bool) if valid is None else valid
+    sky, sky_var, n_sky = _sky(cutout, fix_v, fix_u, valid=usable)
     image = cutout - sky
     lo, hi = HALF_PX - CENTER_HALF_PX, HALF_PX + CENTER_HALF_PX + 1
 
@@ -370,11 +382,11 @@ def star_profile(
             kernel, image.shape[0], cv, cu, truncation_px=truncation_px
         )
         cleaned, replaced = _replace_outliers(
-            image, model, cv, cu, sky_var=sky_var, gain_e_per_dn=gain_e_per_dn
+            image, model, cv, cu, sky_var=sky_var, gain_e_per_dn=gain_e_per_dn, valid=usable
         )
         return cv, cu, cleaned, replaced
 
-    fit = center_fit(np.ones(image.shape, dtype=bool))
+    fit = center_fit(usable)
     if not fit.converged:
         return None
     cv, cu, cleaned, replaced = clean(fit)
@@ -389,11 +401,13 @@ def star_profile(
     ee, ee_var, rings, rings_var = _curves(
         cleaned, cv, cu, pixel_var=pixel_var, sky_mean_var=sky_var / max(n_sky, 1)
     )
+    # An unusable pixel reads its ring's level, so the realism radii see the star's light.
+    filled = np.where(usable, cutout, cleaned + sky)
     ee50, ee80 = encircled_energy_radii(
-        cutout, cv, cu, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
+        filled, cv, cu, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
     )
     ee50_fix, ee80_fix = encircled_energy_radii(
-        cutout, fix_v, fix_u, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
+        filled, fix_v, fix_u, r_max=REALISM_R_MAX_PX, n_bins=REALISM_N_BINS
     )
     return StarProfile(
         image_id=image_id,

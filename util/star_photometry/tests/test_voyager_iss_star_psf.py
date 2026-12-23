@@ -1,0 +1,148 @@
+"""Unit tests for the Voyager ISS star PSF wing measurement."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pytest
+from util.star_photometry.star_field import kernel_star_image
+from util.star_photometry.voyager_iss_star_psf import (
+    CUTS,
+    RESEAU_CLEAR_PX,
+    TRUNCATION_RAW_PX,
+    adopted_form,
+    aperture_factor,
+    aperture_ratio,
+    replaces_current,
+    star_reason,
+    stretch_summary,
+)
+
+#: A star in the middle of the raw frame, and a reseau mark far from it.
+_CENTER = np.array([[400.0, 400.0]])
+_FAR_MARK = np.array([[100.0, 100.0]])
+
+
+def _star(**fields: Any) -> dict[str, Any]:
+    """Return a detected, clean star record with fields overridden."""
+    star: dict[str, Any] = {'index': 0, 'vmag': 9.0, 'detected': True}
+    star.update(fields)
+    return star
+
+
+def _reason(
+    star: dict[str, Any],
+    *,
+    raw_vu: np.ndarray = _CENTER,
+    vmag: tuple[float, ...] = (9.0,),
+    marks: np.ndarray = _FAR_MARK,
+) -> str:
+    """Return the first star's reason among the given catalog stars and marks."""
+    return star_reason(star, raw_vu, 0, np.array(vmag), marks, CUTS['NAC'])
+
+
+@pytest.mark.parametrize(
+    ('fields', 'reason'),
+    [
+        ({}, ''),
+        ({'blended': True}, 'blended'),
+        ({'saturated': True}, 'saturated'),
+        ({'detected': False}, 'not_detected'),
+    ],
+)
+def test_star_reasons_from_the_record(fields: dict[str, Any], reason: str) -> None:
+    """A record's flags give the star's reason, and a clean star has none."""
+    assert _reason(_star(**fields)) == reason
+
+
+def test_a_star_off_the_tiepoints_is_left_out() -> None:
+    """A star the tiepoints do not carry to the raw frame reads off_tiepoints."""
+    assert _reason(_star(), raw_vu=np.array([[np.nan, np.nan]])) == 'off_tiepoints'
+
+
+def test_a_star_near_the_edge_is_left_out() -> None:
+    """A star whose cutout leaves the raw frame reads near_edge."""
+    assert _reason(_star(), raw_vu=np.array([[400.0, 20.0]])) == 'near_edge'
+
+
+def test_a_star_near_a_reseau_mark_is_left_out() -> None:
+    """A mark inside the reference radius plus the mask radius leaves the star out."""
+    marks = np.array([[400.0, 400.0 + RESEAU_CLEAR_PX - 0.5]])
+    assert _reason(_star(), marks=marks) == 'near_reseau'
+
+
+def test_a_bright_inner_neighbor_leaves_a_star_out() -> None:
+    """A neighbor within 24 px less than 3 magnitudes fainter reads neighbor."""
+    raw_vu = np.array([[400.0, 400.0], [400.0, 420.0]])
+    assert _reason(_star(), raw_vu=raw_vu, vmag=(9.0, 11.0)) == 'neighbor'
+
+
+def test_a_bright_outer_neighbor_leaves_a_star_out() -> None:
+    """A neighbor in the sky annulus less than 1 magnitude fainter reads outer_neighbor."""
+    raw_vu = np.array([[400.0, 400.0], [400.0, 440.0]])
+    assert _reason(_star(), raw_vu=raw_vu, vmag=(9.0, 9.5)) == 'outer_neighbor'
+
+
+def test_a_faint_neighbor_is_ignored() -> None:
+    """A neighbor more than 3 magnitudes fainter leaves the star in."""
+    raw_vu = np.array([[400.0, 400.0], [400.0, 420.0]])
+    assert _reason(_star(), raw_vu=raw_vu, vmag=(9.0, 12.5)) == ''
+
+
+def test_a_kernel_without_a_wing_loses_no_light_outside_the_aperture() -> None:
+    """A narrow Gaussian keeps all its light in the 6 px aperture."""
+    kernel = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.0, 'r0': 2.0, 'n': 3.0}
+    factor = aperture_factor(kernel, truncation_px=TRUNCATION_RAW_PX, draws=10)
+    assert factor == pytest.approx(1.0, abs=1e-6)
+
+
+def test_a_wide_wing_loses_light_outside_the_aperture() -> None:
+    """A wing reaching past the aperture raises the factor above one."""
+    kernel = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.5, 'r0': 4.0, 'n': 3.0}
+    factor = aperture_factor(kernel, truncation_px=TRUNCATION_RAW_PX, draws=10)
+    assert factor > 1.1
+
+
+def test_a_compact_star_holds_its_light_within_3_px() -> None:
+    """A narrow star's 6 px sum equals its 3 px sum."""
+    size = 41
+    image = 1000.0 * kernel_star_image(
+        {'sigma_v': 0.5, 'sigma_u': 0.5, 'w': 0.0, 'r0': 2.0, 'n': 3.0},
+        size,
+        20.2,
+        19.9,
+        truncation_px=TRUNCATION_RAW_PX,
+    )
+    ratio = aperture_ratio(image + 50.0, np.ones(image.shape, dtype=bool), 20.2, 19.9)
+    assert ratio == pytest.approx(1.0, abs=1e-5)
+
+
+@pytest.mark.parametrize(
+    ('power_law_chi2', 'form'),
+    [(7.5, 'moffat'), (7.9, 'moffat'), (7.0, 'power_law')],
+)
+def test_the_power_law_must_buy_more_than_two_in_chi_square(
+    power_law_chi2: float, form: str
+) -> None:
+    """The power law's extra parameter is charged two in chi-square."""
+    assert adopted_form({'moffat': 9.5, 'power_law': power_law_chi2}) == form
+
+
+@pytest.mark.parametrize(
+    ('fitted', 'reduced', 'replaces'),
+    [(10.0, 0.5, True), (11.0, 0.5, False), (10.0, 2.0, False)],
+)
+def test_a_fit_replaces_the_current_kernel_past_the_95_percent_point(
+    fitted: float, reduced: float, replaces: bool
+) -> None:
+    """A Moffat fit must lower the chi-square by more than 9.49, scaled by a misfit."""
+    assert replaces_current(20.0, fitted, form='moffat', reduced=reduced) is replaces
+
+
+def test_a_uniform_stretch_gives_its_square_as_the_area_factor() -> None:
+    """Frames stretched 1.2 everywhere give an area factor of 1.44."""
+    grid = np.full((3, 100, 100), 1.2)
+    grid[:, 0, 0] = np.nan
+    summary = stretch_summary(grid, step_px=10.0)
+    assert summary['area_factor'] == pytest.approx(1.44)
