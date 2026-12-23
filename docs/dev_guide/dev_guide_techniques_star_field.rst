@@ -55,16 +55,27 @@ Source detection
 
 Detections come from a matched-filter search over the extfov image: the image is
 correlated with a Gaussian PSF kernel of the configured ``psf_sigma_px``, and local maxima
-of the response above ``detection_sigma * image_noise_sigma`` are candidates. A candidate
-is kept only when it is isolated: over an annulus of radii ``source_isolation_inner_px``
-to ``source_isolation_outer_px`` around it, the brightest response exceeds the annulus
-mean by less than ``source_isolation_max_ratio`` of the candidate's own height above that
-mean. A star's light falls to the background well inside the annulus, so its annulus is
+of the response above ``detection_sigma * image_noise_sigma`` are candidates. The
+response reads only the pixels that were read. At each pixel the kernel is cut to the
+read pixels under it and re-centered (its mean over them subtracted), and the response is
+the least-squares amplitude of that kernel against them. It counts only where the read
+pixels carry at least ``min_read_energy_fraction`` of the kernel's energy (the sum of the
+squares of the kernel less its mean) and the kernel's core, the pixels within 1 px of its
+center, is read in full; anywhere else it is invalid and can be neither a maximum nor a
+neighbor that hides one. The pixels beyond the array count as unread, and no unread
+pixel's value enters the sums. A star whose own core falls on a lost line is therefore
+found from the response on either side of the line, which are one source (a detection
+within 1 px of a brighter one is dropped). A candidate is kept only when it is isolated:
+over an annulus of radii ``source_isolation_inner_px``
+to ``source_isolation_outer_px`` around it, the brightest valid response exceeds the
+annulus mean of the valid responses by less than ``source_isolation_max_ratio`` of the
+candidate's own height above that mean, and at least
+``source_isolation_min_valid_fraction`` of the annulus holds a valid response. A star's light falls to the background well inside the annulus, so its annulus is
 flat; a ridge along a ring or a limb runs through the annulus at nearly the peak's height
 and is refused. Both radii move out by half the frame's median expected star smear, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
 brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
-against the median of the box. A box that holds a lost pixel, or a pixel off the sensor (the extfov padding), is centered instead by the
+against the median of the box's pixels that were read. A box that holds a lost pixel, or a pixel off the sensor (the extfov padding), is centered instead by the
 fit described under Saturated stars, which reads only the pixels that were read: the light
 a lost line took from a star would otherwise pull a moment off it by up to 0.44 px, and
 every star so pulled moves the fitted offset. A star whose fit fails on such a box is left
@@ -480,6 +491,10 @@ are the ones in the packaged file.
   set.
 - ``centroid_box_half_px`` — int, packaged value ``3`` px. Half-width of the
   brightness-weighted moment box around each accepted peak.
+- ``min_read_energy_fraction`` — float, packaged value ``0.75`` (dimensionless). Least
+  fraction of the matched-filter kernel's energy that the read pixels under it must carry
+  for the response there to count; the kernel's core must also be read in full. See
+  Source detection.
 - ``source_isolation_inner_px`` — int, packaged value ``4`` px. Inner radius of the
   annulus over which a candidate source's isolation is measured.
 - ``source_isolation_outer_px`` — int, packaged value ``6`` px. Outer radius of that
@@ -489,6 +504,10 @@ are the ones in the packaged file.
   candidate's own height above that mean. The matched-filter response to a star of sigma 1
   px is under 2 percent of its peak at 4 px, so a star's ratio is set by the noise; a
   ridge's is close to 1.
+- ``source_isolation_min_valid_fraction`` — float, packaged value ``0.5``
+  (dimensionless). Least fraction of the annulus that must hold a valid response for a
+  candidate to be judged isolated; a peak beside a gap is not judged from the few pixels
+  that remain.
 - ``hash_match_tolerance`` — float, packaged value ``0.05`` (dimensionless). Match radius
   in the (ratio, ratio, angle_rad) hash space; weighted Euclidean. An empirical value for
   centroid sigma ~0.1 px against typical triplet scales.

@@ -68,24 +68,26 @@ a box that is mostly lost takes 0.0 as its median, and the sky around the star t
 as starlight. And the part of a star that fell on the lost lines is gone, so the centroid of
 what is left moves away from them.
 
-The technique handles the two in turn. The detection, the matched filter that finds the
-star's peak, needs a value at every pixel. So any missing pixel within its reach (the
-refinement window and ``2 * centroid_box_half_px`` pixels beyond it) is set to the 25th
-percentile of the present pixels in a centroid box centered on it, which on sky is about two
-thirds of a noise sigma below the median. Taken over that small box, the value follows the
-local sky. A star in a dark gap beside a bright ring sees its missing pixels read as the
-gap's sky, so a lost line across the gap does not become a bright streak for the detection
-to lock onto. A missing pixel deep in a lost block, with no present pixel in its box, takes
-the value of the nearest missing pixel that has one. The centroid then leaves the missing
-pixels out altogether: its background is the median of the present pixels where it is
-measured, and only present pixels carry weight, so the value the detection gave them cannot
-add light to the centroid.
+The technique handles the two in turn. No missing pixel is given a value: the detection
+reads only the pixels that are present. Its matched filter is cut to the present pixels
+under the kernel and re-centered over them, and counts only where those pixels carry at
+least ``min_read_energy_fraction`` of the kernel's energy and the kernel's core is present
+in full. The brightest peaks, the sharpness test, the box's median, and the runner-up
+are all taken over present pixels. A star whose core falls on a lost line has no valid
+response at its own peak, and is found only if a peak on the flank, with its core present,
+stands in the window. The centroid also leaves the missing pixels out: its background is
+the median of the present pixels where it is measured, and only present pixels carry
+weight.
 
 After the star is centroided, the technique estimates how much its centroid moved. It
 models the star from its own light over the pixels the centroid was measured on: the
 centroid box, or for a saturated star the clipped core padded by the box's half-width. The
 model is the light above the median there, with each missing pixel given the light at its
-mirror image through the centroid. A star is close to symmetric about its center, so the
+mirror image through the centroid, interpolated between the present pixels. A mirror
+sample counts only when every pixel its interpolation touches is present; a sample that
+touches a missing pixel, or the edge of the measured region, is dropped, and the missing
+pixel there is given no light. This model estimates the light the missing pixels lost; it
+decides only whether the star is kept, and no missing pixel's value enters it. A star is close to symmetric about its center, so the
 model holds about the light the missing pixels lost, whatever the star's width, smear, or
 saturation. The technique then measures how far leaving the missing pixels out moves the
 model's centroid, and drops a star whose model moves more than ``max_missing_shift_px``.
@@ -219,6 +221,9 @@ are the ones in the packaged file.
   kernel.
 - ``psf_sigma_px`` — float, packaged value ``1.0`` px. Gaussian sigma of the
   matched-filter kernel that chooses the detection in each refinement window.
+- ``min_read_energy_fraction`` — float, packaged value ``0.75``. Least fraction of the
+  matched-filter kernel's energy the present pixels under it must carry for the response
+  there to count; the kernel's core must also be present in full.
 - ``max_peak_sharpness`` — float, packaged value ``8.0``, at least 1. Largest ratio of a
   detection's brightest-pixel excess to the mean excess of its four edge neighbors; see
   :class:`~spindoctor.nav_technique.nav_technique_star_unique_match.StarUniqueMatchNav`.

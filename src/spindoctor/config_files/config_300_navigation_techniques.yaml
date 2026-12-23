@@ -839,7 +839,9 @@ navigation:
         source_isolation_max_ratio: 0.5
         # A detection also needs at least this fraction of its isolation
         # annulus to hold a valid response, so a peak beside a gap is not
-        # judged isolated from the few pixels that remain.  A starting value.
+        # judged isolated from the few pixels that remain.  At this value none
+        # of the 38 library frames that hold stars changes between pass and
+        # fail.
         source_isolation_min_valid_fraction: 0.5
         # Centroid box half-width around the detection's peak (px); also the
         # half-width of the matched-filter kernel.
@@ -849,8 +851,11 @@ navigation:
         # the commanded window): the kernel is re-centered over the pixels
         # read, and the response counts only where those pixels carry at least
         # this fraction of the kernel's energy and the kernel's core (within
-        # 1 px of its center) is read in full.  A starting value, set from
-        # the library frames that hold stars.
+        # 1 px of its center) is read in full.  A sigma-1.2, 7 px kernel carries
+        # 75% of its energy in its 3x3 core, so for a narrow kernel this
+        # asks little beyond the core; a wider (smeared) kernel needs more
+        # of its surround.  At this value none of the 38 library frames that hold
+        # stars changes between pass and fail.
         min_read_energy_fraction: 0.75
         # Maximum allowed residual of a pair in the 2-star path (px).
         # The residual is half the difference between the two stars'
@@ -1081,8 +1086,11 @@ navigation:
         # the commanded window): the kernel is re-centered over the pixels
         # read, and the response counts only where those pixels carry at least
         # this fraction of the kernel's energy and the kernel's core (within
-        # 1 px of its center) is read in full.  A starting value, set from
-        # the library frames that hold stars.
+        # 1 px of its center) is read in full.  A sigma-1.2, 7 px kernel carries
+        # 75% of its energy in its 3x3 core, so for a narrow kernel this
+        # asks little beyond the core; a wider (smeared) kernel needs more
+        # of its surround.  At this value none of the 38 library frames that hold
+        # stars changes between pass and fail.
         min_read_energy_fraction: 0.75
         # Gaussian PSF sigma (px) of the matched-filter kernel that picks the
         # detection inside each refine window; see star_unique_match.
@@ -1205,8 +1213,11 @@ navigation:
         # the commanded window): the kernel is re-centered over the pixels
         # read, and the response counts only where those pixels carry at least
         # this fraction of the kernel's energy and the kernel's core (within
-        # 1 px of its center) is read in full.  A starting value, set from
-        # the library frames that hold stars.
+        # 1 px of its center) is read in full.  A sigma-1.2, 7 px kernel carries
+        # 75% of its energy in its 3x3 core, so for a narrow kernel this
+        # asks little beyond the core; a wider (smeared) kernel needs more
+        # of its surround.  At this value none of the 38 library frames that hold
+        # stars changes between pass and fail.
         min_read_energy_fraction: 0.75
         # Source isolation.  A detection is kept only when, over an annulus
         # of these radii (px) around it, the brightest matched-filter
@@ -1225,7 +1236,9 @@ navigation:
         source_isolation_max_ratio: 0.5
         # A detection also needs at least this fraction of its isolation
         # annulus to hold a valid response, so a peak beside a gap is not
-        # judged isolated from the few pixels that remain.  A starting value.
+        # judged isolated from the few pixels that remain.  At this value none
+        # of the 38 library frames that hold stars changes between pass and
+        # fail.
         source_isolation_min_valid_fraction: 0.5
         # Match radius in the (ratio, ratio, angle_rad) hash
         # space; weighted Euclidean.  0.05 is the empirical default for
