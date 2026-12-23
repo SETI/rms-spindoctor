@@ -472,7 +472,38 @@ def test_blob_detection_snr_is_unchanged_by_a_window_the_body_lies_wholly_inside
     image[model._body_mask] += 20.0
     whole = model._blob_detection_snr(bare_nav_context(fake_obs, image))
     windowed = model._blob_detection_snr(_window_context(fake_obs, image, first_row=int(rows[0])))
-    assert windowed == pytest.approx(whole, rel=0.05)
+    # The window scores each offset the margin allows with its own count of read lit
+    # pixels, and the best of them can beat the whole-frame score by a fraction of a sigma.
+    assert windowed == pytest.approx(whole, rel=0.1)
+
+
+def test_blob_detection_snr_scores_a_body_with_the_count_read_where_it_is(
+    fake_obs: FakeObs,
+) -> None:
+    """A body over a missing band is scored with the pixels read at its own place.
+
+    The disc is eight pixels across, 49 lit pixels, and the lines of its predicted place
+    are lost except its middle row and the rows three above and below it, which leave 19 of
+    them.  Ten rows of margin let the silhouette move wholly onto read lines, where all 49
+    would be read, but the body is where it was predicted.  Scored with the count of the
+    place that has the most flux read, the median of the brightest 49 pixels is mostly sky
+    and no brightness the body has can lift it out of the sky.
+    """
+    fake_obs.extfov_margin_vu = (10, 10)
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rng = np.random.default_rng(seed=13)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[model._body_mask] += 400.0
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    middle = int(rows[len(rows) // 2])
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[rows[0] : rows[-1] + 1, :] = True
+    for kept in (middle - 3, middle, middle + 3):
+        missing[kept, :] = False
+    image[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, image), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) > 20.0
 
 
 def test_the_padding_beyond_the_window_is_never_counted_as_read(fake_obs: FakeObs) -> None:
@@ -484,4 +515,4 @@ def test_the_padding_beyond_the_window_is_never_counted_as_read(fake_obs: FakeOb
     missing = np.zeros(lit.shape, dtype=bool)
     missing[0, 100] = True
     model = _build_body(obs=fake_obs, diameter_px=8.0)
-    assert model._lit_weight_sums(lit, sensor, missing) == (0.0, 0.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).size == 0
