@@ -291,8 +291,8 @@ def _wide_offset_false_lock_expectation(
         n_catalog: Number of predicted catalog stars.
         n_detected: Number of detected image sources.
         tolerance_px: Inlier match radius in pixels.
-        image_area_px2: Image area in square pixels (detection density
-            denominator).
+        image_area_px2: Area in square pixels of the pixels the sensor read, where the
+            detections fall (detection density denominator).
 
     Returns:
         Expected number of chance locks of at least ``n_inliers`` inliers;
@@ -1280,8 +1280,9 @@ class StarFieldFromCatalogNav(NavTechnique):
             # agreement with the catalog chose the triplet matcher's.
             det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
             det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
-            image_shape = np.asarray(context.image_ext).shape
-            image_area = float(image_shape[0] * image_shape[1])
+            # Detections fall on the sensor, so their density is over the sensor's area:
+            # the window of a windowed frame, not the padded extended frame.
+            image_area = float(np.count_nonzero(context.sensor_mask_ext))
             wide = self._wide_offset_asterism_match(
                 det_points_arr=det_points_arr,
                 det_dn=det_dn,
@@ -1630,7 +1631,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             ranked_catalog: The catalog features parallel to
                 ``cat_points_arr`` (supplies the ``#284`` photometry flags).
             context: Per-image NavContext (search-window bounds).
-            image_area: Image area in square pixels (detection-density
+            image_area: Sensor area in square pixels (detection-density
                 denominator for the false-lock model).
 
         Returns:

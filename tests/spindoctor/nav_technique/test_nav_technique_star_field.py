@@ -1720,6 +1720,29 @@ def _wide_offset_field(
     return image, features
 
 
+def test_wide_offset_false_lock_expectation_uses_the_sensor_area(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Detections fall on the sensor, so the padded margin does not dilute their density."""
+    image, features = _wide_offset_field(
+        make_star_feature, draw_gaussian_star, offset=(55.0, -70.0), n_stars=3
+    )
+    padded = make_nav_context(image, extfov_margin_vu=(150, 150))
+    sensor_mask = np.zeros(image.shape, dtype=bool)
+    sensor_mask[:, :320] = True
+    windowed = replace(padded, sensor_mask_ext=sensor_mask)
+    technique = StarFieldFromCatalogNav()
+    diagnostics = technique.navigate(features, windowed).diagnostics
+    padded_diagnostics = technique.navigate(features, padded).diagnostics
+    assert isinstance(diagnostics, StarFieldDiagnostics)
+    assert isinstance(padded_diagnostics, StarFieldDiagnostics)
+    assert diagnostics.wide_offset_false_lock_expectation > (
+        padded_diagnostics.wide_offset_false_lock_expectation
+    )
+
+
 def test_wide_offset_lock_recovers_sparse_three_star_field(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,

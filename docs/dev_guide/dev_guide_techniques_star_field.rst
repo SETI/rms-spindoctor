@@ -186,7 +186,8 @@ the same three inliers become statistically decisive. The guard quantifies this 
 chance-alignment significance under a uniform-detection null. A single catalog star coincides
 with some detection within ``inlier_tolerance_px`` of a fixed offset with probability
 :math:`p = N_{\text{det}}\,\pi\,\tau^{2} / A`, where :math:`\tau` is the inlier tolerance and
-:math:`A` the extfov image area, so a seed reaches :math:`k` inliers with probability
+:math:`A` the area of the pixels the sensor read (the window of a windowed frame, not the padded
+extended frame), so a seed reaches :math:`k` inliers with probability
 :math:`P(\mathrm{Binom}(N_{\text{cat}} - 1,\, p) \ge k - 1)`. Multiplying by the number of
 distinct seed offsets evaluated gives the expected number of chance locks
 :math:`E`; by the Markov bound the probability of any chance lock is at most :math:`E`. A
