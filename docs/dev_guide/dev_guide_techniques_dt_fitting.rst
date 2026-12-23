@@ -14,12 +14,17 @@ the pipeline:
 numerical helpers — coarse integer cross-correlation, polarity filtering, Tukey biweight
 weights, Levenberg-Marquardt sub-pixel refinement, and an information-matrix-to-covariance
 helper — and lets each technique assemble its own vertex / normal / sigma arrays before calling
-in. The orchestrator first removes, with
-:func:`~spindoctor.nav_technique.dt_fitting.drop_unread_vertices`, every polyline vertex whose
-rounded position is an unread pixel or the neighbor of one, because the image gradient there is
-not valid and a zero would read as a disagreement of polarity. Each technique's minimum-vertex
-test then counts only the vertices that remain. The position is the model's own, before any
-offset.
+in. A vertex counts at an offset only if its shifted position lands on a pixel whose
+gradient was measured, which
+:func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask` marks: a pixel that was read,
+with every pixel of its gradient stencil read. The test is made at each offset the fit
+evaluates, not once at the model position, because a ring edge predicted in the padding lies on
+the sensor at the offset that is the answer. The coarse searches, the Levenberg-Marquardt
+residuals, the competing-basin scan, and the gradient-ridge stage take the mask as ``read_mask``.
+A score that is a sum is divided by the number of counted vertices, a step that moves vertices
+on or off the valid pixels is compared by its cost per unit of weight, and a technique's inlier
+and polarity-rejection fractions are taken over the vertices counted at the answer. Its minimum
+inlier count applies to the same vertices.
 
 Because this page documents algorithmic infrastructure rather than a directly-configurable
 component, the Configuration section is short: the only knobs are module-level default

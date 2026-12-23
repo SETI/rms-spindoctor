@@ -110,11 +110,8 @@ over. The pixels off the sensor (the extended-FOV padding, the outside of a comm
 window, and unreliable edge columns) are left out in the same ways, so the technique reads
 no value of an unread pixel.
 
-The coarse correlation divides what a placement of the matched filter collects by the
-mass of the filter that lies on read pixels there, so a body over an unread area scores as
-the read part of the filter does, and not lower for the part that was not read. A
-placement with less than ``min_read_kernel_fraction`` of the filter's mass on read pixels
-is not a candidate.
+The coarse correlation sums the signal under the matched filter at each placement, with an
+unread pixel contributing zero.
 
 Leaving them out cannot restore the light that fell on them. Lines lost across one side of
 a disc take that side's light away, and the centroid of what is left moves toward the other
@@ -270,10 +267,6 @@ has a default in the code, so the values below are the ones in the packaged file
   of its predicted lit silhouette by more than this (see "Lost lines"). The value is a
   fifth of ``model_error_size_frac``: a bias that size raises the centroid error the
   covariance already allows by 2%, since :math:`\sqrt{0.05^2 + 0.01^2} = 1.02 \times 0.05`.
-- ``min_read_kernel_fraction`` — float, packaged value ``0.5``. The smallest fraction of the
-  coarse matched filter's mass that must lie on read pixels at a placement for the placement
-  to be a candidate (see "Lost lines"). Half of a template is the least that tells a body from
-  one bright patch of sky.
 
 The remaining numeric thresholds (the per-blob CRLB scaling constants, the noise-floor
 detection threshold) are derived from the per-image
