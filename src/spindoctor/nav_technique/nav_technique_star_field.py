@@ -452,12 +452,20 @@ def _detect_image_sources(
     # A star whose core pixels are unread has no valid response at its own peak, but has
     # one on each side of the gap, so two peaks can center the same star.  A centroid
     # within SAME_SOURCE_PX of a brighter one is that source again.
+    # Walking in brightness order, a source not yet suppressed is kept and suppresses every
+    # later source strictly closer than SAME_SOURCE_PX.
+    if not out:
+        return []
+    tree = cKDTree(np.array([(source.v, source.u) for source in out], np.float64))
+    suppressed = np.zeros(len(out), bool)
     distinct: list[_DetectedSource] = []
-    for source in out:
-        if all(
-            math.hypot(source.v - kept.v, source.u - kept.u) >= SAME_SOURCE_PX for kept in distinct
-        ):
-            distinct.append(source)
+    for i, source in enumerate(out):
+        if suppressed[i]:
+            continue
+        distinct.append(source)
+        for j in tree.query_ball_point((source.v, source.u), SAME_SOURCE_PX):
+            if j > i and math.hypot(source.v - out[j].v, source.u - out[j].u) < SAME_SOURCE_PX:
+                suppressed[j] = True
     return distinct
 
 

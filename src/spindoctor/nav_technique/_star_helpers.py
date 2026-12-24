@@ -499,7 +499,7 @@ def too_sharp(
     if len(neighbors) < 2:
         return True
     neighbor_excess = sum(neighbors) / len(neighbors) - background
-    noise = noise_sigma * math.sqrt(1.0 + max_sharpness * max_sharpness / 4.0)
+    noise = noise_sigma * math.sqrt(1.0 + max_sharpness * max_sharpness / len(neighbors))
     return peak - max_sharpness * neighbor_excess > detection_sigma * noise
 
 
