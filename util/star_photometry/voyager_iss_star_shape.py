@@ -545,7 +545,9 @@ def consistency(groups: dict[str, dict[str, Any]]) -> dict[str, float]:
             # residual about the mean modulo 180.
             twice = np.radians(2.0 * value)
             mean = 0.5 * math.degrees(
-                math.atan2(float(np.sum(weight * np.sin(twice))), float(np.sum(weight * np.cos(twice))))
+                math.atan2(
+                    float(np.sum(weight * np.sin(twice))), float(np.sum(weight * np.cos(twice)))
+                )
             )
             residual = (value - mean + 90.0) % 180.0 - 90.0
         else:

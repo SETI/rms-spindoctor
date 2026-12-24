@@ -34,7 +34,7 @@ def test_frames_at_one_exposure_and_distance_leave_the_exponents_undetermined() 
 
 
 def test_frames_spanning_exposure_and_distance_fit_the_exponents() -> None:
-    """A full-rank design still fits both exponents near 1."""
+    """A full-rank design fits both exponents near 1."""
     exposures = [0.5, 1.0, 2.0, 4.0, 0.5, 1.0, 2.0, 4.0]
     sun_au = [9.0, 9.0, 9.0, 9.0, 10.0, 10.0, 10.0, 10.0]
     summary = _camera_summary(_fits(exposures, sun_au))

@@ -1249,7 +1249,9 @@ of the wing measurement (``util/star_photometry/voyager_2_nac_psf/`` and
 vidicon responds linearly. Each star is drawn as the simulator draws it, with the core and
 wing integrated over the pixel, its flux, sky, and center fitted on its own and the
 core's two sigmas and angle shared by every star of the camera, weighted by each star's
-sky noise. The errors are bootstraps of whole frames with the star centers held. The angle
+sky noise. The held wing is normalized over the simulator's window, 14 raw pixels either
+side of the center, as the wing measurement's kernel and the simulator's are. The errors
+are bootstraps of whole frames with the star centers held. The angle
 is that of the long axis from the sample axis toward the line axis. Results are in
 ``voyager_2_nac_shape/`` and ``voyager_2_wac_shape/``:
 
@@ -1263,16 +1265,16 @@ is that of the long axis from the sample axis toward the line axis. Results are 
      - 15, 9, 1,426
      - 90, 29, 8,535
    * - Long and short sigma, raw pixels
-     - 0.763 +- 0.012, 0.528 +- 0.035
+     - 0.763 +- 0.012, 0.527 +- 0.035
      - 0.745 +- 0.017, 0.405 +- 0.022
    * - Axis ratio
      - 1.45 +- 0.11
      - 1.84 +- 0.08
    * - Angle, degrees
-     - -14.3 +- 2.9
+     - -14.2 +- 2.9
      - -32.5 +- 2.3
    * - Chi-square: round core, elliptical core
-     - 17,853, 9,315
+     - 17,852, 9,309
      - 27,622, 18,168
    * - Kernel in GEOMED pixels: ``sigma_u``, ``sigma_v``, angle, ``w``
      - 1.039, 0.813, -14.4, 0.089
