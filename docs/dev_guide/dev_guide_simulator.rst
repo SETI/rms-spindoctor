@@ -6329,6 +6329,29 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   drawn region. The A ring's inner edge is the exception, since it starts the A sheet.
 - A region without a brightness is not drawn, and neither is a catalog feature in it.
 
+**Placement.** A catalog edge that the twin draws lies where the production ring model puts
+it. An integration test renders the zero-offset twin of ``N1867601758`` with its A sheet and
+catalog gaps only, with no stars, PSF, or noise. For each row it finds where the rendered
+Encke gap's edge crosses its half level, reads oops's ring radius there on the real frame, and
+converts the difference from the catalog radius to pixels with the local radial gradient. The
+tolerance, 0.1 px on the median, was set before the first measurement. The measured medians
+are 0.04 px and -0.05 px, and the largest single row is 0.18 px.
+
+The ring plane's center needed a correction to reach that. Taken at the planet's apparent
+center, the plane lies 2.9 px (1.3 km) from oops's in this frame, because oops finds a ring
+point from the unaberrated arrival direction and from the time the light left that point, and
+a flat camera holds one set of apparent directions. Moving the planet's light departure to the
+time of the middle ring pixel's light changes the plane by 0.1 km, so light time across the
+ring plane is not the cause. Stellar aberration is: using the unaberrated planet direction
+moves the plane the other way by 2.7 px. The generator moves the center in the ring plane,
+along the radial direction of the frame's middle ring pixel, until its radius there is
+oops's (``_center_on_frame_rings``). The residual over the 1,000 rows of the frame is within
+0.2 px, so the remaining shear across the frame is small.
+
+A second integration test plants an offset of (5, -3) px in the twin of ``N1867601758`` and
+navigates it with every model and technique, which recovers the offset to 0.44 px. Its
+tolerance is 1 px, wider than the stars' because a ring edge is fitted to about a kilometer.
+
 The draw leaves out whatever of the rings the table does not cover, and the generator names
 it, one line each (``undrawn_in_view``): a region of the main rings in view without a
 brightness, with the reason; the D ring and the C ring below 74,000 km; the radii from the A

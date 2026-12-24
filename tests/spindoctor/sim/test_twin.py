@@ -28,6 +28,7 @@ from spindoctor.obs.sim_real_frame import (
     FlatCamera,
     load_real_frame,
     on_axis_plate_scale_arcsec,
+    render_navigated_frame,
 )
 from spindoctor.sim import twin
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
@@ -49,6 +50,8 @@ _PLANTED_OFFSET = (5.0, -3.0)
 # camera (step 2's measurement), and the navigator's star fit adds its own noise on a
 # noiseless frame well below that, so the planted offset must be recovered within 0.1 px.
 _RECOVERY_TOLERANCE_PX = 0.1
+#: Ring edges recover less exactly than stars: the catalog's edges are fitted to a km.
+_RING_RECOVERY_TOLERANCE_PX = 1.0
 
 
 @pytest.mark.parametrize(
@@ -689,3 +692,117 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     own = body_entry(twin.observed_bodies(real, ['SATURN'])[0], flat=flat)
     opening = written.scene['ring_system']['geometry']['opening_deg_obs']
     assert opening == pytest.approx(own['sub_observer_lat_deg'], abs=1e-3)
+
+
+#: The radii of the Encke gap's edges, from the navigator's ring catalog, in km.
+_ENCKE_EDGES_KM = (133423.23793, 133744.84)
+#: How far a catalog edge the twin draws may lie from the production ring model's, in pixels.
+#: Set before the first measurement.
+_EDGE_PLACEMENT_TOLERANCE_PX = 0.1
+
+
+def _edge_residuals_px(
+    image: Any, radius_km: Any, edge_km: float, *, axis: int, min_gradient: float
+) -> list[float]:
+    """Where the rendered edge crosses its half level, as pixels from the model's radius.
+
+    For each row (``axis`` 1) or column (``axis`` 0) the crossing of the half level between
+    the edge's two sides is found by linear interpolation, the model's radius is read there,
+    and its difference from the edge's radius is converted to pixels by the local gradient.
+    """
+    gradient = np.gradient(radius_km, axis=axis)
+    residuals: list[float] = []
+    for k in range(10, image.shape[1 - axis] - 10):
+        line = image[:, k] if axis == 0 else image[k, :]
+        radius = radius_km[:, k] if axis == 0 else radius_km[k, :]
+        slope = gradient[:, k] if axis == 0 else gradient[k, :]
+        near = np.flatnonzero(np.abs(radius - edge_km) < 3.0 * np.abs(slope).clip(1e-9))
+        if near.size < 2 or np.abs(slope[near]).min() < min_gradient:
+            continue
+        low, high = max(int(near.min()) - 4, 0), min(int(near.max()) + 5, line.size)
+        segment = line[low:high]
+        if segment.max() - segment.min() < 1e-3 * np.abs(image).max():
+            continue
+        centered = segment - 0.5 * (np.percentile(segment, 5) + np.percentile(segment, 95))
+        crossings = np.flatnonzero(centered[:-1] * centered[1:] < 0.0)
+        if crossings.size != 1:
+            continue
+        j = int(crossings[0])
+        frac = centered[j] / (centered[j] - centered[j + 1])
+        at = low + j
+        model_km = radius[at] * (1.0 - frac) + radius[at + 1] * frac
+        local = slope[at] * (1.0 - frac) + slope[at + 1] * frac
+        residuals.append(float((model_km - edge_km) / abs(local)))
+    return residuals
+
+
+@pytest.fixture(scope='module')
+def ring_edge_placement(ring_twin: tuple[Any, twin.TwinScene]) -> dict[float, list[float]]:
+    """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame.
+
+    The twin is the zero-offset twin with only its A sheet and catalog gaps, no stars, no
+    PSF, and no noise.  The model's radius is oops's ring radius at the real frame's pixels.
+    """
+    real, _written = ring_twin
+    frame = RealFrame(**_RING_FRAME)
+    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 1.0}).scene
+    scene['stars'] = []
+    scene['artifacts'] = {'instrument_defaults': False}
+    image, _meta = render_navigated_frame(scene, real)
+    rows, cols = (int(n) for n in real.data_shape_vu)
+    v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
+    ring_key = real.oops_ring_key('SATURN')
+    radius = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1))).ring_radius(
+        ring_key
+    )
+    values = np.asarray(radius.vals, dtype=np.float64)
+    return {
+        edge: _edge_residuals_px(image, values, edge, axis=1, min_gradient=0.2)
+        for edge in _ENCKE_EDGES_KM
+    }
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+@pytest.mark.parametrize('edge_km', _ENCKE_EDGES_KM)
+def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
+    ring_edge_placement: dict[float, list[float]], edge_km: float
+) -> None:
+    """The Encke gap's edges, drawn from the catalog, are within 0.1 px of the model's."""
+    residuals = ring_edge_placement[edge_km]
+    assert len(residuals) > 500
+    assert abs(float(np.median(residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_a_ring_twin_scene_is_the_same_twice(ring_twin: tuple[Any, twin.TwinScene]) -> None:
+    """The same frame, offset, and albedos give the same scene, key for key."""
+    real, _written = ring_twin
+    frame = RealFrame(**_RING_FRAME)
+    first = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 0.5})
+    second = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 0.5})
+    assert first.scene == second.scene
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_a_ring_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
+    """The twin of a real ring frame, planted at (5, -3) px, navigates back to that offset."""
+    frame = RealFrame(**_RING_FRAME)
+    real = load_real_frame(frame, config=DEFAULT_CONFIG)
+    scene = build_twin_scene(
+        real, frame, config=DEFAULT_CONFIG, planted_offset_vu=_PLANTED_OFFSET
+    ).scene
+    scene['scene_name'] = 'twin_ring_test'
+    scene['schema_version'] = 2
+    validate_sim_params(scene)
+    obs = ObsSim.from_file('/tmp/twin_ring_test.yaml', sim_params=scene)
+    result = NavOrchestrator(
+        build_models_for_obs(obs), config=obs.config, only_models='*', only_techniques='*'
+    ).navigate(obs)
+    assert result.offset_px is not None
+    error = math.hypot(
+        result.offset_px[0] - _PLANTED_OFFSET[0], result.offset_px[1] - _PLANTED_OFFSET[1]
+    )
+    assert error <= _RING_RECOVERY_TOLERANCE_PX

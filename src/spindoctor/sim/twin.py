@@ -7,9 +7,11 @@ writes such a scene from the real observation, so that the twin holds what the r
 frame holds, each object drawn where its line of sight falls in the real frame.
 
 A twin holds the camera and its settings, the planted pointing error, the catalog stars
-(see :mod:`spindoctor.sim.twin_stars`), each body on the detector, and the Sun.  Rings in
-view are not drawn, and :func:`undrawn_in_view` names them so that nobody mistakes the
-twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as
+(see :mod:`spindoctor.sim.twin_stars`), each body on the detector, the Sun, and, for
+Saturn, the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness
+measured on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  What of the rings
+a twin leaves out, and the planets whose rings it cannot draw, :func:`undrawn_in_view` names
+so that nobody mistakes the twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as
 the ellipsoid of its radii, which the twin's notes state.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
@@ -38,7 +40,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
-from oops import Body, Event, Frame, Meshgrid, Path, Vector3
+from oops import Body, Event, Frame, Meshgrid, Pair, Path, Vector3
 from oops.backplane import Backplane
 
 from spindoctor.config import Config
@@ -510,9 +512,55 @@ def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) 
     assert center is not None
     ring_frame = Frame.as_frame(ring_body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
     pole = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
-    return ring_plane_geometry(
-        np.asarray(center.vals, dtype=np.float64), pole, flat=flat, planet=planet
+    center_vec = _center_on_frame_rings(
+        obs, planet, np.asarray(center.vals, dtype=np.float64), pole
     )
+    return ring_plane_geometry(center_vec, pole, flat=flat, planet=planet)
+
+
+def _center_on_frame_rings(
+    obs: ObsSnapshotInst, planet: str, center: NDArrayFloatType, pole: NDArrayFloatType
+) -> NDArrayFloatType:
+    """The planet's center moved in the ring plane to agree with oops at the frame's middle.
+
+    A flat camera holds one set of apparent directions, while oops finds a ring point from
+    the arrival direction that stellar aberration moves off the apparent one, and from the
+    time the light left that point, which differs across the ring plane.  Taken together
+    they shift the ring plane of the apparent geometry by about a kilometer in the radial
+    direction, almost the same everywhere in the frame.  The center is moved along the
+    radial direction of the frame's middle ring pixel until the radius there is oops's.
+
+    Parameters:
+        obs: The real observation.
+        planet: The ring planet's name.
+        center: The apparent center of the planet in the camera frame, in km.
+        pole: The unit ring pole in the camera frame.
+
+    Returns:
+        The center, in km, in the same plane.
+    """
+    ring_key = obs.oops_ring_key(planet)
+    if ring_key is None:
+        return center
+    meshgrid = Meshgrid.for_fov(obs.fov, undersample=_RING_SAMPLE_STEP_PX)
+    radius = Backplane(obs, meshgrid).ring_radius(ring_key)
+    values = np.asarray(radius.vals, dtype=np.float64)
+    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+    if not valid.any():
+        return center
+    candidates = np.flatnonzero(valid)
+    middle = candidates[np.argsort(values.ravel()[candidates])[candidates.size // 2]]
+    target = float(values.ravel()[middle])
+    uv = np.asarray(meshgrid.uv.vals, dtype=np.float64).reshape(-1, 2)[middle]
+    los = np.asarray(obs.fov.los_from_uv(Pair(uv[None, :])).vals, dtype=np.float64)[0]
+    moved = np.array(center)
+    for _ in range(3):
+        along = float(moved @ pole) / float(los @ pole)
+        point = along * los
+        radial = point - moved
+        current = float(np.linalg.norm(radial))
+        moved = moved + (current - target) * radial / current
+    return moved
 
 
 def sun_entry(sun_km: NDArrayFloatType, *, sun_scaled: bool) -> dict[str, float]:
