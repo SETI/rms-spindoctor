@@ -114,9 +114,13 @@ MAX_LIT_FRACTION_FOR_SKY = 0.25
 GEOMED_INTERIOR = slice(100, 900)
 
 #: The sky pedestal of a calibrated frame, in raw DN, that the simulator keeps above 0 so that
-#: no digitized sky pixel reads 0 or less; the summary states it in I/F at the camera's median
-#: effective exposure.
+#: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
+#: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that states none.
 SKY_DN = 1.5
+
+#: The effective exposure (exposure scaled to the reference Sun distance) at which the sky
+#: pedestal is stated.
+SKY_EXPOSURE_SEC = 1.0
 
 #: The shutter modes of a lit exposure: one camera alone, or both cameras together.
 LIT_SHUTTER_MODES = ('NAONLY', 'WAONLY', 'BOTSIM', 'BOTALT', 'BSIMAN')
@@ -388,9 +392,9 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     calls the model followed when both exponents lie within ``EXPONENT_TOLERANCE`` of 1 and the
     clipped fraction is under ``MAX_CLIPPED_FRACTION``.  K is the geometric mean over the kept
     frames of the normalized value, and its scatter the standard deviation of the logarithm.
-    The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at its median effective
-    exposure (the exposure scaled to the reference Sun distance), and the summary states
-    the median sky level of the frames' GEOMED products beside it.
+    The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at an effective exposure
+    (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``, and the
+    summary states the median sky level of the frames' GEOMED products beside it.
     """
     t = np.array([f['exposure_sec'] for f in fits])
     r = np.array([f['sun_au'] for f in fits])
@@ -419,7 +423,7 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     skies = np.array([f['sky_if'] for f in fits if f.get('sky_if') is not None], dtype=float)
     return {
         'median_effective_exposure_sec_kept': effective_exposure,
-        'calibrated_sky_if_for_1p5_dn': SKY_DN / (k_geomean * effective_exposure),
+        'calibrated_sky_if_for_1p5_dn_at_1s': SKY_DN / (k_geomean * SKY_EXPOSURE_SEC),
         'sky_if_frames': int(skies.size),
         'sky_if_median': float(np.median(skies)) if skies.size else None,
         'sky_if_range': [float(skies.min()), float(skies.max())] if skies.size else None,

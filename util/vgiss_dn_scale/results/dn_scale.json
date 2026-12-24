@@ -1,7 +1,7 @@
 {
   "cameras": {
     "vgiss_1_nac": {
-      "calibrated_sky_if_for_1p5_dn": 0.0013515879366057923,
+      "calibrated_sky_if_for_1p5_dn_at_1s": 0.003512355789286755,
       "degrees_of_freedom": 19,
       "exposure_exponent": 0.9966299554760728,
       "exposure_exponent_error": 0.005456606575874273,
@@ -38,7 +38,7 @@
       ]
     },
     "vgiss_1_wac": {
-      "calibrated_sky_if_for_1p5_dn": 0.0019201416391821735,
+      "calibrated_sky_if_for_1p5_dn_at_1s": 0.0005572238676424627,
       "degrees_of_freedom": 21,
       "exposure_exponent": 0.9823378387274246,
       "exposure_exponent_error": 0.02380094987752778,
@@ -72,7 +72,7 @@
       ]
     },
     "vgiss_2_nac": {
-      "calibrated_sky_if_for_1p5_dn": 0.0024072574504939853,
+      "calibrated_sky_if_for_1p5_dn_at_1s": 0.002264174008222991,
       "degrees_of_freedom": 20,
       "exposure_exponent": 0.9893296385144169,
       "exposure_exponent_error": 0.009869768551997692,
@@ -110,7 +110,7 @@
       ]
     },
     "vgiss_2_wac": {
-      "calibrated_sky_if_for_1p5_dn": 0.0003694961716430793,
+      "calibrated_sky_if_for_1p5_dn_at_1s": 0.0004208297285748071,
       "degrees_of_freedom": 19,
       "exposure_exponent": 0.9838421545260543,
       "exposure_exponent_error": 0.005740561698694675,
