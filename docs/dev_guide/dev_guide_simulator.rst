@@ -1164,7 +1164,9 @@ exactly the optical effects it wants and leaves the rest at the floor.
    power-law wing that is flat inside an inner radius, falls as a power of the
    radius out to an outer radius, and is zero beyond it. A scene's own
    ``optics.psf`` block always has a Moffat wing. The core is
-   elliptical (``sigma_v`` may differ from ``sigma_u``); ``w`` is exactly the
+   elliptical (``sigma_v`` may differ from ``sigma_u``, and an entry's ``angle_deg``
+   turns its axes from the sample axis toward the line axis; a scene's block has no
+   angle); ``w`` is exactly the
    fraction of the kernel's energy in the isotropic wing, and each term is
    normalized so the kernel conserves flux. Each instrument entry states
    the kernel's truncation window (``psf.truncation_px``); the Cassini cameras
@@ -1989,7 +1991,9 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
        (``sigma_v`` and ``sigma_u`` in native pixels, ``w`` the wing's share of the
-       light, and ``wing``), the kernel that the ``optics`` group applies.
+       light, ``wing``, and optionally ``angle_deg``, the angle in degrees above -90 and
+       at most 90 of the ``sigma_u`` axis from the sample axis toward the line axis,
+       0 when absent), the kernel that the ``optics`` group applies.
        ``wing`` states its ``form``:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
        ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.

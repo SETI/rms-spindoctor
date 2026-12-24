@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
+from annotated_types import Gt, Le
 from pydantic import AfterValidator
 
 from spindoctor.schema import (
@@ -281,11 +282,19 @@ PsfWing = Annotated[MoffatWing | PowerLawWing, tagged('form')]
 class PsfKernel:
     """The native whole-scene PSF kernel: a Gaussian core with a wing of a stated form.
 
+    The core is elliptical when ``sigma_v`` differs from ``sigma_u``.  Its two principal
+    axes lie along v and u when ``angle_deg`` is 0, and turn together by ``angle_deg``
+    otherwise; the wing is isotropic.
+
     Parameters:
-        sigma_v: The core's sigma along v, in native pixels.
-        sigma_u: The core's sigma along u, in native pixels.
+        sigma_v: The core's sigma along its second principal axis (along v when the angle
+            is 0), in native pixels.
+        sigma_u: The core's sigma along its first principal axis (along u when the angle is
+            0), in native pixels.
         w: The wing's share of the energy.
         wing: The wing's form and its parameters.
+        angle_deg: The angle of the first principal axis from the u axis toward the v axis,
+            in degrees, above -90 and at most 90.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -294,6 +303,7 @@ class PsfKernel:
     sigma_u: Positive
     w: Unit
     wing: PsfWing
+    angle_deg: Annotated[Float, Gt(-90.0), Le(90.0)] = 0.0
 
 
 @dataclass(frozen=True)
