@@ -449,9 +449,9 @@ point follows the 1992 frames, as the navigator's star photometry does.
 **Filter throughputs.** ``filters.throughput_e_per_s_per_if`` gives the electrons per
 second a native pixel collects from a surface of I/F 1.0 in sunlight at 5.2 AU, for
 each of the eight positions of the one filter wheel, keyed by the label's
-``FILTER_NAME``. ``filters.clear`` is ``CLEAR``, the filter the star zero point refers
-to. The values are published. The SSI Calibration Report Part 2 (Klaasen 1993, on the
-calibration volume GO_0001 as ``DOCUMENT/CALRPT2.PDF``), Table 3-8 on report page 27,
+``FILTER_NAME``. ``filters.clear`` is ``CLEAR``, the filter that the star zero point
+refers to. The values are published. The SSI Calibration Report Part 2 (Klaasen 1993,
+on the calibration volume GO_0001 as ``DOCUMENT/CALRPT2.PDF``), Table 3-8 on report page 27,
 gives the DN per millisecond of a surface of unit reflectivity in sunlight at 5.2 AU, in
 gain state 2, from the best fit to the whole ground calibration at +8 C with the optics
 cover off. The report's gain state 2 is the 100K state, about 380 e-/DN. Each entry is
@@ -553,9 +553,9 @@ The frames, by sequence:
 * Ganymede, 2001-05-25: C0605087600R, C0605087900R, and C0605088200R.
 * Callisto, 2001-05-26: C0605271600R, C0605271900R, and C0605272200R.
 
-The entry states no ``filters.reference_sun_distance_au``. A scene renders the 5.2 AU
-rate at any Sun distance, and a scene that sets no filter keeps the detector block's
-nominal scale, ``signal_full_scale_e`` over ``exposure_ref_sec``, 2.7e5 e-/s per I/F.
+The entry does not state ``filters.reference_sun_distance_au``. A scene renders the 5.2
+AU rate at any Sun distance, and a scene that does not set a filter keeps the detector
+block's nominal scale, ``signal_full_scale_e`` over ``exposure_ref_sec``, 2.7e5 e-/s per I/F.
 The Venus and Earth frames of 1990 were taken through the optics cover, which the
 report's Table 3-9 puts at 0.39 of the ``CLEAR`` value; the simulator does not model
 the cover.
@@ -783,7 +783,7 @@ Open items
   about 1.14 times brighter, relative to ``GREEN`` (see :ref:`the filter throughputs
   <gossi-filter-throughputs>`).
 * The simulator's filter table holds at 5.2 AU and does not scale with the Sun distance.
-  A scene that sets no filter renders at 2.7e5 e-/s per I/F, 1/45 of the ``CLEAR``
+  A scene that does not set a filter renders at 2.7e5 e-/s per I/F, 1/45 of the ``CLEAR``
   entry and 1/7 of the ``GREEN`` entry.
 * ``from_file`` carries a TODO saying the extended-FOV margin branch belongs
   somewhere shared.
