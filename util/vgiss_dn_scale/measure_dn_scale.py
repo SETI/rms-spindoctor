@@ -378,23 +378,36 @@ def _sun_distance_au(row: dict[str, Any]) -> float:
     return float(np.linalg.norm(pos)) / KM_PER_AU
 
 
+def _finite(value: float) -> float | None:
+    """Return a float, or None when it is not finite, for strict JSON."""
+    return float(value) if math.isfinite(value) else None
+
+
 def _clipped_fit(
     design: np.ndarray, target: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, int]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, int] | None:
     """Least squares with iterated 3-sigma clipping of the residuals.
+
+    A clip that would leave the design without full column rank is not taken.
 
     Returns:
         The coefficients, their errors, the boolean mask of the kept rows, the residual
-        sigma, and the degrees of freedom.
+        sigma, and the degrees of freedom, or None when the design of all rows lacks full
+        column rank (for example, every frame at one exposure), so no exponent is determined.
     """
+    columns = design.shape[1]
+    if np.linalg.matrix_rank(design) < columns:
+        return None
     keep = np.ones(target.size, dtype=bool)
     for _ in range(10):
         coef, _, _, _ = np.linalg.lstsq(design[keep], target[keep], rcond=None)
         resid = target - design @ coef
-        dof = int(keep.sum()) - design.shape[1]
+        dof = int(keep.sum()) - columns
         sigma = math.sqrt(float(resid[keep] @ resid[keep]) / max(dof, 1))
         new = np.abs(resid) < max(3.0 * sigma, 1e-12)
-        if (new == keep).all() or new.sum() <= design.shape[1] + 1:
+        if (new == keep).all() or new.sum() <= columns + 1:
+            break
+        if np.linalg.matrix_rank(design[new]) < columns:
             break
         keep = new
     cov = sigma**2 * np.linalg.inv(design[keep].T @ design[keep])
@@ -437,15 +450,25 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
             'note': f'fewer than {MIN_FRAMES_FOR_EXPONENTS} usable frames, so no exponent test',
         }
     design = np.column_stack([np.ones(len(fits)), np.log(t), np.log(1.0 / r**2)])
-    coef, err, keep, _sigma, dof = _clipped_fit(design, np.log(k))
+    fit = _clipped_fit(design, np.log(k))
+    if fit is None:
+        # The frames do not span the exposure and Sun-distance exponents (for example, all
+        # at one exposure), so the exponents are undetermined; the normalized estimate holds.
+        keep = np.ones(len(fits), dtype=bool)
+        coef = err = np.full(3, math.nan)
+        dof = len(fits) - 1
+        follows = None
+    else:
+        coef, err, keep, _sigma, dof = fit
     log_ratio = np.log(ratio[keep])
     spread_log = float(np.std(log_ratio, ddof=1))
     clipped = 1.0 - keep.sum() / len(all_fits)
-    follows = bool(
-        abs(coef[1] - 1.0) <= EXPONENT_TOLERANCE
-        and abs(coef[2] - 1.0) <= EXPONENT_TOLERANCE
-        and clipped <= MAX_CLIPPED_FRACTION
-    )
+    if fit is not None:
+        follows = bool(
+            abs(coef[1] - 1.0) <= EXPONENT_TOLERANCE
+            and abs(coef[2] - 1.0) <= EXPONENT_TOLERANCE
+            and clipped <= MAX_CLIPPED_FRACTION
+        )
     k_geomean = math.exp(float(np.mean(log_ratio)))
     effective_exposure = float(np.median((t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)[keep]))
     skies = np.array([f['sky_if'] for f in fits if f.get('sky_if') is not None], dtype=float)
@@ -465,10 +488,10 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
         'k_dn_per_s_per_if_geomean_kept': k_geomean,
         'k_dn_per_s_per_if_median_all': float(np.median(ratio)),
         'scatter_fraction_kept': math.expm1(spread_log),
-        'exposure_exponent': float(coef[1]),
-        'exposure_exponent_error': float(err[1]),
-        'sun_distance_inverse_square_exponent': float(coef[2]),
-        'sun_distance_inverse_square_exponent_error': float(err[2]),
+        'exposure_exponent': _finite(coef[1]),
+        'exposure_exponent_error': _finite(err[1]),
+        'sun_distance_inverse_square_exponent': _finite(coef[2]),
+        'sun_distance_inverse_square_exponent_error': _finite(err[2]),
         'degrees_of_freedom': dof,
         'follows_model': follows,
     }
