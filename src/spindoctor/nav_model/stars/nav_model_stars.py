@@ -153,7 +153,9 @@ class NavModelStars(NavModel):
 
         Steps:
 
-        1. Compute the per-image smear vector via ``compute_smear_vector_px``.
+        1. Compute the frame-center smear vector via ``compute_smear_vector_px``
+           and, once the star list exists, the median and maximum of the
+           per-star smear lengths; both go to the log.
         2. Reduce all configured catalogs through ``reduce_catalogs`` --
            pulls per-bin chunks, dedupes against precedence, marks
            visual overlaps.
@@ -176,13 +178,22 @@ class NavModelStars(NavModel):
             ring_conflicts = sum(1 for s in self._stars if (s.conflicts or '').startswith('RING'))
             smear_len = math.hypot(self._smear_vu[0], self._smear_vu[1])
             self._logger.info(
-                '%d catalog stars after dedup; smear vector (v, u) = '
+                '%d catalog stars after dedup; frame-center smear vector (v, u) = '
                 '(%.3f, %.3f) px (|smear| = %.3f)',
                 len(self._stars),
                 self._smear_vu[0],
                 self._smear_vu[1],
                 smear_len,
             )
+            if self._stars:
+                star_smears = [smear_length_px(s.move_v, s.move_u) for s in self._stars]
+                self._logger.info(
+                    'Per-star smear: median = %.3f px, maximum = %.3f px',
+                    float(np.median(star_smears)),
+                    max(star_smears),
+                )
+            else:
+                self._logger.info('Per-star smear: no stars, so no median or maximum')
             self._logger.info(
                 'Conflicts: body-occluded = %d, ring-occluded = %d',
                 body_conflicts,

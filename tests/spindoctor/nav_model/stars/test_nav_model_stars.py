@@ -444,6 +444,51 @@ def test_create_model_populates_metadata_and_star_count(monkeypatch: pytest.Monk
     assert len(model.stars) == 1
 
 
+def _patch_reduction(monkeypatch: pytest.MonkeyPatch, stars: list[_FakeMutableStar]) -> None:
+    """Patch the catalog reduction, conflict marking, and center smear for ``create_model``."""
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.reduce_catalogs',
+        lambda _obs, _config: [cast(MutableStar, s) for s in stars],
+    )
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.mark_body_and_ring_conflicts',
+        lambda _obs, _config, _stars: None,
+    )
+    monkeypatch.setattr(
+        'spindoctor.nav_model.stars.nav_model_stars.compute_smear_vector_px',
+        lambda _obs: (0.0, 0.0),
+    )
+
+
+def test_create_model_logs_per_star_smear_for_a_rolling_frame(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A roll leaves the frame center still, but the log reports the stars' smear."""
+    model, _obs = _make_model()
+    _patch_reduction(
+        monkeypatch,
+        [
+            _FakeMutableStar(unique_number=1, move_v=3.0, move_u=4.0),
+            _FakeMutableStar(unique_number=2, move_v=0.0, move_u=1.0),
+            _FakeMutableStar(unique_number=3, move_v=0.0, move_u=0.0),
+        ],
+    )
+    model.create_model()
+    logged = capsys.readouterr().out
+    assert 'frame-center smear vector (v, u) = (0.000, 0.000) px (|smear| = 0.000)' in logged
+    assert 'Per-star smear: median = 1.000 px, maximum = 5.000 px' in logged
+
+
+def test_create_model_logs_no_per_star_smear_without_stars(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An empty star list is logged as having no smear statistic."""
+    model, _obs = _make_model()
+    _patch_reduction(monkeypatch, [])
+    model.create_model()
+    assert 'Per-star smear: no stars, so no median or maximum' in capsys.readouterr().out
+
+
 def test_to_annotations_renders_overlay_for_usable_stars() -> None:
     """``to_annotations`` paints star-box overlays + label entries for usable stars.
 
