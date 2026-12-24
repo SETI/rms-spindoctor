@@ -2008,7 +2008,10 @@ The keys of an entry, all directly under the instrument's top-level key:
        combination the star zero point refers to), optionally
        ``polarizer_clear`` (each polarizer element and the clear element that
        replaces it, for a camera whose calibration divides a polarizer frame by
-       the clear combination's efficiency), and optionally
+       the clear combination's efficiency), optionally
+       ``effective_wavelength_nm`` (the effective wavelength in nm of each
+       combination whose source states one, which chooses a body's measured Minnaert
+       curve), and optionally
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
@@ -3614,86 +3617,90 @@ Phoebe, Io, Europa, Ganymede, Callisto, and each body that is not a row of the t
 
 .. _sim-minnaert-curves:
 
-**Minnaert curves.**  A row of the albedo table may carry a measured Minnaert curve for each
-of several filters: one Minnaert exponent ``k`` and a coefficient ``K`` for each bin of
-phase, fitted on frames of the body through one filter (see :ref:`config-body-albedo-table`
-for the table's keys). The law is the Minnaert law ``K mu0**k mu**(k - 1)``, so ``K`` is the
-I/F of the surface at normal incidence and emission. The renderer picks the curve by the
-scene's filter: its ``detector.filter``, or its camera's clear combination when the scene
-names none. A body named by such a row that leaves ``photometric_law``, ``minnaert_k``, and
-``normal_albedo`` out draws the Minnaert law at that curve's exponent, with ``K`` interpolated
-linearly in phase between bin centers. Between the centers of the first and last bins and the
-ends of the measured range, ``K`` takes the end bin's value.
+**Minnaert curves.**  A row of the albedo table may carry measured Minnaert curves, one for
+each of several passbands: one Minnaert exponent ``k`` and a coefficient ``K`` for each bin
+of phase, fitted on frames of the body through one filter combination (see
+:ref:`config-body-albedo-table` for the list's keys). The law is the Minnaert law
+``K mu0**k mu**(k - 1)``, so ``K`` is the I/F of the surface at normal incidence and
+emission. Each curve states the effective wavelength of the passband it was measured in and
+the cameras the frames come from.
 
-The renderer does not extend a curve, in phase or in filter. The refusal is made when the
-scene is validated, from the scene alone, and does not depend on whether the disc reaches the
-frame: the scene is refused with an ``UnmeasuredDiscError``, a ``SimSceneValidationError``,
-for a body whose row has curves and that states none of its law, exponent, and normal albedo,
-when the scene's filter combination has no curve, or when the phase of the Sun on the body (the
-scene's ``sun.phase_angle``, shifted by the body's place in the frame as for every body) is
-outside the selected curve's measured range. A refusal for the phase names the phase and the
-measured range, and one for the filter names the filter and the filters that have a curve; a
-mesh body is told to state a ``normal_albedo``, the only one of the three keys that a mesh
-takes. A camera without a filter table has no filter, so a disc that states none of the three
-keys is refused there too. A body that states a ``normal_albedo``, a ``photometric_law``, or a
-``minnaert_k`` is never refused by the scene check, so a scene that puts the disc in an
-unmeasured filter, or outside the measured range, states the albedo or the law of its disc,
-even when the disc lies outside the frame. A body that states a law or an exponent, but no
-albedo, at a phase outside the range takes the geometric-albedo derivation of the row's
-``value``. The law that such a body leaves out is the Minnaert law, as for every row with
-curves. An exponent that it leaves out takes the declared default only when the filter has
-no curve. When the filter has a curve, the omitted exponent is the curve's whatever the
-phase, so for Saturn through ``CL1+CL2`` a scene that states ``photometric_law: minnaert``
-and no ``minnaert_k`` draws with 0.88 outside the measured range, and only the albedo
-falls back. A body that states the default law takes the geometric-albedo derivation of the
-row's ``value``, as for a row without a curve. The scene editor shows no law and no derived
-albedo for a disc that the scene check refuses.
+*Which curve.*  The scene's camera and filter give an effective wavelength
+(``resolve_effective_wavelength``, from the camera's ``filters.effective_wavelength_nm``; the
+Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`). A scene that
+names no filter takes its camera's clear combination. The curve whose wavelength is nearest
+applies. A camera or filter that has no effective wavelength takes the row's default curve,
+which for Saturn is the CL1+CL2 curve. At present only the Cassini ISS cameras state
+wavelengths, so a scene of any other camera takes the default curve.
 
-Saturn is the one body with curves, one for each of three filters: CL1+GRN, CL1+CL2, and
-CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of the
-published 0.499. Saturn's reflectance and limb darkening vary with wavelength, so each
-filter has its own exponent and coefficients, measured on Cassini ISS frames of the disc
-through that filter (the frame selection and masking are in the table's ``source`` text):
+*What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
+exponent, and curve when the scene is composed, and the lit body carries the result. The
+renderer and the scene editor both read it. The rule is:
+
+* A key the body states (``photometric_law``, ``minnaert_k``, ``normal_albedo``) is used as
+  stated.
+* A body that leaves ``photometric_law`` out draws the Minnaert law, and one that leaves
+  ``minnaert_k`` out takes the curve's exponent. A row without curves gives the declared
+  defaults.
+* A body that leaves ``normal_albedo`` out and is drawn with the Minnaert law at the
+  curve's exponent takes the curve's ``K`` at the scene's phase, interpolated linearly in
+  phase between bin centers. A body drawn with another law or exponent takes the normal
+  albedo that the row's ``value`` gives under that law, as a row without curves does. A
+  mesh body is shaded with Lambert, so it takes that value too.
+
+*Phase.*  Between the centers of the first and last bins and the ends of the measured
+range, ``K`` takes the end bin's value. A phase outside the measured range takes the value of
+the nearest end bin and issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun
+distance table issues a ``SunDistanceTableWarning``. The warning is issued where the albedo
+is read, so it names a body that the renderer or the editor reads. A scene never refuses a
+disc for its phase or its filter. The suite turns warnings into errors, except that
+committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
+warning through.
+
+Saturn is the one body with curves, one for each of three passbands, the Cassini ISS
+CL1+GRN, CL1+CL2 (the default), and CL1+BL1. A Saturn that states the default law takes the
+geometric-albedo derivation of the published 0.499. Saturn's reflectance and limb darkening
+vary with wavelength, so each passband has its own exponent and coefficients, measured on
+Cassini ISS frames of the disc through that filter (the frame selection and masking are in
+the table's ``source`` text):
 
 .. list-table::
    :header-rows: 1
 
-   * - Filter
+   * - Combination
      - Measured on
-     - Wavelength
+     - Effective wavelength
      - Exponent
      - Bins
      - Frames
      - Measured range
    * - ``CL1+GRN``
      - wide and narrow angle
-     - 568 nm wide, 569 nm narrow
+     - 568.21414 nm wide, 569.23560 nm narrow
      - 0.85
      - 14, from 0 to 162.5 degrees
      - 67
      - 3.6 to 160.4 degrees
    * - ``CL1+CL2``
      - wide angle
-     - 634 nm wide, 651 nm narrow
+     - 633.81717 nm wide, 651.05671 nm narrow
      - 0.88
      - 11, from 0 to 147.5 degrees
      - 48
      - 12.45 to 146.06 degrees
    * - ``CL1+BL1``
      - wide angle
-     - 463 nm wide
+     - 462.86494 nm wide
      - 0.75
      - 10, from 0 to 142.5 degrees
      - 49
      - 13.07 to 141.49 degrees
 
-A curve is keyed by the filter combination, so a scene's curve does not depend on its camera:
-the narrow-angle camera's scene through ``CL1+CL2`` or ``CL1+GRN`` takes the same curve as
-the wide-angle camera's. The wavelength of each camera's passband of that name is the
-solar-weighted mean of the passband, and the two differ for the clear combination, whose
-wide-angle camera passband is bluer. The table's ``wavelength_nm`` and ``band`` keys carry
-the wide-angle wavelength and the cameras the frames came from. The narrow-angle camera has
-no ``CL1+BL1`` combination.
+Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
+combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-angle
+scene's wavelength is its own, in ``na_effwl.tab``, and it picks the nearest curve: through
+``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
+and takes the CL1+GRN curve.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
@@ -3702,10 +3709,7 @@ limb. Clear-combination exposures longer than 20 ms saturate the lit disc, so th
 frames are exposures of 20 ms or less. All three curves use the same masks and the same
 frame limits: a limb margin of at most 15 px and a Minnaert fit residual of at most 0.25 in
 ln I/F, which every CL1+GRN frame meets (its largest residual is 0.12 and its largest margin
-7 px). A narrow-angle scene without a filter draws Saturn with the CL1+CL2 curve. A Saturn
-through any other filter, such as a methane-band filter or a polarizer, is refused, and so
-is a Saturn in a camera without a filter table, when it states none of its law, exponent,
-and normal albedo.
+7 px).
 
 The check on the green curve is a script over the measured frames. For each of the 20
 whole-disc wide-angle frames of 27.6 to 131.3 degrees of phase, it integrates the Minnaert
@@ -6335,7 +6339,7 @@ cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
 million for the WAC. A combination that holds a polarizer has its own entry, at
 its transmission for unpolarized light, and a calibrated frame through one reads
 the surface's I/F times that ratio, as the Cassini products do (see :ref:`the
-Cassini ISS chapter <coiss-filter-throughputs>`). Setting a filter on a camera without a table, or
+Cassini ISS chapter <coiss-effective-wavelengths>`). Setting a filter on a camera without a table, or
 one the table doesn't list, is a validation error, and so is setting ``filter``
 together with ``exposure_ref_sec``.
 
@@ -6345,7 +6349,7 @@ the square of the ratio of the reference distance to the scene's Sun distance. A
 that doesn't name a filter takes the clear combination. The Cassini cameras state 9.04 AU
 for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars of the
 star zero point fit, at which the table's rate for a surface agrees with the stars'
-calibrated rates (see :ref:`the Cassini ISS chapter <coiss-filter-throughputs>`). A
+calibrated rates (see :ref:`the Cassini ISS chapter <coiss-effective-wavelengths>`). A
 scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
 that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
 reference distance keeps the nominal scale its instrument entry declares
