@@ -57,7 +57,6 @@ import numpy as np
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import PROBABILITY, mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
-    default_sun_distance_body_or_none,
     has_surface_scale,
     instrument_default_modes,
     mode_available,
@@ -480,12 +479,6 @@ def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
     sun = scene.sun
     distance_au = None if sun is None else sun.distance_au
     distance_body = None if sun is None else sun.distance_body
-    if (
-        distance_au is None
-        and distance_body is None
-        and default_sun_distance_body_or_none(scene.instrument) is None
-    ):
-        return None
     return resolve_sun_distance_au(
         scene.instrument,
         distance_au=distance_au,

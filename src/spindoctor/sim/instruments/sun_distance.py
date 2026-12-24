@@ -180,15 +180,23 @@ def resolve_sun_distance_au(
             leaves the process-wide warning filters alone.
 
     Returns:
-        ``distance_au`` when the scene states it.  Else the heliocentric distance of
-        ``distance_body``, or of the camera's default body, from SPICE at ``time_tdb`` when
-        that is possible, and else the table's mean for the body.
+        ``distance_au`` when the scene states it.  Else, for a scene that states no body on a
+        camera with no default body, the reference Sun distance of the camera's vidicon
+        chain.  Else the heliocentric distance of ``distance_body``, or of the camera's
+        default body, from SPICE at ``time_tdb`` when that is possible, and else the table's
+        mean for the body.
 
     Raises:
-        ValueError: If the body lacks a row in the table and a SPICE distance.
+        ValueError: If the body lacks a row in the table and a SPICE distance, or the
+            scene names no body and the camera has no default body and no vidicon
+            chain.
     """
     if distance_au is not None:
         return distance_au
+    if distance_body is None and default_sun_distance_body_or_none(instrument) is None:
+        chain = instrument_entry(instrument).detector.vidicon
+        if chain is not None:
+            return chain.reference_sun_distance_au
     body = distance_body or default_sun_distance_body(instrument)
     if time_tdb is not None:
         found = _spice_distance_au(body, time_tdb)

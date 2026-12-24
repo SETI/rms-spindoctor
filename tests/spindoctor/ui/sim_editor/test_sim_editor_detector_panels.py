@@ -19,6 +19,9 @@ try:
 except (ImportError, OSError) as exc:
     pytest.skip(f'PyQt6/QtWidgets not available: {exc}', allow_module_level=True)
 
+from tests.spindoctor.sim.scenes import frame_scene
+
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_detector import Noise
@@ -808,6 +811,14 @@ def test_checking_the_sun_distance_row_takes_the_resolved_distance(model: Any) -
     expected = sun_effective_values(model.sim_params)['distance_au']
     model._sun_panel.controls.rows['distance_au'].set_check.setChecked(True)
     assert model.sim_params['sun']['distance_au'] == pytest.approx(expected)
+
+
+def test_a_voyager_scene_without_a_sun_block_shows_the_vidicon_reference_distance() -> None:
+    """The editor reports the distance the renderer takes: the vidicon chain's reference."""
+    scene = frame_scene(instrument='vgiss_1_nac')
+    chain = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert chain is not None
+    assert sun_effective_values(scene)['distance_au'] == chain.reference_sun_distance_au
 
 
 def test_checking_the_sun_distance_body_row_takes_the_cameras_body(model: Any) -> None:
