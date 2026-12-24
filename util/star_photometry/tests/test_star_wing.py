@@ -25,6 +25,7 @@ from util.star_photometry.star_wing import (
     fit_kernel_to_stack,
     model_curves,
     registration_widening,
+    ring_axis_floor,
     stack_profiles,
     star_profile,
     wing_level_and_slope,
@@ -259,3 +260,10 @@ def test_a_stack_with_a_zero_error_is_not_fitted() -> None:
         fit_kernel_to_stack(
             profiles, stack, w_ee, w_rings, start=KERNEL, truncation_px=TRUNCATION_PX
         )
+
+
+def test_the_ring_axis_floor_comes_from_the_measured_uncertainties() -> None:
+    """The floor is a tenth of the 5th percentile of the positive uncertainties."""
+    stack, _w_ee, _w_rings = stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP)
+    stack.rings_err = np.array([0.0, 1e-3, 2e-3, 4e-3, 8e-3, float('nan')])
+    assert ring_axis_floor(stack) == pytest.approx(np.percentile([1e-3, 2e-3, 4e-3, 8e-3], 5) / 10)

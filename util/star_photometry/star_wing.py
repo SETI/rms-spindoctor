@@ -783,6 +783,22 @@ def kernel_report(
     }
 
 
+def ring_axis_floor(stack: Stack) -> float:
+    """Return the lower bound of the log ring axis, a tenth of the stack's small uncertainties.
+
+    A kernel truncated inside the outer rings is zero or negative there, so the models'
+    minimum cannot bound a log axis; the measured noise does.
+
+    Parameters:
+        stack: The stars' stack.
+
+    Returns:
+        The 5th percentile of the positive ring uncertainties, divided by 10.
+    """
+    error = np.asarray(stack.rings_err, dtype=np.float64)
+    return float(np.percentile(error[np.isfinite(error) & (error > 0.0)], 5.0)) / 10.0
+
+
 def plot_wing(
     path: Path,
     camera: str,
@@ -819,8 +835,7 @@ def plot_wing(
         axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
         axis.grid(True, which='both', alpha=0.3)
         axis.legend()
-    # Outer rings near zero would stretch the log axis down to the noise.
-    axes[0].set_ylim(bottom=0.5 * min(min(report['rings']) for report in models.values()))
+    axes[0].set_ylim(bottom=ring_axis_floor(stack))
     axes[0].set_title(f'{camera} wing: {stack.n_stars} stars on {stack.n_frames} frames')
     axes[1].set_title('Encircled light')
     fig.tight_layout()
