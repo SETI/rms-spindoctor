@@ -399,8 +399,9 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     calls the model followed when both exponents lie within ``EXPONENT_TOLERANCE`` of 1 and the
     clipped fraction is under ``MAX_CLIPPED_FRACTION``, and not followed when they do not.  The
     exponents are tested only where they are determined (``MIN_SUN_DISTANCE_SPAN``,
-    ``MAX_EXPONENT_ERROR``); otherwise the verdict is None and the normalized K stands.  K is the geometric mean over the kept
-    frames of the normalized value, and its scatter the standard deviation of the logarithm.
+    ``MAX_EXPONENT_ERROR``); otherwise the verdict is None and the normalized K stands.  K is
+    the geometric mean over the kept frames of the normalized value, and its scatter the
+    standard deviation of the logarithm.
     The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at an effective exposure
     (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``.
     """
