@@ -105,7 +105,7 @@
           0.96,
           2.88
         ],
-        "follows_model": false,
+        "follows_model": null,
         "frames_clipped": [
           "C1578653",
           "C1597533"
@@ -235,7 +235,7 @@
           3.84,
           7.68
         ],
-        "follows_model": false,
+        "follows_model": null,
         "frames_clipped": [],
         "frames_fitted": 24,
         "frames_kept": 24,
@@ -363,7 +363,7 @@
           15.36,
           96.0
         ],
-        "follows_model": false,
+        "follows_model": null,
         "frames_clipped": [
           "C1642557",
           "C1640611",
