@@ -963,6 +963,19 @@ class InstrumentEntry:
                     at=path,
                     reads=(path, _MODEL_PATH),
                 )
+            if self.detector.vidicon is not None:
+                for key, why in (
+                    ('signal_full_scale_frac', 'takes its signal scale from the DN scale'),
+                    ('calibrated_sky_if', 'takes its sky pedestal from calibrated_sky_dn'),
+                ):
+                    if getattr(mode, key) is not None:
+                        path_key = (*path, key)
+                        raise RuleError(
+                            f'a detector with a vidicon chain {why} of its chain, so a '
+                            f'readout mode cannot state {key}',
+                            at=path_key,
+                            reads=(path_key, ('detector', 'vidicon')),
+                        )
             table = mode.gain_e_per_dn_by_state
             if table is None:
                 table = base_table

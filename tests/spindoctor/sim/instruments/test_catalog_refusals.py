@@ -684,6 +684,26 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         'binned-vidicon',
     ),
     (
+        {
+            'cam.yaml': camera_config(
+                'base: vgiss_1_nac\nreadout_modes: {1: {signal_full_scale_frac: 0.5}}\n'
+            )
+        },
+        r'^cam\.yaml: cam: readout_modes\.1\.signal_full_scale_frac: a detector with a vidicon '
+        r'chain takes its signal scale from the DN scale of its chain',
+        'vidicon-readout-mode-signal-scale-frac',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                'base: vgiss_1_nac\nreadout_modes: {1: {calibrated_sky_if: 0.5}}\n'
+            )
+        },
+        r'^cam\.yaml: cam: readout_modes\.1\.calibrated_sky_if: a detector with a vidicon '
+        r'chain takes its sky pedestal from calibrated_sky_dn of its chain',
+        'vidicon-readout-mode-sky-if',
+    ),
+    (
         {'cam.yaml': camera_config(camera_with('  1: {}', '  2: {}'))},
         r'^cam\.yaml: cam: readout_modes: binning 1 \(the unbinned readout\) is not defined',
         'unbinned-readout-missing',
