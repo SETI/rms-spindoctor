@@ -33,6 +33,17 @@ def test_frames_at_one_exposure_and_distance_leave_the_exponents_undetermined() 
     assert summary['k_dn_per_s_per_if_geomean_kept'] == pytest.approx(40.0, rel=0.05)
 
 
+def test_the_all_frame_median_is_taken_before_any_frame_is_clipped() -> None:
+    """Three frames far from the group are clipped, and the all-frame median still counts them."""
+    fits = _fits([1.0] * 10, [9.5] * 10)
+    values = [40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 4000.0, 4000.0, 4000.0]
+    for fit, value in zip(fits, values, strict=True):
+        fit['k_dn_per_if'] = value
+    summary = _camera_summary(fits)
+    assert summary['frames_kept'] == 7
+    assert summary['k_dn_per_s_per_if_median_all'] == pytest.approx(44.5)
+
+
 def test_frames_spanning_exposure_and_distance_fit_the_exponents() -> None:
     """A full-rank design fits both exponents near 1."""
     exposures = [0.5, 1.0, 2.0, 4.0, 0.5, 1.0, 2.0, 4.0]

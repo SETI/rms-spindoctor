@@ -431,6 +431,7 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     r = np.array([f['sun_au'] for f in fits])
     k = np.array([f['k_dn_per_if'] for f in fits])
     ratio = k / (t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)
+    median_all = float(np.median(ratio))
     # A frame far from the group's median normalized value is clipped first: free exponents
     # would otherwise absorb a cluster of such frames and leave the group's value spread.
     log_all = np.log(ratio)
@@ -486,7 +487,7 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
         'sun_distance_au_range_kept': [float(r[keep].min()), float(r[keep].max())],
         'systems_kept': sorted({f['system'] for f, k_ in zip(fits, keep, strict=True) if k_}),
         'k_dn_per_s_per_if_geomean_kept': k_geomean,
-        'k_dn_per_s_per_if_median_all': float(np.median(ratio)),
+        'k_dn_per_s_per_if_median_all': median_all,
         'scatter_fraction_kept': math.expm1(spread_log),
         'exposure_exponent': _finite(coef[1]),
         'exposure_exponent_error': _finite(err[1]),
