@@ -53,7 +53,7 @@ def write_index(
             fields.append(text.ljust(size))
         lines.append(','.join(fields))
     row_bytes = len(lines[0]) + 2
-    (directory / f'{stem}.tab').write_text('\r\n'.join(lines) + '\r\n')
+    (directory / f'{stem}.tab').write_text('\r\n'.join(lines) + '\r\n', newline='')
     label = [
         'PDS_VERSION_ID = PDS3',
         'RECORD_TYPE = FIXED_LENGTH',
@@ -84,4 +84,4 @@ def write_index(
         label.append('  END_OBJECT = COLUMN')
         start += size + 1
     label += ['END_OBJECT = INDEX_TABLE', 'END']
-    (directory / f'{stem}.lbl').write_text('\r\n'.join(label) + '\r\n')
+    (directory / f'{stem}.lbl').write_text('\r\n'.join(label) + '\r\n', newline='')
