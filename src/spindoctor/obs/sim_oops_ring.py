@@ -2,17 +2,15 @@
 
 A real frame's rings are a ``RingPlane`` that oops holds on the planet's path, read by the
 backplanes ``ring_radius``, ``ring_longitude``, and ``distance`` under the name
-``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that sets its planet and its
-range registers the same thing, built from the navigator's view of the scene alone: the
+``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that sets its planet
+registers the same thing, built from the navigator's view of the scene alone: the
 opening angle and node angle of the published ``ring_system.geometry`` set the ring
-frame's pole and ascending node, the system's range and the frame's angular scale place
-the ring center, and the scene's one Sun lights it.
+frame's pole and ascending node, the system's range (every ring system has one) and the
+frame's angular scale place the ring center, and the scene's one Sun lights it.
 
-The renderer draws a ring system with a range in perspective, as the pinhole camera of
-oops sees it, at that range and the frame's scale, so the radius oops reads at each pixel
-matches the renderer's to
-:data:`~spindoctor.sim.shared.body_view.RING_EDGE_TOLERANCE_PX`.  A system without a range is
-drawn orthographically in ring-plane pixels and is not registered in oops.
+The renderer draws the ring system in perspective, as the pinhole camera of oops sees it,
+at that range and the frame's scale, so the radius oops reads at each pixel matches the
+renderer's to :data:`~spindoctor.sim.shared.body_view.RING_EDGE_TOLERANCE_PX`.
 :func:`register_ring_system` places everything in the units of the frame's other bodies,
 which are km.
 """

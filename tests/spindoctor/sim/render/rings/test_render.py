@@ -1293,7 +1293,7 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
     view = RingProjection(30.0, 60.0, distance=4.0)
     center = 1.5
     r, _lam, scale, _xy = render_module._ring_plane_grid(
-        (5, 5), center_v=center, center_u=center, projection=view, with_xy=False
+        (5, 5), center_v=center, center_u=center, projection=view
     )
     curved = find_curved_pixels(
         r,

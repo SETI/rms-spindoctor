@@ -601,9 +601,9 @@ class IdealizedRingSystem:
     range_km: Positive = required(
         'idealized',
         "The ring system's distance from the observer, in km, which is also the range of "
-        'its planet. The system is drawn in perspective, as a pinhole camera at that range '
-        "sees it. The range times the frame's angular pixel scale is the ring plane's km per "
-        'ring-plane pixel. '
+        'its planet. The system is drawn as a pinhole camera at that range sees it, under the '
+        "scene's ``camera_projection`` setting. The range times the frame's angular pixel "
+        "scale is the ring plane's km per ring-plane pixel. "
         "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
     )

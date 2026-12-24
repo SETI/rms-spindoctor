@@ -267,7 +267,7 @@ def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
     shape = (_GRID_STRIP_ROWS + 37, 41)
     view = RingProjection(23.7, 11.3)
     r, lam, radial_scale, xy = _ring_plane_grid(
-        shape, center_v=150.3, center_u=20.7, projection=view, with_xy=True
+        shape, center_v=150.3, center_u=20.7, projection=view
     )
     v_grid, u_grid = np.meshgrid(
         np.arange(shape[0], dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX,
@@ -278,7 +278,6 @@ def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
         v_grid - 150.3, u_grid - 20.7, projection=view
     )
     scale_all = _plain_ring_radial_scale(r_all, x_all, y_all, projection=view)
-    assert xy is not None
     _assert_all_identical(
         (r, lam, radial_scale, xy[0], xy[1]), (r_all, lam_all, scale_all, x_all, y_all)
     )

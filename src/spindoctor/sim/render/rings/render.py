@@ -186,9 +186,7 @@ class RingSystemMaps:
             ring, stars, sky) that passes through each pixel: ``exp(-tau/mu)``,
             averaged over the pieces of a pixel that a feature boundary cuts.
         mask: Pixels where the system carries any optical depth.
-        depth_km: Observer distance ``range_km - dlos_km`` per pixel, or None
-            when the scene gives the system no ``range_km`` (the system then
-            has no depth relation to bodies; overlap is a scene error).
+        depth_km: Observer distance ``range_km - dlos_km`` per pixel.
         shadow_caster: What the planet's renderer needs to cast the rings' shadow
             on it, or None unless the system has a planet and features and the Sun
             stands off the ring plane.
@@ -197,7 +195,7 @@ class RingSystemMaps:
     intensity: NDArrayFloatType
     transmission: NDArrayFloatType
     mask: NDArrayBoolType
-    depth_km: NDArrayFloatType | None
+    depth_km: NDArrayFloatType
     shadow_caster: RingShadowCaster | None = None
 
 
@@ -238,7 +236,7 @@ def render_ring_system(
         phase_angle_deg: The scene Sun's phase angle, in degrees.
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
-            range times the frame's angular pixel scale, or 1 for a system without a range.
+            range times the frame's angular pixel scale.
         time: Scene time in TDB seconds (mode-1 pericenter precession).
         epoch: Ring epoch in TDB seconds.
         grid: The render grid.  Radii and widths convert to render pixels through
@@ -293,7 +291,7 @@ def render_ring_system(
         intensity=np.zeros(shape, dtype=np.float64),
         transmission=np.ones(shape, dtype=np.float64),
         mask=np.zeros(shape, dtype=np.bool_),
-        depth_km=None,
+        depth_km=np.full(shape, np.inf, dtype=np.float64),
         shadow_caster=shadow_caster,
     )
     features = ring_system.features or ()
@@ -324,13 +322,11 @@ def render_ring_system(
         lit = lit or edge_on or sun.z == 0.0
     phase_angle = math.radians(phase_angle_deg)
 
-    range_km = ring_system.range_km
     r, lam, radial_scale, xy = _ring_plane_grid(
         shape,
         center_v=center_v,
         center_u=center_u,
         projection=projection,
-        with_xy=range_km is not None or projection.perspective,
     )
     reach = _RadialReach.of(r)
     # The viewing cosine the slant path through the ring reads: one value
@@ -338,7 +334,6 @@ def render_ring_system(
     # crosses the plane at its own angle.
     view_mu: float | NDArrayFloatType = mu
     if projection.perspective:
-        assert xy is not None
         view_mu = ring_view_cosine(xy[0], xy[1], projection=projection)
 
     # Compose the radial tau profile at each pixel center: emitting kinds add
@@ -646,15 +641,10 @@ def render_ring_system(
     if planet is not None:
         intensity *= planet_shadow_lit_fraction(r, lam, sun=sun, planet=planet.shape)
 
-    depth_km: NDArrayFloatType | None = None
-    if range_km is not None:
-        assert xy is not None
-        # dlos is positive toward the observer on the render grid; the grid
-        # returns it to detector pixels before the km scale.
-        dlos_km = (
-            grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
-        )
-        depth_km = float(range_km) - dlos_km
+    # dlos is positive toward the observer on the render grid; the grid returns it to
+    # detector pixels before the km scale.
+    dlos_km = grid.to_detector(ring_los_depth(xy[0], xy[1], projection=projection)) * km_per_pixel
+    depth_km = float(ring_system.range_km) - dlos_km
 
     return RingSystemMaps(
         intensity=intensity,
@@ -774,12 +764,11 @@ def _ring_plane_grid(
     center_v: float,
     center_u: float,
     projection: RingProjection,
-    with_xy: bool,
 ) -> tuple[
     NDArrayFloatType,
     NDArrayFloatType,
     NDArrayFloatType,
-    tuple[NDArrayFloatType, NDArrayFloatType] | None,
+    tuple[NDArrayFloatType, NDArrayFloatType],
 ]:
     """Map every render-grid pixel center to the ring plane.
 
@@ -795,15 +784,12 @@ def _ring_plane_grid(
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
         projection: The view on the render grid.
-        with_xy: Whether to return the in-plane x and y coordinates, which the
-            line-of-sight depth reads.
 
     Returns:
         The ring-plane radius, the longitude, the radial scale (the ring-plane
         radial distance per image pixel: dividing by it converts a radial distance to
         image pixels, so a pixel footprint spans one render-grid pixel whatever the
-        foreshortening direction), and the x and y coordinates or None, each per
-        pixel.
+        foreshortening direction), and the x and y coordinates, each per pixel.
     """
     size_v, size_u = shape
     v_coords = np.arange(size_v, dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX
@@ -814,16 +800,15 @@ def _ring_plane_grid(
     r = np.empty(shape, dtype=np.float64)
     lam = np.empty(shape, dtype=np.float64)
     radial_scale = np.empty(shape, dtype=np.float64)
-    xy = (np.empty(shape, dtype=np.float64), np.empty(shape, dtype=np.float64)) if with_xy else None
+    xy = (np.empty(shape, dtype=np.float64), np.empty(shape, dtype=np.float64))
     for start in range(0, size_v, _GRID_STRIP_ROWS):
         rows = slice(start, min(start + _GRID_STRIP_ROWS, size_v))
         r_rows, lam_rows, x_rows, y_rows = ring_plane_from_sky(dv[rows], du, projection=projection)
         r[rows] = r_rows
         lam[rows] = lam_rows
         radial_scale[rows] = ring_radial_scale(r_rows, x_rows, y_rows, projection=projection)
-        if xy is not None:
-            xy[0][rows] = x_rows
-            xy[1][rows] = y_rows
+        xy[0][rows] = x_rows
+        xy[1][rows] = y_rows
     return r, lam, radial_scale, xy
 
 
