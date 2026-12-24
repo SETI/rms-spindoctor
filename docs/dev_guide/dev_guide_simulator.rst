@@ -5551,8 +5551,13 @@ instrument chapters. The simulated frame's oops geometry uses the same camera, s
 agree to rounding.
 
 **The Sun.** The scene-level ``sun`` block lights the rings: its
-``illumination_angle`` and ``phase_angle`` give the Sun's direction (both default
-to 0, the Sun behind the observer), and the same Sun lights every body. The Sun's
+``illumination_angle`` and ``phase_angle`` give the Sun's direction for a point on the
+boresight (both default to 0, the Sun behind the observer), and the same Sun lights every
+body. A body, and a ring system whose scene states a range, takes the direction turned for
+the angle between the boresight and the line of sight to its center, which changes the phase
+angle (see :func:`~spindoctor.sim.shared.lighting.body_light`). On a frame of Saturn's rings
+54 degrees off the axis, the boresight phase angle puts the Sun on the unlit side of the rings
+and the turned one puts it on the lit side. The Sun's
 elevation above the ring plane, which side of the plane it lights, and its ring
 longitude all follow from that direction and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
 
@@ -6212,9 +6217,9 @@ image (``undrawn_in_view``). To find whether rings are in view, the generator sa
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog. Every ring key a twin writes is in km.
 
-The ring plane comes from oops at the midtime. The center is the planet's apparent center,
-which gives ``center_v``, ``center_u``, and ``range_km``. The pole is the z axis of oops's
-ring frame at the time the light left the planet, carried into the camera frame. The scene
+The ring plane comes from oops at the midtime (see *Placement* below). The planet's apparent
+center gives ``center_v``, ``center_u``, and ``range_km``. The pole is the normal of the plane
+through oops's own ring points, in the camera frame. The scene
 states the plane as an opening angle and a node, and its renderer rebuilds the pole from them
 as ``-sin(opening)`` along the line of sight plus ``cos(opening)`` along the direction
 perpendicular to the sight and to the node axis, so the generator inverts that: the sine of
@@ -6245,58 +6250,43 @@ volume, and an integration test rebuilds it and compares it with the packaged fi
 
 A brightness profile alone cannot give a twin's rings on a frame taken from the other side:
 the dark-to-lit ratio of the mean I/F is 1.2 in the C ring and 0.03 in the B ring. The
-table therefore holds the optical depth, and the renderer turns it into brightness at the
-twin's own geometry. The builder registers the dark profile to the lit one (shifts of up to
-12 km, found in 1000 km windows), and at each radius it finds the optical depth and
-single-scattering albedo for which the renderer's photometry gives both measured I/F values
-at each profile's own geometry. Only the optical depth is kept. The dark side cannot tell an
-optical depth above about 1.5 from a larger one, so a thick ring's value is the smallest
-consistent one.
+table therefore holds the optical depth and the single-scattering albedo, and the renderer
+turns them into brightness at the twin's own geometry. The builder registers the dark profile
+to the lit one (shifts of up to 12 km, found in 1000 km windows), and at each radius it finds
+the optical depth and single-scattering albedo for which the renderer's photometry gives both
+measured I/F values at each profile's own geometry. Both are kept, the albedo bounded to 0.05
+through 4 by the inversion and written as 0.05 where the optical depth is zero. The dark side
+cannot tell an optical depth above about 1.5 from a larger one, so a thick ring's value is the
+smallest consistent one.
 
-The closure check renders the packaged optical depth through the renderer's photometry at
-each profile's own geometry and compares it with the measured profile. With the albedo the
-inversion found at each radius, the root-mean-square residual over each region's samples is
-at most 2.8 percent of the region's mean I/F, for the lit and the dark profile of every
-region. A twin gives each region one albedo, so the residual that matters is that of one
-albedo for each region, fitted to both profiles together:
+The closure check renders the packaged optical depth and albedo through the renderer's
+photometry at each profile's own geometry and compares it with the measured profile. The
+root-mean-square residual over each region's samples, as a fraction of the region's mean I/F,
+is:
 
 .. list-table::
    :header-rows: 1
 
    * - Region (km)
-     - Albedo
-     - Lit mean I/F, measured and rendered
      - Lit residual
-     - Dark mean I/F, measured and rendered
      - Dark residual
    * - C (74,000 to 91,975)
-     - 0.33
-     - 0.0146, 0.0131
-     - 40 percent
-     - 0.0173, 0.0152
-     - 46 percent
+     - 2.8 percent
+     - 2.6 percent
    * - B (91,975 to 117,507)
-     - 0.56
-     - 0.0698, 0.0596
-     - 20 percent
-     - 0.0021, 0.0021
-     - 20 percent
+     - 1.1 percent
+     - 2.7 percent
    * - Cassini Division (117,507 to 122,050)
-     - 0.47
-     - 0.0242, 0.0227
-     - 29 percent
-     - 0.0238, 0.0219
-     - 34 percent
+     - 2.7 percent
+     - 2.6 percent
    * - A (122,050 to 136,770)
-     - 0.51
-     - 0.0545, 0.0524
-     - 11 percent
-     - 0.0101, 0.0103
-     - 11 percent
+     - 1.8 percent
+     - 1.9 percent
 
-The residuals are those of the root-mean-square difference over each region's samples. They
-are large in the C ring and the Cassini Division because the albedo that fits each radius
-varies there, and a twin's one albedo cannot follow it. The region boundaries are the
+With one albedo for each region, fitted to both profiles together, the residuals are 40 and
+46 percent in the C ring, 20 and 20 percent in the B ring, 29 and 34 percent in the Cassini
+Division, and 11 and 11 percent in the A ring. The albedo that fits varies along each region,
+so the table keeps it at every radius. The region boundaries are the
 profile's own at 74,000 km, the oops ring constants at 91,975 and 117,507 km (the navigator's
 ring catalog has neither edge), the catalog's A ring inner edge at 122,050 km, and its Keeler
 gap A ring outer edge entry for 2006 to 2009 at 136,770 km. The Voyager profile's half-level
@@ -6305,8 +6295,15 @@ step lies within 15 km of each of these four, on the lit side and the dark.
 **Drawing the main rings.** ``ring_features_for_view`` writes the ring features of a view
 from the optical-depth table and the navigator's ring catalog, in four parts.
 
-- A region sheet is one envelope feature for each of the four regions (C ring, B ring,
-  Cassini Division, A ring) that has a brightness (see *Region brightness* below). Its profile
+- A region sheet is a pair of envelope features for each of the four regions (C ring, B ring,
+  Cassini Division, A ring) that has a brightness (see *Region brightness* below). The
+  renderer takes one albedo for each feature and averages the albedos of overlapping features
+  weighted by their optical depths, so a pair carries an albedo that varies with radius. The
+  first sheet holds the region's largest albedo and the second its smallest. At each radius
+  the table's albedo sets the share ``w`` of the optical depth that goes to the first
+  sheet, ``w = (albedo - smallest) / (largest - smallest)``, and the second takes the rest.
+  The two optical depths add up to the table's, and their weighted albedo is the table's.
+  The region's factor scales both albedos. Each sheet's profile
   is the table's optical depth over the part of the region inside the view's radii, widened by
   a quarter of the radial span and 200 km. The view's radii are those of the pixels sampled
   every 16 pixels. The A ring's sheet starts on the orbit of the catalog's inner edge of the A
@@ -6330,23 +6327,116 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
 - A region without a brightness is not drawn, and neither is a catalog feature in it.
 
 **Placement.** A catalog edge that the twin draws lies where the production ring model puts
-it. An integration test renders the zero-offset twin of ``N1867601758`` with its A sheet and
-catalog gaps only, with no stars, PSF, or noise. For each row it finds where the rendered
-Encke gap's edge crosses its half level, reads oops's ring radius there on the real frame, and
-converts the difference from the catalog radius to pixels with the local radial gradient. The
-tolerance, 0.1 px on the median, was set before the first measurement. The measured medians
-are 0.04 px and -0.05 px, and the largest single row is 0.18 px.
+it. Two integration tests render the zero-offset twin with its A sheet and catalog gaps only,
+with no stars, PSF, or noise. For each row they find where the rendered Encke gap's edge
+crosses its half level, read oops's ring radius there on the real frame, and convert the
+difference from the catalog radius to pixels with the local radial gradient. The tolerance,
+0.1 px on the median, was set before the first measurement. On ``N1867601758`` (0.44 km per
+pixel) the measured medians are -0.02 px and 0.00 px, and the largest single row is 0.12 px.
+The second test uses ``N1747232897``, whose pixels are 51 km across, with the sheet held at
+one level, so that the table's structure beside the gap does not move the measured edge. Its
+medians are -0.04 px and 0.04 px.
 
-The ring plane's center needed a correction to reach that. Taken at the planet's apparent
-center, the plane lies 2.9 px (1.3 km) from oops's in this frame, because oops finds a ring
-point from the unaberrated arrival direction and from the time the light left that point, and
-a flat camera holds one set of apparent directions. Moving the planet's light departure to the
-time of the middle ring pixel's light changes the plane by 0.1 km, so light time across the
-ring plane is not the cause. Stellar aberration is: using the unaberrated planet direction
-moves the plane the other way by 2.7 px. The generator moves the center in the ring plane,
-along the radial direction of the frame's middle ring pixel, until its radius there is
-oops's (``_center_on_frame_rings``). The residual over the 1,000 rows of the frame is within
-0.2 px, so the remaining shear across the frame is small.
+The ring plane is the plane through oops's own ring points. ``observed_ring_plane`` takes
+a grid of pixels 16 apart, asks oops for the distance along each line of sight to the ring
+plane (along the actual arrival direction, with the plane at the time the light left it),
+and places each point along the apparent line of sight that the flat camera holds. A
+least-squares plane through the points gives the normal. The origin starts at the planet's
+apparent center carried to the plane along the normal, and is moved along the mean radial
+direction of the points until the median of the points' radii from it equals oops's radii.
+Aberration and light time enter through oops, so the plane has no fitted constant. Over the
+4096 points of ``N1867601758`` the fitted plane reproduces oops's radii to 0.04 px. Its
+normal differs from oops's ring pole by 36 microradians, and its origin lies 6.2 km from the
+planet's apparent center. On ``N1747232897`` the radii agree to 0.003 px.
+
+The placement was measured on each of the library's six ring frames with the same zero-offset
+twin, locating each edge by the centroid of the pixel differences across it. The table gives
+each circular catalog edge in view.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Edge
+     - Km per pixel
+     - Median
+     - 95th percentile
+     - Largest
+   * - ``N1867601758``
+     - Encke gap, inner
+     - 0.44
+     - -0.02 px
+     - 0.05 px
+     - 0.08 px
+   * - ``N1867601758``
+     - Encke gap, outer
+     - 0.44
+     - +0.01 px
+     - 0.07 px
+     - 0.11 px
+   * - ``N1747232897``
+     - A ring, inner
+     - 49
+     - +0.05 px
+     - 0.38 px
+     - 0.48 px
+   * - ``N1747232897``
+     - Encke gap, inner
+     - 51
+     - -0.20 px
+     - 0.39 px
+     - 0.42 px
+   * - ``N1747232897``
+     - Encke gap, outer
+     - 51
+     - +0.12 px
+     - 0.33 px
+     - 0.38 px
+   * - ``N1747232897``, flat sheet
+     - Encke gap, inner
+     - 51
+     - 0.00 px
+     - 0.05 px
+     - 0.09 px
+   * - ``N1747232897``, flat sheet
+     - Encke gap, outer
+     - 51
+     - 0.00 px
+     - 0.05 px
+     - 0.09 px
+   * - ``N1486991973``
+     - Encke gap, inner
+     - 144
+     - +0.03 px
+     - 0.34 px
+     - 0.37 px
+   * - ``N1486991973``
+     - Encke gap, outer
+     - 159
+     - -0.06 px
+     - 0.39 px
+     - 0.48 px
+   * - ``N1486991973``
+     - Keeler gap outer edge
+     - 170
+     - +0.39 px
+     - 0.61 px
+     - 0.68 px
+   * - ``N1492091163``
+     - Keeler gap outer edge
+     - 6.3
+     - +0.40 px
+     - 0.69 px
+     - 0.75 px
+
+``N1467344214`` and ``N1863267861`` show no circular catalog edge with a usable crossing: the
+first sees only the C ring between 87,284 and 87,513 km, and the second only radii from
+136,286 to 136,772 km, so neither measures an edge. On the wide frames the median misses
+0.1 px where the sheet carries the table's structure, and meets it with a flat sheet, so that
+residual is the table's brightness beside the edge shifting the measured crossing, and not a
+misplaced plane. The Keeler gap's outer edge, an edge between the A ring and empty sky, sits
+0.4 px outside the catalog's on both frames that show it, at 6 and at 170 km per pixel, and
+the cause is not found.
 
 A second integration test plants an offset of (5, -3) px in the twin of ``N1867601758`` and
 navigates it with every model and technique, which recovers the offset to 0.44 px. Its
@@ -6362,16 +6452,16 @@ production model, so leaving it out changes what the unmodeled-content stage add
 the navigator predicts. Another planet's rings in view are named as a whole, since no
 optical-depth profile is stored for them.
 
-**Region brightness.** The table holds no brightness, so the generator measures one
-single-scattering albedo for each region of the main rings on the real frame
-(``spindoctor.sim.twin_ring_brightness.measure_ring_albedos``), and it measures in the real
-frame's own units. It draws a model of the frame from the twin's scene, with every region at
-an albedo of 1, with the camera's PSF and without stars, noise, cosmic rays, or artifacts, and
+**Region brightness.** The table holds the albedo's shape along each region but not its level
+on a frame, so the generator measures one factor for each region of the main rings on the real
+frame (``spindoctor.sim.twin_ring_brightness.measure_ring_factors``), and it measures in the
+real frame's own units. A factor of 1 draws the table's albedo as it is. It draws a model of
+the frame from the twin's scene, with every region at a factor of 1, with the camera's PSF and without stars, noise, cosmic rays, or artifacts, and
 through the same camera map as the twin, so the planted pointing error lands in the model as it
 does in the twin. A second drawing leaves the rings out. Both come through the camera's
 detector chain, so the model is in the units of the real frame, whether that is calibrated
 I/F or raw DN, and any camera that the twin generator supports needs no conversion. The
-renderer is linear in the albedo, so the region's albedo is the factor that scales the model
+renderer is linear in the albedo, so the region's factor is the one that scales the model
 to the real frame over the region's clean pixels, fitted through the origin with Tukey
 biweight weights after the real frame's background, the median over the pixels where the
 model draws nothing, is removed.
@@ -6394,9 +6484,52 @@ minimums were fixed before any frame was measured. A region that is not measured
 drawn, is not interpolated from a neighbor, and is named in the undrawn list with its reason.
 
 Two biases remain. The planet's stray light in the real frame is read as ring brightness,
-and the twin adds its own stray light on top. A region has one albedo, so the dependence of the
+and the twin adds its own stray light on top. A region has one factor, so the dependence of the
 single-scattering photometry on the frame's geometry that the model leaves out is absorbed into
 the level and not into the structure within the region.
+
+The measured factors on the library's six ring frames are the following. Each is the factor
+that scales the table's albedo, with the clean pixels it was measured on.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Region
+     - Factor
+     - Clean pixels
+   * - ``N1467344214``
+     - C
+     - 0.93
+     - 153,417
+   * - ``N1486991973``
+     - A
+     - 0.99
+     - 56,668
+   * - ``N1747232897``
+     - B
+     - 0.32
+     - 51,134
+   * - ``N1747232897``
+     - Cassini Division
+     - 0.81
+     - 46,756
+   * - ``N1747232897``
+     - A
+     - 1.33
+     - 272,566
+   * - ``N1863267861``
+     - A
+     - 0.65
+     - 975,563
+   * - ``N1867601758``
+     - A
+     - 1.00
+     - 276,943
+   * - ``N1492091163``
+     - none, the A ring has 271 clean pixels
+     -
+     -
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
