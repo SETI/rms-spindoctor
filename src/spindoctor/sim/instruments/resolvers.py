@@ -38,6 +38,7 @@ star color, and the PSF render the same for every filter.
 import copy
 import math
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -324,6 +325,19 @@ def resolve_dark_sky_ceiling_if(instrument: str | None) -> float | None:
         ValueError: If the instrument is not in the catalog.
     """
     return instrument_entry(instrument).detector.dark_sky_ceiling_if
+
+
+#: The directory of the per-camera reseau position tables.
+RESEAU_DIR = Path(__file__).resolve().parent / 'reseau'
+
+
+def reseau_table_names() -> tuple[str, ...]:
+    """The reseau position tables the package ships, sorted.
+
+    Returns:
+        The name of each ``<name>.csv`` in :data:`RESEAU_DIR`.
+    """
+    return tuple(sorted(path.stem for path in RESEAU_DIR.glob('*.csv')))
 
 
 def downlink_table_names(instrument: str | None) -> tuple[str, ...]:

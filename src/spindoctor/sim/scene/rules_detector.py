@@ -18,7 +18,7 @@ after the typed scene is built.
 from __future__ import annotations
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
-from spindoctor.sim.artifact_modes.params import ArtifactMode
+from spindoctor.sim.artifact_modes.params import ArtifactMode, mode_scene_map
 from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument_catalog
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
@@ -29,9 +29,11 @@ from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
     mode_available,
     mode_unavailable_message,
+    reseau_table_names,
     resolve_detector_defaults,
     resolve_downlink_table,
     resolve_filter_throughput,
+    resolve_mode_with_catalog,
     resolve_shutter_offset_sec,
     resolve_vidicon_dn_scale,
 )
@@ -242,9 +244,15 @@ def _check_artifacts(
                 at=f'artifacts.{name}',
                 reads=[f'artifacts.{name}', 'detector.detector_model', 'instrument'],
             )
-    if 'detector_artifacts' in instrument_default_groups(
-        getattr(scene.artifacts, 'instrument_defaults', None)
-    ):
+    groups = instrument_default_groups(getattr(scene.artifacts, 'instrument_defaults', None))
+    if 'reseau_scars' in modes:
+        _check_reseau_positions(
+            modes['reseau_scars'],
+            instrument=instrument,
+            detector_artifacts='detector_artifacts' in groups,
+            source=source,
+        )
+    if 'detector_artifacts' in groups:
         for name in sorted(instrument_default_modes(instrument)):
             mode = ARTIFACT_MODES[name]
             if model not in mode.detector_models:
@@ -275,6 +283,47 @@ def _check_artifacts(
             at='artifacts.compression_truncated_lines',
             reads=['artifacts.compression_truncated_lines', 'detector.quantization', 'instrument'],
         )
+
+
+def _check_reseau_positions(
+    values: object, *, instrument: str, detector_artifacts: bool, source: str
+) -> None:
+    """Refuse a reseau_scars mode with no positions table, or one that is not shipped.
+
+    Parameters:
+        values: The scene's ``reseau_scars`` parameter instance.
+        instrument: The sim instrument name.
+        detector_artifacts: Whether the scene turns on the camera's ``detector_artifacts``
+            group.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the scene and the camera both name no table, or the
+            named table is not one the package ships.
+    """
+    positions = resolve_mode_with_catalog(
+        'reseau_scars',
+        mode_scene_map(values),
+        instrument,
+        detector_artifacts=detector_artifacts,
+    )['positions']
+    available = reseau_table_names()
+    reads = ['artifacts.reseau_scars.positions', 'instrument']
+    if positions is None:
+        message = (
+            f'artifacts.reseau_scars names no positions table, and instrument {instrument!r} '
+            f'states none. Set positions to one of {list(available)}.'
+        )
+    elif positions not in available:
+        message = (
+            f'artifacts.reseau_scars.positions {positions!r} is not a shipped reseau table. '
+            f'Available tables: {list(available)}.'
+        )
+    else:
+        return
+    raise SimSceneValidationError.for_key(
+        source, message, at='artifacts.reseau_scars.positions', reads=reads
+    )
 
 
 def _chain_names(mode: ArtifactMode) -> str:

@@ -22,13 +22,13 @@ after the losses).
 from __future__ import annotations
 
 import functools
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 from scipy import ndimage
 from scipy.fft import dctn, idctn
 
+from spindoctor.sim.instruments.resolvers import RESEAU_DIR
 from spindoctor.sim.render.telemetry.loss import TelemetryContext, mode_activated
 from spindoctor.support.types import NDArrayFloatType
 
@@ -105,10 +105,6 @@ def apply_compression_dct(
     return {'active': True, 'scale_factor': scale, 'block': block}
 
 
-#: The directory of the per-camera reseau position tables.
-RESEAU_DIR = Path(__file__).resolve().parents[2] / 'instruments' / 'reseau'
-
-
 @functools.cache
 def reseau_positions(name: str) -> NDArrayFloatType:
     """The reseau mark positions of one camera on its archive product's grid.
@@ -137,7 +133,8 @@ def apply_reseau_scars(
     locally-smoothed version inside a ``patch_radius_px`` disc at each mark of the
     camera's table (:func:`reseau_positions`), so a mark that sat on a limb or ring
     edge shows a smooth patch there.  A table longer than ``mark_count`` is thinned
-    evenly to that many marks.  A mode that does not fire is a no-op.
+    evenly to that many marks.  The truth record counts the discs that cover at least one
+    pixel of the frame.  A mode that does not fire is a no-op.
 
     Parameters:
         signal: The DN image, modified in place.
@@ -162,6 +159,7 @@ def apply_reseau_scars(
         points = points[keep]
     size_v, size_u = signal.shape
     smoothed = ndimage.gaussian_filter(signal, sigma=max(1.0, radius / 2.0))
+    scarred = 0
     for v, u in points:
         v0, v1 = max(0, int(np.floor(v - radius))), min(size_v, int(np.ceil(v + radius)) + 1)
         u0, u1 = max(0, int(np.floor(u - radius))), min(size_u, int(np.ceil(u + radius)) + 1)
@@ -169,9 +167,12 @@ def apply_reseau_scars(
             continue
         vv, uu = np.mgrid[v0:v1, u0:u1]
         disc = (vv - v) ** 2 + (uu - u) ** 2 <= radius**2
+        if not disc.any():
+            continue
+        scarred += 1
         window = signal[v0:v1, u0:u1]
         window[disc] = smoothed[v0:v1, u0:u1][disc]
-    return {'active': True, 'marks': len(points), 'positions': str(cfg['positions'])}
+    return {'active': True, 'marks': scarred, 'positions': str(cfg['positions'])}
 
 
 def apply_resample_texture(

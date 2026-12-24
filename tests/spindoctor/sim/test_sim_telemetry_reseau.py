@@ -7,9 +7,12 @@ that the mode is a no-op at probability 0.
 """
 
 import numpy as np
-from tests.spindoctor.sim.scenes import telemetry_context
+import pytest
+from tests.spindoctor.sim.scenes import frame_scene, telemetry_context
 
 from spindoctor.sim.render.telemetry.artifacts import apply_reseau_scars, reseau_positions
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.validate import validate_sim_params
 
 _CFG = {'probability': 1.0, 'positions': 'vgiss_2_nac', 'patch_radius_px': 4, 'mark_count': 202}
 
@@ -82,3 +85,45 @@ def test_reseau_scars_disabled_at_zero_probability() -> None:
     )
     assert record['active'] is False
     assert np.array_equal(signal, before)
+
+
+def test_the_truth_record_counts_only_discs_that_reach_the_frame() -> None:
+    """A mark whose disc lies wholly outside a small frame is not counted."""
+    marks = reseau_positions('vgiss_2_nac')
+    radius = 4
+    reaching = sum(
+        1
+        for v, u in marks
+        if any((vv - v) ** 2 + (uu - u) ** 2 <= radius**2 for vv in range(10) for uu in range(10))
+    )
+    signal = np.zeros((10, 10))
+    record = apply_reseau_scars(signal, _CFG, np.random.default_rng(1), telemetry_context())
+    assert reaching < 202
+    assert record['marks'] == reaching
+
+
+def test_a_generic_scene_with_no_positions_table_is_refused() -> None:
+    """A camera that names no table needs the scene to name one."""
+    scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 1.0}})
+    with pytest.raises(SimSceneValidationError, match=r'names no positions table') as caught:
+        validate_sim_params(scene)
+    assert "'vgiss_2_nac'" in str(caught.value)
+
+
+def test_an_unknown_positions_table_is_refused_with_the_shipped_ones() -> None:
+    """A table name the package does not ship fails at validation, not at render."""
+    scene = frame_scene(
+        instrument='vgiss_2_nac',
+        artifacts={'reseau_scars': {'probability': 1.0, 'positions': 'nope'}},
+    )
+    with pytest.raises(SimSceneValidationError, match=r'Available tables: \[.vgiss_1_nac.'):
+        validate_sim_params(scene)
+
+
+def test_a_scene_names_the_table_for_a_camera_that_states_none() -> None:
+    """A generic scene that names a shipped table validates."""
+    scene = frame_scene(
+        instrument='generic',
+        artifacts={'reseau_scars': {'probability': 1.0, 'positions': 'vgiss_2_nac'}},
+    )
+    validate_sim_params(scene)
