@@ -161,7 +161,7 @@ def lorri_frames(holdings: Path, per_group: int) -> list[FrameInput]:
     meta = holdings / 'metadata' / 'NHxxLO_xxxx' / 'NHxxLO_2999'
     groups: dict[tuple[str, str, int], list[FrameInput]] = defaultdict(list)
     table = PdsTable(
-        str(meta / 'NHxxLO_2999_supplemental_index.lbl'),
+        meta / 'NHxxLO_2999_supplemental_index.lbl',
         columns=[
             'VOLUME_ID',
             'FILE_SPECIFICATION_NAME',
@@ -172,8 +172,9 @@ def lorri_frames(holdings: Path, per_group: int) -> list[FrameInput]:
             'INSTRUMENT_COMPRESSION_TYPE',
             'OBSERVATION_DESC',
         ],
+        defer_load=True,
     )
-    for row in table.dicts_by_row():
+    for row in table.iter_dicts():
         day = str(row['START_TIME'])[:10]
         target = str(row['TARGET_NAME'])
         description = str(row['OBSERVATION_DESC']).upper()

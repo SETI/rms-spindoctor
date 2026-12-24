@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+import pdstable
 import pytest
 from filecache import FCPath
 from numpy.typing import NDArray
@@ -133,3 +134,23 @@ def test_a_frame_with_a_null_or_nonzero_missing_line_count_is_dropped(tmp_path: 
     (meta / 'COISS_2999_inventory.csv').write_text('')
     frames = cassini_frames(tmp_path, 8, 4)
     assert [f.image_id for f in frames] == ['N1454726003_1']
+
+
+def test_the_label_reaches_the_table_reader_as_a_path_object(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The label path is passed on as an FCPath, so the caller's cache settings survive."""
+    meta = tmp_path / 'metadata' / 'COISS_2xxx' / 'COISS_2999'
+    meta.mkdir(parents=True)
+    write_index(meta, 'COISS_2999_index', _COISS_COLUMNS, [_coiss_row('N1454726579', '0')])
+    (meta / 'COISS_2999_inventory.csv').write_text('')
+    seen: list[object] = []
+    real = pdstable.PdsTable
+
+    def spy(label: object, **kwargs: object) -> pdstable.PdsTable:
+        seen.append(label)
+        return real(label, **kwargs)
+
+    monkeypatch.setattr('util.star_photometry.cassini_iss_star_limits.PdsTable', spy)
+    cassini_frames(FCPath(tmp_path), 8, 4)
+    assert isinstance(seen[0], FCPath)

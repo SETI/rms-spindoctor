@@ -109,15 +109,16 @@ def galileo_frames(holdings: Path, volumes: tuple[str, ...]) -> list[FrameInput]
     """
     meta = holdings / 'metadata' / 'GO_0xxx' / 'GO_0999'
     supplement = PdsTable(
-        str(meta / 'GO_0999_supplemental_index.lbl'),
+        meta / 'GO_0999_supplemental_index.lbl',
         columns=['FILE_SPECIFICATION_NAME', 'TELEMETRY_FORMAT_ID'],
+        defer_load=True,
     )
     modes = {
         str(row['FILE_SPECIFICATION_NAME']): str(row['TELEMETRY_FORMAT_ID'])
-        for row in supplement.dicts_by_row()
+        for row in supplement.iter_dicts()
     }
     index = PdsTable(
-        str(meta / 'GO_0999_index.lbl'),
+        meta / 'GO_0999_index.lbl',
         columns=[
             'VOLUME_ID',
             'FILE_SPECIFICATION_NAME',
@@ -127,9 +128,10 @@ def galileo_frames(holdings: Path, volumes: tuple[str, ...]) -> list[FrameInput]
             'GAIN_MODE_ID',
             'COMPRESSION_TYPE',
         ],
+        defer_load=True,
     )
     frames: list[FrameInput] = []
-    for row in index.dicts_by_row():
+    for row in index.iter_dicts():
         volume = str(row['VOLUME_ID'])
         target = str(row['TARGET_NAME'])
         if (volumes and volume not in volumes) or target not in STAR_FIELD_TARGETS:
