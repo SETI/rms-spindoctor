@@ -100,31 +100,31 @@ ring_system:
     opening_deg_obs: 14.0
     node_deg: 9.0
   features:
-    - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.9, orbit: {a_px: 43000.0}}
+    - {name: C_RING, kind: ringlet, tau: 0.1, width_km: 3199.9968623309032, albedo: 0.9, orbit: {a_km: 85999.91567514303}}
     - name: MAXWELL_GAP
       kind: gap
       tau: 0.1
-      width_px: 133.675
+      width_km: 267.3497378575522
       navigable: true
-      orbit: {a_px: 43671.385}
+      orbit: {a_km: 87342.68435852806}
     - name: MAXWELL_RINGLET
       kind: ringlet
       tau: 1.5
-      width_px: 29.535
+      width_km: 59.06994208058952
       albedo: 0.9
       navigable: true
-      orbit: {a_px: 43740.145}
-      orbit_error: {delta_ae_px: 19.2375, delta_long_peri_deg: 75.0}
+      orbit: {a_km: 87480.20422368671}
+      orbit_error: {delta_ae_km: 38.474962274431725, delta_long_peri_deg: 75.0}
     - name: PLATEAU_OUTER_EDGE
       kind: ramp
       side: out
       tau: 0.3
-      width_px: 75.0
+      width_km: 149.9998529217611
       albedo: 0.9
       navigable: true
-      orbit: {a_px: 44221.368}
-    - {kind: gap, tau: 0.1, width_px: 18.515, orbit: {a_px: 44343.005}}
-    - {kind: ringlet, tau: 0.3, width_px: 8.675, albedo: 0.9, orbit: {a_px: 44350.945}}
+      orbit: {a_km: 88442.64927998764}
+    - {kind: gap, tau: 0.1, width_km: 37.029963691285424, orbit: {a_km: 88685.92304145222}}
+    - {kind: ringlet, tau: 0.3, width_km: 17.34998298795037, albedo: 0.9, orbit: {a_km: 88701.80302588154}}
 offset_v: -21.37
 offset_u: -16.83
 offset_rotation_deg: 0.0115

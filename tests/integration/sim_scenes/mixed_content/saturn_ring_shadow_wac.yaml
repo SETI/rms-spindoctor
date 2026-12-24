@@ -70,20 +70,20 @@ ring_system:
     - name: C_RING
       kind: ringlet
       tau: 0.1
-      width_px: 25.81
-      orbit: {a_px: 111.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 17344.47643828411
+      orbit: {a_km: 74659.87339377623, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
-      width_px: 38.06
+      width_km: 25576.550687372852
       navigable: true
-      orbit: {a_px: 136.9, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 91997.62977144885, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
-      width_px: 21.73
+      width_km: 14602.691708791697
       navigable: true
-      orbit: {a_px: 181.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 122170.70191708839, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 0.94
 offset_u: -1.38
 offset_rotation_deg: -0.0115

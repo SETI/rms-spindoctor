@@ -116,50 +116,50 @@ ring_system:
       albedo: 0.8
       navigable: true
       orbit:
-        a_px: 29392.353
-        ae_px: 5.7225
+        a_km: 117569.47307636152
+        ae_km: 22.890011891170428
         long_peri_deg: 66.89
         rate_peri_deg_per_day: 0.0
         modes:
-          - {m: 2, amp_px: 9.485, peri_deg: 58.6}
+          - {m: 2, amp_km: 37.94001970952407, peri_deg: 58.6}
     - name: HUYGENS_RINGLET
       kind: ringlet
       tau: 1.0
-      width_px: 4.901
+      width_km: 19.604010184119925
       albedo: 0.8
       navigable: true
-      orbit: {a_px: 29451.388, ae_px: 6.9525, long_peri_deg: 137.53, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117805.61319903434, ae_km: 27.810014447070756, long_peri_deg: 137.53, rate_peri_deg_per_day: 0.0}
     - kind: ringlet
       tau: 0.3
-      width_px: 0.4325
+      width_km: 1.7300008987210502
       albedo: 0.8
-      orbit: {a_px: 29476.76, ae_px: 1.9075, long_peri_deg: 153.21, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117907.10125175654, ae_km: 7.630003963723476, long_peri_deg: 153.21, rate_peri_deg_per_day: 0.0}
     - name: CASSINI_DIVISION
       kind: edge
       side: out
       tau: 0.05
       albedo: 0.4
       navigable: true
-      orbit: {a_px: 29482.725, ae_px: 0.55, long_peri_deg: 248.98, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117930.96126415161, ae_km: 2.2000011428822606, long_peri_deg: 248.98, rate_peri_deg_per_day: 0.0}
     - name: HERSCHEL_GAP
       kind: gap
       tau: 0.05
-      width_px: 25.829
+      width_km: 103.31605367182893
       navigable: true
-      orbit: {a_px: 29547.105, ae_px: 2.0675, long_peri_deg: 347.32, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118188.48139793119, ae_km: 8.270004296198316, long_peri_deg: 347.32, rate_peri_deg_per_day: 0.0}
     - name: HERSCHEL_RINGLET
       kind: ringlet
       tau: 0.3
-      width_px: 6.908
+      width_km: 27.632014354601193
       albedo: 0.4
       navigable: true
-      orbit: {a_px: 29558.575, ae_px: 0.3725, long_peri_deg: 172.81, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118234.36142176548, ae_km: 1.4900007740429855, long_peri_deg: 172.81, rate_peri_deg_per_day: 0.0}
     - name: RUSSELL_GAP
       kind: gap
       tau: 0.05
-      width_px: 8.653
+      width_km: 34.61201798065491
       navigable: true
-      orbit: {a_px: 29647.48, ae_px: 1.9, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118589.9816065072, ae_km: 7.600003948138718, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
 offset_v: 13.71
 offset_u: 31.26
 offset_rotation_deg: 0.0115

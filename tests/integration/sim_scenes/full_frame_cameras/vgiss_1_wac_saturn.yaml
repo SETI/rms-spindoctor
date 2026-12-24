@@ -95,20 +95,20 @@ ring_system:
       kind: ringlet
       tau: 0.1
       albedo: 0.286
-      width_px: 13.61
-      orbit: {a_px: 58.58, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 17371.012288483602
+      orbit: {a_km: 74768.10432471486, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
       albedo: 0.714
-      width_px: 20.07
-      orbit: {a_px: 72.19, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 25616.180501827028
+      orbit: {a_km: 92139.11661319846, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
       albedo: 0.643
-      width_px: 11.46
-      orbit: {a_px: 95.86, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 14626.877356798095
+      orbit: {a_km: 122350.12769831286, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 19.63
 offset_u: -24.87
 offset_rotation_deg: 0.0227
