@@ -43,7 +43,6 @@ from oops.backplane import Backplane
 
 from spindoctor.config import Config
 from spindoctor.config.sections_rings import RingCatalog
-from spindoctor.nav_model.nav_model_body import bodies_in_extfov
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     CameraKey,
@@ -335,15 +334,15 @@ def bodies_on_detector(
 ) -> list[str]:
     """The bodies the twin's detector shows, in the navigator's candidate order.
 
-    A body is kept when its sphere falls inside the detector's field of view widened by the
-    planted offset, which the twin's camera map applies.  The test is the angular one oops
-    makes for its inventory, so it holds for a planet that fills much of the frame, where an
-    inventory box (the center plus and minus the angular radius over the plate scale) does
-    not bound the limb.
+    A body is kept when oops's inventory finds it unobscured inside the detector's field of
+    view widened by the planted offset, which the twin's camera map applies.  The inventory's
+    test is angular, so it holds for a planet that fills much of the frame, where a pixel box
+    around the center (the angular radius over the plate scale, as the navigator's extended
+    field of view uses) does not bound the limb.
 
     Parameters:
         obs: The real observation.
-        config: The configuration.
+        config: The configuration, whose body lists give the candidates.
         flat: The flat camera of the scene, whose angle per pixel turns the offset into an
             angle.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
@@ -351,18 +350,15 @@ def bodies_on_detector(
     Returns:
         The names of the bodies that overlap the detector.
     """
+    candidates = obs.candidate_bodies(config)
+    if not candidates:
+        return []
     border = math.hypot(*planted_offset_vu) * flat.rad_per_px
-    # The extended field of view includes the navigator's padding, where a body is not in
-    # the frame the twin replaces.
-    return [
-        name
-        for name, entry in bodies_in_extfov(obs, config=config)
-        if bool(
-            obs.fov.sphere_falls_inside(
-                entry['center'], entry['outer_radius'], time=obs.midtime, border=border
-            )
-        )
-    ]
+    inventory = cast(
+        dict[str, dict[str, Any]],
+        obs.inventory(candidates, expand=border, return_type='full'),
+    )
+    return [name for name in candidates if name in inventory and inventory[name]['inside']]
 
 
 def _camera_vector(obs: ObsSnapshotInst, vector_j2000: Vector3) -> NDArrayFloatType:

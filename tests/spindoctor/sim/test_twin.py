@@ -213,62 +213,46 @@ def test_a_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
 
 
 _SCALE = 1.0e-4
-_DETECTOR = cast(
-    ObsSnapshotInst, SimpleNamespace(fov=FlatFOV((_SCALE, _SCALE), (1024, 1024)), midtime=0.0)
-)
 _DETECTOR_FLAT = FlatCamera(size_v=1024, size_u=1024, rad_per_px=_SCALE)
 
 
-def _beside(u_px: float, *, radius_km: float = 100.0) -> dict[str, Any]:
-    """An inventory entry 1e6 km away whose center lies ``u_px`` pixels from the frame center."""
-    angle = u_px * _SCALE
-    return {
-        'center': np.array([1.0e6 * math.sin(angle), 0.0, 1.0e6 * math.cos(angle)]),
-        'outer_radius': radius_km,
-    }
+@dataclass
+class _Inventory:
+    """A stand-in observation whose inventory reports the bodies it was told are inside."""
+
+    inside: tuple[str, ...]
+    expand: float | None = None
+
+    def candidate_bodies(self, config: Any) -> list[str]:
+        return ['SATURN', 'TITAN', 'RHEA']
+
+    def inventory(self, bodies: list[str], *, expand: float, return_type: str) -> dict[str, Any]:
+        self.expand = expand
+        return {name: {'inside': name in self.inside} for name in bodies}
 
 
-def test_a_body_only_in_the_padding_is_not_on_the_detector(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only a body that overlaps the detector is drawn."""
-    monkeypatch.setattr(
-        twin,
-        'bodies_in_extfov',
-        lambda obs, config: [('TITAN', _beside(0.0)), ('RHEA', _beside(-530.0))],
-    )
+def test_the_twin_draws_the_bodies_the_inventory_finds_inside() -> None:
+    """The bodies drawn are those oops's angular inventory finds inside, in candidate order."""
+    obs = _Inventory(inside=('RHEA', 'SATURN'))
     names = twin.bodies_on_detector(
-        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 0.0)
+        cast(ObsSnapshotInst, obs),
+        DEFAULT_CONFIG,
+        flat=_DETECTOR_FLAT,
+        planted_offset_vu=(0.0, 0.0),
     )
-    assert names == ['TITAN']
+    assert names == ['SATURN', 'RHEA']
 
 
-def test_the_planted_offset_brings_a_body_onto_the_detector(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A body the planted offset moves onto the detector is drawn."""
-    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('RHEA', _beside(-518.0))])
-    names = twin.bodies_on_detector(
-        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 10.0)
+def test_the_planted_offset_widens_the_inventory() -> None:
+    """The inventory's field of view is widened by the planted offset's angle."""
+    obs = _Inventory(inside=())
+    twin.bodies_on_detector(
+        cast(ObsSnapshotInst, obs),
+        DEFAULT_CONFIG,
+        flat=_DETECTOR_FLAT,
+        planted_offset_vu=(3.0, 4.0),
     )
-    assert names == ['RHEA']
-
-
-def test_a_planet_whose_limb_crosses_the_frame_is_on_the_detector(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A planet whose limb reaches 2 degrees from the axis is drawn.
-
-    Its center is 40 degrees off the axis and its angular radius 38 degrees, so the center
-    less the angular radius over the plate scale lies 1759 pixels from the frame center.
-    """
-    radius_km = 1.0e6 * math.sin(math.radians(38.0))
-    planet = _beside(math.radians(40.0) / _SCALE, radius_km=radius_km)
-    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('SATURN', planet)])
-    names = twin.bodies_on_detector(
-        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 0.0)
-    )
-    assert names == ['SATURN']
+    assert obs.expand == pytest.approx(5.0 * _SCALE)
 
 
 def test_rings_in_view_are_reported_as_undrawn(monkeypatch: pytest.MonkeyPatch) -> None:

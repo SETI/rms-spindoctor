@@ -6162,11 +6162,11 @@ pixel moved by the planted offset is in the frame, which is where the real frame
 Each star's entry carries the catalog name, magnitude, and spectral class.
 
 Each body on the detector gets an entry from ``observed_bodies`` and ``body_entry``. The
-bodies on the detector (``bodies_on_detector``) are the navigator's in-view bodies whose
-sphere falls inside the detector's field of view widened by the planted offset, by the
-angular test oops makes for its inventory (``FOV.sphere_falls_inside``). A pixel box
-around the center, the angular radius over the plate scale, does not bound the limb of a
-planet that fills much of the frame, and the angular test does. The
+bodies on the detector (``bodies_on_detector``) are the navigator's candidate bodies that
+oops's inventory finds unobscured inside the detector's field of view widened by the
+planted offset. The inventory's test is angular. A pixel box around the center, the
+angular radius over the plate scale, as the navigator's extended field of view uses, does
+not bound the limb of a planet that fills much of the frame, and the angular test does. The
 body's line of sight is the apparent direction of its center at the midtime, light time
 and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
 gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
