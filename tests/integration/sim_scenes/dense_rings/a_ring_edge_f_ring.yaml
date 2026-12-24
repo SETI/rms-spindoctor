@@ -43,24 +43,23 @@ detector:
 # measured twist (the twist table of the FOV distortion report), with roll
 # fitting off as the camera ships.
 #
-# Measured outcome: the frame is drawn in perspective at the range of the real frame, 10
-# km/px over the NAC's plate scale.  It succeeds at medium tier on every draw (confidence
-# 0.84), with RingEdgeNav the only technique in the consensus.  It lands 0.613 to 0.620 px
-# from the planted offset at 17.4 to 17.6 times the reported sigma.  The reported sigma
-# does not cover the error.  Removing the planted twist does not remove it: on the
-# committed draw the answer then lands 0.812 px off at 27.8 times the reported sigma.  The
-# measurement covers the committed seed, random_seed 101, 202, ..., 1515, and noise_seed
-# 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds, because the
-# random seed draws only the detector noise).  The error band puts each end max(0.05 px, a
-# fifth of the spread) outside the measured range: [0.563, 0.670] px.  The sigma band puts
-# each end max(0.1, a fifth of the spread) outside the measured range, in sigma units, which
-# is the 0.1 floor here: [17.333, 17.681].
-# The confidence is 0.84, 0.01 below the high tier's 0.85 floor.  The scene is therefore
-# marked as sitting on that threshold: the tier is not pinned, a success is required, and
-# its error must stay within the top of the error band above (#1418).
+# Measured outcome: the frame is drawn in perspective at the range of the real frame, 10 km/px over
+# the NAC's plate scale.  It succeeds on every draw (confidence 0.84 to 0.941), at medium tier on 18
+# draws and high tier on 6, with RingEdgeNav the only technique in the consensus.  It lands 0.628 to
+# 0.634 px from the planted offset at 17.6 to 17.8 times the reported sigma.  The reported sigma
+# does not cover the error.  Removing the planted twist does not remove it: on the committed draw
+# the answer then lands 0.821 px off at 28.5 times the reported sigma.  The measurement covers the
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws
+# (the noise seeds do not repeat the random seeds, because the random seed draws only the detector
+# noise).  The error band puts each end max(0.05 px, a fifth of the spread) outside the measured
+# range: [0.577, 0.685] px.  The sigma band puts each end max(0.1, a fifth of the spread) outside
+# the measured range, in sigma units, which is the 0.1 floor here: [17.506, 17.884].  The confidence
+# is 0.84 on 18 draws, 0.01 below the high tier's 0.85 floor, and 0.941 on the other 6.  The scene
+# is therefore marked as sitting on that threshold: the tier is not pinned, a success is required,
+# and its error must stay within the top of the error band above (#1418).
 expected:
   status: success
-  max_success_error_px: 0.67
+  max_success_error_px: 0.685
   techniques:
     # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.
     fused:

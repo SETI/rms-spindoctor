@@ -63,9 +63,9 @@ expected:
     # (#755).
     RingEdgeNav:
       known_error: {smallest: 2.788, largest: 2.788, margin: 0.05, low: 2.738, high: 2.839}
-    # The observable component misses by 0.46 px against a 0.095 px sigma (#873).
+    # The observable component misses by 0.46 px against a 0.096 px sigma (#873).
     fused:
-      sigma_band: {smallest: 4.837, largest: 4.855, margin: 0.1, low: 4.737, high: 4.955}
+      sigma_band: {smallest: 4.785, largest: 4.803, margin: 0.1, low: 4.684, high: 4.903}
   # The rank-1 flat-ring scene misses its planted shift along the one observable axis, the
   # edge normal, by about 0.46 px (#873).  The render puts both edges on their radii.  The
   # predicted edges' vertices sit at border-pixel centers (#1092), and along these straight

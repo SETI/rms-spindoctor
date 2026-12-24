@@ -73,15 +73,16 @@ artifacts:
 offset_v: 1.2
 offset_u: -0.9
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every draw (confidence 0.662 to 0.668).
-# RingEdgeNav answers 50.478 to 50.485 px from the planted offset and is not flagged
-# spurious.  The fused answer lands 0.950 px from the planted offset at 0.05 to 0.06 times
+# Measured outcome: success at medium tier on every draw (confidence 0.84).
+# RingEdgeNav answers 27.496 to 27.504 px from the planted offset and is not flagged
+# spurious: the distance-transform vertex validity is decided at the trial offset.
+# The fused answer lands 0.950 px from the planted offset at 0.007 to 0.031 times
 # the reported sigma.  Its covariance is wide in that direction.  The measurement covers
 # the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24
 # distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws
 # only the detector noise).  The tolerance is the largest error plus max(0.05 px, a fifth of that
 # error): 1.14 px.  The band on the RingEdgeNav answer puts each end 0.05 px outside its
-# measured range: [50.428, 50.535] px.
+# measured range: [27.445, 27.554] px.
 expected:
   status: success
   confidence_tier: medium
