@@ -390,14 +390,14 @@ def _frame_reason(record: dict[str, Any], camera: str, filter_name: str, cuts: W
         return 'other_camera'
     if not record.get('fix', {}).get('accepted'):
         return 'not_fixed'
-    if record['budget_reached']:
-        # The catalog search stopped short of the requested depth, so its blend flags and
-        # neighbor lists can miss stars.
-        return 'budget_reached'
     if frame['filter_name'] != filter_name:
         return 'other_filter'
     if float(frame['texp']) > cuts.max_texp_s:
         return 'exposure_over_limit'
+    if record['budget_reached']:
+        # The catalog search stopped short of the requested depth, so its blend flags and
+        # neighbor lists can miss stars.
+        return 'budget_reached'
     return ''
 
 
