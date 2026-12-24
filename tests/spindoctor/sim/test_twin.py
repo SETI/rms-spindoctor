@@ -32,9 +32,11 @@ from spindoctor.obs.sim_real_frame import (
 )
 from spindoctor.sim import twin
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
+from spindoctor.sim.render.detector.params import calibration_map
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import RealFrame
-from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.scene.validate import parse_body, parse_scene, validate_sim_params
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin import (
     body_entry,
@@ -702,17 +704,66 @@ _ENCKE_EDGES_KM = (133423.23793, 133744.84)
 _EDGE_PLACEMENT_TOLERANCE_PX = 0.1
 
 
+@dataclass(frozen=True)
+class _EdgeMeasurement:
+    """An edge's residuals, in pixels, and how many rows the clip removed.
+
+    Parameters:
+        residuals: One residual for each row (or column) kept.
+        clipped: The number of rows that reached the clip level and were dropped.
+    """
+
+    residuals: list[float]
+    clipped: int
+
+    @property
+    def kept(self) -> int:
+        """The number of rows the measurement kept."""
+        return len(self.residuals)
+
+
+def _clip_level(scene: dict[str, Any], real: Any) -> Any:
+    """The value a clipped pixel of the scene's render reads, in the frame's units, per pixel.
+
+    A pixel clips at the full well or at the ADC ceiling, whichever is lower, and a
+    calibrated frame maps that DN to I/F as the render does.
+    """
+    dp = resolve_render_settings(parse_scene(scene)).detector
+    rows, cols = (int(n) for n in real.data_shape_vu)
+    ceiling_dn = min(
+        float(dp.saturation_dn), dp.bias_dn + dp.full_well_e * dp.binning**2 / dp.gain_e_per_dn
+    )
+    mapping = calibration_map(dp, size_u=cols)
+    level = ceiling_dn if mapping is None else mapping.to_if(np.full(cols, ceiling_dn))
+    return np.broadcast_to(level, (rows, cols))
+
+
 def _edge_residuals_px(
-    image: Any, radius_km: Any, edge_km: float, *, axis: int, min_gradient: float
-) -> list[float]:
+    image: Any,
+    radius_km: Any,
+    edge_km: float,
+    *,
+    axis: int,
+    min_gradient: float,
+    clip_level: Any,
+) -> _EdgeMeasurement:
     """Where the rendered edge crosses its half level, as pixels from the model's radius.
 
     For each row (``axis`` 1) or column (``axis`` 0) the crossing of the half level between
     the edge's two sides is found by linear interpolation, the model's radius is read there,
     and its difference from the edge's radius is converted to pixels by the local gradient.
+
+    A row whose stretch around the edge holds a pixel at ``clip_level`` (an array shaped
+    like the image, the value a clipped pixel reads there) is dropped, and
+    counted in ``clipped``.  The detector clips a bright plateau at the full well or the ADC
+    ceiling, so the half of the clipped plateau is reached short of the edge's true half
+    level and the crossing moves outward (+0.4 px on a bright Keeler outer edge, +0.003 px
+    at a low albedo); a clipped row does not measure where the edge was drawn.  The
+    measurement reports the rows it kept in ``kept``.
     """
     gradient = np.gradient(radius_km, axis=axis)
     residuals: list[float] = []
+    clipped = 0
     for k in range(10, image.shape[1 - axis] - 10):
         line = image[:, k] if axis == 0 else image[k, :]
         radius = radius_km[:, k] if axis == 0 else radius_km[k, :]
@@ -724,6 +775,10 @@ def _edge_residuals_px(
         segment = line[low:high]
         if segment.max() - segment.min() < 1e-3 * np.abs(image).max():
             continue
+        clip_line = clip_level[:, k] if axis == 0 else clip_level[k, :]
+        if np.any(segment >= clip_line[low:high] * (1.0 - 1e-6)):
+            clipped += 1
+            continue
         centered = segment - 0.5 * (np.percentile(segment, 5) + np.percentile(segment, 95))
         crossings = np.flatnonzero(centered[:-1] * centered[1:] < 0.0)
         if crossings.size != 1:
@@ -734,11 +789,41 @@ def _edge_residuals_px(
         model_km = radius[at] * (1.0 - frac) + radius[at + 1] * frac
         local = slope[at] * (1.0 - frac) + slope[at + 1] * frac
         residuals.append(float((model_km - edge_km) / abs(local)))
-    return residuals
+    return _EdgeMeasurement(residuals, clipped)
+
+
+def _synthetic_edge(rows: int = 60) -> tuple[Any, Any]:
+    """A radius ramp over 24 columns and 60 rows (40 are read), with an edge at 12.5 px."""
+    radius = np.tile(np.arange(24, dtype=np.float64), (rows, 1)) + 100.0
+    image = np.where(radius < 112.5, 10.0, 0.0)
+    return image, radius
+
+
+def test_a_row_whose_plateau_reaches_the_clip_level_is_dropped_and_counted() -> None:
+    """Of the 40 rows read, the 10 that reach the clip level are dropped and 30 are kept."""
+    image, radius = _synthetic_edge()
+    clip = np.full(image.shape, 100.0)
+    clip[10:20] = 10.0
+    measured = _edge_residuals_px(image, radius, 112.5, axis=1, min_gradient=0.2, clip_level=clip)
+    assert measured.clipped == 10
+    assert measured.kept == 30
+
+
+def test_a_row_below_the_clip_level_is_measured() -> None:
+    """With the clip level above the plateau every row is kept, and the edge is where drawn."""
+    image, radius = _synthetic_edge()
+    measured = _edge_residuals_px(
+        image, radius, 112.5, axis=1, min_gradient=0.2, clip_level=np.full(image.shape, 100.0)
+    )
+    assert measured.clipped == 0
+    assert measured.kept == image.shape[0] - 20
+    assert float(np.median(measured.residuals)) == pytest.approx(0.0, abs=1e-9)
 
 
 @pytest.fixture(scope='module')
-def ring_edge_placement(ring_twin: tuple[Any, twin.TwinScene]) -> dict[float, list[float]]:
+def ring_edge_placement(
+    ring_twin: tuple[Any, twin.TwinScene],
+) -> dict[float, _EdgeMeasurement]:
     """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame.
 
     The twin is the zero-offset twin with only its A sheet and catalog gaps, no stars, no
@@ -758,7 +843,9 @@ def ring_edge_placement(ring_twin: tuple[Any, twin.TwinScene]) -> dict[float, li
     )
     values = np.asarray(radius.vals, dtype=np.float64)
     return {
-        edge: _edge_residuals_px(image, values, edge, axis=1, min_gradient=0.2)
+        edge: _edge_residuals_px(
+            image, values, edge, axis=1, min_gradient=0.2, clip_level=_clip_level(scene, real)
+        )
         for edge in _ENCKE_EDGES_KM
     }
 
@@ -767,12 +854,12 @@ def ring_edge_placement(ring_twin: tuple[Any, twin.TwinScene]) -> dict[float, li
 @pytest.mark.integration
 @pytest.mark.parametrize('edge_km', _ENCKE_EDGES_KM)
 def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
-    ring_edge_placement: dict[float, list[float]], edge_km: float
+    ring_edge_placement: dict[float, _EdgeMeasurement], edge_km: float
 ) -> None:
     """The Encke gap's edges, drawn from the catalog, are within 0.1 px of the model's."""
-    residuals = ring_edge_placement[edge_km]
-    assert len(residuals) > 500
-    assert abs(float(np.median(residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+    measured = ring_edge_placement[edge_km]
+    assert measured.kept > 500
+    assert abs(float(np.median(measured.residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
 
 
 @REQUIRES_EXTERNAL_DATA
@@ -805,9 +892,11 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     )
     values = np.asarray(radius.vals, dtype=np.float64)
     for edge in _ENCKE_EDGES_KM:
-        residuals = _edge_residuals_px(image, values, edge, axis=1, min_gradient=0.2)
-        assert len(residuals) > 200
-        assert abs(float(np.median(residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+        measured = _edge_residuals_px(
+            image, values, edge, axis=1, min_gradient=0.2, clip_level=_clip_level(scene, real)
+        )
+        assert measured.kept > 200
+        assert abs(float(np.median(measured.residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
 
 
 @REQUIRES_EXTERNAL_DATA
