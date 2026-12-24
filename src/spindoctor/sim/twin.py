@@ -54,6 +54,7 @@ from spindoctor.obs.sim_real_frame import (
 )
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
+from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin_stars import (
@@ -299,9 +300,10 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
         'name': body.name,
         'center_v': round(v, 4),
         'center_u': round(u, 4),
-        'semi_a_px': round(radius_z / per_px, 4),
-        'semi_b_px': round(radius_x / per_px, 4),
-        'semi_c_px': round(radius_y / per_px, 4),
+        # Six significant digits keep the semi-axes of a moon far below a pixel positive.
+        'semi_a_px': float(f'{radius_z / per_px:.6g}'),
+        'semi_b_px': float(f'{radius_x / per_px:.6g}'),
+        'semi_c_px': float(f'{radius_y / per_px:.6g}'),
         'range_km': round(distance, 3),
         'rotation_z': round(rotation_z, 5),
         'sub_observer_lat_deg': round(latitude, 5),
@@ -325,31 +327,41 @@ def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
 
 
 def bodies_on_detector(
-    obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float]
+    obs: ObsSnapshotInst,
+    config: Config,
+    *,
+    flat: FlatCamera,
+    planted_offset_vu: tuple[float, float],
 ) -> list[str]:
     """The bodies the twin's detector shows, in the navigator's candidate order.
 
-    A body is kept when its inventory box, moved by the planted offset as the twin's camera
-    map moves it, overlaps the detector.
+    A body is kept when its sphere falls inside the detector's field of view widened by the
+    planted offset, which the twin's camera map applies.  The test is the angular one oops
+    makes for its inventory, so it holds for a planet that fills much of the frame, where an
+    inventory box (the center plus and minus the angular radius over the plate scale) does
+    not bound the limb.
 
     Parameters:
         obs: The real observation.
         config: The configuration.
+        flat: The flat camera of the scene, whose angle per pixel turns the offset into an
+            angle.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
         The names of the bodies that overlap the detector.
     """
-    dv, du = planted_offset_vu
+    border = math.hypot(*planted_offset_vu) * flat.rad_per_px
     # The extended field of view includes the navigator's padding, where a body is not in
     # the frame the twin replaces.
     return [
         name
         for name, entry in bodies_in_extfov(obs, config=config)
-        if entry['u_max_unclipped'] + du >= obs.fov_u_min
-        and entry['u_min_unclipped'] + du <= obs.fov_u_max
-        and entry['v_max_unclipped'] + dv >= obs.fov_v_min
-        and entry['v_min_unclipped'] + dv <= obs.fov_v_max
+        if bool(
+            obs.fov.sphere_falls_inside(
+                entry['center'], entry['outer_radius'], time=obs.midtime, border=border
+            )
+        )
     ]
 
 
@@ -401,6 +413,26 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
     return bodies
 
 
+def sun_entry(sun_km: NDArrayFloatType) -> dict[str, float]:
+    """The scene's Sun for the vector from a body's center to the Sun.
+
+    The Sun distance is that body's own, so a frame of any planet's system takes the light
+    of its distance from the Sun rather than that of the camera's default body.
+
+    Parameters:
+        sun_km: The vector from the body's center to the Sun in the camera frame, in km.
+
+    Returns:
+        The ``illumination_angle`` and ``phase_angle`` in degrees and the ``distance_au``.
+    """
+    illumination, phase = sun_angles_deg(sun_km)
+    return {
+        'illumination_angle': round(illumination, 5),
+        'phase_angle': round(phase, 5),
+        'distance_au': round(float(np.linalg.norm(sun_km)) / KM_PER_AU, 6),
+    }
+
+
 def _sun_direction(obs: ObsSnapshotInst, source: str) -> NDArrayFloatType:
     """The direction from a body's center to the Sun, in the camera frame.
 
@@ -409,7 +441,7 @@ def _sun_direction(obs: ObsSnapshotInst, source: str) -> NDArrayFloatType:
         source: The body whose center the Sun is seen from.
 
     Returns:
-        The direction, not normalized.
+        The vector from the body's center to the Sun, in km.
     """
     body = Body.as_body(source)
     obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
@@ -539,7 +571,7 @@ def build_twin_scene(
         proper_motion=config.sky.stars.proper_motion,
     )
     flat = FlatCamera.of_scene(scene)
-    names = bodies_on_detector(obs, config, planted_offset_vu=planted_offset_vu)
+    names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
     if names:
         bodies = observed_bodies(obs, names)
         scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]
@@ -547,11 +579,7 @@ def build_twin_scene(
         scene['camera_projection'] = 'perspective'
         planet = obs.closest_planet
         source = planet if planet is not None and planet in names else names[0]
-        illumination, phase = sun_angles_deg(_sun_direction(obs, source))
-        scene['sun'] = {
-            'illumination_angle': round(illumination, 5),
-            'phase_angle': round(phase, 5),
-        }
+        scene['sun'] = sun_entry(_sun_direction(obs, source))
         shapes = config.sky.bodies.shape
         for name in names:
             shape = shapes.get(name.upper())

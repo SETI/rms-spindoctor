@@ -6161,14 +6161,18 @@ because the loader applies them as the camera turn. A star is kept when its pred
 pixel moved by the planted offset is in the frame, which is where the real frame shows it.
 Each star's entry carries the catalog name, magnitude, and spectral class.
 
-Each body on the detector (``bodies_on_detector``: the navigator's in-view bodies less
-those only in its padding) gets an entry from ``observed_bodies`` and ``body_entry``. The
+Each body on the detector gets an entry from ``observed_bodies`` and ``body_entry``. The
+bodies on the detector (``bodies_on_detector``) are the navigator's in-view bodies whose
+sphere falls inside the detector's field of view widened by the planted offset, by the
+angular test oops makes for its inventory (``FOV.sphere_falls_inside``). A pixel box
+around the center, the angular radius over the plate scale, does not bound the limb of a
+planet that fills much of the frame, and the angular test does. The
 body's line of sight is the apparent direction of its center at the midtime, light time
 and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
 gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
-of that direction. The scene puts a body at ``range_km`` along the optical axis, so the
-generator writes the center's depth along that axis as ``range_km`` and divides each
-radius by the depth and the flat camera's angle per pixel. The radii are those of the
+of that direction. The scene sees a body from ``range_km`` along its line of sight, so
+the generator writes the distance to the center as ``range_km`` and divides each radius by
+that distance and the flat camera's angle per pixel. The radii are those of the
 body's oops surface, which the navigator's body model reads on the real frame. The scene's
 semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
 planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
@@ -6189,8 +6193,9 @@ each body's orientation set from its body frame, its sub-solar point is the real
 within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
 cannot state a light that differs between bodies other than by their position in the
 frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
-moon's night side are left out. The scene's Sun distance takes its default, the camera's
-primary target at the scene's ``time``. Brightness is left to the defaults that follow
+moon's night side are left out. The scene's ``sun.distance_au`` is the same body's
+distance from the Sun, so a frame of Jupiter's system takes Jupiter's light whatever the
+camera's primary target. Brightness is left to the defaults that follow
 the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
 that the albedo table does not list is drawn with the default albedo and law, and the
 generator's notes name it; in the image library these are Titan and Iapetus, which the

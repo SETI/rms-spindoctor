@@ -9,7 +9,7 @@ import copy
 import math
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -23,12 +23,14 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     FlatCamera,
     load_real_frame,
     on_axis_plate_scale_arcsec,
 )
 from spindoctor.sim import twin
+from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.scene.validate import parse_body, validate_sim_params
@@ -210,17 +212,20 @@ def test_a_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
     assert error <= _RECOVERY_TOLERANCE_PX
 
 
-def _box(u_min: float, u_max: float) -> dict[str, float]:
-    """An inventory box spanning the detector's lines and the given samples."""
+_SCALE = 1.0e-4
+_DETECTOR = cast(
+    ObsSnapshotInst, SimpleNamespace(fov=FlatFOV((_SCALE, _SCALE), (1024, 1024)), midtime=0.0)
+)
+_DETECTOR_FLAT = FlatCamera(size_v=1024, size_u=1024, rad_per_px=_SCALE)
+
+
+def _beside(u_px: float, *, radius_km: float = 100.0) -> dict[str, Any]:
+    """An inventory entry 1e6 km away whose center lies ``u_px`` pixels from the frame center."""
+    angle = u_px * _SCALE
     return {
-        'u_min_unclipped': u_min,
-        'u_max_unclipped': u_max,
-        'v_min_unclipped': 100.0,
-        'v_max_unclipped': 200.0,
+        'center': np.array([1.0e6 * math.sin(angle), 0.0, 1.0e6 * math.cos(angle)]),
+        'outer_radius': radius_km,
     }
-
-
-_DETECTOR = SimpleNamespace(fov_u_min=0, fov_u_max=1023, fov_v_min=0, fov_v_max=1023)
 
 
 def test_a_body_only_in_the_padding_is_not_on_the_detector(
@@ -230,9 +235,11 @@ def test_a_body_only_in_the_padding_is_not_on_the_detector(
     monkeypatch.setattr(
         twin,
         'bodies_in_extfov',
-        lambda obs, config: [('TITAN', _box(500.0, 600.0)), ('RHEA', _box(-60.0, -3.0))],
+        lambda obs, config: [('TITAN', _beside(0.0)), ('RHEA', _beside(-530.0))],
     )
-    names = twin.bodies_on_detector(_DETECTOR, DEFAULT_CONFIG, planted_offset_vu=(0.0, 0.0))  # type: ignore[arg-type]
+    names = twin.bodies_on_detector(
+        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 0.0)
+    )
     assert names == ['TITAN']
 
 
@@ -240,9 +247,28 @@ def test_the_planted_offset_brings_a_body_onto_the_detector(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A body the planted offset moves onto the detector is drawn."""
-    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('RHEA', _box(-60.0, -3.0))])
-    names = twin.bodies_on_detector(_DETECTOR, DEFAULT_CONFIG, planted_offset_vu=(0.0, 10.0))  # type: ignore[arg-type]
+    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('RHEA', _beside(-518.0))])
+    names = twin.bodies_on_detector(
+        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 10.0)
+    )
     assert names == ['RHEA']
+
+
+def test_a_planet_whose_limb_crosses_the_frame_is_on_the_detector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A planet whose limb reaches 2 degrees from the axis is drawn.
+
+    Its center is 40 degrees off the axis and its angular radius 38 degrees, so the center
+    less the angular radius over the plate scale lies 1759 pixels from the frame center.
+    """
+    radius_km = 1.0e6 * math.sin(math.radians(38.0))
+    planet = _beside(math.radians(40.0) / _SCALE, radius_km=radius_km)
+    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('SATURN', planet)])
+    names = twin.bodies_on_detector(
+        _DETECTOR, DEFAULT_CONFIG, flat=_DETECTOR_FLAT, planted_offset_vu=(0.0, 0.0)
+    )
+    assert names == ['SATURN']
 
 
 def test_rings_in_view_are_reported_as_undrawn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -314,6 +340,13 @@ def test_an_off_axis_body_takes_its_own_phase_from_the_scene_sun() -> None:
     assert body_phase == pytest.approx(expected, abs=1.0e-9)
 
 
+def test_the_scene_sun_is_at_the_bodys_own_distance() -> None:
+    """A body 5.2 AU from the Sun gives the scene that Sun distance."""
+    sun = np.array([0.3, -0.5, 0.4])
+    sun_km = sun / np.linalg.norm(sun) * 5.2 * KM_PER_AU
+    assert twin.sun_entry(sun_km)['distance_au'] == pytest.approx(5.2, abs=1.0e-6)
+
+
 def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
     """A body 1e6 km away on the optical axis, its pole toward -v, seen at longitude 0."""
     axes = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0]]).T
@@ -342,6 +375,18 @@ def test_an_off_axis_body_is_sized_by_its_distance_along_its_line_of_sight() -> 
     entry = body_entry(off_axis, flat=_FLAT)
     assert entry['range_km'] == pytest.approx(1.0e6, rel=1.0e-9)
     assert entry['semi_b_px'] == pytest.approx(20.78, abs=1.0e-4)
+
+
+def test_a_moon_far_below_a_pixel_keeps_positive_semi_axes() -> None:
+    """A 0.3 km moon 1e9 km away keeps its semi-axes of 3e-5 pixels."""
+    body = twin.BodyGeometry(
+        name='AEGAEON',
+        center_km=np.array([0.0, 0.0, 1.0e9]),
+        radii_km=(0.3, 0.3, 0.3),
+        axes=_triaxial((1.0, 1.0, 1.0)).axes,
+    )
+    entry = body_entry(body, flat=_FLAT)
+    assert entry['semi_c_px'] == pytest.approx(3.0e-5, rel=1.0e-5)
 
 
 def test_a_triaxial_body_states_its_turn_about_the_pole() -> None:
