@@ -613,14 +613,16 @@ def test_star_refine_centers_stars_with_a_lost_pixel_beside_the_peak(
     assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.001)
 
 
-def _shift_with_lost(lost_blocks: list[tuple[slice, slice]]) -> float:
-    """Return the missing-light shift of a star at (10, 10) with pixel blocks lost."""
+def _shift_with_lost(
+    lost_blocks: list[tuple[slice, slice]], center: tuple[float, float] = (10.0, 10.0)
+) -> float:
+    """Return the missing-light shift of a star at ``center`` with pixel blocks lost."""
     vs, us = np.mgrid[0:21, 0:21]
-    image = 100.0 * np.exp(-((vs - 10.0) ** 2 + (us - 10.0) ** 2) / (2.0 * 1.2**2))
+    image = 100.0 * np.exp(-((vs - center[0]) ** 2 + (us - center[1]) ** 2) / (2.0 * 1.2**2))
     missing = np.zeros(image.shape, dtype=bool)
     for block in lost_blocks:
         missing[block] = True
-    detection = LocalDetection(centroid_vu=(10.0, 10.0), peak_dn=100.0, region=(0, 21, 0, 21))
+    detection = LocalDetection(centroid_vu=center, peak_dn=100.0, region=(0, 21, 0, 21))
     return StarRefineNav()._missing_shift_px(
         detection, np.where(missing, 0.0, image), missing, core_tolerance_dn=1.0
     )
@@ -634,4 +636,19 @@ def test_missing_shift_estimates_the_light_of_a_lost_block_from_its_mirror() -> 
 def test_missing_shift_drops_a_mirror_sample_whose_stencil_touches_a_lost_pixel() -> None:
     """With the mirror image lost too, no sample is read and the model holds no lost light."""
     shift = _shift_with_lost([(slice(12, 14), slice(10, 12)), (slice(7, 9), slice(9, 11))])
+    assert shift == 0.0
+
+
+def test_missing_shift_drops_a_mirror_sample_whose_stencil_mixes_read_and_lost_pixels() -> None:
+    """A mirror point between pixels, one of them lost, gives no light to the lost pixel.
+
+    The centroid is at (10.25, 10.25), so the mirror of the lost pixel (12, 12) falls at
+    (8.5, 8.5), between pixels (8, 8), (8, 9), (9, 8) and (9, 9).  Pixel (8, 8) is lost and
+    the other three are read, so interpolating would give the lost pixel three quarters of
+    the light there; the stencil check gives it none, and the mirror of (8, 8) falls on the
+    stencil of (12, 12), so neither lost pixel is modeled and the shift is zero.
+    """
+    shift = _shift_with_lost(
+        [(slice(12, 13), slice(12, 13)), (slice(8, 9), slice(8, 9))], center=(10.25, 10.25)
+    )
     assert shift == 0.0

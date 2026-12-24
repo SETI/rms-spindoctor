@@ -437,12 +437,17 @@ def test_masked_matched_filter_is_invalid_where_too_little_energy_is_read() -> N
 
 
 def test_masked_matched_filter_is_valid_with_the_rim_of_the_kernel_unread() -> None:
-    """A pixel with its core read and most of its energy read has a response."""
+    """A pixel with its core read and most of its energy read has the star's amplitude.
+
+    The star is 100 times the kernel above a constant background, and the response is a
+    least-squares amplitude over the read pixels alone, so it is 100 however many of the
+    kernel's pixels are read; the tolerance is only floating-point roundoff.
+    """
     image = _planted_star_image()
     unread = np.zeros(image.shape, dtype=bool)
     unread[:, 23:] = True
     response = _masked_response(image, unread)
-    assert np.isfinite(response[20, 20])
+    assert response[20, 20] == pytest.approx(100.0, abs=1.0e-6)
 
 
 def test_masked_matched_filter_ignores_the_beyond_of_the_array() -> None:

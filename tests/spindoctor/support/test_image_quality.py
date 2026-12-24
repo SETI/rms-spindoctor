@@ -149,6 +149,28 @@ def test_cosmic_ray_mask_never_flags_a_pixel_with_few_read_neighbors() -> None:
     assert not mask.any()
 
 
+@pytest.mark.parametrize(
+    ('also_unread', 'flagged'),
+    [((8, 9), False), (None, True)],
+    ids=['four_read_pixels', 'five_read_pixels'],
+)
+def test_cosmic_ray_mask_needs_five_read_pixels_in_the_neighborhood(
+    also_unread: tuple[int, int] | None, flagged: bool
+) -> None:
+    """A spike is flagged with five read pixels in its 3x3 neighborhood, not with four."""
+    image = np.full((16, 16), 100.0)
+    image[8, 8] = 5000.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[7, 7:10] = True
+    unread[8, 7] = True
+    if also_unread is not None:
+        unread[also_unread] = True
+    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, unread_mask=unread)
+    expected = np.zeros(image.shape, dtype=bool)
+    expected[8, 8] = flagged
+    assert np.array_equal(mask, expected)
+
+
 def test_cosmic_ray_mask_ignores_the_values_of_unread_pixels() -> None:
     """Garbage at the unread pixels leaves the cosmic-ray mask unchanged."""
     rng = np.random.default_rng(5)
@@ -195,4 +217,7 @@ def test_grow_cosmic_ray_hits_ignores_the_values_of_unread_pixels() -> None:
         fraction=0.5,
         max_region_px=20,
     )
-    assert np.array_equal(dirty, clean)
+    expected = np.zeros(image.shape, dtype=bool)
+    expected[15, 5:12] = True
+    assert np.array_equal(clean, expected)
+    assert np.array_equal(dirty, expected)

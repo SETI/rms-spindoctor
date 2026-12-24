@@ -460,3 +460,12 @@ def test_compute_all_image_derivatives_gives_no_gradient_beside_an_unread_pixel(
     unread[20, :] = True
     gradient, _, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=unread)
     assert not gradient[19:22, 5:35].any()
+
+
+def test_compute_all_image_derivatives_recovers_the_ramp_gradient_away_from_an_unread_row() -> None:
+    """Away from an unread row the gradient is the ramp's own: 8 times its 10 DN per row."""
+    img = np.repeat(10.0 * np.arange(40.0)[:, None], 40, axis=1)
+    unread = np.zeros(img.shape, dtype=bool)
+    unread[20, :] = True
+    gradient, _, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=unread)
+    assert np.allclose(gradient[6:14, 5:35], 80.0, atol=1.0e-2)

@@ -918,6 +918,12 @@ def test_body_limb_nav_ignores_the_values_of_unread_pixels(
             image_gradient_vu_ext=gradient_vu,
         )
         results.append(BodyLimbNav().navigate([feature], context))
+    # The lost lines remove limb samples; the masked fit lands about 0.1 px off on each
+    # axis, so recovery is looser than the unmasked 0.05.
+    assert results[0].offset_px[0] == pytest.approx(1.5, abs=0.15)
+    assert results[0].offset_px[1] == pytest.approx(2.5, abs=0.15)
+    assert results[0].spurious is False
+    assert np.isfinite(results[0].covariance_px2).all()
     assert results[0].offset_px == results[1].offset_px
     assert results[0].offset_px == results[2].offset_px
     assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)

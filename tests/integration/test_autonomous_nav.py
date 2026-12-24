@@ -264,10 +264,8 @@ def test_a_windowed_lorri_frame_is_not_declined_for_its_unsent_border(
 def test_a_windowed_lorri_frame_counts_no_missing_data_inside_its_window(
     lorri_windowed_nav_meta: dict[str, Any],
 ) -> None:
-    """The window of the frame holds no marker pixel, so its missing share is near 0."""
-    assert lorri_windowed_nav_meta['image_classifier']['missing_frac'] == pytest.approx(
-        0.0, abs=0.01
-    )
+    """The window of the frame holds no marker pixel, so its missing share is 0."""
+    assert lorri_windowed_nav_meta['image_classifier']['missing_frac'] == 0.0
 
 
 def test_a_windowed_lorri_frame_runs_its_techniques(

@@ -151,6 +151,7 @@ def _garbled(read_image: Any, values: str) -> Any:
             'normal': rng.normal(0.0, 1.0e6, clean.raw_image.shape),
             'high': np.full(clean.raw_image.shape, 1.0e12),
             'low': np.full(clean.raw_image.shape, -1.0e12),
+            'nan': np.full(clean.raw_image.shape, np.nan),
         }[values]
         return dataclasses.replace(
             clean, raw_image=np.where(clean.unread, garbage, clean.raw_image)
@@ -166,7 +167,7 @@ def test_no_navigation_result_depends_on_the_value_of_an_unread_pixel(
     """Garbage at every unread pixel leaves the result and every technique's result identical."""
     scene = _UNREAD_SCENES[scene_name]()
     clean = _navigate(scene)
-    for values in ('normal', 'high', 'low'):
+    for values in ('normal', 'high', 'low', 'nan'):
         with monkeypatch.context() as patch:
             patch.setattr(
                 orchestrator_module,
