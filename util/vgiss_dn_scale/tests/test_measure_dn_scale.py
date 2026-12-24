@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from util.vgiss_dn_scale.measure_dn_scale import _camera_summary, _fit_line
+from util.vgiss_dn_scale.measure_dn_scale import _camera_summary, _clipped_fit, _fit_line
 
 
 def _fits(exposures: list[float], sun_au: list[float]) -> list[dict[str, Any]]:
@@ -74,3 +74,19 @@ def test_a_clip_loop_that_reaches_its_limit_returns_the_line_of_its_final_mask()
     assert kept < x.size
     assert slope == pytest.approx(clean_slope, abs=0.5)
     assert rms < 1.0
+
+
+def test_the_clipped_fit_describes_the_mask_it_reports() -> None:
+    """Outliers that need more than ten passes still leave a fit of the final kept rows."""
+    rng = np.random.default_rng(1)
+    x = np.linspace(-1.0, 1.0, 60)
+    design = np.column_stack([np.ones(60), x])
+    target = 1.0 + 2.0 * x + 0.01 * rng.normal(size=60)
+    for step in range(12):
+        target[3 + 5 * step] += 3.0**step
+    coef, _, keep, sigma, dof = _clipped_fit(design, target)
+    refit, _, _, _ = np.linalg.lstsq(design[keep], target[keep], rcond=None)
+    resid = target[keep] - design[keep] @ refit
+    assert coef == pytest.approx(refit, abs=1e-12)
+    assert dof == int(keep.sum()) - 2
+    assert sigma == pytest.approx(float(np.sqrt(resid @ resid / dof)), rel=1e-12)

@@ -387,17 +387,25 @@ def _clipped_fit(
     if np.linalg.matrix_rank(design) < columns:
         return None
     keep = np.ones(target.size, dtype=bool)
-    for _ in range(10):
-        coef, _, _, _ = np.linalg.lstsq(design[keep], target[keep], rcond=None)
+
+    def fit(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, float]:
+        """The coefficients, residuals, degrees of freedom, and sigma on the kept rows."""
+        coef, _, _, _ = np.linalg.lstsq(design[mask], target[mask], rcond=None)
         resid = target - design @ coef
-        dof = int(keep.sum()) - columns
-        sigma = math.sqrt(float(resid[keep] @ resid[keep]) / max(dof, 1))
+        dof = int(mask.sum()) - columns
+        sigma = math.sqrt(float(resid[mask] @ resid[mask]) / max(dof, 1))
+        return coef, resid, dof, sigma
+
+    for _ in range(10):
+        _, resid, _, sigma = fit(keep)
         new = np.abs(resid) < max(3.0 * sigma, 1e-12)
         if (new == keep).all() or new.sum() <= columns + 1:
             break
         if np.linalg.matrix_rank(design[new]) < columns:
             break
         keep = new
+    # The last pass can change the mask, so the reported fit is of the final one.
+    coef, _, dof, sigma = fit(keep)
     cov = sigma**2 * np.linalg.inv(design[keep].T @ design[keep])
     return coef, np.sqrt(np.diag(cov)), keep, sigma, dof
 
