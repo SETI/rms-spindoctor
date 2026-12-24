@@ -6263,10 +6263,12 @@ quantization is refused (see :ref:`sim-detector-stage`).
 ``filter`` sets the filter combination the frame was shot through, written as
 the product label writes it (``CL1+CL2``). It sets how many electrons per second
 a native pixel collects from a surface at I/F 1.0, so the raw DN, a calibrated
-product's DN-to-I/F scale, and the star brightness all follow the filter. Only
-the Cassini NAC and WAC and their calibrated products have filter tables, in
-their instrument entries, which :mod:`spindoctor.sim.instruments.resolvers` reads.
-The values come from Cassini raw/CALIB pairs: the CISSCAL efficiency and
+product's DN-to-I/F scale, and the star brightness all follow the filter. The
+Cassini NAC and WAC, their calibrated products, and Galileo SSI have filter tables,
+in their instrument entries, which :mod:`spindoctor.sim.instruments.resolvers`
+reads. The Galileo SSI values are the published ground calibration at 5.2 AU (see
+:ref:`the Galileo SSI chapter <gossi-filter-throughputs>`). The Cassini values come
+from Cassini raw/CALIB pairs: the CISSCAL efficiency and
 absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
