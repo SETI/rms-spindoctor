@@ -187,9 +187,10 @@ class AlbedoMinnaertCurve:
     """A body's measured Minnaert law: one exponent and a coefficient for each phase bin.
 
     The coefficient at a phase is read from the bins by linear interpolation between the
-    bins' centers.  Between the measured range's end and the nearest center it is that bin's
-    value.  A phase outside the measured range takes the value of the nearest end bin, and
-    the simulator warns once.
+    bins' centers, and between the measured range's end and the nearest center it is that
+    bin's value.  A phase outside the measured range takes the value at the nearest end of
+    the range, which for an end that lies between bin centers is itself interpolated, and the
+    simulator warns once.
 
     Parameters:
         minnaert_k: The Minnaert exponent that every bin's coefficient was fitted with.
