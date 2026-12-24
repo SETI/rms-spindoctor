@@ -11,6 +11,7 @@ from util.star_photometry.voyager_iss_star_psf import (
     CUTS,
     RESEAU_CLEAR_PX,
     TRUNCATION_RAW_PX,
+    _frame_reason,
     adopted_form,
     aperture_factor,
     aperture_ratio,
@@ -156,3 +157,26 @@ def test_a_uniform_stretch_gives_its_square_as_the_area_factor() -> None:
     grid[:, 0, 0] = np.nan
     summary = stretch_summary(grid, step_px=10.0)
     assert summary['area_factor'] == pytest.approx(1.44)
+
+
+def _record(**fields: Any) -> dict[str, Any]:
+    """Return a fixed Voyager 2 NAC CLEAR record of a short exposure, with fields overridden."""
+    record: dict[str, Any] = {
+        'spacecraft': 2,
+        'frame': {'camera': 'NAC', 'filter_name': 'CLEAR', 'texp': 1.0},
+        'fix': {'accepted': True},
+        'budget_reached': False,
+    }
+    record.update(fields)
+    return record
+
+
+def test_a_fixed_record_of_the_camera_is_used() -> None:
+    """A record with no exclusion has an empty reason."""
+    assert _frame_reason(_record(), 'NAC', 'CLEAR', CUTS['NAC']) == ''
+
+
+def test_a_budget_limited_record_is_excluded() -> None:
+    """A catalog search that stopped at its budget can miss neighbors, so its frame is left out."""
+    reason = _frame_reason(_record(budget_reached=True), 'NAC', 'CLEAR', CUTS['NAC'])
+    assert reason == 'budget_reached'

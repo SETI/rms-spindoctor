@@ -18,8 +18,9 @@ within :data:`util.star_photometry.voyager_iss_star_limits.RESEAU_MASK_PX` of a 
 star's noise is its sky's own (:data:`VIDICON_GAIN_E_PER_DN`).
 
 **Frames and stars.**  The frames are the records of
-:mod:`util.star_photometry.voyager_iss_star_limits` runs whose pointing fix was accepted,
-of one spacecraft and camera, through one filter, exposed at most
+:mod:`util.star_photometry.voyager_iss_star_limits` runs whose pointing fix was accepted
+and whose catalog search ran to its requested depth (not ``budget_reached``), of one
+spacecraft and camera, through one filter, exposed at most
 :attr:`WingCuts.max_texp_s`.  Each catalog star is carried to the raw frame by the frame's
 ``*_GEOMA.TAB`` tiepoints.  A star is used when it was detected and is not blended,
 saturated, in conflict, occluded, or off the data; when it passes the camera's
@@ -389,6 +390,10 @@ def _frame_reason(record: dict[str, Any], camera: str, filter_name: str, cuts: W
         return 'other_camera'
     if not record.get('fix', {}).get('accepted'):
         return 'not_fixed'
+    if record['budget_reached']:
+        # The catalog search stopped short of the requested depth, so its blend flags and
+        # neighbor lists can miss stars.
+        return 'budget_reached'
     if frame['filter_name'] != filter_name:
         return 'other_filter'
     if float(frame['texp']) > cuts.max_texp_s:
