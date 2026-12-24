@@ -277,8 +277,9 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
 
 
 def _step(row: FieldRow) -> float:
-    """The step of a number row, which a strict bound keeps between two values."""
-    return float(typing.cast(Any, row.editor).singleStep())
+    """The smallest increment a number row can show, which a strict bound keeps between two
+    values."""
+    return float(10.0 ** -int(typing.cast(Any, row.editor).decimals()))
 
 
 def _shown(row: FieldRow) -> float:

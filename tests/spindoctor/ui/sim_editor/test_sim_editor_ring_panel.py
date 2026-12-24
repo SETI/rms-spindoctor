@@ -151,14 +151,14 @@ def test_the_ring_system_page_is_on_the_first_feature_only(model: Any) -> None:
 def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
     """A ring added with the add button sets its name, its range, and the keys a ringlet needs.
 
-    The range puts one ring-plane pixel at 1 km, so the new ring's lengths in km are also
-    its lengths in pixels.
+    The range puts one ring-plane pixel at about 1 km, rounded to 0.1 km so that the range
+    controls show it exactly.
     """
     model.apply_scene(dict(_FRAME))
     model.object_tabs.add_ring()
     assert model.sim_params['ring_system'] == {
         'geometry': {'opening_deg_obs': 90.0},
-        'range_km': pytest.approx(1.0 / resolve_frame_rad_per_px('generic', 1)),
+        'range_km': round(1.0 / resolve_frame_rad_per_px('generic', 1), 1),
         'features': [
             {
                 'name': 'Ring1',
@@ -258,6 +258,15 @@ def test_the_eccentric_amplitude_stays_below_the_semimajor_axis(model: Any) -> N
     row = panel.rows()['orbit.ae_km']
     row.editor.setValue(row.editor.maximum())
     validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_eccentric_amplitude_bound_is_the_row_precision(model: Any) -> None:
+    """The amplitude may come within the row's smallest increment of the semimajor axis."""
+    panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
+    rows = panel.rows()
+    a = rows['orbit.a_km'].editor.value()
+    precision = 10.0 ** -rows['orbit.ae_km'].editor.decimals()
+    assert rows['orbit.ae_km'].editor.maximum() == pytest.approx(a - precision)
 
 
 def test_the_semimajor_axis_stays_above_the_eccentric_amplitude(model: Any) -> None:
