@@ -42,8 +42,12 @@ from spindoctor.support.types import NDArrayFloatType
 # A key path into a scene: mapping keys, and 0 for the first entry of a list.
 Path = tuple[str | int, ...]
 
-# The range at which one ring-plane pixel spans 1 km, so a ring length in km is a length in pixels.
+# The range at which one ring-plane pixel spans 1 km, so a ring length in km is a length in
+# pixels.  The base scene reads out at binning 2, and the wide-angle camera case below changes
+# the camera, so each has its own.
 _RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+_BASE_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 2)
+_WAC_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_wac', 2)
 
 _RINGLET = {
     'name': 'P',
@@ -82,7 +86,7 @@ _BASE = ring_frame_scene(
         ),
         star_entry(40.0, 40.0, 8.0),
     ],
-    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=_RING_RANGE_KM),
+    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=_BASE_RING_RANGE_KM),
     spk_error={'dv_px': 0.8, 'du_px': -0.6, 'reference_range_km': 1.0e6},
     optics={
         'psf': {
@@ -327,6 +331,8 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     # visible part of a pixel while auto keeps the orthographic one.
     ('camera_projection',): {
         ('instrument',): 'coiss_wac',
+        ('ring_system', 'range_km'): _WAC_RING_RANGE_KM,
+        ('bodies', 1, 'range_km'): _WAC_RING_RANGE_KM,
         ('bodies', 0, 'semi_a_px'): 22.0,
         ('bodies', 0, 'semi_b_px'): 22.0,
         ('bodies', 0, 'semi_c_px'): 22.0,

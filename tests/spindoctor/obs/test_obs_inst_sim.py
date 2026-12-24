@@ -1348,7 +1348,11 @@ def _wave_scene() -> dict[str, Any]:
     feature = next(f for f in scene['ring_system']['features'] if f.get('navigable'))
     feature['orbit'] = {
         **feature['orbit'],
-        'edge_wave': {'amp_km': 1.0, 'wavelength_km': 6.0, 'edge_wave_damping_deg': 30.0},
+        'edge_wave': {
+            'amp_km': _scene_km(scene, 1.0),
+            'wavelength_km': _scene_km(scene, 6.0),
+            'edge_wave_damping_deg': 30.0,
+        },
     }
     return scene
 
