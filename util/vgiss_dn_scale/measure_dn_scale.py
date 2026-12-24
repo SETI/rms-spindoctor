@@ -287,18 +287,29 @@ def _read(frame_dir: Path, frame: str, kind: str) -> np.ndarray:
     return data[: lines * record_bytes].reshape(lines, record_bytes)[:, prefix : prefix + samples]
 
 
-def _fit_line(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, int]:
-    """OLS of y on x with iterated 3-sigma clipping: slope, intercept, rms, pixels kept."""
+def _fit_line(
+    x: np.ndarray, y: np.ndarray, *, max_iterations: int = 8
+) -> tuple[float, float, float, int]:
+    """OLS of y on x with iterated 3-sigma clipping: slope, intercept, rms, pixels kept.
+
+    The loop stops when a pass keeps the same pixels (compared pixel by pixel, not by
+    count) or after ``max_iterations`` passes.  The returned line, rms, and count always
+    belong to the final mask: a loop that reaches its limit refits on the mask its last
+    pass produced.
+    """
     keep = np.ones(x.size, dtype=bool)
     slope = intercept = rms = 0.0
-    for _ in range(8):
+    for _ in range(max_iterations):
         slope, intercept = np.polyfit(x[keep], y[keep], 1)
         resid = y - (intercept + slope * x)
         rms = float(np.std(resid[keep]))
         new = np.abs(resid) < 3.0 * rms
-        if new.sum() == keep.sum():
+        if np.array_equal(new, keep):
             break
         keep = new
+    else:
+        slope, intercept = np.polyfit(x[keep], y[keep], 1)
+        rms = float(np.std((y - (intercept + slope * x))[keep]))
     return float(slope), float(intercept), rms, int(keep.sum())
 
 

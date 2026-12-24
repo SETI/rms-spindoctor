@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from util.vgiss_dn_scale.measure_dn_scale import _camera_summary
+from util.vgiss_dn_scale.measure_dn_scale import _camera_summary, _fit_line
 
 
 def _fits(exposures: list[float], sun_au: list[float]) -> list[dict[str, Any]]:
@@ -60,3 +60,17 @@ def test_a_full_rank_design_with_loose_exponents_leaves_the_verdict_undetermined
     assert summary['sun_distance_inverse_square_exponent'] is not None
     assert summary['follows_model'] is None
     assert summary['k_dn_per_s_per_if_geomean_kept'] == pytest.approx(40.0, rel=0.05)
+
+
+def test_a_clip_loop_that_reaches_its_limit_returns_the_line_of_its_final_mask() -> None:
+    """The slope and the rms come from the pixels the count describes, not the pass before."""
+    rng = np.random.default_rng(4)
+    x = np.linspace(0.0, 1.0, 400)
+    y = 10.0 * x + rng.normal(0.0, 0.2, size=x.size)
+    y[:20] += 40.0
+    slope, _, rms, kept = _fit_line(x, y, max_iterations=1)
+    keep = np.arange(x.size) >= 20
+    clean_slope = np.polyfit(x[keep], y[keep], 1)[0]
+    assert kept < x.size
+    assert slope == pytest.approx(clean_slope, abs=0.5)
+    assert rms < 1.0
