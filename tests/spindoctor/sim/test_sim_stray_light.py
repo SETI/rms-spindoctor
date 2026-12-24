@@ -156,7 +156,7 @@ def _twin_ramp(camera_map: Any, *, size: int, factor: int) -> np.ndarray:
 
 
 def test_a_twin_ramp_through_an_unturned_map_is_the_ordinary_ramp() -> None:
-    """A twin with no planted error draws the ramp an ordinary scene draws."""
+    """A twin without a planted error draws the ramp an ordinary scene draws."""
     expected = np.zeros((160, 160), dtype=np.float64)
     apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
     drawn = _twin_ramp(_shifted_map(0.0, 0.0), size=40, factor=4)

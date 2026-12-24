@@ -336,7 +336,7 @@ _TRUE_SUBSAMPLES = 8
 
 @pytest.fixture(scope='module')
 def body_twin() -> tuple[Any, dict[str, Any]]:
-    """The real Dione frame and its twin's scene, with no planted error."""
+    """The real Dione frame and its twin's scene, without a planted error."""
     real = load_real_frame(RealFrame(**_BODY_FRAME), config=DEFAULT_CONFIG)
     scene = build_twin_scene(real, RealFrame(**_BODY_FRAME), config=DEFAULT_CONFIG).scene
     return real, scene

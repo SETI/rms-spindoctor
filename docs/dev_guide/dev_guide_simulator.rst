@@ -6193,9 +6193,9 @@ moon's night side are left out. The scene's Sun distance takes its default, the 
 primary target at the scene's ``time``. Brightness is left to the defaults that follow
 the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
 that the albedo table does not list is drawn with the default albedo and law, and the
-generator's notes name it; in the image library these are Iapetus, Epimetheus,
-Prometheus, Atlas, Pan, Calypso, and Callirrhoe. A body whose shape class is irregular is
-drawn as the ellipsoid of its radii, and the notes say so. The simulator carries no published
+generator's notes name it; in the image library these are Titan and Iapetus, which the
+table leaves out for the reasons its notes give. A body whose shape class is irregular is drawn as
+the ellipsoid of its radii, and the notes name it. The simulator carries no published
 shape model of a moon, so the twin of an irregular moon leaves out the navigator's error
 from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
 pole and a constant spin as placeholders, while the moon tumbles.
@@ -6206,7 +6206,7 @@ every 16 pixels for a point on the ring plane within the radii of the planet's r
 catalog.
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
-frame of Dione (``N1488823805``), with no planted error and the body drawn as a uniform
+frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
 within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
 points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
