@@ -52,8 +52,8 @@ vgiss_1_nac:
 
   psf:
     # An estimate, kept (#1259): the pointing fix locks on 5 of the 543 frames of
-    # this camera tried, which hold one usable star, too few to measure the kernel.
-    # Radii in GEOMED pixels.
+    # this camera tried, which hold one usable star, too few to measure the kernel or
+    # a core's elongation (#1319), so the core stays round.  Radii in GEOMED pixels.
     kernel:
       sigma_v: 0.85
       sigma_u: 0.85
@@ -259,7 +259,8 @@ vgiss_1_wac:
 
   psf:
     # An estimate, kept (#1259): the pointing fix locks on none of the 130 frames
-    # of this camera tried, so no star measures the kernel.  Radii in GEOMED pixels.
+    # of this camera tried, so no star measures the kernel or a core's elongation
+    # (#1319), so the core stays round.  Radii in GEOMED pixels.
     kernel:
       sigma_v: 0.85
       sigma_u: 0.85
@@ -477,15 +478,25 @@ vgiss_2_nac:
     # wing lowers the chi-square against the stack from 15.1 to 8.4 over 25 points,
     # short of the 9.5 that four fitted parameters need, and its index runs to the
     # fit's bound of 2.2 with r0 2.7 +- 8.3 raw px, so the stars do not fix the
-    # wing's form.  A power-law wing gives 8.1.  Carried to GEOMED pixels with the
-    # archive's resample folded in: stretched 1.175 per raw pixel, the median over
-    # the frame (util/star_photometry/voyager_geomed_stretch.json), and blurred by
-    # its bilinear interpolation.  The Voyager ISS chapter of the developer guide
-    # gives both fits.
+    # wing's form.  A power-law wing gives 8.1.  The core is elliptical (#1319): fitted
+    # 2026-12-23 to the same 15 stars on their RAW pixels within 5.5 px of each star's
+    # center, with that wing held (the fit command of
+    # util/star_photometry/voyager_iss_star_shape.py; results in
+    # util/star_photometry/voyager_2_nac_shape/), the core's axes are sigma 0.763 +- 0.012
+    # and 0.528 +- 0.035 raw px, a ratio of 1.45 +- 0.11, with the long axis 14.3 +- 2.9
+    # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
+    # chi-square against the stars' pixels falls from 17,853 for a round core to 9,315.
+    # Carried to GEOMED pixels with the archive's resample folded in: stretched 1.175 per
+    # raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
+    # and blurred by its bilinear interpolation (resampled_kernel of
+    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
+    # wing fraction; it matches its target to 0.34% of the peak).  The Voyager ISS chapter
+    # of the developer guide gives both fits.
     kernel:
-      sigma_v: 0.954
-      sigma_u: 0.954
-      w: 0.090
+      sigma_v: 0.813
+      sigma_u: 1.039
+      angle_deg: -14.4
+      w: 0.089
       wing: {form: moffat, r0: 2.350, n: 3.0}
     truncation_px: 16
 
@@ -723,15 +734,25 @@ vgiss_2_wac:
     # The stars' rings beyond 6 px are zero within 1.7e-4 of the light within 4 px,
     # so the wing is a shoulder of the core within about 5 px: the light within 8 px
     # is 1.028 +- 0.020 times the light within 4 px, against 1.035 for this kernel.
-    # Carried to GEOMED pixels with the archive's resample folded in: stretched
-    # 1.180 per raw pixel, the median over the frame
-    # (util/star_photometry/voyager_geomed_stretch.json), and blurred by its
-    # bilinear interpolation.  The Voyager ISS chapter of the developer guide gives
-    # the fit.
+    # The core is elliptical (#1319): fitted 2026-12-23 to 90 stars on 29 frames of that
+    # set on their RAW pixels within 5.5 px of each star's center, with the wing held (the
+    # fit command of util/star_photometry/voyager_iss_star_shape.py; results in
+    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.745 +- 0.017
+    # and 0.405 +- 0.022 raw px, a ratio of 1.84 +- 0.08, with the long axis 32.5 +- 2.3
+    # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
+    # chi-square against the stars' pixels falls from 27,622 for a round core to 18,168.
+    # The ratio rests on the wing held: with half the wing fraction it is 1.68.  Carried
+    # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
+    # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
+    # and blurred by its bilinear interpolation (resampled_kernel of
+    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
+    # wing fraction; it matches its target to 0.48% of the peak).  The Voyager ISS chapter
+    # of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.922
-      sigma_u: 0.922
-      w: 0.498
+      sigma_v: 0.700
+      sigma_u: 1.027
+      angle_deg: -32.7
+      w: 0.489
       wing: {form: moffat, r0: 4.002, n: 8.0}
     truncation_px: 16
 

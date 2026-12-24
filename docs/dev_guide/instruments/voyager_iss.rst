@@ -934,23 +934,27 @@ only. A star's zero point is the camera's, through CLEAR, and a filter does not 
 Each camera's value is its own, and the scales are not interchangeable.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
-frames, and includes the blur of the archive's resampling to the GEOMED grid:
+frames, and includes the blur of the archive's resampling to the GEOMED grid. The core
+is elliptical: ``sigma_u`` is the sigma along its first principal axis, which lies
+``angle_deg`` degrees from the sample axis toward the line axis, and ``sigma_v`` is the
+sigma along the second, perpendicular to it (see Elongation below):
 
-* ``vgiss_2_nac``: ``{sigma_v: 0.954, sigma_u: 0.954, w: 0.090, r0: 2.350, n: 3.0}``,
-  from the core fit below; the wing measurement (see Wing below) does not fix the wing's
-  form, so the core fit's wing stays.
-* ``vgiss_2_wac``: ``{sigma_v: 0.922, sigma_u: 0.922, w: 0.498, r0: 4.002, n: 8.0}``,
-  from the wing measurement.
+* ``vgiss_2_nac``: ``{sigma_v: 0.813, sigma_u: 1.039, angle_deg: -14.4, w: 0.089,
+  r0: 2.350, n: 3.0}``, from the elongation fit below with the core fit's wing; the wing
+  measurement (see Wing below) does not fix the wing's form, so the core fit's wing stays.
+* ``vgiss_2_wac``: ``{sigma_v: 0.700, sigma_u: 1.027, angle_deg: -32.7, w: 0.489,
+  r0: 4.002, n: 8.0}``, from the elongation fit below with the wing measurement's wing.
 
 The core fit below describes the earlier raw fit (2026-11-28), which gave each camera's
-kernel until the wing measurement (2026-12-23); its checks and encircled energies are of
-those kernels.
+kernel until the wing measurement (2026-12-23) and the elongation fit (2026-12-23); its
+checks and encircled energies are of the round kernels of that fit.
 
 The two Voyager 1 entries keep the estimate ``{sigma_v: 0.85, sigma_u: 0.85, w: 1.2e-2,
-r0: 2.0, n: 3.0}``. Of the Voyager 1 frames the measurement tried, the pointing fix
-locks on 5 of 543 narrow angle frames, which hold one usable star, and on none of 130
-wide angle frames. Neither camera has enough stars to fit, and a Voyager 2 kernel would
-describe another camera's optics, so the estimate stays.
+r0: 2.0, n: 3.0}``, with a round core. Of the Voyager 1 frames the measurement tried, the
+pointing fix locks on 5 of 543 narrow angle frames, which hold one usable star, and on none
+of 130 wide angle frames. Too few stars are available on either camera to fit a width
+or an elongation, and a Voyager 2 kernel would describe another camera's optics, so the estimate keeps its
+round core.
 
 *Frames and stars.* The frames are the star-limit measurement's (see Photometric and
 PSF calibration), each pointed by its own stars on the GEOMED product. Each star is
@@ -977,8 +981,7 @@ longer than wide, 12 degrees from the lines' direction. On the wide angle camera
 stars are 1.2 to 1.7 times longer than wide, about 41 degrees from the lines, on frames
 from 0.18 to 15.36 s and from 1979 to 1989, so the elongation belongs to the camera
 rather than to the exposure; the one 61 s frame, whose stars point other ways, is left
-out. The round kernel draws neither elongation (see the open item on drawing Voyager
-stars elongated).
+out. Elongation is measured on the raw stars in Elongation below.
 
 *Fit.* The fit is ``fit_psf_kernel`` in ``util/star_photometry/star_field.py``, which
 draws each star as the simulator renders it, in raw pixels, with the wing's ``r0`` and
@@ -1040,9 +1043,10 @@ the peak on both cameras. Without the interpolation's blur the GEOMED kernel wou
 sigma 0.819 and ``w`` 0.092 (narrow angle) and sigma 0.790 and ``w`` 0.466 (wide
 angle). The blur widens the core by about 0.13 pixel.
 
-*Checks.* A star's core sigma grows with its brightness on both cameras. Fitted in bins
-of peak DN with the wing fraction held at the camera's fitted value, the core sigma in
-raw pixels runs:
+*Checks.* Fitted with a round core in bins of peak DN, with the wing fraction held at the
+camera's fitted value, a star's core sigma grows with its brightness on both cameras
+(Brightness growth below tests it with an elliptical core). The core sigma in raw pixels
+runs:
 
 .. list-table::
    :header-rows: 1
@@ -1073,9 +1077,31 @@ other way: the faint stars spread more of their light. The real stars that peak 
 to 100 DN. The faint stars are 119 of the 215 images, so the far light the wing draws
 comes mostly from them. Copies of the 15 to 30 DN stars drawn with the wider kernel of
 the 30 to 60 DN stars refit to that wider kernel, so the narrow faint cores are not an
-effect of the rounding. The fit uses stars that peak 15 to 100 DN above the sky. The
-simulated vidicon draws every star with the one kernel, so a simulated bright star has
-a narrower core than a real one.
+effect of the rounding. The fit uses stars that peak 15 to 100 DN above the sky. These sigmas come from a round
+core, fitted to stars that are elongated (see Elongation).
+
+*Brightness growth.* With the elliptical core of Elongation, the core of the fainter
+stars does not widen. The ``fit`` command of ``util/star_photometry/voyager_iss_star_shape.py`` fits each
+peak bin's stars with the elliptical core's ratio and angle held and one common scale of
+its two sigmas, and the wing held. The scale, against the core of the 15 to 100 DN stars,
+is 0.97, 0.96, and 1.21 on the wide angle camera in the bins 15 to 30, 30 to 60, and 60 to
+100 DN (53, 27, and 10 stars), then 1.63 and 2.71 at 100 to 150 and 150 to 255 DN (8 and
+14 stars); on the narrow angle camera 0.95, 0.99, and 1.01 (6, 6, and 3 stars), then 1.21
+and 1.54 (2 and 10 stars). Below 60 DN the core's width does not grow with brightness, so
+the growth the round-core table above shows in those bins is absent when the core is
+elliptical. Above 60 DN the core widens. A compressive response explains that about as well
+as a wider core does: a bright star's peak is flattened, and a Gaussian fits the flat top as
+wider. Fitting the response ``DN = x / (1 + x / x0)`` of the linear signal ``x`` above the
+sky, with the faint core held, gives a similar ``x0`` in every bin. On the wide angle
+camera ``x0`` is 194, 171, and 186 DN in the bins 60 to 100, 100 to 150, and 150 to 255
+DN, with reduced chi-squares of 2.2, 17.7, and 486 (the wider core: 2.4, 18.5, and 435).
+On the narrow angle camera ``x0`` is 270 and 218 DN at 100 to 150 and 150 to 255 DN, with
+52.6 and 165.8 (the wider core: 59.1 and 177.2). Optics do not widen a core as a star
+brightens, and one ``x0`` accounts for the widening across bins, so the growth is
+assigned to the vidicon's response. The simulator draws a bright star's core at the faint width; the
+compression is an open item below. The bins above 100 DN rest on 2 to 14 stars and fit
+poorly, so their ``x0`` values show that the effect exists, and a later measurement of the
+response would replace them.
 
 With the wing fraction held, the fainter and brighter halves of the fitted stars give a
 core sigma of 0.60 and 0.69 raw pixels on the narrow angle camera and 0.48 and 0.66 on
@@ -1208,6 +1234,90 @@ the core within about 5 raw pixels rather than a far wing, where the core fit, w
 sky taken 7 pixels from the star, gave ``n`` 5 and ``r0`` 2. The reduced chi-squares,
 0.27 to 0.43, show the bootstrap uncertainties are larger than the stack's scatter about
 the fits.
+
+*Elongation.* Real stars are not round. The ``fit`` command of
+``util/star_photometry/voyager_iss_star_shape.py`` fits each Voyager 2 camera's stars with an
+elliptical Gaussian core and the camera's wing held (the wing of the kernel above), on
+the raw pixels within 5.5 raw pixels of each star's center. The stars and frames are those
+of the wing measurement (``util/star_photometry/voyager_2_nac_psf/`` and
+``voyager_2_wac_psf/``), the stars that peak 15 to 100 DN above the sky, so the
+vidicon responds linearly. Each star is drawn as the simulator draws it, with the core and
+wing integrated over the pixel, its flux, sky, and center fitted on its own and the
+core's two sigmas and angle shared by every star of the camera, weighted by each star's
+sky noise. The errors are bootstraps of whole frames with the star centers held. The angle
+is that of the long axis from the sample axis toward the line axis. Results are in
+``voyager_2_nac_shape/`` and ``voyager_2_wac_shape/``:
+
+.. list-table::
+   :header-rows: 1
+
+   * -
+     - Narrow angle
+     - Wide angle
+   * - Stars, frames, pixels fitted
+     - 15, 9, 1,426
+     - 90, 29, 8,535
+   * - Long and short sigma, raw pixels
+     - 0.763 +- 0.012, 0.528 +- 0.035
+     - 0.745 +- 0.017, 0.405 +- 0.022
+   * - Axis ratio
+     - 1.45 +- 0.11
+     - 1.84 +- 0.08
+   * - Angle, degrees
+     - -14.3 +- 2.9
+     - -32.5 +- 2.3
+   * - Chi-square: round core, elliptical core
+     - 17,853, 9,315
+     - 27,622, 18,168
+   * - Kernel in GEOMED pixels: ``sigma_u``, ``sigma_v``, angle, ``w``
+     - 1.039, 0.813, -14.4, 0.089
+     - 1.027, 0.700, -32.7, 0.489
+
+The ratio and angle belong to the camera, for three reasons. The sample is split by
+encounter, exposure, and brightness, and each part is fitted on its own. On the wide angle
+camera the three encounters (1981 to 1989) give 1.96 +- 0.48 at -36 +- 8 degrees,
+2.08 +- 0.08 at -28 +- 2, and 1.63 +- 0.09 at -34 +- 3; the exposures of at most 3 s and
+over 3 s give 1.88 +- 0.28 at -40 +- 7 and 1.84 +- 0.08 at -31 +- 3; the fainter and
+brighter halves give 2.03 +- 0.21 at -28 +- 2 and 1.82 +- 0.09 at -34 +- 3. The angles
+agree within their errors, with a chi-square of 8.4 over 6 degrees of freedom; the ratios
+do not quite (14.8 over 6), the Uranus frames' being the highest. The narrow angle stars
+are all on 1989 frames of 0.96 to 5.76 s, and its two brightness halves give 1.47 +- 0.09
+at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3. Fitted frame by frame, the angle of the 19 wide
+angle frames with two or more stars has a median of -32.5 degrees and a scatter (1.48
+times the median absolute deviation) of 8 degrees, between -64 and -26; the six narrow
+angle frames with two or more stars have a median of -15 and a scatter of 8. The
+resample cannot make it: the median Jacobian of the tiepoint map at the fitted stars
+is 1.162, 0.015, -0.011, and 1.172 (narrow angle) and 1.173, 0.009, 0.012, and 1.173
+(wide angle) GEOMED pixels per raw pixel, within 1% of a uniform stretch, which turns an
+axis ratio by under 1% and an angle by under 1 degree, and the bilinear interpolation's
+blur is the same along both axes. A smear from the platform's motion points along the
+motion, which differs between frames, as the narrow angle frames that track a moon or
+planet show (their stars are up to 2.8 times longer than wide in directions that change
+between targets, and are left out); a smear would not put 29 frames of three encounters,
+at exposures from 0.48 to 15.36 s, within 8 degrees of one angle. The elongation is
+fixed on the detector, so it belongs to the camera's optics or its vidicon readout, and
+the data do not separate the two. The kernel draws it either way.
+
+The angle is the same for every choice of the fit: with the wing's fraction set to 0, 0.5,
+and 1.5 times the held value, and the fit radius 4, 5.5, and 7 raw pixels, the narrow
+angle fit gives a ratio of 1.44 to 1.45 and an angle of -14.2 to -14.4 degrees, and the
+wide angle fit an angle of -31.1 to -33.3. The wide angle ratio depends on the wing held,
+since its core and wing share the star's light: 1.58 with no wing, 1.68 with half the
+fraction, 1.84 held (reduced chi-square 2.22, the lowest of the four), and 2.30 with 1.5
+times. A single-Gaussian fit to each star, without the wing, gave 1.2 to 1.7 at about -41
+degrees on the wide angle camera and 1.4 at about -12 degrees on the narrow angle camera
+(#1259); the fit here keeps the wing the simulator draws, so its ratio is the core's
+and is larger. The fit leaves a reduced chi-square of 6.8 (narrow angle) and 2.2 (wide
+angle): the model does not follow every star's pixels to their noise, and the bootstrap
+errors carry that scatter.
+
+The raw kernel is carried to GEOMED pixels by ``resampled_kernel`` in
+``util/star_photometry/star_psf_summary.py``: stretched by the camera's median stretch
+(1.175 and 1.180, from the table below), blurred by the bilinear interpolation, and
+fitted with an elliptical core. It matches its target to 0.34% (narrow angle) and 0.48%
+(wide angle) of the peak. The aperture factor of the zero points does not change, since
+the 6 pixel aperture holds the whole core: 1.0238 and 1.0071 for the round and the
+elliptical kernel on both cameras.
 
 **GEOMED stretch.** The archive resamples each 800 by 800 raw frame onto the 1000 by 1000
 GEOMED grid through the frame's ``*_GEOMA.TAB`` tiepoints, which carry the reseau marks
@@ -1528,10 +1638,15 @@ Open items
   it predicts.
 * The four simulator cameras carry the same distortion block, although each camera's
   optics are its own, and the two Voyager 1 cameras carry the estimated PSF kernel.
-* Draw Voyager stars elongated as the real ones are. The simulator's Voyager kernels
-  are round and do not depend on brightness. Real Voyager 2 stars are 1.4 (narrow
-  angle) and 1.2 to 1.7 (wide angle) times longer than wide, and a star's core sigma
-  grows with its peak brightness.
+* Model the vidicon's compression of bright stars. A star peaking above about 60 DN reads
+  wider than the kernel because the vidicon compresses its peak, and the zero points show
+  the same compression in the light. The star shape fits give ``x0`` of about 190 DN
+  (wide angle) and 220 to 270 DN (narrow angle) for ``DN = x / (1 + x / x0)``, from 2 to 14
+  stars a bin that fit poorly, so the response is too loosely measured to draw. The simulated
+  vidicon is linear to its full scale.
+* The Voyager 1 cameras draw round stars: no Voyager 1 star frame locks well enough to
+  measure an elongation (5 of 543 narrow angle frames, with one usable star, and none of
+  130 wide angle frames).
 * Check the exposures of the Voyager 2 zero-point stars. The zero-point fits do not
   limit the exposure, and stars smeared by a long exposure hold more light outside the
   6-pixel aperture than the kernel (1.49 and 1.28 times the light within 3 pixels on the
