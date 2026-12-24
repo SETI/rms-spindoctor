@@ -647,8 +647,8 @@ Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.instances_for_obs` — always
   returns ``[NavModelStars('stars', obs)]`` (one instance per observation).
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.create_model` — runs catalog
-  reduction, logs the frame-center smear vector and the per-star smear statistics, marks conflicts, applies the magnitude
-  detectability gate, and populates the per-star CRLB covariance.
+  reduction, computes the frame-center smear vector, marks conflicts, logs that vector and
+  the per-star smear statistics, applies the magnitude detectability gate, and populates the per-star CRLB covariance.
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.to_features` — emits one
   :data:`~spindoctor.feature.feature_type.NavFeatureType.STAR` feature per surviving catalog star.
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.to_annotations` — emits
@@ -726,16 +726,17 @@ Call path traced through
 
 1. Open a logged section. Read the per-image observation epoch and configured catalog
    list.
-2. Compute the frame-center motion smear vector via
-   :func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`, which is logged
-   and used for nothing else; a roll about the boresight leaves it at zero. The log also
-   gives the median and maximum of the per-star smear lengths, which do show a roll. Stars
-   whose smear length exceeds ``max_smear`` are dropped from the emission set at
-   feature-build time.
-3. Reduce the configured catalogs into a deduplicated star list via
+2. Reduce the configured catalogs into a deduplicated star list via
    :func:`~spindoctor.nav_model.stars.catalog.catalog_reduce.reduce_catalogs`. The function returns a list of
    mutable star records carrying RA/Dec, magnitude, spectral class, parallax, proper
    motion, and per-catalog provenance.
+3. Compute the frame-center motion smear vector via
+   :func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`, which is logged
+   and used for nothing else; a roll about the boresight leaves it at zero. The log also
+   gives the median and maximum of the per-star smear lengths of the reduced star list,
+   which do show a roll. Stars
+   whose smear length exceeds ``max_smear`` are dropped from the emission set at
+   feature-build time.
 4. Mark body / ring conflicts on each star via
    :func:`~spindoctor.nav_model.stars.conflicts.mark_body_and_ring_conflicts`. The function
    consults the per-image inventory and the YAML's ``ring_occlusion_radii_km`` and
