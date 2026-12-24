@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pdstable
 import pytest
-from filecache import FCPath
+from filecache import FCPath, FileCache
 from numpy.typing import NDArray
 from util.star_photometry.cassini_iss_star_limits import cassini_frames, decode_raw, read_lut
 from util.star_photometry.tests.pds3_index import Column, write_index
@@ -140,7 +140,7 @@ def test_a_frame_with_a_null_or_nonzero_missing_line_count_is_dropped(tmp_path: 
 def test_the_label_reaches_the_table_reader_as_a_path_object(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The label path is passed on as an FCPath, so the caller's cache settings survive."""
+    """The label path is passed on as an FCPath that keeps the caller's file cache."""
     meta = tmp_path / 'metadata' / 'COISS_2xxx' / 'COISS_2999'
     meta.mkdir(parents=True)
     write_index(meta, 'COISS_2999_index', _COISS_COLUMNS, [_coiss_row('N1454726579', '0')])
@@ -153,5 +153,8 @@ def test_the_label_reaches_the_table_reader_as_a_path_object(
         return real(label, **kwargs)
 
     monkeypatch.setattr('util.star_photometry.cassini_iss_star_limits.PdsTable', spy)
-    cassini_frames(FCPath(tmp_path), 8, 4)
-    assert isinstance(seen[0], FCPath)
+    cache = FileCache('star_limits_test', cache_root=tmp_path / 'cache', delete_on_exit=True)
+    cassini_frames(FCPath(tmp_path, filecache=cache), 8, 4)
+    label = seen[0]
+    assert isinstance(label, FCPath)
+    assert label.filecache is cache
