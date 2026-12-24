@@ -32,7 +32,7 @@ ground_truth:
     was operator-verified by star/body alignment in the manual-nav
     dialog (2026-07-13).
 
-    Two-star unique-match assignment and PSF-refined multi-star refine lock this WAC cruise field: measured success/medium/StarRefineNav on truth (fused (-0.27, -2.95), confidence 0.847, offset within slack). StarFieldFromCatalogNav reports too_few_inliers on the sparse cruise field (1 inlier < 6), so the committed answer comes from the two-star StarUniqueMatchNav plus its StarRefineNav refinement, and StarRefineNav (multi-star, uncapped) is the highest-confidence contributor: a well-refined multi-star fix earns medium, and the pattern matcher does not carry this field.
+    Until the re-pin below, two-star unique-match assignment and PSF-refined multi-star refine locked this WAC cruise field: measured success/medium/StarRefineNav on truth (fused (-0.27, -2.95), confidence 0.847, offset within slack). StarFieldFromCatalogNav reports too_few_inliers on the sparse cruise field (1 inlier < 6), so the committed answer came from the two-star StarUniqueMatchNav plus its StarRefineNav refinement, and StarRefineNav (multi-star, uncapped) was the highest-confidence contributor: a well-refined multi-star fix earns medium, and the pattern matcher does not carry this field.
 
     Re-pinned 2026-12-23 (operator decision, PR #1694): primary_technique
     StarRefineNav -> StarUniqueMatchNav. The star fits no longer read the

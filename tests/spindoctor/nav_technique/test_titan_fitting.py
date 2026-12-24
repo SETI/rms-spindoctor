@@ -1143,7 +1143,8 @@ def test_resample_rotated_grid_ignores_the_values_of_unread_pixels() -> None:
     """Garbage at a lost stripe and at the padding leaves the grid bit-identical."""
     scene = render_haze_scene(SHAPE_VU, CENTER_VU)
     valid = all_valid(SHAPE_VU)
-    valid[40:43, :] = False
+    # The rotated grid spans about 46 to 124 px on each axis, so the lost stripe crosses it.
+    valid[80:83, :] = False
     valid[:, :6] = False
     results = []
     for garbage in (-1.0e12, 1.0e12, 3.0e6):
@@ -1158,6 +1159,8 @@ def test_resample_rotated_grid_ignores_the_values_of_unread_pixels() -> None:
                 t_half_extent_px=30.0,
             )
         )
+    assert results[0][1].any()
+    assert not results[0][1].all()
     assert np.array_equal(results[0][0], results[1][0])
     assert np.array_equal(results[0][0], results[2][0])
     assert np.array_equal(results[0][1], results[1][1])
