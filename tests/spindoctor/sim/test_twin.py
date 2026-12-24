@@ -373,6 +373,18 @@ def test_a_moon_far_below_a_pixel_keeps_positive_semi_axes() -> None:
     assert entry['semi_c_px'] == pytest.approx(3.0e-5, rel=1.0e-5)
 
 
+def test_a_planet_many_frames_across_keeps_its_semi_axes_to_a_thousandth_pixel() -> None:
+    """A semi-axis of 100000.49 pixels is written to within a thousandth of a pixel."""
+    radius_km = 100000.49 * 1.0e6 * _FLAT.rad_per_px
+    body = twin.BodyGeometry(
+        name='SATURN',
+        center_km=np.array([0.0, 0.0, 1.0e6]),
+        radii_km=(radius_km, radius_km, radius_km),
+        axes=_triaxial((1.0, 1.0, 1.0)).axes,
+    )
+    assert body_entry(body, flat=_FLAT)['semi_a_px'] == pytest.approx(100000.49, abs=1.0e-3)
+
+
 def test_a_triaxial_body_states_its_turn_about_the_pole() -> None:
     """A body with unequal equatorial radii carries the sub-observer longitude."""
     assert 'sub_observer_lon_deg' in body_entry(_triaxial((207.8, 196.7, 190.6)), flat=_FLAT)

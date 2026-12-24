@@ -299,10 +299,11 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
         'name': body.name,
         'center_v': round(v, 4),
         'center_u': round(u, 4),
-        # Six significant digits keep the semi-axes of a moon far below a pixel positive.
-        'semi_a_px': float(f'{radius_z / per_px:.6g}'),
-        'semi_b_px': float(f'{radius_x / per_px:.6g}'),
-        'semi_c_px': float(f'{radius_y / per_px:.6g}'),
+        # Ten significant digits keep the semi-axes of a moon far below a pixel positive and
+        # place the limb of a planet many frames across to well under a thousandth of a pixel.
+        'semi_a_px': float(f'{radius_z / per_px:.10g}'),
+        'semi_b_px': float(f'{radius_x / per_px:.10g}'),
+        'semi_c_px': float(f'{radius_y / per_px:.10g}'),
         'range_km': round(distance, 3),
         'rotation_z': round(rotation_z, 5),
         'sub_observer_lat_deg': round(latitude, 5),
