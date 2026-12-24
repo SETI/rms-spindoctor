@@ -2009,13 +2009,11 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``polarizer_clear`` (each polarizer element and the clear element that
        replaces it, for a camera whose calibration divides a polarizer frame by
        the clear combination's efficiency), optionally
-       ``effective_wavelength_nm`` (the effective wavelength in nm of each
-       combination whose source states one, which chooses a body's measured Minnaert
-       curve), and optionally
        ``passbands`` (the name of a table in ``sim/instruments/passbands/`` of
        each combination's system transmission against wavelength, which a
        wavelength-dependent body property such as Titan's haze weights by the
-       solar spectrum beside it; ``util/passbands/build_passbands.py`` builds the
+       solar spectrum beside it, and whose effective wavelength chooses a body's
+       measured Minnaert curve; ``util/passbands/build_passbands.py`` builds the
        tables from the camera team's calibration files).
    * - ``realism_cohort``
      - no
@@ -3626,12 +3624,13 @@ emission. Each curve states the effective wavelength of the passband it was meas
 the cameras the frames come from.
 
 *Which curve.*  The scene's camera and filter give an effective wavelength
-(``resolve_effective_wavelength``, from the camera's ``filters.effective_wavelength_nm``; the
-Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`). A scene that
+(``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``, the solar-weighted
+mean wavelength of the camera's passband table; the Cassini values are in the
+:ref:`Cassini ISS chapter <coiss-effective-wavelengths>`). A scene that
 names no filter takes its camera's clear combination. The curve whose wavelength is nearest
 applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve. At present only the Cassini ISS cameras state
-wavelengths, so a scene of any other camera takes the default curve.
+which for Saturn is the CL1+CL2 curve. Only the Cassini ISS cameras have passband tables,
+so a scene of any other camera takes the default curve.
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3698,7 +3697,7 @@ the table's ``source`` text):
 
 Each curve's ``wavelength_nm`` is the wide-angle value, the effective wavelength of the
 combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-angle
-scene's wavelength is its own, in ``na_effwl.tab``, and it picks the nearest curve: through
+scene's wavelength is that of its own passband, and it picks the nearest curve: through
 ``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
 and takes the CL1+GRN curve.
 

@@ -55,8 +55,8 @@
 #
 # A simulated body whose row has minnaert_curves takes the curve whose wavelength_nm is nearest
 # the effective wavelength of its scene's camera and filter (spindoctor.sim.instruments
-# .resolvers.resolve_effective_wavelength).  A scene whose camera or filter has no effective
-# wavelength, or that sets no filter, takes the default curve.  Each key the body states
+# .passbands.effective_wavelength_nm); a scene that sets no filter takes its camera's clear
+# combination.  A scene whose camera has no passband table takes the default curve.  Each key the body states
 # (photometric_law, minnaert_k, normal_albedo) is used as stated.  A body that leaves
 # photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
 # A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's

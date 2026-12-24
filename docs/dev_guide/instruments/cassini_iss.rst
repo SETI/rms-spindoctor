@@ -1569,18 +1569,16 @@ calibrated frame through a combination without a polarizer divides by its own.
 
 .. _coiss-effective-wavelengths:
 
-**Effective wavelengths.** Each raw entry's ``filters.effective_wavelength_nm`` holds the
-effective wavelength of each filter combination that the Cassini ISS calibration volume
-lists. The values are column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
-(``coiss_wac``), in ``COISS_0011/calib/efficiency``: the combination's central wavelength
-convolved with the solar spectrum, in nm. For example, ``coiss_wac`` has 633.81717 for
-``CL1+CL2``, 568.21414 for ``CL1+GRN``, and 462.86494 for ``CL1+BL1``, and ``coiss_nac``
-has 651.05671 for ``CL1+CL2``. The narrow angle file spells the infrared polarizer ``IRPO``,
-with a letter O, where the catalog spells it ``IRP0``. A combination that the files do not
-list, such as ``P0+CL2`` on the narrow angle camera, has no effective wavelength, and the
-calibrated entries share the raw entry's table. The simulator reads the wavelength to choose
-a body's measured Minnaert curve (see :ref:`sim-minnaert-curves`). A scene that names no
-filter takes its camera's clear combination.
+**Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
+wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's passband
+table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
+(``coiss_wac``) of the Cassini ISS calibration volume, in ``COISS_0011/calib/efficiency``,
+to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` gives 633.82 nm
+for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
+gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
+simulator reads the wavelength to choose a body's measured Minnaert curve (see
+:ref:`sim-minnaert-curves`). A scene that names no filter takes its camera's clear
+combination.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

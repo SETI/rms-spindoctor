@@ -87,7 +87,6 @@ __all__ = [
     'resolve_detector_model',
     'resolve_distortion_residual',
     'resolve_downlink_table',
-    'resolve_effective_wavelength',
     'resolve_filter_throughput',
     'resolve_frame_rad_per_px',
     'resolve_integration_sec',
@@ -793,32 +792,6 @@ def cataloged_filters(instrument: str | None) -> tuple[str, ...]:
     """
     filters = instrument_entry(instrument).filters
     return () if filters is None else tuple(sorted(filters.throughput_e_per_s_per_if))
-
-
-def resolve_effective_wavelength(instrument: str | None, filter_name: str | None) -> float | None:
-    """The effective wavelength of the filter combination a scene's frame is taken through.
-
-    A scene that names no filter takes the camera's clear combination, as the star zero
-    point does.
-
-    Parameters:
-        instrument: The sim instrument name.
-        filter_name: The scene's ``detector.filter``, or None for the clear combination.
-
-    Returns:
-        The wavelength in nm, or None when the instrument has no filter table or states no
-        effective wavelength for the combination.
-
-    Raises:
-        ValueError: If the instrument is not in the catalog.
-    """
-    filters = instrument_entry(instrument).filters
-    if filters is None or filters.effective_wavelength_nm is None:
-        return None
-    combination = canonical_filter(
-        instrument, filters.clear if filter_name is None else filter_name
-    )
-    return filters.effective_wavelength_nm.get(combination)
 
 
 def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float:

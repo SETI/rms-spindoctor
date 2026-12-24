@@ -16,7 +16,7 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_
 
 import spindoctor.sim.render.radiance.compose as compose_module
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
-from spindoctor.sim.instruments.resolvers import resolve_effective_wavelength
+from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
@@ -844,8 +844,7 @@ def test_a_body_named_saturn_takes_the_exponent_of_the_nearest_curve() -> None:
 
 def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_curve() -> None:
     """The resolution of a camera that has no effective wavelength is the default curve's."""
-    assert resolve_effective_wavelength('vgiss_1_nac', None) is None
-    assert resolve_effective_wavelength('coiss_nac', 'P0+CL2') is None
+    assert effective_wavelength_nm('vgiss_1_nac', None) is None
     assert _photometry(_ellipsoid(name='SATURN'), wavelength=None).curve is _saturn_curve()
 
 

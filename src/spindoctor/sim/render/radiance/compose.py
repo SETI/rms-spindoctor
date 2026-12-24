@@ -52,10 +52,10 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     resolve_detector_defaults,
-    resolve_effective_wavelength,
     resolve_integration_sec,
     resolve_star_flux_zero_point,
 )
@@ -421,7 +421,7 @@ def place_scene_body(
         phase_angle=lit_phase,
         photometry=resolve_body_photometry(
             render_body,
-            wavelength_nm=resolve_effective_wavelength(scene.instrument, _scene_filter(scene)),
+            wavelength_nm=effective_wavelength_nm(scene.instrument, _scene_filter(scene)),
         ),
     )
     # The camera stands one focal length from the body's center, along the line of
