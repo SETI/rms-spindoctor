@@ -465,7 +465,8 @@ def effective_normal_albedo(
 
     This is the body's own ``normal_albedo``.  When the body leaves it out, it is the
     coefficient that the measured Minnaert curve :func:`resolve_body_photometry` chose gives at
-    the phase (the phase outside the curve's measured range takes the end value and warns), the
+    the phase when the body is shaded by its own law (the phase outside the curve's measured
+    range takes the end value and warns), the
     value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the
     value :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is
     not a row of the table.
@@ -483,7 +484,7 @@ def effective_normal_albedo(
     """
     if body.photometry.normal_albedo is not None:
         return body.photometry.normal_albedo
-    if body.photometry.curve is not None:
+    if body.photometry.curve is not None and law in (None, body.photometry.law):
         return minnaert_curve_albedo(body.photometry.curve, phase_angle, name=body.name or '')
     table_albedo = table_phase_curve_albedo(
         body, phase_angle=phase_angle, law=law, disc_mean=disc_mean

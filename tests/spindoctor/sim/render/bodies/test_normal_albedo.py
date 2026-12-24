@@ -643,6 +643,15 @@ def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
     )
 
 
+def test_a_curve_is_not_applied_under_another_law() -> None:
+    """A Saturn shaded by Lambert takes the albedo its row gives under Lambert, not the curve's."""
+    lit = lit_body(disc_body(320.0, 320.0, 100.0, name='SATURN'), phase_angle=60.0)
+    phase = float(np.radians(60.0))
+    assert effective_normal_albedo(lit, phase_angle=phase, law='lambert') != pytest.approx(
+        effective_normal_albedo(lit, phase_angle=phase)
+    )
+
+
 def test_an_interactive_disc_mean_matches_the_full_drawing() -> None:
     """An interactive caller gets the full drawing's mean of a 180 px RHEA."""
     lit = lit_body(
