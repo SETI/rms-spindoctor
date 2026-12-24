@@ -44,9 +44,19 @@ def test_the_all_frame_median_is_taken_before_any_frame_is_clipped() -> None:
 
 
 def test_frames_spanning_exposure_and_distance_fit_the_exponents() -> None:
-    """A full-rank design fits both exponents near 1."""
+    """A design spanning a factor of 1.4 in Sun distance fits both exponents near 1."""
     exposures = [0.5, 1.0, 2.0, 4.0, 0.5, 1.0, 2.0, 4.0]
-    sun_au = [9.0, 9.0, 9.0, 9.0, 10.0, 10.0, 10.0, 10.0]
+    sun_au = [9.0, 9.0, 9.0, 9.0, 12.6, 12.6, 12.6, 12.6]
     summary = _camera_summary(_fits(exposures, sun_au))
     assert summary['exposure_exponent'] == pytest.approx(1.0, abs=0.05)
     assert summary['follows_model'] is True
+
+
+def test_a_full_rank_design_with_loose_exponents_leaves_the_verdict_undetermined() -> None:
+    """Frames over a 1.1 span in Sun distance fit exponents too loose to test the model."""
+    exposures = [0.5, 1.0, 2.0, 4.0, 0.5, 1.0, 2.0, 4.0]
+    sun_au = [9.0, 9.0, 9.0, 9.0, 9.9, 9.9, 9.9, 9.9]
+    summary = _camera_summary(_fits(exposures, sun_au))
+    assert summary['sun_distance_inverse_square_exponent'] is not None
+    assert summary['follows_model'] is None
+    assert summary['k_dn_per_s_per_if_geomean_kept'] == pytest.approx(40.0, rel=0.05)

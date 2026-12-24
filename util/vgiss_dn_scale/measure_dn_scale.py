@@ -106,6 +106,17 @@ EXPONENT_TOLERANCE = 0.1
 #: the normalized value is reported beside the verdict and is not part of it.
 MAX_CLIPPED_FRACTION = 0.2
 
+#: The exponents are determined only where the kept frames' Sun distances span at least this
+#: factor (largest over smallest) and both fitted exponents have a 1-sigma error of at most
+#: ``MAX_EXPONENT_ERROR``.  The developer guide states the same two bounds: the filters it
+#: calls determined span a factor of at least 1.3 in Sun distance with exponent errors of at
+#: most 0.25, and the filters it calls undetermined (a narrow range of exposure or Sun
+#: distance) fall outside them.  A full-rank design alone does not constrain an exponent.
+MIN_SUN_DISTANCE_SPAN = 1.3
+
+#: The largest 1-sigma error of either exponent for the exponents to count as determined.
+MAX_EXPONENT_ERROR = 0.25
+
 #: The sky pedestal of a calibrated frame, in raw DN, that the simulator keeps above 0 so that
 #: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
 #: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that states none.
@@ -386,7 +397,9 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     The model is ``k_frame = K * t * (r_ref / r) ** 2``.  The summary fits the exponents of
     ``log k_frame = a + p log t + q log (1 / r**2)`` with 3-sigma clipping of frames and
     calls the model followed when both exponents lie within ``EXPONENT_TOLERANCE`` of 1 and the
-    clipped fraction is under ``MAX_CLIPPED_FRACTION``.  K is the geometric mean over the kept
+    clipped fraction is under ``MAX_CLIPPED_FRACTION``, and not followed when they do not.  The
+    exponents are tested only where they are determined (``MIN_SUN_DISTANCE_SPAN``,
+    ``MAX_EXPONENT_ERROR``); otherwise the verdict is None and the normalized K stands.  K is the geometric mean over the kept
     frames of the normalized value, and its scatter the standard deviation of the logarithm.
     The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at an effective exposure
     (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``.
@@ -429,12 +442,19 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     log_ratio = np.log(ratio[keep])
     spread_log = float(np.std(log_ratio, ddof=1))
     clipped = 1.0 - keep.sum() / len(all_fits)
-    if fit is not None:
+    determined = (
+        fit is not None
+        and float(r[keep].max() / r[keep].min()) >= MIN_SUN_DISTANCE_SPAN
+        and bool(np.all(err[1:] <= MAX_EXPONENT_ERROR))
+    )
+    if fit is not None and determined:
         follows = bool(
             abs(coef[1] - 1.0) <= EXPONENT_TOLERANCE
             and abs(coef[2] - 1.0) <= EXPONENT_TOLERANCE
             and clipped <= MAX_CLIPPED_FRACTION
         )
+    elif fit is not None:
+        follows = None
     k_geomean = math.exp(float(np.mean(log_ratio)))
     effective_exposure = float(np.median((t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)[keep]))
     return {
