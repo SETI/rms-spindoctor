@@ -789,7 +789,7 @@ and is centered on the orbit. A tabulated envelope takes a ``profile`` list of a
 samples, each with a ``level`` and an offset from the orbit in ``offset_km``. The offsets increase from one sample to the next, no level is
 negative, and at least one level is above 0. The largest level in a profile is scaled to
 ``tau``, and the orbit is the zero of the offsets, so a table may peak anywhere relative to it. An
-envelope with neither key, or with both, is refused, as is a key on a kind
+envelope that states both keys or omits both is refused, as is a key on a kind
 that doesn't take it, because it would draw a different feature than the one intended.
 
 This example draws a dusty halo

@@ -559,7 +559,7 @@ def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
 
 
 def test_envelope_refuses_having_no_shape_key() -> None:
-    """An envelope that gives neither fwhm_km nor profile is refused."""
+    """An envelope that omits both fwhm_km and profile is refused."""
     scene = ring_frame_scene(
         size=128,
         seed=7,

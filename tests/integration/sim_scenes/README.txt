@@ -679,7 +679,7 @@ that does not take it, so a stray key cannot silently author a different
 feature.  A one-of key places a band's outer edge: a ringlet and a gap set
 exactly one of width_km and outer_orbit, and a ramp requires width_km.  An envelope's
 one-of keys choose its shape instead,
-and neither is an edge position: exactly one of fwhm_km (a Gaussian's full
+and they are not edge positions: exactly one of fwhm_km (a Gaussian's full
 width at half maximum, in km) and profile.  A
 profile is a list of at least two samples, each a level (zero or more; the
 largest must be above zero and is scaled to tau) and one offset from the orbit,

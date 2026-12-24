@@ -198,8 +198,8 @@ class RingFeatureShapeError:
     profile_errors: tuple[RingFeatureProfileError, ...] | None = optional(
         'truth',
         "The error in each sample of a tabulated envelope's ``profile``, one entry per "
-        'sample in the same order. The drawn offsets still increase and the drawn levels '
-        'stay at least zero, with one above zero.',
+        'sample in the same order. The drawn offsets must increase and the drawn levels '
+        'must stay at least zero, with one above zero.',
         when_absent="the drawn profile is the catalog's",
     )
 

@@ -5803,7 +5803,7 @@ mode, and wave. A scene that breaks one of these is refused at validation.
 - ``delta_fwhm_km`` is added to the full width at half maximum of a
   Gaussian envelope, which stays above zero.
 - ``profile_errors`` lists one entry per sample of a tabulated envelope, each with
-  ``delta_offset_km`` and ``delta_level``. The drawn offsets still
+  ``delta_offset_km`` and ``delta_level``. The drawn offsets must
   increase, and the drawn levels stay at least zero with one above zero.
 
 The catalog width and profile stay what the navigator reads.

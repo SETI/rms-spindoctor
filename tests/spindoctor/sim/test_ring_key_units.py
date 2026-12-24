@@ -562,7 +562,7 @@ def test_an_m_mode_takes_m_of_at_most_90() -> None:
 
 
 def test_a_band_without_its_outer_edge_is_refused() -> None:
-    """A ringlet that sets neither its width nor its outer orbit is refused."""
+    """A ringlet that omits both its width and its outer orbit is refused."""
     scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature('ringlet')
     del feature['width_km']
