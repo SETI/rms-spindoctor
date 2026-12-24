@@ -14,11 +14,13 @@ from util.star_photometry.voyager_iss_star_shape import (
     Star,
     _main_fit,
     _split,
+    brightness_by_peak,
     canonical,
     consistency,
     core_covariance,
     ellipse_from_covariance,
     fit_shape,
+    jacobian_median,
     star_model,
 )
 
@@ -26,12 +28,12 @@ WING = {'w': 0.1, 'r0': 2.0, 'n': 3.0}
 TRUE = Shape(sigma_u=0.9, sigma_v=0.5, angle_deg=-30.0)
 
 
-def _star(index: int, shape: Shape, rng: np.random.Generator) -> Star:
+def _star(index: int, shape: Shape, rng: np.random.Generator, *, flux: float | None = None) -> Star:
     """Return a synthetic star of ``shape`` on a sky of 20 DN with noise of 0.5 DN."""
     gv, gu = np.mgrid[-6:7, -6:7].astype(np.float64)
     dv, du = gv.ravel(), gu.ravel()
     center = rng.uniform(-0.4, 0.4, size=2)
-    flux = 90.0 + 10.0 * index
+    flux = 90.0 + 10.0 * index if flux is None else flux
     data = 20.0 + flux * star_model(shape, WING, dv, du, center)
     noise = 0.5
     return Star(
@@ -162,6 +164,27 @@ def test_a_power_law_wing_is_refused_by_name(tmp_path: Path) -> None:
     args = argparse.Namespace(wing_dir=tmp_path, wing_scale=1.0, camera='NAC')
     with pytest.raises(SystemExit, match="adopts a 'power_law' wing"):
         _main_fit(args)
+
+
+def test_the_brightness_fit_refines_the_centers_of_stars_above_the_shape_range() -> None:
+    """A star above 100 DN, which the shape fit leaves out, has its center refit first."""
+    rng = np.random.default_rng(7)
+    stars = [_star(k, TRUE, rng, flux=500.0) for k in range(3)]
+    truth = [s.center.copy() for s in stars]
+    for s in stars:
+        s.center = s.center + np.array([0.3, -0.3])
+    brightness_by_peak(stars, WING, TRUE)
+    for s, true_center in zip(stars, truth, strict=True):
+        assert np.hypot(*(s.center - true_center)) < 0.1
+
+
+def test_the_jacobian_median_takes_only_the_shape_fit_stars() -> None:
+    """Stars outside the shape fit's peak range do not enter the median Jacobian."""
+    rng = np.random.default_rng(1)
+    inside = [_star(k, TRUE, rng, flux=120.0) for k in range(2)]
+    outside = [_star(k, TRUE, rng, flux=500.0) for k in range(3)]
+    jacobians = np.array([np.eye(2)] * 2 + [2.0 * np.eye(2)] * 3)
+    assert jacobian_median(inside + outside, jacobians) == pytest.approx(np.eye(2))
 
 
 def test_angles_either_side_of_the_wrap_agree() -> None:

@@ -1091,18 +1091,19 @@ stars does not widen. The ``fit`` command of ``util/star_photometry/voyager_iss_
 peak bin's stars with the elliptical core's ratio and angle held and one common scale of
 its two sigmas, and the wing held. The scale, against the core of the 15 to 100 DN stars,
 is 0.97, 0.96, and 1.21 on the wide angle camera in the bins 15 to 30, 30 to 60, and 60 to
-100 DN (53, 27, and 10 stars), then 1.63 and 2.71 at 100 to 150 and 150 to 255 DN (8 and
-14 stars); on the narrow angle camera 0.95, 0.99, and 1.01 (6, 6, and 3 stars), then 1.21
-and 1.54 (2 and 10 stars). Below 60 DN the core's width does not grow with brightness, so
+100 DN (53, 27, and 10 stars), then 1.62 and 2.60 at 100 to 150 and 150 to 255 DN (8 and
+14 stars); on the narrow angle camera 0.95, 0.99, and 1.01 (6, 6, and 3 stars), then 1.19
+and 1.53 (2 and 10 stars). The centers of the stars above 100 DN are refitted with the
+fitted core held before their bins are fitted. Below 60 DN the core's width does not grow with brightness, so
 the growth the round-core table above shows in those bins is absent when the core is
 elliptical. Above 60 DN the core widens. A compressive response explains that about as well
 as a wider core does: a bright star's peak is flattened, and a Gaussian fits the flat top as
 wider. Fitting the response ``DN = x / (1 + x / x0)`` of the linear signal ``x`` above the
 sky, with the faint core held, gives a similar ``x0`` in every bin. On the wide angle
-camera ``x0`` is 194, 171, and 186 DN in the bins 60 to 100, 100 to 150, and 150 to 255
-DN, with reduced chi-squares of 2.2, 17.7, and 486 (the wider core: 2.4, 18.5, and 435).
-On the narrow angle camera ``x0`` is 270 and 218 DN at 100 to 150 and 150 to 255 DN, with
-52.6 and 165.8 (the wider core: 59.1 and 177.2). Optics do not widen a core as a star
+camera ``x0`` is 194, 172, and 194 DN in the bins 60 to 100, 100 to 150, and 150 to 255
+DN, with reduced chi-squares of 2.2, 19.6, and 566 (the wider core: 2.4, 20.0, and 525).
+On the narrow angle camera ``x0`` is 282 and 222 DN at 100 to 150 and 150 to 255 DN, with
+57.4 and 167.7 (the wider core: 57.4 and 176.6). Optics do not widen a core as a star
 brightens, and one ``x0`` accounts for the widening across bins, so the growth is
 assigned to the vidicon's response. The simulator draws a bright star's core at the faint width; the
 compression is an open item below. The bins above 100 DN rest on 2 to 14 stars and fit
@@ -1299,7 +1300,7 @@ angle frames with two or more stars has a median of -32.5 degrees and a scatter 
 times the median absolute deviation) of 8 degrees, between -64 and -26; the six narrow
 angle frames with two or more stars have a median of -15 and a scatter of 8. The
 resample cannot make it: the median Jacobian of the tiepoint map at the fitted stars
-is 1.162, 0.015, -0.011, and 1.172 (narrow angle) and 1.173, 0.009, 0.012, and 1.173
+is 1.163, 0.013, -0.012, and 1.172 (narrow angle) and 1.173, 0.009, 0.012, and 1.174
 (wide angle) GEOMED pixels per raw pixel, within 1% of a uniform stretch, which turns an
 axis ratio by under 1% and an angle by under 1 degree, and the bilinear interpolation's
 blur is the same along both axes. A smear from the platform's motion points along the
@@ -1654,8 +1655,8 @@ Open items
   optics are its own, and the two Voyager 1 cameras carry the estimated PSF kernel.
 * Model the vidicon's compression of bright stars. A star peaking above about 60 DN reads
   wider than the kernel because the vidicon compresses its peak, and the zero points show
-  the same compression in the light. The star shape fits give ``x0`` of about 190 DN
-  (wide angle) and 220 to 270 DN (narrow angle) for ``DN = x / (1 + x / x0)``, from 2 to 14
+  the same compression in the light. The star shape fits give ``x0`` of about 170 to 190 DN
+  (wide angle) and 220 to 280 DN (narrow angle) for ``DN = x / (1 + x / x0)``, from 2 to 14
   stars a bin that fit poorly, so the response is too loosely measured to draw. The simulated
   vidicon is linear to its full scale.
 * The Voyager 1 cameras draw round stars: no Voyager 1 star frame locks well enough to

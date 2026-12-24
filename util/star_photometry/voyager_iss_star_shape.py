@@ -683,6 +683,70 @@ def _refine_centers(
     return shape, chi2, n_pixels
 
 
+def _in_shape_range(star: Star) -> bool:
+    """Return whether a star's peak lies in the range the shape fit takes."""
+    return PEAK_RANGE_DN[0] <= star.peak_dn <= PEAK_RANGE_DN[1]
+
+
+def jacobian_median(stars: Sequence[Star], jacobians: FloatArray) -> FloatArray:
+    """Return the median GEOMED-per-raw Jacobian over the stars of the shape fit.
+
+    Parameters:
+        stars: Every loaded star.
+        jacobians: Each star's Jacobian, ``(len(stars), 2, 2)``.
+
+    Returns:
+        The median over the stars whose peak lies in :data:`PEAK_RANGE_DN`.
+    """
+    in_range = np.array([_in_shape_range(s) for s in stars])
+    return np.asarray(np.median(jacobians[in_range], axis=0))
+
+
+def brightness_by_peak(
+    stars: Sequence[Star], wing: dict[str, float], shape: Shape
+) -> dict[str, Any]:
+    """Fit each peak bin's stars for a core scale and a compressive response.
+
+    The shape fit refines the centers of the stars in :data:`PEAK_RANGE_DN`.  The brighter
+    stars' centers start at their detection centroids, so they are refined here, with the
+    core held, before the response is fitted.
+
+    Parameters:
+        stars: Every loaded star.
+        wing: The held wing.
+        shape: The fitted core at scale 1.
+
+    Returns:
+        Each bin's star and frame counts and its four fits, keyed by the bin's label.
+    """
+    fit_centers([s for s in stars if not _in_shape_range(s)], shape, wing)
+    bins: dict[str, Any] = {}
+    for lo, hi in itertools.pairwise(PEAK_BINS_DN):
+        members = [s for s in stars if lo <= s.peak_dn < hi]
+        if len(members) < 2:
+            continue
+        entry: dict[str, Any] = {
+            'n_stars': len(members),
+            'n_frames': len({s.image_id for s in members}),
+        }
+        for label, with_scale, with_compression in (
+            ('faint_core_linear', False, False),
+            ('core_scale', True, False),
+            ('compression', False, True),
+            ('both', True, True),
+        ):
+            fitted = fit_response(
+                members, wing, shape, scale=with_scale, compression=with_compression
+            )
+            entry[label] = {
+                **fitted,
+                'reduced_chi2': fitted['chi2']
+                / max(fitted['n_pixels'] - 2 * len(members) - with_scale - with_compression, 1),
+            }
+        bins[f'{lo:g} to {hi:g} DN'] = entry
+    return bins
+
+
 def _split(stars: Sequence[Star]) -> dict[str, dict[str, list[Star]]]:
     """Return the stability check's partitions of the stars, each a set of disjoint groups.
 
@@ -735,7 +799,7 @@ def _main_fit(args: argparse.Namespace) -> None:
     camera_name = f'vgiss_2_{args.camera.lower()}'
     stars, jacobians = load_stars(args.wing_dir, camera_name, fit_radius_px=args.radius)
     start = Shape(kernel['sigma_u'], kernel['sigma_v'], 0.0)
-    linear = [s for s in stars if PEAK_RANGE_DN[0] <= s.peak_dn <= PEAK_RANGE_DN[1]]
+    linear = [s for s in stars if _in_shape_range(s)]
     round_start = Shape(kernel['sigma_u'], kernel['sigma_v'] * 0.8, 20.0)
     shape, _, _ = _refine_centers(linear, wing, round_start)
     result: dict[str, Any] = {
@@ -770,32 +834,8 @@ def _main_fit(args: argparse.Namespace) -> None:
         {k: v for k, v in frame_fits.items() if v['angle_err_deg'] < 30.0 and v['ratio_err'] < 1.0}
     )
     # Brightness: a common scale of the core, ratio and angle held, by peak bin.
-    bins: dict[str, Any] = {}
-    for lo, hi in itertools.pairwise(PEAK_BINS_DN):
-        members = [s for s in stars if lo <= s.peak_dn < hi]
-        if len(members) < 2:
-            continue
-        entry: dict[str, Any] = {
-            'n_stars': len(members),
-            'n_frames': len({s.image_id for s in members}),
-        }
-        for label, with_scale, with_compression in (
-            ('faint_core_linear', False, False),
-            ('core_scale', True, False),
-            ('compression', False, True),
-            ('both', True, True),
-        ):
-            fitted = fit_response(
-                members, wing, shape, scale=with_scale, compression=with_compression
-            )
-            entry[label] = {
-                **fitted,
-                'reduced_chi2': fitted['chi2']
-                / max(fitted['n_pixels'] - 2 * len(members) - with_scale - with_compression, 1),
-            }
-        bins[f'{lo:g} to {hi:g} DN'] = entry
-    result['brightness_by_peak'] = bins
-    result['jacobian_median'] = np.median(jacobians, axis=0).tolist()
+    result['brightness_by_peak'] = brightness_by_peak(stars, wing, shape)
+    result['jacobian_median'] = jacobian_median(stars, jacobians).tolist()
     major, minor, angle = canonical(shape)
     frame_stretch = json.loads(GEOMED_STRETCH.read_text())[camera_name]['median']
     carried = resampled_kernel(
@@ -823,7 +863,7 @@ def _main_fit(args: argparse.Namespace) -> None:
             ['image_id', 'index', 'vmag', 'texp', 'volume_set', 'peak_dn', 'used_in_shape_fit']
         )
         for s in stars:
-            used = PEAK_RANGE_DN[0] <= s.peak_dn <= PEAK_RANGE_DN[1]
+            used = _in_shape_range(s)
             writer.writerow(
                 [s.image_id, s.index, s.vmag, s.texp, s.volume_set, s.peak_dn, int(used)]
             )
