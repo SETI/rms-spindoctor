@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pdstable
@@ -144,10 +145,10 @@ def test_the_label_reaches_the_table_reader_as_a_path_object(
     meta.mkdir(parents=True)
     write_index(meta, 'COISS_2999_index', _COISS_COLUMNS, [_coiss_row('N1454726579', '0')])
     (meta / 'COISS_2999_inventory.csv').write_text('')
-    seen: list[object] = []
+    seen: list[str | Path | FCPath] = []
     real = pdstable.PdsTable
 
-    def spy(label: object, **kwargs: object) -> pdstable.PdsTable:
+    def spy(label: str | Path | FCPath, **kwargs: Any) -> pdstable.PdsTable:
         seen.append(label)
         return real(label, **kwargs)
 
