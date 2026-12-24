@@ -30,7 +30,7 @@ stars (:func:`raw_star_cutouts`).  The kernel is then fitted with
 Usage::
 
     python -m util.star_photometry.voyager_iss_star_limits OUT.jsonl [--per-group 5]
-        [--workers 4] [--limit N] [--only ID ...]
+        [--workers 4] [--limit N] [--only ID ...] [--max-stars N]
     python -m util.star_photometry.voyager_iss_star_limits CUTS.npz --raw-cutouts-from OUT.jsonl
         [--workers 4]
 """
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import json
 import math
 import multiprocessing
@@ -1037,7 +1038,7 @@ def _core_positions(stars: list[dict[str, Any]], *, width_stars: bool) -> FloatA
     return np.array(positions, dtype=np.float64)
 
 
-def measure(frame: FrameInput) -> dict[str, Any]:
+def measure(frame: FrameInput, *, max_stars: int = DEEP_MAX_STARS) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
     Each measured star's record also carries ``core_cleaned``: whether the archive's
@@ -1050,11 +1051,13 @@ def measure(frame: FrameInput) -> dict[str, Any]:
 
     Parameters:
         frame: The frame.
+        max_stars: The catalog's star budget; a frame whose search reaches it is marked
+            ``budget_reached``.
 
     Returns:
         The frame's record.
     """
-    config = deep_config(DEEP_MAX_STARS)
+    config = deep_config(max_stars)
     obs = ObsVoyagerISS.from_file(frame.path, config=config)
     cleaned = _image(frame.path.replace(_GEOMED, _CLEANED))
     mapping = geoma_map(Path(frame.path.replace(_GEOMED, _GEOMA)))
@@ -1105,6 +1108,12 @@ def main() -> None:
     parser.add_argument('--only', nargs='*', default=[], help='Measure only these image IDs')
     parser.add_argument('--list', action='store_true', help='Print the sample and stop')
     parser.add_argument(
+        '--max-stars',
+        type=int,
+        default=DEEP_MAX_STARS,
+        help='The catalog star budget (a frame whose search reaches it is marked budget_reached)',
+    )
+    parser.add_argument(
         '--width-summary',
         action='store_true',
         help='Print the star-width summary of the OUT records and stop',
@@ -1132,7 +1141,9 @@ def main() -> None:
         for f in frames:
             print(f.image_id, f.camera, f.filter_name, f.texp, f.mode, f.extra['target'])
         return
-    run_frames(frames, measure, args.out, workers=args.workers)
+    run_frames(
+        frames, functools.partial(measure, max_stars=args.max_stars), args.out, workers=args.workers
+    )
 
 
 if __name__ == '__main__':
