@@ -30,7 +30,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from spindoctor.sim.scene.fields import RING_SIDE_DEFAULTS
-from spindoctor.sim.shared.ring import RingOrbit, orbit_radial_bounds, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, orbit_radial_bounds, ring_orbit
 from spindoctor.sim.shared.ring_projection import RingProjection
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -207,7 +207,7 @@ def _width(
     """Return a band's width in the caller's unit, or None for a band with an outer orbit."""
     if feature.width_km is None:
         return None
-    return ring_length_px(feature.width_km, km_per_pixel=km_per_pixel) * scale
+    return feature.width_km / km_per_pixel * scale
 
 
 def _band(
@@ -310,7 +310,7 @@ def _wave_layout(
 
     The navigator fits the launch radius as the wave's single catalog boundary.
     """
-    damping = ring_length_px(feature.density_wave_damping_km, km_per_pixel=km_per_pixel) * scale
+    damping = feature.density_wave_damping_km / km_per_pixel * scale
     return RingFeatureLayout(
         profile='wave',
         tau=float(feature.tau),
@@ -319,7 +319,7 @@ def _wave_layout(
         width=None,
         slope=None,
         wave=RingWave(
-            wavelength=ring_length_px(feature.wavelength_km, km_per_pixel=km_per_pixel) * scale,
+            wavelength=feature.wavelength_km / km_per_pixel * scale,
             damping=damping,
         ),
         breakpoints=(),
@@ -339,7 +339,7 @@ def _envelope_layout(
     """
     tau = float(feature.tau)
     if feature.profile is None:
-        fwhm = ring_length_px(cast(float, feature.fwhm_km), km_per_pixel=km_per_pixel)
+        fwhm = cast(float, feature.fwhm_km) / km_per_pixel
         sigma = fwhm * scale / (2.0 * math.sqrt(2.0 * math.log(2.0)))
         envelope = RingEnvelope(sigma=sigma)
         inward = outward = ENVELOPE_GAUSSIAN_SIGMAS * sigma
@@ -347,10 +347,7 @@ def _envelope_layout(
         peak = max(point.level for point in feature.profile)
         envelope = RingEnvelope(
             sigma=None,
-            offsets=tuple(
-                ring_length_px(point.offset_km, km_per_pixel=km_per_pixel) * scale
-                for point in feature.profile
-            ),
+            offsets=tuple(point.offset_km / km_per_pixel * scale for point in feature.profile),
             levels=tuple(point.level / peak for point in feature.profile),
         )
         inward = max(0.0, -envelope.offsets[0])

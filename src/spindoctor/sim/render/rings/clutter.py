@@ -20,7 +20,7 @@ from spindoctor.sim.scene.truth_ring import (
     RingMoonlet,
     RingMoonletPropeller,
 )
-from spindoctor.sim.shared.ring import compute_antialiasing_shade, ring_length_px
+from spindoctor.sim.shared.ring import compute_antialiasing_shade
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_sky_from_plane
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
@@ -60,8 +60,8 @@ def propeller_radial_reach(
     Returns:
         ``(center, reach)`` in render-grid ring-plane units.
     """
-    center = grid.to_render(ring_length_px(moonlet.a_km, km_per_pixel=km_per_pixel))
-    width = grid.to_render(ring_length_px(propeller.width_km, km_per_pixel=km_per_pixel))
+    center = grid.to_render(moonlet.a_km / km_per_pixel)
+    width = grid.to_render(propeller.width_km / km_per_pixel)
     return center, width * (1.0 + _GAUSSIAN_UNDERFLOW_SIGMAS)
 
 
@@ -115,8 +115,8 @@ def azimuthal_intensity_factor(
     if spokes is not None:
         rng = np.random.default_rng(spokes_seed)
         count = int(spokes.count)
-        r_inner = grid.to_render(ring_length_px(spokes.r_inner_km, km_per_pixel=km_per_pixel))
-        r_outer = grid.to_render(ring_length_px(spokes.r_outer_km, km_per_pixel=km_per_pixel))
+        r_inner = grid.to_render(spokes.r_inner_km / km_per_pixel)
+        r_outer = grid.to_render(spokes.r_outer_km / km_per_pixel)
         contrast = float(spokes.contrast)
         width_deg = float(spokes.width_deg)
         band = np.clip((r - r_inner) / max(r_outer - r_inner, 1e-12), 0.0, 1.0)
@@ -165,10 +165,10 @@ def propeller_tau_factor(
     Returns:
         The per-pixel multiplicative tau factor (non-negative).
     """
-    a_m = grid.to_render(ring_length_px(moonlet.a_km, km_per_pixel=km_per_pixel))
+    a_m = grid.to_render(moonlet.a_km / km_per_pixel)
     lam_m = math.radians(float(moonlet.lam_deg))
     length = math.radians(float(propeller.length_deg))
-    width = grid.to_render(ring_length_px(propeller.width_km, km_per_pixel=km_per_pixel))
+    width = grid.to_render(propeller.width_km / km_per_pixel)
     contrast = float(propeller.contrast)
     sigma_lam = length / 4.0
     disturbance = np.zeros_like(r)
@@ -218,12 +218,10 @@ def moonlet_disc_coverage(
         moonlet lies at or behind a perspective camera.
     """
     size_v, size_u = shape
-    a_m = grid.to_render(ring_length_px(moonlet.a_km, km_per_pixel=km_per_pixel))
+    a_m = grid.to_render(moonlet.a_km / km_per_pixel)
     lam_m = math.radians(float(moonlet.lam_deg))
     radius = grid.to_render(
-        DEFAULT_MOONLET_RADIUS_PX
-        if moonlet.radius_km is None
-        else ring_length_px(moonlet.radius_km, km_per_pixel=km_per_pixel)
+        DEFAULT_MOONLET_RADIUS_PX if moonlet.radius_km is None else moonlet.radius_km / km_per_pixel
     )
     dv, du = ring_sky_from_plane(np.asarray([a_m]), np.asarray([lam_m]), projection=projection)
     if not (math.isfinite(float(dv[0])) and math.isfinite(float(du[0]))):

@@ -5582,7 +5582,7 @@ corners). A key ending in ``_km`` is a physical length in the ring plane, in km.
 may run radially, as ``a_km`` and ``width_km`` do, or along the orbit, as the edge
 wave's ``wavelength_km`` does. The ring system's ``range_km`` times the frame's angular
 pixel scale is the km that one ring-plane pixel spans, and the renderer divides each
-length by it at one place, :func:`~spindoctor.sim.shared.ring.ring_length_px`, so the same
+length by it where the length is drawn, so the same
 scene at another range draws the same ring at another size in the frame. In an
 orthographic view a length projects to that many image pixels along the line of
 nodes and is foreshortened by ``sin(B)`` across it, so on a face-on ring it is a

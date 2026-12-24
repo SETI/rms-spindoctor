@@ -18,9 +18,9 @@ longitudes and the like) lives in this frame.
 
 Radial lengths are unit-agnostic: every function works in whatever radial
 unit its caller uses, consistently.  Scene values are in km (the ``_km`` keys).  A length
-the scene gives is divided by the ring system's ``km_per_pixel`` as the orbit is built
-(:func:`ring_orbit`, through :func:`ring_length_px`, the one seam from km to pixels), so it
-reaches the functions here in ring-plane pixels: a distance in the ring plane in
+the scene gives is divided by the ring system's ``km_per_pixel``, its range times the
+frame's radians per pixel, where it is drawn (:func:`ring_orbit` does so for the orbit), so
+it reaches the functions here in ring-plane pixels: a distance in the ring plane in
 detector pixels, radial or along the orbit, which projects to that many image pixels along
 the line of nodes and is foreshortened by ``sin(B)`` across it.  The renderer scales the
 ring-plane values by its oversampling factor onto the render grid
@@ -64,7 +64,6 @@ __all__ = [
     'compute_orbit_radii',
     'longitude_sigma',
     'orbit_radial_bounds',
-    'ring_length_px',
     'ring_orbit',
 ]
 
@@ -434,23 +433,6 @@ class RingOrbit:
         )
 
 
-def ring_length_px(km: float, *, km_per_pixel: float) -> float:
-    """A ring-plane length in ring-plane pixels, from its length in km.
-
-    This is the one conversion from the scene's km to the renderer's pixels: every ring
-    length is stated in km, and the ring system's scale, its range times the frame's
-    radians per pixel, turns it into ring-plane pixels.
-
-    Parameters:
-        km: The length, in km.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-
-    Returns:
-        ``km / km_per_pixel``.
-    """
-    return float(km) / km_per_pixel
-
-
 def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
     """Build a RingOrbit from a feature's typed ``orbit`` block.
 
@@ -471,7 +453,7 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
 
     def length(km: float | None) -> float:
         """A length of the block in ring-plane pixels; 0 when the key is unset."""
-        return 0.0 if km is None else ring_length_px(km, km_per_pixel=km_per_pixel)
+        return 0.0 if km is None else km / km_per_pixel
 
     modes = tuple(
         RingOrbitMode(

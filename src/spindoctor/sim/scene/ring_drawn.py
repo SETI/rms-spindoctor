@@ -31,7 +31,6 @@ from spindoctor.sim.shared.ring import (
     RingOrbitMode,
     compute_orbit_radii,
     longitude_sigma,
-    ring_length_px,
     ring_orbit,
 )
 from spindoctor.support.types import NDArrayFloatType
@@ -78,9 +77,7 @@ def _orbit_with_error(
     """
     if error is None:
         return orbit
-    delta_a, delta_ae = (
-        ring_length_px(delta, km_per_pixel=km_per_pixel) for delta in error.deltas()
-    )
+    delta_a, delta_ae = (delta / km_per_pixel for delta in error.deltas())
     drawn = replace(
         orbit,
         a=orbit.a + delta_a,
@@ -93,9 +90,7 @@ def _orbit_with_error(
                 m=int(mode.m),
                 amp=float(
                     value_or(
-                        None
-                        if mode.amp_km is None
-                        else ring_length_px(mode.amp_km, km_per_pixel=km_per_pixel),
+                        None if mode.amp_km is None else mode.amp_km / km_per_pixel,
                         0.0,
                     )
                 ),
@@ -110,10 +105,8 @@ def _orbit_with_error(
         drawn = replace(
             drawn,
             edge_wave=RingEdgeWave(
-                amp=ring_length_px(
-                    float(declared_value(wave, 'amp_km')), km_per_pixel=km_per_pixel
-                ),
-                wavelength=ring_length_px(wave.wavelength_km, km_per_pixel=km_per_pixel),
+                amp=float(declared_value(wave, 'amp_km')) / km_per_pixel,
+                wavelength=wave.wavelength_km / km_per_pixel,
                 damp=math.radians(float(wave.edge_wave_damping_deg)),
                 lam0=float(declared_value(wave, 'lam0_deg')),
             ),
@@ -189,7 +182,7 @@ def _outer_edge_shift(feature: RingFeatureEntry, *, km_per_pixel: float) -> floa
     for stem in ('width', 'fwhm'):
         delta = getattr(error, f'delta_{stem}_km')
         if delta is not None and _band_outer_gives_width(feature, stem):
-            shift += ring_length_px(delta, km_per_pixel=km_per_pixel)
+            shift += delta / km_per_pixel
     return shift
 
 
@@ -226,7 +219,7 @@ def drawn_orbit(
         RingKink(
             lam=math.radians(float(kink.lam_deg) % 360.0),
             sigma=longitude_sigma(kink.fwhm_deg),
-            amp=ring_length_px(float(declared_value(kink, 'amp_km')), km_per_pixel=km_per_pixel),
+            amp=float(declared_value(kink, 'amp_km')) / km_per_pixel,
         )
         for kink in structure.kinks
     )
