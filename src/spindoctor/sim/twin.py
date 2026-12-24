@@ -52,7 +52,12 @@ from spindoctor.obs.sim_real_frame import (
     scene_camera,
 )
 from spindoctor.sim.instruments.catalog import load_instrument_catalog, sim_instrument_names
-from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
+from spindoctor.sim.instruments.resolvers import (
+    canonical_filter,
+    cataloged_filters,
+    has_surface_scale,
+    resolve_detector_defaults,
+)
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
@@ -410,24 +415,28 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
     return bodies
 
 
-def sun_entry(sun_km: NDArrayFloatType) -> dict[str, float]:
+def sun_entry(sun_km: NDArrayFloatType, *, sun_scaled: bool) -> dict[str, float]:
     """The scene's Sun for the vector from a body's center to the Sun.
 
-    The Sun distance is that body's own, so a frame of any planet's system takes the light
-    of its distance from the Sun rather than that of the camera's default body.
+    For a camera whose surface scale follows the Sun distance, the distance is that body's
+    own, so a frame of any planet's system takes the light of its distance from the Sun
+    rather than that of the camera's default body.  The scene of another camera cannot
+    state a distance.
 
     Parameters:
         sun_km: The vector from the body's center to the Sun in the camera frame, in km.
+        sun_scaled: Whether the frame's surface scale follows the Sun distance
+            (:func:`~spindoctor.sim.instruments.resolvers.has_surface_scale`).
 
     Returns:
-        The ``illumination_angle`` and ``phase_angle`` in degrees and the ``distance_au``.
+        The ``illumination_angle`` and ``phase_angle`` in degrees, and the ``distance_au``
+        when ``sun_scaled`` is True.
     """
     illumination, phase = sun_angles_deg(sun_km)
-    return {
-        'illumination_angle': round(illumination, 5),
-        'phase_angle': round(phase, 5),
-        'distance_au': round(float(np.linalg.norm(sun_km)) / KM_PER_AU, 6),
-    }
+    entry = {'illumination_angle': round(illumination, 5), 'phase_angle': round(phase, 5)}
+    if sun_scaled:
+        entry['distance_au'] = round(float(np.linalg.norm(sun_km)) / KM_PER_AU, 6)
+    return entry
 
 
 def _sun_direction(obs: ObsSnapshotInst, source: str) -> NDArrayFloatType:
@@ -576,7 +585,13 @@ def build_twin_scene(
         scene['camera_projection'] = 'perspective'
         planet = obs.closest_planet
         source = planet if planet is not None and planet in names else names[0]
-        scene['sun'] = sun_entry(_sun_direction(obs, source))
+        scene['sun'] = sun_entry(
+            _sun_direction(obs, source),
+            sun_scaled=has_surface_scale(
+                instrument,
+                detector_model=resolve_detector_defaults(instrument, binning).detector_model,
+            ),
+        )
         shapes = config.sky.bodies.shape
         for name in names:
             shape = shapes.get(name.upper())

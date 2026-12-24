@@ -328,7 +328,13 @@ def test_the_scene_sun_is_at_the_bodys_own_distance() -> None:
     """A body 5.2 AU from the Sun gives the scene that Sun distance."""
     sun = np.array([0.3, -0.5, 0.4])
     sun_km = sun / np.linalg.norm(sun) * 5.2 * KM_PER_AU
-    assert twin.sun_entry(sun_km)['distance_au'] == pytest.approx(5.2, abs=1.0e-6)
+    assert twin.sun_entry(sun_km, sun_scaled=True)['distance_au'] == pytest.approx(5.2, abs=1.0e-6)
+
+
+def test_a_camera_without_a_sun_scale_states_no_sun_distance() -> None:
+    """The Sun of a camera whose surface scale ignores the Sun distance leaves it out."""
+    sun_km = np.array([0.3, -0.5, 0.4]) * KM_PER_AU
+    assert 'distance_au' not in twin.sun_entry(sun_km, sun_scaled=False)
 
 
 def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:

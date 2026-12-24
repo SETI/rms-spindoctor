@@ -6193,9 +6193,10 @@ each body's orientation set from its body frame, its sub-solar point is the real
 within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
 cannot state a light that differs between bodies other than by their position in the
 frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
-moon's night side are left out. The scene's ``sun.distance_au`` is the same body's
-distance from the Sun, so a frame of Jupiter's system takes Jupiter's light whatever the
-camera's primary target. Brightness is left to the defaults that follow
+moon's night side are left out. For a camera whose surface scale follows the Sun
+distance, the scene's ``sun.distance_au`` is the same body's distance from the Sun, so a
+frame of Jupiter's system takes Jupiter's light whatever the camera's primary target. The
+scene of any other camera cannot state a Sun distance and leaves it out. Brightness is left to the defaults that follow
 the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
 that the albedo table does not list is drawn with the default albedo and law, and the
 generator's notes name it; in the image library these are Titan and Iapetus, which the
