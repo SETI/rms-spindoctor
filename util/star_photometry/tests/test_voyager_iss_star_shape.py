@@ -1,0 +1,116 @@
+"""Unit tests for the Voyager star shape fit: the core's covariance and its fit to stars."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from util.star_photometry.voyager_iss_star_shape import (
+    Shape,
+    Star,
+    canonical,
+    consistency,
+    core_covariance,
+    ellipse_from_covariance,
+    fit_shape,
+    star_model,
+)
+
+WING = {'w': 0.1, 'r0': 2.0, 'n': 3.0}
+TRUE = Shape(sigma_u=0.9, sigma_v=0.5, angle_deg=-30.0)
+
+
+def _star(index: int, shape: Shape, rng: np.random.Generator) -> Star:
+    """Return a synthetic star of ``shape`` on a sky of 20 DN with noise of 0.5 DN."""
+    gv, gu = np.mgrid[-6:7, -6:7].astype(np.float64)
+    dv, du = gv.ravel(), gu.ravel()
+    center = rng.uniform(-0.4, 0.4, size=2)
+    flux = 90.0 + 10.0 * index
+    data = 20.0 + flux * star_model(shape, WING, dv, du, center)
+    noise = 0.5
+    return Star(
+        image_id=f'C{index // 3}',
+        index=index,
+        volume_set='VGISS_8xxx',
+        texp=1.0,
+        peak_dn=float(data.max() - 20.0),
+        vmag=5.0,
+        dv=dv,
+        du=du,
+        data=data + rng.normal(0.0, noise, size=data.shape),
+        valid=np.ones(dv.shape, dtype=bool),
+        noise=noise,
+        center=center,
+    )
+
+
+def test_a_cores_covariance_gives_back_its_axes() -> None:
+    """The major and minor sigmas of a core's covariance are its two sigmas."""
+    major, minor, _ = ellipse_from_covariance(core_covariance(TRUE))
+    assert (major, minor) == pytest.approx((0.9, 0.5))
+
+
+def test_a_cores_covariance_gives_back_its_angle() -> None:
+    """The major axis of a core's covariance lies at the core's angle."""
+    _, _, angle = ellipse_from_covariance(core_covariance(TRUE))
+    assert angle == pytest.approx(-30.0)
+
+
+def test_a_core_whose_first_axis_is_the_shorter_reports_the_longer_as_major() -> None:
+    """Swapping the axes and turning by 90 degrees is the same core."""
+    swapped = Shape(sigma_u=0.5, sigma_v=0.9, angle_deg=60.0)
+    assert canonical(swapped)[2] == pytest.approx(-30.0)
+
+
+def test_the_fit_recovers_the_axis_ratio_of_stars_it_is_given() -> None:
+    """Stars drawn with a 1.8 axis ratio fit to that ratio within the noise."""
+    rng = np.random.default_rng(3)
+    stars = [_star(k, TRUE, rng) for k in range(12)]
+    shape, _, _ = fit_shape(stars, WING, Shape(0.7, 0.7, 0.0))
+    major, minor, _ = canonical(shape)
+    assert major / minor == pytest.approx(1.8, rel=0.03)
+
+
+def test_the_fit_recovers_the_angle_of_stars_it_is_given() -> None:
+    """Stars drawn with a core at -30 degrees fit to that angle within the noise."""
+    rng = np.random.default_rng(3)
+    stars = [_star(k, TRUE, rng) for k in range(12)]
+    shape, _, _ = fit_shape(stars, WING, Shape(0.7, 0.7, 0.0))
+    assert canonical(shape)[2] == pytest.approx(-30.0, abs=1.0)
+
+
+def test_a_scale_only_fit_holds_the_ratio_and_the_angle() -> None:
+    """A fit of a common scale leaves the start's ratio and angle alone."""
+    rng = np.random.default_rng(5)
+    wider = Shape(TRUE.sigma_u * 1.2, TRUE.sigma_v * 1.2, TRUE.angle_deg)
+    stars = [_star(k, wider, rng) for k in range(8)]
+    shape, _, _ = fit_shape(stars, WING, TRUE, scale_only=True)
+    assert shape.sigma_u / TRUE.sigma_u == pytest.approx(1.2, rel=0.02)
+    assert shape.angle_deg == TRUE.angle_deg
+
+
+def test_groups_that_agree_have_a_small_chi_square() -> None:
+    """Groups at one ratio and angle give a chi-square under their degrees of freedom."""
+    groups = {
+        name: {'ratio': 1.8 + d, 'ratio_err': 0.1, 'angle_deg': -30.0 + e, 'angle_err_deg': 2.0}
+        for name, d, e in (('a', 0.05, 1.0), ('b', -0.05, -1.0), ('c', 0.0, 0.0))
+    }
+    result = consistency(groups)
+    assert result['dof'] == 2.0
+    assert result['ratio_chi2'] < 2.0
+    assert result['angle_deg_mean'] == pytest.approx(-30.0)
+
+
+def test_groups_at_different_angles_have_a_large_chi_square() -> None:
+    """Groups whose angles differ by tens of degrees, as smear's would, are inconsistent."""
+    groups = {
+        name: {'ratio': 1.8, 'ratio_err': 0.1, 'angle_deg': angle, 'angle_err_deg': 2.0}
+        for name, angle in (('a', -60.0), ('b', -10.0), ('c', 40.0))
+    }
+    assert consistency(groups)['angle_deg_chi2'] > 100.0
+
+
+def test_the_model_star_holds_unit_flux_in_its_window() -> None:
+    """A star of unit flux puts nearly all of its light in a window wider than its wing."""
+    gv, gu = np.mgrid[-20:21, -20:21].astype(np.float64)
+    light = star_model(TRUE, WING, gv.ravel(), gu.ravel(), np.zeros(2)).sum()
+    assert light == pytest.approx(1.0, abs=0.05)

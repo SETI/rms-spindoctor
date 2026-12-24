@@ -334,6 +334,7 @@ def presampled_kernel(
             sigma_u=kernel['sigma_u'] * scale,
             w=kernel['w'],
             wing=MoffatWing(form='moffat', r0=kernel['r0'] * scale, n=kernel['n']),
+            angle_deg=kernel.get('angle_deg', 0.0),
         ),
         truncation_px=half_px,
         grid=RenderGrid((2 * half_px + 1, 2 * half_px + 1), fine),
@@ -362,11 +363,13 @@ def resampled_kernel(
     (:func:`presampled_kernel`).  The output kernel keeps the wing index ``n`` and takes
     ``r0`` stretched by ``scale``; its circular core sigma and wing fraction are fitted
     so that, spread over one output pixel, it matches that light on a grid ``fine``
-    times finer than the output pixels.
+    times finer than the output pixels.  A kernel with an elliptical core (its sigmas
+    differ, or it carries ``angle_deg``) gets an elliptical core in return, its two
+    sigmas and angle fitted.
 
     Parameters:
-        kernel: The kernel, with the keys of the simulator's catalog kernel and a
-            circular core, in its own pixels.
+        kernel: The kernel, with the keys of the simulator's catalog kernel, in its own
+            pixels.
         scale: Output pixels per pixel of the kernel's grid.
         bilinear: Whether the resample interpolates bilinearly, adding its blur.
         half_px: The comparison grid's half-width, in output pixels.
@@ -381,8 +384,12 @@ def resampled_kernel(
     target = presampled_kernel(kernel, scale=scale, bilinear=bilinear, half_px=half_px, fine=fine)
     r0 = kernel['r0'] * scale
     n = kernel['n']
+    elliptical = kernel['sigma_v'] != kernel['sigma_u'] or kernel.get('angle_deg', 0.0) != 0.0
 
     def kernel_of(p: FloatArray) -> dict[str, float]:
+        if elliptical:
+            core = {'sigma_v': float(p[1]), 'sigma_u': float(p[0]), 'angle_deg': float(p[3])}
+            return {**core, 'w': float(p[2]), 'r0': r0, 'n': n}
         sigma, w = float(p[0]), float(p[1])
         return {'sigma_v': sigma, 'sigma_u': sigma, 'w': w, 'r0': r0, 'n': n}
 
@@ -390,10 +397,20 @@ def resampled_kernel(
         return presampled_kernel(kernel_of(p), scale=1.0, half_px=half_px, fine=fine)
 
     peak = float(target.max())
-    lower, upper = np.array([0.05, 0.0]), np.array([5.0, 1.0])
+    if elliptical:
+        lower, upper = np.array([0.05, 0.05, 0.0, -89.9]), np.array([5.0, 5.0, 1.0, 90.0])
+        start = [
+            kernel['sigma_u'] * scale,
+            kernel['sigma_v'] * scale,
+            kernel['w'],
+            kernel.get('angle_deg', 0.0),
+        ]
+    else:
+        lower, upper = np.array([0.05, 0.0]), np.array([5.0, 1.0])
+        start = [kernel['sigma_v'] * scale, kernel['w']]
     res = scipy.optimize.least_squares(
         lambda p: ((model(p) - target) / peak).ravel(),
-        np.clip([kernel['sigma_v'] * scale, kernel['w']], lower, upper),
+        np.clip(start, lower, upper),
         bounds=(lower, upper),
         x_scale='jac',
     )

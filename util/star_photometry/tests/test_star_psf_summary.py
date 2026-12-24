@@ -485,3 +485,31 @@ def test_each_readout_mode_is_summarized_alone(tmp_path: Path) -> None:
     summary = width_summary(width_rows(_write(tmp_path / 'r.jsonl', records)))
     assert summary['spacecraft 1 camera NAC: mode 1:1']['sigma_median'] == 1.0
     assert summary['spacecraft 1 camera NAC: mode 5:1']['sigma_median'] == 1.4
+
+
+ELLIPTICAL = {
+    'sigma_v': 0.6,
+    'sigma_u': 1.0,
+    'angle_deg': -20.0,
+    'w': 0.2,
+    'r0': 2.0,
+    'n': 4.0,
+}
+
+
+def test_an_elliptical_kernel_carried_to_its_own_grid_keeps_its_sigmas() -> None:
+    """An elliptical core carried to a grid of the same pixels keeps both sigmas."""
+    carried = resampled_kernel(ELLIPTICAL, scale=1.0, bilinear=False).kernel
+    assert (carried['sigma_u'], carried['sigma_v']) == pytest.approx((1.0, 0.6), abs=2e-3)
+
+
+def test_an_elliptical_kernel_carried_to_its_own_grid_keeps_its_angle() -> None:
+    """An elliptical core carried to a grid of the same pixels keeps its angle."""
+    carried = resampled_kernel(ELLIPTICAL, scale=1.0, bilinear=False).kernel
+    assert carried['angle_deg'] == pytest.approx(-20.0, abs=0.2)
+
+
+def test_a_round_kernel_carries_no_angle() -> None:
+    """A kernel with a round core comes back as it always did, without an angle."""
+    carried = resampled_kernel(GAUSSIAN, scale=STRETCH, bilinear=False).kernel
+    assert 'angle_deg' not in carried
