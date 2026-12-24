@@ -148,6 +148,9 @@ class FrameSettings:
             which adds block artifacts to its sky that the matched frame does not draw.
         silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
             real silhouettes use in place of the radii the frame's kernels give.
+        sun_distance_au: The frame's distance from the Sun in AU, which a camera whose
+            surface scale follows it renders the matched scene at, or None to take
+            the instrument's default distance.
     """
 
     filter_name: str | None = None
@@ -156,6 +159,7 @@ class FrameSettings:
     clipped: NDArrayBoolType | None = None
     lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
+    sun_distance_au: float | None = None
 
 
 # A reader of a real frame's commanded settings: it takes the real observation and

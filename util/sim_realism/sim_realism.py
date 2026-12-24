@@ -207,6 +207,8 @@ class FrameRecord:
         quantization: ``'sqrt_lut'`` for a frame downlinked through a
             companding table, which the camera's default downlink table models,
             else None.
+        sun_distance_au: The frame's distance from the Sun in AU when its mission's
+            label reader gives one, which the matched scene states; else None.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
@@ -238,6 +240,7 @@ class FrameRecord:
     gain_state: int | None = None
     quantization: str | None = None
     lossy_compression: bool = False
+    sun_distance_au: float | None = None
     stars: list[dict[str, Any]] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
@@ -405,6 +408,7 @@ def _frame_samples_real(
         record.gain_state = settings.gain_state
         record.quantization = settings.quantization
         record.lossy_compression = settings.lossy_compression
+        record.sun_distance_au = settings.sun_distance_au
         silhouette_radii_km = settings.silhouette_radii_km
         if clipped is None:
             clipped = settings.clipped
@@ -427,6 +431,7 @@ def _frame_samples_real(
             filter_name=record.filter_name,
             gain_state=record.gain_state,
             quantization=record.quantization,
+            sun_distance_au=record.sun_distance_au,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
@@ -493,6 +498,7 @@ def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
         filter_name=record.filter_name,
         gain_state=record.gain_state,
         quantization=record.quantization,
+        sun_distance_au=record.sun_distance_au,
         stars=record.stars,
     )
 
