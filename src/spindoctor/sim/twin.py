@@ -63,9 +63,10 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
-from spindoctor.sim.twin_ring_brightness import measure_ring_albedos
+from spindoctor.sim.twin_ring_brightness import measure_ring_factors
 from spindoctor.sim.twin_rings import (
     RingPlane,
+    fit_ring_plane,
     ring_features_for_view,
     ring_plane_geometry,
     ring_planet_entry,
@@ -98,6 +99,8 @@ __all__ = [
 # The ring-plane samples that decide whether rings are in view are this many pixels
 # apart, which is fine enough to find a ring a few hundred pixels wide.
 _RING_SAMPLE_STEP_PX = 16
+# The fewest sampled ring points that fix the ring plane.
+_MIN_PLANE_POINTS = 12
 
 # The planets whose rings a twin draws: those with a stored optical-depth profile.
 _RING_PROFILE_PLANETS = ('SATURN',)
@@ -484,12 +487,16 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
 
 
 def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) -> RingPlane:
-    """A planet's ring plane as the real observation sees it.
+    """A planet's ring plane as the real observation sees it, with oops's conventions.
 
-    The center is the apparent position of the planet's center, as :func:`observed_bodies`
-    gives it.  The pole is the z axis of oops's ring frame at the time the light left the
-    planet, carried into the camera frame.  For Saturn, Jupiter, and Uranus that is the
-    planet's own pole; a scene draws the planet with its equator in the ring plane.
+    The plane holds the ring points that oops finds for a coarse grid of the frame's pixels:
+    each is the pixel's apparent line of sight times the photon's path length to the ring
+    point, so the plane carries the stellar aberration and the light-time that oops applies
+    to the ring model that the navigator draws on the real frame
+    (:func:`~spindoctor.sim.twin_rings.fit_ring_plane`).  The apparent center of the planet,
+    which :func:`observed_bodies` gives, and the z axis of oops's ring frame at the time the
+    light left the planet, which for Saturn, Jupiter, and Uranus is the planet's own pole,
+    place and orient the fit.
 
     Parameters:
         obs: The real observation.
@@ -512,55 +519,45 @@ def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) 
     assert center is not None
     ring_frame = Frame.as_frame(ring_body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
     pole = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
-    center_vec = _center_on_frame_rings(
-        obs, planet, np.asarray(center.vals, dtype=np.float64), pole
-    )
+    center_vec = np.asarray(center.vals, dtype=np.float64)
+    ring_key = obs.oops_ring_key(planet)
+    if ring_key is not None:
+        points, radius = _frame_ring_points(obs, ring_key)
+        if radius.size >= _MIN_PLANE_POINTS:
+            origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
+            center_vec = np.asarray(origin, dtype=np.float64)
+            pole = np.asarray(normal, dtype=np.float64)
     return ring_plane_geometry(center_vec, pole, flat=flat, planet=planet)
 
 
-def _center_on_frame_rings(
-    obs: ObsSnapshotInst, planet: str, center: NDArrayFloatType, pole: NDArrayFloatType
-) -> NDArrayFloatType:
-    """The planet's center moved in the ring plane to agree with oops at the frame's middle.
-
-    A flat camera holds one set of apparent directions, while oops finds a ring point from
-    the arrival direction that stellar aberration moves off the apparent one, and from the
-    time the light left that point, which differs across the ring plane.  Taken together
-    they shift the ring plane of the apparent geometry by about a kilometer in the radial
-    direction, almost the same everywhere in the frame.  The center is moved along the
-    radial direction of the frame's middle ring pixel until the radius there is oops's.
+def _frame_ring_points(
+    obs: ObsSnapshotInst, ring_key: Any
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The ring points that a coarse grid of the frame's pixels look at, as the camera sees them.
 
     Parameters:
         obs: The real observation.
-        planet: The ring planet's name.
-        center: The apparent center of the planet in the camera frame, in km.
-        pole: The unit ring pole in the camera frame.
+        ring_key: The observation's ring event key for the planet.
 
     Returns:
-        The center, in km, in the same plane.
+        The points in km in the camera frame (each the pixel's apparent line of sight times
+        the photon's path length to the ring point) and oops's ring-plane radius of each.
     """
-    ring_key = obs.oops_ring_key(planet)
-    if ring_key is None:
-        return center
     meshgrid = Meshgrid.for_fov(obs.fov, undersample=_RING_SAMPLE_STEP_PX)
-    radius = Backplane(obs, meshgrid).ring_radius(ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    if not valid.any():
-        return center
-    candidates = np.flatnonzero(valid)
-    middle = candidates[np.argsort(values.ravel()[candidates])[candidates.size // 2]]
-    target = float(values.ravel()[middle])
-    uv = np.asarray(meshgrid.uv.vals, dtype=np.float64).reshape(-1, 2)[middle]
-    los = np.asarray(obs.fov.los_from_uv(Pair(uv[None, :])).vals, dtype=np.float64)[0]
-    moved = np.array(center)
-    for _ in range(3):
-        along = float(moved @ pole) / float(los @ pole)
-        point = along * los
-        radial = point - moved
-        current = float(np.linalg.norm(radial))
-        moved = moved + (current - target) * radial / current
-    return moved
+    backplane = Backplane(obs, meshgrid)
+    radius = backplane.ring_radius(ring_key)
+    distance = backplane.distance(ring_key, direction='dep')
+    radii = np.asarray(radius.vals, dtype=np.float64)
+    paths = np.asarray(distance.vals, dtype=np.float64)
+    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), radii.shape)
+    valid &= ~np.broadcast_to(np.asarray(distance.mask, dtype=bool), radii.shape)
+    valid &= np.isfinite(radii) & np.isfinite(paths)
+    uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
+    sight = np.asarray(obs.fov.los_from_uv(Pair(uv.reshape(-1, 2))).vals, dtype=np.float64)
+    sight = sight.reshape((*uv.shape[:-1], 3))
+    sight /= np.linalg.norm(sight, axis=-1)[..., None]
+    points: NDArrayFloatType = (paths[..., None] * sight)[valid]
+    return points, radii[valid]
 
 
 def sun_entry(sun_km: NDArrayFloatType, *, sun_scaled: bool) -> dict[str, float]:
@@ -662,7 +659,7 @@ def build_twin_scene(
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
     planted_offset_known: bool = True,
-    ring_albedos: Mapping[str, float] | None = None,
+    ring_factors: Mapping[str, float] | None = None,
 ) -> TwinScene:
     """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
 
@@ -675,9 +672,10 @@ def build_twin_scene(
         planted_offset_known: Whether the planted offset is the frame's navigated one.  When it
             is not, the pointing error of the real frame is unknown, which widens the margins
             of the ring brightness fit.
-        ring_albedos: The single-scattering albedo of each region of Saturn's main rings to
-            draw, by region name; a region left out is not drawn.  None measures each region on
-            the real frame (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_albedos`).
+        ring_factors: The factor that scales the albedo profile of each region of Saturn's main
+            rings to draw, by region name; a region left out is not drawn.  None measures each
+            region on the real frame
+            (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_factors`).
 
     Returns:
         The scene and what it leaves out.
@@ -776,8 +774,8 @@ def build_twin_scene(
             scene['ring_system'] = ring_system_entry(plane)
             radii = ring_radii_in_view(obs)
             view_km = (float(radii.min()), float(radii.max()))
-            if ring_albedos is None:
-                brightness = measure_ring_albedos(
+            if ring_factors is None:
+                brightness = measure_ring_factors(
                     obs,
                     scene,
                     planet=plane.planet,
@@ -787,23 +785,23 @@ def build_twin_scene(
                     offset_known=planted_offset_known,
                     config=config,
                 )
-                albedos = brightness.albedos
+                factors = brightness.factors
                 ring_reasons = brightness.reasons
                 notes.extend(
-                    f'ring region {name} is drawn at an albedo of {albedo:.4f}, measured on '
-                    f'{brightness.pixels[name]} clean pixels'
-                    for name, albedo in albedos.items()
+                    f'ring region {name} is drawn at {factor:.4f} times its packaged albedo, '
+                    f'measured on {brightness.pixels[name]} clean pixels'
+                    for name, factor in factors.items()
                 )
             else:
-                albedos = dict(ring_albedos)
+                factors = dict(ring_factors)
             rings = ring_features_for_view(
-                time=float(obs.midtime), radii_km=view_km, albedos=albedos, config=config
+                time=float(obs.midtime), radii_km=view_km, factors=factors, config=config
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features
             scene['ring_epoch'] = rings.ring_epoch
             notes.extend(rings.notes)
-            drawn_regions = list(albedos)
+            drawn_regions = list(factors)
     return TwinScene(
         scene=scene,
         undrawn=undrawn_in_view(obs, config, drawn=drawn_regions, reasons=ring_reasons),

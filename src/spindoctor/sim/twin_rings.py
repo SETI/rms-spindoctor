@@ -3,15 +3,21 @@
 A twin of a frame that shows Saturn's rings draws them from three things:
 
 - the ring plane of the real observation (see :func:`ring_plane_geometry`),
-- a radial effective optical depth of the main rings, derived from the Voyager ISS radial
-  profiles and packaged with the simulator (:func:`load_saturn_tau`), and
+- a radial effective optical depth and single-scattering albedo of the main rings, derived
+  from the Voyager ISS radial profiles and packaged with the simulator
+  (:func:`load_saturn_tau`), and
 - the navigator's own ring catalog, whose gaps, ringlets, and edges draw the sharp
   features where production predicts them.
 
-The packaged profile is the effective normal optical depth at each radius of the lit and
-the dark Voyager profile together, so that the renderer's photometry gives both measured
-brightnesses at each profile's own geometry.  It holds no brightness, which a twin takes
-from the real frame (see :mod:`spindoctor.sim.twin_ring_brightness`).
+The packaged profile is the effective normal optical depth and the albedo at each radius of
+the lit and the dark Voyager profile together, so that the renderer's photometry gives both
+measured brightnesses at each profile's own geometry.  A twin scales each region's albedo
+profile by one factor, which it measures on the real frame (see
+:mod:`spindoctor.sim.twin_ring_brightness`).  The renderer gives a feature one albedo, and
+takes the albedo of overlapping features as their mean weighted by optical depth, so a
+region's albedo profile is drawn as two sheets of the same radii: one at the region's highest
+albedo and one at its lowest, whose optical depths add to the table's and share it in the
+proportion that gives the table's albedo at each radius.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume.
 """
 
@@ -29,6 +35,7 @@ import numpy as np
 from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -39,6 +46,7 @@ __all__ = [
     'RingFeatures',
     'RingPlane',
     'TauProfile',
+    'fit_ring_plane',
     'load_saturn_tau',
     'ring_features_for_view',
     'ring_plane_geometry',
@@ -50,10 +58,10 @@ __all__ = [
 #: The directory of the simulator's packaged ring data.
 RING_DATA_DIR = Path(__file__).resolve().parent / 'ring_data'
 
-#: The packaged Saturn optical-depth table.
+#: The packaged Saturn optical-depth and albedo table.
 SATURN_TAU_FILE = RING_DATA_DIR / 'saturn_voyager_tau_4km.csv'
 
-_TABLE_HEADER = 'radius_km,tau'
+_TABLE_HEADER = 'radius_km,tau,albedo'
 
 # The catalog feature whose orbit the A ring's sheet starts on.
 _A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
@@ -73,6 +81,13 @@ _TABLE_STEP_KM = 4.0
 # one-sided region start is read from lies this far beyond the edge.
 _PLATEAU_NEAR_KM = 15.0
 _PLATEAU_FAR_KM = 60.0
+
+# The passes that move the origin of the radii to agree with oops's radii.
+_ORIGIN_PASSES = 4
+
+# A region whose albedo varies by less than this, across the radii that have optical depth, is
+# drawn as one sheet.
+_ALBEDO_SPAN_FLOOR = 1.0e-4
 
 # Below this cosine the opening angle is within a nanoradian of face-on.
 _FACE_ON_COS = 1.0e-9
@@ -95,20 +110,23 @@ SATURN_RING_REGIONS: dict[str, tuple[float, float]] = {
 
 @dataclass(frozen=True)
 class TauProfile:
-    """A radial effective optical-depth table.
+    """A radial effective optical-depth and albedo table.
 
     Parameters:
         radius_km: The sample radii, increasing, in km from the planet's center.
         tau: The effective normal optical depth at each radius.
+        albedo: The single-scattering albedo at each radius, which is meaningful where
+            ``tau`` is above zero.
     """
 
     radius_km: NDArrayFloatType
     tau: NDArrayFloatType
+    albedo: NDArrayFloatType
 
 
 @functools.cache
 def load_saturn_tau() -> TauProfile:
-    """The packaged Saturn optical-depth table.
+    """The packaged Saturn optical-depth and albedo table.
 
     Returns:
         The table, at the 4 km sampling of the Voyager profiles it comes from.
@@ -119,7 +137,9 @@ def load_saturn_tau() -> TauProfile:
         if not line.startswith('#') and line != _TABLE_HEADER
     ]
     table = np.loadtxt(lines, delimiter=',', dtype=np.float64)
-    return TauProfile(radius_km=table[:, 0].copy(), tau=table[:, 1].copy())
+    return TauProfile(
+        radius_km=table[:, 0].copy(), tau=table[:, 1].copy(), albedo=table[:, 2].copy()
+    )
 
 
 @dataclass(frozen=True)
@@ -172,7 +192,7 @@ def ring_plane_geometry(
     distance = float(np.linalg.norm(center))
     sight = center / distance
     unit_pole = np.asarray(pole, dtype=np.float64) / float(np.linalg.norm(pole))
-    sin_opening = float(np.clip(-unit_pole @ sight, -1.0, 1.0))
+    sin_opening = float(np.clip(-_dot3(unit_pole, sight), -1.0, 1.0))
     cos_opening = math.sqrt(1.0 - sin_opening * sin_opening)
     v, u = (float(value) for value in flat.flat_from_los(center))
     if cos_opening < _FACE_ON_COS:
@@ -195,6 +215,60 @@ def ring_plane_geometry(
         opening_deg=math.degrees(math.asin(sin_opening)),
         node_deg=node,
     )
+
+
+def _dot3(a: NDArrayFloatType, b: NDArrayFloatType) -> float:
+    """The dot product of two 3-vectors, summed in plain multiplies and adds."""
+    return float(a[0] * b[0] + a[1] * b[1] + a[2] * b[2])
+
+
+def fit_ring_plane(
+    points_km: NDArrayFloatType,
+    radius_km: NDArrayFloatType,
+    *,
+    center_km: NDArrayFloatType,
+    pole: NDArrayFloatType,
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The ring plane that holds ring points as the camera sees them, and its origin.
+
+    The points are where oops puts the ring points that a frame's pixels look at, in the
+    camera frame: each is the pixel's apparent line of sight times the photon's path length
+    to the ring point.  Oops finds each ring point from the arrival direction that stellar
+    aberration moves off the apparent one, and takes the ring frame and the planet's
+    position at the time the light left that point, so these points lie in a plane that
+    differs from the plane through the planet's apparent center and the ring frame's pole
+    by the aberration's rotation and the planet's motion during the light's travel across
+    the rings.  The plane is the least-squares plane of the points.  Its normal is taken on
+    the pole's side.
+
+    The origin of the radii is the planet's apparent center carried to the plane along the
+    normal, then moved along the radial direction of the points until the median of their
+    distances from it equals the median of oops's radii.  The light-time shift of the
+    planet's position is a different shift at each ring point, which no single origin
+    reproduces; the median over the frame's ring pixels is the origin that agrees with
+    oops across the frame.
+
+    Parameters:
+        points_km: The ring points, one row each, in km in the camera frame.
+        radius_km: The ring-plane radius that oops gives each point, in km.
+        center_km: The planet's apparent center in the camera frame, in km.
+        pole: The ring frame's pole in the camera frame, which sets the sign of the normal.
+
+    Returns:
+        The origin of the radii and the unit normal of the plane, in the camera frame.
+    """
+    mean = points_km.mean(axis=0)
+    normal = np.linalg.svd(points_km - mean, full_matrices=False)[2][-1]
+    if _dot3(normal, pole) < 0.0:
+        normal = -normal
+    origin = center_km + (_dot3(normal, mean) - _dot3(normal, center_km)) * normal
+    for _ in range(_ORIGIN_PASSES):
+        offset = points_km - origin
+        offset = offset - np.outer(stable_matmul3(offset, normal), normal)
+        distance = np.linalg.norm(offset, axis=1)
+        toward = (offset / distance[:, None]).mean(axis=0)
+        origin = origin + float(np.median(distance - radius_km)) * toward / np.linalg.norm(toward)
+    return origin, normal
 
 
 def ring_system_entry(plane: RingPlane) -> dict[str, object]:
@@ -281,6 +355,7 @@ class _Band:
     reach_outer: float
     parent: _Band | None = None
     level: float = 0.0
+    albedo: float | None = None
 
     @property
     def window(self) -> tuple[float, float]:
@@ -353,6 +428,31 @@ def _median_between(
     return float(np.median(tau[inside])) if inside.any() else None
 
 
+def _weighted_albedo(
+    radius: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
+    low: float,
+    high: float,
+) -> float | None:
+    """The table's albedo between two radii, weighted by optical depth, or None when it is dark."""
+    inside = (radius >= low) & (radius <= high)
+    weight = float(np.sum(tau[inside]))
+    if weight <= 0.0:
+        return None
+    return float(np.sum(tau[inside] * albedo[inside]) / weight)
+
+
+def _region_albedo(profile: TauProfile, region: str | None) -> float:
+    """A region's albedo in the table, weighted by optical depth; its median where it is dark."""
+    low, high = SATURN_RING_REGIONS[cast(str, region)]
+    weighted = _weighted_albedo(profile.radius_km, profile.tau, profile.albedo, low, high)
+    if weighted is not None:
+        return weighted
+    inside = (profile.radius_km >= low) & (profile.radius_km < high)
+    return float(np.median(profile.albedo[inside]))
+
+
 def _clusters(bands: Sequence[_Band]) -> list[tuple[float, float]]:
     """The spans in which the windows of the bands overlap, merged."""
     spans: list[tuple[float, float]] = []
@@ -390,8 +490,11 @@ def _excess_km(
 
 
 def _read_bands(
-    radius: NDArrayFloatType, tau: NDArrayFloatType, bands: list[_Band]
-) -> tuple[NDArrayFloatType, list[tuple[float, float, float]]]:
+    radius: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
+    bands: list[_Band],
+) -> tuple[NDArrayFloatType, NDArrayFloatType, list[tuple[float, float, float]]]:
     """Give each band its optical depth, and the table its sheet under each cluster of bands.
 
     Within each span where the bands' windows overlap, the table is replaced by one sheet
@@ -401,18 +504,21 @@ def _read_bands(
     nested bands, or the table's deficit spread over the width when the interior holds too
     few samples.  A ringlet's optical depth is the table's excess over the level of the
     sheet it lies on, spread over its width.  Both write the band's ``tau``, and a band
-    that needs none is left at 0.
+    that needs none is left at 0.  The albedo under a cluster is the table's, weighted by its
+    optical depth, over the span, and a ringlet's albedo is the table's over the ringlet.
 
     Parameters:
         radius: The table's radii.
         tau: The table's optical depth.
+        albedo: The table's albedo.
         bands: The two-sided catalog bands.
 
     Returns:
-        The table with each cluster replaced by its sheet, and each cluster's span and sheet
-        level.
+        The table's optical depth and albedo with each cluster replaced by its sheet, and each
+        cluster's span and sheet level.
     """
     filled = tau.copy()
+    filled_albedo = albedo.copy()
     clusters: list[tuple[float, float, float]] = []
     for low, high in _clusters(bands):
         left = _median_between(radius, tau, low - _SHOULDER_KM, low)
@@ -420,6 +526,9 @@ def _read_bands(
         sides = [value for value in (left, right) if value is not None]
         level = min(sides) if sides else 0.0
         filled[(radius >= low) & (radius <= high)] = level
+        mean_albedo = _weighted_albedo(radius, tau, albedo, low, high)
+        if mean_albedo is not None:
+            filled_albedo[(radius >= low) & (radius <= high)] = mean_albedo
         clusters.append((low, high, level))
         members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
         # Outer bands first, so that a nested band reads the level of the band around it.
@@ -430,6 +539,7 @@ def _read_bands(
             if kind == 'ringlet':
                 excess, _deficit = _excess_km(radius, tau, band, sheet)
                 band.feature['tau'] = excess
+                band.albedo = _weighted_albedo(radius, tau, albedo, band.inner, band.outer)
                 band.level = sheet + excess
                 continue
             children = [other for other in members if other.parent is band]
@@ -446,67 +556,95 @@ def _read_bands(
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
         # A band that draws nothing leaves its sheet's level to the bands inside it.
-    return filled, clusters
+    return filled, filled_albedo, clusters
 
 
-def _sheet_feature(
+def _sheet_features(
     radius: NDArrayFloatType,
     tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
     *,
     region: str,
     low: float,
     high: float,
     orbit: Mapping[str, Any],
-    albedo: float,
-) -> dict[str, Any] | None:
-    """One region's sheet: an envelope that follows the table across its radii.
+    factor: float,
+) -> list[dict[str, Any]]:
+    """One region's sheets: envelopes that follow the table's optical depth and albedo.
+
+    The renderer gives each feature one albedo and takes the albedo where features overlap as
+    their mean weighted by optical depth.  Two sheets over the same radii, one at the highest
+    albedo of the region's table and one at the lowest, carry the table's optical depth
+    between them in the proportion that makes that mean the table's albedo at each radius,
+    and their optical depths add to the table's.
 
     Parameters:
         radius: The table's radii, in km.
         tau: The table's optical depth.
+        albedo: The table's albedo.
         region: The region's name.
         low: The sheet's inner radius, in km.
         high: The sheet's outer radius, in km.
         orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
             from.
-        albedo: The region's single-scattering albedo.
+        factor: The factor that scales the region's albedo profile.
 
     Returns:
-        The feature, or None when the table is zero across the sheet.
+        The sheets, the one at the higher albedo first; empty when the table is zero across
+        the sheet.
     """
     base = float(orbit['a_km'])
     inside = (radius > low) & (radius < high)
     radii = np.concatenate([[low], radius[inside], [high]])
     levels = np.interp(radii, radius, tau)
     if float(levels.max()) <= 0.0:
-        return None
-    return {
-        'kind': 'envelope',
-        'name': f'SHEET-{region}',
-        'tau': float(levels.max()),
-        'orbit': dict(orbit),
-        'albedo': float(albedo),
-        'profile': [
-            {'offset_km': round(float(r) - base, 4), 'level': round(float(t), 5)}
-            for r, t in zip(radii, levels, strict=True)
-        ],
-    }
+        return []
+    lit = (radius >= low) & (radius <= high) & (tau > 0.0)
+    top = float(albedo[lit].max())
+    bottom = float(albedo[lit].min())
+    if top - bottom > _ALBEDO_SPAN_FLOOR:
+        share = np.clip((albedo - bottom) / (top - bottom), 0.0, 1.0)
+        shares = [tau * share, tau * (1.0 - share)]
+        albedos = [top, bottom]
+        names = [f'SHEET-{region}', f'SHEET-{region}-LOW']
+    else:
+        shares, albedos, names = [tau], [0.5 * (top + bottom)], [f'SHEET-{region}']
+    sheets: list[dict[str, Any]] = []
+    for name, part, value in zip(names, shares, albedos, strict=True):
+        part_levels = np.interp(radii, radius, part)
+        if float(part_levels.max()) <= 0.0:
+            continue
+        sheets.append(
+            {
+                'kind': 'envelope',
+                'name': name,
+                'tau': float(part_levels.max()),
+                'orbit': dict(orbit),
+                'albedo': float(factor * value),
+                'profile': [
+                    {'offset_km': round(float(r) - base, 4), 'level': float(f'{t:.6g}')}
+                    for r, t in zip(radii, part_levels, strict=True)
+                ],
+            }
+        )
+    return sheets
 
 
 def ring_features_for_view(
     *,
     time: float,
     radii_km: tuple[float, float],
-    albedos: Mapping[str, float],
+    factors: Mapping[str, float],
     config: Config,
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets with the catalog's features.
 
-    Each region with an albedo gets one envelope that follows the packaged table.  The
+    Each region with a factor gets the sheets that follow the packaged table, with its albedo
+    profile scaled by the factor (:func:`_sheet_features`).  The
     catalog's gaps and ringlets with two edges draw their edges at the catalog's orbits, on a
     sheet that replaces the table inside each feature's window (:func:`_read_bands`).  The
     A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, so its inner
-    edge follows the catalog's.  A region without an albedo is not drawn, and neither is a
+    edge follows the catalog's.  A region without a factor is not drawn, and neither is a
     catalog feature in it.  The catalog's one-sided edges, other than the A ring's, are drawn
     by the table alone, at its radius, and the notes name them.
 
@@ -514,7 +652,8 @@ def ring_features_for_view(
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
         radii_km: The innermost and outermost ring-plane radius of the view, in km, which
             the features are cut to, widened by a margin.
-        albedos: The single-scattering albedo of each region to draw, by region name.
+        factors: The factor that scales the albedo profile of each region to draw, by region
+            name.
         config: The configuration holding the ring catalog.
 
     Returns:
@@ -553,10 +692,12 @@ def ring_features_for_view(
             table[(profile.radius_km >= edge) & (profile.radius_km < edge + _PLATEAU_NEAR_KM)] = (
                 plateau
             )
-    filled, _clusters_read = _read_bands(profile.radius_km, table, bands)
+    filled, filled_albedo, _clusters_read = _read_bands(
+        profile.radius_km, table, profile.albedo, bands
+    )
     drawn: list[dict[str, Any]] = []
     for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
-        if region not in albedos:
+        if region not in factors:
             continue
         orbit: dict[str, Any] = {}
         if region == 'A' and anchor is not None:
@@ -568,31 +709,35 @@ def ring_features_for_view(
             continue
         if not orbit:
             orbit = {'a_km': low}
-        sheet = _sheet_feature(
-            profile.radius_km,
-            filled,
-            region=region,
-            low=low,
-            high=high,
-            orbit=orbit,
-            albedo=albedos[region],
+        drawn.extend(
+            _sheet_features(
+                profile.radius_km,
+                filled,
+                filled_albedo,
+                region=region,
+                low=low,
+                high=high,
+                orbit=orbit,
+                factor=factors[region],
+            )
         )
-        if sheet is not None:
-            drawn.append(sheet)
     for band in bands:
         feature = band.feature
         center = 0.5 * (band.inner + band.outer)
         band_region = _region_at(center)
-        if band_region not in albedos or not float(feature.get('tau', 0.0)) > 0.0:
+        if band_region not in factors or not float(feature.get('tau', 0.0)) > 0.0:
             continue
         entry = {key: value for key, value in feature.items() if key != 'declared_orbit_sigma'}
-        entry['albedo'] = float(albedos[cast(str, band_region)])
+        base_albedo = (
+            band.albedo if band.albedo is not None else _region_albedo(profile, band_region)
+        )
+        entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
     for feature in catalog.features:
         center = float(feature['orbit']['a_km'])
         if feature['kind'] == 'edge' and feature['name'] != _A_RING_INNER_EDGE:
             edge_region = _region_at(center)
-            if edge_region in albedos and wanted[0] <= center <= wanted[1]:
+            if edge_region in factors and wanted[0] <= center <= wanted[1]:
                 notes.append(
                     f'catalog edge {feature["name"]} has one edge, and the profile alone draws it'
                 )

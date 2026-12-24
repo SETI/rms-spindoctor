@@ -1,18 +1,19 @@
 """The brightness of each region of Saturn's rings in a simulated twin, measured on the real frame.
 
-The twin's ring sheets carry the optical depth of the packaged table and a single-scattering
-albedo for each region, and the renderer turns both into brightness at the frame's own
-geometry (see :mod:`spindoctor.sim.twin_rings`).  The albedo of a region is measured on the
-real frame, through the twin's own scene, in the real frame's own units:
+The twin's ring sheets carry the optical depth and the albedo profile of the packaged table,
+and the renderer turns both into brightness at the frame's own geometry (see
+:mod:`spindoctor.sim.twin_rings`).  The brightness factor of a region, the factor that scales
+its albedo profile, is measured on the real frame, through the twin's own scene, in the real
+frame's own units:
 
 1. A model scene is the twin's scene without its stars, with the camera's optics (its PSF)
-   and no noise, cosmic rays, or artifacts, and with every region at an albedo of 1.  It is
-   drawn through the twin's camera map, so the planted pointing error lands in the model
-   as it does in the twin.  A second drawing leaves the rings out.  Both are in the units
-   that the real camera's frame holds, whatever those are, because they come through the
-   same detector chain.
+   and no noise, cosmic rays, or artifacts, and with every region at a factor of 1, which is
+   the packaged albedo profile as it is.  It is drawn through the twin's camera map, so the
+   planted pointing error lands in the model as it does in the twin.  A second drawing
+   leaves the rings out.  Both are in the units that the real camera's frame holds, whatever
+   those are, because they come through the same detector chain.
 2. The renderer is linear in the albedo, so the ratio of the real frame to the model, taken
-   over the region's clean pixels, is the region's albedo.  It is fitted through the origin
+   over the region's clean pixels, is the region's factor.  It is fitted through the origin
    with Tukey biweight weights, after the real frame's background (the median over the
    pixels where the model draws nothing) is removed.
 3. A pixel is clean when it is in the region, is finite in the real frame, is not a
@@ -51,6 +52,7 @@ from spindoctor.config import Config
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import render_navigated_frame
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -63,7 +65,7 @@ __all__ = [
     'UNKNOWN_OFFSET_MARGIN_PX',
     'RingBrightness',
     'fit_region',
-    'measure_ring_albedos',
+    'measure_ring_factors',
     'tukey_scale',
 ]
 
@@ -94,8 +96,8 @@ _OUTLIER_SIGMA = 5.0
 _OUTLIER_FRACTION = 0.5
 _TUKEY_C = 4.685
 _TUKEY_ITERATIONS = 50
-#: The albedo of the model scene's rings, which the fit divides out.
-_REFERENCE_ALBEDO = 1.0
+#: The factor of the model scene's rings, which the fit divides out.
+_REFERENCE_FACTOR = 1.0
 
 
 @dataclass(frozen=True)
@@ -103,12 +105,12 @@ class RingBrightness:
     """The measured brightness of the regions of Saturn's rings on a real frame.
 
     Parameters:
-        albedos: The albedo of each region that was measured, by region name.
+        factors: The brightness factor of each region that was measured, by region name.
         reasons: Why each region in view that was not measured was not, by region name.
         pixels: The clean pixels each region in view had.
     """
 
-    albedos: dict[str, float]
+    factors: dict[str, float]
     reasons: dict[str, str]
     pixels: dict[str, int]
 
@@ -148,17 +150,17 @@ def fit_region(
     radius_km: NDArrayFloatType,
     clean: NDArrayBoolType,
 ) -> tuple[float | None, int, str | None]:
-    """The albedo of one region from its clean pixels, or the reason it cannot be measured.
+    """The brightness factor of one region from its clean pixels, or why it cannot be measured.
 
     Parameters:
         observed: The real frame, with its background removed.
-        model: The model of the region at an albedo of :data:`_REFERENCE_ALBEDO`.
+        model: The model of the region at a factor of :data:`_REFERENCE_FACTOR`.
         radius_km: The ring-plane radius of each pixel.
         clean: The region's clean pixels.
 
     Returns:
-        The albedo, or None; the number of clean pixels; and the reason when there is no
-        albedo.
+        The factor, or None; the number of clean pixels; and the reason when there is no
+        factor.
     """
     count = int(clean.sum())
     if count < MIN_CLEAN_PIXELS:
@@ -173,10 +175,10 @@ def fit_region(
             f'its clean pixels fill {filled} radial bins of {RADIAL_BIN_KM:g} km, and '
             f'{MIN_RADIAL_BINS} are needed',
         )
-    albedo = tukey_scale(observed[clean], model[clean]) * _REFERENCE_ALBEDO
-    if not (math.isfinite(albedo) and albedo > 0.0):
-        return None, count, f'its fitted albedo is {albedo:.3g}, which is not positive'
-    return albedo, count, None
+    factor = tukey_scale(observed[clean], model[clean]) * _REFERENCE_FACTOR
+    if not (math.isfinite(factor) and factor > 0.0):
+        return None, count, f'its fitted factor is {factor:.3g}, which is not positive'
+    return factor, count, None
 
 
 def _dilate(mask: NDArrayBoolType, pixels: int) -> NDArrayBoolType:
@@ -234,7 +236,7 @@ def _ring_radius_map(
         np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape), np.nan, values
     )
     d_v, d_u = np.gradient(np.where(np.isfinite(values), values, np.nan))
-    return values, np.hypot(d_v, d_u)
+    return values, stable_hypot(d_v, d_u)
 
 
 def _model_scene(scene: Mapping[str, Any], rings: dict[str, Any] | None) -> dict[str, Any]:
@@ -242,7 +244,7 @@ def _model_scene(scene: Mapping[str, Any], rings: dict[str, Any] | None) -> dict
 
     Parameters:
         scene: The twin's scene.
-        rings: The scene's ring features at the reference albedo, or None to leave the rings
+        rings: The scene's ring features at the reference factor, or None to leave the rings
             out.
 
     Returns:
@@ -258,7 +260,7 @@ def _model_scene(scene: Mapping[str, Any], rings: dict[str, Any] | None) -> dict
     return model
 
 
-def measure_ring_albedos(
+def measure_ring_factors(
     obs: ObsSnapshotInst,
     scene: Mapping[str, Any],
     *,
@@ -269,7 +271,7 @@ def measure_ring_albedos(
     offset_known: bool,
     config: Config,
 ) -> RingBrightness:
-    """Measure each region's albedo on the real frame, through the twin's scene.
+    """Measure each region's brightness factor on the real frame, through the twin's scene.
 
     Parameters:
         obs: The real observation.
@@ -283,10 +285,10 @@ def measure_ring_albedos(
         config: The configuration.
 
     Returns:
-        The albedos, the reasons, and the clean pixel counts.
+        The factors, the reasons, and the clean pixel counts.
     """
-    reference = dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_ALBEDO)
-    built = ring_features_for_view(time=time, radii_km=radii_km, albedos=reference, config=config)
+    reference = dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_FACTOR)
+    built = ring_features_for_view(time=time, radii_km=radii_km, factors=reference, config=config)
     with_rings, _meta = render_navigated_frame(
         _model_scene(scene, {'features': built.features}), obs
     )
@@ -306,7 +308,7 @@ def measure_ring_albedos(
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else 0.0
     observed = real - background
     usable = np.isfinite(real) & ~_outliers(real) & ~bodies & np.isfinite(radius)
-    albedos: dict[str, float] = {}
+    factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
     safe_gradient = np.where(gradient > 0.0, gradient, np.inf)
@@ -323,10 +325,10 @@ def measure_ring_albedos(
         bright = inside & (model >= MODEL_FLOOR_FRACTION * top) & (model > 0.0)
         clear: NDArrayBoolType = binary_erosion(bright, iterations=margin) if margin > 0 else bright
         clean = clear & away & inside
-        albedo, count, reason = fit_region(observed, ring_signal, radius, clean)
+        factor, count, reason = fit_region(observed, ring_signal, radius, clean)
         pixels[region] = count
-        if albedo is None:
+        if factor is None:
             reasons[region] = str(reason)
         else:
-            albedos[region] = albedo
-    return RingBrightness(albedos=albedos, reasons=reasons, pixels=pixels)
+            factors[region] = factor
+    return RingBrightness(factors=factors, reasons=reasons, pixels=pixels)

@@ -745,7 +745,7 @@ def ring_edge_placement(ring_twin: tuple[Any, twin.TwinScene]) -> dict[float, li
     """
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
-    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 1.0}).scene
+    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 1.0}).scene
     scene['stars'] = []
     scene['artifacts'] = {'instrument_defaults': False}
     image, _meta = render_navigated_frame(scene, real)
@@ -776,13 +776,71 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
 
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
+def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame() -> None:
+    """On a frame 57 km per pixel across, a flat sheet puts both edges within 0.1 px.
+
+    The sheet is one level, so the table's own structure beside the gap does not move the
+    edge the measurement reads.  The frame is ``N1747232897``, the main rings in view whole.
+    """
+    frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
+    real = load_real_frame(frame, config=DEFAULT_CONFIG)
+    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 1.0}).scene
+    scene['stars'] = []
+    scene['artifacts'] = {'instrument_defaults': False}
+    system = scene['ring_system']
+    system['features'] = [f for f in system['features'] if not f['name'].endswith('-LOW')]
+    for feature in system['features']:
+        if feature['name'].startswith('SHEET'):
+            feature['tau'] = 2.0
+            for point in feature['profile']:
+                point['level'] = 1.0
+    image, _meta = render_navigated_frame(scene, real)
+    rows, cols = (int(n) for n in real.data_shape_vu)
+    v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
+    ring_key = real.oops_ring_key('SATURN')
+    assert ring_key is not None
+    radius = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1))).ring_radius(
+        ring_key
+    )
+    values = np.asarray(radius.vals, dtype=np.float64)
+    for edge in _ENCKE_EDGES_KM:
+        residuals = _edge_residuals_px(image, values, edge, axis=1, min_gradient=0.2)
+        assert len(residuals) > 200
+        assert abs(float(np.median(residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
 def test_a_ring_twin_scene_is_the_same_twice(ring_twin: tuple[Any, twin.TwinScene]) -> None:
-    """The same frame, offset, and albedos give the same scene, key for key."""
+    """The same frame, offset, and ring factors give the same scene, key for key."""
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
-    first = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 0.5})
-    second = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_albedos={'A': 0.5})
+    first = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 0.5})
+    second = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 0.5})
     assert first.scene == second.scene
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_a_ring_twin_renders_byte_for_byte_again(ring_twin: tuple[Any, twin.TwinScene]) -> None:
+    """The same frame, offset, and ring factors give the same image bytes twice."""
+    real, _written = ring_twin
+    frame = RealFrame(**_RING_FRAME)
+    images = []
+    for _ in range(2):
+        scene = build_twin_scene(
+            real,
+            frame,
+            config=DEFAULT_CONFIG,
+            planted_offset_vu=_PLANTED_OFFSET,
+            ring_factors={'A': 0.5},
+        ).scene
+        scene['scene_name'] = 'twin_ring_bytes'
+        scene['schema_version'] = 2
+        obs = ObsSim.from_file('/tmp/twin_ring_bytes.yaml', sim_params=scene)
+        images.append(np.asarray(obs.data).tobytes())
+    assert len(images[0]) > 0
+    assert images[0] == images[1]
 
 
 @REQUIRES_EXTERNAL_DATA

@@ -1,4 +1,4 @@
-"""Derive the packaged Saturn ring optical-depth profile from the Voyager ISS I/F profiles.
+"""Derive the packaged Saturn ring optical-depth and albedo profile from Voyager ISS profiles.
 
 Usage::
 
@@ -10,7 +10,8 @@ archive (``VG_2810``, data set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``, Showalter and
 Voyager 2 (``IS2_P0001_V01_KM004``) and the dark-side profile of Voyager 1
 (``IS1_P0001_V01_KM004``).  It writes ``src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``
 by default, which the twin generator draws the rings of a real frame from
-(:mod:`spindoctor.sim.twin_rings`).
+(:mod:`spindoctor.sim.twin_rings`).  The table holds the optical depth and the albedo at
+each radius.
 
 The profiles are brightness at one geometry each, and a ring's brightness at another
 geometry depends on its optical depth.  The two profiles look at the same rings from the lit
@@ -20,7 +21,9 @@ lit brightness of the renderer's single-scattering photometry
 the optical depth rises.  The builder therefore finds, for each radius, the effective
 optical depth and the single-scattering albedo for which the renderer's photometry gives
 both measured brightnesses at each profile's own geometry, which the product labels state.
-The albedo is a by-product and is not kept.
+Both are kept: one albedo for a whole region cannot reproduce both profiles (the albedo
+differs between a region's radii by more than the closure allows), and the twin scales each
+region's albedo profile by the brightness it measures on the real frame.
 
 The steps:
 
@@ -364,7 +367,7 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
 
     Returns:
         The CSV text, the closure of the packaged optical depth at each profile's own
-        geometry with one albedo for each region, and the same with the inversion's albedo at
+        geometry with one albedo for each region, and the same with the packaged albedo at
         each radius.
     """
     lit = read_profile(volume / LIT_LABEL)
@@ -372,12 +375,14 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
     registered, _shift = register_dark(lit, dark)
     tau, albedo = invert(lit.i_over_f, registered, lit=lit.geometry, dark=dark.geometry)
     written = np.array([float(f'{value:.5g}') for value in tau])
+    written_albedo = np.array([float(f'{value:.4g}') for value in albedo])
     radius = lit.radius_km
     sides = {'lit': (lit.i_over_f, lit.geometry), 'dark': (registered, dark.geometry)}
     report = closure(written, radius, sides)
-    fitted = closure(written, radius, sides, albedo_at=albedo)
+    fitted = closure(written, radius, sides, albedo_at=written_albedo)
     header = [
-        "# Effective normal optical depth of Saturn's main rings, by ring-plane radius.",
+        "# Effective normal optical depth and single-scattering albedo of Saturn's main rings, by",
+        '# ring-plane radius.',
         '#',
         '# Source: Showalter and Gordon (2004), Voyager ISS radial ring profiles, PDS volume',
         '# VG_2810, data set VG1/VG2-SR-ISS-4-PROFILES-V1.0, at the '
@@ -393,14 +398,17 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         "# radius the optical depth and albedo are found that make the simulator's",
         '# single-scattering photometry (Henyey-Greenstein asymmetry '
         f'{DEFAULT_RING_PHASE_G:g}) give both',
-        "# measured I/F values at each profile's own geometry; only the optical depth is kept.",
+        "# measured I/F values at each profile's own geometry; both are kept.  The albedo is",
+        '# 0.05, its lower bound, where the optical depth is 0 and no albedo is measurable.',
         '# Above an optical depth of about 1.5 the dark side cannot tell values apart and the',
         '# table holds the smallest consistent one.  The radii cover the range both profiles',
         f'# share: {radius[0]:.0f} to {radius[-1]:.0f} km.',
         '# Regenerate with util/ring_profiles/derive_saturn_tau.py.',
-        'radius_km,tau',
+        'radius_km,tau,albedo',
     ]
-    rows = [f'{r:.1f},{t:.5g}' for r, t in zip(radius, written, strict=True)]
+    rows = [
+        f'{r:.1f},{t:.5g},{a:.4g}' for r, t, a in zip(radius, written, written_albedo, strict=True)
+    ]
     return '\n'.join([*header, *rows]) + '\n', report, fitted
 
 
@@ -418,7 +426,11 @@ def main(arguments: list[str]) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     print(f'wrote {out.as_posix()}')
-    for title, rows in (('one albedo for each region', report), ('albedo at each radius', fitted)):
+    titles = (
+        ('one albedo for each region', report),
+        ('the packaged albedo at each radius', fitted),
+    )
+    for title, rows in titles:
         print(f'closure, {title}:')
         print('region side measured predicted albedo rms_relative')
         for item in rows:

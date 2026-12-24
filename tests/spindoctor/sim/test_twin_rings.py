@@ -23,8 +23,9 @@ from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
@@ -71,6 +72,14 @@ def test_the_optical_depth_is_finite_and_within_the_inversion_grid() -> None:
     assert np.all(np.isfinite(tau))
     assert tau.min() >= 0.0
     assert tau.max() <= 5.0
+
+
+def test_the_albedo_is_finite_and_within_the_inversion_bounds() -> None:
+    """Every sample's albedo lies between the inversion's bounds of 0.05 and 4."""
+    albedo = load_saturn_tau().albedo
+    assert np.all(np.isfinite(albedo))
+    assert albedo.min() >= 0.05
+    assert albedo.max() <= 4.0
 
 
 def test_the_b_ring_is_thicker_than_the_c_ring_in_the_table() -> None:
@@ -332,7 +341,7 @@ def test_a_gap_takes_the_depth_the_table_shows_between_its_edges() -> None:
         feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
         reach_inner=0.0, reach_outer=0.0,
     )  # fmt: skip
-    filled, clusters = _read_bands(radius, tau, [band])
+    filled, _albedo, clusters = _read_bands(radius, tau, np.full(radius.size, 0.5), [band])
     assert band.feature['tau'] == pytest.approx(0.4)
     assert np.all(filled == 0.5)
     assert clusters == [(100390.0, 100610.0, 0.5)]
@@ -348,7 +357,7 @@ def test_a_ringlet_narrower_than_the_resolution_keeps_its_equivalent_width() -> 
         feature={'kind': 'ringlet', 'tau': 0.0}, inner=100199.0, outer=100201.0,
         reach_inner=0.0, reach_outer=0.0,
     )  # fmt: skip
-    _read_bands(radius, tau, [band])
+    _read_bands(radius, tau, np.full(radius.size, 0.5), [band])
     sampled = float(tau.sum() * 4.0)
     assert band.feature['tau'] * 2.0 == pytest.approx(sampled, rel=1e-9)
 
@@ -367,33 +376,46 @@ def test_a_ringlet_inside_a_gap_adds_to_the_gaps_level() -> None:
         feature={'kind': 'ringlet', 'tau': 0.0}, inner=100450.0, outer=100550.0,
         reach_inner=0.0, reach_outer=0.0, parent=gap,
     )  # fmt: skip
-    _read_bands(radius, tau, [gap, ringlet])
+    _read_bands(radius, tau, np.full(radius.size, 0.5), [gap, ringlet])
     assert gap.feature['tau'] == pytest.approx(0.4)
     assert ringlet.feature['tau'] == pytest.approx(0.2, abs=0.02)
 
 
-_ALBEDOS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}
+_FACTORS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}
 
 
 def test_the_encke_gap_is_drawn_on_the_catalogs_orbits_in_km() -> None:
     """The Encke gap takes the catalog's inner and outer orbits and a depth from the table."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(133300.0, 133900.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(133300.0, 133900.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
     gap = next(feature for feature in rings.features if feature['name'] == 'ENCKE_GAP')
     assert gap['kind'] == 'gap'
     assert gap['orbit']['a_km'] == pytest.approx(133423.23793)
     assert gap['outer_orbit']['a_km'] == pytest.approx(133744.83759)
-    assert gap['albedo'] == 0.5
+    assert gap['albedo'] == pytest.approx(_FACTORS['A'] * _weighted_table_albedo('A'))
     assert gap['tau'] > 0.0
+
+
+def _weighted_table_albedo(region: str) -> float:
+    """A region's albedo in the packaged table, weighted by optical depth."""
+    profile = load_saturn_tau()
+    low, high = SATURN_RING_REGIONS[region]
+    inside = (profile.radius_km >= low) & (profile.radius_km <= high)
+    return float(np.sum(profile.tau[inside] * profile.albedo[inside]) / np.sum(profile.tau[inside]))
+
+
+def _sheets(rings: Any) -> list[dict[str, Any]]:
+    """The envelope features of a ring view."""
+    return [feature for feature in rings.features if feature['kind'] == 'envelope']
 
 
 def test_a_region_sheet_follows_the_table_between_the_views_radii() -> None:
     """The sheet's table is cut to the view's radii, widened, and starts at offset zero."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(133300.0, 133900.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(133300.0, 133900.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
-    (sheet,) = [feature for feature in rings.features if feature['kind'] == 'envelope']
+    sheet = _sheets(rings)[0]
     offsets = [point['offset_km'] for point in sheet['profile']]
     assert sheet['name'] == 'SHEET-A'
     assert offsets[0] == 0.0
@@ -401,10 +423,37 @@ def test_a_region_sheet_follows_the_table_between_the_views_radii() -> None:
     assert max(point['level'] for point in sheet['profile']) == pytest.approx(sheet['tau'])
 
 
+def test_a_region_is_two_sheets_that_carry_the_tables_depth_and_albedo() -> None:
+    """The two sheets' depths add to the table's, and their weighted albedo is the table's."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(125000.0, 130000.0), factors={'A': 0.8}, config=DEFAULT_CONFIG
+    )
+    high, low = _sheets(rings)
+    assert high['name'] == 'SHEET-A'
+    assert low['name'] == 'SHEET-A-LOW'
+    assert high['albedo'] > low['albedo']
+    profile = load_saturn_tau()
+    radius = np.array([point['offset_km'] for point in high['profile']]) + high['orbit']['a_km']
+    depth_high = np.array([point['level'] for point in high['profile']])
+    depth_low = np.interp(
+        radius,
+        np.array([point['offset_km'] for point in low['profile']]) + low['orbit']['a_km'],
+        [point['level'] for point in low['profile']],
+    )
+    table_depth = np.interp(radius, profile.radius_km, profile.tau)
+    assert depth_high + depth_low == pytest.approx(table_depth, abs=2e-5)
+    weighted = (high['albedo'] * depth_high + low['albedo'] * depth_low) / np.maximum(
+        depth_high + depth_low, 1e-30
+    )
+    expected = 0.8 * np.interp(radius, profile.radius_km, profile.albedo)
+    thick = table_depth > 0.2
+    assert weighted[thick] == pytest.approx(expected[thick], rel=0.05)
+
+
 def test_a_region_with_no_albedo_draws_nothing() -> None:
     """Without an albedo for the A ring, neither its sheet nor a catalog feature in it is drawn."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(133300.0, 133900.0), albedos={'B': 0.5}, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(133300.0, 133900.0), factors={'B': 0.5}, config=DEFAULT_CONFIG
     )
     assert rings.features == []
 
@@ -412,7 +461,7 @@ def test_a_region_with_no_albedo_draws_nothing() -> None:
 def test_the_a_ring_sheet_starts_on_the_catalogs_inner_edge_orbit() -> None:
     """The A ring's sheet is anchored on the orbit of the catalog's A ring inner edge."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(122000.0, 122200.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(122000.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
     sheet = next(feature for feature in rings.features if feature['name'] == 'SHEET-A')
     assert sheet['orbit']['a_km'] == pytest.approx(122050.0765, abs=1e-3)
@@ -422,7 +471,7 @@ def test_the_a_ring_sheet_starts_on_the_catalogs_inner_edge_orbit() -> None:
 def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
     """A catalog edge with one side is drawn by the table alone, and the notes name it."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(84000.0, 86500.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(84000.0, 86500.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
     assert any('FEATURE_31_IER' in note for note in rings.notes)
 
@@ -431,7 +480,7 @@ def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
     """The ring features of a window of the C ring and the Cassini Division are a valid scene."""
     for window in ((84000.0, 86500.0), (117500.0, 118300.0), (136300.0, 136800.0)):
         rings = ring_features_for_view(
-            time=_TIME, radii_km=window, albedos=_ALBEDOS, config=DEFAULT_CONFIG
+            time=_TIME, radii_km=window, factors=_FACTORS, config=DEFAULT_CONFIG
         )
         assert rings.features
         validate_sim_params(_planet_and_rings(rings.features), source='ring_features')
@@ -440,9 +489,28 @@ def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
 def test_the_catalogs_one_sided_edges_are_not_features_of_the_scene() -> None:
     """No feature of the scene is a one-sided edge: the A ring's edge is its sheet's start."""
     rings = ring_features_for_view(
-        time=_TIME, radii_km=(121900.0, 122200.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        time=_TIME, radii_km=(121900.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
     assert all(feature['kind'] != 'edge' for feature in rings.features)
+
+
+def _ring_scene(factors: dict[str, float], offset: tuple[float, float]) -> dict[str, Any]:
+    """The off-frame planet scene with the C ring's twin features at the given factors."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(84000.0, 86500.0), factors=factors, config=DEFAULT_CONFIG
+    )
+    scene = _planet_and_rings(rings.features)
+    scene['offset_v'], scene['offset_u'] = offset
+    return scene
+
+
+def test_the_navigators_view_of_a_ring_twin_holds_no_truth() -> None:
+    """The planted offset, the measured factors, and the albedo profile never reach the view."""
+    first = build_nav_params(parse_scene(_ring_scene({'C': 0.3}, (5.0, -3.0))))
+    second = build_nav_params(parse_scene(_ring_scene({'C': 1.7}, (-8.0, 2.0))))
+    assert first == second
+    assert first.ring_system is not None
+    assert first.ring_system.features == ()
 
 
 def test_rings_in_view_and_not_drawn_are_named_by_region() -> None:
