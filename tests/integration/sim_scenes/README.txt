@@ -324,8 +324,8 @@ out.
                                      "Artifact activation keys" below) plus the mode's
                                      own shape parameters
   spk_error        (mapping, opt)    planted spacecraft-ephemeris parallax: dv_px, du_px,
-                                     reference_range_km (needs range_km on each body
-                                     and on the ring_system)
+                                     reference_range_km (needs range_km on the
+                                     ring_system)
   instrument_config (mapping, opt)   per-instrument config overrides merged over
                                      the named instrument's block (star_psf_sigma,
                                      noise.*, extfov_margin_vu, ...).  Omit to inherit
@@ -383,22 +383,25 @@ editor's status bar shows each render's units, range, and marker share, counted
 on the frame the navigator reads (planted offset applied), and the navigator's
 verdict when it is blank, overexposed, or mostly missing data.
 
-Every body key is optional.  The geometry keys are what the navigator knows:
+Every body key but range_km is optional, and a body that the body-shape table does not
+list also states semi_a_km and semi_b_km.  The geometry keys are what the navigator knows:
 
   name                 the body's label (default SIM-BODY-1 for the first
                        body, SIM-BODY-2 for the second, and so on)
   shape_model          ellipsoid (the default) or polyhedral_mesh
   center_v, center_u   the body center in image pixels, a pixel corner
                        (default the frame center)
-  semi_a_px            semi-axis a in image pixels, along the body's pole:
-                       half the body's extent along v before rotation_z turns
-                       it, like a radius, when sub_observer_lat_deg is 0.  A
-                       sphere 90 px across has 45.0 in all three semi-axes.
-  semi_b_px            semi-axis b in image pixels: half the body's extent
-                       along u before rotation_z turns it
-  semi_c_px            semi-axis c in image pixels: half the body's depth
-                       toward the observer when sub_observer_lat_deg is 0
-                       (default the smaller of semi_a_px and semi_b_px)
+  semi_a_km            semi-axis a in km, along the body's pole: half the
+                       body's extent along v before rotation_z turns it, like
+                       a radius, when sub_observer_lat_deg is 0.  A body named
+                       in the body-shape table takes the table's third radius
+                       when this is left out.
+  semi_b_km            semi-axis b in km: half the body's extent along u
+                       before rotation_z turns it (the table's first radius)
+  semi_c_km            semi-axis c in km: half the body's depth toward the
+                       observer when sub_observer_lat_deg is 0 (the table's
+                       second radius, or else the smaller of semi_a_km and
+                       semi_b_km)
   rotation_z           (ellipsoid) the in-plane rotation, in degrees
   sub_observer_lat_deg (ellipsoid) the latitude of the point on the body
                        directly below the observer, in degrees, from -90 to
@@ -412,15 +415,11 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        foreshortens along the pole to
                        sqrt((a cos lat)^2 + (c sin lat)^2), and latitude
                        bands curve across the disc.
-  range_km             the distance from the observer, in km; a nearer body
-                       is drawn in front.  The range times the frame's
-                       angular pixel scale is the body's km per pixel.  A
-                       named body without one takes the range at which the
-                       mean of the body-shape table's radii spans the
-                       mean of the body's semi-axes in pixels.  Any
-                       other body takes the range at which one pixel spans
-                       10 km times 1 + 0.001 n, where n counts from 0
-                       along the full list of bodies.
+  range_km             the distance from the observer, in km; required.  A
+                       nearer body is drawn in front.  The range times the
+                       frame's angular pixel scale is the body's km per
+                       pixel, so a body's size in pixels is its km semi-axis
+                       over that scale.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)

@@ -44,9 +44,9 @@ bodies:
   - name: TETHYS
     center_v: 290.0
     center_u: 230.0
-    semi_a_px: 60.0
-    semi_b_px: 60.0
-    semi_c_px: 60.0
+    semi_a_km: 504.00454586257587
+    semi_b_km: 504.00454586257587
+    semi_c_km: 504.00454586257587
     normal_albedo: 0.234
     range_km: 700000.0
 sun:

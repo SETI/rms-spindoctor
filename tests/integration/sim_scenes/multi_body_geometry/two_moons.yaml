@@ -18,17 +18,17 @@ bodies:
     shape_model: ellipsoid
     center_v: 44.0
     center_u: 44.0
-    semi_a_px: 20.0
-    semi_b_px: 20.0
-    semi_c_px: 20.0
+    semi_a_km: 60.00054117411618
+    semi_b_km: 60.00054117411618
+    semi_c_km: 60.00054117411618
     range_km: 500000.0
   - name: DIONE
     shape_model: ellipsoid
     center_v: 86.0
     center_u: 90.0
-    semi_a_px: 17.0
-    semi_b_px: 17.0
-    semi_c_px: 17.0
+    semi_a_km: 71.40064399719824
+    semi_b_km: 71.40064399719824
+    semi_c_km: 71.40064399719824
     range_km: 700000.0
 sun:
   illumination_angle: 20.0

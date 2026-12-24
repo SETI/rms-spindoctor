@@ -32,9 +32,6 @@ bodies:
   - name: JANUS
     center_v: 720.0
     center_u: 290.0
-    semi_a_px: 38.1
-    semi_b_px: 50.8
-    semi_c_px: 46.2
     rotation_z: -30.0
     range_km: 333330.0
 sun:

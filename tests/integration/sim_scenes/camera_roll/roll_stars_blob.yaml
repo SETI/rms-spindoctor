@@ -24,9 +24,9 @@ bodies:
   - name: PALLENE
     center_v: 290.0
     center_u: 740.0
-    semi_a_px: 5.5
-    semi_b_px: 5.5
-    semi_c_px: 5.5
+    semi_a_km: 13.20011905830556
+    semi_b_km: 13.20011905830556
+    semi_c_km: 13.20011905830556
     range_km: 400000.0
 sun:
   illumination_angle: 300.0

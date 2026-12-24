@@ -25,9 +25,9 @@ bodies:
   - name: DIONE
     center_v: 64.0
     center_u: 50.0
-    semi_a_px: 20.0
-    semi_b_px: 20.0
-    semi_c_px: 20.0
+    semi_a_km: 84.00075764376265
+    semi_b_km: 84.00075764376265
+    semi_c_km: 84.00075764376265
     range_km: 700000.0
   - name: UNKNOWN
     # UNKNOWN stands in for Dione, whose real frames set this scene's filter and exposure.
@@ -37,9 +37,9 @@ bodies:
     normal_albedo: 0.552552
     center_v: 60.0
     center_u: 90.0
-    semi_a_px: 7.0
-    semi_b_px: 7.0
-    semi_c_px: 7.0
+    semi_a_km: 21.000189410940663
+    semi_b_km: 21.000189410940663
+    semi_c_km: 21.000189410940663
     range_km: 500000.0
     navigable: false
 sun:

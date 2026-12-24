@@ -46,9 +46,10 @@ bodies:
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0
-    semi_a_px: 100.0
-    semi_b_px: 100.0
-    semi_c_px: 100.0
+    range_km: 1666651.634187915
+    semi_a_km: 1000.0
+    semi_b_km: 1000.0
+    semi_c_km: 1000.0
     disc_texture:
       band_amplitude: 0.25
       band_wavenumber: 8.0

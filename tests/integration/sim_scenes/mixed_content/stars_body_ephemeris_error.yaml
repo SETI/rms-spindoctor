@@ -58,9 +58,9 @@ bodies:
   - name: DIONE
     center_v: 430.0
     center_u: 610.0
-    semi_a_px: 70.0
-    semi_b_px: 70.0
-    semi_c_px: 70.0
+    semi_a_km: 252.00227293128796
+    semi_b_km: 252.00227293128796
+    semi_c_km: 252.00227293128796
     normal_albedo: 0.402
     range_km: 600000.0
 sun:
