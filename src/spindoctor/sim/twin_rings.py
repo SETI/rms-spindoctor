@@ -644,9 +644,9 @@ def ring_features_for_view(
     catalog's gaps and ringlets with two edges draw their edges at the catalog's orbits, on a
     sheet that replaces the table inside each feature's window (:func:`_read_bands`).  The
     A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, so its inner
-    edge follows the catalog's.  A region without a factor is not drawn, and a
-    catalog feature in it is not drawn either.  The catalog's one-sided edges, other than the A ring's, are drawn
-    by the table alone, at its radius, and the notes name them.
+    edge follows the catalog's.  A region without a factor is not drawn, and a catalog
+    feature in it is not drawn either.  The catalog's one-sided edges, other than the A
+    ring's, are drawn by the table alone, at its radius, and the notes name them.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
