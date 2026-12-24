@@ -332,11 +332,12 @@ def resolve_body_photometry(body: Body, *, wavelength_nm: float | None) -> BodyP
     )
 
 
-def table_normal_albedo(body: LitBody) -> float | None:
+def table_normal_albedo(body: LitBody, *, law: str | None = None) -> float | None:
     """The normal albedo the albedo table gives a body, or None when it is not a row of the table.
 
     Parameters:
         body: The body (its ``name``, ``shape_model``, and resolved photometry are read).
+        law: The law that shades the body, or None for the body's own.
 
     Returns:
         The derived normal albedo, or None when the body is unnamed or not in the table.
@@ -348,9 +349,26 @@ def table_normal_albedo(body: LitBody) -> float | None:
     return derive_normal_albedo(
         entry.quantity,
         entry.value,
-        law='lambert' if body.effective_shape_model() == 'polyhedral_mesh' else body.photometry.law,
+        law=_shading_law(body, law),
         minnaert_k=body.photometry.minnaert_k,
     )
+
+
+def _shading_law(body: LitBody, law: str | None) -> str:
+    """The law that shades a body: the caller's, Lambert for a mesh, else the body's own.
+
+    Parameters:
+        body: The body (its ``shape_model`` and resolved law are read).
+        law: The law the caller shades the body with, or None for the body's own.
+
+    Returns:
+        The law's name.
+    """
+    if law is not None:
+        return law
+    if body.effective_shape_model() == 'polyhedral_mesh':
+        return 'lambert'
+    return body.photometry.law
 
 
 @lru_cache(maxsize=256)
@@ -490,7 +508,7 @@ def effective_normal_albedo(
         body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
     )
     if table_albedo is None:
-        table_albedo = table_normal_albedo(body)
+        table_albedo = table_normal_albedo(body, law=law)
     return DEFAULT_NORMAL_ALBEDO if table_albedo is None else table_albedo
 
 
