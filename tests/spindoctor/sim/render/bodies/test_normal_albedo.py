@@ -778,20 +778,24 @@ def test_a_curve_holds_the_last_bin_value_between_its_center_and_the_measured_en
     assert _curve_albedo(curve.measured_phase_max_deg, _GREEN_NM) == curve.bins[-1].normal_albedo
 
 
+_BL1_NM = 462.86
+
+
 @pytest.mark.parametrize(
-    ('phase', 'end'),
-    [(0.0, 0), (2.0, 0), (12.2, 0), (170.0, -1), (180.0, -1)],
-    ids=['zero', 'two', 'past-first-center', 'high', 'back'],
+    ('phase', 'wavelength_nm'),
+    [(0.0, None), (12.44, None), (12.2, _BL1_NM), (170.0, None), (180.0, None)],
+    ids=['zero', 'just-below-clear', 'just-below-bl1', 'high', 'back'],
 )
-def test_a_phase_outside_the_measured_range_holds_the_end_bin_and_warns(
-    phase: float, end: int
+def test_a_phase_outside_the_measured_range_holds_the_end_value_and_warns(
+    phase: float, wavelength_nm: float | None
 ) -> None:
-    """The value of the nearest end bin is held, and one warning names the phase and range."""
-    curve = _saturn_curve()
+    """The value at the nearest end of the range is held, so the curve is continuous there."""
+    curve = _saturn_curve(wavelength_nm)
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
     with pytest.warns(MinnaertPhaseWarning) as caught:
-        value = _curve_albedo(phase)
-    assert value == curve.bins[end].normal_albedo
+        value = _curve_albedo(phase, wavelength_nm)
+    end = low if phase < low else high
+    assert value == pytest.approx(_curve_albedo(end, wavelength_nm), rel=1e-12)
     assert len(caught) == 1
     assert f'phase of {phase:g} degrees' in str(caught[0].message)
     assert f'cover {low:g} to {high:g} degrees' in str(caught[0].message)

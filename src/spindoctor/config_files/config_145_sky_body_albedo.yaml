@@ -61,9 +61,9 @@
 # photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
 # A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's
 # exponent takes the curve's coefficient at the scene's phase: linear between the bins'
-# centers, and the end bins' values between the measured range's ends and their centers.  A
-# phase outside measured_phase_min_deg to measured_phase_max_deg takes the value of the end bin
-# and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
+# centers, and the end bins' values beyond the outermost centers.  A phase outside
+# measured_phase_min_deg to measured_phase_max_deg takes the value at the nearest end of that
+# range and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
 # drawn with another law or exponent takes the normal albedo derived from its row's value.  A
 # polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
 # navigator reads only quantity and value.

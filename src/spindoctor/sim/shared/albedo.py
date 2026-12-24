@@ -323,10 +323,10 @@ def nearest_minnaert_curve(
 def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, name: str) -> float:
     """The Minnaert coefficient a measured curve gives at a phase.
 
-    The coefficient is interpolated linearly in phase between the centers of the curve's bins.
-    Between the end of the measured range and the nearest center it is that bin's value, since
-    frames of that bin lie there.  A phase outside the measured range takes the value of the
-    nearest end bin and issues one :class:`MinnaertPhaseWarning`.
+    The coefficient is interpolated linearly in phase between the centers of the curve's bins,
+    and beyond the outermost centers it is the end bin's value.  A phase outside the measured
+    range takes the value at the nearest end of that range, so the coefficient is continuous
+    there, and issues one :class:`MinnaertPhaseWarning`.
 
     Parameters:
         curve: The body's measured Minnaert curve.
@@ -348,8 +348,7 @@ def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, n
             MinnaertPhaseWarning,
             stacklevel=2,
         )
-        end = curve.bins[0] if g_deg < low else curve.bins[-1]
-        return float(end.normal_albedo)
+        g_deg = min(max(g_deg, low), high)
     centers = [0.5 * (item.phase_min_deg + item.phase_max_deg) for item in curve.bins]
     values = [item.normal_albedo for item in curve.bins]
     return float(np.interp(g_deg, centers, values))

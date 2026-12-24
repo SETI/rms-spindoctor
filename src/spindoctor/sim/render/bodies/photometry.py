@@ -75,7 +75,7 @@ composed, and the lit body carries the result.  The body's own ``photometric_law
 the curve of the row whose effective wavelength is nearest the scene's camera and filter:
 the law is ``minnaert`` and the exponent is the curve's, and a body that is drawn with that
 law and exponent takes the curve's coefficient at the scene's phase as its normal albedo.
-A phase outside the measured range takes the value of the end bin and issues a warning when
+A phase outside the measured range takes the value at the nearest end of it and warns when
 the albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it takes no
 curve coefficient.
 """

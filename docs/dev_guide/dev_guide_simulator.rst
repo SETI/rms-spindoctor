@@ -3647,9 +3647,9 @@ renderer and the scene editor both read it. The rule is:
   albedo that the row's ``value`` gives under that law, as a row without curves does. A
   mesh body is shaded with Lambert, so it takes that value too.
 
-*Phase.*  Between the centers of the first and last bins and the ends of the measured
-range, ``K`` takes the end bin's value. A phase outside the measured range takes the value of
-the nearest end bin and issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun
+*Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value. A
+phase outside the measured range takes the value at the nearest end of that range, so ``K``
+is continuous there, and issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun
 distance table issues a ``SunDistanceTableWarning``. The warning is issued where the albedo
 is read, so it names a body that the renderer or the editor reads. A scene never refuses a
 disc for its phase or its filter. The suite turns warnings into errors, except that
