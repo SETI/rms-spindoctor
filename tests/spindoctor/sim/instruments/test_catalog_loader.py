@@ -122,11 +122,12 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
     assert str(caught.value).splitlines() == [line]
 
 
-# An entry that turns an inherited CCD into a vidicon, with its binned modes and its
-# shutter offset dropped.
+# An entry that turns an inherited CCD into a vidicon, with its binned modes, its
+# shutter offset, and its signal fraction dropped.
 _AS_VIDICON = (
     'base: coiss_nac\nreadout_modes: {2: null, 4: null}\ndetector:\n  detector_model: vidicon\n'
-    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n' + VIDICON_BLOCK
+    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n  signal_full_scale_frac: null\n'
+    + VIDICON_BLOCK
 )
 
 

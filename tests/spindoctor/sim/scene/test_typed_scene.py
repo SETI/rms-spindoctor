@@ -139,7 +139,9 @@ def _catalog_pairs() -> list[tuple[type, str, type, str]]:
             # The vidicon chain is a block of its own on both sides, compared key by key.
             if catalog_name in catalog and name != 'vidicon':
                 pairs.append((owner, name, Detector, catalog_name))
-    pairs += [(NoiseVidicon, name, VidiconChain, name) for name in vidicon]
+    # The scale of a camera's vidicon chain is the catalog's alone.
+    scene_vidicon = get_type_hints(NoiseVidicon)
+    pairs += [(NoiseVidicon, name, VidiconChain, name) for name in vidicon if name in scene_vidicon]
     return pairs
 
 

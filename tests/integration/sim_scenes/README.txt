@@ -294,7 +294,9 @@ out.
                                      image's ADC ceiling; the navigator keeps its own),
                                      full_well_dn (the well of a native pixel, in DN),
                                      signal_full_scale_frac (the fraction of the well
-                                     a signal of 1.0 fills), exposure_ref_sec,
+                                     a signal of 1.0 fills; a Voyager camera
+                                     refuses it), exposure_ref_sec (refused by a
+                                     Voyager camera),
                                      missing_data_rate (the fraction of pixels lost in
                                      the downlink), star_color_mag_per_bv (the
                                      magnitudes brighter each star renders per

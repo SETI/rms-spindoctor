@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.driver import render_scene
 
@@ -151,6 +152,11 @@ def test_cassini_calibrated_floor_sky_is_the_measured_residual(instrument: str) 
 
 
 def test_vgiss_floor_sky_is_one_and_a_half_dn() -> None:
-    """A noise-free vgiss sky reads 1.5 DN at 127.5 DN per unit I/F."""
+    """A noise-free vgiss sky reads 1.5 DN on the camera's DN scale at the default exposure.
+
+    The entry states the value to two figures, so the match is to 1%.
+    """
+    chain = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert chain is not None
     sky = np.unique(_sky('vgiss_1_nac', 'floor'))
-    assert sky.tolist() == [pytest.approx(1.5 / 127.5, rel=1e-12)]
+    assert sky.tolist() == [pytest.approx(1.5 / chain.dn_per_s_per_if, rel=1e-2)]

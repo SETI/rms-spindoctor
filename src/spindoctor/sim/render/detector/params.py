@@ -29,8 +29,11 @@ the resolved gain, so a scene that pins a DN read-noise level gets exactly that
 DN-level behavior out of the electron chain.  On the CCD chain a signal of 1.0
 deposits the entry's ``signal_full_scale_e`` over the reference exposure, so the well
 sets only where pixels clip; a scene ``detector.signal_full_scale_frac`` asks instead
-for that fraction of the well.  On the vidicon chain ``signal_full_scale_frac`` is the
-fraction of the DN full scale a signal of 1.0 fills.  A scene
+for that fraction of the well.  On the vidicon chain of a camera whose entry states a DN
+scale, a signal of 1.0 deposits that scale times the exposure times the inverse square of
+the Sun distance over the reference distance, in DN.  On any other vidicon chain,
+``signal_full_scale_frac`` is the fraction of the DN full scale a signal of 1.0 fills,
+whatever the exposure.  A scene
 ``detector.full_well_dn`` sets the well of either chain in DN; the CCD chain converts it
 to electrons through the resolved gain.  A scene
 ``detector.filter`` replaces the reference exposure with the one the filter's
@@ -54,6 +57,7 @@ import numpy as np
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import PROBABILITY, mode_scene_map
 from spindoctor.sim.instruments.resolvers import (
+    default_sun_distance_body_or_none,
     has_surface_scale,
     instrument_default_modes,
     mode_available,
@@ -103,8 +107,10 @@ class DetectorParams:
         detector_model: 'ccd' (electron chain) or 'vidicon' (DN chain).
         data_units: The frame's units, 'raw_dn' or 'calibrated_if', from the
             instrument entry.
-        signal_full_scale_frac: Well fraction a signal of 1.0 fills at the
-            reference exposure (vidicon path).
+        vidicon_dn_per_if: The DN a signal of 1.0 deposits on the vidicon path.  For a
+            camera whose entry states a DN scale, the scale times the scene's exposure
+            times ``(reference / Sun distance) ** 2``; else the well fraction a signal of
+            1.0 fills times ``full_well_dn``.  Read on the vidicon path only.
         full_well_e: Full well in electrons (CCD path), where a pixel clips.
         signal_full_scale_e: The electrons a native pixel collects over the reference
             exposure from a signal of 1.0 (CCD path): the entry's nominal surface
@@ -181,7 +187,7 @@ class DetectorParams:
             records it.
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
-            and for the vidicon chain, whose signal does not scale with the exposure).
+            and for the vidicon chain, which takes none).
         shutter_offset_coefficients: The instrument entry's ``shutter_offset_sec``:
             the time by which the shutter's exposure falls short of the commanded one,
             as polynomial coefficients across the detector.  None for a camera whose
@@ -193,7 +199,7 @@ class DetectorParams:
 
     detector_model: str
     data_units: str
-    signal_full_scale_frac: float
+    vidicon_dn_per_if: float
     full_well_e: float
     signal_full_scale_e: float
     exposure_ref_sec: float
@@ -461,16 +467,28 @@ def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
 
     Returns:
         The distance that :func:`~spindoctor.sim.instruments.sun_distance.resolve_sun_distance_au`
-        resolves from the scene's ``sun`` block and ``time``, for a CCD frame of a camera
-        whose filter table states a reference Sun distance.
+        resolves from the scene's ``sun`` block and ``time``, for a frame whose surface
+        scale follows the Sun distance (see
+        :func:`~spindoctor.sim.instruments.resolvers.has_surface_scale`).  A scene of a
+        camera that has no default body, and states neither ``sun.distance_au`` nor
+        ``sun.distance_body``, gets the camera's reference Sun distance, as a vidicon's
+        scale states it, so its scale needs no correction.
     """
     if not has_surface_scale(scene.instrument, detector_model=detector_model):
         return None
     sun = scene.sun
+    distance_au = None if sun is None else sun.distance_au
+    distance_body = None if sun is None else sun.distance_body
+    if (
+        distance_au is None
+        and distance_body is None
+        and default_sun_distance_body_or_none(scene.instrument) is None
+    ):
+        return None
     return resolve_sun_distance_au(
         scene.instrument,
-        distance_au=None if sun is None else sun.distance_au,
-        distance_body=None if sun is None else sun.distance_body,
+        distance_au=distance_au,
+        distance_body=distance_body,
         time_tdb=scene.time_tdb,
     )
 
@@ -513,6 +531,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         detector_defaults,
         instrument=instrument,
         binning=binning,
+        exposure_sec=exposure_sec,
         sun_distance_au=_scene_sun_distance_au(
             scene, str(value_or(detector_block.detector_model, detector_defaults.detector_model))
         ),
@@ -581,7 +600,7 @@ class _SignalChain(TypedDict):
     detector_model: str
     exposure_ref_sec: float
     quantization: str
-    signal_full_scale_frac: float
+    vidicon_dn_per_if: float
     bias_dn: float
     saturation_dn: float
     full_well_dn: float
@@ -617,12 +636,67 @@ class _Calibration(TypedDict):
     shutter_offset_coefficients: tuple[float, ...] | None
 
 
+def _signal_fraction(detector_block: DetectorOverride, detector_defaults: Detector) -> float:
+    """The well fraction a signal of 1.0 fills: the scene's, else the entry's, else 0.
+
+    An entry that states the DN scale of its vidicon chain states no fraction, and the
+    value is then 0, which no chain reads.
+
+    Parameters:
+        detector_block: The scene ``detector`` block.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+    """
+    if detector_block.signal_full_scale_frac is not None:
+        return float(detector_block.signal_full_scale_frac)
+    if detector_defaults.signal_full_scale_frac is not None:
+        return float(detector_defaults.signal_full_scale_frac)
+    return 0.0
+
+
+def _vidicon_dn_per_if(
+    detector_block: DetectorOverride,
+    detector_defaults: Detector,
+    *,
+    full_well_dn: float,
+    exposure_sec: float,
+    sun_distance_au: float | None,
+) -> float:
+    """The DN a signal of 1.0 deposits on the vidicon chain.
+
+    A camera whose entry states the DN scale of its vidicon chain deposits that scale per
+    second of exposure at its reference Sun distance, and the DN follows the inverse square
+    of the scene's distance from there.  Any other camera deposits the fraction of the DN
+    full scale that the scene or the entry states, whatever the exposure.
+
+    Parameters:
+        detector_block: The scene ``detector`` block.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+        full_well_dn: The resolved DN full scale.
+        exposure_sec: The scene exposure, as commanded; a non-positive one counts as 1 s,
+            as the calibration counts it.
+        sun_distance_au: The scene's distance from the Sun, in AU, or None to take the
+            reference distance.
+
+    Returns:
+        The DN per unit of signal; 0 for a camera that states no vidicon scale and no
+        fraction, which only the CCD chain renders.
+    """
+    chain = detector_defaults.vidicon
+    if chain is not None:
+        distance = chain.reference_sun_distance_au if sun_distance_au is None else sun_distance_au
+        exposure = exposure_sec if exposure_sec > 0.0 else 1.0
+        sun_factor = (chain.reference_sun_distance_au / distance) ** 2
+        return float(chain.dn_per_s_per_if * exposure * sun_factor)
+    return _signal_fraction(detector_block, detector_defaults) * full_well_dn
+
+
 def _resolve_signal_chain(
     detector_block: DetectorOverride,
     detector_defaults: Detector,
     *,
     instrument: str | None,
     binning: int,
+    exposure_sec: float,
     sun_distance_au: float | None,
 ) -> _SignalChain:
     """Resolve the chain, its gain, its well, and the charge a signal of 1.0 deposits.
@@ -632,19 +706,18 @@ def _resolve_signal_chain(
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the catalog lookups.
         binning: The readout mode's binning factor.
+        exposure_sec: The scene exposure, as commanded, which the vidicon's DN scale follows.
         sun_distance_au: The scene's distance from the Sun, in AU, for a camera whose
-            filter table states a reference Sun distance, else None.
+            surface scale follows it.  None for a camera whose does not, and for a vidicon
+            scene that states no distance, which takes the reference distance.
 
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
-        ``quantization``, ``signal_full_scale_frac``, ``bias_dn``, ``saturation_dn``,
+        ``quantization``, ``vidicon_dn_per_if``, ``bias_dn``, ``saturation_dn``,
         ``full_well_dn``, ``gain_state``, ``gain_e_per_dn``, ``full_well_e``, and
         ``signal_full_scale_e``, keyed by name.
     """
     detector_model = str(value_or(detector_block.detector_model, detector_defaults.detector_model))
-    signal_full_scale_frac = float(
-        value_or(detector_block.signal_full_scale_frac, detector_defaults.signal_full_scale_frac)
-    )
     full_well_dn = float(value_or(detector_block.full_well_dn, detector_defaults.full_well_dn))
     gain_state = _resolve_gain_state(detector_defaults, detector_block)
     gain_e_per_dn = float(detector_defaults.gain_table[gain_state])
@@ -653,7 +726,7 @@ def _resolve_signal_chain(
     full_well_e = detector_defaults.full_well_e
     if full_well_e is None or detector_block.full_well_dn is not None:
         full_well_e = full_well_dn * gain_e_per_dn
-    if sun_distance_au is not None:
+    if detector_model == 'ccd' and sun_distance_au is not None:
         # A camera whose filter table states a reference Sun distance leaves out the
         # reference exposure.  A signal of 1.0 deposits the surface rate over one second.
         signal_full_scale_e = resolve_surface_rate(
@@ -664,9 +737,12 @@ def _resolve_signal_chain(
         # The charge a signal of 1.0 deposits over the reference exposure: the entry's
         # nominal surface scale, so the well moves only where pixels clip, or the
         # fraction of the well a scene asks for.
+        # A vidicon entry with a DN scale states no fraction and no electron scale, and the
+        # vidicon chain reads neither.
         entry_scale_e = detector_defaults.signal_full_scale_e
+        fraction = _signal_fraction(detector_block, detector_defaults)
         if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
-            signal_full_scale_e = signal_full_scale_frac * full_well_e
+            signal_full_scale_e = fraction * full_well_e
         else:
             signal_full_scale_e = entry_scale_e
         # A camera with a Sun-scaled surface leaves out the reference exposure.  Only a
@@ -683,7 +759,13 @@ def _resolve_signal_chain(
         'detector_model': detector_model,
         'exposure_ref_sec': exposure_ref_sec,
         'quantization': str(value_or(detector_block.quantization, detector_defaults.quantization)),
-        'signal_full_scale_frac': signal_full_scale_frac,
+        'vidicon_dn_per_if': _vidicon_dn_per_if(
+            detector_block,
+            detector_defaults,
+            full_well_dn=full_well_dn,
+            exposure_sec=exposure_sec,
+            sun_distance_au=sun_distance_au,
+        ),
         'bias_dn': float(
             detector_block.bias_dn
             if detector_block.bias_dn is not None
@@ -853,12 +935,11 @@ def _resolve_calibration(
     exposure_ref_sec = chain['exposure_ref_sec']
     gain_e_per_dn = chain['gain_e_per_dn']
     if chain['detector_model'] == 'vidicon':
-        image_well_dn = chain['signal_full_scale_frac'] * chain['full_well_dn']
+        image_well_dn = chain['vidicon_dn_per_if']
         calibration_scale = image_well_dn / exposure_sec if exposure_sec > 0.0 else image_well_dn
         extra_integration_sec = 0.0
         dark_dn = 0.0
-        # The vidicon chain's signal does not scale with the exposure, so it does not
-        # take a shutter offset.
+        # The vidicon chain's DN scale carries the exposure, so it takes no shutter offset.
         shutter_offset = None
     else:
         image_well_dn = chain['signal_full_scale_e'] / gain_e_per_dn

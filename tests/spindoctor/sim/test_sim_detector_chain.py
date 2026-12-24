@@ -18,6 +18,7 @@ from tests.spindoctor.sim.scenes import (
 )
 
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
@@ -137,14 +138,14 @@ def test_vidicon_target_saturates_on_its_total_charge(
 
 
 def test_vidicon_calibrated_if_is_exposure_invariant() -> None:
-    """The vgiss calibrated path reports the same I/F at 1, 2, and 4 seconds.
+    """The vgiss calibrated path reports the same I/F at three exposures.
 
-    The vidicon forward mapping carries no exposure term, so the calibration
-    inverse must not divide the exposure back out: a scene's I/F is a property
-    of the geometry, not of how long the shutter was open.
+    The vidicon's DN per unit I/F follows the exposure, and the calibration inverse
+    divides that scale back out, so a scene's I/F is a property of the geometry, not of
+    how long the shutter was open.  The longest exposure keeps the disc under the clip.
     """
     peaks = []
-    for exposure in (1.0, 2.0, 4.0):
+    for exposure in (0.075, 0.15, 0.3):
         img, _ = render_scene(_disc('vgiss_1_nac', exposure_sec=exposure))
         peaks.append(float(img.max()))
     assert abs(peaks[1] - peaks[0]) < 0.01
@@ -289,3 +290,67 @@ def test_explicit_poisson_false_render_is_shot_noise_free() -> None:
     # Poisson term would add at this signal level.
     diff = clean_a[32:96, 32:96] - clean_b[32:96, 32:96]
     assert float(diff.std()) < 5.0
+
+
+# The scene of Voyager 2 narrow-angle frame C2676527 (Uranus rings, 15.36 s exposure at 19.1 AU
+# from the Sun), drawn as a disc whose I/F is a ring's.  The frame's pixel fit gave 2664 DN per
+# unit I/F, and the camera's fitted scale predicts 2498, so the I/F per DN is 3.75e-4 to 4.0e-4.
+_C2676527_EXPOSURE_SEC = 15.36
+_C2676527_SUN_AU = 19.1
+_C2676527_RING_ALBEDO = 6.0e-3
+
+
+def _vgiss_disc(
+    exposure_sec: float, sun_au: float, albedo: float, *, instrument: str = 'vgiss_2_nac'
+) -> dict[str, Any]:
+    """A noise-free disc of a given normal albedo on a Voyager camera at a Sun distance."""
+    scene = _disc(instrument, exposure_sec=exposure_sec, sun={'distance_au': sun_au})
+    scene['bodies'][0]['normal_albedo'] = albedo
+    scene['detector'] = zero_bias()
+    return scene
+
+
+def test_a_dim_ring_matched_to_a_real_frame_renders_many_distinct_values() -> None:
+    """A ring-bright disc at C2676527's exposure and Sun distance spans many DN steps.
+
+    The step of one DN is the I/F per DN of the real frame, within its fit scatter.
+    """
+    scene = _vgiss_disc(_C2676527_EXPOSURE_SEC, _C2676527_SUN_AU, _C2676527_RING_ALBEDO)
+    img, _ = render_scene(scene)
+    values = np.unique(img)
+    assert values.size >= 8
+    assert 3.5e-4 < float(np.diff(values).min()) < 4.2e-4
+
+
+def test_doubling_the_vidicon_exposure_halves_the_if_per_dn() -> None:
+    """The DN per unit I/F doubles with the exposure, and the frame's I/F step halves."""
+    steps = []
+    for exposure in (_C2676527_EXPOSURE_SEC / 2, _C2676527_EXPOSURE_SEC):
+        scene = _vgiss_disc(exposure, _C2676527_SUN_AU, _C2676527_RING_ALBEDO)
+        img, _ = render_scene(scene)
+        steps.append(float(np.diff(np.unique(img)).min()))
+    assert steps[0] / steps[1] == pytest.approx(2.0, rel=0.02)
+
+
+def test_doubling_the_vidicon_exposure_keeps_a_calibrated_bodys_mean_if() -> None:
+    """A body bright enough to fill many DN keeps its mean I/F when the exposure doubles."""
+    means = []
+    for exposure in (0.1, 0.2):
+        img, _ = render_scene(_vgiss_disc(exposure, 9.5, 0.5))
+        means.append(float(img[img > 0.25].mean()))
+    assert means[1] == pytest.approx(means[0], rel=0.02)
+
+
+def test_the_vidicon_dn_per_if_follows_the_inverse_square_of_the_sun_distance() -> None:
+    """A camera twice as far from the Sun collects a quarter of the DN per unit I/F."""
+    near = settings_for(_vgiss_disc(1.0, 9.5, 0.5)).detector.vidicon_dn_per_if
+    far = settings_for(_vgiss_disc(1.0, 19.0, 0.5)).detector.vidicon_dn_per_if
+    assert near / far == pytest.approx(4.0, rel=1e-12)
+
+
+def test_the_vidicon_dn_per_if_follows_the_exposure_exactly() -> None:
+    """The DN per unit I/F of a vidicon at its reference distance is the camera's scale times t."""
+    entry = instrument_entry('vgiss_2_nac').detector.vidicon
+    assert entry is not None
+    dn_per_if = settings_for(_vgiss_disc(2.0, entry.reference_sun_distance_au, 0.5))
+    assert dn_per_if.detector.vidicon_dn_per_if == pytest.approx(2.0 * entry.dn_per_s_per_if)

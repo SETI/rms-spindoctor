@@ -41,6 +41,7 @@ from spindoctor.sim.instruments.resolvers import (
     canonical_filter,
     cataloged_filters,
     default_sun_distance_body,
+    default_sun_distance_body_or_none,
     filter_star_flux_scale,
     has_surface_scale,
     resolve_calibration_polarizer_factor,
@@ -605,7 +606,7 @@ def test_a_timed_regression_scene_states_its_sun_distance() -> None:
 def test_every_shipped_default_distance_body_has_a_table_row() -> None:
     """Each camera's default Sun-distance body resolves through the committed table."""
     for name in instrument_catalog.sim_instrument_names():
-        if has_surface_scale(name):
+        if has_surface_scale(name) and default_sun_distance_body_or_none(name) is not None:
             table_distance_au(default_sun_distance_body(name))
 
 
@@ -735,6 +736,27 @@ def test_a_vidicon_override_takes_a_signal_fraction() -> None:
     """The vidicon chain scales its signal by the fraction, which the scene may set."""
     scene = _sun_scene(detector={'detector_model': 'vidicon', 'signal_full_scale_frac': 0.5})
     validate_sim_params(scene)
+
+
+@pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
+def test_a_voyager_camera_takes_a_sun_distance(key: str) -> None:
+    """A Voyager vidicon scales its DN per unit I/F by the Sun distance, so a scene may state it."""
+    scene = frame_scene(instrument='vgiss_2_nac', size=32)
+    scene['sun'] = {key: 9.5 if key == 'distance_au' else 'SATURN'}
+    validate_sim_params(scene)
+
+
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_voyager_camera_refuses_a_scene_signal_scale(key: str) -> None:
+    """The camera's measured DN scale, the exposure, and the Sun distance set the scale."""
+    scene = frame_scene(instrument='vgiss_2_nac', size=32, detector={key: 1.0})
+    with pytest.raises(SimSceneValidationError, match=f'detector.{key} is refused'):
+        validate_sim_params(scene)
+
+
+def test_a_voyager_camera_has_a_surface_scale() -> None:
+    """A Voyager vidicon states a DN scale for its surface, so its sun keys are readable."""
+    assert has_surface_scale('vgiss_2_nac')
 
 
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])

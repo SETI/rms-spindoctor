@@ -23,6 +23,7 @@ from spindoctor.sim.instruments.catalog import instrument_entry, load_instrument
 from spindoctor.sim.instruments.resolvers import (
     FilterCatalogError,
     cataloged_binnings,
+    default_sun_distance_body_or_none,
     downlink_table_names,
     has_surface_scale,
     instrument_default_modes,
@@ -96,10 +97,12 @@ def _check_surface_scale_keys(
 
     A frame whose camera's filter table states a reference Sun distance, and whose
     detector chain is the CCD chain, sets its surface scale from that table, the filter,
-    and the scene's Sun distance.  A scene cannot state the reference exposure or the
-    signal fraction.  A frame without that scale, because its camera lacks a reference
-    distance or its scene selects the vidicon chain, lacks a Sun-scaled surface.  A scene
-    cannot state a Sun distance for it.
+    and the scene's Sun distance.  So does a frame whose camera's entry states the DN
+    scale of its vidicon chain, from that scale, the exposure, and the scene's Sun
+    distance.  A scene cannot state the reference exposure or the signal fraction for
+    either.  A frame without such a scale, because its camera lacks a reference distance
+    or its scene selects a chain the camera has no scale for, lacks a Sun-scaled surface.
+    A scene cannot state a Sun distance for it.
 
     Parameters:
         scene: The typed scene.
@@ -113,13 +116,22 @@ def _check_surface_scale_keys(
     model = detector.detector_model or defaults.detector_model
     reads = ['instrument', 'detector.detector_model']
     if has_surface_scale(scene.instrument, detector_model=model):
+        follows = (
+            'exposure and the Sun distance'
+            if model == 'vidicon'
+            else 'filter table and the Sun distance'
+        )
+        instead = (
+            'sun.distance_au or sun.distance_body'
+            if model == 'vidicon'
+            else 'detector.filter and sun.distance_au or sun.distance_body'
+        )
         for key in ('exposure_ref_sec', 'signal_full_scale_frac'):
             if getattr(detector, key) is not None:
                 raise SimSceneValidationError.for_key(
                     source,
                     f'detector.{key} is refused on instrument {scene.instrument!r}, '
-                    f'whose surface scale follows its filter table and the Sun distance. Set '
-                    f'detector.filter and sun.distance_au or sun.distance_body instead.',
+                    f'whose surface scale follows its {follows}. Set {instead} instead.',
                     at=f'detector.{key}',
                     reads=[f'detector.{key}', *reads],
                 )
@@ -142,11 +154,13 @@ def check_distance_body(scene: Scene, *, source: str) -> None:
 
     The body is the scene's ``sun.distance_body``, else the camera's default body.  The
     distance comes from SPICE at the scene's ``time`` when oops has the body. Otherwise it
-    comes from the committed table.
+    comes from the committed table.  A camera with no default body (a vidicon) takes the
+    reference distance of its scale when the scene states no body, so there is nothing to
+    check.
 
     Parameters:
         scene: The typed scene.  A scene without a body is checked only when its
-            camera has a Sun-scaled surface.
+            camera has a Sun-scaled surface and a default body.
         source: The label that begins each error message.
 
     Raises:
@@ -158,7 +172,10 @@ def check_distance_body(scene: Scene, *, source: str) -> None:
         return
     distance_body = None if sun is None else sun.distance_body
     model = None if scene.detector is None else scene.detector.detector_model
-    if distance_body is None and not has_surface_scale(scene.instrument, detector_model=model):
+    if distance_body is None and (
+        not has_surface_scale(scene.instrument, detector_model=model)
+        or default_sun_distance_body_or_none(scene.instrument) is None
+    ):
         return
     reads = ['sun.distance_body', 'sun.distance_au', 'time', 'instrument']
     if distance_body is not None and not distance_body.strip():

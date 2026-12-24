@@ -322,14 +322,21 @@ def stage_frame(
     return new_sim_frame(settings=settings, scene=typed)
 
 
-#: The exposure, in seconds, at which a Cassini camera collects what the old nominal
-#: surface scale collected in one second.  A Cassini camera's surface rate follows its
-#: filter table and the Sun distance. A one second exposure of a lit surface clips.
+#: The exposure, in seconds, at which a camera collects what the old nominal surface scale
+#: collected in one second.  A Cassini camera's surface rate follows its filter table and
+#: the Sun distance, and a Voyager camera's DN scale follows its exposure and the Sun
+#: distance, so a one second exposure of a lit surface clips.  A Voyager camera's value is
+#: the exposure at which a surface of I/F 1.0 deposits 127.5 DN, half the 8-bit full scale,
+#: at the camera's reference Sun distance.
 NOMINAL_EXPOSURE_SEC: dict[str, float] = {
     'coiss_nac': 0.0426,
     'coiss_calib_nac': 0.0426,
     'coiss_wac': 0.0039,
     'coiss_calib_wac': 0.0039,
+    'vgiss_1_nac': 0.2986,
+    'vgiss_1_wac': 0.0474,
+    'vgiss_2_nac': 0.1926,
+    'vgiss_2_wac': 0.0358,
 }
 
 

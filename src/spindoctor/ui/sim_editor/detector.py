@@ -193,7 +193,8 @@ def detector_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
             values['signal_full_scale_frac'] = detector.signal_full_scale_e / detector.full_well_e
     else:
         values['full_well_dn'] = detector.full_well_dn
-        values['signal_full_scale_frac'] = detector.signal_full_scale_frac
+        if not has_surface_scale(typed.instrument, detector_model=detector.detector_model):
+            values['signal_full_scale_frac'] = detector.vidicon_dn_per_if / detector.full_well_dn
     values['downlink_table'] = default_downlink_table_name(typed.instrument)
     values['contour_step'] = detector.quantization_contour_step
     values['star_color_mag_per_bv'] = declared_value(
@@ -244,10 +245,16 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
             f'This scene uses the {chain} detector model. That model ignores this key.'
         )
     if has_scale:
-        scale_reason = (
-            "The camera's filter table and the scene's Sun distance set the surface scale. "
-            'Set the filter or the Sun distance instead.'
-        )
+        if chain == 'vidicon' and not has_filters:
+            scale_reason = (
+                "The camera's DN scale, the exposure, and the scene's Sun distance set the "
+                'surface scale. Set the exposure or the Sun distance instead.'
+            )
+        else:
+            scale_reason = (
+                "The camera's filter table, and the scene's Sun distance, set the surface "
+                'scale. Set the filter or the Sun distance instead.'
+            )
         reasons['exposure_ref_sec'] = scale_reason
         reasons['signal_full_scale_frac'] = scale_reason
     if not has_scale and detector.get('filter') is not None:

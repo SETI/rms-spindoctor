@@ -213,15 +213,25 @@ BiasTable = dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg]
 
 @dataclass(frozen=True)
 class VidiconChain:
-    """The DN-domain noise of a vidicon's readout.
+    """The DN-domain scale and noise of a vidicon's readout.
+
+    A signal of 1.0 (a surface of I/F 1.0) deposits ``dn_per_s_per_if`` raw DN per second
+    of exposure at the reference Sun distance, and the DN follows the inverse square of the
+    scene's Sun distance from there.
 
     Parameters:
+        dn_per_s_per_if: The raw DN a surface of I/F 1.0 deposits per second of exposure at
+            ``reference_sun_distance_au``.
+        reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
+            holds.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
+    dn_per_s_per_if: Positive
+    reference_sun_distance_au: Positive
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
 
@@ -230,8 +240,11 @@ class VidiconChain:
 class Detector:
     """An entry's detector block: the values of its detector chain.
 
-    Every entry states the first eight keys.  A CCD entry also states its electron
-    chain: the full well, gain table, default gain state, read noise, and dark current.
+    Every entry states the first seven keys, and its signal scale: a CCD entry the
+    fraction ``signal_full_scale_frac`` (read only by a scene that renders it through the
+    vidicon chain), and a vidicon entry the DN scale of its ``vidicon`` chain.  A CCD entry
+    also states its electron chain: the full well, gain table, default gain state, read
+    noise, and dark current.
     An entry whose filter table states a reference Sun distance leaves out
     ``exposure_ref_sec`` and ``signal_full_scale_e``, since the table and the Sun
     distance set its surface scale.  Every other entry states ``exposure_ref_sec``, and
@@ -250,10 +263,12 @@ class Detector:
         full_well_dn: The DN full scale of the vidicon chain.  A CCD entry repeats its
             ADC ceiling here, which only a scene that renders the camera through the
             vidicon chain reads.
-        signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills at
-            the reference exposure, on the vidicon chain.  The CCD chain reads
+        signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills on the
+            vidicon chain, whatever the exposure and the Sun distance.  The CCD chain reads
             ``signal_full_scale_e`` instead, so a CCD entry's value is read only by a
-            scene that renders the camera through the vidicon chain.
+            scene that renders the camera through the vidicon chain.  An entry whose
+            ``vidicon`` chain states a DN scale leaves it out, since that scale follows the
+            exposure and the Sun distance.
         missing_data_rate: The fraction of the pixels lost at random in the downlink.
         quantization: How the frame is quantized to DN.
         cosmic_ray_events_per_pixel_per_sec: The cosmic-ray rate.
@@ -275,8 +290,8 @@ class Detector:
         extra_integration_sec: The time, in seconds, the detector collects light
             beyond the commanded exposure; zero for a detector that states none.
             Everything a frame collects over its exposure collects over the two
-            together.  Only a CCD may state it, since a vidicon's signal does not
-            scale with the exposure.
+            together.  Only a CCD may state it, since a vidicon's DN scale
+            carries its own exposure term.
         shutter_offset_sec: The time, in seconds, by which the shutter's exposure
             falls short of the commanded one, as polynomial coefficients in
             ascending powers of a native sample's position across the detector,
@@ -305,10 +320,10 @@ class Detector:
     bias_dn: BiasDn | BiasTable
     saturation_dn: SaturationDn
     full_well_dn: FullWellDn
-    signal_full_scale_frac: SignalFullScaleFrac
     missing_data_rate: MissingDataRate
     quantization: QuantizationMode
     cosmic_ray_events_per_pixel_per_sec: CosmicRayEventsPerPixelPerSec
+    signal_full_scale_frac: SignalFullScaleFrac | None = None
     exposure_ref_sec: ExposureRefSec | None = None
     bias_ls8b_dn: BiasTable | None = None
     full_well_e: Positive | None = None
@@ -348,16 +363,30 @@ class Detector:
                 at='vidicon',
                 reads=('vidicon', 'detector_model'),
             )
+        if self.signal_full_scale_frac is None and self.vidicon is None:
+            raise RuleError(
+                'a detector states its signal scale as signal_full_scale_frac or as the '
+                'DN scale of its vidicon chain',
+                at='signal_full_scale_frac',
+                reads=('signal_full_scale_frac', 'vidicon'),
+            )
+        if self.signal_full_scale_frac is not None and self.vidicon is not None:
+            raise RuleError(
+                'a detector states its signal scale either as signal_full_scale_frac or as '
+                'the DN scale of its vidicon chain, not both',
+                at='signal_full_scale_frac',
+                reads=('signal_full_scale_frac', 'vidicon'),
+            )
         if model == 'vidicon' and self.extra_integration_sec != 0.0:
             raise RuleError(
-                'a vidicon detector does not scale its signal by the exposure, so it '
+                'a vidicon detector takes its exposure through the DN scale of its chain, so it '
                 'cannot take an extra integration time',
                 at='extra_integration_sec',
                 reads=('extra_integration_sec', 'detector_model'),
             )
         if model == 'vidicon' and self.shutter_offset_sec is not None:
             raise RuleError(
-                'a vidicon detector does not scale its signal by the exposure, so it '
+                'a vidicon detector takes its exposure through the DN scale of its chain, so it '
                 'cannot take a shutter offset',
                 at='shutter_offset_sec',
                 reads=('shutter_offset_sec', 'detector_model'),

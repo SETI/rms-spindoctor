@@ -570,8 +570,8 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 'base: vgiss_1_nac\ndetector: {extra_integration_sec: 1.0e-3}\n'
             )
         },
-        r'^cam\.yaml: cam: detector\.extra_integration_sec: a vidicon detector does not scale '
-        r'its signal by the exposure, so it cannot take an extra integration time',
+        r'^cam\.yaml: cam: detector\.extra_integration_sec: a vidicon detector takes its '
+        r'exposure through the DN scale of its chain, so it cannot take an extra integration time',
         'extra-integration-on-a-vidicon',
     ),
     (
@@ -613,8 +613,8 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 'base: vgiss_1_nac\ndetector: {shutter_offset_sec: [1.0e-3]}\n'
             )
         },
-        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a vidicon detector does not scale '
-        r'its signal by the exposure, so it cannot take a shutter offset',
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a vidicon detector takes its '
+        r'exposure through the DN scale of its chain, so it cannot take a shutter offset',
         'shutter-offset-on-a-vidicon',
     ),
     (

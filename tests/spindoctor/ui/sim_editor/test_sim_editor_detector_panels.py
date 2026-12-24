@@ -369,13 +369,14 @@ def test_an_unset_filter_is_blank(model: Any) -> None:
     assert combo.currentText() == ''
 
 
-def test_the_reference_exposure_is_grayed_out_on_the_vidicon_chain(model: Any) -> None:
-    """The vidicon chain ignores detector.exposure_ref_sec, so its row is grayed out."""
+def test_the_reference_exposure_is_grayed_out_on_a_voyager_camera(model: Any) -> None:
+    """A Voyager camera sets its scale by the exposure and the Sun distance, so it is grayed."""
     model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert row.unavailable == (
-        'This scene uses the vidicon detector model. That model ignores this key.'
+        "The camera's DN scale, the exposure, and the scene's Sun distance set the surface "
+        'scale. Set the exposure or the Sun distance instead.'
     )
 
 
@@ -410,7 +411,7 @@ _CHECKABLE_KEYS = (
 
 
 # The detector parameters that only the vidicon chain reads.
-_VIDICON_ONLY = ('full_well_dn', 'signal_full_scale_frac')
+_VIDICON_ONLY = ('full_well_dn', 'vidicon_dn_per_if')
 
 
 def _resolved_detector(scene: dict[str, Any]) -> dict[str, Any]:

@@ -122,8 +122,9 @@ def test_read_noise_absent_is_zero_on_the_floor() -> None:
 
 # A calibrated camera of each chain, so the calibration residuals take effect.
 _CHAIN_CAMERAS = {'ccd': 'coiss_calib_nac', 'vidicon': 'vgiss_2_nac'}
-# A camera of each chain that states its own reference exposure, which the scene may set.
-_EXPOSURE_REF_CAMERAS = {'ccd': 'gossi', 'vidicon': 'vgiss_2_nac'}
+# A CCD camera that states its own reference exposure, which the scene may set, rendered
+# through each chain.  A camera whose vidicon states a DN scale refuses the key.
+_EXPOSURE_REF_CAMERA = 'gossi'
 # A cosmic-ray rate every frame of the check below carries, so the keys that shape a
 # hit have hits to shape.
 _BASE_RATE = 0.01
@@ -170,7 +171,12 @@ def test_a_chain_reads_exactly_its_declared_noise_keys(chain: str, path: str) ->
 def test_a_chain_reads_the_reference_exposure_when_declared(chain: str) -> None:
     """Changing detector.exposure_ref_sec changes the frame exactly when the chain is
     declared to read it."""
-    camera = _EXPOSURE_REF_CAMERAS[chain]
-    base = _run_detector(0.3, size=64, instrument=camera)
-    changed = _run_detector(0.3, size=64, instrument=camera, detector={'exposure_ref_sec': 0.37})
+    model = {'detector_model': chain}
+    base = _run_detector(0.3, size=64, instrument=_EXPOSURE_REF_CAMERA, detector=model)
+    changed = _run_detector(
+        0.3,
+        size=64,
+        instrument=_EXPOSURE_REF_CAMERA,
+        detector={**model, 'exposure_ref_sec': 0.37},
+    )
     assert (not np.array_equal(base, changed)) == (chain in EXPOSURE_REF_READERS)

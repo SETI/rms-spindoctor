@@ -71,6 +71,7 @@ __all__ = [
     'cataloged_filters',
     'default_downlink_table_name',
     'default_sun_distance_body',
+    'default_sun_distance_body_or_none',
     'downlink_table_names',
     'filter_star_flux_scale',
     'has_surface_scale',
@@ -580,8 +581,8 @@ def resolve_integration_sec(scene: 'Scene') -> float:
     one a frame's label gives.  A camera with a shutter offset
     (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
     the exposure its calibration divides by.  A scene rendered through the vidicon
-    chain collects for its exposure alone, since that chain's signal does not scale
-    with the exposure.
+    chain collects for its exposure alone, since that chain takes neither an extra
+    integration time nor a shutter offset.
 
     Parameters:
         scene: The typed scene, whose ``instrument``, ``exposure_sec`` (1 s when absent),
@@ -821,26 +822,59 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
 
 
 def has_surface_scale(instrument: str | None, *, detector_model: str | None = None) -> bool:
-    """Whether a frame's surface scale follows its filter table and the Sun distance.
+    """Whether a frame's surface scale follows the Sun distance.
+
+    Two kinds of frame do.  A CCD frame of a camera whose filter table states a reference
+    Sun distance collects light in proportion to its filter's rate and the inverse square
+    of the distance.  A vidicon frame of a camera whose ``vidicon`` chain states a DN scale
+    deposits DN in proportion to the exposure and the inverse square of the distance.  Both
+    take the scene's ``sun.distance_au`` or ``sun.distance_body`` (see
+    :mod:`spindoctor.sim.instruments.sun_distance`).
 
     Parameters:
         instrument: The sim instrument name.
-        detector_model: The detector model that the frame renders with, or None for a
-            frame that renders with a CCD chain.  Only the CCD chain reads the surface
-            rate.
+        detector_model: The detector model that the frame renders with, or None for the
+            model of the camera's entry.
 
     Returns:
-        True when the camera's filter table states a reference Sun distance and the frame
-        renders with the CCD chain.  False for a camera whose surface scale is its
-        detector's unitless pair or a frame that overrides the chain with another.
+        True when the frame renders with the CCD chain and the camera's filter table states
+        a reference Sun distance, or renders with the vidicon chain and the camera's entry
+        states the DN scale of its vidicon chain.  False for a camera whose surface scale
+        is its detector's unitless pair, or a frame that overrides the chain with one the
+        camera has no scale for.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    entry = instrument_entry(instrument)
+    model = detector_model or entry.detector.detector_model
+    if model == 'vidicon':
+        return entry.detector.vidicon is not None
+    filters = entry.filters
+    if filters is None or filters.reference_sun_distance_au is None:
+        return False
+    return model == 'ccd'
+
+
+def default_sun_distance_body_or_none(instrument: str | None) -> str | None:
+    """Return the body whose Sun distance a scene takes when it states none, if the camera has one.
+
+    A camera whose filter table states a default body takes that body's distance.  A camera
+    that states none, such as a vidicon, takes the reference Sun distance of its scale
+    instead.
+
+    Parameters:
+        instrument: The sim instrument name.
+
+    Returns:
+        The body's SPICE name, or None when the camera has no filter table or its table
+        states no default body.
 
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
     filters = instrument_entry(instrument).filters
-    if filters is None or filters.reference_sun_distance_au is None:
-        return False
-    return detector_model in (None, 'ccd')
+    return None if filters is None else filters.default_sun_distance_body
 
 
 def default_sun_distance_body(instrument: str | None) -> str:

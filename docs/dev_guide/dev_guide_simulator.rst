@@ -1271,9 +1271,10 @@ the light of the scene and its stars, the dark current, the cosmic rays and othe
 radiation hits, the hot pixels' rate charge, and the bright/dark pairs. The sky's
 faint star limit follows it too, and the frame-transfer smear's share of each column
 falls as it grows. A calibrated product divides by ``exposure_sec`` alone, the only
-exposure its label gives. The vidicon chain's signal does not scale with the
-exposure, so a vidicon entry cannot state an extra integration time, and a scene that
-renders a CCD camera through the vidicon chain collects for ``exposure_sec`` alone.
+exposure its label gives. The vidicon chain takes the exposure through its DN scale
+(see :ref:`sim-detector-stage`), so a vidicon entry cannot state an extra integration
+time, and a scene that renders a CCD camera through the vidicon chain collects for
+``exposure_sec`` alone.
 
 A detector that states ``shutter_offset_sec`` opens its shutter for less than the
 commanded exposure. The offset varies across the detector, and each frame column takes
@@ -1564,7 +1565,12 @@ The Cassini cameras' table and its measurement are on the Cassini page
 **The vidicon path.** The Voyager vidicon
 (:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch)
 is not photon-noise dominated, so it skips the electron conversion: the signal
-maps straight to the 8-bit DN full scale, the target saturates where the charge
+maps to DN through the chain's DN per unit I/F, which for a Voyager camera is the
+camera's ``dn_per_s_per_if`` times the exposure times the square of the ratio of its
+``reference_sun_distance_au`` to the scene's Sun distance (a scene that states neither
+``sun.distance_au`` nor ``sun.distance_body`` takes the reference distance), and for
+another vidicon camera is ``signal_full_scale_frac`` times the full scale. The target
+saturates where the charge
 stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
 together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
 line-correlated read-noise term (a per-line offset plus a within-line white
@@ -1917,7 +1923,9 @@ The keys of an entry, all directly under the instrument's top-level key:
        a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
-       the vidicon chain),
+       the vidicon chain; a ``vidicon`` entry that states ``dn_per_s_per_if`` and
+       ``reference_sun_distance_au`` in its ``vidicon`` block leaves it out, and one that
+       leaves them out states it),
        ``missing_data_rate``, ``quantization``, and
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
@@ -1926,8 +1934,11 @@ The keys of an entry, all directly under the instrument's top-level key:
        by a camera whose filter table states a reference Sun distance,
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
-       ``vidicon`` entry states the ``vidicon`` read-noise sub-map, which only a vidicon
-       may carry. Optional: the cosmic-ray dwell, amplitude, and spread, and
+       ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
+       may carry: the read-noise terms, and, for a camera whose surface scale follows
+       its exposure and the Sun distance (the Voyager cameras), the measured
+       ``dn_per_s_per_if`` (DN per second per unit I/F at the reference distance) and
+       the ``reference_sun_distance_au`` it is stated at. Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
        exposure (zero when left out; at least 0 and below 0.1 s; a ``vidicon`` entry
        may not state it), and ``shutter_offset_sec``, the time by which the shutter's

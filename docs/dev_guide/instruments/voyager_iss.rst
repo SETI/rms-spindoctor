@@ -618,13 +618,86 @@ so a smeared zero-point star loses more light outside the aperture than the kern
 the open item on the zero-point stars' exposures). The Voyager 1 estimate is sized in the simulator's own DN chain rather than measured as a
 raw-pixel aperture sum, so the two factors do not apply to it.
 
-The simulator's vidicon chain works in raw DN, and it converts DN to I/F at 127.5
-DN per unit I/F at every exposure. The archive's calibration depends on the
-exposure and the filter: at 0.48 s through the clear filter it maps about 30 raw
-DN to I/F 1 on the narrow angle camera and about 150 on the wide angle camera. So
-a simulated narrow angle star at that exposure has the real star's raw DN but
-reads about four times fainter in I/F, while a wide angle star reads about the
-same.
+The simulator's vidicon chain works in raw DN. A surface of unit I/F deposits
+``dn_per_s_per_if`` x ``exposure_sec`` x (``reference_sun_distance_au`` / Sun
+distance)\ :sup:`2` raw DN, capped at the full scale, and the calibration inverse
+divides the same factor out, so a calibrated frame reads the same I/F at every
+exposure and Sun distance, while the DN step of one raw DN, in I/F, follows both. A
+star's DN follows its own zero point, and the two scales are independent, so a
+simulated star at a given exposure has the real star's raw DN and the I/F that the
+archive's calibration gives that DN.
+
+**Surface DN scale.** Each camera's scale is measured on its own pairs of RAW and
+CALIB products (``util/vgiss_dn_scale/measure_dn_scale.py``, outputs in
+``util/vgiss_dn_scale/results``). Each pair is a clear-filter, low-gain frame at full
+frame whose shutter was open. A frame keeps the pixels where the RAW and CLEANED
+products agree, that read between 25 and 180 raw DN, and that are not in the
+10-pixel border, and where the calibrated I/F is above the frame's median by six robust
+sigmas, which leaves the lit surface and drops the sky. The CALIB product scales its
+counts by the ``REFLECTANCE_SCALING_FACTOR`` of its own label, which is 1e-4 on some
+frames and 1e-5 on others. A frame's slope of raw DN against I/F is its DN per unit
+I/F, and dividing it by the exposure and by (9.5 AU / Sun distance)\ :sup:`2`, with
+the Sun distance the planet's from SPICE at the frame's time, gives the camera's scale
+``K``. The fit of log ``K`` against log exposure and log of the inverse squared Sun
+distance tests both scalings with a free exponent each.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - ``K`` (DN per s per unit I/F at 9.5 AU)
+     - Frames kept of fitted
+     - Exposure (s)
+     - Sun distance (AU)
+     - Scatter of one frame
+     - Exposure exponent
+     - Inverse-square exponent
+   * - ``vgiss_1_nac``
+     - 427
+     - 22 of 24
+     - 0.03 to 15.4
+     - 5.3 to 9.5
+     - 3.8%
+     - 0.997 +- 0.005
+     - 1.04 +- 0.01
+   * - ``vgiss_1_wac``
+     - 2690
+     - 24 of 24
+     - 0.04 to 3.8
+     - 5.3 to 9.5
+     - 10.1%
+     - 0.98 +- 0.02
+     - 1.03 +- 0.08
+   * - ``vgiss_2_nac``
+     - 662
+     - 23 of 24
+     - 0.12 to 46.1
+     - 5.3 to 30.2
+     - 3.9%
+     - 0.989 +- 0.010
+     - 0.99 +- 0.01
+   * - ``vgiss_2_wac``
+     - 3560
+     - 22 of 24
+     - 0.06 to 11.5
+     - 5.3 to 30.2
+     - 6.2%
+     - 0.984 +- 0.006
+     - 1.02 +- 0.01
+
+Every camera's exposure and inverse-square exponents are within 0.1 of 1, so
+the scale follows both. The frames are Jupiter and Saturn on the Voyager 1 cameras, and
+Jupiter, Saturn, Uranus, and Neptune on the Voyager 2 cameras, so the Voyager 1
+cameras' Sun distance leverage is a factor of 1.8, and the wide angle camera's
+inverse-square exponent has an error of 0.08. The kept frames are those within three
+sigma of the fit; the scatter is the per-frame spread of ``K`` about the fit. The
+archive's calibration is mildly nonlinear in raw DN, with the local I/F per DN
+varying about 10% between 32 and 255 DN, so each slope averages it and has a
+systematic error of about 5%. The Voyager 2 narrow angle frame C2676527 (rings of
+Uranus, 15.36 s at 19.1 AU) has 2660 DN per unit I/F in its own pixels, against 2500
+from the camera's scale, which is 3.75e-4 and 4.0e-4 I/F per DN. Other filters use the
+clear scale, because the filters' relative transmission is not measured on these
+frames. Each camera's value is its own, and the scales are not interchangeable.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
 frames, and includes the blur of the archive's resampling to the GEOMED grid:
@@ -1030,16 +1103,21 @@ author should expect a frame to span about 0.012 to 1. A tool scaled for a DN fr
 shows a Voyager frame as black.
 
 The calibration inverse subtracts the bias pedestal and then adds a calibrated
-sky residual of 1.5 DN, 0.0118 I/F, so the dark sky sits above the marker, as on
-the real products. In five archived frames, four Voyager 2 star frames from
-``VGISS_8210`` and one Voyager 1 dark frame from ``VGISS_5101``, the central 800
-by 800 pixels sit on a positive calibration residual between 6.6e-4 and 3.2e-2
-I/F: the first percentile is above zero in every frame, and at most 0.03% of
-those pixels are exactly 0. Half a DN off the whole-DN grid, the simulated
-residual keeps every digitized pixel off 0. Under ``instrument_defaults`` the
-vidicon read noise and banding (0.40 DN rms) take a sky pixel below 0 only on a 1.5 DN
-excursion, about 7 pixels in 100,000, so the sky's first percentile stays
-positive.
+sky residual, a constant I/F for each camera (0.0035, 0.00056, 0.0023, and 0.00042 on
+``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``), so the dark
+sky sits above the marker, as on the real products. The value is 1.5 raw DN on the
+camera's DN scale at an effective exposure of 1 s, the exposure of a scene that states
+none. Half a DN off the whole-DN grid, the residual keeps every digitized pixel off 0
+at that exposure. At a shorter effective exposure the same I/F is fewer DN, so the
+pedestal is smaller than 1.5 DN, and the vidicon read noise and banding (0.40 DN rms) can
+take a sky pixel to 0; at a longer one it is larger. In the GEOMED products of the
+frames that the DN scale was measured on, the sky level has a median between -9.5e-4
+and 1.1e-3 I/F, and it varies from frame to frame by far more than one constant
+covers, because it is the residue of a dark subtraction in DN. In five archived
+frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark frame
+from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
+residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every
+frame, and at most 0.03% of those pixels are exactly 0.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
@@ -1101,7 +1179,8 @@ measured Voyager 1 twist may differ between the two cameras by far more than the
 placeholder. Roll fitting stays off, as the cameras ship.
 
 The simulated frames are in I/F, and the exposure does not change a simulated
-body's brightness. Each body's normal albedo sets its brightness from its real
+body's brightness in I/F; it sets the raw DN that the body deposits, and so the I/F
+step of one DN. Each body's normal albedo sets its brightness from its real
 frame: the brightest 1% of the simulated disc matches the brightest 1% of the real
 one, both measured in I/F above the sky. The moon, shaded with the default
 lunar-Lambert law, takes 0.357 and peaks near I/F 0.44, where the real disc peaks
@@ -1235,12 +1314,12 @@ Open items
   are not among the published widths.
 * Model the archive despike that damages Voyager star cores. The cleaned, calibrated,
   and GEOMED products carry it, and simulated stars have undamaged cores.
-* The Voyager 1 simulator cameras keep an estimated star zero point, and the
-  simulator converts vidicon DN to I/F at one scale for every exposure and
-  filter, so for equal raw DN a simulated star's I/F is the real one's times
-  the archive's scale divided by the simulator's (about 30 / 127.5 for the
-  narrow angle camera at 0.48 s through the clear filter).
-* The simulator's calibrated sky residual is one constant, 0.0118 I/F, where the
-  real GEOMED sky level varies about 50x between frames.
+* The Voyager 1 simulator cameras keep an estimated star zero point.
+* The surface DN scale of every filter is the clear one. Measure each filter's scale
+  from RAW and CALIB pairs through that filter.
+* The simulator's calibrated sky residual is one constant for each camera, where the
+  real GEOMED sky level varies about 50x between frames and its median on some frames
+  is below 0, and the pedestal is 1.5 DN only at an effective exposure of 1 s. State the
+  pedestal in DN, so that it follows the exposure.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
