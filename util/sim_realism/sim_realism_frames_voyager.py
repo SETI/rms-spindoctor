@@ -12,7 +12,6 @@ it registers its reader for the ``VGISS`` cohort (see
 
 from __future__ import annotations
 
-import warnings
 from typing import Any
 
 from util.sim_realism.sim_realism_support import FrameSettings, register_frame_settings_reader
@@ -37,20 +36,24 @@ def voyager_frame_settings(
 
     Returns:
         The frame's settings, with the Sun distance in AU.  The filter is None when the
-        label gives none or the instrument catalogs no DN scale for it (a warning gives the
-        image ID in the second case, and the matched scene renders at the CLEAR scale).
+        label gives none, and the matched scene renders at the CLEAR scale.  A label that
+        names a filter without a cataloged DN scale gives the reason the match leaves the
+        frame out, with the image ID, the filter, and the measured ones, since a twin
+        cannot stand in a different filter.
     """
     sun_distance_au = obs.sun_distance_au()
     filter_name: str | None = obs.subfields.get('filter')
     if filter_name is None:
         return FrameSettings(sun_distance_au=sun_distance_au)
-    if canonical_filter(instrument, filter_name) not in cataloged_filters(instrument):
-        warnings.warn(
-            f'{image_id}: filter {filter_name} is not cataloged for {instrument}; '
-            'its matched scene uses the CLEAR scale',
-            stacklevel=3,
+    measured = cataloged_filters(instrument)
+    if canonical_filter(instrument, filter_name) not in measured:
+        return FrameSettings(
+            sun_distance_au=sun_distance_au,
+            excluded_reason=(
+                f'{image_id}: filter {filter_name} has no measured DN scale for {instrument}; '
+                f'measured filters: {", ".join(sorted(measured))}'
+            ),
         )
-        return FrameSettings(sun_distance_au=sun_distance_au)
     return FrameSettings(
         filter_name=canonical_filter(instrument, filter_name), sun_distance_au=sun_distance_au
     )

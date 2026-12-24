@@ -151,6 +151,9 @@ class FrameSettings:
         sun_distance_au: The frame's distance from the Sun in AU, which a camera whose
             surface scale follows it renders the matched scene at, or None to take
             the instrument's default distance.
+        excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
+            whose label names a filter that the instrument has no measured scale for is
+            left out, since its twin could not render in that filter.
     """
 
     filter_name: str | None = None
@@ -160,6 +163,7 @@ class FrameSettings:
     lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
     sun_distance_au: float | None = None
+    excluded_reason: str | None = None
 
 
 # A reader of a real frame's commanded settings: it takes the real observation and

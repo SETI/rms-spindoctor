@@ -88,7 +88,8 @@ ILLUMINATED_SIGMAS = 6.0
 #: The fewest illuminated pixels a frame needs for its fit to be kept.
 MIN_PIXELS = 3000
 
-#: The fits a camera takes before it stops, and the good fits it needs to stop early.
+#: The fits that each (camera, filter) queue takes before it stops, and the good fits that
+#: queue needs to stop early.
 MAX_TRIED = 60
 GOOD_WANTED = 24
 
@@ -547,7 +548,7 @@ def main() -> None:
     summary: dict[str, Any] = {
         'reference_sun_distance_au': REFERENCE_SUN_DISTANCE_AU,
         'unit': 'raw DN per second per unit I/F, at the reference Sun distance',
-        'frames_tried_per_camera_at_most': MAX_TRIED,
+        'frames_tried_per_camera_and_filter_at_most': MAX_TRIED,
         'volumes_skipped_for_index_row_mismatch': skipped,
         'cameras': {},
     }

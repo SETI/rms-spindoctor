@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
-from util.sim_realism.sim_realism import FrameRecord, _matched_scene_for_record
+from util.sim_realism.sim_realism import (
+    FrameRecord,
+    _frame_samples_real,
+    _matched_scene_for_record,
+    discover_cohort,
+)
 from util.sim_realism.sim_realism_frames_voyager import voyager_frame_settings
 from util.sim_realism.sim_realism_support import FrameSettings, frame_settings_reader
 
@@ -33,10 +39,38 @@ def test_a_label_without_a_filter_leaves_the_twin_clear() -> None:
     assert _settings(None).filter_name is None
 
 
-def test_an_uncataloged_filter_warns_and_stays_clear() -> None:
-    """A filter with no measured DN scale warns with the image ID and gives None."""
-    with pytest.warns(UserWarning, match='C1205021.*not cataloged'):
-        assert _settings('NOSUCH').filter_name is None
+def test_an_unmeasured_filter_leaves_the_frame_out_with_its_reason() -> None:
+    """A filter with no measured DN scale names itself, the image, and the measured ones."""
+    settings = _settings('NOSUCH')
+    assert settings.filter_name is None
+    assert settings.excluded_reason is not None
+    assert 'C1205021' in settings.excluded_reason
+    assert 'NOSUCH' in settings.excluded_reason
+    assert 'CLEAR' in settings.excluded_reason
+
+
+def test_a_measured_filter_or_a_missing_label_is_kept() -> None:
+    """Only a named filter without a scale leaves a frame out."""
+    assert _settings('GREEN').excluded_reason is None
+    assert _settings(None).excluded_reason is None
+
+
+def test_the_match_leaves_out_a_frame_of_an_unmeasured_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real-frame step warns with the reason and returns nothing for such a frame."""
+    sidecar = discover_cohort()['vgiss_2_nac'][0]
+    frame = SimpleNamespace(
+        subfields={'filter': 'NOSUCH'},
+        sun_distance_au=lambda: _NEPTUNE_AU,
+        data=np.zeros((64, 64)),
+        data_shape_vu=(64, 64),
+        texp=1.0,
+    )
+    monkeypatch.setattr('util.sim_realism.sim_realism._load_real_obs', lambda _sidecar: frame)
+    monkeypatch.setattr('util.sim_realism.sim_realism._resolve_image_url', lambda url: url)
+    with pytest.warns(UserWarning, match='left out of the match.*NOSUCH'):
+        assert _frame_samples_real(sidecar, 'vgiss_2_nac') is None
 
 
 def test_a_voyager_frame_states_its_sun_distance() -> None:

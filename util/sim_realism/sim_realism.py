@@ -49,6 +49,7 @@ from __future__ import annotations
 import argparse
 import os
 import time
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -367,8 +368,11 @@ def _stratum_label(exposure_sec: float | None) -> str:
 
 def _frame_samples_real(
     sidecar: Sidecar, instrument: str, *, study: LawStudyInputs | None = None
-) -> tuple[FrameSamples, FrameRecord, ArtifactRates]:
+) -> tuple[FrameSamples, FrameRecord, ArtifactRates] | None:
     """Extract every sample the FOMs need from one real frame.
+
+    A frame whose reader gives a reason to leave it out warns with the reason and
+    returns None, so no pair is matched in a different filter.
 
     A calibrated frame's moons are also measured for the photometric-law study when
     ``study`` is given.
@@ -404,6 +408,9 @@ def _frame_samples_real(
             instrument=instrument,
             image_path=_resolve_image_url(sidecar.image_url),
         )
+        if settings.excluded_reason is not None:
+            warnings.warn(f'left out of the match: {settings.excluded_reason}', stacklevel=2)
+            return None
         record.filter_name = settings.filter_name
         record.gain_state = settings.gain_state
         record.quantization = settings.quantization
@@ -841,7 +848,10 @@ def run_realism_match(
         sidecars_by_id = {s.image_id: s for s in sidecars}
         real_frames: list[FrameSamples] = []
         for sidecar in sidecars:
-            frame_samples, record, rates = _frame_samples_real(sidecar, instrument, study=study)
+            real = _frame_samples_real(sidecar, instrument, study=study)
+            if real is None:
+                continue
+            frame_samples, record, rates = real
             # The study takes every real limb peak, before pairing drops those whose
             # matched frame measured none.
             if study is not None:
