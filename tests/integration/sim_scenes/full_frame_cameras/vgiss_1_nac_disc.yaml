@@ -15,9 +15,10 @@ exposure_sec: 0.24
 # instrument_defaults turns on the camera's vidicon chain: the line and pixel
 # read noise, the banding, and the PSF and distortion residual.
 #
-# A Voyager frame renders in I/F, and the simulator's vidicon DN scale has no
-# exposure term (#907), so the exposure does not change the disc.  The body
-# shades with the default lunar-Lambert law, and its normal albedo of 0.357
+# A Voyager frame renders in I/F.  The vidicon's DN scale follows the filter
+# and the exposure, and this scene's CLEAR filter at 0.24 s gives 102.5 raw DN
+# per unit I/F at the reference Sun distance, so the disc's peak reads about
+# 46 DN.  The body shades with the default lunar-Lambert law, and its normal albedo of 0.357
 # puts the brightest 1% of the disc where the real frame's is: 0.41 I/F above
 # the sky on C1630824.  Both frames are measured the same way, from the image
 # alone: the sky is the image median, the disc is the largest region of the
@@ -27,8 +28,8 @@ exposure_sec: 0.24
 # albedo as the realism match measures it is not available, because the match
 # does not measure this frame; both frames are in I/F, so the image alone
 # gives the brightness.  At a normal albedo of 1 the disc peaked at I/F 1.56,
-# three times the real frame's 0.5; it now peaks at 0.44, far below the 1.85
-# I/F of the camera's 255 DN clip.
+# three times the real frame's 0.5; it now peaks at 0.44, far below the 2.49
+# I/F of the camera's 255 DN clip at this scale.
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of
 # the image library's Voyager frames.  No Voyager 1 twist is measured, since no

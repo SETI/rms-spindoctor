@@ -14,7 +14,7 @@ exposure_sec: 0.48
 # and returns spurious, and the two-star match and the refinement carry the
 # answer (fused confidence 0.83).  Its brightest star, V 2.6 (beta1 Sco, S2),
 # has a V 4.5 companion 1.1 px away (beta2 Sco, S6).  The real pair peaks 44
-# raw DN above the sky (I/F 0.27), and the simulated pair 24 DN.  The real
+# raw DN above the sky (I/F 0.27), and the simulated pair 39 DN.  The real
 # pair holds 360 DN in a 6 px raw aperture, 0.47 mag more than the camera's
 # star zero point gives the pair (234 DN).  The simulator also spreads the zero
 # point's raw-pixel flux over GEOMED pixels, where a real star holds about 1.36
