@@ -1561,6 +1561,11 @@ lunar-Lambert law, takes 0.357 and peaks near I/F 0.44, where the real disc peak
 near 0.5. Saturn takes 0.357, and its ring albedos are scaled with it, so each ring
 keeps its brightness relative to the disc.
 
+A scene modeled on a frame away from Saturn states that frame's Sun distance, which
+scales the vidicon's DN per unit I/F from its 9.5 AU reference. The Ganymede disc
+states 5.266 AU (C1630824), and the two Voyager 2 star fields state 30.359 AU
+(C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
+
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a
   Voyager 1 frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.26 to
   0.84 px off over 24 draws, at medium confidence, from the disc correlation, the

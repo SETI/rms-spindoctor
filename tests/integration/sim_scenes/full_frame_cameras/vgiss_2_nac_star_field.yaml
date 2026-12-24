@@ -20,9 +20,11 @@ exposure_sec: 0.48
 # 4.28, peak 235 and 175 DN above the simulated sky, against the 167 and 115 raw
 # DN of the real frame.  The simulated vidicon does not compress them as the
 # real one does, and the camera's kernel, which carries the archive's resample
-# blur, lowers their peaks.  At this CLEAR frame's 0.48 s the camera's DN scale
-# is 316 raw DN per unit I/F, so the brightest peak reads 0.74 in I/F, against
-# 2.97 on the real frame.
+# blur, lowers their peaks.  The scene states the Sun distance of C1205021, 30.359
+# AU, the spacecraft's distance at the frame's midtime (Voyager 2 near Neptune).  At
+# this CLEAR frame's 0.48 s the camera's DN scale is 316 raw DN per unit I/F at the
+# 9.5 AU reference and 30.9 at that distance, so the brightest peak reads 7.6 in I/F,
+# against 2.97 on the real frame.
 #
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
 # turned to point mostly along -u.  The roll is the camera's measured mean
@@ -40,6 +42,8 @@ artifacts:
   instrument_defaults: true
 sky_counts: {}
 bodies: []
+sun:
+  distance_au: 30.359
 stars:
   - {name: S1, v: 1330.07, u: 886.10, vmag: 3.68}
   - {name: S2, v: 757.08, u: 411.51, vmag: 3.86}

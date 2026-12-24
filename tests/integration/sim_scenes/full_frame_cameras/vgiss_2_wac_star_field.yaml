@@ -21,7 +21,9 @@ exposure_sec: 0.48
 # times its raw sum (#1317).  The sky_counts field adds the faint stars no
 # catalog lists.  instrument_defaults turns on the camera's vidicon chain:
 # the line and pixel read noise, the banding, and the PSF and distortion
-# residual.
+# residual.  The scene states C1204825's Sun distance, 30.359 AU, the
+# spacecraft's distance at the frame's midtime (Voyager 2 near Neptune), which
+# scales the vidicon's DN scale from its 9.5 AU reference.
 #
 # The planted offset, 35.2 px up and right, lies inside the 28 to 49 px of the
 # image library's Voyager frames.  The roll is the camera's measured mean
@@ -43,6 +45,8 @@ artifacts:
   instrument_defaults: true
 sky_counts: {}
 bodies: []
+sun:
+  distance_au: 30.359
 stars:
   - {name: S1, v: -84.05, u: 56.58, vmag: 2.28}
   - {name: S2, v: 767.00, u: 375.80, vmag: 2.60}
