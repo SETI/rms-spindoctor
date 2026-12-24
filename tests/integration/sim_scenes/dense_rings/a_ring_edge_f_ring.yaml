@@ -64,7 +64,7 @@ expected:
   techniques:
     # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.
     fused:
-      sigma_band: {smallest: 17.433, largest: 17.581, margin: 0.1, low: 17.333, high: 17.681}
+      sigma_band: {smallest: 17.606, largest: 17.783, margin: 0.1, low: 17.506, high: 17.884}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.

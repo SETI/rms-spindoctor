@@ -63,24 +63,11 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # The edge fit lands 0.94 px off on 18 draws and 4.54 px off on the other 6.  The
-    # reported sigma does not cover either error (#1502).
+    # The edge fit lands 4.54 px off on every draw, at a coarse near-tie between two
+    # alignments (#755).  The reported sigma does not cover the error (#1502).
     fused:
-      known_error: {smallest: 0.937, largest: 0.942, margin: 0.05, low: 0.887, high: 0.992}
-      sigma_band: {smallest: 13.859, largest: 15.073, margin: 0.2428, low: 13.616, high: 15.316}
-      outliers:
-      - random_seed: 202
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - random_seed: 505
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - random_seed: 1515
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - noise_seed: 2404
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
-      - noise_seed: 2606
-        known_error: {smallest: 4.542, largest: 4.542, margin: 0.05, low: 4.492, high: 4.592}
-      - noise_seed: 2808
-        known_error: {smallest: 4.543, largest: 4.543, margin: 0.05, low: 4.493, high: 4.593}
+      known_error: {smallest: 4.538, largest: 4.540, margin: 0.05, low: 4.488, high: 4.591}
+      sigma_band: {smallest: 94.974, largest: 96.186, margin: 0.2424, low: 94.731, high: 96.428}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.

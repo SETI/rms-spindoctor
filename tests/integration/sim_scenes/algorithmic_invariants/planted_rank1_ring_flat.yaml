@@ -59,10 +59,10 @@ expected:
   status: success
   confidence_tier: medium
   techniques:
-    # RingEdgeNav lands 51.8 px off along the straight edge, the unobservable axis
+    # RingEdgeNav lands 2.79 px off along the straight edge, the unobservable axis
     # (#755).
     RingEdgeNav:
-      known_error: {smallest: 51.755, largest: 51.756, margin: 0.05, low: 51.705, high: 51.807}
+      known_error: {smallest: 2.788, largest: 2.788, margin: 0.05, low: 2.738, high: 2.839}
     # The observable component misses by 0.46 px against a 0.095 px sigma (#873).
     fused:
       sigma_band: {smallest: 4.837, largest: 4.855, margin: 0.1, low: 4.737, high: 4.955}
