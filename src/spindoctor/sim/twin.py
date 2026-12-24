@@ -269,15 +269,16 @@ class BodyGeometry:
 def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     """The scene entry of one body, drawn where the real observation sees it.
 
-    The center is the flat-camera position of the body center's apparent line of sight.
-    The scene's depth convention puts a body at ``range_km`` along the optical axis, so
-    the range is the center's depth along that axis, and each semi-axis in pixels is the
-    radius over that depth and the flat camera's angle per pixel.  The scene's semi-axis
-    a is the body's pole, its z axis; its semi-axis b is the body's x axis, which for a
-    synchronously turning moon points at the planet, and its semi-axis c the y axis, so
-    the three stay right-handed.  A body whose equatorial radii are equal leaves the
-    sub-observer longitude out, since a turn about its pole draws it the same; the pole
-    alone then fixes its latitude and in-plane turn.
+    The center is the flat-camera position of the body center's apparent line of sight. The
+    scene sees a body from ``range_km`` along that line of sight (the renderer's
+    :class:`~spindoctor.sim.shared.body_view.BodyView` and the simulated observation's body
+    both stand on it), so the range is the distance to the center, and each semi-axis in
+    pixels is the radius over that distance and the flat camera's angle per pixel.  The
+    scene's semi-axis a is the body's pole, its z axis; its semi-axis b is the body's x axis,
+    which for a synchronously turning moon points at the planet, and its semi-axis c the y
+    axis, so the three stay right-handed.  A body whose equatorial radii are equal leaves the
+    sub-observer longitude out, since a turn about its pole draws it the same; the pole alone
+    then fixes its latitude and in-plane turn.
 
     Parameters:
         body: The body's geometry from the real observation.
@@ -287,9 +288,9 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
         The entry.
     """
     center = np.asarray(body.center_km, dtype=np.float64)
-    depth = float(center[2])
+    distance = float(np.linalg.norm(center))
     v, u = (float(value) for value in flat.flat_from_los(center))
-    per_px = depth * flat.rad_per_px
+    per_px = distance * flat.rad_per_px
     radius_x, radius_y, radius_z = body.radii_km
     axes = np.asarray(body.axes, dtype=np.float64)
     scene_axes = np.stack([axes[:, 2], axes[:, 0], axes[:, 1]], axis=-1)
@@ -301,7 +302,7 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
         'semi_a_px': round(radius_z / per_px, 4),
         'semi_b_px': round(radius_x / per_px, 4),
         'semi_c_px': round(radius_y / per_px, 4),
-        'range_km': round(depth, 3),
+        'range_km': round(distance, 3),
         'rotation_z': round(rotation_z, 5),
         'sub_observer_lat_deg': round(latitude, 5),
     }
@@ -323,22 +324,32 @@ def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
     return ['rings'] if rings_in_view(obs, config) else []
 
 
-def bodies_on_detector(obs: ObsSnapshotInst, config: Config) -> list[str]:
-    """The bodies the real frame's detector shows, in the navigator's candidate order.
+def bodies_on_detector(
+    obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float]
+) -> list[str]:
+    """The bodies the twin's detector shows, in the navigator's candidate order.
+
+    A body is kept when its inventory box, moved by the planted offset as the twin's camera
+    map moves it, overlaps the detector.
 
     Parameters:
         obs: The real observation.
         config: The configuration.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
         The names of the bodies that overlap the detector.
     """
+    dv, du = planted_offset_vu
     # The extended field of view includes the navigator's padding, where a body is not in
     # the frame the twin replaces.
     return [
         name
         for name, entry in bodies_in_extfov(obs, config=config)
-        if obs.inventory_body_in_fov(entry)
+        if entry['u_max_unclipped'] + du >= obs.fov_u_min
+        and entry['u_min_unclipped'] + du <= obs.fov_u_max
+        and entry['v_max_unclipped'] + dv >= obs.fov_v_min
+        and entry['v_min_unclipped'] + dv <= obs.fov_v_max
     ]
 
 
@@ -528,7 +539,7 @@ def build_twin_scene(
         proper_motion=config.sky.stars.proper_motion,
     )
     flat = FlatCamera.of_scene(scene)
-    names = bodies_on_detector(obs, config)
+    names = bodies_on_detector(obs, config, planted_offset_vu=planted_offset_vu)
     if names:
         bodies = observed_bodies(obs, names)
         scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]

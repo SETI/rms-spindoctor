@@ -210,17 +210,39 @@ def test_a_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
     assert error <= _RECOVERY_TOLERANCE_PX
 
 
+def _box(u_min: float, u_max: float) -> dict[str, float]:
+    """An inventory box spanning the detector's lines and the given samples."""
+    return {
+        'u_min_unclipped': u_min,
+        'u_max_unclipped': u_max,
+        'v_min_unclipped': 100.0,
+        'v_max_unclipped': 200.0,
+    }
+
+
+_DETECTOR = SimpleNamespace(fov_u_min=0, fov_u_max=1023, fov_v_min=0, fov_v_max=1023)
+
+
 def test_a_body_only_in_the_padding_is_not_on_the_detector(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Only a body that overlaps the detector is drawn."""
-    inside = {'name': 'inside'}
-    padding = {'name': 'padding'}
     monkeypatch.setattr(
-        twin, 'bodies_in_extfov', lambda obs, config: [('TITAN', inside), ('RHEA', padding)]
+        twin,
+        'bodies_in_extfov',
+        lambda obs, config: [('TITAN', _box(500.0, 600.0)), ('RHEA', _box(-60.0, -3.0))],
     )
-    obs = SimpleNamespace(inventory_body_in_fov=lambda entry: entry is inside)
-    assert twin.bodies_on_detector(obs, DEFAULT_CONFIG) == ['TITAN']  # type: ignore[arg-type]
+    names = twin.bodies_on_detector(_DETECTOR, DEFAULT_CONFIG, planted_offset_vu=(0.0, 0.0))  # type: ignore[arg-type]
+    assert names == ['TITAN']
+
+
+def test_the_planted_offset_brings_a_body_onto_the_detector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A body the planted offset moves onto the detector is drawn."""
+    monkeypatch.setattr(twin, 'bodies_in_extfov', lambda obs, config: [('RHEA', _box(-60.0, -3.0))])
+    names = twin.bodies_on_detector(_DETECTOR, DEFAULT_CONFIG, planted_offset_vu=(0.0, 10.0))  # type: ignore[arg-type]
+    assert names == ['RHEA']
 
 
 def test_rings_in_view_are_reported_as_undrawn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -300,11 +322,26 @@ def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
     )
 
 
-def test_a_bodys_semi_axes_are_its_radii_over_its_depth() -> None:
-    """Each semi-axis in pixels is a radius over the depth times the angle per pixel."""
+def test_a_bodys_semi_axes_are_its_radii_over_its_distance() -> None:
+    """Each semi-axis in pixels is a radius over the distance times the angle per pixel."""
     entry = body_entry(_triaxial((207.8, 196.7, 190.6)), flat=_FLAT)
     sizes = (entry['semi_a_px'], entry['semi_b_px'], entry['semi_c_px'])
     np.testing.assert_allclose(sizes, (19.06, 20.78, 19.67), atol=1.0e-4)
+
+
+def test_an_off_axis_body_is_sized_by_its_distance_along_its_line_of_sight() -> None:
+    """A body 5 degrees off the axis takes the range and scale of its center's distance."""
+    body = _triaxial((207.8, 196.7, 190.6))
+    angle = math.radians(5.0)
+    off_axis = twin.BodyGeometry(
+        name=body.name,
+        center_km=np.array([1.0e6 * math.sin(angle), 0.0, 1.0e6 * math.cos(angle)]),
+        radii_km=body.radii_km,
+        axes=body.axes,
+    )
+    entry = body_entry(off_axis, flat=_FLAT)
+    assert entry['range_km'] == pytest.approx(1.0e6, rel=1.0e-9)
+    assert entry['semi_b_px'] == pytest.approx(20.78, abs=1.0e-4)
 
 
 def test_a_triaxial_body_states_its_turn_about_the_pole() -> None:
