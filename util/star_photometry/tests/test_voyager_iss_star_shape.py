@@ -12,7 +12,9 @@ import pytest
 from util.star_photometry.voyager_iss_star_shape import (
     Shape,
     Star,
+    _copied,
     _main_fit,
+    _refine_centers,
     _split,
     brightness_by_peak,
     canonical,
@@ -21,7 +23,10 @@ from util.star_photometry.voyager_iss_star_shape import (
     ellipse_from_covariance,
     fit_shape,
     jacobian_median,
+    joint_difference,
+    shared_frames,
     star_model,
+    summarize,
 )
 
 WING = {'w': 0.1, 'r0': 2.0, 'n': 3.0}
@@ -196,3 +201,71 @@ def test_angles_either_side_of_the_wrap_agree() -> None:
     result = consistency(groups)
     assert abs(result['angle_deg_mean']) == pytest.approx(90.0)
     assert result['angle_deg_chi2'] < 30.0
+
+
+def _frame_stars(
+    frame: int, shape: Shape, rng: np.random.Generator, *, count: int = 2
+) -> list[Star]:
+    """Return ``count`` stars of one frame, all of ``shape``."""
+    return [
+        dataclasses.replace(_star(k, shape, rng), image_id=f'F{frame}', index=100 * frame + k)
+        for k in range(count)
+    ]
+
+
+def test_halves_that_share_frames_are_recognized() -> None:
+    """Groups holding stars of one frame share it; groups of different frames do not."""
+    rng = np.random.default_rng(1)
+    a = _frame_stars(0, TRUE, rng)
+    b = _frame_stars(1, TRUE, rng)
+    assert shared_frames({'a': a, 'b': b}) is False
+    assert shared_frames({'a': a + b, 'b': _frame_stars(0, TRUE, rng)}) is True
+
+
+def test_a_joint_bootstrap_sees_a_frame_effect_that_opposes_the_halves() -> None:
+    """A frame effect that moves the halves oppositely widens the difference's error.
+
+    Each frame's faint half is drawn a little rounder and its bright half a little more
+    elongated by the same amount, so the frame effect enters the difference twice.  Two
+    separate bootstraps add the halves' variances as if the frames were not shared, and
+    understate the difference's scatter.
+    """
+    rng = np.random.default_rng(11)
+    bright: list[Star] = []
+    faint: list[Star] = []
+    for frame, e in enumerate((-0.12, 0.10, -0.06, 0.14, -0.10, 0.08)):
+        bright += _frame_stars(frame, Shape(0.9, 0.5 + e, -30.0), rng)
+        faint += _frame_stars(frame, Shape(0.9, 0.5 - e, -30.0), rng)
+    start = Shape(0.9, 0.5, -30.0)
+    separate = np.hypot(
+        summarize(bright, WING, start, draws=24)['ratio_err'],
+        summarize(faint, WING, start, draws=24)['ratio_err'],
+    )
+    joint = joint_difference(faint, bright, WING, start, draws=24, seed=5)
+    assert joint['ratio_diff_err'] > 1.2 * separate
+
+
+def test_the_round_fit_refits_its_own_centers_and_leaves_the_stars_alone() -> None:
+    """A round fit on copies moves the copies' centers, not the elliptical fit's.
+
+    The elliptical refinement runs in place for the later stages, and the round model's
+    chi-square must come from centers fitted for the round model.  Fitting the round
+    scale on the elliptical centers gives a larger chi-square than refitting them.
+    """
+    rng = np.random.default_rng(9)
+    stars = [_star(k, TRUE, rng) for k in range(6)]
+    round_start = Shape(0.7, 0.7, 0.0)
+    round_stars = _copied(stars)
+    _, round_chi2, _ = _refine_centers(round_stars, WING, round_start, scale_only=True)
+    originals = [s.center.copy() for s in stars]
+    assert all(np.array_equal(s.center, c) for s, c in zip(stars, originals, strict=True)), (
+        'copies must not alias the stars'
+    )
+    _refine_centers(stars, WING, Shape(0.7, 0.5, 20.0))
+    assert any(not np.allclose(s.center, c) for s, c in zip(stars, originals, strict=True)), (
+        'the elliptical refinement moves the stars in place'
+    )
+    _, on_elliptical_centers, _ = fit_shape(stars, WING, round_start, scale_only=True)
+    assert round_chi2 < on_elliptical_centers - 1e-6
+    moved = [np.hypot(*(a.center - b.center)) for a, b in zip(round_stars, stars, strict=True)]
+    assert max(moved) > 1e-4

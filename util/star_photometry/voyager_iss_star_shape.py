@@ -29,7 +29,9 @@ annulus (a vidicon has no electron domain, so a star's own shot noise is negligi
 with replacement, the star centers held at their fitted values).  The shape is also fitted
 within groups of stars (by encounter, exposure, and brightness), and
 :func:`consistency` reports the chi-square of the groups' ratios and angles about their
-weighted mean.  Smear from the platform's motion changes direction between frames, so a
+weighted mean.  The two brightness halves share frames, so
+:func:`joint_difference` tests their difference with a bootstrap that resamples frames for both
+together.  Smear from the platform's motion changes direction between frames, so a
 smear-made elongation would scatter in angle between frames and exposures; a shape fixed
 on the detector would not.
 
@@ -51,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import functools
 import itertools
 import json
@@ -518,6 +521,86 @@ def summarize(
     return out
 
 
+def shared_frames(groups: dict[str, list[Star]]) -> bool:
+    """Return whether any frame holds stars of more than one of ``groups``."""
+    owner: dict[str, int] = {}
+    for k, members in enumerate(groups.values()):
+        for s in members:
+            if owner.setdefault(s.image_id, k) != k:
+                return True
+    return False
+
+
+def joint_difference(
+    first: Sequence[Star],
+    second: Sequence[Star],
+    wing: dict[str, float],
+    start: Shape,
+    *,
+    draws: int,
+    seed: int,
+) -> dict[str, float]:
+    """Return two groups' differences in ratio and angle, bootstrapped jointly by frame.
+
+    Groups that share frames (the two brightness halves) are not independent: a frame's
+    effect enters both.  Each draw resamples the frames of both groups together, with
+    replacement, and refits both groups on the stars of the picked frames, so the scatter
+    of the difference carries the frames' covariance.
+
+    Parameters:
+        first: The first group.
+        second: The second group.
+        wing: The held wing.
+        start: The starting core.
+        draws: The bootstrap draws.
+        seed: The random seed.
+
+    Returns:
+        ``ratio_diff`` and ``angle_diff_deg`` (second less first, the angle wrapped to
+        ``(-90, 90]``) with their bootstrap errors ``ratio_diff_err`` and
+        ``angle_diff_err_deg``, and the chi-squares ``ratio_diff_chi2`` and
+        ``angle_diff_chi2`` of the differences against zero (one degree of freedom each).
+    """
+    by_frame: dict[str, tuple[list[Star], list[Star]]] = defaultdict(lambda: ([], []))
+    for k, members in enumerate((first, second)):
+        for s in members:
+            by_frame[s.image_id][k].append(s)
+    frames = sorted(by_frame)
+
+    def core(stars: Sequence[Star]) -> tuple[float, float]:
+        major, minor, angle = canonical(fit_shape(stars, wing, start)[0])
+        return major / minor, angle
+
+    ratio_0, angle_0 = core(first)
+    ratio_1, angle_1 = core(second)
+    ratio_diff = ratio_1 - ratio_0
+    angle_diff = (angle_1 - angle_0 + 90.0) % 180.0 - 90.0
+    rng = np.random.default_rng(seed)
+    ratio_draws: list[float] = []
+    angle_draws: list[float] = []
+    for _ in range(draws):
+        picks = rng.integers(0, len(frames), size=len(frames))
+        sample = [by_frame[frames[k]] for k in picks]
+        a = [s for pair in sample for s in pair[0]]
+        b = [s for pair in sample for s in pair[1]]
+        if not a or not b:
+            continue
+        r_a, t_a = core(a)
+        r_b, t_b = core(b)
+        ratio_draws.append(r_b - r_a)
+        angle_draws.append((t_b - t_a - angle_diff + 90.0) % 180.0 - 90.0)
+    ratio_err = float(np.std(ratio_draws))
+    angle_err = float(np.std(angle_draws))
+    return {
+        'ratio_diff': ratio_diff,
+        'ratio_diff_err': ratio_err,
+        'ratio_diff_chi2': (ratio_diff / ratio_err) ** 2,
+        'angle_diff_deg': angle_diff,
+        'angle_diff_err_deg': angle_err,
+        'angle_diff_chi2': (angle_diff / angle_err) ** 2,
+    }
+
+
 def consistency(groups: dict[str, dict[str, Any]]) -> dict[str, float]:
     """Return the chi-square of groups' ratios and angles about their weighted means.
 
@@ -671,16 +754,36 @@ def load_stars(
 
 
 def _refine_centers(
-    stars: Sequence[Star], wing: dict[str, float], start: Shape
+    stars: Sequence[Star], wing: dict[str, float], start: Shape, *, scale_only: bool = False
 ) -> tuple[Shape, float, int]:
-    """Alternate the shared shape's fit and the stars' center fits, and return the shape."""
+    """Alternate the shared shape's fit and the stars' center fits, and return the shape.
+
+    The stars' centers are refit in place, so a caller that must keep the centers it holds
+    passes copies (see :func:`_copied`).
+
+    Parameters:
+        stars: The stars, whose centers are refit.
+        wing: The held wing.
+        start: The starting core.
+        scale_only: Fit only a common scale of ``start``'s sigmas, as the round model does.
+
+    Returns:
+        ``(shape, chi2, n_pixels)`` of the last shape fit.
+    """
     shape = start
     chi2 = 0.0
     n_pixels = 0
     for _ in range(3):
         fit_centers(stars, shape, wing)
-        shape, chi2, n_pixels = fit_shape(stars, wing, shape)
+        shape, chi2, n_pixels = fit_shape(
+            stars, wing, start if scale_only else shape, scale_only=scale_only
+        )
     return shape, chi2, n_pixels
+
+
+def _copied(stars: Sequence[Star]) -> list[Star]:
+    """Return copies of ``stars`` whose centers can be refit without touching the originals."""
+    return [dataclasses.replace(s, center=s.center.copy()) for s in stars]
 
 
 def _in_shape_range(star: Star) -> bool:
@@ -801,6 +904,11 @@ def _main_fit(args: argparse.Namespace) -> None:
     start = Shape(kernel['sigma_u'], kernel['sigma_v'], 0.0)
     linear = [s for s in stars if _in_shape_range(s)]
     round_start = Shape(kernel['sigma_u'], kernel['sigma_v'] * 0.8, 20.0)
+    # The round core is fitted on its own copies, with centers refit for the round model, so
+    # that neither model sees the other's centers.  The elliptical refinement then moves the
+    # linear stars' centers in place for everything that follows.
+    round_stars = _copied(linear)
+    round_shape, round_chi2, n_pixels = _refine_centers(round_stars, wing, start, scale_only=True)
     shape, _, _ = _refine_centers(linear, wing, round_start)
     result: dict[str, Any] = {
         'camera': args.camera,
@@ -810,7 +918,6 @@ def _main_fit(args: argparse.Namespace) -> None:
         'peak_range_dn': PEAK_RANGE_DN,
         'all': summarize(linear, wing, shape, draws=args.bootstrap),
     }
-    round_shape, round_chi2, n_pixels = fit_shape(linear, wing, start, scale_only=True)
     result['round_chi2'] = round_chi2
     result['round_sigma'] = round_shape.sigma_u
     result['n_pixels'] = n_pixels
@@ -825,6 +932,22 @@ def _main_fit(args: argparse.Namespace) -> None:
     result['consistency'] = {
         name: consistency({k: groups[k] for k in split}) for name, split in partitions.items()
     }
+    # A partition whose two groups share frames (the brightness halves) is tested on the
+    # difference, bootstrapped jointly by frame, because the groups' own errors are not
+    # independent.
+    for name, split in partitions.items():
+        members = list(split.values())
+        if len(members) == 2 and shared_frames(split) and args.bootstrap:
+            joint = joint_difference(
+                members[0], members[1], wing, shape, draws=args.bootstrap, seed=1319
+            )
+            # The joint chi-squares replace the independent ones, which treat the shared
+            # frames as two samples.
+            result['consistency'][name].update(
+                ratio_chi2=joint['ratio_diff_chi2'],
+                angle_deg_chi2=joint['angle_diff_chi2'],
+                joint=joint,
+            )
     by_frame: dict[str, list[Star]] = defaultdict(list)
     for s in linear:
         by_frame[s.image_id].append(s)
