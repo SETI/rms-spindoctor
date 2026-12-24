@@ -1443,9 +1443,11 @@ marker. The simulator reads the same configuration block as real navigation, so 
 simulated frame carries the units and marker of the GEOMED product: the product stores
 I/F as scaled integers and fills lost pixels and its resample border with zero, about
 10% of each frame. The calibrated Cassini instruments share the I/F units and the ``0``
-marker. The four Voyager entries keep a full well, the 255 DN clip that sets a 1.85 I/F
-ceiling before the calibration inverse (see :ref:`Instruments <sim-instruments>`). An
-author should expect a frame to span about 0.012 to 1. A tool scaled for a DN frame
+marker. The four Voyager entries keep a full well, the 255 DN clip. It sets an I/F ceiling of
+255 over the frame's DN scale, which follows the filter, the exposure, and the Sun
+distance (see :ref:`Instruments <sim-instruments>`): 2.49 for ``vgiss_1_nac`` through the
+clear filter for 0.24 s, and higher for a shorter exposure or a filter that passes less
+light. An author should expect a frame to span about 0.012 to 1. A tool scaled for a DN frame
 shows a Voyager frame as black.
 
 The calibration inverse subtracts the bias pedestal and then adds a calibrated
