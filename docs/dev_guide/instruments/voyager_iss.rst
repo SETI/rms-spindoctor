@@ -1287,7 +1287,7 @@ brighter halves give 2.03 +- 0.21 at -28 +- 2 and 1.82 +- 0.09 at -34 +- 3. The 
 agree within their errors. Each split is tested alone, so that no star enters a
 chi-square twice: the angles give 3.0 over 2 degrees of freedom across the encounters, 1.2
 over 1 across the exposures, and 3.3 over 1 across the brightness halves. The ratios agree
-across the exposures (0.02 over 1) and the brightness halves (0.8 over 1) but not quite
+across the exposures (0.02 over 1) and the brightness halves (0.8 over 1) but differ
 across the encounters (13.7 over 2), the Uranus frames' being the highest. The narrow angle
 stars are all on 1989 frames of 0.96 to 5.76 s, and its two brightness halves give
 1.47 +- 0.09 at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3, a chi-square of 0.02 for the ratios
