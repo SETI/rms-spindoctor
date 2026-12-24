@@ -20,9 +20,11 @@ from tests.spindoctor.sim.scenes import (
     with_ring_planet,
 )
 
+from spindoctor.sim.render.radiance import compose as compose_module
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared import lighting
 
 _SIZE = 64
 # The near body's right limb crosses the middle of pixel (32, 32), at u = 32.5.  Its
@@ -168,3 +170,23 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     layers = frame.layers
     assert layers is not None
     np.testing.assert_allclose(layers.bodies + layers.rings, frame.signal, atol=1e-12)
+
+
+def test_a_ring_system_takes_the_light_of_a_body_at_its_center(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The system's Sun is turned for the center's offset from the boresight, as a body's is."""
+    calls: list[dict[str, float]] = []
+    real_light = lighting.body_light
+
+    def spy(illumination: float, phase: float, **keys: float) -> tuple[float, float]:
+        """Record the offsets the ring asks the light for."""
+        calls.append(keys)
+        return real_light(illumination, phase, **keys)
+
+    monkeypatch.setattr(compose_module, 'body_light', spy)
+    _compose(ring_system=_ring_system())
+    assert len(calls) == 1
+    assert calls[0]['offset_v_px'] == pytest.approx(32.5 - _SIZE / 2.0)
+    assert calls[0]['offset_u_px'] == pytest.approx(40.5 - _SIZE / 2.0)
+    assert calls[0]['rad_per_px'] > 0.0

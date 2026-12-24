@@ -87,6 +87,7 @@ from spindoctor.sim.scene.truth_ring import drawn_ring_system
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.sim.shared.body_view import RING_EDGE_TOLERANCE_PX, uses_perspective
 from spindoctor.sim.shared.ellipsoid import supersampling_scale
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.ring_layout import ring_height_shift, ring_system_reach_px
 from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
@@ -485,6 +486,15 @@ def _place_ring_system(
     sun = scene.sun
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
+    # The Sun is stated for the boresight; the system's center stands off it as a body's
+    # does, so the light it takes is the one a body at that position takes.
+    illumination_deg, phase_deg = body_light(
+        illumination_deg,
+        phase_deg,
+        offset_v_px=stated_v - scene.size_v / 2.0,
+        offset_u_px=stated_u - scene.size_u / 2.0,
+        rad_per_px=frame_rad_per_px(scene, scene_readout(scene)) if range_km is not None else 0.0,
+    )
     projection = RingProjection(float(geometry.opening_deg_obs), node_deg)
     readout = scene_readout(scene)
     grid = frame.grid
