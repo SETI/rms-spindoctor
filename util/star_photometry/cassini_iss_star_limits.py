@@ -246,9 +246,7 @@ def cassini_frames(
     with (meta / f'{CUMULATIVE}_inventory.csv').open() as fh:
         for entry in csv.reader(fh):
             bodies[Path(entry[1].strip()).stem] = [b.strip() for b in entry[2:]]
-    table = PdsTable(
-        meta / f'{CUMULATIVE}_index.lbl', columns=list(_COLUMNS), defer_load=True
-    )
+    table = PdsTable(meta / f'{CUMULATIVE}_index.lbl', columns=list(_COLUMNS), defer_load=True)
     groups: dict[tuple[str, str, str, str, int], list[FrameInput]] = defaultdict(list)
     for row in table.iter_dicts():
         if not SPICE_WINDOW[0] <= str(row['IMAGE_TIME'])[:8] <= SPICE_WINDOW[1]:
