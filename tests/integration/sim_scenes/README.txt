@@ -418,8 +418,14 @@ list also states semi_a_km and semi_b_km.  The geometry keys are what the naviga
   range_km             the distance from the observer, in km; required.  A
                        nearer body is drawn in front.  The range times the
                        frame's angular pixel scale is the body's km per
-                       pixel, so a body's size in pixels is its km semi-axis
-                       over that scale.
+                       pixel, so a body's apparent radius in pixels is
+                       radius_km / (range_km * rad_per_px), and the range
+                       for a wanted radius in pixels is
+                       radius_km / (radius_px * rad_per_px), where rad_per_px
+                       is the camera's angle per pixel times the binning, in
+                       radians (1.2376 arcsec on the Cassini narrow-angle
+                       camera).  A scene that wants a body at several
+                       apparent sizes sweeps range_km and keeps the radii.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)
@@ -438,7 +444,7 @@ The appearance keys are truth, which the navigator never sees:
   crater_fill          roughly the fraction of the disc covered by craters
                        (default 0)
   crater_min_radius,   the smallest and largest crater radius, as fractions of
-  crater_max_radius    semi_a_px (default 0.05 and 0.25)
+  crater_max_radius    semi_a_km (default 0.05 and 0.25)
   crater_power_law_exponent
                        the exponent of the crater-radius distribution, above 1
                        (default 3)
@@ -467,7 +473,18 @@ The appearance keys are truth, which the navigator never sees:
   shading             (polyhedral_mesh) flat (the default) or gouraud
   opposition_surge, albedo_texture, disc_texture, transits, atmosphere, and
   pose_scatter are blocks; the developer guide's simulator chapter describes
-  each of their keys.
+  each of their keys.  The lengths of a body's features are in km, so they keep
+  their size on the body at any range: albedo_texture.corr_km;
+  transits[].moon.radius_km and transits[].shadow.radius_km;
+  atmosphere.scale_height_km, atmosphere.ref_altitude_km, and
+  atmosphere.detached_km; and atmosphere.cloud_blobs[].sigma_km.  The offsets
+  and centers of those features (dv_px, du_px, center_vu) are pixels on the
+  detector.
+
+A body that is not in the body-shape table states semi_a_km and semi_b_km.  A body
+that is in the table and states none of its semi-axes takes the table's radii.  A
+scene that draws two bodies at scales that disagree with the table, such as two_moons
+and unknown_moon_beside_body, names them with names that the table does not list.
 
 A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,

@@ -202,26 +202,24 @@ zero length that turns a bloom off, and its tooltip gives the simulator's value.
 holds in every tab. Checking the box of a blank row writes the setting's default, or else
 the control's smallest value. While the scene is refused, the simulator cannot work out
 any value, so every clear box whose setting has no default of its own is blank. Checking
-such a box enables the blank control, and the setting joins the scene once you type a value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
+such a box enables the blank control, and the setting joins the scene once you type a value. A body's range is always set, and so are its semi-axes unless its name is in the table of body radii. A new body sets its name, its range, and its two semi-axes in kilometers, and leaves every
 other setting out.
 
 The Frame panel has a field of view row below the frame size. It shows the camera's field
 of view across the frame's width, in degrees, until you type one. A typed value sets the
 angle that one pixel spans for the whole scene. A line below the row gives the field of
 view across the width and across the height. A body's range and the ring system's range
-each have a line beside them. It gives the kilometers per pixel at that range. For a body
-that the navigator's table of body radii lists, it also gives the body's diameter in
-pixels. For a ring system, it also gives the radius of the outermost feature, in pixels
+each have a line beside them. It gives the kilometers per pixel at that range. For a body,
+it also gives the body's apparent radius in pixels, from the mean of its three semi-axes. For a ring system, it also gives the radius of the outermost feature, in pixels
 and in kilometers. These lines change as you edit the range, the size, the binning, or the
 field of view.
 
 Each control shows the value used by the simulator to draw the frame. If the scene does not
 set a body's name, the editor shows the name given to it by the simulator, such as
 ``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
-center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
-other two. The range shows the distance at which the mean of a named body's table radii spans the
-mean of its semi-axes, or else the distance at which one pixel spans about 10 km. The
-span grows by 0.1 percent for each body ahead of it in the scene's list. If the
+center, the editor shows the center of the frame. A semi-axis that the scene leaves out
+shows the table radius of the body's name, and semi-axis c of a body that the table does
+not list shows the smaller of the other two. If the
 scene does not set a body's limb roughness, the editor shows the roughness given by that
 body's name. On the Navigator page, each setting left out of the
 navigator's override shows the body's own value, which the navigator uses in its place.
@@ -261,8 +259,9 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 
    bodies:
      - name: Mimas
-       semi_a_px: 200
-       semi_b_px: 200
+       semi_a_km: 200
+       semi_b_km: 200
+       range_km: 1000000.0
        limb_roughness_rms: 0.002
 
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
@@ -632,6 +631,57 @@ defect or its detector can't produce it, the defect's entry is disabled, and its
 says why. If the scene already includes that defect, its entry stays enabled so that you
 can turn it off. The editor won't save the scene until you do.
 
+The size of a body
+==================
+
+A body states its size in kilometers and its distance in kilometers, and the frame's
+pixel scale turns them into the size it has in the picture. The body's apparent radius
+in pixels is its radius over the kilometers that one pixel spans at the body:
+
+.. code-block:: text
+
+   apparent radius in pixels = radius_km / (range_km * radians per pixel)
+
+The radians per pixel are the camera's angle per pixel, times the binning when the frame
+is summed. A scene can set the camera's angle per pixel with
+``detector.sky_pixel_scale_arcsec``. The same body at twice the range therefore appears half
+as large, on any camera.
+
+Every body sets ``range_km``, the distance from the observer. A nearer body is drawn in
+front of a farther one. A body sets its three radii with ``semi_a_km``, ``semi_b_km``, and
+``semi_c_km``: ``semi_a_km`` is half the extent along the body's pole, which points up the
+frame when the body is not turned; ``semi_b_km`` is half the extent across the frame; and
+``semi_c_km`` is the radius toward the camera. A body that leaves out ``semi_c_km`` takes the
+smaller of the other two, and a body that sets none of the radii takes the radii that the table
+of body radii gives its ``name``. The table lists the radii of a moon along three axes, and the
+scene reads the table's first radius as ``semi_b_km``, its second as ``semi_c_km``, and its
+third as ``semi_a_km``. A body whose name is not in the table states ``semi_a_km`` and
+``semi_b_km`` itself, and a body that states its radii keeps them whatever its name says.
+
+To choose the range for a size you want, solve the same relation for the range:
+
+.. code-block:: text
+
+   range_km = radius_km / (apparent radius in pixels * radians per pixel)
+
+For example, on a Cassini narrow-angle frame a pixel spans 1.2376 arcsec, or 6.0e-6 radians,
+so a body of radius 250 km that should span 40 pixels in radius sits at
+250 / (40 * 6.0e-6), about 1.04 million km. A scene that states a body of one size
+at two ranges draws it at two sizes, so a test of how the navigator does as a body
+shrinks changes the range and leaves the radii alone.
+
+The sizes of the features on a body are kilometers too, so they keep their size on the
+body when the range changes. These are the correlation length of the albedo texture
+(``corr_km``), the radius of a transiting moon and of its shadow (``radius_km``), and, in
+the atmosphere, the haze's scale height (``scale_height_km``), the reference altitude
+(``ref_altitude_km``), the altitude of a detached shell (``detached_km``), and the width of
+a cloud (``sigma_km``). A feature's offset from the body's center stays in pixels, as the
+body's own center does.
+
+A body's ``range_km`` also sets how far a spacecraft-position error moves it. The scene
+states the error's displacement at a reference range, and the displacement of a body is that
+value times the reference range over the body's range.
+
 A body of your own
 ==================
 
@@ -668,8 +718,9 @@ keys too, to give the navigator values that differ from the body's own.
      - name: ROUGHY
        shape_model: polyhedral_mesh
        mesh_lumpiness: 0.5
-       semi_a_px: 40
-       semi_b_px: 40
+       semi_a_km: 40
+       semi_b_km: 40
+       range_km: 1000000.0
        ellipsoid_rms_residual_km: 12.0
        crater_scale_km: 3.0
        albedo_variation: 0.4
@@ -694,8 +745,9 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
      - name: SMALLMOON
        center_v: 104.5
        center_u: 64.5
-       semi_a_px: 0.4
-       semi_b_px: 0.4
+       semi_a_km: 4.0
+       semi_b_km: 4.0
+       range_km: 1000000.0
        navigable: false
 
 Rings in a scene

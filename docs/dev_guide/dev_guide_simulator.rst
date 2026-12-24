@@ -139,8 +139,7 @@ relative to ``sim/render/``):
    * - ``radiance/compositing.py``
      - The radiance stage's compositing step: paints the bodies and the ring system
        far to near, applies the ring system to the pixels that go into the stack at
-       each depth, enforces the explicit-``range_km`` depth contract on every
-       overlap inside the frame, dims the stars behind the stack, and replays the
+       each depth, orders the bodies by their ``range_km``, dims the stars behind the stack, and replays the
        stack class by class for differential smear.
    * - ``bodies/render.py`` / ``bodies/placement.py``
      - Sends each body to the renderer that draws it, chooses the canvas it is drawn
@@ -1096,8 +1095,7 @@ the saturation overlay, and the hit test read the scene behind the picture. A
 right-click leaves the selection empty while that scene differs from the edited one,
 since an object's index in the picture can belong to a different object in the edited
 scene. When a later edit makes the scene valid again, the preview renders as usual. A
-rule checked only by the render, such as two bodies that overlap without both
-carrying ``range_km``, refuses the scene the same way, through the status bar. Any other
+rule checked only by the render refuses the scene the same way, through the status bar. Any other
 failure of the preview on a valid scene opens an error dialog, and so does a validator
 that fails with an error other than a refusal.
 
@@ -1250,8 +1248,7 @@ including a star less than a pixel past the outermost one, whose share on that p
 is bilinear like any other. Each of those stars is the same whatever the margin's
 width, so widening the margin for a longer smear or a wider PSF adds only the light of
 the stars in the pixels it adds. The truth metadata describes
-the frame alone: the masks and the body index map are cut to the frame, and the depth
-checks that make overlapping bodies state a ``range_km`` look only at the frame, so
+the frame alone: the masks and the body index map are cut to the frame, so
 whether a scene is valid does not depend on how far its optics reach.
 
 .. _sim-detector-stage:
@@ -3736,7 +3733,8 @@ silhouette), so they change what disc correlation sees without moving the limb
 the navigator fits (``bodies/texture.py``):
 
 - ``albedo_texture`` (truth): a band-limited multiplicative noise field
-  (``rms``, ``corr_px`` in detector pixels on the disc) plus discrete circular
+  (``rms``, ``corr_km`` in km on the surface, which the renderer divides by the km per
+  pixel at the body) plus discrete circular
   ``spots`` -- the disc contrast of an icy moon. The noise reuses the relief's
   spherical-harmonic synthesis on its own seeded stream. It is single-valued
   at its poles and statistically the same everywhere on the body, and only
@@ -3749,9 +3747,9 @@ the navigator fits (``bodies/texture.py``):
   storm ovals -- the zones/belts and a great-red-spot-class storm of a giant
   planet.
 - ``transits`` (truth): a list of entries, each a transiting moon disc
-  (``moon``: ``dv_px``, ``du_px``, ``radius_px``, ``albedo_factor``) and/or its
-  cast shadow (``shadow``: ``dv_px``, ``du_px``, ``radius_px``, ``darkness``),
-  in detector pixels from the body center. Every shadow multiplies the textured
+  (``moon``: ``dv_px``, ``du_px``, ``radius_km``, ``albedo_factor``) and/or its
+  cast shadow (``shadow``: ``dv_px``, ``du_px``, ``radius_km``, ``darkness``),
+  with the offsets in detector pixels from the body center and the radius in km. Every shadow multiplies the textured
   shading first, then every moon disc overwrites on top, and a transiting disc
   renders only where it overlaps the parent silhouette.
 
@@ -3957,9 +3955,11 @@ a 12-bit DN. So a bright forward-scattering haze fades into the sky instead of
 ending in a step.
 
 **The column.** A line of sight grazing the body at tangent altitude ``h``
-(pixels above the reference radius) accumulates a tangent optical depth
-``tau(h) = tau_ref * exp(-(h - ref_altitude_px) / scale_height_px)``, so
-``tau_ref`` is the tangent optical depth at ``ref_altitude_px``. A line of sight
+(km above the reference radius) accumulates a tangent optical depth
+``tau(h) = tau_ref * exp(-(h - ref_altitude_km) / scale_height_km)``, so
+``tau_ref`` is the tangent optical depth at ``ref_altitude_km``. The renderer divides
+each altitude by the km per pixel at the body, so a haze keeps its height on the body at
+any range. A line of sight
 that meets the disc crosses the slant column from the top of the haze down to the
 surface: the vertical optical depth ``tau_vert`` (the surface tangent depth
 divided by the grazing enhancement ``sqrt(2 pi R / H)``) over the cosine of the
@@ -4051,11 +4051,9 @@ passband table. Each quantity is averaged over the passband weighted by the sola
 flux times the transmission, the optical depth in its logarithm, since the limb's
 height goes as the scale height times that logarithm, and the rest directly. Below
 430 nm and above 1078 nm the table holds its end values.
-The body's range times the frame's angular scale sets the scale in km per pixel. A body
-that leaves out its range and whose name the body-shape table lists with radii, such as
-``TITAN`` or ``RHEA``, takes the range at which the mean of the table's radii spans the mean
-of its semi-axes in pixels. A body without a table entry takes the default range, at which
-one pixel spans about 10 km. The haze
+The resolved block states the scale height and the reference altitude in km, so it does
+not depend on the body's size or range. A body named ``TITAN`` takes the table's radii, and
+the range sets how many pixels they span. The haze
 is not modeled in
 methane-band or methane-window filters, where methane absorbs the light or lets the
 surface show through, so validation refuses a Titan haze in such a filter, in a
@@ -4159,7 +4157,7 @@ Four consequences follow:
   phase, so at phase beyond about 150 deg the whole limb lights up and the
   crescent horns extend past the geometric terminator into a near-complete
   ring -- Titan's ring of light, which falls out of the same layer rather than
-  being special-cased. An optional ``detached_px`` shell adds a second haze
+  being special-cased. An optional ``detached_km`` shell adds a second haze
   band at that altitude. The shell exists only above the limb: the on-disc
   haze column is shell-blind (a geometrically thin shell projected against
   the disc adds negligible slant contrast), so the shell appears solely in
@@ -4208,7 +4206,7 @@ render-level test asserting the effect is measurably present:
        perpendicular to the polar axis, the ramp runs east to west. The
        north-south difference is a separate key, ``ns_asymmetry_amplitude``.
    * - ``cloud_blobs``
-     - Adds Gaussian clouds on the disc, each ``{center_vu, sigma_px,
+     - Adds Gaussian clouds on the disc, each ``{center_vu, sigma_km,
        amplitude}``.
 
 The hemispheres are the two sides of the body's first semi-axis in the body
@@ -4908,8 +4906,8 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   Ellipsoidal body (lunar-Lambert, moderate phase). ``semi_a_px`` is half the
-   vertical extent, and ``semi_b_px`` is half the horizontal extent.
+   Ellipsoidal body (lunar-Lambert, moderate phase). ``semi_a_km`` is half the
+   vertical extent, and ``semi_b_km`` is half the horizontal extent.
 
 .. figure:: _sim_images/mesh_body.png
    :width: 45%
@@ -5174,9 +5172,9 @@ navigator must recover:
      - name: SATURN
        center_v: 110.0
        center_u: -6688.0
-       semi_a_px: 2718.2
-       semi_b_px: 3013.4
-       semi_c_px: 3013.4
+       semi_a_km: 54364.0
+       semi_b_km: 60268.0
+       semi_c_km: 60268.0
        sub_observer_lat_deg: 12.0
        rotation_z: 180.0
        range_km: 3333304.0
@@ -5429,12 +5427,42 @@ Body parameters
 
 Each entry of ``bodies`` is a mapping. The :doc:`dev_guide_simulator_scene_schema` page
 lists every key of a body entry and of the blocks inside it, with its type, range,
-default, side, and meaning. Every body sets ``semi_a_px`` and ``semi_b_px``; every other
-key may be left out. The geometry, pose, lighting, and physical scale are idealized (the
+default, side, and meaning. Every body sets ``range_km``, and a body that the body-shape
+table does not list sets ``semi_a_km`` and ``semi_b_km``; every other key may be left out.
+The geometry, pose, lighting, and physical scale are idealized (the
 published shape model of a body is catalog knowledge, so a scene plants shape error
 through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
 value it sets has the range the body's own value has, so a two-angle ``pose_euler_deg``
 or a ``mesh_n_lat`` of 0 is refused there with the override's key path.
+
+**Sizes in km.** A body's size is physical, and the frame's pixel scale turns it into
+pixels at one seam. The body's km per pixel is its ``range_km`` times the frame's radians
+per pixel (the camera's ``sky_pixel_scale_arcsec`` times the binning, or the scene's
+``detector.sky_pixel_scale_arcsec``), and its apparent radius in pixels is its radius in km
+over that:
+
+.. code-block:: text
+
+   apparent radius in pixels = radius_km / (range_km * rad_per_px)
+   range_km = radius_km / (apparent radius in pixels * rad_per_px)
+
+The second line is how to choose a range for a wanted apparent size. A scene that wants a
+body to span a fixed number of pixels states its radii and sets the range from them, and a
+sweep over the apparent size sweeps ``range_km`` and leaves the radii alone.
+:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_px` is the only conversion
+of the semi-axes to pixels, and the renderer's lit body carries the km per render pixel
+(``LitBody.km_per_pixel``) for it. A body named in the body-shape table (``sky.bodies.shape``)
+that states none of its semi-axes takes the table's ``radii_km``, mapped once: the table's
+first radius is ``semi_b_km``, its second is ``semi_c_km``, and its third is ``semi_a_km``.
+A body that states its semi-axes keeps them whatever its name says, so a scene that draws
+two bodies at scales the table disagrees with gives them names that are not in the table.
+The renderer reads the physical lengths of a body's features the same way and divides
+each by the km per render pixel when it builds the spec for a body: the albedo texture's
+``corr_km``, a transit's ``radius_km`` for its moon and its shadow, and the atmosphere's
+``scale_height_km``, ``ref_altitude_km``, ``detached_km``, and each cloud's ``sigma_km``. A
+named haze (``haze_model: titan``) resolves to its altitudes in km. The offsets of a transit
+(``dv_px``, ``du_px``) and of a cloud (``center_vu``) are positions on the detector and stay
+in pixels. Each of the feature keys is refused in its old pixel spelling as an unknown key.
 
 A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
 behind it, but the navigator is never told about it: the boundary filter leaves it out
@@ -5522,10 +5550,10 @@ multiplies the law's value. The haze layer's glow does not take it.
 
 .. note::
 
-   **Axis convention.** Both body renderers use the same mapping: ``semi_a_px`` is
-   half the vertical (``v``) extent and ``semi_b_px`` half the horizontal (``u``)
-   extent. An ellipsoid and a mesh declared with identical ``semi_a_px`` and
-   ``semi_b_px`` are oriented the same way, so the two are interchangeable for the
+   **Axis convention.** Both body renderers use the same mapping: ``semi_a_km`` is
+   half the vertical (``v``) extent and ``semi_b_km`` half the horizontal (``u``)
+   extent. An ellipsoid and a mesh declared with identical ``semi_a_km`` and
+   ``semi_b_km`` are oriented the same way, so the two are interchangeable for the
    same geometry.
 
 **Render geometry vs navigation geometry.** By default the navigator predicts
@@ -5936,8 +5964,8 @@ one of these rules:
 - the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
 - its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
   and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
-- its equator is a circle, so ``semi_c_px`` equals ``semi_b_px`` and
-  ``semi_a_px`` is the polar semi-axis.
+- its equator is a circle, so ``semi_c_km`` equals ``semi_b_km`` and
+  ``semi_a_km`` is the polar semi-axis.
 
 One Sun lights the planet and the rings, so the planet takes its light from the scene Sun.
 
@@ -6163,9 +6191,8 @@ Spacecraft-ephemeris error block
 The optional ``spk_error`` dict (truth-side) plants a spacecraft-ephemeris
 parallax error: ``dv_px`` / ``du_px`` (the displacement at the reference range)
 and ``reference_range_km`` (the range the displacement is quoted at). The
-parallax displacement scales as ``reference_range_km / range_km`` per object, so
-a scene that sets ``spk_error`` must give every body and ring a physical
-``range_km`` -- the validator enforces this.
+parallax displacement scales as ``reference_range_km / range_km`` per object, and every
+body states its ``range_km``, so the displacement of each body follows from its own range.
 
 .. _sim-real-frame:
 
@@ -6236,8 +6263,8 @@ body's line of sight is the apparent direction of its center at the midtime, lig
 and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
 gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
 of that direction. The scene sees a body from ``range_km`` along its line of sight, so
-the generator writes the distance to the center as ``range_km`` and divides each radius by
-that distance and the flat camera's angle per pixel. The radii are those of the
+the generator writes the distance to the center as ``range_km`` and the radii in km as the
+semi-axes. The radii are those of the
 body's oops surface, which the navigator's body model reads on the real frame. The scene's
 semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
 planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
@@ -7113,7 +7140,7 @@ value the renderer draws with:
   does for the PSF keys while the render does not apply a PSF. The row's tooltip says that the
   renderer works the value out; for an ``expected`` key, it says that the test of the
   navigated frame does. Examples are a haze's ``g2`` and
-  ``detached_px``, and the ``spk_error`` reference range. A row is blank as well when the
+  ``detached_km``, and the ``spk_error`` reference range. A row is blank as well when the
   renderer's number lies outside the control's range, so checking the row cannot write
   it; the tooltip gives the renderer's number. Examples are the 0 that turns off the
   ``bloom`` mode's ``bloom_length`` and an unset ``noise_seed`` whose random seed is
@@ -7125,17 +7152,17 @@ value the renderer draws with:
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
   blank, and the row saves the value as loaded.
-* **Bodies whose name, center, semi-axis c, or range is unset.** An unset name shows
+* **Bodies whose name, center, or semi-axes are unset.** An unset name shows
   the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
   (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
-  ``semi_c_px`` the smaller of ``semi_a_px`` and ``semi_b_px``, and an unset range the
-  range given by :func:`~spindoctor.sim.scene.idealized.body_range_km`. Each follows the
-  keys it derives from at the next redraw. Checking the range's box writes the range
-  shown, so the author can make it explicit without changing it. The editor counts an
-  unset range at that resolved range when it picks a range for an added body and when
-  it warns that two bodies share a range. An added body sets its name, a range apart
-  from the other objects, and the two required semi-axes, and leaves every other key
-  out.
+  semi-axis of a body named in the body-shape table that table's radius, and an unset
+  ``semi_c_km`` of any other body the smaller of ``semi_a_km`` and ``semi_b_km``. Each
+  follows the keys it derives from at the next redraw. Checking a semi-axis's box writes
+  the value shown, so the author can make it explicit without changing it. A body's range
+  is always stated, so the editor reads it from the scene when it picks a range for an
+  added body and when it warns that two bodies share a range. An added body sets its
+  name, a range apart from the other objects, and the two semi-axes, which give it 50 by
+  40 pixels at that range, and leaves every other key out.
 * **The frame's scale and the sizes that ranges give.** The Frame panel has a field of
   view row below the frame size, in degrees across the width. It shows the camera's
   value while the scene leaves ``detector.sky_pixel_scale_arcsec`` out. A typed value is
@@ -7143,8 +7170,8 @@ value the renderer draws with:
   pixels, and clearing the row removes the key. The Detector panel leaves the plate
   scale to that row, and carries the scene's value through a save. A label below the row
   gives the full field of view across both axes. Beside each body's range and the ring
-  system's range, a label gives the km per pixel at that range, with a named body's
-  diameter in pixels from its body-shape table radii and the radius of the ring
+  system's range, a label gives the km per pixel at that range, with each body's
+  apparent radius in pixels from the mean of its semi-axes and the radius of the ring
   system's outermost feature in pixels and in km. These labels show derived values and
   leave the scene as it is.
 * **The navigation override.** The renderer ignores a body's ``nav_override``, and for
