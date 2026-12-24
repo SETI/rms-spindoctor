@@ -344,9 +344,9 @@ def apply_filter_to_read_pixels(
 
     Each Gaussian is a normalized convolution (:func:`normalized_gaussian`).  A bandpass
     is valid where both of its Gaussians are, a gradient of a Gaussian where every pixel
-    of the 3x3 Sobel stencil is valid, and a dilation where a read pixel lies under its
-    element.  The result is 0.0 wherever it is not valid, and no value of an unread pixel
-    enters it.
+    of the 3x3 Sobel stencil is valid, and a dilation at a read pixel with a read pixel
+    under its element (a dilation never copies a read value into an unread pixel).  The
+    result is 0.0 wherever it is not valid, and no value of an unread pixel enters it.
 
     Parameters:
         image: 2-D image array; its values at unread pixels are never used.
@@ -377,7 +377,7 @@ def apply_filter_to_read_pixels(
     if spec.kind is NavFilterKind.MORPH_DILATE:
         reads = np.where(read_mask, image, -np.inf).astype(np.float64)
         dilated = _apply_morph_dilate(reads, spec)
-        return cast(NDArrayFloatType, np.where(np.isfinite(dilated), dilated, 0.0))
+        return cast(NDArrayFloatType, np.where(read_mask & np.isfinite(dilated), dilated, 0.0))
     raise ValueError(f'{spec.kind.name} has no read-pixel form')
 
 
