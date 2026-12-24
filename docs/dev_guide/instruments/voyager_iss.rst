@@ -558,8 +558,8 @@ entries without a library frame have no row.
 The simulated sky noise is 1.9e-3 I/F on the wide angle camera and 1.3e-3 on the narrow
 angle camera, and the real frames differ more: the narrow angle frame's sky is
 about four times as noisy as the wide angle frames'. The Voyager read noise is set by
-the realism match (issue #1700), and that match is tuned in-sample (issue #903). Neither sky comparison is
-like for like. The real frames are resampled, which correlates neighboring
+the realism match (issue #1700), and that match is tuned in-sample (issue #903). The sky comparisons of both
+cameras are not like for like. The real frames are resampled, which correlates neighboring
 pixels, so the paired-difference estimate reads their noise about a third low,
 and the matched scenes don't turn on the simulator's resampling mode.
 
