@@ -682,7 +682,8 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     """The opening read from oops's ring frame is the planet's own sub-observer latitude.
 
     The ring pole of Saturn is the planet's pole, so the two readings of the same angle agree
-    to a millidegree.  The planet's turn about the line of sight does not agree: the planet's
+    to 5 millidegrees: the plane through oops's ring points differs from oops's pole by tens of
+    microradians.  The planet's turn about the line of sight does not agree: the planet's
     own observer frame carries the optical axis onto the sight by the shortest turn, and the
     ring plane's node does not, so the two differ by the turn between the conventions, which
     grows with the planet's distance from the axis.
@@ -691,7 +692,7 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     flat = FlatCamera.of_scene(written.scene)
     own = body_entry(twin.observed_bodies(real, ['SATURN'])[0], flat=flat)
     opening = written.scene['ring_system']['geometry']['opening_deg_obs']
-    assert opening == pytest.approx(own['sub_observer_lat_deg'], abs=1e-3)
+    assert opening == pytest.approx(own['sub_observer_lat_deg'], abs=5e-3)
 
 
 #: The radii of the Encke gap's edges, from the navigator's ring catalog, in km.

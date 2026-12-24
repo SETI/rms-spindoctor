@@ -6231,7 +6231,7 @@ as a body whenever rings are in view, even far off the detector, because the sce
 system needs it for the ring plane and the planet's shadow. A planet 6e4 pixels in radius
 centered 2e5 pixels away validates and renders. The scene requires the ring planet to take the
 ring system's center, range, latitude, and turn, so the planet's entry takes the ring plane's
-values. Its latitude agrees with the planet's own to a millidegree. Its turn about the line of
+values. Its latitude agrees with the planet's own to 5 millidegrees. Its turn about the line of
 sight does not: the planet's own observer frame carries the optical axis onto the sight by
 the shortest turn and the ring plane's node does not, so the two differ by the turn between
 the conventions, 8.9 degrees for ``N1867601758``, where Saturn is 54 degrees off the axis.
