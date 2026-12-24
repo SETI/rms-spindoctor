@@ -23,11 +23,11 @@ writes one JSON line per frame (see :mod:`util.star_photometry.frame_measure`).
 from __future__ import annotations
 
 import argparse
-import csv
 import os
 from pathlib import Path
 from typing import Any
 
+from pdstable import PdsTable
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -63,12 +63,6 @@ SATURATION_DN = 255.0
 
 #: The catalog's star budget for the deep query.
 DEEP_MAX_STARS = 3000
-
-#: Columns of the cumulative PDS3 index ``GO_0999_index.tab``.
-_COL_VOLUME, _COL_FILE, _COL_TARGET = 0, 1, 9
-_COL_FILTER, _COL_EXPOSURE, _COL_GAIN, _COL_COMPRESSION = 11, 13, 14, 47
-#: Column of the supplemental index's ``TELEMETRY_FORMAT_ID`` (the readout format).
-_COL_SUP_MODE = 2
 
 PARAMS = MeasureParams(
     catalog_depth_mag=4.0,
@@ -114,33 +108,50 @@ def galileo_frames(holdings: Path, volumes: tuple[str, ...]) -> list[FrameInput]
         One entry per frame, in index order.
     """
     meta = holdings / 'metadata' / 'GO_0xxx' / 'GO_0999'
-    with (meta / 'GO_0999_supplemental_index.tab').open() as fh:
-        modes = {r[1].strip(): r[_COL_SUP_MODE].strip() for r in csv.reader(fh)}
+    supplement = PdsTable(
+        str(meta / 'GO_0999_supplemental_index.lbl'),
+        columns=['FILE_SPECIFICATION_NAME', 'TELEMETRY_FORMAT_ID'],
+    )
+    modes = {
+        str(row['FILE_SPECIFICATION_NAME']): str(row['TELEMETRY_FORMAT_ID'])
+        for row in supplement.dicts_by_row()
+    }
+    index = PdsTable(
+        str(meta / 'GO_0999_index.lbl'),
+        columns=[
+            'VOLUME_ID',
+            'FILE_SPECIFICATION_NAME',
+            'TARGET_NAME',
+            'FILTER_NAME',
+            'EXPOSURE_DURATION',
+            'GAIN_MODE_ID',
+            'COMPRESSION_TYPE',
+        ],
+    )
     frames: list[FrameInput] = []
-    with (meta / 'GO_0999_index.tab').open() as fh:
-        for row in csv.reader(fh):
-            volume = row[_COL_VOLUME].strip()
-            target = row[_COL_TARGET].strip()
-            if (volumes and volume not in volumes) or target not in STAR_FIELD_TARGETS:
-                continue
-            spec = row[_COL_FILE].strip()
-            image = holdings / 'volumes' / 'GO_0xxx' / volume / spec.replace('.LBL', '.IMG')
-            frames.append(
-                FrameInput(
-                    image_id=Path(spec).stem,
-                    path=str(image),
-                    camera='SSI',
-                    filter_name=row[_COL_FILTER].strip(),
-                    gain_state=row[_COL_GAIN].strip(),
-                    mode=modes.get(spec, ''),
-                    texp=float(row[_COL_EXPOSURE]) / _MS_PER_S,
-                    extra={
-                        'volume': volume,
-                        'target': target,
-                        'compression': row[_COL_COMPRESSION].strip(),
-                    },
-                )
+    for row in index.dicts_by_row():
+        volume = str(row['VOLUME_ID'])
+        target = str(row['TARGET_NAME'])
+        if (volumes and volume not in volumes) or target not in STAR_FIELD_TARGETS:
+            continue
+        spec = str(row['FILE_SPECIFICATION_NAME'])
+        image = holdings / 'volumes' / 'GO_0xxx' / volume / spec.replace('.LBL', '.IMG')
+        frames.append(
+            FrameInput(
+                image_id=Path(spec).stem,
+                path=str(image),
+                camera='SSI',
+                filter_name=str(row['FILTER_NAME']),
+                gain_state=str(row['GAIN_MODE_ID']),
+                mode=modes.get(spec, ''),
+                texp=float(row['EXPOSURE_DURATION']) / _MS_PER_S,
+                extra={
+                    'volume': volume,
+                    'target': target,
+                    'compression': str(row['COMPRESSION_TYPE']),
+                },
             )
+        )
     return frames
 
 

@@ -48,6 +48,7 @@ from typing import Any
 import numpy as np
 from filecache import FCPath
 from numpy.typing import NDArray
+from pdstable import PdsTable
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -212,53 +213,6 @@ PARAMS: dict[tuple[str, str], MeasureParams] = {
 }
 
 
-def _label_columns(label: str) -> dict[str, tuple[int, int, int]]:
-    """Return each index column's start byte, byte count, and item count.
-
-    Parameters:
-        label: The index label's text.
-
-    Returns:
-        The zero-based start, the total bytes, and the number of items (1 for a column of
-        one value), keyed by column name.
-
-    Raises:
-        ValueError: If a column object does not give its name, start byte, and bytes.
-    """
-    out: dict[str, tuple[int, int, int]] = {}
-    for block in re.findall(r'OBJECT\s*=\s*COLUMN(.*?)END_OBJECT', label, flags=re.S):
-        name = re.search(r'\bNAME\s*=\s*(\S+)', block)
-        start = re.search(r'\bSTART_BYTE\s*=\s*(\d+)', block)
-        size = re.search(r'\bBYTES\s*=\s*(\d+)', block)
-        if name is None or start is None or size is None:
-            raise ValueError(f'index label column without a name, start byte, or bytes: {block}')
-        items = re.search(r'\bITEMS\s*=\s*(\d+)', block)
-        out[name.group(1)] = (
-            int(start.group(1)) - 1,
-            int(size.group(1)),
-            int(items.group(1)) if items else 1,
-        )
-    return out
-
-
-def _field(line: str, spec: tuple[int, int, int]) -> str | list[str]:
-    """Return one column of an index line, as text, or a list of texts for an array.
-
-    Parameters:
-        line: The index line.
-        spec: The column's start, bytes, and items (see :func:`_label_columns`).
-
-    Returns:
-        The stripped value, unquoted, or one per item.
-    """
-    start, size, n_items = spec
-    text = line[start : start + size]
-    if n_items == 1:
-        return text.strip().strip('"').strip()
-    values = next(csv.reader([text]))
-    return [v.strip().strip('"').strip() for v in values]
-
-
 def _exposure_octave(texp: float) -> int:
     """Return the base-2 octave of an exposure, the sampling group's exposure key.
 
@@ -292,65 +246,58 @@ def cassini_frames(
     with (meta / f'{CUMULATIVE}_inventory.csv').open() as fh:
         for entry in csv.reader(fh):
             bodies[Path(entry[1].strip()).stem] = [b.strip() for b in entry[2:]]
-    specs = _label_columns((meta / f'{CUMULATIVE}_index.lbl').read_text())
-    columns = {name: specs[name] for name in _COLUMNS}
+    table = PdsTable(str(meta / f'{CUMULATIVE}_index.lbl'), columns=list(_COLUMNS))
     groups: dict[tuple[str, str, str, str, int], list[FrameInput]] = defaultdict(list)
-    with (meta / f'{CUMULATIVE}_index.tab').open() as fh:
-        for line in fh:
-            row = {name: _field(line, spec) for name, spec in columns.items()}
-            if not SPICE_WINDOW[0] <= str(row['IMAGE_TIME'])[:8] <= SPICE_WINDOW[1]:
-                continue
-            if row['RINGS_FLAG'] != 'NO' or row['DATA_CONVERSION_TYPE'] == '8LSB':
-                continue
-            if row['SHUTTER_STATE_ID'] != 'ENABLED' or row['INST_CMPRS_TYPE'] == 'LOSSY':
-                continue
-            if row['CALIBRATION_LAMP_STATE_FLAG'] == 'ON':
-                continue
-            if row['MISSING_LINES'] not in ('0', ''):
-                continue
-            texp = float(str(row['EXPOSURE_DURATION'])) / 1000.0
-            if texp < MIN_EXPOSURE_S:
-                continue
-            spec = str(row['FILE_SPECIFICATION_NAME'])
-            image_id = Path(spec).stem
-            if PLANETS & set(bodies.get(image_id, [])):
-                continue
-            if row['TARGET_NAME'] in EXCLUDED_TARGETS:
-                continue
-            camera = 'NAC' if row['INSTRUMENT_ID'] == 'ISSNA' else 'WAC'
-            filters = row['FILTER_NAME']
-            assert isinstance(filters, list)
-            filter_name = '+'.join(filters)
-            gain_state = str(row['GAIN_MODE_ID']).split()[0]
-            mode = str(row['INSTRUMENT_MODE_ID'])
-            volume = str(row['VOLUME_ID'])
-            raw = holdings / 'volumes' / VOLUME_SET / volume / spec
-            calib = (
-                holdings / 'calibrated' / VOLUME_SET / volume / spec.replace('.IMG', '_CALIB.IMG')
-            )
-            frame = FrameInput(
-                image_id=image_id,
-                path=str(calib),
-                camera=camera,
-                filter_name=filter_name,
-                gain_state=gain_state,
-                mode=mode,
-                texp=texp,
-                extra={
-                    'volume': volume,
-                    'raw_path': str(raw),
-                    'conversion': row['DATA_CONVERSION_TYPE'],
-                    'target': row['TARGET_NAME'],
-                    'observation_id': row['OBSERVATION_ID'],
-                    'valid_maximum': [float(v) for v in row['VALID_MAXIMUM']],
-                    'moons': bodies.get(image_id, [])[1:],
-                },
-            )
-            if filter_name == REFERENCE_FILTER:
-                key = (camera, gain_state, mode, filter_name, _exposure_octave(texp))
-            else:
-                key = (camera, '', '', filter_name, _exposure_octave(texp))
-            groups[key].append(frame)
+    for row in table.dicts_by_row():
+        if not SPICE_WINDOW[0] <= str(row['IMAGE_TIME'])[:8] <= SPICE_WINDOW[1]:
+            continue
+        if row['RINGS_FLAG'] != 'NO' or row['DATA_CONVERSION_TYPE'] == '8LSB':
+            continue
+        if row['SHUTTER_STATE_ID'] != 'ENABLED' or row['INST_CMPRS_TYPE'] == 'LOSSY':
+            continue
+        if row['CALIBRATION_LAMP_STATE_FLAG'] == 'ON':
+            continue
+        if row['MISSING_LINES_mask'] or row['MISSING_LINES'] != 0:
+            continue
+        texp = float(row['EXPOSURE_DURATION']) / 1000.0
+        if texp < MIN_EXPOSURE_S:
+            continue
+        spec = str(row['FILE_SPECIFICATION_NAME'])
+        image_id = Path(spec).stem
+        if PLANETS & set(bodies.get(image_id, [])):
+            continue
+        if row['TARGET_NAME'] in EXCLUDED_TARGETS:
+            continue
+        camera = 'NAC' if row['INSTRUMENT_ID'] == 'ISSNA' else 'WAC'
+        filter_name = '+'.join(str(f) for f in row['FILTER_NAME'])
+        gain_state = str(row['GAIN_MODE_ID']).split()[0]
+        mode = str(row['INSTRUMENT_MODE_ID'])
+        volume = str(row['VOLUME_ID'])
+        raw = holdings / 'volumes' / VOLUME_SET / volume / spec
+        calib = holdings / 'calibrated' / VOLUME_SET / volume / spec.replace('.IMG', '_CALIB.IMG')
+        frame = FrameInput(
+            image_id=image_id,
+            path=str(calib),
+            camera=camera,
+            filter_name=filter_name,
+            gain_state=gain_state,
+            mode=mode,
+            texp=texp,
+            extra={
+                'volume': volume,
+                'raw_path': str(raw),
+                'conversion': str(row['DATA_CONVERSION_TYPE']),
+                'target': str(row['TARGET_NAME']),
+                'observation_id': str(row['OBSERVATION_ID']),
+                'valid_maximum': [float(v) for v in row['VALID_MAXIMUM']],
+                'moons': bodies.get(image_id, [])[1:],
+            },
+        )
+        if filter_name == REFERENCE_FILTER:
+            key = (camera, gain_state, mode, filter_name, _exposure_octave(texp))
+        else:
+            key = (camera, '', '', filter_name, _exposure_octave(texp))
+        groups[key].append(frame)
     sample: list[FrameInput] = []
     for key in sorted(groups):
         members = groups[key]

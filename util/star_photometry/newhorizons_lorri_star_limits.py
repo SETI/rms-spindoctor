@@ -26,7 +26,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import csv
 import math
 import os
 import re
@@ -35,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from pdstable import PdsTable
 from util.star_photometry.frame_measure import (
     FrameInput,
     MeasureParams,
@@ -77,10 +77,6 @@ DEEP_MAX_STARS = 3000
 #: star or cluster named by a catalog number (``NGC 3532``, ``HD 37962``, ``M7``) does not
 #: match.
 _MINOR_PLANET = re.compile(r'(ASTEROID )?\d+ ')
-
-#: Columns of ``NHxxLO_2999_supplemental_index.tab``.
-_COL_VOLUME, _COL_FILE, _COL_TARGET, _COL_START = 0, 1, 6, 9
-_COL_BINNING, _COL_EXPOSURE, _COL_COMPRESSION, _COL_DESCRIPTION = 15, 16, 17, 18
 
 _COMMON: dict[str, Any] = {
     'catalog_depth_mag': 4.0,
@@ -164,41 +160,53 @@ def lorri_frames(holdings: Path, per_group: int) -> list[FrameInput]:
     """
     meta = holdings / 'metadata' / 'NHxxLO_xxxx' / 'NHxxLO_2999'
     groups: dict[tuple[str, str, int], list[FrameInput]] = defaultdict(list)
-    with (meta / 'NHxxLO_2999_supplemental_index.tab').open() as fh:
-        for row in csv.reader(fh):
-            day = row[_COL_START][:10]
-            target = row[_COL_TARGET].strip()
-            description = row[_COL_DESCRIPTION].strip().upper()
-            texp = float(row[_COL_EXPOSURE])
-            if not SPICE_START <= day < SPICE_END or texp <= 0.0:
-                continue
-            if target in EXCLUDED_TARGETS:
-                continue
-            if target in PLUTO_SYSTEM_RESOLVED and day >= PLUTO_RESOLVED_FROM:
-                continue
-            if any(word in description for word in EXCLUDED_DESCRIPTION_WORDS):
-                continue
-            spec = row[_COL_FILE].strip()
-            volume = row[_COL_VOLUME].strip()
-            binning = row[_COL_BINNING].strip()
-            path = holdings / 'volumes' / 'NHxxLO_xxxx' / volume / spec.replace('.lbl', '.fit')
-            frame = FrameInput(
-                image_id=Path(spec).stem,
-                path=str(path),
-                camera='LORRI',
-                filter_name='CLEAR',
-                gain_state='SINGLE',
-                mode=binning,
-                texp=texp,
-                extra={
-                    'volume': volume,
-                    'target': target,
-                    'compression': row[_COL_COMPRESSION].strip(),
-                    'description': description,
-                },
-            )
-            key = (_target_group(target), binning, math.floor(math.log2(texp)))
-            groups[key].append(frame)
+    table = PdsTable(
+        str(meta / 'NHxxLO_2999_supplemental_index.lbl'),
+        columns=[
+            'VOLUME_ID',
+            'FILE_SPECIFICATION_NAME',
+            'TARGET_NAME',
+            'START_TIME',
+            'BINNING_MODE',
+            'EXPOSURE_DURATION',
+            'INSTRUMENT_COMPRESSION_TYPE',
+            'OBSERVATION_DESC',
+        ],
+    )
+    for row in table.dicts_by_row():
+        day = str(row['START_TIME'])[:10]
+        target = str(row['TARGET_NAME'])
+        description = str(row['OBSERVATION_DESC']).upper()
+        texp = float(row['EXPOSURE_DURATION'])
+        if not SPICE_START <= day < SPICE_END or texp <= 0.0:
+            continue
+        if target in EXCLUDED_TARGETS:
+            continue
+        if target in PLUTO_SYSTEM_RESOLVED and day >= PLUTO_RESOLVED_FROM:
+            continue
+        if any(word in description for word in EXCLUDED_DESCRIPTION_WORDS):
+            continue
+        spec = str(row['FILE_SPECIFICATION_NAME'])
+        volume = str(row['VOLUME_ID'])
+        binning = str(row['BINNING_MODE'])
+        path = holdings / 'volumes' / 'NHxxLO_xxxx' / volume / spec.replace('.lbl', '.fit')
+        frame = FrameInput(
+            image_id=Path(spec).stem,
+            path=str(path),
+            camera='LORRI',
+            filter_name='CLEAR',
+            gain_state='SINGLE',
+            mode=binning,
+            texp=texp,
+            extra={
+                'volume': volume,
+                'target': target,
+                'compression': str(row['INSTRUMENT_COMPRESSION_TYPE']),
+                'description': description,
+            },
+        )
+        key = (_target_group(target), binning, math.floor(math.log2(texp)))
+        groups[key].append(frame)
     sample: list[FrameInput] = []
     for key in sorted(groups):
         members = groups[key]
