@@ -5,29 +5,43 @@ The one integration test writes the twin of a real star frame, plants a pointing
 it, and navigates it with the production navigator.
 """
 
+import copy
 import math
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from oops import Meshgrid, Pair
+from oops.backplane import Backplane
 from oops.fov import FlatFOV
+from scipy.ndimage import map_coordinates
 from tests.config import REQUIRES_EXTERNAL_DATA
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     FlatCamera,
     load_real_frame,
     on_axis_plate_scale_arcsec,
 )
 from spindoctor.sim import twin
+from spindoctor.sim.instruments.sun_distance import KM_PER_AU
+from spindoctor.sim.scene.idealized import SceneSun
 from spindoctor.sim.scene.truth import RealFrame
-from spindoctor.sim.scene.validate import validate_sim_params
-from spindoctor.sim.twin import build_twin_scene, sim_instrument_for_camera
+from spindoctor.sim.scene.validate import parse_body, validate_sim_params
+from spindoctor.sim.shared.body_view import sight_turn
+from spindoctor.sim.twin import (
+    body_entry,
+    body_orientation_deg,
+    build_twin_scene,
+    sim_instrument_for_camera,
+    sun_angles_deg,
+)
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
 _PLANTED_OFFSET = (5.0, -3.0)
@@ -198,15 +212,423 @@ def test_a_twin_with_a_planted_offset_is_navigated_back_to_it() -> None:
     assert error <= _RECOVERY_TOLERANCE_PX
 
 
-def test_a_body_only_in_the_padding_is_not_reported_as_undrawn(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Only a body that overlaps the detector is named, and rings follow the bodies."""
-    inside = {'name': 'inside'}
-    padding = {'name': 'padding'}
-    monkeypatch.setattr(
-        twin, 'bodies_in_extfov', lambda obs, config: [('TITAN', inside), ('RHEA', padding)]
+_SCALE = 1.0e-4
+_DETECTOR_FLAT = FlatCamera(size_v=1024, size_u=1024, rad_per_px=_SCALE)
+
+
+@dataclass
+class _Inventory:
+    """A stand-in observation whose inventory reports the bodies it was told are inside."""
+
+    inside: tuple[str, ...]
+    expand: float | None = None
+
+    def candidate_bodies(self, config: Any) -> list[str]:
+        return ['SATURN', 'TITAN', 'RHEA']
+
+    def inventory(self, bodies: list[str], *, expand: float, return_type: str) -> dict[str, Any]:
+        self.expand = expand
+        return {name: {'inside': name in self.inside} for name in bodies}
+
+
+def test_the_twin_draws_the_bodies_the_inventory_finds_inside() -> None:
+    """The bodies drawn are those oops's angular inventory finds inside, in candidate order."""
+    obs = _Inventory(inside=('RHEA', 'SATURN'))
+    names = twin.bodies_on_detector(
+        cast(ObsSnapshotInst, obs),
+        DEFAULT_CONFIG,
+        flat=_DETECTOR_FLAT,
+        planted_offset_vu=(0.0, 0.0),
     )
+    assert names == ['SATURN', 'RHEA']
+
+
+def test_the_planted_offset_widens_the_inventory() -> None:
+    """The inventory's field of view is widened by the planted offset's angle."""
+    obs = _Inventory(inside=())
+    twin.bodies_on_detector(
+        cast(ObsSnapshotInst, obs),
+        DEFAULT_CONFIG,
+        flat=_DETECTOR_FLAT,
+        planted_offset_vu=(3.0, 4.0),
+    )
+    assert obs.expand == pytest.approx(5.0 * _SCALE)
+
+
+def test_rings_in_view_are_reported_as_undrawn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rings are the one content a twin does not draw."""
     monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: True)
-    obs = SimpleNamespace(inventory_body_in_fov=lambda entry: entry is inside)
-    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == ['TITAN', 'rings']  # type: ignore[arg-type]
+    assert twin.undrawn_in_view(SimpleNamespace(), DEFAULT_CONFIG) == ['rings']  # type: ignore[arg-type]
+
+
+_FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)
+
+
+def _scene_axes(rotation_z: float, latitude: float, longitude: float) -> np.ndarray:
+    """The camera-frame axes a, b, and c of an on-axis body with the scene's angles in degrees."""
+    rz, lat, lon = (math.radians(value) for value in (rotation_z, latitude, longitude))
+    in_plane = np.array(
+        [[math.cos(rz), math.sin(rz), 0.0], [-math.sin(rz), math.cos(rz), 0.0], [0.0, 0.0, 1.0]]
+    )
+    tilt = np.array(
+        [[math.cos(lat), 0.0, -math.sin(lat)], [0.0, 1.0, 0.0], [math.sin(lat), 0.0, math.cos(lat)]]
+    )
+    spin = np.array(
+        [[1.0, 0.0, 0.0], [0.0, math.cos(lon), -math.sin(lon)], [0.0, math.sin(lon), math.cos(lon)]]
+    )
+    full = in_plane @ tilt @ spin
+    # Rows v, u, and toward the observer, to the camera's x (u), y (v), and z (optical axis).
+    return np.stack([full[1], full[0], -full[2]])
+
+
+def test_a_bodys_angles_are_recovered_from_its_axes() -> None:
+    """The angles that built an on-axis body's axes come back from the axes."""
+    angles = body_orientation_deg(
+        _scene_axes(130.0, -35.0, 70.0), center_vu=(500.0, 500.0), flat=_FLAT
+    )
+    np.testing.assert_allclose(angles, (130.0, -35.0, 70.0), atol=1.0e-9)
+
+
+def test_an_off_axis_bodys_angles_are_read_in_its_own_observer_frame() -> None:
+    """Axes carried off the axis by the shortest turn give the on-axis angles back."""
+    center_vu = (200.0, 900.0)
+    turn = sight_turn(center_vu[1] - 500.0, center_vu[0] - 500.0, 1.0 / _FLAT.rad_per_px)
+    axes = turn @ _scene_axes(20.0, 10.0, -50.0)
+    angles = body_orientation_deg(axes, center_vu=center_vu, flat=_FLAT)
+    np.testing.assert_allclose(angles, (20.0, 10.0, -50.0), atol=1.0e-9)
+
+
+def test_the_sun_behind_the_observer_is_at_phase_zero() -> None:
+    """A Sun toward the observer, against the optical axis, lights the scene head-on."""
+    assert sun_angles_deg(np.array([0.0, 0.0, -1.0]))[1] == pytest.approx(0.0)
+
+
+def test_the_sun_off_to_plus_u_lights_from_the_right() -> None:
+    """A Sun along +u in the image plane lights from 90 degrees at a phase of 90."""
+    np.testing.assert_allclose(sun_angles_deg(np.array([2.0, 0.0, 0.0])), (90.0, 90.0))
+
+
+def test_an_off_axis_body_takes_its_own_phase_from_the_scene_sun() -> None:
+    """The scene's Sun, shifted to a body off the axis, gives that body's real phase angle."""
+    sun = np.array([0.3, -0.5, 0.4])
+    center_vu = (150.0, 880.0)
+    los = _FLAT.los_from_flat(np.array(center_vu))
+    illumination, phase = sun_angles_deg(sun)
+    body = parse_body(
+        {'center_v': center_vu[0], 'center_u': center_vu[1], 'semi_a_px': 5.0, 'semi_b_px': 5.0}
+    )
+    _light, body_phase = body.light_angles(
+        SceneSun(illumination_angle=illumination, phase_angle=phase), (1000, 1000), _FLAT.rad_per_px
+    )
+    expected = math.degrees(math.acos(float(np.dot(sun, -los)) / float(np.linalg.norm(sun))))
+    assert body_phase == pytest.approx(expected, abs=1.0e-9)
+
+
+def test_the_scene_sun_is_at_the_bodys_own_distance() -> None:
+    """A body 5.2 AU from the Sun gives the scene that Sun distance."""
+    sun = np.array([0.3, -0.5, 0.4])
+    sun_km = sun / np.linalg.norm(sun) * 5.2 * KM_PER_AU
+    assert twin.sun_entry(sun_km, sun_scaled=True)['distance_au'] == pytest.approx(5.2, abs=1.0e-6)
+
+
+def test_a_camera_without_a_sun_scale_states_no_sun_distance() -> None:
+    """The Sun of a camera whose surface scale ignores the Sun distance leaves it out."""
+    sun_km = np.array([0.3, -0.5, 0.4]) * KM_PER_AU
+    assert 'distance_au' not in twin.sun_entry(sun_km, sun_scaled=False)
+
+
+def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
+    """A body 1e6 km away on the optical axis, its pole toward -v, seen at longitude 0."""
+    axes = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0]]).T
+    return twin.BodyGeometry(
+        name='MIMAS', center_km=np.array([0.0, 0.0, 1.0e6]), radii_km=radii, axes=axes
+    )
+
+
+def test_a_bodys_semi_axes_are_its_radii_over_its_distance() -> None:
+    """Each semi-axis in pixels is a radius over the distance times the angle per pixel."""
+    entry = body_entry(_triaxial((207.8, 196.7, 190.6)), flat=_FLAT)
+    sizes = (entry['semi_a_px'], entry['semi_b_px'], entry['semi_c_px'])
+    np.testing.assert_allclose(sizes, (19.06, 20.78, 19.67), atol=1.0e-4)
+
+
+def test_an_off_axis_body_is_sized_by_its_distance_along_its_line_of_sight() -> None:
+    """A body 5 degrees off the axis takes the range and scale of its center's distance."""
+    body = _triaxial((207.8, 196.7, 190.6))
+    angle = math.radians(5.0)
+    off_axis = twin.BodyGeometry(
+        name=body.name,
+        center_km=np.array([1.0e6 * math.sin(angle), 0.0, 1.0e6 * math.cos(angle)]),
+        radii_km=body.radii_km,
+        axes=body.axes,
+    )
+    entry = body_entry(off_axis, flat=_FLAT)
+    assert entry['range_km'] == pytest.approx(1.0e6, rel=1.0e-9)
+    assert entry['semi_b_px'] == pytest.approx(20.78, abs=1.0e-4)
+
+
+def test_a_moon_far_below_a_pixel_keeps_positive_semi_axes() -> None:
+    """A 0.3 km moon 1e9 km away keeps its semi-axes of 3e-5 pixels."""
+    body = twin.BodyGeometry(
+        name='AEGAEON',
+        center_km=np.array([0.0, 0.0, 1.0e9]),
+        radii_km=(0.3, 0.3, 0.3),
+        axes=_triaxial((1.0, 1.0, 1.0)).axes,
+    )
+    entry = body_entry(body, flat=_FLAT)
+    assert entry['semi_c_px'] == pytest.approx(3.0e-5, rel=1.0e-5)
+
+
+def test_a_planet_many_frames_across_keeps_its_semi_axes_to_a_thousandth_pixel() -> None:
+    """A semi-axis of 100000.49 pixels is written to within a thousandth of a pixel."""
+    radius_km = 100000.49 * 1.0e6 * _FLAT.rad_per_px
+    body = twin.BodyGeometry(
+        name='SATURN',
+        center_km=np.array([0.0, 0.0, 1.0e6]),
+        radii_km=(radius_km, radius_km, radius_km),
+        axes=_triaxial((1.0, 1.0, 1.0)).axes,
+    )
+    assert body_entry(body, flat=_FLAT)['semi_a_px'] == pytest.approx(100000.49, abs=1.0e-3)
+
+
+def test_a_triaxial_body_states_its_turn_about_the_pole() -> None:
+    """A body with unequal equatorial radii carries the sub-observer longitude."""
+    assert 'sub_observer_lon_deg' in body_entry(_triaxial((207.8, 196.7, 190.6)), flat=_FLAT)
+
+
+def test_a_body_round_about_its_pole_leaves_the_longitude_out() -> None:
+    """A body with equal equatorial radii draws the same at any turn about its pole."""
+    assert 'sub_observer_lon_deg' not in body_entry(
+        _triaxial((60268.0, 60268.0, 54364.0)), flat=_FLAT
+    )
+
+
+_BODY_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1488823805'}
+# The limb targets are set before measuring: the warp resamples the drawing once, and the
+# flat camera places a body by the same line of sight oops gives the navigator.
+_LIMB_TOLERANCE_PX = 0.1
+# The fitted center and size of the drawn limb against oops's true coverage.
+_FIT_TOLERANCE_PX = 0.03
+_LIMB_DIRECTIONS = 36
+_LIMB_STEP_PX = 0.01
+# The pixels within this distance of the limb are sampled finely for the predicted limb.
+_LIMB_BAND_PX = 4.0
+# The twin's own render oversampling, and the finer grid taken as oops's true coverage.
+_DRAWN_SUBSAMPLES = 4
+_TRUE_SUBSAMPLES = 8
+
+
+@pytest.fixture(scope='module')
+def body_twin() -> tuple[Any, dict[str, Any]]:
+    """The real Dione frame and its twin's scene, without a planted error."""
+    real = load_real_frame(RealFrame(**_BODY_FRAME), config=DEFAULT_CONFIG)
+    scene = build_twin_scene(real, RealFrame(**_BODY_FRAME), config=DEFAULT_CONFIG).scene
+    return real, scene
+
+
+def _uniform_disc(scene: dict[str, Any]) -> dict[str, Any]:
+    """A copy of a twin scene whose bodies are flat discs, without stars or artifacts.
+
+    The Lommel-Seeliger law at phase 0 lights every point of a disc alike, so a pixel's
+    value is the body's coverage of it, and the limb lies where that coverage is one half.
+    The drawing is made at oversampling 4, set here because a scene without a PSF would
+    render at 1, so the coverage of each pixel comes from 4 x 4 points.
+    """
+    measured = copy.deepcopy(scene)
+    measured['oversample'] = _DRAWN_SUBSAMPLES
+    measured['stars'] = []
+    measured.pop('artifacts')
+    measured['sun'] = {'illumination_angle': 0.0, 'phase_angle': 0.0}
+    for body in measured['bodies']:
+        body.update(photometric_law='lommel_seeliger', limb_roughness_rms=0.0)
+    return measured
+
+
+def _predicted_limb_coverage(
+    real: Any, name: str, center_vu: np.ndarray, *, subsamples: int
+) -> np.ndarray:
+    """The body's coverage of each pixel as oops sees it through the real camera model.
+
+    Each pixel near the limb is sampled on a grid of ``subsamples`` x ``subsamples`` points,
+    each point on the body where oops's line of sight through it meets the body, as the
+    body model's backplanes find it; a pixel well inside the limb is covered and one well
+    outside is not.
+    """
+    shape = (int(real.data_shape_vu[0]), int(real.data_shape_vu[1]))
+    rows, cols = np.mgrid[0 : shape[0], 0 : shape[1]]
+    distance = np.hypot(rows + 0.5 - center_vu[0], cols + 0.5 - center_vu[1])
+    # The probe along the u axis bounds the limb radius to a pixel for the annulus.
+    radius = _limb_radius_along_u(real, name, center_vu)
+    coverage = (distance < radius - _LIMB_BAND_PX).astype(np.float64)
+    band = np.flatnonzero(np.abs(distance - radius).ravel() <= _LIMB_BAND_PX)
+    offsets = (np.arange(subsamples) + 0.5) / subsamples
+    sub_v, sub_u = (axis.ravel() for axis in np.meshgrid(offsets, offsets, indexing='ij'))
+    band_v, band_u = np.divmod(band, shape[1])
+    v = (band_v[:, np.newaxis] + sub_v).ravel()
+    u = (band_u[:, np.newaxis] + sub_u).ravel()
+    backplane = Backplane(real, Meshgrid(real.fov, np.stack([u, v], axis=-1)))
+    hit = np.asarray(backplane.where_intercepted(name).vals, dtype=np.float64).ravel()
+    coverage.ravel()[band] = hit.reshape(band.size, -1).mean(axis=1)
+    return np.asarray(coverage, dtype=np.float64)
+
+
+def _limb_radius_along_u(real: Any, name: str, center_vu: np.ndarray) -> float:
+    """The limb's distance from a center along +u, bisected with oops to 1e-3 px."""
+    low, high = 0.0, 1000.0
+    while high - low > 1.0e-3:
+        middle = (low + high) / 2.0
+        point = np.array([[center_vu[1] + middle, center_vu[0]]])
+        backplane = Backplane(real, Meshgrid(real.fov, point))
+        if bool(np.asarray(backplane.where_intercepted(name).vals).ravel()[0]):
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2.0
+
+
+def _drawn_limb_radii(image: np.ndarray, center_vu: np.ndarray, *, level: float) -> np.ndarray:
+    """The distance from a center to where the image falls through ``level`` in each direction."""
+    angles = np.linspace(0.0, 2.0 * math.pi, _LIMB_DIRECTIONS, endpoint=False)
+    radii = np.arange(0.0, 200.0, _LIMB_STEP_PX)
+    found = np.empty(_LIMB_DIRECTIONS)
+    for index, angle in enumerate(angles):
+        vu = center_vu + radii[:, np.newaxis] * np.array([math.cos(angle), math.sin(angle)])
+        # Pixel (i, j) has its center at (i + 0.5, j + 0.5) in pixel corner coordinates.
+        values = map_coordinates(image, (vu - 0.5).T, order=1)
+        below = int(np.flatnonzero(values < level)[0])
+        fraction = (values[below - 1] - level) / (values[below - 1] - values[below])
+        found[index] = radii[below - 1] + fraction * _LIMB_STEP_PX
+    return found
+
+
+def _fitted_center_and_size(errors: np.ndarray) -> tuple[float, float, float]:
+    """The (v, u) center shift and the size change that best explain limb radius errors.
+
+    A center shift (dv, du) moves the limb radius at angle a by dv cos a + du sin a, and a
+    change of size moves it by the same amount in every direction.
+    """
+    angles = np.linspace(0.0, 2.0 * math.pi, _LIMB_DIRECTIONS, endpoint=False)
+    terms = np.stack([np.ones_like(angles), np.cos(angles), np.sin(angles)], axis=1)
+    size, shift_v, shift_u = np.linalg.lstsq(terms, errors, rcond=None)[0]
+    return float(shift_v), float(shift_u), float(size)
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_a_body_twins_limb_lies_where_the_body_model_predicts_it(
+    body_twin: tuple[Any, dict[str, Any]],
+) -> None:
+    """Without a planted error, the drawn limb matches oops's limb in placement and fit.
+
+    The limb is found the same way in the drawing and in oops's coverage of the pixels:
+    where each image falls through half its level along each of 36 directions from the
+    body center.  The drawing is made at oversampling 4, so its coverage of a pixel comes
+    from 4 x 4 points.  Against oops's coverage sampled on the same 4 x 4 points, the limb
+    differs by at most 0.1 px, which isolates where the body is placed from the ripple
+    that point sampling puts in the limb.  Against oops's true coverage, sampled on 8 x 8
+    points, that ripple has a mean near zero, and the center and size fitted to the limb
+    agree within 0.03 px.
+    """
+    real, scene = body_twin
+    obs, _truth = ObsSim.from_file_with_truth('/tmp/twin.yaml', sim_params=_uniform_disc(scene))
+    (body,) = scene['bodies']
+    inventory = real.inventory([body['name']], return_type='full')[body['name']]
+    center_vu = np.array([inventory['center_uv'][1], inventory['center_uv'][0]])
+    image = np.asarray(obs.data, dtype=np.float64)
+    row, col = int(center_vu[0]), int(center_vu[1])
+    level = float(np.median(image[row - 20 : row + 20, col - 20 : col + 20])) / 2.0
+    drawn = _drawn_limb_radii(image, center_vu, level=level)
+    same_points = _drawn_limb_radii(
+        _predicted_limb_coverage(real, body['name'], center_vu, subsamples=_DRAWN_SUBSAMPLES),
+        center_vu,
+        level=0.5,
+    )
+    true_coverage = _drawn_limb_radii(
+        _predicted_limb_coverage(real, body['name'], center_vu, subsamples=_TRUE_SUBSAMPLES),
+        center_vu,
+        level=0.5,
+    )
+    errors = drawn - same_points
+    shift_v, shift_u, size = _fitted_center_and_size(drawn - true_coverage)
+    print(
+        f'limb error over {_LIMB_DIRECTIONS} directions: largest {np.max(np.abs(errors)):.4f} px, '
+        f'mean {np.mean(errors):+.4f} px; against true coverage: center '
+        f'({shift_v:+.4f}, {shift_u:+.4f}) px, size {size:+.4f} px'
+    )
+    assert float(np.max(np.abs(errors))) <= _LIMB_TOLERANCE_PX
+    assert abs(shift_v) <= _FIT_TOLERANCE_PX
+    assert abs(shift_u) <= _FIT_TOLERANCE_PX
+    assert abs(size) <= _FIT_TOLERANCE_PX
+
+
+def _navigator_view(obs: Any, body: str) -> dict[str, Any]:
+    """What the navigator reads from an observation, apart from its pixels."""
+    inventory = obs.inventory([body], return_type='full')[body]
+    return {
+        'class': type(obs).__name__,
+        'midtime': float(obs.midtime),
+        'texp': float(obs.texp),
+        'shape': tuple(obs.data_shape_vu),
+        'closest_planet': obs.closest_planet,
+        'candidates': tuple(obs.candidate_bodies(DEFAULT_CONFIG)),
+        'center_uv': tuple(float(value) for value in inventory['center_uv']),
+        'los': tuple(
+            np.asarray(
+                obs.fov.los_from_uv(Pair([[100.5, 200.5], [700.5, 900.5]])).vals, dtype=np.float64
+            ).ravel()
+        ),
+        'camera': obs.camera,
+        'star_vmag': (obs.star_min_usable_vmag(), obs.star_max_usable_vmag()),
+        'saturation': obs.saturation_level(),
+        'mask': np.asarray(obs.extfov_data_sensor_mask()).tobytes(),
+        'label': repr(sorted(obs.dict.items())),
+    }
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_a_body_twin_changes_only_the_pixels_the_navigator_reads(
+    body_twin: tuple[Any, dict[str, Any]],
+) -> None:
+    """The navigator reads the real frame's geometry, label, and settings from the twin."""
+    real, scene = body_twin
+    obs = ObsSim.from_file('/tmp/twin.yaml', sim_params=scene)
+    name = scene['bodies'][0]['name']
+    assert _navigator_view(obs, name) == _navigator_view(real, name)
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_the_pixels_are_the_only_thing_a_body_twin_does_not_share(
+    body_twin: tuple[Any, dict[str, Any]],
+) -> None:
+    """The twin's pixels are its own drawing, unlike the real frame's."""
+    real, scene = body_twin
+    obs = ObsSim.from_file('/tmp/twin.yaml', sim_params=scene)
+    assert not np.array_equal(obs.data, real.data)
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_moving_a_body_in_the_scene_moves_only_its_drawing(
+    body_twin: tuple[Any, dict[str, Any]],
+) -> None:
+    """An edited body changes the pixels and leaves the rest of the navigator's inputs alone."""
+    _real, scene = body_twin
+    moved = copy.deepcopy(scene)
+    moved['bodies'][0]['center_v'] += 5.0
+    obs = ObsSim.from_file('/tmp/twin.yaml', sim_params=scene)
+    edited = ObsSim.from_file('/tmp/twin_moved.yaml', sim_params=moved)
+    name = scene['bodies'][0]['name']
+    assert not np.array_equal(obs.data, edited.data)
+    assert _navigator_view(edited, name) == _navigator_view(obs, name)
+
+
+@pytest.mark.integration
+@REQUIRES_EXTERNAL_DATA
+def test_a_body_twin_renders_byte_for_byte_again(body_twin: tuple[Any, dict[str, Any]]) -> None:
+    """The same scene file and seed give the same image twice."""
+    _real, scene = body_twin
+    first = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
+    second = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
+    assert np.asarray(first.data).tobytes() == np.asarray(second.data).tobytes()

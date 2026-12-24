@@ -38,6 +38,7 @@ _EXPECTED_KEYS = {
     'crater_relief_scale',
     'limb_roughness_rms',
     'sub_observer_lat_deg',
+    'sub_observer_lon_deg',
 }
 
 # A valid value for each refused key, so only the mesh rule can refuse it.
@@ -56,6 +57,7 @@ _VALID_VALUES: dict[str, Any] = {
     'crater_relief_scale': 0.5,
     'limb_roughness_rms': 0.002,
     'sub_observer_lat_deg': 20.0,
+    'sub_observer_lon_deg': 30.0,
 }
 
 
@@ -78,15 +80,19 @@ def _mesh_body(**extra: Any) -> dict[str, Any]:
     }
 
 
-def test_the_table_holds_exactly_the_fourteen_ellipsoid_only_keys() -> None:
-    """MESH_UNSUPPORTED_KEYS is the pinned fourteen-key table, without duplicates."""
+def test_the_table_holds_exactly_the_fifteen_ellipsoid_only_keys() -> None:
+    """MESH_UNSUPPORTED_KEYS is the pinned fifteen-key table, without duplicates."""
     assert set(MESH_UNSUPPORTED_KEYS) == _EXPECTED_KEYS
     assert len(MESH_UNSUPPORTED_KEYS) == len(_EXPECTED_KEYS)
 
 
 def test_every_refused_key_validates_on_an_ellipsoid() -> None:
     """Each table key, with its test value, is a valid ellipsoid key."""
-    body = {key: value for key, value in _VALID_VALUES.items() if key != 'minnaert_k'}
+    body = {
+        key: value
+        for key, value in _VALID_VALUES.items()
+        if key not in {'minnaert_k', 'sub_observer_lon_deg'}
+    }
     body.update(
         name='ROUND', center_v=64.0, center_u=64.0, semi_a_px=15.0, semi_b_px=15.0, minnaert_k=0.6
     )
@@ -129,3 +135,18 @@ def test_the_docs_name_every_refused_key(path: Path, anchor: str) -> None:
     paragraph = _paragraph(path.read_text(), anchor)
     missing = [key for key in MESH_UNSUPPORTED_KEYS if key not in paragraph]
     assert missing == []
+
+
+def test_a_body_turned_about_its_pole_refuses_craters() -> None:
+    """A turn about the pole refuses a key whose drawing follows the unturned pole."""
+    body = {
+        'name': 'TURNED',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_px': 15.0,
+        'semi_b_px': 20.0,
+        'sub_observer_lon_deg': 30.0,
+        'crater_fill': 0.5,
+    }
+    with pytest.raises(SimSceneValidationError, match='does not draw crater_fill'):
+        validate_sim_params(_scene(body), source='scene.yaml')

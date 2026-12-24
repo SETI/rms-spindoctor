@@ -42,6 +42,9 @@ Support files:
 - `pdsmeta.py` — PDS3 metadata-table access through `pdstable.PdsTable`
   (layout, types, and null constants from each label; a vector column
   reads as its first item; values at or below `-99` read as missing).
+- `ring_resolution_survey.py` — counts Cassini ISS main-ring frames by ring
+  radial resolution and ring opening angle from the cumulative PDS3 ring
+  summary and index tables (no images opened); `--csv` writes the frames.
 - `body_radii.json` — mean body radii (km) dumped from oops/SPICE
   (`oops.Body.define_solar_system`); regenerate with any SPICE-enabled
   session if bodies are added.

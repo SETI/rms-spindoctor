@@ -450,6 +450,19 @@ class BodyTransit:
             raise RuleError('a transit needs a moon, a shadow, or both', at=())
 
 
+#: The body keys whose drawing follows a pole that only the sub-observer latitude tips:
+#: a body with a nonzero ``sub_observer_lon_deg`` refuses a value for each that draws
+#: something.
+UNTURNED_ONLY_KEYS: tuple[str, ...] = (
+    'atmosphere',
+    'limb_relief_rms',
+    'crater_fill',
+    'albedo_texture',
+    'disc_texture',
+    'transits',
+)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Body(IdealizedBody):
     """A whole ``bodies`` entry: the idealized keys and the keys only the test knows.
@@ -651,8 +664,9 @@ class Body(IdealizedBody):
         """Refuse keys the body's shape ignores and an empty crater band.
 
         Raises:
-            RuleError: If the body sets a key its shape model does not draw, or the
-                crater radius band is empty.
+            RuleError: If the body sets a key its shape model does not draw, a key that a
+                body turned about its pole does not draw, or the crater radius band is
+                empty.
         """
         if self.shape_model == 'polyhedral_mesh':
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
@@ -662,6 +676,16 @@ class Body(IdealizedBody):
             refused = [key for key in ELLIPSOID_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(ellipsoid_unsupported_message(refused), at=(), reads=refused)
+            if value_or(self.sub_observer_lon_deg, 0.0) != 0.0:
+                turned = [key for key in UNTURNED_ONLY_KEYS if getattr(self, key)]
+                if turned:
+                    raise RuleError(
+                        f'a body turned about its pole by sub_observer_lon_deg does not draw '
+                        f'{", ".join(turned)}; set sub_observer_lon_deg to 0 or leave '
+                        f'{"it" if len(turned) == 1 else "them"} out',
+                        at=('sub_observer_lon_deg',),
+                        reads=('sub_observer_lon_deg', *turned),
+                    )
         if self.crater_min_radius is None and self.crater_max_radius is None:
             return
         low = (

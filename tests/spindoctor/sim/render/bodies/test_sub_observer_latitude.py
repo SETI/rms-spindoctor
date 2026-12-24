@@ -22,7 +22,9 @@ from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
     ellipsoid_image_normals,
+    oriented_geometry,
     project_ellipsoid,
+    surface_unit_coords,
 )
 from spindoctor.sim.shared.lighting import illumination_vector
 from spindoctor.support.types import NDArrayFloatType
@@ -394,3 +396,168 @@ def test_the_perspective_haze_column_latitude_is_continuous_across_the_limb() ->
     row = box.column_latitude_sine()[100, 100:160]
     assert float(np.max(np.abs(np.diff(row)))) < 0.1
     assert float(row[-1]) == pytest.approx(0.5 * math.sin(tilt), abs=1e-6)
+
+
+def _triaxial(semi_b_px: float, semi_c_px: float, **keys: Any) -> tuple[Any, NDArrayFloatType]:
+    """A lit triaxial body's coverage mask and image, its pole along v.
+
+    Parameters:
+        semi_b_px: Semi-axis b, across the image when the body is not turned.
+        semi_c_px: Semi-axis c, toward the observer when the body is not turned.
+        **keys: Further body keys.
+
+    Returns:
+        The mask and the image.
+    """
+    body = disc_body(
+        _CENTER, _CENTER, _RADIUS, semi_a_px=20.0, semi_b_px=semi_b_px, semi_c_px=semi_c_px, **keys
+    )
+    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
+    mask, _info = render_single_body(
+        img,
+        lit_body(body, illumination_angle=60.0, phase_angle=50.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
+    )
+    return mask, img
+
+
+def test_a_triaxial_body_turned_a_quarter_about_its_pole_shows_semi_axis_c() -> None:
+    """Turned about the pole by 90 degrees, the body covers what the swapped body covers.
+
+    The turn brings semi-axis b toward the observer, so the body shows semi-axis c across,
+    as an unturned body with the two equatorial semi-axes exchanged does.
+    """
+    turned_mask, _ = _triaxial(36.0, 16.0, sub_observer_lon_deg=90.0)
+    swapped_mask, _ = _triaxial(16.0, 36.0)
+    np.testing.assert_array_equal(turned_mask, swapped_mask)
+
+
+def test_a_triaxial_body_turned_a_quarter_about_its_pole_is_lit_as_the_swapped_body() -> None:
+    """The turned body's surface faces where the swapped body's does, so it is lit alike."""
+    _, turned = _triaxial(36.0, 16.0, sub_observer_lon_deg=90.0)
+    _, swapped = _triaxial(16.0, 36.0)
+    np.testing.assert_allclose(turned, swapped, rtol=1.0e-9, atol=1.0e-12)
+
+
+def test_an_unturned_triaxial_body_differs_from_the_swapped_body() -> None:
+    """Without the turn the body shows semi-axis b across, so the two masks differ."""
+    plain_mask, _ = _triaxial(36.0, 16.0)
+    swapped_mask, _ = _triaxial(16.0, 36.0)
+    assert not np.array_equal(plain_mask, swapped_mask)
+
+
+def test_a_turn_of_zero_about_the_pole_draws_the_body_unturned() -> None:
+    """Writing the default longitude draws the same pixels as leaving it out."""
+    keys: dict[str, Any] = {
+        'semi_a_px': 25.0,
+        'semi_c_px': 45.0,
+        'rotation_z': 30.0,
+        'sub_observer_lat_deg': 40.0,
+    }
+    plain, _ = _render(**keys)
+    turned, _ = _render(sub_observer_lon_deg=0.0, **keys)
+    np.testing.assert_array_equal(turned, plain)
+
+
+def test_the_image_and_the_navigators_prediction_share_a_pole_turned_outline() -> None:
+    """A body turned about its pole covers the same pixels in the image and the prediction."""
+    body = disc_body(
+        _CENTER,
+        _CENTER,
+        _RADIUS,
+        semi_a_px=25.0,
+        semi_c_px=18.0,
+        rotation_z=30.0,
+        sub_observer_lat_deg=25.0,
+        sub_observer_lon_deg=50.0,
+    )
+    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
+    image_mask, _info = render_single_body(
+        img,
+        lit_body(body, illumination_angle=0.0, phase_angle=60.0),
+        0.0,
+        shift_u=0.0,
+        body_streams_seed=7,
+        grid=RenderGrid(img.shape),
+    )
+    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
+    np.testing.assert_array_equal(image_mask, predicted)
+
+
+@pytest.mark.parametrize(('lat_deg', 'lon_deg'), [(0.0, 90.0), (25.0, 40.0), (-60.0, 130.0)])
+def test_a_pole_turned_body_shows_the_surface_point_on_each_pixels_line(
+    lat_deg: float, lon_deg: float
+) -> None:
+    """Each pixel inside the outline sees the near point where its line meets the ellipsoid.
+
+    The point is found independently by solving the line's quadratic in the frame the pole
+    turn and the tilt give, before the outline's own turn.
+    """
+    semi = (30.0, 40.0, 20.0)
+    lat, lon = math.radians(lat_deg), math.radians(lon_deg)
+    geometry, psi = oriented_geometry(*semi, sub_observer_lat=lat, sub_observer_lon=lon)
+    tilt = np.array(
+        [[math.cos(lat), 0.0, -math.sin(lat)], [0.0, 1.0, 0.0], [math.sin(lat), 0.0, math.cos(lat)]]
+    )
+    spin = np.array(
+        [[1.0, 0.0, 0.0], [0.0, math.cos(lon), -math.sin(lon)], [0.0, math.sin(lon), math.cos(lon)]]
+    )
+    pole_frame = tilt @ spin
+    quadric = pole_frame @ np.diag([value**-2 for value in semi]) @ pole_frame.T
+    points = np.random.default_rng(1).uniform(-45.0, 45.0, size=(4000, 2))
+    discriminant = (points @ quadric[:2, 2]) ** 2 - quadric[2, 2] * (
+        np.einsum('ni,ij,nj->n', points, quadric[:2, :2], points) - 1.0
+    )
+    outline_turn = np.array([[math.cos(psi), -math.sin(psi)], [math.sin(psi), math.cos(psi)]])
+    turned = points @ outline_turn.T
+    outline_a, outline_b = geometry.outline_semi_axes
+    dist_sq = (turned[:, 0] / outline_a) ** 2 + (turned[:, 1] / outline_b) ** 2
+    inside = discriminant > 1.0e-9
+    x, y, z = surface_unit_coords(
+        turned[inside, 0], turned[inside, 1], dist_sq[inside], geometry=geometry
+    )
+    depth = (-(points[inside] @ quadric[:2, 2]) + np.sqrt(discriminant[inside])) / quadric[2, 2]
+    seen = np.stack([x * semi[0], y * semi[1], z * semi[2]], axis=-1) @ pole_frame.T
+    np.testing.assert_allclose(seen[:, 2], depth, atol=1.0e-9)
+
+
+@pytest.mark.parametrize(('lat_deg', 'lon_deg'), [(0.0, 90.0), (25.0, 40.0), (-60.0, 130.0)])
+def test_a_pole_turned_outline_holds_exactly_the_pixels_whose_lines_meet_the_body(
+    lat_deg: float, lon_deg: float
+) -> None:
+    """The outline the turned frame draws is the set of lines that meet the ellipsoid."""
+    semi = (30.0, 40.0, 20.0)
+    lat, lon = math.radians(lat_deg), math.radians(lon_deg)
+    geometry, psi = oriented_geometry(*semi, sub_observer_lat=lat, sub_observer_lon=lon)
+    points = np.random.default_rng(2).uniform(-45.0, 45.0, size=(4000, 3))
+    points[:, 2] = 0.0
+    # A line toward the observer meets the body when some depth puts it inside.
+    first, second, _ = (points[:, 0], points[:, 1], points[:, 2])
+    turned_first = math.cos(psi) * first - math.sin(psi) * second
+    turned_second = math.sin(psi) * first + math.cos(psi) * second
+    k_first, k_second, k_toward = geometry.sight_terms()
+    depth = -(k_first * turned_first + k_second * turned_second) / k_toward
+    x, y, z = geometry.to_body(turned_first, turned_second, depth)
+    meets = (x / semi[0]) ** 2 + (y / semi[1]) ** 2 + (z / semi[2]) ** 2 < 1.0
+    outline_a, outline_b = geometry.outline_semi_axes
+    inside = (turned_first / outline_a) ** 2 + (turned_second / outline_b) ** 2 < 1.0
+    np.testing.assert_array_equal(inside, meets)
+
+
+def test_a_far_camera_sees_a_pole_turned_body_as_the_orthographic_view_does() -> None:
+    """In perspective from far off, a turned body covers the pixels it covers orthographically."""
+    keys: dict[str, Any] = {
+        'semi_b_px': 62.0,
+        'semi_c_px': 48.0,
+        'rotation_z': 0.5,
+        'sub_observer_lat': 0.3,
+        'sub_observer_lon': 0.7,
+    }
+    far = project_ellipsoid(
+        (200, 200), (100.0, 100.0), 55.0, view=BodyView(1.0e7, 120.0, 100.0), **keys
+    )
+    flat = project_ellipsoid((200, 200), (100.0, 100.0), 55.0, **keys)
+    np.testing.assert_array_equal(far.limb_distance_sq < 1.0, flat.limb_distance_sq < 1.0)

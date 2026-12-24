@@ -173,6 +173,7 @@ class EllipsoidBodySpec:
     _: KW_ONLY
     rotation_z: float = 0.0
     sub_observer_lat: float = 0.0
+    sub_observer_lon: float = 0.0
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
     crater_fill: float = 0.0
@@ -395,6 +396,7 @@ def _detector_projection(
         semi_c_px=grid.to_detector(spec.semi_c_px),
         rotation_z=spec.rotation_z,
         sub_observer_lat=spec.sub_observer_lat,
+        sub_observer_lon=spec.sub_observer_lon,
         view=None if spec.view is None else spec.view.scaled(grid.to_detector(1.0)),
     )
 
@@ -443,6 +445,7 @@ def _project_box(
             semi_c_px=spec.semi_c_px,
             rotation_z=spec.rotation_z,
             sub_observer_lat=spec.sub_observer_lat,
+            sub_observer_lon=spec.sub_observer_lon,
             anti_aliasing=anti_aliasing,
             view=spec.view,
         )

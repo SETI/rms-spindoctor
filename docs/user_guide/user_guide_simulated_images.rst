@@ -67,7 +67,8 @@ directory.
 
 The ``real_frame`` setting of a twin's scene gives the real image that the twin copies.
 The scene also states the real frame's camera, size, exposure, time, filter, and gain
-state, and the catalog stars in its field of view. When a twin is navigated, SpinDoctor
+state, the catalog stars in its field of view, each body on the detector, and the Sun.
+When a twin is navigated, SpinDoctor
 reads the real frame's camera model and pointing as it does for the real image, and
 replaces the frame's pixels with the simulated picture. The navigated offset can then be
 compared with the pointing error planted by the scene, which is known exactly.
@@ -81,13 +82,23 @@ navigated or its navigation failed, its twin plants a zero offset, and the run l
 why. Without the option, every twin plants a zero offset. The planted roll is always
 zero. ``--config-file`` and the logging options behave as they do for ``sd_offset``.
 
-A twin holds stars only. Each star is placed where its line of sight falls in the real
-camera, as an ideal camera without distortion would show it, and the twin is then warped
-through the real camera model when it is loaded. A star hidden behind a body or an opaque
-ring in the real image is left out. The twin does not draw bodies or rings, so the twin of
-a frame filled by a planet or its rings is a sky of stars with the planet and rings
-missing. For each image, the run log lists the bodies and rings in view that the twin does
-not draw.
+Each star and each body is placed where its line of sight falls in the real camera, as
+an ideal camera without distortion would show it, and the twin is then warped through the
+real camera model when it is loaded. A star hidden behind a body or an opaque ring in the
+real image is left out. Each body has the size the navigator gives it on the real image,
+and it is turned and lit as it is in the real image: its pole, the face it shows, and the
+direction and phase angle of the sunlight all come from the real geometry. Each body is
+named, so it takes its brightness and photometric law from the albedo table, and Saturn
+takes its disc law. The run log names a body that the albedo table does not list, which is
+drawn with the default brightness, and an irregular moon, which is drawn as the ellipsoid
+of its radii. The navigator also predicts an irregular moon as an ellipsoid, so the twin of
+such a moon leaves out the error that the moon's real shape causes in navigation.
+
+The twin does not draw rings, so the twin of a frame with rings in view shows the planet and
+its moons with the rings missing, and the run log says that the rings are in view. The
+sunlight on each body comes from one direction for the whole frame, so a shadow that one
+body casts on another, the shadow of the planet on a moon, and the planet's light on a
+moon's night side are left out.
 
 The scene editor
 ================
