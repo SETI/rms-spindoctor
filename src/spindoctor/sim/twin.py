@@ -33,7 +33,7 @@ real one to within the Sun's parallax across the system.
 
 import math
 import zlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -63,9 +63,11 @@ from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin_rings import (
     RingPlane,
+    ring_features_for_view,
     ring_plane_geometry,
     ring_planet_entry,
     ring_system_entry,
+    undrawn_rings,
 )
 from spindoctor.sim.twin_stars import (
     CatalogStar,
@@ -363,17 +365,35 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     return entry
 
 
-def undrawn_in_view(obs: ObsSnapshotInst, config: Config) -> list[str]:
+def undrawn_in_view(
+    obs: ObsSnapshotInst,
+    config: Config,
+    *,
+    drawn: Sequence[str] = (),
+    reasons: Mapping[str, str] | None = None,
+) -> list[str]:
     """What is in the real frame that a twin does not draw.
 
     Parameters:
         obs: The real observation.
         config: The configuration.
+        drawn: The regions of Saturn's main rings that the twin draws.
+        reasons: Why each region that is not drawn is not, by region name.
 
     Returns:
-        ``['rings']`` when rings are in view, else an empty list.
+        One line for each part of the rings in view that the twin leaves out: for another
+        planet's rings, the rings as a whole (no optical-depth profile is stored); for
+        Saturn, the regions of the main rings that are not drawn, the D ring, the F ring, and
+        the rings beyond it (see :func:`~spindoctor.sim.twin_rings.undrawn_rings`).
     """
-    return ['rings'] if rings_in_view(obs, config) else []
+    planet = obs.closest_planet
+    if planet is None:
+        return []
+    if planet.upper() not in _RING_PROFILE_PLANETS:
+        if not rings_in_view(obs, config):
+            return []
+        return [f'{planet.upper()} rings (no optical-depth profile is stored for the planet)']
+    return undrawn_rings(ring_radii_in_view(obs), drawn=drawn, reasons=reasons or {})
 
 
 def bodies_on_detector(
@@ -592,6 +612,7 @@ def build_twin_scene(
     *,
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
+    ring_albedos: Mapping[str, float] | None = None,
 ) -> TwinScene:
     """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
 
@@ -601,6 +622,8 @@ def build_twin_scene(
         config: The configuration the observation was built with.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels; the twin's
             stars appear at the flat positions turned by it.  The roll is zero.
+        ring_albedos: The single-scattering albedo of each region of Saturn's main rings to
+            draw, by region name; a region left out is not drawn.  None draws no region.
 
     Returns:
         The scene and what it leaves out.
@@ -658,6 +681,7 @@ def build_twin_scene(
     flat = FlatCamera.of_scene(scene)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
     ring_host = ring_planet(obs, config)
+    drawn_regions: list[str] = []
     if ring_host is not None and ring_host not in names:
         # The rings need their planet in the scene for the shadows and the ring plane, even
         # when the planet is far off the detector.
@@ -695,4 +719,19 @@ def build_twin_scene(
                 )
         if plane is not None:
             scene['ring_system'] = ring_system_entry(plane)
-    return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)
+            albedos = dict(ring_albedos or {})
+            radii = ring_radii_in_view(obs)
+            rings = ring_features_for_view(
+                time=float(obs.midtime),
+                radii_km=(float(radii.min()), float(radii.max())),
+                albedos=albedos,
+                config=config,
+            )
+            if rings.features:
+                scene['ring_system']['features'] = rings.features
+            scene['ring_epoch'] = rings.ring_epoch
+            notes.extend(rings.notes)
+            drawn_regions = list(albedos)
+    return TwinScene(
+        scene=scene, undrawn=undrawn_in_view(obs, config, drawn=drawn_regions), notes=notes
+    )

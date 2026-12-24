@@ -6207,10 +6207,10 @@ from the moon's real shape. Hyperion's orientation is also unknown: the kernels 
 pole and a constant spin as placeholders, while the moon tumbles.
 
 A frame that shows Saturn's rings gets a ring plane and its planet (``observed_ring_plane``),
-and the rings' structure is not yet drawn, which the generator logs for each image
-(``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
+the main rings' structure, and a list of what it leaves out, which the generator logs for each
+image (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
-catalog.
+catalog. Every ring key a twin writes is in km.
 
 The ring plane comes from oops at the midtime. The center is the planet's apparent center,
 which gives ``center_v``, ``center_u``, and ``range_km``. The pole is the z axis of oops's
@@ -6301,6 +6301,43 @@ profile's own at 74,000 km, the oops ring constants at 91,975 and 117,507 km (th
 ring catalog has neither edge), the catalog's A ring inner edge at 122,050 km, and its Keeler
 gap A ring outer edge entry for 2006 to 2009 at 136,770 km. The Voyager profile's half-level
 step lies within 15 km of each of these four, on the lit side and the dark.
+
+**Drawing the main rings.** ``ring_features_for_view`` writes the ring features of a view
+from the optical-depth table and the navigator's ring catalog, in four parts.
+
+- A region sheet is one envelope feature for each of the four regions (C ring, B ring,
+  Cassini Division, A ring) that has a brightness (see *Region brightness* below). Its profile
+  is the table's optical depth over the part of the region inside the view's radii, widened by
+  a quarter of the radial span and 200 km. The view's radii are those of the pixels sampled
+  every 16 pixels. The A ring's sheet starts on the orbit of the catalog's inner edge of the A
+  ring, with its modes, so that edge lies where the navigator predicts it. The other regions'
+  sheets are circular.
+- A gap or ringlet that the catalog gives two edges is drawn with the catalog's inner and
+  outer orbits in km, including their modes. Its window is its edges widened by the eccentric
+  term, the amplitudes of the radial modes, the orbit's uncertainty, and 10 km. Where windows
+  overlap they merge, and the table inside a merged window is replaced by one sheet level,
+  the smaller of the table's medians in the 8 km just outside each end, so that the catalog's
+  edges and not the profile's blurred ones draw every edge in it. A gap's optical depth is
+  the sheet's level less the table's median over the gap's interior (samples at least 10 km
+  inside its edges, leaving out the bands nested in it), or the table's deficit spread over
+  the gap's width when fewer than 3 samples remain. A ringlet's optical depth is the table's
+  excess over the level of the sheet it lies on, summed over a window 15 km wider than the
+  ringlet and spread over its width, so a ringlet narrower than the profile's 5 km resolution
+  keeps its equivalent width. A ringlet inside a gap lies on the gap's interior level.
+- A catalog edge with one side is drawn by the table alone, at the table's radius, which
+  differs from the catalog's by the profile's few km. The notes name each one that falls in a
+  drawn region. The A ring's inner edge is the exception, since it starts the A sheet.
+- A region without a brightness is not drawn, and neither is a catalog feature in it.
+
+The draw leaves out whatever of the rings the table does not cover, and the generator names
+it, one line each (``undrawn_in_view``): a region of the main rings in view without a
+brightness, with the reason; the D ring and the C ring below 74,000 km; the radii from the A
+ring's outer edge to the F ring's outer limit, which hold the F ring; and the rings past that
+limit, the G ring and the E ring among them. The D ring's inner edge and the F ring's limit
+are oops's constants. The F ring is outside the profile and is not navigable by the
+production model, so leaving it out changes what the unmodeled-content stage adds, not what
+the navigator predicts. Another planet's rings in view are named as a whole, since no
+optical-depth profile is stored for them.
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform

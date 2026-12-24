@@ -255,10 +255,24 @@ def test_the_planted_offset_widens_the_inventory() -> None:
     assert obs.expand == pytest.approx(5.0 * _SCALE)
 
 
-def test_rings_in_view_are_reported_as_undrawn(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The rings are the one content a twin does not draw."""
+def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Jupiter's rings in view are named, because no optical-depth profile is stored for them."""
     monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: True)
-    assert twin.undrawn_in_view(SimpleNamespace(), DEFAULT_CONFIG) == ['rings']  # type: ignore[arg-type]
+    obs = SimpleNamespace(closest_planet='JUPITER')
+    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == [  # type: ignore[arg-type]
+        'JUPITER rings (no optical-depth profile is stored for the planet)'
+    ]
+
+
+def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame of Jupiter that shows no ring names no undrawn ring."""
+    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: False)
+    obs = SimpleNamespace(closest_planet='JUPITER')
+    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]
 
 
 _FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)

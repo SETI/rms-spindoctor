@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.render.driver import render_scene
@@ -28,10 +29,14 @@ from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
+    _Band,
+    _read_bands,
     load_saturn_tau,
+    ring_features_for_view,
     ring_plane_geometry,
     ring_planet_entry,
     ring_system_entry,
+    undrawn_rings,
 )
 
 _BUILDER_PATH = (
@@ -305,3 +310,164 @@ def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
     scene['bodies'][0]['normal_albedo'] = 0.5
     validate_sim_params(scene, source='ring_planet_pose')
     assert 'sub_observer_lon_deg' not in scene['bodies'][0]
+
+
+_TIME = 5.4e8
+
+
+def _planet_and_rings(features: list[dict[str, Any]]) -> dict[str, Any]:
+    """The off-frame planet scene with the given ring features and the catalog's epoch."""
+    scene = _off_frame_planet_scene()
+    scene['ring_system']['features'] = features
+    scene['ring_epoch'] = 2.5e8
+    return scene
+
+
+def test_a_gap_takes_the_depth_the_table_shows_between_its_edges() -> None:
+    """A gap in a flat sheet of 0.5 takes the optical depth that leaves 0.1 inside it."""
+    radius = np.arange(100000.0, 101000.0, 4.0)
+    tau = np.full(radius.size, 0.5)
+    tau[(radius > 100400.0) & (radius < 100600.0)] = 0.1
+    band = _Band(
+        feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    filled, clusters = _read_bands(radius, tau, [band])
+    assert band.feature['tau'] == pytest.approx(0.4)
+    assert np.all(filled == 0.5)
+    assert clusters == [(100390.0, 100610.0, 0.5)]
+
+
+def test_a_ringlet_narrower_than_the_resolution_keeps_its_equivalent_width() -> None:
+    """A 2 km ringlet of optical depth 1 on an empty sheet, blurred to 5 km, comes back as 1."""
+    radius = np.arange(100000.0, 100400.0, 4.0)
+    tau = np.zeros(radius.size)
+    # A boxcar of the profile's 5 km resolution holding the ringlet's equivalent width.
+    tau[(radius > 100198.0) & (radius < 100203.0)] = 2.0 / 5.0
+    band = _Band(
+        feature={'kind': 'ringlet', 'tau': 0.0}, inner=100199.0, outer=100201.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    _read_bands(radius, tau, [band])
+    sampled = float(tau.sum() * 4.0)
+    assert band.feature['tau'] * 2.0 == pytest.approx(sampled, rel=1e-9)
+
+
+def test_a_ringlet_inside_a_gap_adds_to_the_gaps_level() -> None:
+    """A ringlet in a gap reads its excess over the gap's interior, not the sheet's level."""
+    radius = np.arange(100000.0, 101000.0, 4.0)
+    tau = np.full(radius.size, 0.5)
+    tau[(radius > 100200.0) & (radius < 100800.0)] = 0.1
+    tau[(radius > 100450.0) & (radius < 100550.0)] = 0.3
+    gap = _Band(
+        feature={'kind': 'gap', 'tau': 0.0}, inner=100200.0, outer=100800.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    ringlet = _Band(
+        feature={'kind': 'ringlet', 'tau': 0.0}, inner=100450.0, outer=100550.0,
+        reach_inner=0.0, reach_outer=0.0, parent=gap,
+    )  # fmt: skip
+    _read_bands(radius, tau, [gap, ringlet])
+    assert gap.feature['tau'] == pytest.approx(0.4)
+    assert ringlet.feature['tau'] == pytest.approx(0.2, abs=0.02)
+
+
+_ALBEDOS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}
+
+
+def test_the_encke_gap_is_drawn_on_the_catalogs_orbits_in_km() -> None:
+    """The Encke gap takes the catalog's inner and outer orbits and a depth from the table."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(133300.0, 133900.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+    )
+    gap = next(feature for feature in rings.features if feature['name'] == 'ENCKE_GAP')
+    assert gap['kind'] == 'gap'
+    assert gap['orbit']['a_km'] == pytest.approx(133423.23793)
+    assert gap['outer_orbit']['a_km'] == pytest.approx(133744.83759)
+    assert gap['albedo'] == 0.5
+    assert gap['tau'] > 0.0
+
+
+def test_a_region_sheet_follows_the_table_between_the_views_radii() -> None:
+    """The sheet's table is cut to the view's radii, widened, and starts at offset zero."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(133300.0, 133900.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+    )
+    (sheet,) = [feature for feature in rings.features if feature['kind'] == 'envelope']
+    offsets = [point['offset_km'] for point in sheet['profile']]
+    assert sheet['name'] == 'SHEET-A'
+    assert offsets[0] == 0.0
+    assert offsets[-1] == pytest.approx(133900.0 + 0.25 * 600.0 + 200.0 - sheet['orbit']['a_km'])
+    assert max(point['level'] for point in sheet['profile']) == pytest.approx(sheet['tau'])
+
+
+def test_a_region_with_no_albedo_draws_nothing() -> None:
+    """Without an albedo for the A ring, neither its sheet nor a catalog feature in it is drawn."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(133300.0, 133900.0), albedos={'B': 0.5}, config=DEFAULT_CONFIG
+    )
+    assert rings.features == []
+
+
+def test_the_a_ring_sheet_starts_on_the_catalogs_inner_edge_orbit() -> None:
+    """The A ring's sheet is anchored on the orbit of the catalog's A ring inner edge."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(122000.0, 122200.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+    )
+    sheet = next(feature for feature in rings.features if feature['name'] == 'SHEET-A')
+    assert sheet['orbit']['a_km'] == pytest.approx(122050.0765, abs=1e-3)
+    assert sheet['profile'][0]['offset_km'] == 0.0
+
+
+def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
+    """A catalog edge with one side is drawn by the table alone, and the notes name it."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(84000.0, 86500.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+    )
+    assert any('FEATURE_31_IER' in note for note in rings.notes)
+
+
+def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
+    """The ring features of a window of the C ring and the Cassini Division are a valid scene."""
+    for window in ((84000.0, 86500.0), (117500.0, 118300.0), (136300.0, 136800.0)):
+        rings = ring_features_for_view(
+            time=_TIME, radii_km=window, albedos=_ALBEDOS, config=DEFAULT_CONFIG
+        )
+        assert rings.features
+        validate_sim_params(_planet_and_rings(rings.features), source='ring_features')
+
+
+def test_the_catalogs_one_sided_edges_are_not_features_of_the_scene() -> None:
+    """No feature of the scene is a one-sided edge: the A ring's edge is its sheet's start."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(121900.0, 122200.0), albedos=_ALBEDOS, config=DEFAULT_CONFIG
+    )
+    assert all(feature['kind'] != 'edge' for feature in rings.features)
+
+
+def test_rings_in_view_and_not_drawn_are_named_by_region() -> None:
+    """A region in view without a brightness is named with its reason."""
+    radii = np.array([100000.0, 125000.0])
+    lines = undrawn_rings(radii, drawn=['B'], reasons={'A': 'too few clean pixels'})
+    assert lines == ['ring region A (122,050 to 136,770 km): too few clean pixels']
+
+
+def test_the_f_ring_and_what_lies_beyond_are_named() -> None:
+    """Radii from the A ring to the F ring's limit and past it name both."""
+    lines = undrawn_rings(np.array([139000.0, 300000.0]), drawn=[], reasons={})
+    assert lines == [
+        'the F ring and the radii past the A ring (136,770 to 140,612 km)',
+        'the G ring, the E ring, and any other ring past 140,612 km '
+        '(the ring plane in view reaches 300,000 km)',
+    ]
+
+
+def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
+    """Radii below the table's first radius name the D ring."""
+    lines = undrawn_rings(np.array([70000.0]), drawn=[], reasons={})
+    assert lines == ['the D ring and the C ring below the table (radii under 74,000 km)']
+
+
+def test_a_view_of_no_main_ring_names_nothing() -> None:
+    """A ring plane seen only far beyond the F ring names no ring."""
+    assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []

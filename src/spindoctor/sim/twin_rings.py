@@ -19,25 +19,32 @@ from __future__ import annotations
 
 import functools
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 
+from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
+from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
+    'PROFILE_RADII_KM',
     'RING_DATA_DIR',
     'SATURN_RING_REGIONS',
     'SATURN_TAU_FILE',
+    'RingFeatures',
     'RingPlane',
     'TauProfile',
     'load_saturn_tau',
+    'ring_features_for_view',
     'ring_plane_geometry',
     'ring_planet_entry',
     'ring_system_entry',
+    'undrawn_rings',
 ]
 
 #: The directory of the simulator's packaged ring data.
@@ -47,6 +54,25 @@ RING_DATA_DIR = Path(__file__).resolve().parent / 'ring_data'
 SATURN_TAU_FILE = RING_DATA_DIR / 'saturn_voyager_tau_4km.csv'
 
 _TABLE_HEADER = 'radius_km,tau'
+
+# The catalog feature whose orbit the A ring's sheet starts on.
+_A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
+
+# How a catalog feature's neighborhood is read from the table.  The Voyager profile resolves
+# 5 km, so the builder reads a feature's levels from samples at least 10 km inside its drawn
+# edges, and its excess or deficit from a window 15 km wider than the feature.
+_RESOLUTION_KM = 5.0
+_WINDOW_MARGIN_KM = 10.0
+_SHOULDER_KM = 8.0
+_INTERIOR_MARGIN_KM = 2.0 * _RESOLUTION_KM
+_EXCESS_MARGIN_KM = 15.0
+_MIN_INTERIOR_SAMPLES = 3
+# The table's step, from its 4 km sampling.
+_TABLE_STEP_KM = 4.0
+# A feature's drawn edges stray from its catalog radius by the orbit's reach; the plateau a
+# one-sided region start is read from lies this far beyond the edge.
+_PLATEAU_NEAR_KM = 15.0
+_PLATEAU_FAR_KM = 60.0
 
 # Below this cosine the opening angle is within a nanoradian of face-on.
 _FACE_ON_COS = 1.0e-9
@@ -222,3 +248,409 @@ def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
     )
     entry.pop('sub_observer_lon_deg', None)
     return entry
+
+
+#: The radius range of the packaged Saturn table, in km.
+PROFILE_RADII_KM = (74000.0, 138700.0)
+
+
+@dataclass(frozen=True)
+class RingFeatures:
+    """The ring features a twin draws for a view of Saturn's rings.
+
+    Parameters:
+        features: The ``ring_system.features`` entries in km: a sheet for each drawn
+            region and the catalog's gaps and ringlets on them.
+        ring_epoch: The catalog's epoch, in TDB seconds, for the scene's ``ring_epoch``.
+        notes: What the features leave out of the catalog, one line each.
+    """
+
+    features: list[dict[str, Any]]
+    ring_epoch: float
+    notes: list[str]
+
+
+@dataclass
+class _Band:
+    """A two-sided catalog feature, read against the table."""
+
+    feature: dict[str, Any]
+    inner: float
+    outer: float
+    reach_inner: float
+    reach_outer: float
+    parent: _Band | None = None
+    level: float = 0.0
+
+    @property
+    def window(self) -> tuple[float, float]:
+        """The span in which the table is replaced by the sheet under the feature."""
+        return (
+            self.inner - self.reach_inner - _WINDOW_MARGIN_KM,
+            self.outer + self.reach_outer + _WINDOW_MARGIN_KM,
+        )
+
+
+def _orbit_reach_km(orbit: Mapping[str, Any], sigma_km: float) -> float:
+    """How far an edge's drawn radius can stray from its base semimajor axis, in km.
+
+    Parameters:
+        orbit: The edge's ``orbit`` block in km.
+        sigma_km: The edge's declared uncertainty in ``a``.
+
+    Returns:
+        The eccentric term, the amplitudes of every radial mode, and the uncertainty.
+    """
+    modes = orbit.get('modes') or ()
+    return (
+        abs(float(orbit.get('ae_km') or 0.0))
+        + sum(abs(float(mode['amp_km'])) for mode in modes)
+        + sigma_km
+    )
+
+
+def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
+    """The catalog's gaps and ringlets that have both edges, as bands to read the table by."""
+    bands: list[_Band] = []
+    for feature in features:
+        outer = feature.get('outer_orbit')
+        if feature['kind'] not in ('gap', 'ringlet') or outer is None:
+            continue
+        sigma = feature.get('declared_orbit_sigma') or {}
+        sigma_outer = (sigma.get('outer_orbit') or {}).get('sigma_a_km', 0.0)
+        bands.append(
+            _Band(
+                feature=feature,
+                inner=float(feature['orbit']['a_km']),
+                outer=float(outer['a_km']),
+                reach_inner=_orbit_reach_km(feature['orbit'], float(sigma.get('sigma_a_km', 0.0))),
+                reach_outer=_orbit_reach_km(outer, float(sigma_outer)),
+            )
+        )
+    # The smallest band that holds another is its parent.
+    for band in bands:
+        holders = [
+            other
+            for other in bands
+            if other is not band and other.inner <= band.inner and band.outer <= other.outer
+        ]
+        band.parent = min(holders, key=lambda other: other.outer - other.inner, default=None)
+    return bands
+
+
+def _region_at(radius: float) -> str | None:
+    """The region of the main rings that holds a radius, or None."""
+    return next(
+        (name for name, (low, high) in SATURN_RING_REGIONS.items() if low <= radius < high), None
+    )
+
+
+def _median_between(
+    radius: NDArrayFloatType, tau: NDArrayFloatType, low: float, high: float
+) -> float | None:
+    """The median of the table between two radii, or None when no sample lies there."""
+    inside = (radius >= low) & (radius <= high)
+    return float(np.median(tau[inside])) if inside.any() else None
+
+
+def _clusters(bands: Sequence[_Band]) -> list[tuple[float, float]]:
+    """The spans in which the windows of the bands overlap, merged."""
+    spans: list[tuple[float, float]] = []
+    for low, high in sorted(band.window for band in bands):
+        if spans and low <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], high))
+        else:
+            spans.append((low, high))
+    return spans
+
+
+def _excess_km(
+    radius: NDArrayFloatType, tau: NDArrayFloatType, band: _Band, baseline: float
+) -> tuple[float, float]:
+    """The table's excess and deficit over a baseline across a band, as optical depth.
+
+    Parameters:
+        radius: The table's radii.
+        tau: The table's optical depth.
+        band: The band.
+        baseline: The sheet's level under the band.
+
+    Returns:
+        The mean excess and the mean deficit of the table over the baseline in a window
+        15 km wider than the band, each spread over the band's width.  Both integrals keep
+        the equivalent width of a feature narrower than the profile's resolution.
+    """
+    inside = (radius >= band.inner - _EXCESS_MARGIN_KM) & (radius <= band.outer + _EXCESS_MARGIN_KM)
+    width = band.outer - band.inner
+    delta = tau[inside] - baseline
+    return (
+        float(np.sum(np.clip(delta, 0.0, None)) * _TABLE_STEP_KM / width),
+        float(np.sum(np.clip(-delta, 0.0, None)) * _TABLE_STEP_KM / width),
+    )
+
+
+def _read_bands(
+    radius: NDArrayFloatType, tau: NDArrayFloatType, bands: list[_Band]
+) -> tuple[NDArrayFloatType, list[tuple[float, float, float]]]:
+    """Give each band its optical depth, and the table its sheet under each cluster of bands.
+
+    Within each span where the bands' windows overlap, the table is replaced by one sheet
+    level, the smaller of the two levels just outside the span, so the catalog's gaps and
+    ringlets, and not the profile's own blurred ones, draw every edge in it.  A gap's depth
+    is the sheet's level less the table's median over its interior, which leaves out its
+    nested bands, or the table's deficit spread over the width when the interior holds too
+    few samples.  A ringlet's optical depth is the table's excess over the level of the
+    sheet it lies on, spread over its width.  Both write the band's ``tau``, and a band
+    that needs none is left at 0.
+
+    Parameters:
+        radius: The table's radii.
+        tau: The table's optical depth.
+        bands: The two-sided catalog bands.
+
+    Returns:
+        The table with each cluster replaced by its sheet, and each cluster's span and sheet
+        level.
+    """
+    filled = tau.copy()
+    clusters: list[tuple[float, float, float]] = []
+    for low, high in _clusters(bands):
+        left = _median_between(radius, tau, low - _SHOULDER_KM, low)
+        right = _median_between(radius, tau, high, high + _SHOULDER_KM)
+        sides = [value for value in (left, right) if value is not None]
+        level = min(sides) if sides else 0.0
+        filled[(radius >= low) & (radius <= high)] = level
+        clusters.append((low, high, level))
+        members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
+        # Outer bands first, so that a nested band reads the level of the band around it.
+        for band in sorted(members, key=lambda item: item.outer - item.inner, reverse=True):
+            sheet = level if band.parent is None else band.parent.level
+            band.level = sheet
+            kind = band.feature['kind']
+            if kind == 'ringlet':
+                excess, _deficit = _excess_km(radius, tau, band, sheet)
+                band.feature['tau'] = excess
+                band.level = sheet + excess
+                continue
+            children = [other for other in members if other.parent is band]
+            margin = _INTERIOR_MARGIN_KM
+            inside = (radius >= band.inner + band.reach_inner + margin) & (
+                radius <= band.outer - band.reach_outer - margin
+            )
+            for child in children:
+                inside &= ~((radius >= child.window[0]) & (radius <= child.window[1]))
+            if int(inside.sum()) >= _MIN_INTERIOR_SAMPLES:
+                depth = sheet - float(np.median(tau[inside]))
+            else:
+                _excess, depth = _excess_km(radius, tau, band, sheet)
+            band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
+            band.level = sheet - band.feature['tau']
+        # A band that draws nothing leaves its sheet's level to the bands inside it.
+    return filled, clusters
+
+
+def _sheet_feature(
+    radius: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    *,
+    region: str,
+    low: float,
+    high: float,
+    orbit: Mapping[str, Any],
+    albedo: float,
+) -> dict[str, Any] | None:
+    """One region's sheet: an envelope that follows the table across its radii.
+
+    Parameters:
+        radius: The table's radii, in km.
+        tau: The table's optical depth.
+        region: The region's name.
+        low: The sheet's inner radius, in km.
+        high: The sheet's outer radius, in km.
+        orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
+            from.
+        albedo: The region's single-scattering albedo.
+
+    Returns:
+        The feature, or None when the table is zero across the sheet.
+    """
+    base = float(orbit['a_km'])
+    inside = (radius > low) & (radius < high)
+    radii = np.concatenate([[low], radius[inside], [high]])
+    levels = np.interp(radii, radius, tau)
+    if float(levels.max()) <= 0.0:
+        return None
+    return {
+        'kind': 'envelope',
+        'name': f'SHEET-{region}',
+        'tau': float(levels.max()),
+        'orbit': dict(orbit),
+        'albedo': float(albedo),
+        'profile': [
+            {'offset_km': round(float(r) - base, 4), 'level': round(float(t), 5)}
+            for r, t in zip(radii, levels, strict=True)
+        ],
+    }
+
+
+def ring_features_for_view(
+    *,
+    time: float,
+    radii_km: tuple[float, float],
+    albedos: Mapping[str, float],
+    config: Config,
+) -> RingFeatures:
+    """The ring features of a twin of Saturn's rings: region sheets with the catalog's features.
+
+    Each region with an albedo gets one envelope that follows the packaged table.  The
+    catalog's gaps and ringlets with two edges draw their edges at the catalog's orbits, on a
+    sheet that replaces the table inside each feature's window (:func:`_read_bands`).  The
+    A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, so its inner
+    edge follows the catalog's.  A region without an albedo is not drawn, and neither is a
+    catalog feature in it.  The catalog's one-sided edges, other than the A ring's, are drawn
+    by the table alone, at its radius, and the notes name them.
+
+    Parameters:
+        time: The scene's time, in TDB seconds, which picks the catalog's dated features.
+        radii_km: The innermost and outermost ring-plane radius of the view, in km, which
+            the features are cut to, widened by a margin.
+        albedos: The single-scattering albedo of each region to draw, by region name.
+        config: The configuration holding the ring catalog.
+
+    Returns:
+        The features, the catalog's epoch, and the notes.
+    """
+    notes: list[str] = []
+    profile = load_saturn_tau()
+    span = radii_km[1] - radii_km[0]
+    margin = 0.25 * span + 200.0
+    wanted = (
+        max(PROFILE_RADII_KM[0], radii_km[0] - margin),
+        min(PROFILE_RADII_KM[1], radii_km[1] + margin),
+    )
+    catalog = catalog_ring_features(
+        'SATURN',
+        time=time,
+        ringlet_tau=1.0,
+        gap_tau=1.0,
+        edge_tau=1.0,
+        navigable=False,
+        radii_km=(wanted[0] - 500.0, wanted[1] + 500.0),
+        config=config,
+    )
+    bands = _two_sided_bands(catalog.features)
+    table = profile.tau.copy()
+    anchor = next(
+        (f for f in catalog.features if f['name'] == _A_RING_INNER_EDGE and f['kind'] == 'edge'),
+        None,
+    )
+    if anchor is not None:
+        edge = float(anchor['orbit']['a_km'])
+        plateau = _median_between(
+            profile.radius_km, table, edge + _PLATEAU_NEAR_KM, edge + _PLATEAU_FAR_KM
+        )
+        if plateau is not None:
+            table[(profile.radius_km >= edge) & (profile.radius_km < edge + _PLATEAU_NEAR_KM)] = (
+                plateau
+            )
+    filled, _clusters_read = _read_bands(profile.radius_km, table, bands)
+    drawn: list[dict[str, Any]] = []
+    for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
+        if region not in albedos:
+            continue
+        orbit: dict[str, Any] = {}
+        if region == 'A' and anchor is not None:
+            orbit = dict(anchor['orbit'])
+            region_low = float(orbit['a_km'])
+        low = max(region_low, wanted[0])
+        high = min(region_high, wanted[1])
+        if low >= high:
+            continue
+        if not orbit:
+            orbit = {'a_km': low}
+        sheet = _sheet_feature(
+            profile.radius_km,
+            filled,
+            region=region,
+            low=low,
+            high=high,
+            orbit=orbit,
+            albedo=albedos[region],
+        )
+        if sheet is not None:
+            drawn.append(sheet)
+    for band in bands:
+        feature = band.feature
+        center = 0.5 * (band.inner + band.outer)
+        band_region = _region_at(center)
+        if band_region not in albedos or not float(feature.get('tau', 0.0)) > 0.0:
+            continue
+        entry = {key: value for key, value in feature.items() if key != 'declared_orbit_sigma'}
+        entry['albedo'] = float(albedos[cast(str, band_region)])
+        drawn.append(entry)
+    for feature in catalog.features:
+        center = float(feature['orbit']['a_km'])
+        if feature['kind'] == 'edge' and feature['name'] != _A_RING_INNER_EDGE:
+            edge_region = _region_at(center)
+            if edge_region in albedos and wanted[0] <= center <= wanted[1]:
+                notes.append(
+                    f'catalog edge {feature["name"]} has one edge, and the profile alone draws it'
+                )
+    return RingFeatures(features=drawn, ring_epoch=catalog.ring_epoch, notes=notes)
+
+
+#: The radii, in km, of Saturn's rings that the twin names when they are in view and not
+#: drawn: the inner edge of the D ring and the outer limit of the F ring, both oops's
+#: ``SATURN_D_RING`` and ``SATURN_F_RING_LIMIT`` constants.
+SATURN_D_RING_INNER_KM = 66900.0
+SATURN_F_RING_LIMIT_KM = 140612.0
+
+
+def undrawn_rings(
+    radii_km: NDArrayFloatType,
+    *,
+    drawn: Sequence[str],
+    reasons: Mapping[str, str],
+) -> list[str]:
+    """What of Saturn's rings is in view and not drawn, one line each.
+
+    Parameters:
+        radii_km: The ring-plane radii of the frame's sampled pixels, in km.
+        drawn: The regions the twin draws.
+        reasons: Why each region it does not draw is not drawn, by region name.
+
+    Returns:
+        A line for each region of the main rings in view and not drawn, for the D ring and
+        the inner part of the C ring below the table, for the radii above the A ring up to the
+        F ring's outer limit (the F ring), and for the radii beyond it (the G and E rings and
+        any other ring); empty when none of the radii from the D ring to the F ring's limit
+        is in view.
+    """
+    radii = np.asarray(radii_km, dtype=np.float64)
+    if not ((radii >= SATURN_D_RING_INNER_KM) & (radii <= SATURN_F_RING_LIMIT_KM)).any():
+        return []
+
+    def in_view(low: float, high: float) -> bool:
+        return bool(((radii >= low) & (radii < high)).any())
+
+    lines: list[str] = []
+    if in_view(SATURN_D_RING_INNER_KM, PROFILE_RADII_KM[0]):
+        lines.append(
+            f'the D ring and the C ring below the table (radii under {PROFILE_RADII_KM[0]:,.0f} km)'
+        )
+    for region, (low, high) in SATURN_RING_REGIONS.items():
+        if region not in drawn and in_view(low, high):
+            reason = reasons.get(region, 'no brightness was given for it')
+            lines.append(f'ring region {region} ({low:,.0f} to {high:,.0f} km): {reason}')
+    outer_edge = SATURN_RING_REGIONS['A'][1]
+    if in_view(outer_edge, SATURN_F_RING_LIMIT_KM + 1.0):
+        lines.append(
+            f'the F ring and the radii past the A ring ({outer_edge:,.0f} to '
+            f'{SATURN_F_RING_LIMIT_KM:,.0f} km)'
+        )
+    if bool((radii > SATURN_F_RING_LIMIT_KM).any()):
+        lines.append(
+            f'the G ring, the E ring, and any other ring past {SATURN_F_RING_LIMIT_KM:,.0f} km '
+            f'(the ring plane in view reaches {float(radii.max()):,.0f} km)'
+        )
+    return lines
