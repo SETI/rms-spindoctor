@@ -77,7 +77,7 @@ def test_a_clip_loop_that_reaches_its_limit_returns_the_line_of_its_final_mask()
 
 
 def test_the_clipped_fit_describes_the_mask_it_reports() -> None:
-    """Outliers that need more than ten passes still leave a fit of the final kept rows."""
+    """Outliers that need more than ten passes leave a fit of the final kept rows."""
     rng = np.random.default_rng(1)
     x = np.linspace(-1.0, 1.0, 60)
     design = np.column_stack([np.ones(60), x])

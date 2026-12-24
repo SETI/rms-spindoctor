@@ -58,7 +58,7 @@ def test_a_measured_filter_or_a_missing_label_is_kept() -> None:
 def test_the_match_leaves_out_a_frame_of_an_unmeasured_filter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real-frame step warns with the reason and returns nothing for such a frame."""
+    """The real-frame step warns with the reason and returns None for such a frame."""
     sidecar = discover_cohort()['vgiss_2_nac'][0]
     frame = SimpleNamespace(
         subfields={'filter': 'NOSUCH'},

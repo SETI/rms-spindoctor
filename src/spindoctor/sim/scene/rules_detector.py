@@ -290,7 +290,7 @@ def _check_reseau_positions(
 ) -> None:
     """Refuse an active reseau_scars mode with no positions table, or one not shipped.
 
-    A mode whose resolved probability is 0 renders nothing, so it needs no table.
+    A mode whose resolved probability is 0 draws no scar, so it needs no table.
 
     Parameters:
         values: The scene's ``reseau_scars`` parameter instance.

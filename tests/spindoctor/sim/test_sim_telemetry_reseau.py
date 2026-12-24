@@ -130,6 +130,6 @@ def test_a_scene_names_the_table_for_a_camera_that_states_none() -> None:
 
 
 def test_a_generic_scene_with_zero_probability_needs_no_positions_table() -> None:
-    """A mode that is off renders nothing, so the scene need not name a table."""
+    """A mode that is off draws no scar, so the scene need not name a table."""
     scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 0.0}})
     validate_sim_params(scene)
