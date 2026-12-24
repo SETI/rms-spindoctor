@@ -33,6 +33,12 @@ from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noq
 _SEED = 987654
 
 
+def _semi_a_px(params: dict[str, Any], body: dict[str, Any]) -> float:
+    """The body's semi-axis a on the frame, in pixels: its km over the km one pixel spans."""
+    rad_per_px = resolve_frame_rad_per_px(params['instrument'], 1)
+    return float(body['semi_a_km']) / (float(body['range_km']) * rad_per_px)
+
+
 @pytest.mark.parametrize('family', FAMILIES)
 def test_generation_is_deterministic(family: str) -> None:
     """The same seed regenerates identical scenes."""
@@ -62,11 +68,11 @@ def test_limb_disc_body_fully_in_frame() -> None:
     """The limb_disc body silhouette stays inside the frame."""
     for _, params, _ in generate_scenes('limb_disc', 25, campaign_seed=_SEED):
         body = params['bodies'][0]
-        radius = body['semi_a_px']
+        radius = _semi_a_px(params, body)
         for key, center in (('center_v', body['center_v']), ('center_u', body['center_u'])):
             assert center - radius > 0.0, key
             assert center + radius < FRAME_SIZE, key
-        assert body['semi_a_px'] >= 52.0
+        assert _semi_a_px(params, body) >= 52.0
 
 
 def test_limb_disc_psf_authors_matched_psf() -> None:
@@ -82,7 +88,7 @@ def test_limb_disc_psf_body_fully_in_frame() -> None:
     for _, params, _ in generate_scenes('limb_disc_psf', 15, campaign_seed=_SEED):
         assert len(params['bodies']) == 1
         body = params['bodies'][0]
-        radius = body['semi_a_px']
+        radius = _semi_a_px(params, body)
         assert body['center_v'] - radius > 0.0
         assert body['center_v'] + radius < FRAME_SIZE
 
@@ -144,7 +150,7 @@ def test_ring_line_clears_framed_body() -> None:
         dist = abs(
             (body['center_v'] - pv) * math.cos(phi) + (body['center_u'] - pu) * math.sin(phi)
         )
-        assert dist > body['semi_a_px'] + 8.0
+        assert dist > _semi_a_px(params, body) + 8.0
 
 
 def test_aniso_ring_line_clears_clipped_body() -> None:
@@ -160,7 +166,7 @@ def test_aniso_ring_line_clears_clipped_body() -> None:
             dist = abs(
                 (body['center_v'] - pv) * math.cos(phi) + (body['center_u'] - pu) * math.sin(phi)
             )
-            assert dist > body['semi_a_px'] + 8.0, family
+            assert dist > _semi_a_px(params, body) + 8.0, family
 
 
 def test_fixed_families_freeze_their_angles() -> None:
@@ -199,7 +205,7 @@ def test_multi_body_names_and_separation() -> None:
         assert geometry['body_names'] == ['RHEA', 'DIONE']
         b1, b2 = params['bodies']
         gap = math.hypot(b1['center_v'] - b2['center_v'], b1['center_u'] - b2['center_u'])
-        assert gap > b1['semi_a_px'] + b2['semi_a_px'] + 20.0
+        assert gap > _semi_a_px(params, b1) + _semi_a_px(params, b2) + 20.0
 
 
 @pytest.mark.parametrize('family', FAMILIES[2:6])

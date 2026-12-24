@@ -38,7 +38,7 @@ from spindoctor.sim.scene.fields import (
     mesh_unsupported_message,
     value_or,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.body_view import BodyView
 
@@ -472,8 +472,7 @@ class Body(IdealizedBody):
     """A whole ``bodies`` entry: the idealized keys and the keys only the test knows.
 
     Parameters:
-        semi_a_px: Semi-axis a, in pixels.
-        semi_b_px: Semi-axis b, in pixels.
+        range_km: The body's distance from the observer, in km.
         crater_fill: The fraction of the surface the craters cover.
         crater_min_radius: The smallest crater radius, a fraction of semi-axis a.
         crater_max_radius: The largest crater radius, a fraction of semi-axis a.
@@ -498,18 +497,13 @@ class Body(IdealizedBody):
         navigable: Whether the navigator is told about the body.
     """
 
-    semi_a_px: Positive = required(
+    range_km: Positive = required(
         'idealized',
-        "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
-        "turns it. The body's pole lies along it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis a (px)',
-    )
-    semi_b_px: Positive = required(
-        'idealized',
-        "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis b (px)',
+        "The body's distance from the observer, in km. A nearer body is drawn in front of "
+        "a farther one, and a scene's ``spk_error`` moves each body in inverse proportion "
+        "to it. The range times the frame's angular pixel scale is the body's km per pixel, "
+        'which sets its size in pixels.',
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -665,13 +659,23 @@ class Body(IdealizedBody):
     )
 
     def __post_init__(self) -> None:
-        """Refuse keys the body's shape ignores and an empty crater band.
+        """Refuse keys the body's shape ignores, a body of unknown size, and an empty crater band.
 
         Raises:
             RuleError: If the body sets a key its shape model does not draw, a key that a
-                body turned about its pole does not draw, or the crater radius band is
-                empty.
+                body turned about its pole does not draw, a body that the body-shape table
+                does not list leaves out ``semi_a_km`` or ``semi_b_km``, or the crater
+                radius band is empty.
         """
+        if table_semi_axes_km(self.name) is None:
+            for key in ('semi_a_km', 'semi_b_km'):
+                if getattr(self, key) is None:
+                    raise RuleError(
+                        'is required unless the body-shape table lists the body by its name '
+                        'with radii',
+                        at=(key,),
+                        reads=('name', key),
+                    )
         if self.shape_model == 'polyhedral_mesh':
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
@@ -750,12 +754,15 @@ class LitBody(Body):
         photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
+        km_per_pixel: The km one pixel of the render grid spans at the body, which turns
+            the body's km semi-axes into the pixels it is drawn in.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
     photometry: BodyPhotometry
     view: BodyView | None = None
+    km_per_pixel: float
 
     @classmethod
     def lit(
@@ -765,6 +772,7 @@ class LitBody(Body):
         illumination_angle: float,
         phase_angle: float,
         photometry: BodyPhotometry,
+        km_per_pixel: float,
     ) -> Self:
         """The body with the light on it.
 
@@ -773,10 +781,11 @@ class LitBody(Body):
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
             photometry: The body's resolved law, exponent, and albedo.
+            km_per_pixel: The km one pixel of the render grid spans at the body.
 
         Returns:
-            The body, with every key of ``body``, the two angles, and the photometry, and
-            with the view left out.
+            The body, with every key of ``body``, the two angles, the photometry, and the
+            scale, and with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
         return cls(
@@ -784,4 +793,13 @@ class LitBody(Body):
             illumination_angle=illumination_angle,
             phase_angle=phase_angle,
             photometry=photometry,
+            km_per_pixel=km_per_pixel,
         )
+
+    def drawn_semi_axes_px(self) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels of the render grid.
+
+        Returns:
+            Semi-axes a, b, and c in km divided by ``km_per_pixel``.
+        """
+        return self.semi_axes_px(self.km_per_pixel)

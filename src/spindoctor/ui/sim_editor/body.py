@@ -45,7 +45,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
     effective_normal_albedo,
@@ -66,7 +65,7 @@ from spindoctor.sim.scene.idealized import (
     DEFAULT_SHAPE_MODEL,
     IdealizedBody,
     body_km_per_pixel,
-    body_range_km,
+    frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
 from spindoctor.sim.scene.truth import Scene, scene_readout
@@ -88,6 +87,7 @@ __all__ = [
     'body_range_info',
     'body_ranges_km',
     'body_unavailable',
+    'new_body_semi_axes_km',
 ]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
@@ -99,9 +99,9 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'shape_model',
             'center_v',
             'center_u',
-            'semi_a_px',
-            'semi_b_px',
-            'semi_c_px',
+            'semi_a_km',
+            'semi_b_km',
+            'semi_c_km',
             'rotation_z',
             'sub_observer_lat_deg',
             'sub_observer_lon_deg',
@@ -238,12 +238,14 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
     if index >= len(bodies):
         return {}
     body = bodies[index]
+    semi_a_km, semi_b_km, semi_c_km = body.semi_axes_km()
     values: dict[str, Any] = {
+        'semi_a_km': semi_a_km,
+        'semi_b_km': semi_b_km,
+        'semi_c_km': semi_c_km,
         'name': body.name_at(index),
         'center_v': typed.size_v / 2.0,
         'center_u': typed.size_u / 2.0,
-        'semi_c_px': body.semi_axes_px()[2],
-        'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
     law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
@@ -262,11 +264,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
 
 def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
-    """The range at which the renderer draws each of a scene's bodies.
+    """The range at which each of a scene's bodies is drawn.
 
-    A body that leaves its range out is drawn at the range resolved from the frame's scale.
-    While validation refuses the scene, the entry of such a body is NaN, since the
-    frame's scale cannot be resolved.
+    A body that has not yet been given its required range has NaN.
 
     Parameters:
         scene: A scene mapping.
@@ -274,25 +274,17 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
     Returns:
         The ranges in km, one per entry of the scene's ``bodies`` list.
     """
-    listed = scene.get('bodies') or []
-    if not listed:
-        return []
-    try:
-        typed = parse_scene(scene)
-    except SimSceneValidationError:
-        return [
-            float(body['range_km']) if body.get('range_km') is not None else math.nan
-            for body in listed
-        ]
-    readout = scene_readout(typed)
-    return [body_range_km(typed, index, readout) for index in range(len(listed))]
+    return [
+        float(body['range_km']) if body.get('range_km') is not None else math.nan
+        for body in scene.get('bodies') or []
+    ]
 
 
 def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     """The size that a body's range gives, in words, for the label beside its range.
 
-    The text gives the km that one pixel spans at the range.  A body named in the
-    body-shape table also gets its diameter in pixels, from the mean of the table's radii.
+    The text gives the km that one pixel spans at the range and the body's diameter in
+    pixels, from the mean of its semi-axes.
 
     Parameters:
         scene: A scene mapping.
@@ -309,13 +301,28 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     if index >= len(bodies):
         return ''
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
-    text = f'{km_per_pixel:.4g} km per pixel'
-    name = bodies[index].name
-    entry = None if name is None else DEFAULT_CONFIG.sky.bodies.shape.get(name.upper())
-    if entry is not None and entry.radii_km is not None:
-        diameter_px = 2.0 * sum(entry.radii_km) / len(entry.radii_km) / km_per_pixel
-        text = f'diameter {diameter_px:.4g} px, {text}'
-    return text
+    diameter_px = 2.0 * sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
+    return f'diameter {diameter_px:.4g} px, {km_per_pixel:.4g} km per pixel'
+
+
+def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
+    """The semi-axes a new body takes: 50 by 40 pixels at the range.
+
+    Parameters:
+        scene: A scene mapping, which gives the frame's plate scale when it validates.
+        range_km: The new body's range, in km.
+
+    Returns:
+        Semi-axes a and b, in km.  A scene that validation refuses gives the plate scale of
+        one arcsecond per pixel.
+    """
+    try:
+        typed = parse_scene(scene)
+        rad_per_px = frame_rad_per_px(typed, scene_readout(typed))
+    except SimSceneValidationError:
+        rad_per_px = math.radians(1.0 / 3600.0)
+    km_per_pixel = range_km * rad_per_px
+    return 50.0 * km_per_pixel, 40.0 * km_per_pixel
 
 
 def _reasons(

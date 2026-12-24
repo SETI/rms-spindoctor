@@ -75,7 +75,7 @@ from ruamel.yaml import YAML
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
-__all__ = ['BodyReport', 'convert_mapping', 'convert_text', 'main']
+__all__ = ['BodyReport', 'convert_mapping', 'convert_text', 'main', 'semi_axes_to_km']
 
 #: The km one pixel spans at a body that the scene gives no better range for.
 DEFAULT_KM_PER_PIXEL = 10.0
@@ -372,6 +372,39 @@ def convert_mapping(scene: dict[str, Any], config: Config | None = None) -> dict
             plan = _plan_body(scene, index, body, table)
             bodies.append(body if plan is None else _convert_body_mapping(body, plan))
         converted['bodies'] = bodies
+    return converted
+
+
+def semi_axes_to_km(scene: dict[str, Any]) -> dict[str, Any]:
+    """A scene mapping whose bodies' pixel semi-axes are stated in km, for a scene generator.
+
+    A generator that plans its bodies by their size on the frame calls this on the scene it
+    returns.  Only the three semi-axis keys change: each body keeps the ``range_km`` it states,
+    or takes one at :data:`DEFAULT_KM_PER_PIXEL` (stepped a little per body so that the list
+    order is the drawing order), and each ``semi_*_px`` becomes ``semi_*_km`` at that range.
+
+    Parameters:
+        scene: The scene mapping; it is not changed.
+
+    Returns:
+        A copy whose bodies carry ``semi_*_km`` and ``range_km``.
+    """
+    km_per_rad = DEFAULT_KM_PER_PIXEL / _rad_per_px(scene)
+    converted = dict(scene)
+    bodies = []
+    for index, body in enumerate(scene.get('bodies') or []):
+        if not any(key in body for key in _SEMI):
+            bodies.append(body)
+            continue
+        range_km = body.get('range_km', km_per_rad * (1.0 + _ORDER_STEP * index))
+        km_per_px = range_km * _rad_per_px(scene)
+        entry = {key: value for key, value in body.items() if key not in _SEMI}
+        entry['range_km'] = range_km
+        for px_key, km_key in _SEMI.items():
+            if px_key in body:
+                entry[km_key] = body[px_key] * km_per_px
+        bodies.append(entry)
+    converted['bodies'] = bodies
     return converted
 
 

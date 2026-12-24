@@ -745,9 +745,9 @@ than the simulator draws them.
    # The planet sits at the frame center with its pole on the ring pole.
    bodies:
      - name: SATURN
-       semi_a_px: 18.0
-       semi_b_px: 20.0
-       semi_c_px: 20.0
+       semi_a_km: 180.0
+       semi_b_km: 200.0
+       semi_c_km: 200.0
        sub_observer_lat_deg: 50.0
        rotation_z: 150.0
        range_km: 1666650.0
@@ -801,9 +801,9 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 
    bodies:
      - name: SATURN
-       semi_a_px: 18.0
-       semi_b_px: 20.0
-       semi_c_px: 20.0
+       semi_a_km: 180.0
+       semi_b_km: 200.0
+       semi_c_km: 200.0
        sub_observer_lat_deg: 18.0
        rotation_z: 186.0
        range_km: 1666650.0
@@ -851,7 +851,7 @@ states the rule:
   at the ring system's ``range_km``.
 * Its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and
   ``rotation_z`` is 180 minus ``node_deg``.
-* Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the
+* Its equator is round: ``semi_c_km`` equals ``semi_b_km``, and ``semi_a_km`` is the
   polar radius.
 
 .. code-block:: yaml
@@ -861,9 +861,9 @@ states the rule:
    detector: {sky_pixel_scale_arcsec: 24.9}
    bodies:
      - name: SATURN
-       semi_a_px: 80.3
-       semi_b_px: 89.0
-       semi_c_px: 89.0
+       semi_a_km: 54364.0
+       semi_b_km: 60268.0
+       semi_c_km: 60268.0
        sub_observer_lat_deg: 20.0
        rotation_z: 180.0
        range_km: 5600000.0

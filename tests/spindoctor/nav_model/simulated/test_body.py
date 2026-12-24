@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
+    NAC_RAD_PER_PX,
     SIZE,
     body_feature_types,
     large_body,
@@ -45,9 +46,10 @@ def _body_params(**overrides: Any) -> dict[str, Any]:
         'name': 'HYPERION',
         'center_v': SIZE / 2.0,
         'center_u': SIZE / 2.0,
-        'semi_a_px': 30.0,
-        'semi_b_px': 23.0,
-        'semi_c_px': 23.0,
+        'semi_a_km': 30.0,
+        'semi_b_km': 23.0,
+        'semi_c_km': 23.0,
+        'range_km': 1.0 / NAC_RAD_PER_PX,
     }
     params.update(overrides)
     return params
@@ -61,7 +63,14 @@ def _ideal(params: dict[str, Any]) -> IdealizedBody:
 def _predicted_mask(obs: ObsSim, body_params: dict[str, Any]) -> np.ndarray:
     """Build the model and return its predicted body mask (extfov coords)."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     assert model._body_mask is not None
     return np.asarray(model._body_mask)
@@ -111,7 +120,14 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
     obs = small_obs()
     params = _body_params(center_v=40.7, center_u=52.7)
     body = _ideal(params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     model.to_annotations(bare_nav_context(obs))
     assert anchors[0] == (math.floor(params['center_v']), math.floor(params['center_u']))
@@ -190,7 +206,7 @@ def test_disc_rule_matches_the_spice_backed_body_model(body_name: str) -> None:
     none in either model, and Rhea emits one in both.
     """
     simulated = 'BODY_DISC' in body_feature_types(
-        limb_obs(), large_body(name=body_name), km_per_pixel=1000.0
+        limb_obs(), large_body(km_per_pixel=1000.0, name=body_name)
     )
     spice = 'BODY_DISC' in spice_model_feature_types(
         body_name,
@@ -208,7 +224,7 @@ def test_disc_follows_the_limb_as_in_the_spice_backed_body_model() -> None:
     At 0.1 km per pixel Rhea's 1 km shape residual is a 10 px limb uncertainty, so both
     models withhold the limb, and the disc only accompanies a limb.
     """
-    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(), km_per_pixel=0.1)
+    simulated = 'BODY_DISC' in body_feature_types(limb_obs(), large_body(km_per_pixel=0.1))
     spice = 'BODY_DISC' in spice_model_feature_types(
         'RHEA',
         km_per_pixel=0.1,
@@ -231,7 +247,7 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
         'body',
         obs,
         'RHEA',
-        large_body(),
+        large_body(km_per_pixel=1000.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1000.0,
     )
@@ -258,7 +274,7 @@ def test_disc_is_present_at_a_high_lit_fraction_and_absent_at_a_low_one(
         'body',
         obs,
         'RHEA',
-        large_body(),
+        large_body(km_per_pixel=1000.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1000.0,
     )
@@ -270,7 +286,14 @@ def test_disc_is_present_at_a_high_lit_fraction_and_absent_at_a_low_one(
 def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
     """A sphere at 90 deg phase shows half its disc lit."""
     obs = limb_obs(phase_angle=90.0)
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        'RHEA',
+        large_body(km_per_pixel=1.0),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(0.5, abs=0.03)
 
@@ -286,7 +309,12 @@ def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
     expected = 1.0 - segment / (math.pi * radius**2)
     obs = limb_obs(phase_angle=0.0)
     model = NavModelBodySimulated(
-        'body', obs, 'RHEA', large_body(center_u=inset), sun=obs.nav_params.sun
+        'body',
+        obs,
+        'RHEA',
+        large_body(km_per_pixel=1.0, center_u=inset),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
     )
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(expected, abs=0.01)
@@ -295,7 +323,14 @@ def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
 def test_metadata_records_predicted_diameter() -> None:
     """The model metadata carries the rendered silhouette diameter."""
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        'RHEA',
+        large_body(km_per_pixel=1.0),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     assert model.metadata['predicted_diameter_px'] == pytest.approx(130.0, abs=3.0)
 
@@ -308,21 +343,29 @@ def test_metadata_records_predicted_diameter() -> None:
 def _blob_feature(obs: ObsSim, body_params: dict[str, Any], context: NavContext) -> Any:
     """Build the model and return its emitted BODY_BLOB feature."""
     body = _ideal(body_params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     features = model.to_features(context)
     return next(f for f in features if f.feature_type.name == 'BODY_BLOB')
 
 
 def _small_body(obs: ObsSim) -> dict[str, Any]:
-    """A 12 px sphere at low phase, centered in ``obs``'s frame."""
+    """A 12 px sphere at low phase, centered in ``obs``'s frame, 1 km per pixel."""
     return {
+        'range_km': 1.0 / obs.nav_params.rad_per_px(),
         'name': 'RHEA',
         'center_v': obs.data_shape_v / 2.0,
         'center_u': obs.data_shape_u / 2.0,
-        'semi_a_px': 6.0,
-        'semi_b_px': 6.0,
-        'semi_c_px': 6.0,
+        'semi_a_km': 6.0,
+        'semi_b_km': 6.0,
+        'semi_c_km': 6.0,
     }
 
 
@@ -385,7 +428,7 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     # Body centered 2 px inside the frame edge: roughly half the 20 px
     # silhouette hangs past the sensor into the extfov margin.
     params = dict(_small_body(obs))
-    params.update(center_v=2.0, semi_a_px=10.0, semi_b_px=10.0, semi_c_px=10.0)
+    params.update(center_v=2.0, semi_a_km=10.0, semi_b_km=10.0, semi_c_km=10.0)
     image = _noise_image(obs, seed=20260712)
     mv, mu = int(obs.extfov_margin_v), int(obs.extfov_margin_u)
     # Sensor mask covers only the data region, as on a real frame.
@@ -398,7 +441,14 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
     image[(np.hypot(vv - center_v, uu - center_u) <= 10.0) & sensor] += 25.0
     context = dataclasses.replace(bare_nav_context(obs, image), sensor_mask_ext=sensor)
     body = _ideal(params)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     blob = model._build_blob_feature(load_body_shape(params['name']), context=context)
     assert blob.reliability >= 0.2

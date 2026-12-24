@@ -10,12 +10,16 @@ from spindoctor.config import Config
 from spindoctor.nav_model.nav_model_body import NavModelBody, _PolylineSampler
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.idealized import IdealizedBody
 
 __all__ = [
     'LIMB_SIZE',
+    'NAC_RAD_PER_PX',
     'SIZE',
     'body_feature_types',
+    'body_km',
+    'body_scale',
     'large_body',
     'limb_feature',
     'limb_obs',
@@ -24,6 +28,22 @@ __all__ = [
 ]
 
 SIZE = 96
+
+#: The angle one pixel of a Cassini NAC frame spans, in radians.
+NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def body_km(radius_px: float, range_km: float) -> float:
+    """The radius in km that spans ``radius_px`` on a Cassini NAC frame at a range.
+
+    Parameters:
+        radius_px: The radius on the frame, in pixels.
+        range_km: The body's range, in km.
+
+    Returns:
+        The radius times the km one pixel spans at the range.
+    """
+    return radius_px * range_km * NAC_RAD_PER_PX
 
 
 def small_obs(*, illumination_angle: float = 30.0, phase_angle: float = 45.0) -> ObsSim:
@@ -73,9 +93,7 @@ def limb_obs(*, illumination_angle: float = 25.0, phase_angle: float = 30.0) -> 
     )
 
 
-def body_feature_types(
-    obs: ObsSim, body_params: IdealizedBody, *, km_per_pixel: float = 0.0
-) -> list[str]:
+def body_feature_types(obs: ObsSim, body_params: IdealizedBody) -> list[str]:
     """Build the model and return the feature-type names it emits."""
     model = NavModelBodySimulated(
         'body',
@@ -83,22 +101,39 @@ def body_feature_types(
         body_params.name_at(0),
         body_params,
         sun=obs.nav_params.sun,
-        km_per_pixel=km_per_pixel,
+        km_per_pixel=body_scale(body_params),
+        rad_per_px=NAC_RAD_PER_PX,
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
     return [f.feature_type.name for f in features]
 
 
+def body_scale(body: IdealizedBody) -> float:
+    """The km one pixel of a Cassini NAC frame spans at the body's range."""
+    return body.required_range_km() * NAC_RAD_PER_PX
+
+
 def large_body(**overrides: Any) -> IdealizedBody:
-    """A well-resolved sphere (diameter 130 px); the observation's Sun lights it."""
+    """A well-resolved sphere (diameter 130 px); the observation's Sun lights it.
+
+    Parameters:
+        **overrides: Body keys that replace the sphere's.  ``radius_px`` sets the apparent
+            radius, and ``km_per_pixel`` sets the range through the scale it gives a pixel.
+            Without a range or a scale, a pixel spans 1 km.
+    """
+    if 'km_per_pixel' in overrides:
+        overrides['range_km'] = overrides.pop('km_per_pixel') / NAC_RAD_PER_PX
+    range_km = overrides.get('range_km', 1.0 / NAC_RAD_PER_PX)
+    radius_km = body_km(overrides.pop('radius_px', 65.0), range_km)
     params: dict[str, Any] = {
         'name': 'RHEA',
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0,
-        'semi_a_px': 65.0,
-        'semi_b_px': 65.0,
-        'semi_c_px': 65.0,
+        'range_km': range_km,
+        'semi_a_km': radius_km,
+        'semi_b_km': radius_km,
+        'semi_c_km': radius_km,
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.0,
     }
@@ -120,6 +155,8 @@ def limb_feature(
         body_params,
         sibling_bodies=sibling_bodies,
         sun=obs.nav_params.sun,
+        rad_per_px=obs.nav_params.rad_per_px(),
+        km_per_pixel=body_scale(body_params),
     )
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):

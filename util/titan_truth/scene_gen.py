@@ -332,6 +332,8 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
     # Half the full width rounded to 4 decimals, which keeps the campaign's
     # committed body sizes exact.
     semi_px = round(2.0 * r_solid_px, 4) / 2.0
+    range_km = round(TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX, 1)
+    semi_km = semi_px * range_km * _NAC_RAD_PER_PX
     sim_params: dict[str, Any] = {
         'instrument': 'coiss_nac',
         'size_v': FRAME_PX,
@@ -351,11 +353,11 @@ def _base_scene(rng: random.Random, seed: int) -> tuple[dict[str, Any], float]:
                 'shape_model': 'ellipsoid',
                 'center_v': CENTER_PX,
                 'center_u': CENTER_PX,
-                'semi_a_px': semi_px,
-                'semi_b_px': semi_px,
-                'semi_c_px': semi_px,
+                'semi_a_km': semi_km,
+                'semi_b_km': semi_km,
+                'semi_c_km': semi_km,
                 'rotation_z': round(illumination_deg + BODY_ROLL_FROM_SUN_DEG, 4),
-                'range_km': round(TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX, 1),
+                'range_km': range_km,
                 'atmosphere': _haze_block(),
             }
         ],

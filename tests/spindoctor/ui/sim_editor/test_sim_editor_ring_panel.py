@@ -83,9 +83,9 @@ def _planet_body(ring_system: dict[str, Any]) -> dict[str, Any]:
         'name': 'SATURN',
         'center_v': geometry.get('center_v', 50.0),
         'center_u': geometry.get('center_u', 70.0),
-        'semi_a_px': 5.0,
-        'semi_b_px': 5.0,
-        'semi_c_px': 5.0,
+        'semi_a_km': 5.0,
+        'semi_b_km': 5.0,
+        'semi_c_km': 5.0,
         'sub_observer_lat_deg': geometry['opening_deg_obs'],
         'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
         'normal_albedo': 0.5,
@@ -510,15 +510,6 @@ def test_a_ring_rename_retitles_the_tab(model: Any) -> None:
     assert model.object_tabs.tab_widget.tabText(model.object_tabs.tab_index('ring', 1)) == 'Encke'
 
 
-def test_spk_error_shows_a_missing_ring_range_on_the_system_page(model: Any) -> None:
-    """With an ephemeris error, a ring system without a range shows the refusal."""
-    no_range = copy.deepcopy(_FULL_RING_SYSTEM)
-    del no_range['range_km']
-    _loaded_with_planet(model, no_range, spk_error={'dv_px': 1.0})
-    model.display.update_image()
-    assert 'range_km' in model.object_tabs.ring_system_panel.refusal.text()
-
-
 def test_spk_error_leaves_a_missing_ring_range_unset(model: Any) -> None:
     """Turning on the ephemeris error leaves the ring system's range for the operator."""
     model.apply_scene(dict(_FRAME))
@@ -570,8 +561,8 @@ def test_a_planet_drag_moves_the_rings_too(model: Any) -> None:
 
 def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any) -> None:
     """The ring planet row lists the bodies, an unnamed one by the name given by its position."""
-    bodies = [{'name': 'SATURN', 'semi_a_px': 20.0, 'semi_b_px': 20.0}]
-    bodies.append({'semi_a_px': 5.0, 'semi_b_px': 5.0})
+    bodies = [{'name': 'SATURN', 'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 20.0}]
+    bodies.append({'semi_a_km': 5.0, 'range_km': 1.0e6, 'semi_b_km': 5.0})
     _loaded(model, _FULL_RING_SYSTEM, bodies=bodies)
     combo = model.object_tabs.ring_system_panel.controls.all_rows()['planet'].editor
     offered = [combo.itemText(index) for index in range(combo.count())]
@@ -580,7 +571,7 @@ def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any
 
 def _three_bodies_with_planet(model: Any, planet: str) -> Any:
     """Load three unnamed bodies and a ring system around ``planet``; return the scene."""
-    bodies = [{'semi_a_px': 5.0, 'semi_b_px': 5.0} for _ in range(3)]
+    bodies = [{'semi_a_km': 5.0, 'range_km': 1.0e6, 'semi_b_km': 5.0} for _ in range(3)]
     _loaded(model, dict(_FULL_RING_SYSTEM, planet=planet), bodies=bodies)
     return model.sim_params
 

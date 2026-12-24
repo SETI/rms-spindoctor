@@ -35,9 +35,9 @@ def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
                 'name': 'B',
                 'center_v': size / 2,
                 'center_u': size / 2,
-                'semi_a_px': size * 0.2,
-                'semi_b_px': size * 0.175,
-                'semi_c_px': size * 0.175,
+                'semi_a_km': size * 0.2,
+                'semi_b_km': size * 0.175,
+                'semi_c_km': size * 0.175,
             }
         ],
     )
@@ -258,7 +258,7 @@ def _flat_defaults_scene(**noise_extra: Any) -> dict[str, Any]:
     """
     scene = _disc('generic', size=128, oversample=1, artifacts={'instrument_defaults': True})
     # A disc much larger than the frame makes the center region flat.
-    scene['bodies'][0].update({'semi_a_px': 200.0, 'semi_b_px': 200.0, 'semi_c_px': 200.0})
+    scene['bodies'][0].update({'semi_a_km': 200.0, 'semi_b_km': 200.0, 'semi_c_km': 200.0})
     if noise_extra:
         scene['noise'] = dict(noise_extra)
     return scene

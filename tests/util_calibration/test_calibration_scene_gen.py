@@ -29,6 +29,7 @@ from util.ring_frame import (
     ring_center_under,
     ring_clearance_px,
 )
+from util.sim_reports.body_px_to_km import semi_axes_to_km
 
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import build_models_for_obs
@@ -171,13 +172,13 @@ def test_ring_and_titan_families_take_the_exposure_and_filter_of_a_real_frame(
 
 def test_a_ring_scene_that_clipped_at_one_second_keeps_its_contrast() -> None:
     """Under half of a ring scene's pixels exceed 150 DN, where 94 percent did at 1 s."""
-    image, _ = render_scene(scene_gen.gen_ring(random.Random(2)))
+    image, _ = render_scene(semi_axes_to_km(scene_gen.gen_ring(random.Random(2))))
     assert float(np.mean(image > 150.0)) < 0.5
 
 
 def test_a_titan_scene_does_not_clip_its_haze() -> None:
     """Under 1 percent of a Titan scene's pixels sit at the 12-bit ceiling."""
-    image, _ = render_scene(scene_gen.gen_titan(random.Random(5)))
+    image, _ = render_scene(semi_axes_to_km(scene_gen.gen_titan(random.Random(5))))
     assert float(np.mean(image >= 4095.0)) < 0.01
 
 

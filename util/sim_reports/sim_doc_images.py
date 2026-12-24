@@ -32,6 +32,7 @@ from typing import Any
 import numpy as np
 from tests.integration.checkout_guard import require_checkout_package
 from util.ring_frame import PLANET_NORMAL_ALBEDO
+from util.sim_reports.body_px_to_km import semi_axes_to_km
 
 from spindoctor.sim.png_export import render_scene_png
 from spindoctor.sim.scene.io import load_sim_scene
@@ -113,7 +114,7 @@ def _scene(bodies: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
         'sun': {'illumination_angle': 25.0, 'phase_angle': 35.0},
     }
     params.update(extra)
-    return params
+    return semi_axes_to_km(params)
 
 
 def _ellipsoid(**over: Any) -> dict[str, Any]:

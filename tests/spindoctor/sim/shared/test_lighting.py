@@ -77,8 +77,8 @@ def _moon(**keys: float) -> IdealizedBody:
         'name': 'MOON',
         'center_v': 200.0,
         'center_u': 100.0,
-        'semi_a_px': 5.0,
-        'semi_b_px': 5.0,
+        'semi_a_km': 5.0,
+        'semi_b_km': 5.0,
     }
     entry.update(keys)
     return IdealizedBody(**entry)

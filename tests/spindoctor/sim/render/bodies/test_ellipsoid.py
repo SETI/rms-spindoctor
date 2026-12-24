@@ -58,9 +58,9 @@ _ZERO_BODY: dict[str, Any] = {
     'photometric_law': 'lambert',
     'center_v': 64.3,
     'center_u': 63.6,
-    'semi_a_px': 40.0,
-    'semi_b_px': 35.0,
-    'semi_c_px': 35.0,
+    'semi_a_km': 40.0,
+    'semi_b_km': 35.0,
+    'semi_c_km': 35.0,
 }
 
 _ZERO_SETTINGS: dict[str, dict[str, Any]] = {

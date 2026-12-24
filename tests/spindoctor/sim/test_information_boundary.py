@@ -28,9 +28,8 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
-from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -213,9 +212,9 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'shape_model': 'polyhedral_mesh',
                 'center_v': 40.0,
                 'center_u': 40.0,
-                'semi_a_px': 15.0,
-                'semi_b_px': 13.0,
-                'semi_c_px': 13.0,
+                'semi_a_km': 15.0,
+                'semi_b_km': 13.0,
+                'semi_c_km': 13.0,
                 'range_km': 500000.0,
                 'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
                 'mesh_seed': 3,
@@ -232,9 +231,9 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': 'ROUND',
                 'center_v': 70.0,
                 'center_u': 24.0,
-                'semi_a_px': 10.0,
-                'semi_b_px': 9.0,
-                'semi_c_px': 9.0,
+                'semi_a_km': 10.0,
+                'semi_b_km': 9.0,
+                'semi_c_km': 9.0,
                 'range_km': 800000.0,
                 'crater_fill': _TRUTH_SAMPLES['bodies.crater_fill'],
                 'crater_min_radius': _TRUTH_SAMPLES['bodies.crater_min_radius'],
@@ -258,8 +257,8 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': _WITHHELD_BODY,
                 'center_v': 20.0,
                 'center_u': 76.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
                 'range_km': 600000.0,
                 'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },
@@ -886,24 +885,14 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
                 'navigable': False,
                 'center_v': 20.0,
                 'center_u': 20.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
             },
-            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0},
+            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_km': 5.0, 'semi_b_km': 5.0},
         ]
     )
     view = _nav(scene)
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
-
-
-def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
-    """A body without a range keeps the default range of its scene position."""
-    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
-    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
-    scene = frame_scene(bodies=[withheld, body])
-    typed = parse_scene(scene, source='boundary_probe')
-    expected = body_range_km(typed, 1, scene_readout(typed))
-    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
 
 
 def test_a_withheld_body_is_drawn() -> None:
@@ -972,8 +961,8 @@ def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() ->
 def test_the_navigator_view_cannot_be_changed() -> None:
     """The navigator view is frozen, so navigator code cannot change the scene through it."""
     body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
-    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
-        body.semi_a_px = 999.0  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_km'):
+        body.semi_a_km = 999.0  # type: ignore[misc]
 
 
 def _ringlet(**keys: Any) -> dict[str, Any]:

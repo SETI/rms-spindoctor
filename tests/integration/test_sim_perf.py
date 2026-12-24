@@ -126,9 +126,9 @@ def _body_psf_detector_scene(size: int) -> dict[str, Any]:
             'name': 'BUDGET-BODY',
             'center_v': size / 2.0,
             'center_u': size / 2.0,
-            'semi_a_px': size * 0.35,
-            'semi_b_px': size * 0.35,
-            'semi_c_px': size * 0.35,
+            'semi_a_km': size * 0.35,
+            'semi_b_km': size * 0.35,
+            'semi_c_km': size * 0.35,
             'limb_relief_rms': 0.01,
             'limb_relief_corr_deg': 15.0,
         }
@@ -155,7 +155,7 @@ def _haze_body_psf_detector_scene(size: int) -> dict[str, Any]:
     # while the disc still dominates the frame and the full haze stack stays
     # exercised.
     # The time the 1024 render measures is recorded beside its check below.
-    for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
+    for axis_key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
         scene['bodies'][0][axis_key] = size * 0.275
     # A realistically thin haze (scale height a few pixels) relative to the
     # large body, so the halo adds only a narrow margin to the body's own

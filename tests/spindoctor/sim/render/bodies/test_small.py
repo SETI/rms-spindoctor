@@ -378,7 +378,7 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
                 'center_v': size / 2.0 - 0.63,
                 'center_u': size / 2.0 + 0.81,
                 'photometric_law': 'lambert',
-                'semi_c_px': 8.0 * scale,
+                'semi_c_km': 8.0 * scale,
             },
         )
         # The large body is 3,200 px deep.  A perspective camera would foreshorten it.
@@ -424,7 +424,7 @@ def test_a_thin_small_body_covers_its_projected_area() -> None:
     """The coverage of an outline 15.8 px long and 0.1 px wide sums to its area to 2%."""
     image = np.zeros((_SIZE, _SIZE))
     entry = disc_body(_CENTER_V, _CENTER_U, 0.05)
-    entry['semi_a_px'] = 7.9
+    entry['semi_a_km'] = 7.9
     _mask, info = render_single_body(
         image,
         lit_body(entry),
@@ -502,9 +502,9 @@ def test_a_perspective_mesh_canvas_is_sized_by_its_projected_reach(
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 0.05,
-        'semi_b_px': 0.05,
-        'semi_c_px': 7.0,
+        'semi_a_km': 0.05,
+        'semi_b_km': 0.05,
+        'semi_c_km': 7.0,
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.0,
     }
@@ -539,9 +539,9 @@ def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finit
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 10000.0,
-        'semi_b_px': 10000.0,
-        'semi_c_px': 100.0,
+        'semi_a_km': 10000.0,
+        'semi_b_km': 10000.0,
+        'semi_c_km': 100.0,
     }
     body = replace(lit_body(raw), view=BodyView(8337.0))
     reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
@@ -560,9 +560,9 @@ def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 2.0,
-        'semi_b_px': 2.0,
-        'semi_c_px': 999.99,
+        'semi_a_km': 2.0,
+        'semi_b_km': 2.0,
+        'semi_c_km': 999.99,
     }
     body = replace(lit_body(raw), view=BodyView(1000.0))
     reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
@@ -678,9 +678,9 @@ def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
         'name': 'm',
         'center_v': 16.5,
         'center_u': 16.5,
-        'semi_a_px': 3.0,
-        'semi_b_px': 3.0,
-        'semi_c_px': 0.001,
+        'semi_a_km': 3.0,
+        'semi_b_km': 3.0,
+        'semi_c_km': 0.001,
         'shape_model': 'polyhedral_mesh',
     }
     _mask, info = render_single_body(

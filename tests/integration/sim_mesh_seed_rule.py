@@ -94,7 +94,7 @@ def _silhouette(
         pose_euler_deg=base.pose_euler_deg,
         detail_octaves=base.detail_octaves,
     )
-    semi = (float(body['semi_a_px']), float(body['semi_b_px']), float(body['semi_c_px']))
+    semi = (float(body['semi_a_km']), float(body['semi_b_km']), float(body['semi_c_km']))
     image = render_mesh_body_image(
         size=(size[0] * _SCALE, size[1] * _SCALE),
         center=(float(body['center_v']) * _SCALE, float(body['center_u']) * _SCALE),

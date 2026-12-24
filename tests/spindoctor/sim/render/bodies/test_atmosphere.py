@@ -24,6 +24,7 @@ import pytest
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    give_bodies_a_range,
     lit_body,
     ring_view_mu,
     stage_frame,
@@ -41,7 +42,6 @@ from spindoctor.sim.render.bodies.haze_columns import tangent_optical_depth
 from spindoctor.sim.render.bodies.render import perspective_view, render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -615,9 +615,15 @@ _C_RADIUS = 15.0
 _C_SPEC = AtmosphereSpec(scale_height_px=5.0, tau_ref=2.0, g=0.6)
 
 
-def _compose_body(*, atmosphere: bool = True, **extra: Any) -> dict[str, Any]:
-    """The compositing scenes' centered atmospheric body entry."""
-    body = disc_body(_C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN')
+def _compose_body(
+    *, atmosphere: bool = True, radius_px: float = _C_RADIUS, **extra: Any
+) -> dict[str, Any]:
+    """The compositing scenes' centered atmospheric body entry.
+
+    A body that states its range spans ``radius_px`` pixels at it.
+    """
+    ranged = {'range_km': extra.pop('range_km')} if 'range_km' in extra else {}
+    body = disc_body(_C_CENTER, _C_CENTER, radius_px, name='TITAN', **ranged)
     if atmosphere:
         body['atmosphere'] = {
             'scale_height_px': _C_SPEC.scale_height_px,
@@ -632,6 +638,7 @@ def _compose_scene(**extra: Any) -> Any:
     """Run the radiance stage on a minimal noiseless scene; return the frame."""
     params = frame_scene(size=_C_SIZE, seed=3, exposure_sec=1.0)
     params.update(extra)
+    give_bodies_a_range(params)
     scene = validate_sim_params(with_ring_planet(params))
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
@@ -698,23 +705,6 @@ def test_star_behind_the_solid_disc_vanishes() -> None:
     assert float(with_body[_DISC_PIXEL]) == 0.0
 
 
-def test_halo_overlap_without_ranges_is_ambiguous() -> None:
-    """A halo reaching another body's disc without ranges fails validation.
-
-    Neither body carries a range_km; their solid discs are disjoint but the
-    halo reaches the second body's silhouette, so which side of it the halo
-    composites on would be a silent guess ordered by the positional default
-    ranges.  The scene fails loudly instead, naming the halo.
-    """
-    haze_body = _compose_body(center_u=30.0)
-    plain = _compose_body(
-        atmosphere=False, name='PLAIN', center_u=78.0, semi_a_px=8.0, semi_b_px=8.0, semi_c_px=8.0
-    )
-    expected = r"halo of body 'TITAN' overlaps body 'PLAIN'"
-    with pytest.raises(SimSceneValidationError, match=expected):
-        _compose_scene(bodies=[haze_body, plain])
-
-
 def test_halo_overlap_orders_by_explicit_ranges() -> None:
     """With explicit ranges a halo composites by depth, in both directions.
 
@@ -727,9 +717,7 @@ def test_halo_overlap_orders_by_explicit_ranges() -> None:
         atmosphere=False,
         name='PLAIN',
         center_u=78.0,
-        semi_a_px=8.0,
-        semi_b_px=8.0,
-        semi_c_px=8.0,
+        radius_px=8.0,
         range_km=2.0e6,
     )
     probe = (48, 72)
@@ -747,23 +735,6 @@ def test_halo_overlap_orders_by_explicit_ranges() -> None:
     far_scene = _compose_scene(bodies=[haze_far, plain]).signal
     assert float(far_scene[probe]) == pytest.approx(float(plain_only[probe]), rel=1e-9)
     assert float(near_scene[probe]) != pytest.approx(float(far_scene[probe]), rel=1e-9)
-
-
-def test_overlapping_halos_without_ranges_are_ambiguous() -> None:
-    """Two halos that overlap only each other still demand explicit ranges.
-
-    The discs sit in opposite corners, far enough apart that neither halo reaches
-    the other's silhouette, so only the halo-versus-halo glow overlaps -- and the
-    two screens' compositing order (each attenuates the other) would still be
-    ordered by the positional defaults.
-    """
-    left = _compose_body(name='TITAN1', center_v=5.0, center_u=5.0)
-    right = _compose_body(name='TITAN2', center_v=91.0, center_u=91.0)
-    # Both names are absent from the body-shape table, so each takes the positional default range.
-    # The message lists the bodies in render (far-to-near) order: the second body's default
-    # range is larger, so it renders first.
-    with pytest.raises(SimSceneValidationError, match="halos of bodies 'TITAN2' and 'TITAN1'"):
-        _compose_scene(bodies=[left, right])
 
 
 def _compose_ring_system(range_km: float) -> dict[str, Any]:

@@ -123,9 +123,10 @@ _BODY_BASE = frame_scene(
             'name': 'B',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 20.0,
-            'semi_b_px': 16.0,
-            'semi_c_px': 14.0,
+            'semi_a_km': 20.0,
+            'range_km': 166000.0,
+            'semi_b_km': 16.0,
+            'semi_c_km': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
             'crater_fill': 0.5,
@@ -290,9 +291,10 @@ _MESH_BODY = {
     'name': 'B',
     'center_v': 32.0,
     'center_u': 32.0,
-    'semi_a_px': 20.0,
-    'semi_b_px': 16.0,
-    'semi_c_px': 14.0,
+    'semi_a_km': 20.0,
+    'range_km': 166000.0,
+    'semi_b_km': 16.0,
+    'semi_c_km': 14.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
@@ -323,9 +325,9 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     # visible part of a pixel while auto keeps the orthographic one.
     ('camera_projection',): {
         ('instrument',): 'coiss_wac',
-        ('bodies', 0, 'semi_a_px'): 22.0,
-        ('bodies', 0, 'semi_b_px'): 22.0,
-        ('bodies', 0, 'semi_c_px'): 22.0,
+        ('bodies', 0, 'semi_a_km'): 22.0,
+        ('bodies', 0, 'semi_b_km'): 22.0,
+        ('bodies', 0, 'semi_c_km'): 22.0,
         ('bodies', 0, 'center_v'): 40.0,
     },
     ('detector', 'contour_step'): {
@@ -519,9 +521,10 @@ _TURNED_BODY_BASE = frame_scene(
             'name': 'T',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 14.0,
-            'semi_b_px': 22.0,
-            'semi_c_px': 12.0,
+            'semi_a_km': 14.0,
+            'range_km': 166000.0,
+            'semi_b_km': 22.0,
+            'semi_c_km': 12.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
             'sub_observer_lon_deg': 40.0,
@@ -608,7 +611,7 @@ def _left_out_matches(base: dict[str, Any], path: Path, value: Any, *, other: An
 
 def test_a_left_out_semi_axis_c_renders_as_the_smaller_of_a_and_b() -> None:
     """A body without semi-axis c draws it as the smaller of semi-axes a and b."""
-    path: Path = ('bodies', 0, 'semi_c_px')
+    path: Path = ('bodies', 0, 'semi_c_km')
     _left_out_matches(_BODY_BASE, path, 16.0, other=10.0)
 
 

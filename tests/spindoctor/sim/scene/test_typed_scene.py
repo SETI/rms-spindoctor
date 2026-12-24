@@ -8,6 +8,7 @@ and that the generated reference lists every typed key under its block.
 """
 
 import dataclasses
+import math
 import pickle
 import re
 import types
@@ -17,6 +18,7 @@ import pytest
 from pydantic.fields import FieldInfo
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, ring_system_block, star_entry
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.config.sections_models import ShapeClass as NavigatorShapeClass
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
@@ -25,9 +27,15 @@ from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.idealized import BODY_SHAPE_KEYS, IdealizedBody, IdealizedStar, ShapeClass
+from spindoctor.sim.scene.idealized import (
+    BODY_SHAPE_KEYS,
+    IdealizedBody,
+    IdealizedStar,
+    ShapeClass,
+    body_km_per_pixel,
+)
 from spindoctor.sim.scene.reference import scene_reference
-from spindoctor.sim.scene.truth import Scene, Star
+from spindoctor.sim.scene.truth import Scene, Star, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_STRUCTURE_KEYS
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise, NoiseVidicon
@@ -428,8 +436,8 @@ def test_a_gain_state_the_selected_mode_lacks_is_refused(
 @pytest.mark.parametrize(
     ('key', 'value', 'expected'),
     [
-        ('semi_a_px', -3.0, 'a positive number'),
-        ('semi_c_px', 0.0, 'a positive number'),
+        ('semi_a_km', -3.0, 'a positive number'),
+        ('semi_c_km', 0.0, 'a positive number'),
         ('range_km', 0.0, 'a positive number'),
         ('mesh_lumpiness', -0.1, 'a number in [0, 1]'),
         ('mesh_lumpiness', 1.5, 'a number in [0, 1]'),
@@ -532,19 +540,8 @@ def test_a_star_smear_that_is_not_two_finite_numbers_is_refused(
 
 def test_an_integer_too_large_for_a_float_is_refused() -> None:
     """A 400-digit integer where a number belongs is refused, not raised as an overflow."""
-    scene = body_scene(body={'semi_a_px': 10**400})
-    with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.semi_a_px: expected a number'):
-        parse_scene(scene, source='probe')
-
-
-def test_a_body_without_its_size_is_refused() -> None:
-    """A body entry that leaves semi-axis b out is refused, and the message gives the key."""
-    scene = body_scene()
-    del scene['bodies'][0]['semi_b_px']
-    with pytest.raises(
-        SimSceneValidationError,
-        match=re.escape("bodies[0]: missing required keys: ['semi_b_px']"),
-    ):
+    scene = body_scene(body={'semi_a_km': 10**400})
+    with pytest.raises(SimSceneValidationError, match=r'bodies\[0\]\.semi_a_km: expected a number'):
         parse_scene(scene, source='probe')
 
 
@@ -608,10 +605,10 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             '1000000.0; got 2000000.0',
         ),
         (
-            ('bodies', 0, 'semi_c_px'),
+            ('bodies', 0, 'semi_c_km'),
             8.0,
-            'bodies[0].semi_c_px: the ring planet has a circular equator, so semi_c_px '
-            'equals semi_b_px (10.0); got 8.0',
+            'bodies[0].semi_c_km: the ring planet has a circular equator, so semi_c_km '
+            'equals semi_b_km (10.0); got 8.0',
         ),
         (
             ('bodies', 0, 'sub_observer_lat_deg'),
@@ -752,19 +749,87 @@ def test_a_star_axis_left_out_sits_at_the_frame_center() -> None:
 
 def test_semi_axis_c_defaults_to_the_smaller_of_a_and_b() -> None:
     """A body that leaves semi-axis c out takes the smaller of semi-axes a and b."""
-    assert Body(semi_a_px=20.0, semi_b_px=15.0).semi_axes_px() == (20.0, 15.0, 15.0)
+    assert Body(semi_a_km=20.0, semi_b_km=15.0, range_km=1.0).semi_axes_km() == (20.0, 15.0, 15.0)
+
+
+@pytest.mark.parametrize('key', ['semi_a_px', 'semi_b_px', 'semi_c_px'])
+def test_a_body_semi_axis_in_pixels_is_refused_as_unknown(key: str) -> None:
+    """A body states its size in km, so a semi-axis key in pixels is no key at all."""
+    raw = {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, key: 10.0}
+    with pytest.raises(SimSceneValidationError, match=rf"probe: unknown keys: \['{key}'\]"):
+        parse_body(raw, source='probe')
+
+
+def test_a_body_without_a_range_is_refused() -> None:
+    """The range sets the body's size on the frame, so every body entry states it."""
+    with pytest.raises(SimSceneValidationError, match=r"missing required keys: \['range_km'\]"):
+        parse_body({'semi_a_km': 20.0, 'semi_b_km': 15.0}, source='probe')
+
+
+def test_a_body_the_table_does_not_list_must_state_its_semi_axes() -> None:
+    """A made-up body has no table radii, so it states semi-axes a and b."""
+    with pytest.raises(SimSceneValidationError, match=r'probe: semi_b_km: is required unless'):
+        parse_body({'name': 'MADEUP', 'semi_a_km': 20.0, 'range_km': 1.0}, source='probe')
+
+
+def test_a_named_body_takes_the_table_radii_on_the_scene_axes() -> None:
+    """Table radii a, b, c are the scene's semi-axes b, c, a: the pole is the table's c."""
+    table = DEFAULT_CONFIG.sky.bodies.shape['HYPERION'].radii_km
+    assert table is not None
+    body = parse_body({'name': 'HYPERION', 'range_km': 1.0})
+    assert body.semi_axes_km() == (table[2], table[0], table[1])
+
+
+def test_a_stated_semi_axis_overrides_the_table() -> None:
+    """A named body that states semi-axis a keeps the table's radii on the other axes."""
+    table = DEFAULT_CONFIG.sky.bodies.shape['HYPERION'].radii_km
+    assert table is not None
+    body = parse_body({'name': 'HYPERION', 'range_km': 1.0, 'semi_a_km': 10.0})
+    assert body.semi_axes_km() == (10.0, table[0], table[1])
+
+
+def test_a_body_semi_axes_in_pixels_are_the_km_over_the_range_and_the_plate_scale() -> None:
+    """A binned frame spans twice the angle per pixel, so a body spans half the pixels."""
+    scene = parse_scene(
+        frame_scene(
+            bodies=[{'semi_a_km': 600.0, 'semi_b_km': 400.0, 'range_km': 2.0e6}],
+            detector={'binning': 2},
+        )
+    )
+    body = (scene.bodies or ())[0]
+    km_per_pixel = body_km_per_pixel(scene, 0, scene_readout(scene))
+    rad_per_px = 2.0 * math.radians(1.2376 / 3600.0)
+    assert body.semi_axes_px(km_per_pixel)[0] == pytest.approx(
+        600.0 / (2.0e6 * rad_per_px), rel=1e-4
+    )
+
+
+def test_a_plate_scale_override_sets_a_body_size_in_pixels() -> None:
+    """The scene's plate scale, in arcsec per native pixel, replaces the camera's."""
+    scene = parse_scene(
+        frame_scene(
+            bodies=[{'semi_a_km': 600.0, 'semi_b_km': 400.0, 'range_km': 2.0e6}],
+            detector={'sky_pixel_scale_arcsec': 3.0},
+        )
+    )
+    body = (scene.bodies or ())[0]
+    km_per_pixel = body_km_per_pixel(scene, 0, scene_readout(scene))
+    rad_per_px = math.radians(3.0 / 3600.0)
+    assert body.semi_axes_px(km_per_pixel)[1] == pytest.approx(400.0 / (2.0e6 * rad_per_px))
 
 
 def test_parse_body_returns_the_typed_body() -> None:
     """One body entry parses to the typed body that holds its values."""
-    body = parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'crater_fill': 0.3})
-    assert body == Body(semi_a_px=20.0, semi_b_px=15.0, crater_fill=0.3)
+    body = parse_body({'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, 'crater_fill': 0.3})
+    assert body == Body(semi_a_km=20.0, semi_b_km=15.0, range_km=1.0, crater_fill=0.3)
 
 
 def test_parse_body_refuses_an_unknown_key() -> None:
     """A body entry with a key no body takes is refused with the scene's error."""
     with pytest.raises(SimSceneValidationError, match=r"probe: unknown keys: \['radius'\]"):
-        parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'radius': 4.0}, source='probe')
+        parse_body(
+            {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, 'radius': 4.0}, source='probe'
+        )
 
 
 def test_parse_body_refuses_an_explicit_null() -> None:
@@ -773,12 +838,15 @@ def test_parse_body_refuses_an_explicit_null() -> None:
         SimSceneValidationError,
         match=r'probe: atmosphere is null\. Leave the key out to take its default\.',
     ):
-        parse_body({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None}, source='probe')
+        parse_body(
+            {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, 'atmosphere': None},
+            source='probe',
+        )
 
 
 def test_parse_body_refuses_a_read_only_mapping_at_the_first_check() -> None:
     """A read-only body mapping is refused as not a dict, before its keys are read."""
-    entry = types.MappingProxyType({'semi_a_px': 20.0, 'semi_b_px': 15.0, 'atmosphere': None})
+    entry = types.MappingProxyType({'semi_a_km': 20.0, 'semi_b_km': 15.0, 'atmosphere': None})
     with pytest.raises(SimSceneValidationError, match=r'probe: expected a dict, got mappingproxy'):
         parse_body(entry, source='probe')  # type: ignore[arg-type]  # the refused type
 
@@ -787,8 +855,9 @@ def _mesh_entry(pose: Any) -> dict[str, Any]:
     """A mesh body entry posed by ``pose``."""
     return {
         'shape_model': 'polyhedral_mesh',
-        'semi_a_px': 20.0,
-        'semi_b_px': 15.0,
+        'semi_a_km': 20.0,
+        'semi_b_km': 15.0,
+        'range_km': 1.0,
         'pose_euler_deg': pose,
     }
 
@@ -803,7 +872,7 @@ def test_parse_body_refuses_a_tuple_as_parse_scene_does() -> None:
 
 def test_parse_body_refuses_a_key_that_is_not_a_string() -> None:
     """A body entry with a tuple key gets the key message, not an unknown-key one."""
-    entry: Any = {'semi_a_px': 20.0, 'semi_b_px': 15.0, ('a', 'b'): 1.0}
+    entry: Any = {'semi_a_km': 20.0, 'semi_b_km': 15.0, ('a', 'b'): 1.0}
     with pytest.raises(
         SimSceneValidationError, match=r'probe: expected a string or integer key, got tuple'
     ):

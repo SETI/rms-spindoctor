@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame
+from tests.spindoctor.sim.scenes import apparent_body, disc_body, frame_scene, stage_frame
 
 from spindoctor.sim.instruments.passbands import Passband
 from spindoctor.sim.render.bodies import atmosphere
@@ -42,9 +42,10 @@ def _titan_params(**extra: Any) -> dict[str, Any]:
     """The scene entry of a spherical body of radius 85 px that takes Titan's haze."""
     return {
         'name': 'HAZEMOON',
-        'semi_a_px': 85.0,
-        'semi_b_px': 85.0,
-        'semi_c_px': 85.0,
+        'range_km': 1.0,
+        'semi_a_km': 85.0,
+        'semi_b_km': 85.0,
+        'semi_c_km': 85.0,
         'atmosphere': {'haze_model': 'titan'},
         **extra,
     }
@@ -64,7 +65,7 @@ def _resolve(
 ) -> Body:
     """Resolve a haze body at a stated scale, or at Titan's mean radius over its semi-axes."""
     if km_per_pixel is None:
-        axes = body.semi_axes_px()
+        axes = body.semi_axes_km()
         km_per_pixel = TITAN_MEAN_RADIUS_KM / (sum(axes) / len(axes))
     return resolve_model_atmosphere(
         body, instrument=instrument, filter_name=filter_name, km_per_pixel=km_per_pixel
@@ -121,8 +122,9 @@ def test_a_body_without_a_model_is_returned_unchanged() -> None:
     body = parse_body(
         {
             'name': 'MOON',
-            'semi_a_px': 10.0,
-            'semi_b_px': 10.0,
+            'range_km': 1.0,
+            'semi_a_km': 10.0,
+            'semi_b_km': 10.0,
             'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0},
         }
     )
@@ -138,10 +140,10 @@ def test_a_titan_body_stands_for_titan_at_its_own_size() -> None:
 
 def test_an_omitted_axis_scales_the_haze_as_its_stated_default_does() -> None:
     """Leaving out semi-axis c gives the haze the scale of stating c as min(a, b)."""
-    omitted_params = _titan_params(semi_a_px=100.0, semi_b_px=50.0)
-    del omitted_params['semi_c_px']
+    omitted_params = _titan_params(semi_a_km=100.0, semi_b_km=50.0)
+    del omitted_params['semi_c_km']
     omitted = parse_body(omitted_params)
-    stated = _titan_body(semi_a_px=100.0, semi_b_px=50.0, semi_c_px=50.0)
+    stated = _titan_body(semi_a_km=100.0, semi_b_km=50.0, semi_c_km=50.0)
     resolved_omitted = _resolve(omitted, instrument='coiss_nac', filter_name=None)
     resolved_stated = _resolve(stated, instrument='coiss_nac', filter_name=None)
     assert _scale_height(resolved_omitted) == pytest.approx(
@@ -178,7 +180,12 @@ def test_the_recorded_haze_has_the_column_keys_and_no_model_name() -> None:
 
 def _haze_scene(*, titan: bool, **keys: Any) -> dict[str, Any]:
     """A frame with a body of radius 85 px.  The body takes Titan's haze when ``titan`` is set."""
-    body = disc_body(200.0, 200.0, 85.0, range_km=1.0e6)
+    body = {
+        'name': 'B',
+        'center_v': 200.0,
+        'center_u': 200.0,
+        **apparent_body(85.0, range_km=1.0e6, instrument='coiss_wac', sky_pixel_scale_arcsec=2.29),
+    }
     if titan:
         body['atmosphere'] = {'haze_model': 'titan'}
     return frame_scene(

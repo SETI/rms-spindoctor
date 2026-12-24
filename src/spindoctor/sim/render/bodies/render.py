@@ -167,39 +167,27 @@ def resolve_scene_body(
     return replace(resolved, name=resolved.name_at(index))
 
 
-def scaled_body(
-    body: Body,
-    *,
-    center_v: float,
-    center_u: float,
-    range_km: float,
-    grid: RenderGrid,
-    preview: bool,
-) -> Body:
-    """The body as the renderer draws it: placed, ranged, and on the render grid.
+def scaled_body(body: Body, *, center_v: float, center_u: float, preview: bool) -> Body:
+    """The body as the renderer draws it: placed on the render grid, with its anti-aliasing set.
+
+    The body's size stays in km.  The lit body carries the km one render pixel spans, which
+    turns the size into the pixels the body is drawn in.
 
     Parameters:
         body: The body from :func:`resolve_scene_body`.
         center_v: The center row on the render grid.
         center_u: The center column on the render grid.
-        range_km: The body's range, explicit or positional.
-        grid: The render grid, to which the semi-axes are converted.
         preview: Whether this is the editor's fast preview.  It draws each limb without
             supersampling, which at the default setting (a grid 4 times finer in each
             direction) costs most of a preview's time.
 
     Returns:
-        The body with its center, semi-axes, range, and anti-aliasing set.
+        The body with its center and anti-aliasing set.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     return replace(
         body,
         center_v=center_v,
         center_u=center_u,
-        semi_a_px=grid.to_render(semi_a_px),
-        semi_b_px=grid.to_render(semi_b_px),
-        semi_c_px=grid.to_render(semi_c_px),
-        range_km=range_km,
         anti_aliasing=0.0 if preview else value_or(body.anti_aliasing, DEFAULT_ANTI_ALIASING),
     )
 
@@ -240,7 +228,7 @@ def perspective_view(
     Returns:
         The view, in render-grid pixels, or None for the orthographic view.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     reach = max(semi_a_px, semi_b_px, semi_c_px)
     # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
     if mode == 'auto' and body.shape_model == 'polyhedral_mesh':
@@ -606,7 +594,7 @@ def _mesh_arguments(body: LitBody, grid: RenderGrid) -> _MeshArguments:
         silhouette's anti-aliasing, and the view, as keywords of
         :func:`~spindoctor.sim.render.bodies.mesh.render_single_mesh_body`.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     return _MeshArguments(
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,
@@ -646,7 +634,7 @@ def _perspective_extents(
     if body.shape_model == 'polyhedral_mesh':
         return mesh_body_perspective_extents(
             body,
-            semi_axes_px=body.semi_axes_px(),
+            semi_axes_px=body.drawn_semi_axes_px(),
             view=body.view,
             body_streams_seed=body_streams_seed,
             body_index=body_index,
@@ -673,7 +661,7 @@ def _oriented_geometry(body: LitBody, *, scale: float) -> tuple[EllipsoidGeometr
         ``rotation_z``, plus the turn onto its outline's axes for a body turned about its
         pole (see :func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry`).
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
     sub_observer_lon = math.radians(value_or(body.sub_observer_lon_deg, 0.0))
     rotation_z = math.radians(value_or(body.rotation_z, 0.0))
@@ -707,7 +695,7 @@ def _inventory_half_extents(body: LitBody) -> tuple[float, float]:
         rotation, so both are the bounding sphere of its ellipsoidal envelope.
     """
     if body.shape_model == 'polyhedral_mesh':
-        envelope = max(body.semi_axes_px())
+        envelope = max(body.drawn_semi_axes_px())
         return envelope, envelope
     return _projected_half_extents(body)
 
@@ -966,7 +954,7 @@ def _small_body_shortest_semi_axis(
     if body.shape_model == 'polyhedral_mesh':
         return mesh_body_outline_shortest(
             body,
-            semi_axes_px=body.semi_axes_px(),
+            semi_axes_px=body.drawn_semi_axes_px(),
             body_streams_seed=body_streams_seed,
             body_index=body_index,
         )
@@ -999,14 +987,14 @@ def _small_body_reach(
         if body.view is None:
             reach = mesh_body_reach(
                 body,
-                semi_axes_px=body.semi_axes_px(),
+                semi_axes_px=body.drawn_semi_axes_px(),
                 body_streams_seed=body_streams_seed,
                 body_index=body_index,
             )
         else:
             reach = mesh_body_perspective_reach(
                 body,
-                semi_axes_px=body.semi_axes_px(),
+                semi_axes_px=body.drawn_semi_axes_px(),
                 view=body.view,
                 body_streams_seed=body_streams_seed,
                 body_index=body_index,
@@ -1084,7 +1072,7 @@ def _ellipsoid_reach(
     Returns:
         The reach along v and along u, in render-grid pixels.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     rotation_z = math.radians(value_or(body.rotation_z, 0.0))
     sub_observer_lat = math.radians(value_or(body.sub_observer_lat_deg, 0.0))
     relief_rms = value_or(body.limb_relief_rms, 0.0)
@@ -1204,7 +1192,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     Returns:
         The ellipsoid spec, which is part of the body's shape-cache key.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     surge = body.opposition_surge
     photometric_law, minnaert_k = body.photometry.law, body.photometry.minnaert_k
     return EllipsoidBodySpec(
@@ -1487,7 +1475,7 @@ def _apply_body_atmosphere(
     )
     if atmosphere_spec is None:
         return surface, None
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     # apply_atmosphere returns fresh arrays, so the shared render cache the
     # drawing may come from is never mutated.
     layers = apply_atmosphere(
@@ -1521,7 +1509,7 @@ def _projected_half_extents(body: LitBody) -> tuple[float, float]:
     Returns:
         The half-extents along v and u, in render-grid pixels.
     """
-    semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
+    semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     return outline_half_extents(
         semi_a_px,
         semi_b_px=semi_b_px,

@@ -67,6 +67,7 @@ from util.ring_frame import (  # noqa: E402
     edge_scale_limit_km_per_px,
     pin_ring_epoch,
 )
+from util.sim_reports.body_px_to_km import semi_axes_to_km  # noqa: E402
 
 FAMILIES = (
     'limb_disc',
@@ -491,5 +492,6 @@ def generate_scenes(
         rng = random.Random(f'{campaign_seed}/{family}/{index}')
         scene_id = f'{family}_{index:05d}'
         params, geometry = generator(rng)
+        params = semi_axes_to_km(params)
         scenes.append((scene_id, validate_sim_params(params, source=scene_id), geometry))
     return scenes

@@ -97,7 +97,7 @@ def test_the_inventory_reports_the_foreshortened_outline() -> None:
     The pole is 10 px and the equator 20 px, so the outline reaches
     sqrt((10 cos 60)**2 + (20 sin 60)**2) = 18.03 px along the pole.
     """
-    img, info = _render(semi_a_px=10.0, sub_observer_lat_deg=60.0)
+    img, info = _render(semi_a_km=10.0, sub_observer_lat_deg=60.0)
     drawn_rows = int(np.count_nonzero(np.any(img > 0.0, axis=1)))
     assert abs(info['inventory']['v_pixel_size'] - drawn_rows) <= 1.0
 
@@ -119,8 +119,8 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
         _CENTER,
         _CENTER,
         _RADIUS,
-        semi_a_px=25.0,
-        semi_c_px=45.0,
+        semi_a_km=25.0,
+        semi_c_km=45.0,
         rotation_z=30.0,
         sub_observer_lat_deg=40.0,
     )
@@ -133,7 +133,11 @@ def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> N
         body_streams_seed=7,
         grid=RenderGrid(img.shape),
     )
-    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
+    predicted = predicted_silhouette(
+        parse_body({'range_km': 1.0, **body}),
+        (_SIZE, _SIZE),
+        km_per_pixel=1.0,
+    )
     np.testing.assert_array_equal(image_mask, predicted)
 
 
@@ -315,8 +319,8 @@ def test_faint_relief_on_a_turned_body_shades_like_the_smooth_body() -> None:
     """
     keys = {
         'photometric_law': 'lambert',
-        'semi_a_px': 25.0,
-        'semi_c_px': 45.0,
+        'semi_a_km': 25.0,
+        'semi_c_km': 45.0,
         'sub_observer_lat_deg': 35.0,
         'anti_aliasing': 1.0,
     }
@@ -410,7 +414,7 @@ def _triaxial(semi_b_px: float, semi_c_px: float, **keys: Any) -> tuple[Any, NDA
         The mask and the image.
     """
     body = disc_body(
-        _CENTER, _CENTER, _RADIUS, semi_a_px=20.0, semi_b_px=semi_b_px, semi_c_px=semi_c_px, **keys
+        _CENTER, _CENTER, _RADIUS, semi_a_km=20.0, semi_b_km=semi_b_px, semi_c_km=semi_c_px, **keys
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     mask, _info = render_single_body(
@@ -452,8 +456,8 @@ def test_an_unturned_triaxial_body_differs_from_the_swapped_body() -> None:
 def test_a_turn_of_zero_about_the_pole_draws_the_body_unturned() -> None:
     """Writing the default longitude draws the same pixels as leaving it out."""
     keys: dict[str, Any] = {
-        'semi_a_px': 25.0,
-        'semi_c_px': 45.0,
+        'semi_a_km': 25.0,
+        'semi_c_km': 45.0,
         'rotation_z': 30.0,
         'sub_observer_lat_deg': 40.0,
     }
@@ -468,8 +472,8 @@ def test_the_image_and_the_navigators_prediction_share_a_pole_turned_outline() -
         _CENTER,
         _CENTER,
         _RADIUS,
-        semi_a_px=25.0,
-        semi_c_px=18.0,
+        semi_a_km=25.0,
+        semi_c_km=18.0,
         rotation_z=30.0,
         sub_observer_lat_deg=25.0,
         sub_observer_lon_deg=50.0,
@@ -483,7 +487,11 @@ def test_the_image_and_the_navigators_prediction_share_a_pole_turned_outline() -
         body_streams_seed=7,
         grid=RenderGrid(img.shape),
     )
-    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
+    predicted = predicted_silhouette(
+        parse_body({'range_km': 1.0, **body}),
+        (_SIZE, _SIZE),
+        km_per_pixel=1.0,
+    )
     np.testing.assert_array_equal(image_mask, predicted)
 
 

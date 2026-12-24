@@ -16,7 +16,6 @@ from tests.spindoctor.nav_model.simulated.body_fixtures import SIZE, body_featur
 from tests.spindoctor.nav_model.simulated.test_body import _body_params, _ideal, _mesh_params
 
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
-from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.body_view import BodyView
 
 # ---------------------------------------------------------------------------
@@ -32,9 +31,9 @@ def _sphere(center_u: float) -> dict[str, Any]:
     """A 60 px lit sphere centered on the frame's middle row at ``center_u``."""
     return _body_params(
         name='MIMAS',
-        semi_a_px=30.0,
-        semi_b_px=30.0,
-        semi_c_px=30.0,
+        semi_a_km=30.0,
+        semi_b_km=30.0,
+        semi_c_km=30.0,
         center_u=center_u,
     )
 
@@ -43,7 +42,14 @@ def _overflow_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
     """The built model for ``body_params`` on the standard obs."""
     body = _ideal(body_params)
     obs = small_obs()
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+    )
     model.create_model()
     return model
 
@@ -101,7 +107,7 @@ def test_a_frame_filling_body_counts_its_overflow_on_a_bounded_canvas(
     """
     from spindoctor.nav_model.simulated import body as module
 
-    body = _sphere(SIZE / 2.0) | {'semi_a_px': 150.0, 'semi_b_px': 150.0, 'semi_c_px': 150.0}
+    body = _sphere(SIZE / 2.0) | {'semi_a_km': 150.0, 'semi_b_km': 150.0, 'semi_c_km': 150.0}
     full = _overflow_model(body)._overflow_fraction
     sizes: list[int] = []
     original = NavModelBodySimulated._render_prediction
@@ -123,9 +129,9 @@ def test_a_frame_filling_body_counts_its_overflow_on_a_bounded_canvas(
 # toward the observer, so semi-axis c fills most of its outline along the pole.
 _TURNED = {
     'name': 'MIMAS',
-    'semi_a_px': 30.0,
-    'semi_b_px': 8.0,
-    'semi_c_px': 40.0,
+    'semi_a_km': 30.0,
+    'semi_b_km': 8.0,
+    'semi_c_km': 40.0,
     'sub_observer_lat_deg': 70.0,
 }
 
@@ -158,9 +164,9 @@ def test_a_turned_body_counts_its_whole_silhouette_in_its_overflow() -> None:
 _LUMPY: dict[str, Any] = {
     'name': 'MIMAS',
     'shape_model': 'polyhedral_mesh',
-    'semi_a_px': 300.0,
-    'semi_b_px': 300.0,
-    'semi_c_px': 300.0,
+    'semi_a_km': 300.0,
+    'semi_b_km': 300.0,
+    'semi_c_km': 300.0,
     'mesh_lumpiness': 1.0,
     'mesh_seed': 303,
 }
@@ -170,7 +176,7 @@ _LUMPY: dict[str, Any] = {
 _LUMPY_PAD = 520
 
 # Half-width of the canvas the model used to draw, from the formula above.
-_OLD_CANVAS_HALF_PX = (math.ceil(2.0 * 1.5 * _LUMPY['semi_a_px']) + 16) / 2.0
+_OLD_CANVAS_HALF_PX = (math.ceil(2.0 * 1.5 * _LUMPY['semi_a_km']) + 16) / 2.0
 
 
 def _whole_lumpy_silhouette(model: NavModelBodySimulated, body: dict[str, Any], pad: int) -> Any:
@@ -264,22 +270,20 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
     from spindoctor.nav_model.simulated.body_arcs import _ARC_CANVAS_MAX_PX, _visible_arc_fraction
     from spindoctor.nav_model.simulated.predicted_body import PredictedBody
 
-    body = _body_params(**dict(_LUMPY, semi_a_px=4000.0, semi_b_px=4000.0, semi_c_px=4000.0))
+    body = _body_params(**dict(_LUMPY, semi_a_km=4000.0, semi_b_km=4000.0, semi_c_km=4000.0))
     model = _overflow_model(body)
     assert model._arc_inputs is not None
-    calls: list[tuple[tuple[int, int] | None, float | None, float]] = []
+    calls: list[tuple[tuple[int, int] | None, float]] = []
 
     def render(
         phase_angle_rad: float,
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
-        params: IdealizedBody | None = None,
         view_scale: float = 1.0,
     ) -> PredictedBody:
-        assert params is not None
         assert size is not None
-        calls.append((size, params.semi_a_px, view_scale))
+        calls.append((size, view_scale))
         edge = np.zeros(size, dtype=bool)
         edge[0, :10] = True
         zeros = np.zeros(size)
@@ -287,11 +291,9 @@ def test_an_arc_of_a_body_wider_than_the_canvas_cap_is_counted_on_a_downscaled_r
 
     inputs = dataclasses.replace(model._arc_inputs, render=render)
     fraction = _visible_arc_fraction(inputs, 5, edge_mask=lambda full: full.silhouette)
-    ((size, semi_a, view_scale),) = calls
+    ((size, view_scale),) = calls
     assert size is not None
-    assert semi_a is not None
     assert max(size) <= _ARC_CANVAS_MAX_PX
-    assert semi_a * (1.0 / view_scale) == pytest.approx(4000.0)
     # The edge has 10 pixels on the downscaled canvas.  The whole edge has 10 times the factor.
     assert fraction == pytest.approx(5.0 / (10.0 * round(1.0 / view_scale)))
 

@@ -51,6 +51,7 @@ from util.ring_frame import (
     ring_center_under,
     ring_clearance_px,
 )
+from util.sim_reports.body_px_to_km import semi_axes_to_km
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
@@ -277,7 +278,8 @@ def limb_scene(
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
     # The scene's semi-axes are half the apparent diameter in pixels (a body
-    # with semi_a_px = D / 2 renders a D-px-diameter silhouette).
+    # with semi_a_px = D / 2 renders a D-px-diameter silhouette; ``matched_scene`` states
+    # these in km).
     semi_px = max(40.0, float(diameter_px)) / 2.0
     center = min(size_vu) / 2.0
     scene['bodies'] = [
@@ -916,5 +918,6 @@ def matched_scene(
         scene.setdefault('detector', {})['gain_state'] = gain_state
     if quantization is not None:
         scene.setdefault('detector', {})['quantization'] = quantization
+    scene = semi_axes_to_km(scene)
     validate_sim_params(scene)
     return scene

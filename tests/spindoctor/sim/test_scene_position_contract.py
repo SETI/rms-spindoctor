@@ -137,7 +137,15 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
     """The simulated navigation models a scene of ``kind`` builds."""
     if kind == 'body':
         assert obs.nav_params.bodies is not None
-        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
+        return [
+            NavModelBodySimulated(
+                'body',
+                obs,
+                'BODY',
+                obs.nav_params.bodies[0],
+                km_per_pixel=1.0,
+            )
+        ]
     if kind == 'titan':
         return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
     return NavModelRings.instances_for_obs(obs, config=DEFAULT_CONFIG)

@@ -171,16 +171,6 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
     return body.shape_model in (None, 'ellipsoid')
 
 
-def _semi_axes_ab_px(body: IdealizedBody) -> tuple[float, float]:
-    """The body's semi-axes a and b in pixels, with the defaults oops is given.
-
-    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  The ellipsoid
-    registered in oops and the haze radius read their axes here and agree.
-    """
-    semi_a = float(body.semi_a_px or 1.0)
-    return semi_a, float(body.semi_b_px or semi_a)
-
-
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
@@ -245,8 +235,8 @@ def build_oops_geometry(
     holds for the frame, the one that
     :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.rad_per_px` gives, and each body
     sits at the range that
-    :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.body_range_km` gives, so its
-    semi-axes in pixels span the scale's angle each.  A scene with a ring system that
+    :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.body_range_km` gives, with the
+    radii in km that the view states or the body-shape table gives.  A scene with a ring system that
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
@@ -257,8 +247,8 @@ def build_oops_geometry(
         nav_params: The navigator's view of the scene.
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
-        config: The configuration whose body-shape table gives a body's range when the scene
-            states none; the default configuration when None.
+        config: The configuration whose body-shape table gives a named body's radii when the
+            scene states none; the default configuration when None.
 
     The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
@@ -274,7 +264,7 @@ def build_oops_geometry(
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
     ring = ring_system_of(nav_params)
     scale = nav_params.rad_per_px()
-    distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
+    distances = {index: nav_params.body_range_km(index) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
 
     velocity = (_REFERENCE_SPEED_KM_S, 0.0, 0.0)
@@ -324,13 +314,11 @@ def build_oops_geometry(
         # y axis is minus semi-axis b to keep the frame right handed.
         frame_id = f'SIM{number}_FRAME{index}'
         Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
-        angular = scale * distance
-        semi_a, semi_b = _semi_axes_ab_px(body)
-        semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
+        semi_a, semi_b, semi_c = body.semi_axes_km(config)
         oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
         oops_body.apply_surface(  # type: ignore[no-untyped-call]
-            Ellipsoid(body_id, frame_id, (semi_c * angular, semi_b * angular, semi_a * angular)),
-            max(semi_a, semi_b, semi_c) * angular,
+            Ellipsoid(body_id, frame_id, (semi_c, semi_b, semi_a)),
+            max(semi_a, semi_b, semi_c),
         )
         names[name.upper()] = OopsBodyNames(body=body_id, light=light_id, scene_range_km=distance)
         oops_bodies[name.upper()] = oops_body
@@ -528,11 +516,8 @@ class ObsSim(ObsSnapshotInst):
         names = self._oops_names[body_name.upper()]
         for index, body in enumerate(self.nav_params.bodies or ()):
             if body.name_at(index).upper() == body_name.upper():
-                semi_a = float(body.semi_a_px or 1.0)
-                semi_b = float(body.semi_b_px or semi_a)
-                semi_c = float(
-                    body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b)
-                )
+                km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
+                semi_a, semi_b, semi_c = body.semi_axes_px(km_per_px, self.config)
                 pole, axis_b, axis_c = _body_axes(body)
                 reach = np.array([semi_a * pole, semi_b * axis_b, semi_c * axis_c])
                 # The image plane at the body is perpendicular to its own sightline, the
@@ -552,7 +537,6 @@ class ObsSim(ObsSnapshotInst):
                 projected = np.linalg.svd(perpendicular, compute_uv=False)[:2]
                 radius_px = float(projected.mean())
                 narrow_px = float(projected.min())
-                km_per_px = names.scene_range_km * self.nav_params.rad_per_px()
                 if narrow_px < self._symmetry_stride_px(radius_px, km_per_px):
                     radius_px = narrow_px
                 return radius_px * km_per_px
@@ -766,6 +750,17 @@ class ObsSim(ObsSnapshotInst):
             self.nav_params.rad_per_px(),
         )
 
+    def body_km_per_pixel(self, body: IdealizedBody) -> float:
+        """The km one pixel spans at a body of the scene: its range times the frame's scale.
+
+        Parameters:
+            body: One body of the navigator's view.
+
+        Returns:
+            The scale in km per pixel.
+        """
+        return body.required_range_km() * self.nav_params.rad_per_px()
+
     def body_range_km(self, body_name: str, oops_range_km: float) -> float:
         """The range of the body that oops holds, the unit a mesh body's range is in.
 
@@ -942,7 +937,7 @@ class ObsSim(ObsSnapshotInst):
         # underneath).  See spindoctor.sim.scene.boundary.build_nav_params.
         # The render validated the scene under the same label, so the typed scene comes
         # from the validation cache.
-        nav_params = build_nav_params(validate_scene(sim_params, source=label), config=config)
+        nav_params = build_nav_params(validate_scene(sim_params, source=label))
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.

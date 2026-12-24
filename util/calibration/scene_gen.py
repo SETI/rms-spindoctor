@@ -84,6 +84,7 @@ from util.ring_frame import (  # noqa: E402
     planet_covers_point,
     ring_center_under,
 )
+from util.sim_reports.body_px_to_km import semi_axes_to_km  # noqa: E402
 
 # The body families draw every body truth axis the renderer carries for
 # the body's shape model: a regular-moon ellipsoid draws the photometric
@@ -1109,5 +1110,7 @@ def generate_scenes(
         scene_id = f'{family}_{index:05d}'
         # Campaign scenes are dict-authored (never files), so they validate
         # here; a generator drifting from the schema fails at generation.
-        scenes.append((scene_id, validate_sim_params(generator(rng), source=scene_id)))
+        scenes.append(
+            (scene_id, validate_sim_params(semi_axes_to_km(generator(rng)), source=scene_id))
+        )
     return scenes

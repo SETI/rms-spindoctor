@@ -13,7 +13,6 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
@@ -39,24 +38,55 @@ def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
     )
 
 
-def _body(name: str, center: float) -> dict[str, Any]:
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+
+#: The km one pixel spans at the simulated Titan, so a 25 px sphere has Titan's radius.
+_TITAN_KM_PER_PX = 80.0
+
+
+def _km(radius_px: float, range_km: float, instrument: str = 'coiss_nac') -> float:
+    """The km that span ``radius_px`` on a full-resolution frame of the camera at the range."""
+    return radius_px * range_km * resolve_frame_rad_per_px(instrument, 1)
+
+
+def _scene_km(radius_px: float, range_km: float, scene: dict[str, Any]) -> float:
+    """The km that span ``radius_px`` on the frame of a scene mapping at the range."""
+    binning = int(scene.get('detector', {}).get('binning', 1))
+    return radius_px * range_km * resolve_frame_rad_per_px(scene['instrument'], binning)
+
+
+def _body(name: str, center: float, *, range_km: float | None = None) -> dict[str, Any]:
+    """A 25 px sphere at a range; the default range keeps nearby bodies' depths distinct."""
+    if range_km is None:
+        # The soft anti-aliased rims of the two-body fixture overlap by a fraction of a
+        # pixel, and overlapping bodies must carry distinct ranges.
+        range_km = 500000.0 + center
+    radius_km = _km(25.0, range_km)
     return {
         'name': name,
         'center_v': center,
         'center_u': center,
-        'semi_a_px': 25.0,
-        'semi_b_px': 25.0,
-        'semi_c_px': 25.0,
-        # The soft anti-aliased rims of the two-body fixture overlap by a
-        # fraction of a pixel, and overlapping bodies must carry explicit
-        # compositing depths.
-        'range_km': 500000.0 + center,
+        'semi_a_km': radius_km,
+        'semi_b_km': radius_km,
+        'semi_c_km': radius_km,
+        'range_km': range_km,
     }
 
 
 def _titan_body(center: float = 48.0, **overrides: Any) -> dict[str, Any]:
-    """A simulated Titan carrying every parameter the haze model needs."""
-    return {**_body('TITAN', center), 'range_km': 80.0 / 6.0001e-6, **overrides}
+    """A simulated Titan carrying every parameter the haze model needs.
+
+    Parameters:
+        center: The body's center on both axes, in pixels.
+        **overrides: Body keys that replace the sphere's.  A ``semi_*_px`` key sets that
+            semi-axis in pixels, at the Titan scale.
+    """
+    range_km = _TITAN_KM_PER_PX / _NAC_RAD_PER_PX
+    body = _body('TITAN', center, range_km=range_km)
+    for axis in 'abc':
+        if f'semi_{axis}_px' in overrides:
+            body[f'semi_{axis}_km'] = overrides.pop(f'semi_{axis}_px') * _TITAN_KM_PER_PX
+    return {**body, **overrides}
 
 
 def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
@@ -142,7 +172,7 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
 
 def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
     """An ellipsoid's model range is the scene's."""
-    body = {**_body('RHEA', 48.0), 'range_km': 2.0e6}
+    body = _body('RHEA', 48.0, range_km=2.0e6)
     obs = _sim_obs([body])
     model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
     model.create_model()
@@ -151,8 +181,8 @@ def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
 
 def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
     """A sibling's range is read from the same source as the subject's, the scene's."""
-    near = {**_body('RHEA', 48.0), 'range_km': 1.0e6}
-    far = {**_body('DIONE', 48.0), 'range_km': 3.0e6}
+    near = _body('RHEA', 48.0, range_km=1.0e6)
+    far = _body('DIONE', 48.0, range_km=3.0e6)
     obs = _sim_obs([near, far])
     models = {m.name: m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)}
     siblings = cast(Any, models['body:RHEA'])._siblings
@@ -161,7 +191,7 @@ def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
 
 def _occluder_pixels(mesh_range_km: float) -> int:
     """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides."""
-    ellipsoid = {**_body('RHEA', 40.0), 'range_km': 1000.0}
+    ellipsoid = _body('RHEA', 40.0, range_km=1000.0)
     mesh = {
         **_body('MESH', 56.0),
         'shape_model': 'polyhedral_mesh',
@@ -189,58 +219,9 @@ def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
     """A later observation of the same file and body name leaves the first one's geometry."""
     first = _sim_obs([_body('RHEA', 30.0)])
     before = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
-    _sim_obs([{**_body('RHEA', 66.0), 'range_km': 9.0e5}])
+    _sim_obs([_body('RHEA', 66.0, range_km=9.0e5)])
     after = first.inventory(['RHEA'], return_type='full')['RHEA']['range']
     assert float(after) == float(before)
-
-
-def _config_with_radii(nav_config_with: Any, name: str, radii_km: list[float]) -> Any:
-    """A configuration whose body-shape table gives ``name`` the radii."""
-    return nav_config_with({'sky': {'bodies': {'shape': {name: {'radii_km': radii_km}}}}})
-
-
-def test_a_sim_mesh_body_takes_its_scale_from_the_supplied_config(nav_config_with: Any) -> None:
-    """The mesh body's km per pixel reads the supplied configuration's radii."""
-    config = _config_with_radii(nav_config_with, 'RHEA', [30.0, 30.0, 30.0])
-    mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh', 'semi_a_px': 30.0}
-    mesh.update(semi_b_px=30.0, semi_c_px=30.0)
-    del mesh['range_km']
-    models = NavModelBodySimulated.instances_for_obs(_sim_obs([mesh]), config=config)
-    assert cast(NavModelBodySimulated, models[0])._km_per_pixel == pytest.approx(1.0)
-
-
-def test_a_sim_titan_without_a_range_takes_its_scale_from_the_body_shape_table() -> None:
-    """A Titan that leaves out its range sits where the table's mean radius spans its pixels."""
-    titan = {**_titan_body(), 'semi_a_px': 50.0, 'semi_b_px': 50.0, 'semi_c_px': 50.0}
-    del titan['range_km']
-    obs = _sim_obs([titan])
-    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
-    radii = DEFAULT_CONFIG.sky.bodies.shape['TITAN'].radii_km
-    assert radii is not None
-    assert model.geometry_inputs.km_per_px == pytest.approx(sum(radii) / 3.0 / 50.0, rel=1e-3)
-
-
-def test_a_sim_titan_without_a_range_takes_its_scale_from_the_supplied_config(
-    nav_config_with: Any,
-) -> None:
-    """The haze model's scale and the oops range of an omitted-range Titan read the config."""
-    config = _config_with_radii(nav_config_with, 'TITAN', [100.0, 100.0, 100.0])
-    titan = {**_titan_body(), 'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}
-    del titan['range_km']
-    obs = ObsSim.from_file(
-        '/tmp/sel.json',
-        config=config,
-        sim_params={
-            'size_v': 96,
-            'size_u': 96,
-            'instrument': 'coiss_nac',
-            'random_seed': 1,
-            'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
-            'bodies': [titan],
-        },
-    )
-    (model,) = [m for m in build_models_for_obs(obs) if isinstance(m, NavModelTitan)]
-    assert model.geometry_inputs.km_per_px == pytest.approx(100.0 / 60.0, rel=1.0e-3)
 
 
 _SCENES = Path(__file__).parents[2] / 'integration' / 'sim_scenes'
@@ -315,9 +296,8 @@ def test_the_production_haze_model_reads_the_scene_titan_from_oops() -> None:
     body = (obs.nav_params.bodies or ())[0]
     km_per_pixel = obs.nav_params.body_km_per_pixel(0)
     assert geometry.km_per_px == pytest.approx(km_per_pixel, rel=1.0e-9)
-    assert body.semi_a_px is not None
-    assert body.semi_b_px is not None
-    assert geometry.r_solid_px == pytest.approx(0.5 * (body.semi_a_px + body.semi_b_px), rel=1.0e-9)
+    semi_a_px, semi_b_px, _ = body.semi_axes_px(km_per_pixel)
+    assert geometry.r_solid_px == pytest.approx(0.5 * (semi_a_px + semi_b_px), rel=1.0e-9)
 
 
 def test_the_production_haze_model_reads_the_scene_titan_center_from_oops() -> None:
@@ -333,7 +313,7 @@ def test_the_production_haze_model_reads_the_scene_titan_center_from_oops() -> N
 
 def test_a_simulated_titan_radius_is_the_mean_of_its_image_plane_semi_axes() -> None:
     """A Titan whose semi-axes differ has the radius the haze model's circular fit uses."""
-    titan = {**_titan_body(), 'semi_a_px': 30.0, 'semi_b_px': 20.0, 'semi_c_px': 20.0}
+    titan = _titan_body(semi_a_px=30.0, semi_b_px=20.0, semi_c_px=20.0)
     obs = _sim_obs([titan])
     km_per_pixel = obs.nav_params.body_km_per_pixel(0)
     assert obs.oops_radius_km('TITAN') == pytest.approx(25.0 * km_per_pixel, rel=1.0e-9)
@@ -384,35 +364,6 @@ def test_a_simulated_titan_narrower_than_a_pixel_has_degenerate_geometry() -> No
     assert model.geometry_inputs.axis_degenerate
 
 
-def test_a_withheld_body_leaves_the_configured_scale_of_the_next_body(
-    nav_config_with: Any,
-) -> None:
-    """A body after a withheld one keeps the km per pixel its configured radii give."""
-    config = _config_with_radii(nav_config_with, 'RHEA', [100.0, 100.0, 100.0])
-    rhea = _body('RHEA', 48.0)
-    del rhea['range_km']
-    withheld = {**_body('DIONE', 10.0), 'navigable': False}
-    withheld.update(semi_a_px=5.0, semi_b_px=5.0, semi_c_px=5.0)
-    withheld.pop('range_km')
-    scales = []
-    for bodies in ([rhea], [withheld, rhea]):
-        obs = ObsSim.from_file(
-            '/tmp/sel.json',
-            config=config,
-            sim_params={
-                'size_v': 96,
-                'size_u': 96,
-                'instrument': 'coiss_nac',
-                'random_seed': 1,
-                'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
-                'bodies': bodies,
-            },
-        )
-        scales.append(obs.nav_params.body_km_per_pixel(0, config))
-    assert scales[1] == pytest.approx(scales[0], rel=1.0e-3)
-    assert scales[1] == pytest.approx(4.0, rel=1.0e-3)
-
-
 def test_a_simulated_titan_thinner_than_the_sampling_stride_has_degenerate_geometry(
     nav_config_with: Any,
 ) -> None:
@@ -455,9 +406,9 @@ def test_a_simulated_titans_apparent_axes_follow_its_own_sightline() -> None:
         'name': 'TITAN',
         'center_v': 450.0,
         'center_u': 256.0,
-        'semi_a_px': 0.15,
-        'semi_b_px': 25.0,
-        'semi_c_px': 100.0,
+        'semi_a_km': _km(0.15, 5.6e6, 'coiss_wac'),
+        'semi_b_km': _km(25.0, 5.6e6, 'coiss_wac'),
+        'semi_c_km': _km(100.0, 5.6e6, 'coiss_wac'),
         'range_km': 5.6e6,
     }
     rad_per_px = ObsSim.from_file(
@@ -479,13 +430,13 @@ def test_a_simulated_titan_with_a_thin_axis_toward_the_observer_is_degenerate() 
 
 def test_a_nearer_ellipsoid_sibling_hides_part_of_a_simulated_titan() -> None:
     """A sibling in front of Titan is looked up by its scene key and hides part of the haze."""
-    sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e6}
+    sibling = _body('RHEA', 48.0, range_km=5.0e6)
     assert _titan_geometry_with(sibling).occluded_fraction > 0.0
 
 
 def test_a_farther_ellipsoid_sibling_hides_none_of_a_simulated_titan() -> None:
     """A sibling behind Titan hides none of the haze."""
-    sibling = {**_body('RHEA', 48.0), 'range_km': 5.0e7}
+    sibling = _body('RHEA', 48.0, range_km=5.0e7)
     assert _titan_geometry_with(sibling).occluded_fraction == 0.0
 
 
@@ -498,9 +449,9 @@ def _titan_behind_features(features: list[dict[str, Any]], *, titan_u: float) ->
             'name': 'TITAN',
             'center_v': 270.0,
             'center_u': titan_u,
-            'semi_a_px': 30.0,
-            'semi_b_px': 30.0,
-            'semi_c_px': 30.0,
+            'semi_a_km': _scene_km(30.0, 8.0e6, scene),
+            'semi_b_km': _scene_km(30.0, 8.0e6, scene),
+            'semi_c_km': _scene_km(30.0, 8.0e6, scene),
             'range_km': 8.0e6,
         }
     )
@@ -564,9 +515,9 @@ def test_a_ring_beyond_an_off_axis_titans_scene_range_does_not_hide_it() -> None
             'name': 'TITAN',
             'center_v': 270.0,
             'center_u': 450.0,
-            'semi_a_px': 30.0,
-            'semi_b_px': 30.0,
-            'semi_c_px': 30.0,
+            'semi_a_km': _scene_km(30.0, 5601400.0, scene),
+            'semi_b_km': _scene_km(30.0, 5601400.0, scene),
+            'semi_c_km': _scene_km(30.0, 5601400.0, scene),
             'range_km': 5601400.0,
         }
     )
@@ -626,6 +577,7 @@ def test_an_eccentric_edge_that_enters_the_frame_is_modeled() -> None:
     scene = _shadow_scene()
     rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
     range_km = 1000.0 / rad_per_px
+    km_per_px = range_km * rad_per_px
     scene.update(size_v=96, size_u=96)
     scene.pop('offset_v')
     scene.pop('offset_u')
@@ -649,9 +601,9 @@ def test_an_eccentric_edge_that_enters_the_frame_is_modeled() -> None:
     scene['bodies'][0].update(
         center_v=48.0,
         center_u=-98.0,
-        semi_a_px=20.0,
-        semi_b_px=20.0,
-        semi_c_px=20.0,
+        semi_a_km=20.0 * km_per_px,
+        semi_b_km=20.0 * km_per_px,
+        semi_c_km=20.0 * km_per_px,
         sub_observer_lat_deg=90.0,
         range_km=range_km,
     )
@@ -678,13 +630,13 @@ def test_an_outward_edge_sheet_hides_a_simulated_titan_outside_the_edge() -> Non
 
 def test_a_nearer_mesh_hides_part_of_a_simulated_titan() -> None:
     """A mesh in front of Titan counts toward the hidden share of its haze."""
-    mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e6}
+    mesh = {**_body('MESH', 48.0, range_km=5.0e6), 'shape_model': 'polyhedral_mesh'}
     assert _titan_geometry_with(mesh).occluded_fraction > 0.0
 
 
 def test_a_nearer_mesh_enters_the_contaminant_mask_of_a_simulated_titan() -> None:
     """The pixels of a mesh in front of Titan are masked from the symmetry fit."""
-    mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e6}
+    mesh = {**_body('MESH', 48.0, range_km=5.0e6), 'shape_model': 'polyhedral_mesh'}
     mask = _titan_geometry_with(mesh).contaminant_mask
     assert mask is not None
     assert mask.any()
@@ -692,13 +644,13 @@ def test_a_nearer_mesh_enters_the_contaminant_mask_of_a_simulated_titan() -> Non
 
 def test_a_farther_mesh_hides_none_of_a_simulated_titan() -> None:
     """A mesh behind Titan hides none of the haze."""
-    mesh = {**_body('MESH', 48.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
+    mesh = {**_body('MESH', 48.0, range_km=5.0e7), 'shape_model': 'polyhedral_mesh'}
     assert _titan_geometry_with(mesh).occluded_fraction == 0.0
 
 
 def test_a_mesh_behind_a_simulated_titan_is_masked_without_hiding_it() -> None:
     """A mesh behind Titan joins the contaminant mask and hides none of the haze."""
-    mesh = {**_body('MESH', 70.0), 'shape_model': 'polyhedral_mesh', 'range_km': 5.0e7}
+    mesh = {**_body('MESH', 70.0, range_km=5.0e7), 'shape_model': 'polyhedral_mesh'}
     geometry = _titan_geometry_with(mesh)
     assert geometry.contaminant_mask is not None
     assert geometry.occluded_fraction == 0.0

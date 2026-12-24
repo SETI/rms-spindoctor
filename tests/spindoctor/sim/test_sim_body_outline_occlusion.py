@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy import ndimage
-from tests.spindoctor.sim.scenes import frame_scene, star_entry
+from tests.spindoctor.sim.scenes import frame_scene, pixels_to_km, star_entry
 
 from spindoctor.sim.render.driver import render_scene
 
@@ -25,9 +25,9 @@ def _body(**extra: Any) -> dict[str, Any]:
         'name': 'NEAR',
         'center_v': _CENTER,
         'center_u': _CENTER,
-        'semi_a_px': 30.0,
-        'semi_b_px': 30.0,
-        'semi_c_px': 30.0,
+        'semi_a_km': pixels_to_km(30.0, 1.0e6),
+        'semi_b_km': pixels_to_km(30.0, 1.0e6),
+        'semi_c_km': pixels_to_km(30.0, 1.0e6),
         'range_km': 1.0e6,
         **extra,
     }
@@ -72,7 +72,7 @@ def test_a_star_behind_a_full_umbra_is_hidden() -> None:
 
 def test_a_farther_body_behind_a_full_umbra_is_hidden() -> None:
     """A larger, farther body behind the umbra doesn't show through it."""
-    far = {**_body(name='FAR', semi_a_px=50.0, semi_b_px=50.0, semi_c_px=50.0), 'range_km': 5.0e6}
+    far = {**_body(name='FAR', semi_a_km=50.0, semi_b_km=50.0, semi_c_km=50.0), 'range_km': 5.0e6}
     alone, _meta = render_scene(_scene(_umbra_body()))
     stacked, _meta = render_scene(_scene(_umbra_body(), far))
     assert stacked[64, 64] == alone[64, 64]

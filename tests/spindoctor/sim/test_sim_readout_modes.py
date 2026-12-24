@@ -13,7 +13,13 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for, star_entry
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    give_bodies_a_range,
+    settings_for,
+    star_entry,
+)
 
 from spindoctor.sim.instruments.resolvers import (
     binning_for_frame_size,
@@ -37,6 +43,7 @@ def _scene(instrument: str, binning: int | None = None, **extra: Any) -> dict[st
     scene.update(extra)
     if binning is not None:
         scene['detector'] = {'binning': binning}
+    give_bodies_a_range(scene)
     return scene
 
 
