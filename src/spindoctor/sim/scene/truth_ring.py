@@ -275,7 +275,7 @@ class RingFeatureOrbitError:
     )
     edge_wave: RingFeatureOrbitErrorEdgeWave | None = optional(
         'truth',
-        "An edge wave drawn in place of the orbit's own, in ring-plane pixels. A band's outer "
+        "An edge wave drawn in place of the orbit's own, its lengths in km. A band's outer "
         "edge takes it as well. The amplitude is the innermost edge's, and the outer edge of "
         'a band built from a width takes the same amplitude, with the wavelength measured '
         'along its longer circumference.',
@@ -360,7 +360,7 @@ class RingFeatureStructure:
     azimuthal: RingAzimuthal | None = optional(
         'truth',
         "Brightness modulation and spokes that scale this feature's light alone, not its "
-        'optical depth. The spoke radii are ring-plane pixels, as in the ring system block, '
+        'optical depth. The spoke radii are in km, as in the ring system block, '
         "and each feature's spokes fall at their own seeded longitudes.",
         when_absent="no variation of this feature's brightness",
     )
@@ -753,8 +753,8 @@ class RingMoonlet:
     radius_km: Positive | None = optional(
         'truth',
         "The radius of the moonlet's disc, in km: the disc is drawn on the sky, "
-        "so it isn't foreshortened. A km is the ring system's range times the frame's "
-        'angular pixel scale per image pixel.',
+        "so it isn't foreshortened. One image pixel spans the ring system's range times "
+        "the frame's angular pixel scale in radians per pixel, in km.",
         when_absent='the disc is one image pixel in radius',
     )
     propeller: RingMoonletPropeller | None = optional(

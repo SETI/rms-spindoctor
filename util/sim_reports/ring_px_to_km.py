@@ -29,6 +29,7 @@ from typing import Any
 
 import yaml
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
@@ -248,7 +249,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in _files(args.paths or [_DEFAULT_ROOT]):
         try:
             new, count = convert_text(path.read_bytes().decode())
-        except ValueError as error:
+        except (ValueError, yaml.YAMLError, YAMLError) as error:
             print(f'{path}: {error}', file=sys.stderr)
             status = 1
             continue
@@ -258,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.check:
             status = 1
         else:
-            path.write_text(new, newline='')
+            path.write_text(new, encoding='utf-8', newline='')
     return status
 
 

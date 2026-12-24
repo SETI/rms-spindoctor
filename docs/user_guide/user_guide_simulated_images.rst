@@ -292,7 +292,8 @@ and the tooltip lists the kinds that take them. A setting stays set when you cha
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
 setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
 too until you set it. A new feature is a ringlet with its name, optical depth, width,
-and semimajor axis, and a new ring system sets only its observer opening angle. The last
+and semimajor axis, and a new ring system sets its observer opening angle and a range at
+which one ring-plane pixel spans about 1 km. The last
 feature cannot be deleted while the ring system has azimuthal structure or moonlets,
 because their page is on that feature's tab.
 
@@ -308,9 +309,9 @@ semimajor axis and an eccentricity term below it. The spokes' inner radius alway
 below their outer radius. A feature's name is checked against
 the other features when you finish typing it, as a body's is.
 
-With a spacecraft ephemeris error in the scene, the ring system needs a range. The
-editor leaves the range for you to set: until you check its box on the Ring system page,
-that page and the ephemeris error group show why the scene is refused.
+A ring system needs a range. A loaded scene whose ring system leaves it out keeps it
+unset for you to set: until you check its box on the Ring system page, that page shows why
+the scene is refused.
 
 Each star has a tab of its own. If the scene does not set a star's name, the editor
 shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
