@@ -5457,13 +5457,14 @@ that states none of its semi-axes takes the table's ``radii_km``, mapped once: t
 first radius is ``semi_b_km``, its second is ``semi_c_km``, and its third is ``semi_a_km``.
 A body that states its semi-axes keeps them whatever its name says, so a scene that draws
 two bodies at scales the table disagrees with gives them names that are not in the table.
-The renderer reads the physical lengths of a body's features the same way and divides
-each by the km per render pixel when it builds the spec for a body: the albedo texture's
-``corr_km``, a transit's ``radius_km`` for its moon and its shadow, and the atmosphere's
-``scale_height_km``, ``ref_altitude_km``, ``detached_km``, and each cloud's ``sigma_km``. A
-named haze (``haze_model: titan``) resolves to its altitudes in km. The offsets of a transit
-(``dv_px``, ``du_px``) and of a cloud (``center_vu``) are positions on the detector and stay
-in pixels. Each of the feature keys is refused in its old pixel spelling as an unknown key.
+The renderer reads the physical lengths of a body's features the same way. It divides the
+albedo texture's ``corr_km`` and a transit's ``radius_km`` for its moon and its shadow by
+the km per detector pixel, because the texture and the transit offsets are laid out in
+detector pixels at any render-grid factor. It divides the atmosphere's ``scale_height_km``,
+``ref_altitude_km``, ``detached_km``, and each cloud's ``sigma_km`` by the km per render
+pixel. A named haze (``haze_model: titan``) resolves to its altitudes in km. The offsets of a
+transit (``dv_px``, ``du_px``) and of a cloud (``center_vu``) are positions on the detector
+and stay in pixels. Each of the feature keys is refused in its old pixel spelling as an unknown key.
 
 A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
 behind it, but the navigator is never told about it: the boundary filter leaves it out

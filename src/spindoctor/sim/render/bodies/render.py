@@ -818,7 +818,7 @@ def _place_ellipsoid_body(
         return PlacedBody.unseen()
     # The silhouette comes back separately from the radiance: a transit umbra or a
     # zero-albedo spot renders black but still belongs to the body.
-    ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg)
+    ellipsoid_spec = _ellipsoid_spec(body, seeds, roll_deg=roll_deg, grid=grid)
     if box_drawing:
         # A fine box's drawing counts the rasterizer's own supersampling in its budget.
         ellipsoid_spec = replace(
@@ -1181,7 +1181,9 @@ def _surface_seeds(body: LitBody, *, body_streams_seed: int, body_index: int) ->
     return _SurfaceSeeds(crater_seed=crater_seed, relief_seed=relief_seed, albedo_seed=albedo_seed)
 
 
-def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> EllipsoidBodySpec:
+def _ellipsoid_spec(
+    body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float, grid: RenderGrid
+) -> EllipsoidBodySpec:
     """The ellipsoid renderer's spec for one body: its angles in radians, its seeds set.
 
     Each key the body leaves out takes its declared default here.
@@ -1190,10 +1192,14 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
         body: The body.
         seeds: The body's surface seeds.
         roll_deg: The planted roll the body was turned by, in degrees.
+        grid: The render grid the body is drawn on.  The texture and transit lengths are in
+            detector pixels, so each km length divides by the km one detector pixel spans,
+            the km per render pixel times the grid's factor.
 
     Returns:
         The ellipsoid spec, which is part of the body's shape-cache key.
     """
+    km_per_detector_pixel = body.km_per_pixel * grid.factor
     semi_a_px, semi_b_px, semi_c_px = body.drawn_semi_axes_px()
     surge = body.opposition_surge
     photometric_law, minnaert_k = body.photometry.law, body.photometry.minnaert_k
@@ -1228,10 +1234,10 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
             else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG)
         ),
         albedo_texture=albedo_spec_from_block(
-            body.albedo_texture, seed=seeds.albedo_seed, km_per_pixel=body.km_per_pixel
+            body.albedo_texture, seed=seeds.albedo_seed, km_per_pixel=km_per_detector_pixel
         ),
         disc_texture=disc_texture_spec_from_block(body.disc_texture),
-        transits=transit_specs_from_block(body.transits, km_per_pixel=body.km_per_pixel),
+        transits=transit_specs_from_block(body.transits, km_per_pixel=km_per_detector_pixel),
         view=body.view,
     )
 
@@ -1433,7 +1439,7 @@ def ellipsoid_body_disc_mean(
             'The body is drawn on a canvas that follows its position.'
         )
     return ellipsoid_disc_mean(
-        _ellipsoid_spec(body, seeds, roll_deg=0.0),
+        _ellipsoid_spec(body, seeds, roll_deg=0.0, grid=grid),
         grid_factor=grid.factor,
         roughness_rms=body.limb_roughness(),
         center_offset=_fraction_of_pixel(canvas.center),

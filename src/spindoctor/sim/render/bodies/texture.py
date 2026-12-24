@@ -173,7 +173,7 @@ def albedo_spec_from_block(
     Parameters:
         block: One body's ``albedo_texture`` block, or None.
         seed: The body's 'albedo' stream seed.
-        km_per_pixel: The km one render pixel spans at the body.
+        km_per_pixel: The km one detector pixel spans at the body.
 
     Returns:
         The resolved spec, or None when the body has no albedo texture.
@@ -218,7 +218,7 @@ def transit_specs_from_block(
 
     Parameters:
         transits: One body's ``transits`` entries, or None.
-        km_per_pixel: The km one render pixel spans at the body.
+        km_per_pixel: The km one detector pixel spans at the body.
 
     Returns:
         One spec per entry, in scene order; empty when the body has no transits.
