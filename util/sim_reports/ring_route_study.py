@@ -31,9 +31,9 @@ none.
 
 A forced route changes only which route the ring model's system-level test picks.  The model
 also emits an annulus for a curved edge whose radial extent is at most ``max_radial_px``
-(5 px for Saturn), whichever route is forced, as production does, so a frame on the edge
-route can run the annulus technique and one on the annulus route can run the edge technique.
-The tables count those frames.
+(5 px for Saturn) on the edge route, as production does, so a frame on the edge route can
+run the annulus technique.  The annulus route emits every edge as part of the annulus, so a
+frame on it never runs the edge technique.  The tables count those frames.
 :mod:`util.sim_reports.ring_route_tables` turns the records into the per-route, per-band tables.
 
 Invoked as ``python -m util.sim_reports.ring_route_study``.  The study is a characterization:
@@ -50,6 +50,7 @@ import math
 import random
 import sys
 import time
+import traceback
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -801,6 +802,7 @@ def run_frame(task: tuple[float, float, str, int, tuple[str, ...]]) -> list[dict
                 record.update(result_record(result, planted, model_names=[m.name for m in models]))
         except Exception as exc:  # one frame's failure must not stop the grid
             record['error'] = f'{type(exc).__name__}: {exc}'
+            record['traceback'] = traceback.format_exc()
         record['seconds'] = time.time() - started
         records.append(record)
     return records

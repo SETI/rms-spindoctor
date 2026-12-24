@@ -15,8 +15,9 @@ holds a component that no result can recover; the tables give both errors.
 
 Each technique table counts the route's frames that a band holds, and its last columns give
 the share of those frames on which the other ring technique also ran and on which it also
-answered.  The ring model emits an annulus for a short curved edge on the edge route, and an
-edge on the annulus route, as production does, so those shares are not zero.  A frame whose
+answered.  The ring model emits an annulus for a short curved edge on the edge route, as
+production does, so that route's shares are not zero; the annulus route emits every edge as
+part of the annulus, so its shares are zero.  A frame whose
 ring model measured no resolution belongs to no band, and the report counts those frames.
 
 The production route's records are the forced route that the resolution selects, since
