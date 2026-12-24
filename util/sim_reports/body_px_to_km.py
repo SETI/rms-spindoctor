@@ -376,33 +376,47 @@ def convert_mapping(scene: dict[str, Any], config: Config | None = None) -> dict
 
 
 def semi_axes_to_km(scene: dict[str, Any]) -> dict[str, Any]:
-    """A scene mapping whose bodies' pixel semi-axes are stated in km, for a scene generator.
+    """A scene mapping whose bodies' pixel lengths are stated in km, for a scene generator.
 
     A generator that plans its bodies by their size on the frame calls this on the scene it
-    returns.  Only the three semi-axis keys change: each body keeps the ``range_km`` it states,
-    or takes one at :data:`DEFAULT_KM_PER_PIXEL` (stepped a little per body so that the list
-    order is the drawing order), and each ``semi_*_px`` becomes ``semi_*_km`` at that range.
+    returns.  Each body keeps the ``range_km`` it states, or takes one at
+    :data:`DEFAULT_KM_PER_PIXEL` (stepped a little per body so that the list order is the
+    drawing order), and each of the body's pixel semi-axes and feature lengths (the keys in
+    the module docstring) becomes km at that range.  A body with none of those keys is left
+    as it is.
 
     Parameters:
         scene: The scene mapping; it is not changed.
 
     Returns:
-        A copy whose bodies carry ``semi_*_km`` and ``range_km``.
+        A copy whose bodies carry km lengths and ``range_km``.
     """
     km_per_rad = DEFAULT_KM_PER_PIXEL / _rad_per_px(scene)
     converted = dict(scene)
     bodies = []
     for index, body in enumerate(scene.get('bodies') or []):
-        if not any(key in body for key in _SEMI):
+        if not _count_px_keys(body):
             bodies.append(body)
             continue
         range_km = body.get('range_km', km_per_rad * (1.0 + _ORDER_STEP * index))
         km_per_px = range_km * _rad_per_px(scene)
-        entry = {key: value for key, value in body.items() if key not in _SEMI}
+
+        def walk(node: Any, parents: tuple[str, ...], factor: float = km_per_px) -> Any:
+            if isinstance(node, list):
+                return [walk(item, parents) for item in node]
+            if not isinstance(node, dict):
+                return node
+            result: dict[str, Any] = {}
+            for key, value in node.items():
+                target = _TARGETS.get(parents, {}).get(key)
+                if target is not None:
+                    result[target] = _scaled(value, factor)
+                else:
+                    result[key] = walk(value, (*parents, str(key)))
+            return result
+
+        entry = walk(body, ())
         entry['range_km'] = range_km
-        for px_key, km_key in _SEMI.items():
-            if px_key in body:
-                entry[km_key] = body[px_key] * km_per_px
         bodies.append(entry)
     converted['bodies'] = bodies
     return converted

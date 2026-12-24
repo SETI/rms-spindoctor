@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 import yaml
-from util.sim_reports.body_px_to_km import convert_mapping, convert_text, main
+from util.sim_reports.body_px_to_km import convert_mapping, convert_text, main, semi_axes_to_km
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -367,3 +367,19 @@ def test_mapping_agrees_with_text() -> None:
     """The mapping form gives the scene the text form gives, for a derived range too."""
     text = _SCENE.replace('    range_km: 1.0e6\n', '')
     assert convert_mapping(_parsed(text)) == _parsed(convert_text(text)[0])
+
+
+def test_a_generator_scene_has_its_feature_lengths_in_km_at_the_body_range() -> None:
+    """The generator helper converts a body's feature lengths with its semi-axes."""
+    body = {
+        'range_km': 1.0e6,
+        'semi_a_px': 10.0,
+        'albedo_texture': {'corr_px': 4.0},
+        'atmosphere': {'cloud_blobs': [{'sigma_px': 2.0}]},
+    }
+    km_per_pixel = 1.0e6 * resolve_frame_rad_per_px('coiss_nac', 1)
+    scene = semi_axes_to_km({'instrument': 'coiss_nac', 'bodies': [body]})
+    out = scene['bodies'][0]
+    assert out['semi_a_km'] == pytest.approx(10.0 * km_per_pixel)
+    assert out['albedo_texture']['corr_km'] == pytest.approx(4.0 * km_per_pixel)
+    assert out['atmosphere']['cloud_blobs'][0]['sigma_km'] == pytest.approx(2.0 * km_per_pixel)
