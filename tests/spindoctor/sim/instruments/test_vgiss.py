@@ -112,15 +112,15 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
 # included: the core's two sigmas and angle (#1319) and the wing fraction with their
 # errors, and the wing's r0 and n.  The narrow angle wing is the fit to 12 images of 6 stars
 # (#1259), with r0 and n held, which the wing measured on 15 stars (#1490) does not replace;
-# the wide angle wing is the earlier raw fit's, which the stacked profile of 11 stars
+# the wide angle wing is the earlier raw fit's, which the stacked profile of 82 stars
 # (#1490) does not replace.  The core's errors are the frame bootstrap's, scaled by the stretch.
 _VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (1.039, 0.03), 'sigma_v': (0.813, 0.06)}
 _VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.4, 2.9
 _VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
 _VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.350, 3.0
-_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (1.156, 0.03), 'sigma_v': (0.801, 0.07)}
-_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -50.3, 6.8
-_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.648, 0.097
+_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (1.072, 0.04), 'sigma_v': (0.660, 0.04)}
+_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.9, 2.2
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.061
 _VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.359, 5.0
 
 

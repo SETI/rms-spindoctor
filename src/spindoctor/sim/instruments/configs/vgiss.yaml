@@ -718,39 +718,40 @@ vgiss_2_wac:
   native_frame_size_px: 1000
 
   psf:
-    # FITTED 2026-12-23 (#1490): the wing is the earlier raw fit's (#1259), a Moffat with
+    # FITTED 2026-12-24 (#1490): the wing is the earlier raw fit's (#1259), a Moffat with
     # core sigma 0.643 raw pixels, wing fraction 0.604, r0 2 and n 5, which the stacked
-    # profile of 11 isolated, unsaturated stars, peaks 15 to 100 DN above the sky, on 5
-    # RAW clear-filter frames of 0.48 to 2.88 s does not replace (the fit command of
+    # profile of 82 isolated, unsaturated stars, peaks 15 to 100 DN above the sky, on 26
+    # RAW clear-filter frames of 0.48 to 15.36 s does not replace (the fit command of
     # util/star_photometry/voyager_iss_star_psf.py; results in
     # util/star_photometry/voyager_2_wac_psf/).  A frame whose catalog search stopped at
-    # its star budget is left out, which removes every frame over 16 s and 24 of the 29
-    # frames the fit once used.  A Moffat fitted to the stack (sigma 0.659, wing fraction 0.444,
-    # r0 3.83, n 7.7) lowers the chi-square against the stack from 22.2 to 12.9 over 25
-    # points, short of the 9.49 that four fitted parameters need, with errors of 0.057 on
-    # sigma, 0.097 on the fraction, 2.1 on r0, and 4.3 on n; a power-law wing gives 12.0.
-    # The stars' rings beyond 6 px are zero within 1.3 times their uncertainties, 1.1e-4 to
-    # 2.2e-4 of the light within 4 px.
-    # The core is elliptical (#1319): fitted 2026-12-24 to those 11 stars on 5 frames on their
+    # its star budget is left out; the frames whose searches stopped at 3,000 stars were
+    # measured again at 12,000 and 48,000, and 38 of them stopped at 48,000 as well.  A
+    # Moffat fitted to the stack (sigma 0.663, wing fraction 0.450, r0 3.53, n 8.0, its
+    # bound) lowers the chi-square against the stack from 11.8 to 5.7 over 25 points, short
+    # of the 9.49 that four fitted parameters need, with errors of 0.032 on sigma, 0.061 on
+    # the fraction, and 1.0 on r0; a power-law wing gives 5.3.  The stars' rings beyond 6 px
+    # are zero within 1.1 times their uncertainties, 0.8e-4 to 1.8e-4 of the light within
+    # 4 px.
+    # The core is elliptical (#1319): fitted 2026-12-24 to those 82 stars on 26 frames on their
     # RAW pixels within 5.5 px of each star's center, with that wing held (the fit command of
     # util/star_photometry/voyager_iss_star_shape.py; results in
-    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.809 +- 0.022
-    # and 0.504 +- 0.056 raw px, a ratio of 1.60 +- 0.17, with the long axis 50.4 +- 6.8
+    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.744 +- 0.030
+    # and 0.351 +- 0.033 raw px, a ratio of 2.12 +- 0.15, with the long axis 34.7 +- 2.2
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
-    # chi-square against the stars' pixels falls from 1,506 for a round core to 1,256.
-    # The ratio rests on the wing held: with no wing it is 1.32, and with half the fraction
-    # 1.40.  Carried
+    # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
+    # The ratio rests on the wing held: with no wing it is 1.57, and with half the fraction
+    # 1.72.  Carried
     # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
     # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
     # and blurred by its bilinear interpolation (resampled_kernel of
     # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.61% of the peak).  The Voyager ISS chapter
+    # wing fraction; it matches its target to 0.55% of the peak).  The Voyager ISS chapter
     # of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.801
-      sigma_u: 1.156
-      angle_deg: -50.3
-      w: 0.648
+      sigma_v: 0.660
+      sigma_u: 1.072
+      angle_deg: -34.9
+      w: 0.649
       wing: {form: moffat, r0: 2.359, n: 5.0}
     truncation_px: 16
 
