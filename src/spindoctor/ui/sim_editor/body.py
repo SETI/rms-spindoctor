@@ -72,7 +72,6 @@ from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
-    DEFAULT_TRANSIT_RADIUS_KM,
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
@@ -88,6 +87,7 @@ __all__ = [
     'body_ranges_km',
     'body_unavailable',
     'new_body_semi_axes_km',
+    'new_transit_entry',
 ]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
@@ -280,6 +280,10 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
     ]
 
 
+#: The radius, in pixels, of the shadow that a new transit starts with.
+NEW_TRANSIT_RADIUS_PX = 5.0
+
+
 def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     """The size that a body's range gives, in words, for the label beside its range.
 
@@ -303,6 +307,27 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
     radius_px = sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
     return f'radius {radius_px:.4g} px, {km_per_pixel:.4g} km per pixel'
+
+
+def new_transit_entry(scene: Mapping[str, Any], index: int) -> dict[str, Any] | None:
+    """The transit entry a new transit takes: a shadow 5 pixels in radius at the body.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        A shadow entry whose radius is 5 pixels times the body's km per pixel, or None
+        when validation refuses the scene, so that the entry's keys stay unset.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return None
+    if index >= len(typed.bodies or ()):
+        return None
+    km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
+    return {'shadow': {'radius_km': NEW_TRANSIT_RADIUS_PX * km_per_pixel}}
 
 
 def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
@@ -434,8 +459,6 @@ class BodyPanel:
         )
         for row in self.rows().values():
             row.before_set = self._refresh
-        transits = self.groups['Textures'].lists['transits']
-        transits.new_entry = {'shadow': {'radius_km': DEFAULT_TRANSIT_RADIUS_KM}}
 
     @property
     def widget(self) -> QWidget:
@@ -466,7 +489,7 @@ class BodyPanel:
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's body in the controls."""
         self._load_body(self._body(scene))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def block(self) -> dict[str, Any]:
         """The body the controls describe, with each loaded key that no control edits."""
@@ -482,7 +505,7 @@ class BodyPanel:
     def show_effective(self, scene: Mapping[str, Any]) -> None:
         """Show the renderer's value of each unset key, and the size that the range gives."""
         self._show_values(body_effective_values(scene, self.index))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def _show_values(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's values in the unset rows."""
@@ -509,11 +532,16 @@ class BodyPanel:
         for controls in self.groups.values():
             controls.mark_refused(reasons)
 
+    def _show_scene_size(self, scene: Mapping[str, Any]) -> None:
+        """Show the size the range gives, and give a new transit the radius it takes."""
+        self.range_info.setText(body_range_info(scene, self.index))
+        self.groups['Textures'].lists['transits'].new_entry = new_transit_entry(scene, self.index)
+
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         scene = self._scene()
         values = body_effective_values(scene, self.index)
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
         if values:
             self._show_values(values)
         else:

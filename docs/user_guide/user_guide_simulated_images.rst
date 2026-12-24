@@ -675,8 +675,9 @@ body when the range changes. These are the correlation length of the albedo text
 (``corr_km``), the radius of a transiting moon and of its shadow (``radius_km``), and, in
 the atmosphere, the haze's scale height (``scale_height_km``), the reference altitude
 (``ref_altitude_km``), the altitude of a detached shell (``detached_km``), and the width of
-a cloud (``sigma_km``). A feature's offset from the body's center stays in pixels, as the
-body's own center does.
+a cloud (``sigma_km``). An albedo texture block must give ``corr_km``, and each moon and
+each shadow of a transit must give ``radius_km``; a scene that leaves one out is refused. A
+feature's offset from the body's center stays in pixels, as the body's own center does.
 
 A body's ``range_km`` also sets how far a spacecraft-position error moves it. The scene
 states the error's displacement at a reference range, and the displacement of a body is that

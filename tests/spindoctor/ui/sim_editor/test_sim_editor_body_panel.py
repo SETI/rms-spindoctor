@@ -30,7 +30,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_KM, Body
+from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
@@ -51,9 +51,9 @@ _FULL_BODY: dict[str, Any] = {
     'photometric_law': 'minnaert',
     'minnaert_k': 0.75,
     'opposition_surge': {'amplitude': 0.5},
-    'albedo_texture': {'rms': 0.1, 'spots': [{'lat_deg': 10.0, 'radius_deg': 5.0}]},
+    'albedo_texture': {'rms': 0.1, 'corr_km': 6.0, 'spots': [{'lat_deg': 10.0, 'radius_deg': 5.0}]},
     'disc_texture': {'band_amplitude': 0.2, 'storms': [{'lon_deg': 45.0}]},
-    'transits': [{'moon': {'radius_km': 3.0}, 'shadow': {'darkness': 0.5}}],
+    'transits': [{'moon': {'radius_km': 3.0}, 'shadow': {'radius_km': 2.0, 'darkness': 0.5}}],
     'atmosphere': {
         'scale_height_km': 2.0,
         'tau_ref': 0.5,
@@ -316,12 +316,12 @@ def test_a_mesh_body_cannot_add_a_disc_storm(model: Any) -> None:
 
 
 def test_an_added_transit_validates(model: Any) -> None:
-    """A transit added with the add button has a shadow, which validation needs."""
+    """A transit added with the add button has a shadow of 5 pixels in radius at the body."""
     panel = _loaded(model, {'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0})
     panel.groups['Textures'].lists['transits'].add_button.click()
     panel.save(model.sim_params)
     transits = model.sim_params['bodies'][0]['transits']
-    assert transits == [{'shadow': {'radius_km': DEFAULT_TRANSIT_RADIUS_KM}}]
+    assert transits == [{'shadow': {'radius_km': pytest.approx(5.0 * 1.0e6 / _ONE_KM_PIXEL)}}]
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 

@@ -793,6 +793,21 @@ def test_a_body_feature_length_in_pixels_is_refused_as_unknown(
         parse_body(raw, source='probe')
 
 
+@pytest.mark.parametrize(
+    ('key', 'block'),
+    [
+        ('corr_km', {'albedo_texture': {'rms': 0.1}}),
+        ('radius_km', {'transits': [{'moon': {'albedo_factor': 1.2}}]}),
+        ('radius_km', {'transits': [{'shadow': {'darkness': 0.5}}]}),
+    ],
+)
+def test_a_feature_block_without_its_km_length_is_refused(key: str, block: dict[str, Any]) -> None:
+    """A feature length has no default, so a block or entry that is present states it."""
+    raw = {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, **block}
+    with pytest.raises(SimSceneValidationError, match=rf"missing required keys: \['{key}'\]"):
+        parse_body(raw, source='probe')
+
+
 def test_a_body_without_a_range_is_refused() -> None:
     """The range sets the body's size on the frame, so every body entry states it."""
     with pytest.raises(SimSceneValidationError, match=r"missing required keys: \['range_km'\]"):

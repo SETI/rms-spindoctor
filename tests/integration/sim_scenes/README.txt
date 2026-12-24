@@ -477,7 +477,9 @@ The appearance keys are truth, which the navigator never sees:
   their size on the body at any range: albedo_texture.corr_km;
   transits[].moon.radius_km and transits[].shadow.radius_km;
   atmosphere.scale_height_km, atmosphere.ref_altitude_km, and
-  atmosphere.detached_km; and atmosphere.cloud_blobs[].sigma_km.  The offsets
+  atmosphere.detached_km; and atmosphere.cloud_blobs[].sigma_km.  A block that
+  is present must state albedo_texture.corr_km, and each transit moon and shadow
+  must state radius_km; a scene that leaves one out is refused.  The offsets
   and centers of those features (dv_px, du_px, center_vu) are pixels on the
   detector.
 

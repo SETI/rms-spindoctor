@@ -46,7 +46,6 @@ if TYPE_CHECKING:
     from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
-    'DEFAULT_ALBEDO_CORR_KM',
     'DEFAULT_ANTI_ALIASING',
     'DEFAULT_BAND_WAVENUMBER',
     'DEFAULT_CRATER_MAX_RADIUS',
@@ -64,7 +63,6 @@ __all__ = [
     'DEFAULT_SPOT_LON_DEG',
     'DEFAULT_SPOT_RADIUS_DEG',
     'DEFAULT_SURGE_WIDTH_DEG',
-    'DEFAULT_TRANSIT_RADIUS_KM',
     'MAX_LIMB_RELIEF_RMS',
     'MAX_LIMB_ROUGHNESS_RMS',
     'MAX_MINNAERT_K',
@@ -120,9 +118,6 @@ DEFAULT_NORMAL_ALBEDO = 1.0
 DEFAULT_SURGE_WIDTH_DEG = 6.0
 #: The shading of a mesh body that leaves ``shading`` out.
 DEFAULT_SHADING: MeshShading = 'flat'
-#: The albedo noise field's correlation length, in km on the surface, when the block
-#: leaves ``corr_km`` out.
-DEFAULT_ALBEDO_CORR_KM = 200.0
 #: The longitude, in degrees, of a spot or storm that leaves ``lon_deg`` out: the
 #: sub-observer meridian of a body seen equator-on.
 DEFAULT_SPOT_LON_DEG = 90.0
@@ -133,8 +128,6 @@ DEFAULT_SPOT_ALBEDO_FACTOR = 0.7
 #: The band pattern's cosine cycles per radian of latitude when the block leaves
 #: ``band_wavenumber`` out.
 DEFAULT_BAND_WAVENUMBER = 8.0
-#: The radius, in km, of a transiting moon or shadow that leaves ``radius_km`` out.
-DEFAULT_TRANSIT_RADIUS_KM = 50.0
 #: The brightness factor of a transiting moon that leaves ``albedo_factor`` out.
 DEFAULT_MOON_ALBEDO_FACTOR = 1.0
 #: The darkness of a transit shadow that leaves ``darkness`` out.
@@ -286,11 +279,10 @@ class BodyAlbedoTexture:
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=2.0, decimals=4, step=0.01),
     )
-    corr_km: Positive | None = optional(
+    corr_km: Positive = required(
         'truth',
         "The noise field's correlation length, in km on the surface, exact where the "
         'surface faces the observer and foreshortened toward the limb.',
-        default=DEFAULT_ALBEDO_CORR_KM,
         editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     spots: tuple[BodySurfaceSpot, ...] | None = optional(
@@ -369,10 +361,9 @@ class BodyTransitMoon:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_km: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
         "The disc's radius, in km. It shows only where it overlaps the body.",
-        default=DEFAULT_TRANSIT_RADIUS_KM,
         editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     albedo_factor: NonNeg | None = optional(
@@ -409,10 +400,9 @@ class BodyTransitShadow:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_km: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
         "The shadow's radius, in km.",
-        default=DEFAULT_TRANSIT_RADIUS_KM,
         editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     darkness: Unit | None = optional(

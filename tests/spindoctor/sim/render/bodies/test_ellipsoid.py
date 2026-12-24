@@ -67,7 +67,7 @@ _ZERO_SETTINGS: dict[str, dict[str, Any]] = {
     'relief': {'limb_relief_rms': 1e-9},
     'surge': {'opposition_surge': {'amplitude': 1e-12}},
     'minnaert': {'photometric_law': 'minnaert', 'minnaert_k': 1.0},
-    'texture': {'albedo_texture': {'rms': 0.0}},
+    'texture': {'albedo_texture': {'rms': 0.0, 'corr_km': 20.0}},
 }
 
 

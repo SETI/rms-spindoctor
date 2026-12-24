@@ -60,14 +60,12 @@ import numpy as np
 from spindoctor.sim.render.bodies.relief import synthesize_albedo_field
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
-    DEFAULT_ALBEDO_CORR_KM,
     DEFAULT_BAND_WAVENUMBER,
     DEFAULT_MOON_ALBEDO_FACTOR,
     DEFAULT_SHADOW_DARKNESS,
     DEFAULT_SPOT_ALBEDO_FACTOR,
     DEFAULT_SPOT_LON_DEG,
     DEFAULT_SPOT_RADIUS_DEG,
-    DEFAULT_TRANSIT_RADIUS_KM,
     BodyAlbedoTexture,
     BodyDiscTexture,
     BodySurfaceSpot,
@@ -184,7 +182,7 @@ def albedo_spec_from_block(
         return None
     return AlbedoTextureSpec(
         rms=value_or(block.rms, 0.0),
-        corr_px=value_or(block.corr_km, DEFAULT_ALBEDO_CORR_KM) / km_per_pixel,
+        corr_px=block.corr_km / km_per_pixel,
         spots=tuple(_spot_tuple(spot) for spot in block.spots or ()),
         seed=int(seed),
     )
@@ -237,7 +235,7 @@ def transit_specs_from_block(
                     else (
                         value_or(moon.dv_px, 0.0),
                         value_or(moon.du_px, 0.0),
-                        value_or(moon.radius_km, DEFAULT_TRANSIT_RADIUS_KM) / km_per_pixel,
+                        moon.radius_km / km_per_pixel,
                         value_or(moon.albedo_factor, DEFAULT_MOON_ALBEDO_FACTOR),
                     )
                 ),
@@ -247,7 +245,7 @@ def transit_specs_from_block(
                     else (
                         value_or(shadow.dv_px, 0.0),
                         value_or(shadow.du_px, 0.0),
-                        value_or(shadow.radius_km, DEFAULT_TRANSIT_RADIUS_KM) / km_per_pixel,
+                        shadow.radius_km / km_per_pixel,
                         value_or(shadow.darkness, DEFAULT_SHADOW_DARKNESS),
                     )
                 ),

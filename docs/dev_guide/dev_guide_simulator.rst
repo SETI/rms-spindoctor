@@ -3733,8 +3733,8 @@ silhouette), so they change what disc correlation sees without moving the limb
 the navigator fits (``bodies/texture.py``):
 
 - ``albedo_texture`` (truth): a band-limited multiplicative noise field
-  (``rms``, ``corr_km`` in km on the surface, which the renderer divides by the km per
-  pixel at the body) plus discrete circular
+  (``rms``, ``corr_km`` in km on the surface, which a block must state and the renderer divides by
+  the km per pixel at the body) plus discrete circular
   ``spots`` -- the disc contrast of an icy moon. The noise reuses the relief's
   spherical-harmonic synthesis on its own seeded stream. It is single-valued
   at its poles and statistically the same everywhere on the body, and only
@@ -3749,7 +3749,8 @@ the navigator fits (``bodies/texture.py``):
 - ``transits`` (truth): a list of entries, each a transiting moon disc
   (``moon``: ``dv_px``, ``du_px``, ``radius_km``, ``albedo_factor``) and/or its
   cast shadow (``shadow``: ``dv_px``, ``du_px``, ``radius_km``, ``darkness``),
-  with the offsets in detector pixels from the body center and the radius in km. Every shadow multiplies the textured
+  with the offsets in detector pixels from the body center and the radius in km, which each
+  moon and shadow must state. Every shadow multiplies the textured
   shading first, then every moon disc overwrites on top, and a transiting disc
   renders only where it overlaps the parent silhouette.
 
