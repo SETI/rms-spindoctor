@@ -1,152 +1,1045 @@
 {
   "cameras": {
     "vgiss_1_nac": {
-      "calibrated_sky_if_for_1p5_dn_at_1s": 0.003512355789286755,
-      "degrees_of_freedom": 19,
-      "exposure_exponent": 0.9966299554760728,
-      "exposure_exponent_error": 0.005456606575874273,
-      "exposure_sec_range_kept": [
-        0.03,
-        15.36
-      ],
-      "follows_model": true,
-      "frames_clipped": [
-        "C1642700",
-        "C3479729"
-      ],
-      "frames_fitted": 24,
-      "frames_kept": 22,
-      "k_dn_per_s_per_if_geomean_kept": 427.06379706043424,
-      "k_dn_per_s_per_if_median_all": 421.81056803072624,
-      "median_effective_exposure_sec_kept": 2.598688323681878,
-      "scatter_fraction_kept": 0.037739014013981345,
-      "sky_if_frames": 17,
-      "sky_if_median": 0.00016725,
-      "sky_if_range": [
-        -0.001338,
-        0.04057485
-      ],
-      "sun_distance_au_range_kept": [
-        5.270182859537634,
-        9.516316854287975
-      ],
-      "sun_distance_inverse_square_exponent": 1.042553418349271,
-      "sun_distance_inverse_square_exponent_error": 0.013482050279498461,
-      "systems_kept": [
-        "JUPITER",
-        "SATURN"
-      ]
+      "BLUE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.007616860577780798,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 1.0241611935779107,
+        "exposure_exponent_error": 0.06977491118592626,
+        "exposure_sec_range_kept": [
+          0.12,
+          1.44
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 26,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 196.93152903122075,
+        "k_dn_per_s_per_if_median_all": 196.505233430523,
+        "median_effective_exposure_sec_kept": 0.7785361286862826,
+        "scatter_fraction_kept": 0.053864782279221785,
+        "sky_if_frames": 12,
+        "sky_if_median": 0.00050175,
+        "sky_if_range": [
+          -0.0030105,
+          0.0377985
+        ],
+        "sun_distance_au_range_kept": [
+          5.27018438707731,
+          9.523865559681921
+        ],
+        "sun_distance_inverse_square_exponent": 1.05581982616954,
+        "sun_distance_inverse_square_exponent_error": 0.10877213564113866,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "CLEAR": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.003512355789286755,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9966299554760728,
+        "exposure_exponent_error": 0.005456606575874273,
+        "exposure_sec_range_kept": [
+          0.03,
+          15.36
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1642700",
+          "C3479729"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 60,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 427.06379706043424,
+        "k_dn_per_s_per_if_median_all": 419.43934121970824,
+        "median_effective_exposure_sec_kept": 2.598688323681878,
+        "scatter_fraction_kept": 0.037739014013981345,
+        "sky_if_frames": 16,
+        "sky_if_median": 0.000183975,
+        "sky_if_range": [
+          -0.0006000000000000001,
+          0.04057485
+        ],
+        "sun_distance_au_range_kept": [
+          5.270182859537634,
+          9.516316854287975
+        ],
+        "sun_distance_inverse_square_exponent": 1.042553418349271,
+        "sun_distance_inverse_square_exponent_error": 0.013482050279498461,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "GREEN": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.016178989219364562,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 0.9115943443104801,
+        "exposure_exponent_error": 0.03546699422872481,
+        "exposure_sec_range_kept": [
+          0.24,
+          1.92
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1571457"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 28,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 92.71283759832515,
+        "k_dn_per_s_per_if_median_all": 91.60176140523606,
+        "median_effective_exposure_sec_kept": 1.5542367433037114,
+        "scatter_fraction_kept": 0.04424321671298425,
+        "sky_if_frames": 14,
+        "sky_if_median": 0.0016725,
+        "sky_if_range": [
+          -0.0130455,
+          0.2157
+        ],
+        "sun_distance_au_range_kept": [
+          5.2701859146137835,
+          9.524112955214118
+        ],
+        "sun_distance_inverse_square_exponent": 0.9270974476154283,
+        "sun_distance_inverse_square_exponent_error": 0.03948123452085172,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "ORANGE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.035076240621374453,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": -3.070147258315351,
+        "exposure_exponent_error": 4.443110259083642,
+        "exposure_sec_range_kept": [
+          0.96,
+          2.88
+        ],
+        "follows_model": false,
+        "frames_clipped": [
+          "C1578653",
+          "C1597533"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 35,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 42.76398990962399,
+        "k_dn_per_s_per_if_median_all": 42.579406794088854,
+        "median_effective_exposure_sec_kept": 2.882793235755883,
+        "scatter_fraction_kept": 0.02762817304676639,
+        "sky_if_frames": 14,
+        "sky_if_median": 0.0028432500000000003,
+        "sky_if_range": [
+          -0.009366,
+          0.0297705
+        ],
+        "sun_distance_au_range_kept": [
+          5.272144423223972,
+          9.511667819656259
+        ],
+        "sun_distance_inverse_square_exponent": -2.7796847656410115,
+        "sun_distance_inverse_square_exponent_error": 4.152315160049204,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "UV": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.08774997785789737,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 0.7944133677152876,
+        "exposure_exponent_error": 0.05696757920395086,
+        "exposure_sec_range_kept": [
+          7.68,
+          15.36
+        ],
+        "follows_model": false,
+        "frames_clipped": [
+          "C1640150"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 34,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 17.09402140737979,
+        "k_dn_per_s_per_if_median_all": 17.23948624947526,
+        "median_effective_exposure_sec_kept": 15.36610765646833,
+        "scatter_fraction_kept": 0.07253751418075302,
+        "sky_if_frames": 21,
+        "sky_if_median": 0.0036000000000000003,
+        "sky_if_range": [
+          -0.0016725,
+          0.022746
+        ],
+        "sun_distance_au_range_kept": [
+          5.270411954669674,
+          9.525062396583412
+        ],
+        "sun_distance_inverse_square_exponent": 0.9457639599523854,
+        "sun_distance_inverse_square_exponent_error": 0.03487432308656957,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "VIOLET": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.009348589441338026,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 1.0443001299531154,
+        "exposure_exponent_error": 0.04932426991408415,
+        "exposure_sec_range_kept": [
+          0.18,
+          1.92
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1576208",
+          "C1563537"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 36,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 160.45201358049061,
+        "k_dn_per_s_per_if_median_all": 157.05913381844243,
+        "median_effective_exposure_sec_kept": 1.9153172364078568,
+        "scatter_fraction_kept": 0.06658070388446577,
+        "sky_if_frames": 14,
+        "sky_if_median": -0.0003345,
+        "sky_if_range": [
+          -0.008028,
+          0.0164
+        ],
+        "sun_distance_au_range_kept": [
+          5.270183623307873,
+          9.525331846018863
+        ],
+        "sun_distance_inverse_square_exponent": 1.07244862879951,
+        "sun_distance_inverse_square_exponent_error": 0.06537465519301051,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      }
     },
     "vgiss_1_wac": {
-      "calibrated_sky_if_for_1p5_dn_at_1s": 0.0005572238676424627,
-      "degrees_of_freedom": 21,
-      "exposure_exponent": 0.9823378387274246,
-      "exposure_exponent_error": 0.02380094987752778,
-      "exposure_sec_range_kept": [
-        0.04,
-        3.84
-      ],
-      "follows_model": true,
-      "frames_clipped": [],
-      "frames_fitted": 24,
-      "frames_kept": 24,
-      "k_dn_per_s_per_if_geomean_kept": 2691.9162783645525,
-      "k_dn_per_s_per_if_median_all": 2599.3578897988004,
-      "median_effective_exposure_sec_kept": 0.29019935627238175,
-      "scatter_fraction_kept": 0.10120815256291726,
-      "sky_if_frames": 24,
-      "sky_if_median": -0.0009500000000000001,
-      "sky_if_range": [
-        -0.004014,
-        0.0002007
-      ],
-      "sun_distance_au_range_kept": [
-        5.290295199780881,
-        9.524098770420343
-      ],
-      "sun_distance_inverse_square_exponent": 1.0341447617670674,
-      "sun_distance_inverse_square_exponent_error": 0.07693656271634994,
-      "systems_kept": [
-        "JUPITER",
-        "SATURN"
-      ]
+      "BLUE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0010834777021370549,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 0.9961690857355785,
+        "exposure_exponent_error": 0.012969894533145204,
+        "exposure_sec_range_kept": [
+          0.06,
+          0.72
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 31,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 1384.430890494004,
+        "k_dn_per_s_per_if_median_all": 1370.9505306783126,
+        "median_effective_exposure_sec_kept": 0.35898889638169407,
+        "scatter_fraction_kept": 0.028952478924884683,
+        "sky_if_frames": 23,
+        "sky_if_median": 0.00030000000000000003,
+        "sky_if_range": [
+          -0.0090315,
+          0.27390000000000003
+        ],
+        "sun_distance_au_range_kept": [
+          5.289801439128113,
+          9.517176579752814
+        ],
+        "sun_distance_inverse_square_exponent": 1.0100533063775594,
+        "sun_distance_inverse_square_exponent_error": 0.015370292094813696,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "CH4_JS": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.05504188119239528,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": -4.965225981058026,
+        "exposure_exponent_error": 9.358071444370838,
+        "exposure_sec_range_kept": [
+          3.84,
+          7.68
+        ],
+        "follows_model": false,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 29,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 27.251975541258275,
+        "k_dn_per_s_per_if_median_all": 27.031120299304973,
+        "median_effective_exposure_sec_kept": 7.662915444998305,
+        "scatter_fraction_kept": 0.021281519771635126,
+        "sky_if_frames": 24,
+        "sky_if_median": 0.00363975,
+        "sky_if_range": [
+          -0.0016,
+          0.016
+        ],
+        "sun_distance_au_range_kept": [
+          5.280252821573209,
+          9.513894114687366
+        ],
+        "sun_distance_inverse_square_exponent": -2.5331152013595424,
+        "sun_distance_inverse_square_exponent_error": 5.519447421643483,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "CLEAR": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0005588650904623005,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9972886645126449,
+        "exposure_exponent_error": 0.013455726489438637,
+        "exposure_sec_range_kept": [
+          0.06,
+          3.84
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1642730",
+          "C1640601"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 29,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 2684.0109099660895,
+        "k_dn_per_s_per_if_median_all": 2599.3578897988004,
+        "median_effective_exposure_sec_kept": 0.29019935627238175,
+        "scatter_fraction_kept": 0.07168762058851907,
+        "sky_if_frames": 22,
+        "sky_if_median": -0.0009500000000000001,
+        "sky_if_range": [
+          -0.004014,
+          0.0002007
+        ],
+        "sun_distance_au_range_kept": [
+          5.290469795383589,
+          9.524098770420343
+        ],
+        "sun_distance_inverse_square_exponent": 1.0802136886469795,
+        "sun_distance_inverse_square_exponent_error": 0.043434634659193457,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "GREEN": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.00202551488296869,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9946190767628711,
+        "exposure_exponent_error": 0.02098885358811762,
+        "exposure_sec_range_kept": [
+          0.09,
+          0.48
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1614543",
+          "C3500940"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 27,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 740.5524455103136,
+        "k_dn_per_s_per_if_median_all": 743.387206300615,
+        "median_effective_exposure_sec_kept": 0.4325980425378071,
+        "scatter_fraction_kept": 0.018294274822657063,
+        "sky_if_frames": 21,
+        "sky_if_median": -0.0031000000000000003,
+        "sky_if_range": [
+          -0.0073,
+          0.0175
+        ],
+        "sun_distance_au_range_kept": [
+          5.286630828755944,
+          9.5173099914503
+        ],
+        "sun_distance_inverse_square_exponent": 0.9787160595531549,
+        "sun_distance_inverse_square_exponent_error": 0.027511814273702567,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "ORANGE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.008391521129700515,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 0.9618271943912692,
+        "exposure_exponent_error": 0.03090987436023435,
+        "exposure_sec_range_kept": [
+          0.36,
+          1.92
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1641705"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 26,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 178.7518587888646,
+        "k_dn_per_s_per_if_median_all": 177.17531795663083,
+        "median_effective_exposure_sec_kept": 1.9130713436789821,
+        "scatter_fraction_kept": 0.023392642956014724,
+        "sky_if_frames": 21,
+        "sky_if_median": 0.0024000000000000002,
+        "sky_if_range": [
+          -0.0076935,
+          0.22690000000000002
+        ],
+        "sun_distance_au_range_kept": [
+          5.281986717535469,
+          9.51718773978604
+        ],
+        "sun_distance_inverse_square_exponent": 0.960179331987101,
+        "sun_distance_inverse_square_exponent_error": 0.04263236093429897,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      },
+      "SODIUM": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.07785431499613665,
+        "degrees_of_freedom": 4,
+        "exposure_exponent": 0.7840724275851017,
+        "exposure_exponent_error": 0.025599294692892988,
+        "exposure_sec_range_kept": [
+          15.36,
+          96.0
+        ],
+        "follows_model": false,
+        "frames_clipped": [
+          "C1642557",
+          "C1640611",
+          "C1639053"
+        ],
+        "frames_fitted": 10,
+        "frames_kept": 7,
+        "frames_tried": 48,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 19.266754836574364,
+        "k_dn_per_s_per_if_median_all": 19.347026721703028,
+        "median_effective_exposure_sec_kept": 49.53748333187018,
+        "scatter_fraction_kept": 0.08378615786556541,
+        "sky_if_frames": 7,
+        "sky_if_median": 0.00025,
+        "sky_if_range": [
+          -0.00075,
+          0.004351
+        ],
+        "sun_distance_au_range_kept": [
+          5.288277455571861,
+          5.290471274806185
+        ],
+        "sun_distance_inverse_square_exponent": 800.1779125940014,
+        "sun_distance_inverse_square_exponent_error": 67.53716241375979,
+        "systems_kept": [
+          "JUPITER"
+        ]
+      },
+      "VIOLET": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0020605674990297,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 0.9602408722679716,
+        "exposure_exponent_error": 0.015066697814303425,
+        "exposure_sec_range_kept": [
+          0.09,
+          0.96
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 25,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 727.9547992028092,
+        "k_dn_per_s_per_if_median_all": 727.232607925604,
+        "median_effective_exposure_sec_kept": 0.5811755728011563,
+        "scatter_fraction_kept": 0.02261839034392677,
+        "sky_if_frames": 20,
+        "sky_if_median": 0.0004345,
+        "sky_if_range": [
+          -0.0043485,
+          0.004014
+        ],
+        "sun_distance_au_range_kept": [
+          5.286633062864448,
+          9.517177594302186
+        ],
+        "sun_distance_inverse_square_exponent": 0.9700426872945453,
+        "sun_distance_inverse_square_exponent_error": 0.022031945870208295,
+        "systems_kept": [
+          "JUPITER",
+          "SATURN"
+        ]
+      }
     },
     "vgiss_2_nac": {
-      "calibrated_sky_if_for_1p5_dn_at_1s": 0.002264174008222991,
-      "degrees_of_freedom": 20,
-      "exposure_exponent": 0.9893296385144169,
-      "exposure_exponent_error": 0.009869768551997692,
-      "exposure_sec_range_kept": [
-        0.12,
-        46.08
-      ],
-      "follows_model": true,
-      "frames_clipped": [
-        "C0960158"
-      ],
-      "frames_fitted": 24,
-      "frames_kept": 23,
-      "k_dn_per_s_per_if_geomean_kept": 662.4932512043349,
-      "k_dn_per_s_per_if_median_all": 657.7113060235508,
-      "median_effective_exposure_sec_kept": 0.940561636960919,
-      "scatter_fraction_kept": 0.03888165351790846,
-      "sky_if_frames": 18,
-      "sky_if_median": 0.0011,
-      "sky_if_range": [
-        -0.001,
-        0.23370000000000002
-      ],
-      "sun_distance_au_range_kept": [
-        5.3296578489881155,
-        30.214077584552623
-      ],
-      "sun_distance_inverse_square_exponent": 0.986216871147691,
-      "sun_distance_inverse_square_exponent_error": 0.014316130368569201,
-      "systems_kept": [
-        "JUPITER",
-        "NEPTUNE",
-        "SATURN",
-        "URANUS"
-      ]
+      "BLUE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0054930413177655835,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 0.9908667223191938,
+        "exposure_exponent_error": 0.010561721540306442,
+        "exposure_sec_range_kept": [
+          0.24,
+          11.52
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C0964713"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 32,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 273.07276847685506,
+        "k_dn_per_s_per_if_median_all": 270.9159118829898,
+        "median_effective_exposure_sec_kept": 1.1389428475530636,
+        "scatter_fraction_kept": 0.04328419946466496,
+        "sky_if_frames": 18,
+        "sky_if_median": 0.0012500000000000002,
+        "sky_if_range": [
+          -0.0886,
+          0.27080000000000004
+        ],
+        "sun_distance_au_range_kept": [
+          5.328514153488458,
+          30.214230154802515
+        ],
+        "sun_distance_inverse_square_exponent": 1.0179365190116707,
+        "sun_distance_inverse_square_exponent_error": 0.009812477494147879,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "CLEAR": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0022762416975960482,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9925621044295683,
+        "exposure_exponent_error": 0.007173681999716652,
+        "exposure_sec_range_kept": [
+          0.12,
+          46.08
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C2063650",
+          "C0960158"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 41,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 658.980986766106,
+        "k_dn_per_s_per_if_median_all": 657.1634352407611,
+        "median_effective_exposure_sec_kept": 0.9409505989901601,
+        "scatter_fraction_kept": 0.029468307889718014,
+        "sky_if_frames": 17,
+        "sky_if_median": 0.0013000000000000002,
+        "sky_if_range": [
+          -0.001,
+          0.23370000000000002
+        ],
+        "sun_distance_au_range_kept": [
+          5.3296578489881155,
+          30.214077584552623
+        ],
+        "sun_distance_inverse_square_exponent": 0.9826209574771967,
+        "sun_distance_inverse_square_exponent_error": 0.01038283838524636,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "GREEN": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.01068924399840506,
+        "degrees_of_freedom": 17,
+        "exposure_exponent": 0.9916451491728251,
+        "exposure_exponent_error": 0.025590318085339892,
+        "exposure_sec_range_kept": [
+          0.12,
+          15.36
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C0943859",
+          "C0964932",
+          "C2024007",
+          "C0949240"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 20,
+        "frames_tried": 33,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 140.32797831388402,
+        "k_dn_per_s_per_if_median_all": 139.95296613192426,
+        "median_effective_exposure_sec_kept": 1.6999755616931096,
+        "scatter_fraction_kept": 0.053718338681585716,
+        "sky_if_frames": 16,
+        "sky_if_median": 0.004200000000000001,
+        "sky_if_range": [
+          -0.0094,
+          0.3965
+        ],
+        "sun_distance_au_range_kept": [
+          5.306675867225581,
+          30.21415085515534
+        ],
+        "sun_distance_inverse_square_exponent": 1.0013493369039252,
+        "sun_distance_inverse_square_exponent_error": 0.030776697042096245,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "ORANGE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.02469718287516259,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 0.9872478765377981,
+        "exposure_exponent_error": 0.012351443588428806,
+        "exposure_sec_range_kept": [
+          0.24,
+          30.72
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C2023716"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 31,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 60.73567206357438,
+        "k_dn_per_s_per_if_median_all": 60.03441843456072,
+        "median_effective_exposure_sec_kept": 3.037068483329998,
+        "scatter_fraction_kept": 0.04801486874476382,
+        "sky_if_frames": 19,
+        "sky_if_median": 0.004200000000000001,
+        "sky_if_range": [
+          -0.0111,
+          0.0567
+        ],
+        "sun_distance_au_range_kept": [
+          5.30667515092297,
+          30.214555650987524
+        ],
+        "sun_distance_inverse_square_exponent": 1.0098225686552011,
+        "sun_distance_inverse_square_exponent_error": 0.012712560755993835,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "UV": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.07201385876284719,
+        "degrees_of_freedom": 20,
+        "exposure_exponent": 1.0283615941372295,
+        "exposure_exponent_error": 0.018721918824900746,
+        "exposure_sec_range_kept": [
+          1.44,
+          61.44
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1115543"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 23,
+        "frames_tried": 34,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 20.829324046357975,
+        "k_dn_per_s_per_if_median_all": 20.90282793396184,
+        "median_effective_exposure_sec_kept": 6.074178210728313,
+        "scatter_fraction_kept": 0.06083645088607926,
+        "sky_if_frames": 17,
+        "sky_if_median": 0.0066,
+        "sky_if_range": [
+          -0.024300000000000002,
+          0.0833
+        ],
+        "sun_distance_au_range_kept": [
+          5.321083001559328,
+          30.214521351919444
+        ],
+        "sun_distance_inverse_square_exponent": 1.0425449475380704,
+        "sun_distance_inverse_square_exponent_error": 0.013800706812833867,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "VIOLET": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0072744844543183055,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.99198990833451,
+        "exposure_exponent_error": 0.008412000408348493,
+        "exposure_sec_range_kept": [
+          0.09,
+          11.52
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C0944158",
+          "C0982413"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 39,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 206.2001794655791,
+        "k_dn_per_s_per_if_median_all": 206.1744367783019,
+        "median_effective_exposure_sec_kept": 1.1460782585330036,
+        "scatter_fraction_kept": 0.04509038399696245,
+        "sky_if_frames": 16,
+        "sky_if_median": 0.00025,
+        "sky_if_range": [
+          -0.26530000000000004,
+          0.0137
+        ],
+        "sun_distance_au_range_kept": [
+          5.311260183009353,
+          30.2142466007816
+        ],
+        "sun_distance_inverse_square_exponent": 1.0174884558954587,
+        "sun_distance_inverse_square_exponent_error": 0.00917640141387875,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      }
     },
     "vgiss_2_wac": {
-      "calibrated_sky_if_for_1p5_dn_at_1s": 0.0004208297285748071,
-      "degrees_of_freedom": 19,
-      "exposure_exponent": 0.9838421545260543,
-      "exposure_exponent_error": 0.005740561698694675,
-      "exposure_sec_range_kept": [
-        0.06,
-        11.52
-      ],
-      "follows_model": true,
-      "frames_clipped": [
-        "C2038146",
-        "C4417943"
-      ],
-      "frames_fitted": 24,
-      "frames_kept": 22,
-      "k_dn_per_s_per_if_geomean_kept": 3564.3869673369772,
-      "k_dn_per_s_per_if_median_all": 3524.6157048521645,
-      "median_effective_exposure_sec_kept": 1.138928521785374,
-      "scatter_fraction_kept": 0.06217643876738745,
-      "sky_if_frames": 23,
-      "sky_if_median": -0.00029,
-      "sky_if_range": [
-        -0.0015,
-        0.0218
-      ],
-      "sun_distance_au_range_kept": [
-        5.33127445720044,
-        30.213589642648817
-      ],
-      "sun_distance_inverse_square_exponent": 1.0182013117317428,
-      "sun_distance_inverse_square_exponent_error": 0.009153673739168694,
-      "systems_kept": [
-        "JUPITER",
-        "NEPTUNE",
-        "SATURN",
-        "URANUS"
-      ]
+      "BLUE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0008119610604392128,
+        "degrees_of_freedom": 18,
+        "exposure_exponent": 0.9826330950583013,
+        "exposure_exponent_error": 0.012427642901472727,
+        "exposure_sec_range_kept": [
+          0.06,
+          0.96
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C2060627",
+          "C1141052",
+          "C4414427"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 21,
+        "frames_tried": 43,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 1847.3792316944453,
+        "k_dn_per_s_per_if_median_all": 1843.2349359068808,
+        "median_effective_exposure_sec_kept": 0.11761477061472357,
+        "scatter_fraction_kept": 0.032399384604848404,
+        "sky_if_frames": 18,
+        "sky_if_median": 0.00035,
+        "sky_if_range": [
+          -0.009600000000000001,
+          0.015300000000000001
+        ],
+        "sun_distance_au_range_kept": [
+          5.330204827449099,
+          30.213626119275062
+        ],
+        "sun_distance_inverse_square_exponent": 1.0070261638777676,
+        "sun_distance_inverse_square_exponent_error": 0.009360271468519109,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "CH4_JS": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.040623741849957845,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 1.0472827547806052,
+        "exposure_exponent_error": 0.024342834184526166,
+        "exposure_sec_range_kept": [
+          1.92,
+          111.36
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 41,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 36.92422046054225,
+        "k_dn_per_s_per_if_median_all": 36.83809460794786,
+        "median_effective_exposure_sec_kept": 5.6454433547307,
+        "scatter_fraction_kept": 0.026281637573785835,
+        "sky_if_frames": 22,
+        "sky_if_median": 0.0052499999999999995,
+        "sky_if_range": [
+          -0.0007,
+          0.016900000000000002
+        ],
+        "sun_distance_au_range_kept": [
+          5.320853525356328,
+          30.214559146264442
+        ],
+        "sun_distance_inverse_square_exponent": 1.0537320095665599,
+        "sun_distance_inverse_square_exponent_error": 0.023824172779144743,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "CH4_U": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.01788879490421986,
+        "degrees_of_freedom": 18,
+        "exposure_exponent": 0.9820006320502914,
+        "exposure_exponent_error": 0.03066815734061151,
+        "exposure_sec_range_kept": [
+          15.36,
+          46.08
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1142459",
+          "C1141811",
+          "C1083911"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 21,
+        "frames_tried": 51,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 83.8513722154732,
+        "k_dn_per_s_per_if_median_all": 82.59741681426127,
+        "median_effective_exposure_sec_kept": 3.791222601573674,
+        "scatter_fraction_kept": 0.06302663449914381,
+        "sky_if_frames": 19,
+        "sky_if_median": 0.0005,
+        "sky_if_range": [
+          -0.0183,
+          0.006900000000000001
+        ],
+        "sun_distance_au_range_kept": [
+          19.118848533609185,
+          30.21389371522728
+        ],
+        "sun_distance_inverse_square_exponent": 0.9260480365533366,
+        "sun_distance_inverse_square_exponent_error": 0.02921866163696744,
+        "systems_kept": [
+          "NEPTUNE",
+          "URANUS"
+        ]
+      },
+      "CLEAR": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0004208297285748071,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9838421545260543,
+        "exposure_exponent_error": 0.005740561698694675,
+        "exposure_sec_range_kept": [
+          0.06,
+          11.52
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C2038146",
+          "C4417943"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 45,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 3564.3869673369772,
+        "k_dn_per_s_per_if_median_all": 3477.019870308679,
+        "median_effective_exposure_sec_kept": 1.138928521785374,
+        "scatter_fraction_kept": 0.06217643876738745,
+        "sky_if_frames": 21,
+        "sky_if_median": -0.00029,
+        "sky_if_range": [
+          -0.0011500000000000002,
+          0.0218
+        ],
+        "sun_distance_au_range_kept": [
+          5.33127445720044,
+          30.213589642648817
+        ],
+        "sun_distance_inverse_square_exponent": 1.0182013117317428,
+        "sun_distance_inverse_square_exponent_error": 0.009153673739168694,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "GREEN": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0014009113889059668,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 0.9699054509449818,
+        "exposure_exponent_error": 0.014555608048892998,
+        "exposure_sec_range_kept": [
+          0.04,
+          15.36
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 32,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 1070.7315336849506,
+        "k_dn_per_s_per_if_median_all": 1035.6527499680283,
+        "median_effective_exposure_sec_kept": 0.18982065657154917,
+        "scatter_fraction_kept": 0.08994344352479176,
+        "sky_if_frames": 20,
+        "sky_if_median": -0.00075,
+        "sky_if_range": [
+          -0.0071,
+          0.092
+        ],
+        "sun_distance_au_range_kept": [
+          5.3268596835466555,
+          30.213611167178136
+        ],
+        "sun_distance_inverse_square_exponent": 1.0161556007075012,
+        "sun_distance_inverse_square_exponent_error": 0.018093724326812922,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "ORANGE": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0051535957942503855,
+        "degrees_of_freedom": 19,
+        "exposure_exponent": 0.9510011336595798,
+        "exposure_exponent_error": 0.01887360764593923,
+        "exposure_sec_range_kept": [
+          0.18,
+          7.68
+        ],
+        "follows_model": true,
+        "frames_clipped": [
+          "C1139929",
+          "C4412230"
+        ],
+        "frames_fitted": 24,
+        "frames_kept": 22,
+        "frames_tried": 36,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 291.05891495671364,
+        "k_dn_per_s_per_if_median_all": 289.61911365187166,
+        "median_effective_exposure_sec_kept": 0.7056014977363158,
+        "scatter_fraction_kept": 0.03410437687808872,
+        "sky_if_frames": 20,
+        "sky_if_median": 0.003,
+        "sky_if_range": [
+          -0.009300000000000001,
+          0.0213
+        ],
+        "sun_distance_au_range_kept": [
+          5.320853179134369,
+          30.21366888477242
+        ],
+        "sun_distance_inverse_square_exponent": 0.962631557403454,
+        "sun_distance_inverse_square_exponent_error": 0.020833843718788048,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      },
+      "SODIUM": {
+        "follows_model": null,
+        "frames": [
+          "C2061607",
+          "C2076039",
+          "C2065036"
+        ],
+        "frames_clipped": [],
+        "frames_fitted": 3,
+        "frames_tried": 15,
+        "has_value": false,
+        "normalized_values": [
+          24.357830241945802,
+          27.151932635659332,
+          28.19737125091161
+        ],
+        "note": "fewer than 6 usable frames, so no exponent test"
+      },
+      "VIOLET": {
+        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0018801206508610878,
+        "degrees_of_freedom": 21,
+        "exposure_exponent": 0.9914255613256047,
+        "exposure_exponent_error": 0.011290232905052698,
+        "exposure_sec_range_kept": [
+          0.09,
+          2.88
+        ],
+        "follows_model": true,
+        "frames_clipped": [],
+        "frames_fitted": 24,
+        "frames_kept": 24,
+        "frames_tried": 31,
+        "has_value": true,
+        "k_dn_per_s_per_if_geomean_kept": 797.8211394641115,
+        "k_dn_per_s_per_if_median_all": 794.3948011469402,
+        "median_effective_exposure_sec_kept": 0.2859927255531474,
+        "scatter_fraction_kept": 0.044415533115395506,
+        "sky_if_frames": 21,
+        "sky_if_median": -0.0005,
+        "sky_if_range": [
+          -0.012400000000000001,
+          0.057800000000000004
+        ],
+        "sun_distance_au_range_kept": [
+          5.327618983491064,
+          30.213607606775568
+        ],
+        "sun_distance_inverse_square_exponent": 1.0092056259859816,
+        "sun_distance_inverse_square_exponent_error": 0.010434483258340578,
+        "systems_kept": [
+          "JUPITER",
+          "NEPTUNE",
+          "SATURN",
+          "URANUS"
+        ]
+      }
     }
   },
   "frames_tried_per_camera_at_most": 60,

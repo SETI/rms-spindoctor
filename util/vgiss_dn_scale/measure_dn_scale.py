@@ -28,10 +28,11 @@ then normalized to the exposure ``t`` and to the target's Sun distance ``r``:
 
     K = k_frame / (t * (r_ref / r) ** 2)
 
-in raw DN per second per unit I/F at the reference distance ``r_ref``.  Only clear-filter
-frames in the low gain state with a lit shutter mode are used (the scan rate is kept in the
-table): the per-filter throughput is
-a separate matter (issue 885), and other filters take the clear scale.
+in raw DN per second per unit I/F at the reference distance ``r_ref``.  Only frames in the low
+gain state with a lit shutter mode are used (the scan rate is kept in the table).  Each
+camera's frames are grouped by the label's ``FILTER_NAME`` and each (camera, filter) group is
+fitted on its own, since a filter's passband sets its raw DN per unit I/F.  A filter with
+fewer than ``MIN_FRAMES_FOR_VALUE`` kept frames is reported and given no value.
 
 The target's Sun distance is the heliocentric distance of its planet's barycenter at the
 frame's start time, from the planetary ephemeris and the leapseconds kernel under
@@ -128,12 +129,27 @@ LIT_SHUTTER_MODES = ('NAONLY', 'WAONLY', 'BOTSIM', 'BOTALT', 'BSIMAN')
 #: The fewest usable frames for which a camera's exponents are fitted.
 MIN_FRAMES_FOR_EXPONENTS = 6
 
+#: The fewest kept frames a (camera, filter) group needs for its value to be stated.
+MIN_FRAMES_FOR_VALUE = 6
+
+#: The largest fractional scatter of a group's normalized values for its value to be stated.
+MAX_SCATTER_FOR_VALUE = 0.15
+
+#: A frame whose normalized value lies more than this many robust sigmas from the group's
+#: median (in the logarithm) is clipped before the exponents are fitted, and the robust
+#: sigma has this floor so that a tight group does not clip its good frames.
+RATIO_CLIP_SIGMAS = 3.0
+MIN_RATIO_SIGMA = 0.03
+
 CAMERAS = {
     ('VOYAGER 1', 'NARROW ANGLE CAMERA'): 'vgiss_1_nac',
     ('VOYAGER 1', 'WIDE ANGLE CAMERA'): 'vgiss_1_wac',
     ('VOYAGER 2', 'NARROW ANGLE CAMERA'): 'vgiss_2_nac',
     ('VOYAGER 2', 'WIDE ANGLE CAMERA'): 'vgiss_2_wac',
 }
+
+#: Filter names that are not a wheel position that views the target.
+NON_IMAGING_FILTERS = {'', 'NULL', 'N/A', 'UNK'}
 
 #: Each lit target's planet system (the planets, their rings, and their largest moons).  The
 #: system's barycenter distance from the Sun stands for the target's.  Targets outside it
@@ -203,38 +219,39 @@ def _spread_order(count: int) -> list[int]:
 
 
 def _candidates(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Each camera's clear, low-gain, normal-shutter frames in the order they are tried.
+    """Each camera and filter's low-gain, lit-shutter frames in the order they are tried.
 
-    Within one camera the planet systems take turns, and within a system the frames follow
-    :func:`_spread_order` over the sorted exposures, so any prefix of the list spans the
-    camera's exposures and Sun distances.
+    Within one camera and filter the planet systems take turns, and within a system the
+    frames follow :func:`_spread_order` over the sorted exposures, so any prefix of the list
+    spans the camera's exposures and Sun distances.
 
     Parameters:
         rows: The CALIB rows of the readable volumes.
 
     Returns:
-        The ordered candidate rows of each camera, each with its ``camera`` and ``system``.
+        The ordered candidate rows of each (camera, filter), each with its ``camera`` and
+        ``system``.
     """
-    pools: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    pools: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         camera = CAMERAS.get((row['host'], row['instrument']))
         system = SYSTEM_OF_TARGET.get(row['target'])
         if (
             camera is None
             or system is None
-            or row['filter'] != 'CLEAR'
+            or row['filter'] in NON_IMAGING_FILTERS
             or row['gain'] != 'LOW'
             or row['shutter'] not in LIT_SHUTTER_MODES
             or row['edit'] != '1:1'
             or row['exposure_sec'] <= 0.0
         ):
             continue
-        pools[(camera, system)].append({**row, 'camera': camera, 'system': system})
-    ordered: dict[str, list[dict[str, Any]]] = {}
-    for camera in sorted(set(CAMERAS.values())):
+        pools[(camera, row['filter'], system)].append({**row, 'camera': camera, 'system': system})
+    ordered: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for camera, filter_name in sorted({(cam, flt) for cam, flt, _ in pools}):
         queues = []
-        for (cam, _system), pool in sorted(pools.items()):
-            if cam != camera:
+        for (cam, flt, _system), pool in sorted(pools.items()):
+            if cam != camera or flt != filter_name:
                 continue
             pool = sorted(pool, key=lambda r: (r['exposure_sec'], r['frame']))
             seen: set[int] = set()
@@ -244,7 +261,7 @@ def _candidates(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
                     seen.add(i)
                     queue.append(pool[i])
             queues.append(queue)
-        ordered[camera] = [
+        ordered[(camera, filter_name)] = [
             queue[i] for i in range(max(map(len, queues))) for queue in queues if i < len(queue)
         ]
     return ordered
@@ -396,14 +413,25 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``, and the
     summary states the median sky level of the frames' GEOMED products beside it.
     """
+    all_fits = fits
     t = np.array([f['exposure_sec'] for f in fits])
     r = np.array([f['sun_au'] for f in fits])
     k = np.array([f['k_dn_per_if'] for f in fits])
     ratio = k / (t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)
+    # A frame far from the group's median normalized value is clipped first: free exponents
+    # would otherwise absorb a cluster of such frames and leave the group's value spread.
+    log_all = np.log(ratio)
+    median_log = float(np.median(log_all))
+    sigma_log = max(1.4826 * float(np.median(np.abs(log_all - median_log))), MIN_RATIO_SIGMA)
+    near = np.abs(log_all - median_log) <= RATIO_CLIP_SIGMAS * sigma_log
+    ratio_clipped = [f['frame'] for f, ok in zip(all_fits, near, strict=True) if not ok]
+    fits = [f for f, ok in zip(all_fits, near, strict=True) if ok]
+    t, r, k, ratio = t[near], r[near], k[near], ratio[near]
     if len(fits) < MIN_FRAMES_FOR_EXPONENTS:
         return {
-            'frames_fitted': len(fits),
+            'frames_fitted': len(all_fits),
             'frames': [f['frame'] for f in fits],
+            'frames_clipped': ratio_clipped,
             'normalized_values': [float(x) for x in ratio],
             'follows_model': None,
             'note': f'fewer than {MIN_FRAMES_FOR_EXPONENTS} usable frames, so no exponent test',
@@ -412,7 +440,7 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     coef, err, keep, _sigma, dof = _clipped_fit(design, np.log(k))
     log_ratio = np.log(ratio[keep])
     spread_log = float(np.std(log_ratio, ddof=1))
-    clipped = 1.0 - keep.sum() / len(fits)
+    clipped = 1.0 - keep.sum() / len(all_fits)
     follows = bool(
         abs(coef[1] - 1.0) <= EXPONENT_TOLERANCE
         and abs(coef[2] - 1.0) <= EXPONENT_TOLERANCE
@@ -427,9 +455,10 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
         'sky_if_frames': int(skies.size),
         'sky_if_median': float(np.median(skies)) if skies.size else None,
         'sky_if_range': [float(skies.min()), float(skies.max())] if skies.size else None,
-        'frames_fitted': len(fits),
+        'frames_fitted': len(all_fits),
         'frames_kept': int(keep.sum()),
-        'frames_clipped': [f['frame'] for f, k_ in zip(fits, keep, strict=True) if not k_],
+        'frames_clipped': ratio_clipped
+        + [f['frame'] for f, k_ in zip(fits, keep, strict=True) if not k_],
         'exposure_sec_range_kept': [float(t[keep].min()), float(t[keep].max())],
         'sun_distance_au_range_kept': [float(r[keep].min()), float(r[keep].max())],
         'systems_kept': sorted({f['system'] for f, k_ in zip(fits, keep, strict=True) if k_}),
@@ -454,7 +483,7 @@ def main() -> None:
     rows, skipped = _load_rows(holdings)
     _furnish_ephemeris()
     chosen: list[dict[str, Any]] = []
-    for queue in _candidates(rows).values():
+    for (_camera, _filter), queue in _candidates(rows).items():
         good = 0
         for row in queue[:MAX_TRIED]:
             if good >= GOOD_WANTED:
@@ -466,6 +495,7 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     fields = [
         'camera',
+        'filter',
         'system',
         'volume',
         'frame',
@@ -498,9 +528,18 @@ def main() -> None:
         'cameras': {},
     }
     for camera in sorted(set(CAMERAS.values())):
-        good = [r for r in chosen if r['camera'] == camera and r['status'] == 'ok']
-        if good:
-            summary['cameras'][camera] = _camera_summary(good)
+        entry: dict[str, Any] = {}
+        for filter_name in sorted({r['filter'] for r in chosen if r['camera'] == camera}):
+            group = [r for r in chosen if r['camera'] == camera and r['filter'] == filter_name]
+            good = [r for r in group if r['status'] == 'ok']
+            summary_f = _camera_summary(good) if good else {'frames_fitted': 0}
+            summary_f['frames_tried'] = len(group)
+            summary_f['has_value'] = (
+                summary_f.get('frames_kept', 0) >= MIN_FRAMES_FOR_VALUE
+                and summary_f.get('scatter_fraction_kept', 1.0) <= MAX_SCATTER_FOR_VALUE
+            )
+            entry[filter_name] = summary_f
+        summary['cameras'][camera] = entry
     (args.out_dir / 'dn_scale.json').write_text(
         json.dumps(summary, indent=2, sort_keys=True) + '\n'
     )
