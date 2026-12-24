@@ -25,7 +25,7 @@ detector:
 # The spokes are 120 seeded dark wedges of nominal contrast -0.5 and nominal width 1 deg in
 # longitude.  Each wedge draws its contrast from -0.5 to -0.25 and its full width from 0.5 to
 # 1.5 deg before the radial taper.  They are spread over the
-# outer half of the B ring's width, from 104,775 to 116,287 km (5,239 to 5,814 px).  They are
+# outer half of the B ring's width, from 104,775 to 116,290 km (5,239 to 5,814 px).  They are
 # truth-side albedo clutter that the navigator was never told about: strong non-radial
 # brightness edges inside the B ring's navigable outer edge, the moving-confounder regime of
 # real B-ring frames.  The planted offset must be recovered from the band edges through
@@ -71,8 +71,8 @@ ring_system:
   azimuthal:
     spokes:
       count: 120
-      r_inner_km: 104774.72299691831
-      r_outer_km: 116289.9655243895
+      r_inner_km: 104774.72
+      r_outer_km: 116289.97
       contrast: -0.5
       width_deg: 1.0
 artifacts:

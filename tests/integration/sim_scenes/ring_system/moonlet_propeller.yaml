@@ -152,17 +152,17 @@ ring_system:
       outer_orbit:
         sigma_a_km: 0.808255
   moonlets:
-  - a_km: 133584.00087592076
+  - a_km: 133584.0008
     lam_deg: -0.5
-    radius_km: 14.060000007990821
+    radius_km: 14.06
     amplitude: 0.5
-  - a_km: 134899.9983766687
+  - a_km: 134899.9983
     lam_deg: 0.0
-    radius_km: 9.25000000525712
+    radius_km: 9.25
     amplitude: 0.5
     propeller:
       length_deg: 1.0
-      width_km: 37.00000002102848
+      width_km: 37
       contrast: -1.0
 artifacts:
   instrument_defaults: [noise]

@@ -94,7 +94,7 @@ bodies:
   semi_c_px: 15066.992
   sub_observer_lat_deg: 15.0
   rotation_z: 184.0
-  range_km: 666661.0
+  range_km: 666660.654
 sun:
   illumination_angle: 71.785945
   phase_angle: 30.0
@@ -102,7 +102,7 @@ ring_system:
   planet: SATURN
   # The range of the modeled frame: its scale of 4 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
-  range_km: 666661.0
+  range_km: 666660.654
   geometry:
     center_v: -1538.307
     center_u: -28540.754
@@ -116,50 +116,50 @@ ring_system:
       albedo: 0.8
       navigable: true
       orbit:
-        a_km: 117569.47307636152
-        ae_km: 22.890011891170428
+        a_km: 117569.412
+        ae_km: 22.89
         long_peri_deg: 66.89
         rate_peri_deg_per_day: 0.0
         modes:
-          - {m: 2, amp_km: 37.94001970952407, peri_deg: 58.6}
+          - {m: 2, amp_km: 37.94, peri_deg: 58.6}
     - name: HUYGENS_RINGLET
       kind: ringlet
       tau: 1.0
-      width_km: 19.604010184119925
+      width_km: 19.604
       albedo: 0.8
       navigable: true
-      orbit: {a_km: 117805.61319903434, ae_km: 27.810014447070756, long_peri_deg: 137.53, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117805.552, ae_km: 27.81, long_peri_deg: 137.53, rate_peri_deg_per_day: 0.0}
     - kind: ringlet
       tau: 0.3
-      width_km: 1.7300008987210502
+      width_km: 1.73
       albedo: 0.8
-      orbit: {a_km: 117907.10125175654, ae_km: 7.630003963723476, long_peri_deg: 153.21, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117907.04, ae_km: 7.63, long_peri_deg: 153.21, rate_peri_deg_per_day: 0.0}
     - name: CASSINI_DIVISION
       kind: edge
       side: out
       tau: 0.05
       albedo: 0.4
       navigable: true
-      orbit: {a_km: 117930.96126415161, ae_km: 2.2000011428822606, long_peri_deg: 248.98, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 117930.9, ae_km: 2.2, long_peri_deg: 248.98, rate_peri_deg_per_day: 0.0}
     - name: HERSCHEL_GAP
       kind: gap
       tau: 0.05
-      width_km: 103.31605367182893
+      width_km: 103.316
       navigable: true
-      orbit: {a_km: 118188.48139793119, ae_km: 8.270004296198316, long_peri_deg: 347.32, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118188.42, ae_km: 8.27, long_peri_deg: 347.32, rate_peri_deg_per_day: 0.0}
     - name: HERSCHEL_RINGLET
       kind: ringlet
       tau: 0.3
-      width_km: 27.632014354601193
+      width_km: 27.632
       albedo: 0.4
       navigable: true
-      orbit: {a_km: 118234.36142176548, ae_km: 1.4900007740429855, long_peri_deg: 172.81, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118234.3, ae_km: 1.49, long_peri_deg: 172.81, rate_peri_deg_per_day: 0.0}
     - name: RUSSELL_GAP
       kind: gap
       tau: 0.05
-      width_km: 34.61201798065491
+      width_km: 34.612
       navigable: true
-      orbit: {a_km: 118589.9816065072, ae_km: 7.600003948138718, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 118589.92, ae_km: 7.6, long_peri_deg: 236.73, rate_peri_deg_per_day: 0.0}
 offset_v: 13.71
 offset_u: 31.26
 offset_rotation_deg: 0.0115
