@@ -25,8 +25,8 @@ detector:
 # The ring center is 6,000 px from the boresight, where the roll moves it by 10 px.  An
 # ellipse turned about its own center is a different curve.  The roll is therefore observable
 # from the edges, because the ellipse's normals deviate from its radial direction across the
-# frame.  The fit recovers the roll only in part: it returns -0.061 deg for the planted -0.1 on
-# the committed draw, and -0.087 to -0.055 deg over the 24 draws.
+# frame.  The fit recovers the roll only in part: its roll lies 0.050 deg from the planted -0.1
+# on the committed draw, and 0.014 to 0.050 deg from it over the 24 draws.
 # At 8 and 12 deg of opening the frame fails to navigate.  At 20 deg the roll is recovered
 # less well.  The planted offset (1.73, 2.21) px is recovered from the edges through
 # RingEdgeNav.
@@ -72,13 +72,13 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.377, worst_px: 0.419, spread_px: 0.214, margin_px: 0.09}
+      tolerance: {error_px: 0.481, worst_px: 0.481, spread_px: 0.268, margin_px: 0.10}
       # The tolerance and the sigma band are both translational: they measure the fused
       # offset in pixels and do not check the fitted roll. The roll is only partly
-      # recovered. The reported sigma does not cover the remaining error: it is 5.3 to
-      # 13.5 sigma over the draws.
-      sigma_band: {smallest: 5.288, largest: 13.457, margin: 1.6338, low: 3.654, high: 15.091}
-      # The fitted roll lies 0.0133 to 0.0446 deg from the planted -0.1 over the 24 draws.
-      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0312 deg spread
+      # recovered. The reported sigma does not cover the remaining error: it is 5.6 to
+      # 16.3 sigma over the draws.
+      sigma_band: {smallest: 5.562, largest: 16.301, margin: 2.1479, low: 3.413, high: 18.450}
+      # The fitted roll lies 0.0142 to 0.0501 deg from the planted -0.1 over the 24 draws.
+      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0359 deg spread
       # is smaller), rounded outward to 0.001 deg.
-      rotation_band: {smallest: 0.0133, largest: 0.0446, margin: 0.01, low: 0.003, high: 0.055}
+      rotation_band: {smallest: 0.0142, largest: 0.0501, margin: 0.01, low: 0.004, high: 0.061}

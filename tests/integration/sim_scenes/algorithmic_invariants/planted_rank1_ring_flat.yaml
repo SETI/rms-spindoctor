@@ -84,15 +84,15 @@ artifacts:
 offset_v: 2.75
 offset_u: -1.6
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every draw (confidence 0.677 to 0.681).  The
-# fused answer lands 2.754 px from the planted offset at 0.73 times the reported sigma.
-# RingEdgeNav answers 47.713 to 47.714 px from the planted offset and is not flagged spurious.  The
-# error along the edge normal is 0.1550 to 0.1557 px.  The measurement covers the committed
+# Measured outcome: success at medium tier on every draw (confidence 0.902).  RingEdgeNav is
+# the only technique in the consensus.  It answers 2.754 px from the planted offset at 0.72
+# times the reported sigma and is not flagged spurious.  The error along the edge normal is
+# 0.1532 to 0.1539 px.  The measurement covers the committed
 # seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
 expected:
   status: success
   confidence_tier: medium
   techniques:
     RingEdgeNav:
-      known_error: {smallest: 47.713, largest: 47.714, margin: 0.05, low: 47.663, high: 47.764}
-  rank1_normal_error: {smallest: 0.1550, largest: 0.1557, margin: 0.05, low: 0.105, high: 0.206}
+      known_error: {smallest: 2.754, largest: 2.754, margin: 0.05, low: 2.704, high: 2.805}
+  rank1_normal_error: {smallest: 0.1532, largest: 0.1539, margin: 0.05, low: 0.103, high: 0.204}

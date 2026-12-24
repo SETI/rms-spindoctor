@@ -2723,7 +2723,7 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part, at -0.087 to -0.056 degrees over the 24 draws. The edge regime of the production
+  part: over the 24 draws its roll lies 0.014 to 0.050 degrees from the planted one. The edge regime of the production
   ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
@@ -4594,8 +4594,8 @@ The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet``
 spokes over the outer half of the B ring's width) recovers the planted offset from the
 catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
 bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
-from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the planted offset, at
-7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
+from the catalog edges alone, but the answer lands 2.907 px from the planted offset, at
+7.57 times its reported sigma. The cause of that error is not established. The
 scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only when the ring plane's radial resolution,
