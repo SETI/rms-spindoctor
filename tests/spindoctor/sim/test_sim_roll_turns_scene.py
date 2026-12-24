@@ -337,10 +337,10 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
             {
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 8.0,
+                'width_km': 8.0,
                 'orbit': {
-                    'a_px': 26.0,
-                    'ae_px': 0.0,
+                    'a_km': 26.0,
+                    'ae_km': 0.0,
                     'long_peri_deg': 0.0,
                     'rate_peri_deg_per_day': 0.0,
                 },

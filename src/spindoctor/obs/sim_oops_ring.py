@@ -68,7 +68,7 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
 
     Returns:
         The ring system when it sets its planet, that planet is one of the scene's
-        ellipsoid bodies, it sets its range, its projection is not forced to
+        ellipsoid bodies, its projection is not forced to
         orthographic, and it is not edge-on (an edge-on system has no plane to project
         onto); None otherwise.  A scene on the automatic projection registers its ring
         plane whichever projection the rule picks: a system with a navigable feature is
@@ -80,7 +80,7 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
         has navigable ring features.
     """
     ring = scene.ring_system
-    if ring is None or ring.planet is None or ring.range_km is None:
+    if ring is None or ring.planet is None:
         return None
     if ring.geometry.opening_deg_obs == 0.0 or scene.camera_projection == 'orthographic':
         return None
@@ -178,7 +178,6 @@ def register_ring_system(
         The names under which the ring system is registered.
     """
     assert ring.planet is not None
-    assert ring.range_km is not None
     distance = float(ring.range_km)
     km_per_pixel = distance * scale
     geometry = ring.geometry

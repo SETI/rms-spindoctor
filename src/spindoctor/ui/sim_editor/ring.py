@@ -84,12 +84,12 @@ _SYSTEM_KEYS = tuple(
 )
 # The feature rows whose limits depend on other rows, and the spoke rows likewise.
 _ORBIT_LIMITED = (
-    'orbit.a_px',
-    'orbit.ae_px',
-    'orbit_error.delta_a_px',
-    'orbit_error.delta_ae_px',
+    'orbit.a_km',
+    'orbit.ae_km',
+    'orbit_error.delta_a_km',
+    'orbit_error.delta_ae_km',
 )
-_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_px', 'azimuthal.spokes.r_outer_px')
+_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_km', 'azimuthal.spokes.r_outer_km')
 
 
 def _effective_name(entry: Mapping[str, Any], position: int) -> str:
@@ -247,9 +247,8 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
     """The size that the ring system's range gives, in words, for the label beside its range.
 
     The text gives the km that one ring-plane pixel spans.  When the system has features, it
-    also gives the radius of the outermost one in pixels and in km: a feature given in km
-    is converted to pixels, and one given in pixels to km.  The outermost feature is the
-    one with the largest semimajor axis, counting a band's outer orbit.
+    also gives the radius of the outermost one in pixels and in km.  The outermost feature is
+    the one with the largest semimajor axis, counting a band's outer orbit.
 
     Parameters:
         scene: A scene mapping.
@@ -270,7 +269,7 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
     for feature in system.features or ():
         for orbit in (feature.orbit, getattr(feature, 'outer_orbit', None)):
             if orbit is not None:
-                radii_km.append(orbit.a if orbit.unit == 'km' else orbit.a * km_per_pixel)
+                radii_km.append(orbit.a)
     if radii_km:
         outer_km = max(radii_km)
         text += f'; outermost feature at {outer_km / km_per_pixel:.5g} px ({outer_km:.5g} km)'
@@ -448,9 +447,9 @@ class RingFeaturePanel:
         """Keep the drawn orbit closed, with a positive semimajor axis, as validation
         requires."""
         rows = self.rows()
-        a_row, ae_row = rows['orbit.a_px'], rows['orbit.ae_px']
+        a_row, ae_row = rows['orbit.a_km'], rows['orbit.ae_km']
         a, ae = _shown(a_row), _shown(ae_row)
-        delta_a_row, delta_ae_row = rows['orbit_error.delta_a_px'], rows['orbit_error.delta_ae_px']
+        delta_a_row, delta_ae_row = rows['orbit_error.delta_a_km'], rows['orbit_error.delta_ae_km']
         ae_set = ae if ae_row.is_set() else 0.0
         delta_a = _shown(delta_a_row) if delta_a_row.is_set() else 0.0
         delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
@@ -593,6 +592,6 @@ class RingSystemPanel(BlockPanel):
     def _tie_spokes(self) -> None:
         """Keep the spokes' inner radius below their outer radius, as validation requires."""
         rows = self.controls.all_rows()
-        inner, outer = rows['azimuthal.spokes.r_inner_px'], rows['azimuthal.spokes.r_outer_px']
+        inner, outer = rows['azimuthal.spokes.r_inner_km'], rows['azimuthal.spokes.r_outer_km']
         limit_row(inner, high=_shown(outer) - _step(inner))
         limit_row(outer, low=_shown(inner) + _step(outer))

@@ -16,9 +16,9 @@ orthographic view, and each pixel's own value in perspective
 (:func:`~spindoctor.sim.shared.ring_projection.ring_view_cosine`).
 
 Radial tau profiles by feature kind (``r_e(lam)`` the feature's perturbed
-orbit radius, ``w`` its radial width ``width_px``, distances in ring-plane
-radial units: the scene's ring-plane pixels converted to render pixels by the render
-grid):
+orbit radius, ``w`` its radial width ``width_km``, distances in ring-plane
+radial units: the scene's km converted to ring-plane pixels by the ring system's scale,
+then to render pixels by the render grid):
 
 - ``ringlet``: ``tau`` between ``r_e`` and ``r_e + w``.
 - ``gap``: the same band as a tau suppression (subtracts, clipped at zero).
@@ -31,7 +31,7 @@ grid):
   ``side: 'in'`` mirrors it.  Zero outside the band; the end that carries
   ``tau`` is a step and the other end a bend.
 - ``wave``: a damped radial sinusoid launched at ``r_e``:
-  ``dtau(x) = tau * exp(-x / density_wave_damping_px) * sin(2*pi*x / wavelength_px)`` for
+  ``dtau(x) = tau * exp(-x / density_wave_damping_km) * sin(2*pi*x / wavelength_km)`` for
   ``x = r - r_e >= 0`` and exactly zero upstream (the clamp mirrors the
   azimuthal edge wave's: the envelope grows without bound for ``x < 0``).
   A density-wave train is visual clutter riding on a sheet; its negative
@@ -211,7 +211,7 @@ def render_ring_system(
     illumination_angle_deg: float = 0.0,
     phase_angle_deg: float = 0.0,
     planet: RingPlanet | None = None,
-    km_per_pixel: float = 1.0,
+    km_per_pixel: float,
     time: float = 0.0,
     epoch: float = 0.0,
     grid: RenderGrid,
@@ -517,6 +517,7 @@ def render_ring_system(
         grid=ring_grid,
         unclipped_tau=tau_map,
         render_grid=grid,
+        km_per_pixel=km_per_pixel,
         curved=curved,
         epoch=epoch,
         time=time,
@@ -533,7 +534,9 @@ def render_ring_system(
         propeller = moonlet.propeller
         if propeller is None:
             continue
-        a_m, extent = propeller_radial_reach(moonlet, propeller, grid=grid)
+        a_m, extent = propeller_radial_reach(
+            moonlet, propeller, grid=grid, km_per_pixel=km_per_pixel
+        )
         slices = reach.box(a_m + extent)
         if slices is None:
             continue
@@ -543,7 +546,12 @@ def render_ring_system(
         if not bool(np.any(sel)):
             continue
         factor = propeller_tau_factor(
-            moonlet, propeller, r=r_sub[sel], lam=lam[sub_v, sub_u][sel], grid=grid
+            moonlet,
+            propeller,
+            r=r_sub[sel],
+            lam=lam[sub_v, sub_u][sel],
+            grid=grid,
+            km_per_pixel=km_per_pixel,
         )
         tau_view = tau_map[sub_v, sub_u]
         tau_view[sel] = tau_view[sel] * factor
@@ -589,6 +597,7 @@ def render_ring_system(
             grid=ring_grid,
             photometry=photometry,
             render_grid=grid,
+            km_per_pixel=km_per_pixel,
             squares=curved,
             epoch=epoch,
             time=time,
@@ -603,7 +612,7 @@ def render_ring_system(
     azimuthal = ring_system.azimuthal
     if azimuthal is not None:
         intensity *= azimuthal_intensity_factor(
-            azimuthal, r=r, lam=lam, grid=grid, spokes_seed=spokes_seed
+            azimuthal, r=r, lam=lam, grid=grid, km_per_pixel=km_per_pixel, spokes_seed=spokes_seed
         )
 
     # Moonlet discs: opaque point-like bodies at the ring's depth.  Each
@@ -622,6 +631,7 @@ def render_ring_system(
             center_u=center_u,
             projection=projection,
             grid=grid,
+            km_per_pixel=km_per_pixel,
         )
         if disc is None:
             continue
@@ -996,6 +1006,7 @@ def _shadow_caster(
             placed=placed,
             moonlets=tuple(ring_system.moonlets or ()),
             grid=grid,
+            km_per_pixel=km_per_pixel,
             epoch=epoch,
             time=time,
         ),

@@ -122,13 +122,13 @@ def _orbit() -> RingOrbit:
     """An orbit with two m-modes and an edge wave."""
     return _ring_orbit(
         {
-            'a_px': 300.3,
-            'ae_px': 3.7,
+            'a_km': 300.3,
+            'ae_km': 3.7,
             'long_peri_deg': 10.1,
-            'modes': [{'m': 3, 'amp_px': 0.53, 'peri_deg': 20.7}, {'m': 5, 'amp_px': 0.21}],
+            'modes': [{'m': 3, 'amp_km': 0.53, 'peri_deg': 20.7}, {'m': 5, 'amp_km': 0.21}],
             'edge_wave': {
-                'amp_px': 1.3,
-                'wavelength_px': 40.1,
+                'amp_km': 1.3,
+                'wavelength_km': 40.1,
                 'edge_wave_damping_deg': 50.0,
                 'lam0_deg': 30.0,
             },
@@ -158,19 +158,19 @@ def _plain_reflection(tau: Any, mu: Any, mu0: Any, *, lit: bool) -> Any:
 _WAVE: dict[str, Any] = {
     'kind': 'wave',
     'tau': 0.83,
-    'wavelength_px': 12.3,
-    'density_wave_damping_px': 30.7,
+    'wavelength_km': 12.3,
+    'density_wave_damping_km': 30.7,
 }
 _WAVE_LAYOUT = ring_feature_layout(
-    typed_ring_feature({**_WAVE, 'orbit': {'a_px': 1.0}}), scale=3.0, km_per_pixel=1.0
+    typed_ring_feature({**_WAVE, 'orbit': {'a_km': 1.0}}), scale=3.0, km_per_pixel=1.0
 )
 
 
 def _plain_wave(r: Any, r_edge: Any, *, os: int) -> Any:
     """The density wave's damped sine at radii ``r``."""
     x = np.clip(r - r_edge, 0.0, None)
-    damping = _WAVE['density_wave_damping_px'] * os
-    wavelength = _WAVE['wavelength_px'] * os
+    damping = _WAVE['density_wave_damping_km'] * os
+    wavelength = _WAVE['wavelength_km'] * os
     return _WAVE['tau'] * np.exp(-x / damping) * np.sin(2.0 * math.pi * x / wavelength)
 
 

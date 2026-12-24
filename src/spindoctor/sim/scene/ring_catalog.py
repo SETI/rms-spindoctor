@@ -450,8 +450,16 @@ def _feature_entry(
         """
         if block is None:
             return None
-        sigma_a = ring_length_px(block.sigma_a_px, block.sigma_a_km, km_per_pixel=km_per_pixel)
-        sigma_ae = ring_length_px(block.sigma_ae_px, block.sigma_ae_km, km_per_pixel=km_per_pixel)
+        sigma_a = (
+            None
+            if block.sigma_a_km is None
+            else ring_length_px(block.sigma_a_km, km_per_pixel=km_per_pixel)
+        )
+        sigma_ae = (
+            None
+            if block.sigma_ae_km is None
+            else ring_length_px(block.sigma_ae_km, km_per_pixel=km_per_pixel)
+        )
         if sigma_a is None and sigma_ae is None and block.sigma_long_peri_deg is None:
             return None
         peri_px = abs(edge_orbit.ae) * math.radians(float(block.sigma_long_peri_deg or 0.0))

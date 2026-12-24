@@ -26,7 +26,10 @@ from tests.spindoctor.sim.scenes import (
     typed_scene,
 )
 
-from spindoctor.sim.instruments.resolvers import resolve_psf_truncation_px
+from spindoctor.sim.instruments.resolvers import (
+    resolve_frame_rad_per_px,
+    resolve_psf_truncation_px,
+)
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.pipeline import STAGES
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -93,14 +96,24 @@ def _middle(plane: np.ndarray) -> np.ndarray:
     return plane[_PAD:-_PAD, _PAD:-_PAD]
 
 
-def _ringlet(radius: float) -> dict[str, Any]:
-    """A 4 px wide ringlet of optical depth 1 at ``radius`` px from the ring center."""
+# The km one ring-plane pixel spans at a ring range of 2e6 km through the NAC.
+_KM_PER_PX_AT_2E6 = 2.0e6 * resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def _ringlet(radius: float, *, km_per_px: float = 1.0) -> dict[str, Any]:
+    """A 4 px wide ringlet of optical depth 1 at ``radius`` px from the ring center.
+
+    Parameters:
+        radius: The orbit radius, in ring-plane pixels.
+        km_per_px: The km one ring-plane pixel spans at the scene's ring range.  The scene's
+            ring system takes a range of 1 km per pixel unless it states another.
+    """
     return {
         'name': 'RINGLET',
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 4.0,
-        'orbit': {'a_px': radius},
+        'width_km': 4.0 * km_per_px,
+        'orbit': {'a_km': radius * km_per_px},
     }
 
 
@@ -188,7 +201,9 @@ def test_margin_leaves_the_frame_interior_unchanged() -> None:
         oversample=1,
         bodies=[disc_body(44.0, 44.0, 6.0, name='MOON', range_km=1.0e6)],
         stars=[star_entry(60.3, 58.7, 6.0)],
-        ring_system=ring_system_block(56.0, 56.0, [_ringlet(8.0)], range_km=2.0e6),
+        ring_system=ring_system_block(
+            56.0, 56.0, [_ringlet(8.0, km_per_px=_KM_PER_PX_AT_2E6)], range_km=2.0e6
+        ),
     )
     reach = settings_for(scene).margin_px
     interior = (slice(reach, -reach), slice(reach, -reach))
@@ -290,7 +305,9 @@ def test_planet_over_a_ring_at_the_edge_matches_a_larger_frame() -> None:
     and the ring's pixels behind the planet are hidden, as a larger frame shows.
     """
     planet = disc_body(-1.0, 8.0, 8.0, name='PLANET', range_km=1.0e6)
-    ring_system = ring_system_block(2.0, 8.0, [_ringlet(9.0)], range_km=2.0e6)
+    ring_system = ring_system_block(
+        2.0, 8.0, [_ringlet(9.0, km_per_px=_KM_PER_PX_AT_2E6)], range_km=2.0e6
+    )
     scene = ring_frame_scene(
         size=16,
         optics={'psf': _NAC_PSF},
@@ -377,7 +394,7 @@ def test_stray_light_is_added_to_the_frame_alone() -> None:
 @pytest.mark.parametrize('key', ['body_masks', 'ring_masks', 'body_index_map', 'body_mask_map'])
 def test_truth_arrays_cover_the_frame_alone(key: str) -> None:
     """Each per-pixel truth array has the frame's shape, not the margin's."""
-    ringlet = _ringlet(9.0)
+    ringlet = _ringlet(9.0, km_per_px=_KM_PER_PX_AT_2E6)
     scene = ring_frame_scene(
         size=16,
         optics={'psf': _NAC_PSF},

@@ -19,7 +19,6 @@ from pydantic import AfterValidator
 
 from spindoctor.schema import SCHEMA_CONFIG, Float, Positive, PositiveInt, RuleError
 from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional, required
-from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit
 from spindoctor.sim.shared.ring import longitude_sigma
 
 __all__ = [
@@ -72,7 +71,6 @@ class RingFeatureKink:
     Parameters:
         lam_deg: The longitude of the kink's center, in degrees.
         fwhm_deg: The kink's full width at half maximum in longitude, in degrees.
-        amp_px: The radial displacement at the center, in ring-plane pixels.
         amp_km: The radial displacement at the center, in km.
     """
 
@@ -86,19 +84,11 @@ class RingFeatureKink:
         'truth',
         "The kink's full width at half maximum in longitude, in degrees.",
     )
-    amp_px: Float | None = optional(
-        'truth',
-        "The radial displacement at the kink's center, in ring-plane pixels; positive moves "
-        'the edge outward. A band moves both edges together. Leave it out when ``amp_km`` '
-        'is set.',
-        default=0.0,
-        editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
-    )
     amp_km: Float | None = optional(
         'truth',
-        "The radial displacement at the kink's center, in km, used in place of ``amp_px`` when "
-        "the orbit's semimajor axis is in km.",
-        when_absent='``amp_px`` gives the displacement',
+        "The radial displacement at the kink's center, in km; positive moves "
+        'the edge outward. A band moves both edges together.',
+        default=0.0,
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=2),
     )
 
@@ -233,7 +223,6 @@ class RingFeatureKinkPopulation:
     Parameters:
         count: The number of kinks to draw.
         fwhm_deg: The range of the kinks' widths, in degrees.
-        amp_px: The range of the kinks' displacements, in ring-plane pixels.
         amp_km: The range of the kinks' displacements, in km.
         lon_range_deg: The range of longitudes the kinks fall in, in degrees.
     """
@@ -247,19 +236,10 @@ class RingFeatureKinkPopulation:
         'width is uniform between the two values, the smaller first.',
         label='Width range (deg)',
     )
-    amp_px: tuple[Float, Float] | None = optional(
+    amp_km: tuple[Float, Float] = required(
         'truth',
-        "The range of the kinks' radial displacements, in ring-plane pixels. Each "
-        'displacement is uniform between the two values, the smaller first. Set it when the '
-        "orbit's semimajor axis is in pixels, and leave it out when ``amp_km`` is set.",
-        when_absent='``amp_km`` gives the range',
-        label='Displacement range (px)',
-    )
-    amp_km: tuple[Float, Float] | None = optional(
-        'truth',
-        "The range of the kinks' radial displacements, in km, used in place of ``amp_px`` when "
-        "the orbit's semimajor axis is in km.",
-        when_absent='``amp_px`` gives the range',
+        "The range of the kinks' radial displacements, in km. Each displacement is uniform "
+        'between the two values, the smaller first.',
         label='Displacement range (km)',
     )
     lon_range_deg: tuple[Float, Float] | None = optional(
@@ -272,32 +252,22 @@ class RingFeatureKinkPopulation:
     )
 
     def __post_init__(self) -> None:
-        """Refuse a reversed range, a missing or doubled amplitude range, and an empty one.
+        """Refuse a reversed range and an empty one.
 
         Raises:
             RuleError: If a range has its low bound above its high bound, the low width
                 underflows to a zero standard deviation, the longitude range is empty, the
-                amplitude range is too wide to draw from, or not exactly one of ``amp_px``
-                and ``amp_km`` is set.
+                amplitude range is too wide to draw from.
         """
         _check_widths(self.fwhm_deg)
-        if (self.amp_px is None) == (self.amp_km is None):
-            raise RuleError(
-                'needs exactly one of amp_px and amp_km, the one in the unit of '
-                "the orbit's semimajor axis",
-                at=('amp_px',),
-                reads=('amp_px', 'amp_km'),
-            )
-        amp = self.amp_px if self.amp_km is None else self.amp_km
-        assert amp is not None
-        amp_key = 'amp_px' if self.amp_km is None else 'amp_km'
-        _check_range(amp[0], amp[1], amp_key)
+        amp = self.amp_km
+        _check_range(amp[0], amp[1], 'amp_km')
         if not math.isfinite(amp[1] - amp[0]):
             raise RuleError(
                 f'gives the range [{amp[0]!r}, {amp[1]!r}], whose width is too large to draw '
                 'from; give a narrower range',
-                at=(amp_key,),
-                reads=(amp_key,),
+                at=('amp_km',),
+                reads=('amp_km',),
             )
         _lon_range_span(self.lon_range_deg)
 
@@ -325,39 +295,22 @@ def draw_clumps(
 
 
 def draw_kinks(
-    population: RingFeatureKinkPopulation, rng: np.random.Generator, *, unit: RadialUnit
+    population: RingFeatureKinkPopulation, rng: np.random.Generator
 ) -> tuple[RingFeatureKink, ...]:
     """Draw a population's kinks, each from its longitude, then its width, then its amplitude.
 
     Parameters:
         population: The population to draw.
         rng: The random stream of the feature's kinks.
-        unit: The unit of the feature's orbit, which the drawn amplitudes are in.
 
     Returns:
         The drawn kinks, in the order drawn.
     """
     start, span = _lon_range_span(population.lon_range_deg)
-    amp_range = population.amp_px if unit == 'px' else population.amp_km
-    if amp_range is None:
-        other = 'amp_km' if unit == 'px' else 'amp_px'
-        raise RuleError(
-            f'is in {other[4:]}, and the orbit gives its semimajor axis in {unit}; set '
-            f'amp_{unit} instead',
-            at=(other,),
-            reads=(other,),
-        )
     kinks = []
     for _ in range(int(population.count)):
         lam = (start + span * float(rng.random())) % 360.0
         fwhm = float(rng.uniform(*population.fwhm_deg))
-        amp = float(rng.uniform(*amp_range))
-        kinks.append(
-            RingFeatureKink(
-                lam_deg=lam,
-                fwhm_deg=fwhm,
-                amp_px=amp if unit == 'px' else None,
-                amp_km=amp if unit == 'km' else None,
-            )
-        )
+        amp = float(rng.uniform(*population.amp_km))
+        kinks.append(RingFeatureKink(lam_deg=lam, fwhm_deg=fwhm, amp_km=amp))
     return tuple(kinks)

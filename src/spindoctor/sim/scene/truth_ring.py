@@ -49,7 +49,7 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeatureWave,
     IdealizedRingSystem,
 )
-from spindoctor.sim.scene.idealized_ring_orbit import RadialUnit, RingFeatureOrbit
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.truth_ring_error import (
     RingFeatureOrbitErrorEdgeWave,
     RingFeatureOrbitErrorMode,
@@ -104,7 +104,7 @@ DEFAULT_RING_ALBEDO = 0.5
 DEFAULT_RING_PHASE_G = -0.3
 #: The azimuthal wavenumber of a brightness modulation that leaves ``m`` out.
 DEFAULT_MODULATION_M = 1
-#: The radius, in image pixels, of the disc of a moonlet that leaves ``radius_px`` out.
+#: The radius, in image pixels, of the disc of a moonlet that leaves ``radius_km`` out.
 DEFAULT_MOONLET_RADIUS_PX = 1.0
 
 _MODULATION = 'ring_system.azimuthal.modulation'
@@ -146,8 +146,8 @@ class RingAzimuthalSpokes:
 
     Parameters:
         count: The number of spokes.
-        r_inner_px: The inner radius of the spoke band, in ring-plane pixels.
-        r_outer_px: The outer radius of the spoke band, in ring-plane pixels.
+        r_inner_km: The inner radius of the spoke band, in km.
+        r_outer_km: The outer radius of the spoke band, in km.
         contrast: The spokes' fractional brightness change.
         width_deg: Each spoke's width in longitude, in degrees.
     """
@@ -158,15 +158,15 @@ class RingAzimuthalSpokes:
         'truth',
         'The number of spokes, placed at seeded longitudes.',
     )
-    r_inner_px: Positive = required(
+    r_inner_km: Positive = required(
         'truth',
-        ring_key_sentence(_SPOKES, 'r_inner_px'),
-        label='Inner radius (px)',
+        ring_key_sentence(_SPOKES, 'r_inner_km'),
+        label='Inner radius (km)',
     )
-    r_outer_px: Positive = required(
+    r_outer_km: Positive = required(
         'truth',
-        ring_key_sentence(_SPOKES, 'r_outer_px', more='It exceeds ``r_inner_px``.'),
-        label='Outer radius (px)',
+        ring_key_sentence(_SPOKES, 'r_outer_km', more='It exceeds ``r_inner_km``.'),
+        label='Outer radius (km)',
     )
     contrast: Float = required(
         'truth',
@@ -181,13 +181,13 @@ class RingAzimuthalSpokes:
         """Refuse a spoke band whose outer radius does not exceed its inner one.
 
         Raises:
-            RuleError: If ``r_outer_px`` is not greater than ``r_inner_px``.
+            RuleError: If ``r_outer_km`` is not greater than ``r_inner_km``.
         """
-        if self.r_outer_px <= self.r_inner_px:
+        if self.r_outer_km <= self.r_inner_km:
             raise RuleError(
-                f'must exceed r_inner_px; got {self.r_inner_px!r}..{self.r_outer_px!r}',
-                at=('r_outer_px',),
-                reads=('r_inner_px', 'r_outer_px'),
+                f'must exceed r_inner_km; got {self.r_inner_km!r}..{self.r_outer_km!r}',
+                at=('r_outer_km',),
+                reads=('r_inner_km', 'r_outer_km'),
             )
 
 
@@ -223,9 +223,7 @@ class RingFeatureOrbitError:
     on every edge of a band.
 
     Parameters:
-        delta_a_px: The error in the semimajor axis, in ring-plane pixels.
         delta_a_km: The error in the semimajor axis, in km.
-        delta_ae_px: The error in ``ae_px``, in ring-plane pixels.
         delta_ae_km: The error in ``ae_km``, in km.
         delta_long_peri_deg: The error in the pericenter longitude, in degrees.
         extra_modes: Radial modes drawn in addition to the catalog's.
@@ -234,52 +232,31 @@ class RingFeatureOrbitError:
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    delta_a_px: Float | None = optional(
-        'truth',
-        'The error added to the semimajor axis as drawn, in ring-plane pixels. The drawn '
-        'semimajor axis stays positive.',
-        default=0.0,
-        label='Delta a (px)',
-    )
     delta_a_km: Float | None = optional(
         'truth',
-        'The error added to ``a_km`` as drawn, in km, set in place of ``delta_a_px`` for an '
-        'orbit in km. The drawn semimajor axis stays positive.',
-        when_absent='``delta_a_px`` gives the error on a pixel orbit, and a km orbit takes 0',
+        'The error added to ``a_km`` as drawn, in km. The drawn semimajor axis stays positive.',
+        default=0.0,
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
         label='Delta a (km)',
     )
-    delta_ae_px: Float | None = optional(
-        'truth',
-        'The error added to ``ae_px`` as drawn, in ring-plane pixels. A drawn value below '
-        'zero is drawn as zero, a circular edge, and the drawn value stays below the drawn '
-        'semimajor axis.',
-        default=0.0,
-        label='Delta ae (px)',
-    )
     delta_ae_km: Float | None = optional(
         'truth',
-        'The error added to ``ae_km`` as drawn, in km, set in place of ``delta_ae_px`` for '
-        'an orbit in km, with the same limits.',
-        when_absent='``delta_ae_px`` gives the error on a pixel orbit, and a km orbit takes 0',
+        'The error added to ``ae_km`` as drawn, in km. A drawn value below zero is drawn as '
+        'zero, a circular edge, and the drawn value stays below the drawn semimajor axis.',
+        default=0.0,
         editor=EditorHint(minimum=-1.0e4, maximum=1.0e4, decimals=3),
         label='Delta ae (km)',
     )
 
-    def deltas(self, unit: RadialUnit) -> tuple[float, float]:
-        """The errors in the semimajor axis and the eccentric amplitude, in one unit.
-
-        Parameters:
-            unit: The unit of the orbit the error displaces.
+    def deltas(self) -> tuple[float, float]:
+        """The errors in the semimajor axis and the eccentric amplitude, in km.
 
         Returns:
-            ``(delta_a, delta_ae)`` in ``unit``; an error left out is 0.
+            ``(delta_a, delta_ae)`` in km; an error left out is 0.
         """
-        delta_a = getattr(self, f'delta_a_{unit}')
-        delta_ae = getattr(self, f'delta_ae_{unit}')
         return (
-            0.0 if delta_a is None else float(delta_a),
-            0.0 if delta_ae is None else float(delta_ae),
+            0.0 if self.delta_a_km is None else float(self.delta_a_km),
+            0.0 if self.delta_ae_km is None else float(self.delta_ae_km),
         )
 
     delta_long_peri_deg: Float | None = optional(
@@ -291,7 +268,7 @@ class RingFeatureOrbitError:
     extra_modes: tuple[RingFeatureOrbitErrorMode, ...] | None = optional(
         'truth',
         "Radial modes drawn in addition to the orbit's own modes, each an m-lobed radial "
-        "distortion of the edge, in the orbit's unit. A band's outer edge takes them as well. "
+        "distortion of the edge. A band's outer edge takes them as well. "
         "The amplitude is the innermost edge's, and the outer edge of a band built from a "
         'width takes the same amplitude.',
         when_absent='no extra modes',
@@ -522,77 +499,55 @@ class RingFeature(IdealizedRingFeature):
     def __post_init__(self) -> None:
         """Refuse an orbit error that leaves the drawn orbit unphysical.
 
-        The renderer draws the catalog orbit displaced by the error, so the error is in
-        the orbit's unit, the drawn semimajor axis must stay positive, and the drawn
-        eccentric amplitude, clamped at zero, below it.
+        The renderer draws the catalog orbit displaced by the error, so the drawn semimajor
+        axis must stay positive, and the drawn eccentric amplitude, clamped at zero, below it.
 
         Raises:
-            RuleError: If the error is in the other unit, the drawn semimajor axis is not
-                positive, the drawn eccentric amplitude reaches it, or the drawn outer
-                orbit of a band crosses its inner orbit.
+            RuleError: If the drawn semimajor axis is not positive, the drawn eccentric
+                amplitude reaches it, or the drawn outer orbit of a band crosses its inner
+                orbit.
         """
         super().__post_init__()
         self._check_structure()
         check_shape_error(self)
         error = self.orbit_error
         if error is None:
-            self._check_outer_orbit_stays_outside(self.orbit.unit, 0.0, 0.0)
+            self._check_outer_orbit_stays_outside(0.0, 0.0)
             return
-        unit = self.orbit.unit
-        other = 'px' if unit == 'km' else 'km'
-        for stem in ('delta_a', 'delta_ae'):
-            if getattr(error, f'{stem}_{other}') is not None:
-                raise RuleError(
-                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
-                    f'{stem}_{unit} instead',
-                    at=('orbit_error', f'{stem}_{other}'),
-                    reads=(('orbit', f'a_{unit}'), ('orbit_error', f'{stem}_{other}')),
-                )
-        for index, mode in enumerate(error.extra_modes or ()):
-            if getattr(mode, f'amp_{other}') is not None:
-                raise RuleError(
-                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
-                    f'amp_{unit} instead',
-                    at=('orbit_error', 'extra_modes', index, f'amp_{other}'),
-                    reads=(
-                        ('orbit', f'a_{unit}'),
-                        ('orbit_error', 'extra_modes', index, f'amp_{other}'),
-                    ),
-                )
         a = self.orbit.a
-        delta_a, delta_ae = error.deltas(unit)
+        delta_a, delta_ae = error.deltas()
         effective_a = a + delta_a
         if effective_a <= 0.0:
             raise RuleError(
-                f'pushes the effective semimajor axis to {effective_a!r} (catalog a_{unit} = '
+                f'pushes the effective semimajor axis to {effective_a!r} (catalog a_km = '
                 f'{a!r}); the rendered orbit needs a positive semimajor axis',
-                at=('orbit_error', f'delta_a_{unit}'),
-                reads=(('orbit', f'a_{unit}'), ('orbit_error', f'delta_a_{unit}')),
+                at=('orbit_error', 'delta_a_km'),
+                reads=(('orbit', 'a_km'), ('orbit_error', 'delta_a_km')),
             )
         # The renderer clamps a negative drawn ae at a circular edge, so only the upper
         # bound can go out of domain.
         effective_ae = max(0.0, self.orbit.ae + delta_ae)
         if effective_ae >= effective_a:
             raise RuleError(
-                f'pushes the effective eccentric amplitude to {effective_ae!r} {unit} with '
-                f'effective semimajor axis {effective_a!r} {unit}; the rendered edge '
-                f'eccentricity ae_{unit}/a_{unit} must stay below 1',
+                f'pushes the effective eccentric amplitude to {effective_ae!r} km with '
+                f'effective semimajor axis {effective_a!r} km; the rendered edge '
+                'eccentricity ae_km/a_km must stay below 1',
                 at=('orbit_error',),
                 reads=(
-                    ('orbit', f'a_{unit}'),
-                    ('orbit', f'ae_{unit}'),
-                    ('orbit_error', f'delta_a_{unit}'),
-                    ('orbit_error', f'delta_ae_{unit}'),
+                    ('orbit', 'a_km'),
+                    ('orbit', 'ae_km'),
+                    ('orbit_error', 'delta_a_km'),
+                    ('orbit_error', 'delta_ae_km'),
                 ),
             )
-        self._check_outer_orbit_stays_outside(unit, delta_a, delta_ae)
+        self._check_outer_orbit_stays_outside(delta_a, delta_ae)
 
     def _check_structure(self) -> None:
-        """Refuse structure a kind cannot show, and a kink in the other unit.
+        """Refuse structure a kind cannot show.
 
         Raises:
-            RuleError: If an edge or a wave sets an arc or clumps, a gap sets a brightness
-                variation, or a kink gives its amplitude in the unit the orbit does not use.
+            RuleError: If an edge or a wave sets an arc or clumps, or a gap sets a
+                brightness variation.
         """
         structure = self.structure
         if structure is None:
@@ -615,28 +570,8 @@ class RingFeature(IdealizedRingFeature):
                         at=('structure', key),
                         reads=('kind', ('structure', key)),
                     )
-        unit = self.orbit.unit
-        other = 'px' if unit == 'km' else 'km'
-        for index, kink in enumerate(structure.kinks or ()):
-            if getattr(kink, f'amp_{other}') is not None:
-                raise RuleError(
-                    f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
-                    f'amp_{unit} instead',
-                    at=('structure', 'kinks', index, f'amp_{other}'),
-                    reads=(('orbit', f'a_{unit}'), ('structure', 'kinks', index, f'amp_{other}')),
-                )
-        population = structure.kink_population
-        if population is not None and getattr(population, f'amp_{unit}') is None:
-            raise RuleError(
-                f'is in {other}, and the orbit gives its semimajor axis in {unit}; set '
-                f'amp_{unit} instead',
-                at=('structure', 'kink_population', f'amp_{other}'),
-                reads=(('orbit', f'a_{unit}'), ('structure', 'kink_population', f'amp_{other}')),
-            )
 
-    def _check_outer_orbit_stays_outside(
-        self, unit: RadialUnit, delta_a: float, delta_ae: float
-    ) -> None:
+    def _check_outer_orbit_stays_outside(self, delta_a: float, delta_ae: float) -> None:
         """Refuse a band whose drawn outer orbit crosses its drawn inner orbit.
 
         Each edge is drawn from its catalog orbit displaced by the same planted error, with
@@ -648,9 +583,8 @@ class RingFeature(IdealizedRingFeature):
         access to that time to check it.
 
         Parameters:
-            unit: The unit of the orbits and of the error.
-            delta_a: The planted error in the semimajor axis, in ``unit``.
-            delta_ae: The planted error in the eccentric amplitude, in ``unit``.
+            delta_a: The planted error in the semimajor axis, in km.
+            delta_ae: The planted error in the eccentric amplitude, in km.
 
         Raises:
             RuleError: If the drawn outer edge is not outside the drawn inner edge at every
@@ -666,7 +600,7 @@ class RingFeature(IdealizedRingFeature):
         width_error = self.shape_error
         outer_delta = 0.0
         if width_error is not None:
-            given = getattr(width_error, f'delta_width_{unit}')
+            given = width_error.delta_width_km
             outer_delta = 0.0 if given is None else float(given)
         gap = min(
             self._drawn_radius(outer, longitude, delta_a + outer_delta, delta_ae, shift)
@@ -676,16 +610,16 @@ class RingFeature(IdealizedRingFeature):
         if gap < -_CROSSING_TOLERANCE * self.orbit.a:
             name = f'band {self.name!r}' if self.name is not None else 'band'
             raise RuleError(
-                f'draws its outer orbit inside its inner orbit: the {name} is {gap:.3g} {unit} '
+                f'draws its outer orbit inside its inner orbit: the {name} is {gap:.3g} km '
                 f'wide at its narrowest after the planted orbit_error and shape_error are '
                 f'applied; give the outer orbit a larger semimajor axis or the errors a smaller '
                 f'eccentric amplitude or width change',
                 at=('outer_orbit',),
                 reads=(
-                    ('orbit', f'a_{unit}'),
-                    ('outer_orbit', f'a_{unit}'),
-                    ('orbit_error', f'delta_ae_{unit}'),
-                    ('shape_error', f'delta_width_{unit}'),
+                    ('orbit', 'a_km'),
+                    ('outer_orbit', 'a_km'),
+                    ('orbit_error', 'delta_ae_km'),
+                    ('shape_error', 'delta_width_km'),
                 ),
             )
 
@@ -707,7 +641,7 @@ class RingFeature(IdealizedRingFeature):
             shift_deg: The planted error in the pericenter longitude, in degrees.
 
         Returns:
-            The drawn radius, in the orbit's unit.
+            The drawn radius, in km.
         """
         return compute_edge_radius_at_angle(
             math.radians(longitude_deg),
@@ -768,7 +702,7 @@ class RingMoonletPropeller:
 
     Parameters:
         length_deg: The lobes' extent in longitude, in degrees.
-        width_px: The lobes' radial offset from the moonlet, in ring-plane pixels.
+        width_km: The lobes' radial offset from the moonlet, in km.
         contrast: The lobes' fractional change in optical depth.
     """
 
@@ -778,9 +712,9 @@ class RingMoonletPropeller:
         'truth',
         "The lobes' extent in longitude, in degrees.",
     )
-    width_px: Positive = required(
+    width_km: Positive = required(
         'truth',
-        "The lobes' radial offset from the moonlet, in ring-plane pixels.",
+        "The lobes' radial offset from the moonlet, in km.",
     )
     contrast: Float = required(
         'truth',
@@ -793,19 +727,19 @@ class RingMoonlet:
     """An opaque moonlet embedded in the ring plane.
 
     Parameters:
-        a_px: The moonlet's orbit radius, in ring-plane pixels.
+        a_km: The moonlet's orbit radius, in km.
         lam_deg: The moonlet's longitude, in degrees.
         amplitude: The moonlet's brightness.
-        radius_px: The radius of the moonlet's disc, in image pixels.
+        radius_km: The radius of the moonlet's disc, in km.
         propeller: The propeller the moonlet stirs up.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    a_px: Positive = required(
+    a_km: Positive = required(
         'truth',
-        ring_key_sentence('ring_system.moonlets', 'a_px'),
-        label='Semimajor axis (px)',
+        ring_key_sentence('ring_system.moonlets', 'a_km'),
+        label='Semimajor axis (km)',
     )
     lam_deg: Float = required(
         'truth',
@@ -816,11 +750,12 @@ class RingMoonlet:
         'truth',
         "The moonlet's brightness, in the ring's normalized signal units.",
     )
-    radius_px: Positive | None = optional(
+    radius_km: Positive | None = optional(
         'truth',
-        "The radius of the moonlet's disc, in image pixels: the disc is drawn on the sky, "
-        "so it isn't foreshortened.",
-        default=DEFAULT_MOONLET_RADIUS_PX,
+        "The radius of the moonlet's disc, in km: the disc is drawn on the sky, "
+        "so it isn't foreshortened. A km is the ring system's range times the frame's "
+        'angular pixel scale per image pixel.',
+        when_absent='the disc is one image pixel in radius',
     )
     propeller: RingMoonletPropeller | None = optional(
         'truth',
@@ -876,7 +811,6 @@ class RingSystem(IdealizedRingSystem):
         Raises:
             RuleError: If two features share a name.
         """
-        super().__post_init__()
         seen: dict[str, int] = {}
         for index, feature in enumerate(self.features or ()):
             name = feature.name_at(index).upper()
@@ -933,7 +867,7 @@ def drawn_ring_system(ring_system: RingSystem, *, random_seed: int) -> RingSyste
             rng = np.random.default_rng(
                 derive_effect_seed(random_seed, f'scene_radiance/ring_system/kinks/{index}')
             )
-            kinks += draw_kinks(structure.kink_population, rng, unit=feature.orbit.unit)
+            kinks += draw_kinks(structure.kink_population, rng)
         resolved = replace(
             structure,
             clumps=clumps or None,

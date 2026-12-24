@@ -20,6 +20,7 @@ from tests.spindoctor.sim.scenes import (
     with_ring_planet,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -53,12 +54,18 @@ def _far_body() -> dict[str, Any]:
 
 def _ring_system() -> dict[str, Any]:
     """A face-on ringlet behind the near body, its band over the limb pixel."""
+    km_per_px = 2.0e6 * resolve_frame_rad_per_px('coiss_nac', 1)
     feature = {
         'name': 'R',
         'kind': 'ringlet',
         'tau': 1.5,
-        'width_px': 8.0,
-        'orbit': {'a_px': 8.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 8.0 * km_per_px,
+        'orbit': {
+            'a_km': 8.0 * km_per_px,
+            'ae_km': 0.0,
+            'long_peri_deg': 0.0,
+            'rate_peri_deg_per_day': 0.0,
+        },
     }
     ring_system = ring_system_block(32.5, 40.5, [feature])
     ring_system['range_km'] = 2.0e6

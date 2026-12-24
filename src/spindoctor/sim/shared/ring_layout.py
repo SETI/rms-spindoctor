@@ -10,9 +10,9 @@ from its orbit its optical depth can reach.  The image-side renderer
 kind, with one builder per kind.
 
 Every length in a layout is in the caller's radial unit.  The builder scales the
-feature's ring-plane pixel keys by its ``scale`` argument: the oversampling factor on
+feature's lengths by its ``scale`` argument: the oversampling factor on
 the image side, which draws on the render grid, and 1 on the navigator side, which
-predicts on the detector grid.  A length given in km is first divided by the ring
+predicts on the detector grid.  A length in km is first divided by the ring
 system's ``km_per_pixel``.  The radii themselves come from the feature's orbit
 (:func:`spindoctor.sim.shared.ring.compute_orbit_radii`), and the outer edge of a band
 from :func:`band_outer_orbit`.  Each radius in a layout is a :data:`RingRadius`, which
@@ -205,8 +205,9 @@ def _width(
     km_per_pixel: float,
 ) -> float | None:
     """Return a band's width in the caller's unit, or None for a band with an outer orbit."""
-    width = ring_length_px(feature.width_px, feature.width_km, km_per_pixel=km_per_pixel)
-    return None if width is None else width * scale
+    if feature.width_km is None:
+        return None
+    return ring_length_px(feature.width_km, km_per_pixel=km_per_pixel) * scale
 
 
 def _band(
@@ -309,7 +310,7 @@ def _wave_layout(
 
     The navigator fits the launch radius as the wave's single catalog boundary.
     """
-    damping = float(feature.density_wave_damping_px) * scale
+    damping = ring_length_px(feature.density_wave_damping_km, km_per_pixel=km_per_pixel) * scale
     return RingFeatureLayout(
         profile='wave',
         tau=float(feature.tau),
@@ -317,7 +318,10 @@ def _wave_layout(
         side=None,
         width=None,
         slope=None,
-        wave=RingWave(wavelength=float(feature.wavelength_px) * scale, damping=damping),
+        wave=RingWave(
+            wavelength=ring_length_px(feature.wavelength_km, km_per_pixel=km_per_pixel) * scale,
+            damping=damping,
+        ),
         breakpoints=(),
         edges=(RingEdgeLayout('edge', widened=False),),
         inward_reach=0.0,
@@ -335,9 +339,7 @@ def _envelope_layout(
     """
     tau = float(feature.tau)
     if feature.profile is None:
-        fwhm = cast(
-            float, ring_length_px(feature.fwhm_px, feature.fwhm_km, km_per_pixel=km_per_pixel)
-        )
+        fwhm = ring_length_px(cast(float, feature.fwhm_km), km_per_pixel=km_per_pixel)
         sigma = fwhm * scale / (2.0 * math.sqrt(2.0 * math.log(2.0)))
         envelope = RingEnvelope(sigma=sigma)
         inward = outward = ENVELOPE_GAUSSIAN_SIGMAS * sigma
@@ -346,11 +348,7 @@ def _envelope_layout(
         envelope = RingEnvelope(
             sigma=None,
             offsets=tuple(
-                cast(
-                    float,
-                    ring_length_px(point.offset_px, point.offset_km, km_per_pixel=km_per_pixel),
-                )
-                * scale
+                ring_length_px(point.offset_km, km_per_pixel=km_per_pixel) * scale
                 for point in feature.profile
             ),
             levels=tuple(point.level / peak for point in feature.profile),
