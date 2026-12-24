@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 from util.star_photometry.voyager_iss_star_shape import (
     Shape,
     Star,
+    _split,
     canonical,
     consistency,
     core_covariance,
@@ -114,3 +117,21 @@ def test_the_model_star_holds_unit_flux_in_its_window() -> None:
     gv, gu = np.mgrid[-20:21, -20:21].astype(np.float64)
     light = star_model(TRUE, WING, gv.ravel(), gu.ravel(), np.zeros(2)).sum()
     assert light == pytest.approx(1.0, abs=0.05)
+
+
+def test_each_partition_of_the_stability_check_holds_every_star_once() -> None:
+    """The groups of one partition are disjoint, so a chi-square over them counts no star twice."""
+    rng = np.random.default_rng(2)
+    stars = [
+        dataclasses.replace(
+            _star(k, TRUE, rng),
+            volume_set='VGISS_6xxx' if k < 12 else 'VGISS_8xxx',
+            texp=1.0 if (k // 3) % 2 == 0 else 5.0,
+        )
+        for k in range(24)
+    ]
+    partitions = _split(stars)
+    assert set(partitions) == {'encounter', 'exposure', 'brightness'}
+    for groups in partitions.values():
+        members = [(s.image_id, s.index) for group in groups.values() for s in group]
+        assert sorted(members) == sorted((s.image_id, s.index) for s in stars)

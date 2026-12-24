@@ -644,18 +644,38 @@ def _refine_centers(
     return shape, chi2, n_pixels
 
 
-def _split(stars: Sequence[Star]) -> dict[str, list[Star]]:
-    """Return the groups of stars the stability check fits."""
-    groups: dict[str, list[Star]] = {}
-    for volume_set in sorted({s.volume_set for s in stars}):
-        groups[f'encounter {volume_set}'] = [s for s in stars if s.volume_set == volume_set]
-    groups['exposure at most 3 s'] = [s for s in stars if s.texp <= 3.0]
-    groups['exposure over 3 s'] = [s for s in stars if s.texp > 3.0]
-    peaks = np.array([s.peak_dn for s in stars])
-    cut = float(np.median(peaks))
-    groups['peak below median'] = [s for s in stars if s.peak_dn < cut]
-    groups['peak above median'] = [s for s in stars if s.peak_dn >= cut]
-    return {k: v for k, v in groups.items() if len({s.image_id for s in v}) >= 3}
+def _split(stars: Sequence[Star]) -> dict[str, dict[str, list[Star]]]:
+    """Return the stability check's partitions of the stars, each a set of disjoint groups.
+
+    A partition divides every star into exactly one of its groups, so the groups of one
+    partition can be tested against each other without counting a star twice.  The three
+    partitions are ``encounter``, ``exposure``, and ``brightness``.  A group of fewer than
+    three frames is left out.
+
+    Parameters:
+        stars: The stars of the shape fit.
+
+    Returns:
+        The groups of each partition, keyed by partition name and then group name.
+    """
+    encounter = {
+        f'encounter {volume_set}': [s for s in stars if s.volume_set == volume_set]
+        for volume_set in sorted({s.volume_set for s in stars})
+    }
+    exposure = {
+        'exposure at most 3 s': [s for s in stars if s.texp <= 3.0],
+        'exposure over 3 s': [s for s in stars if s.texp > 3.0],
+    }
+    cut = float(np.median([s.peak_dn for s in stars]))
+    brightness = {
+        'peak below median': [s for s in stars if s.peak_dn < cut],
+        'peak above median': [s for s in stars if s.peak_dn >= cut],
+    }
+    partitions = {'encounter': encounter, 'exposure': exposure, 'brightness': brightness}
+    return {
+        name: {k: v for k, v in groups.items() if len({s.image_id for s in v}) >= 3}
+        for name, groups in partitions.items()
+    }
 
 
 def _main_fit(args: argparse.Namespace) -> None:
@@ -685,12 +705,17 @@ def _main_fit(args: argparse.Namespace) -> None:
     result['round_chi2'] = round_chi2
     result['round_sigma'] = round_shape.sigma_u
     result['n_pixels'] = n_pixels
+    partitions = _split(linear)
     groups = {
         name: summarize(members, wing, shape, draws=args.bootstrap)
-        for name, members in _split(linear).items()
+        for split in partitions.values()
+        for name, members in split.items()
     }
     result['groups'] = groups
-    result['consistency'] = consistency(groups)
+    # Each partition is tested alone, so no star enters a chi-square twice.
+    result['consistency'] = {
+        name: consistency({k: groups[k] for k in split}) for name, split in partitions.items()
+    }
     by_frame: dict[str, list[Star]] = defaultdict(list)
     for s in linear:
         by_frame[s.image_id].append(s)
