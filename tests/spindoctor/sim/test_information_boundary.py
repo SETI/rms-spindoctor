@@ -85,7 +85,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.opposition_surge': {'amplitude': 0.5, 'width_deg': 5.0},
     'bodies.albedo_texture': {
         'rms': 0.15,
-        'corr_px': 12.0,
+        'corr_km': 12.0,
         'spots': [{'lat_deg': 45.0, 'lon_deg': 20.0, 'radius_deg': 8.0, 'albedo_factor': 0.6}],
     },
     'bodies.disc_texture': {
@@ -96,8 +96,8 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     },
     'bodies.transits': [
         {
-            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_px': 3.0, 'albedo_factor': 1.5},
-            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_px': 3.0, 'darkness': 0.8},
+            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_km': 3.0, 'albedo_factor': 1.5},
+            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_km': 3.0, 'darkness': 0.8},
         }
     ],
     # The atmosphere block is ONE truth key, so the parametrized reachability
@@ -106,20 +106,20 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     # listed, and ``test_atmosphere_sample_covers_every_key`` fails when the
     # block's inventory grows without this sample growing with it.
     'bodies.atmosphere': {
-        'scale_height_px': 2.0,
+        'scale_height_km': 2.0,
         'tau_ref': 1.5,
-        'ref_altitude_px': 1.0,
+        'ref_altitude_km': 1.0,
         'g': 0.6,
         'g2': -0.2,
         'g2_fraction': 0.1,
-        'detached_px': 5.0,
+        'detached_km': 5.0,
         'albedo': 0.4,
         'interior_ramp_amplitude': 0.2,
         'ns_asymmetry_amplitude': 0.3,
         'ns_falloff_ratio': 1.8,
         'axis_tilt_deg': 12.0,
         'sector_sharpness_gradient': 0.5,
-        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_px': 2.5, 'amplitude': 0.35}],
+        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_km': 2.5, 'amplitude': 0.35}],
     },
     'bodies.shading': 'gouraud',
     'bodies.pose_scatter': {'sigma_deg': 2.0},

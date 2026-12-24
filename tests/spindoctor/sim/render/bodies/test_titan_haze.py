@@ -11,7 +11,8 @@ from spindoctor.sim.instruments.passbands import Passband
 from spindoctor.sim.render.bodies import atmosphere
 from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.bodies.titan_haze import (
-    TITAN_MEAN_RADIUS_KM,
+    REFERENCE_ALTITUDE_KM,
+    SCALE_HEIGHT_KM,
     effective_titan_haze,
     resolve_model_atmosphere,
     tangent_depth_at_reference,
@@ -56,26 +57,9 @@ def _titan_body(**extra: Any) -> Body:
     return parse_body(_titan_params(**extra))
 
 
-def _resolve(
-    body: Body,
-    *,
-    instrument: str | None,
-    filter_name: str | None,
-    km_per_pixel: float | None = None,
-) -> Body:
-    """Resolve a haze body at a stated scale, or at Titan's mean radius over its semi-axes."""
-    if km_per_pixel is None:
-        axes = body.semi_axes_km()
-        km_per_pixel = TITAN_MEAN_RADIUS_KM / (sum(axes) / len(axes))
-    return resolve_model_atmosphere(
-        body, instrument=instrument, filter_name=filter_name, km_per_pixel=km_per_pixel
-    )
-
-
-def _scale_height(body: Body) -> float | None:
-    """The scale height of a body's atmosphere block."""
-    assert body.atmosphere is not None
-    return body.atmosphere.scale_height_px
+def _resolve(body: Body, *, instrument: str | None, filter_name: str | None) -> Body:
+    """Resolve a haze body for an instrument and filter."""
+    return resolve_model_atmosphere(body, instrument=instrument, filter_name=filter_name)
 
 
 def test_the_tangent_depth_at_650_nm_follows_the_disr_power_law() -> None:
@@ -125,38 +109,20 @@ def test_a_body_without_a_model_is_returned_unchanged() -> None:
             'range_km': 1.0,
             'semi_a_km': 10.0,
             'semi_b_km': 10.0,
-            'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0},
+            'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0},
         }
     )
     assert _resolve(body, instrument='coiss_nac', filter_name=None) is body
 
 
-def test_a_titan_body_stands_for_titan_at_its_own_size() -> None:
-    """Without km_per_pixel the 85 px radius stands for 2575 km, so 45 km is 1.49 px."""
-    resolved = _resolve(_titan_body(), instrument='coiss_nac', filter_name=None)
-    expected = 45.0 * 85.0 / TITAN_MEAN_RADIUS_KM
-    assert _scale_height(resolved) == pytest.approx(expected, rel=1e-12)
-
-
-def test_an_omitted_axis_scales_the_haze_as_its_stated_default_does() -> None:
-    """Leaving out semi-axis c gives the haze the scale of stating c as min(a, b)."""
-    omitted_params = _titan_params(semi_a_km=100.0, semi_b_km=50.0)
-    del omitted_params['semi_c_km']
-    omitted = parse_body(omitted_params)
-    stated = _titan_body(semi_a_km=100.0, semi_b_km=50.0, semi_c_km=50.0)
-    resolved_omitted = _resolve(omitted, instrument='coiss_nac', filter_name=None)
-    resolved_stated = _resolve(stated, instrument='coiss_nac', filter_name=None)
-    assert _scale_height(resolved_omitted) == pytest.approx(
-        _scale_height(resolved_stated), rel=1e-12
-    )
-
-
-def test_a_titan_body_uses_its_stated_scale() -> None:
-    """A stated km per pixel sets the reference altitude in pixels."""
-    body = _titan_body()
-    resolved = _resolve(body, instrument='coiss_nac', filter_name=None, km_per_pixel=20.0)
-    assert resolved.atmosphere is not None
-    assert resolved.atmosphere.ref_altitude_px == pytest.approx(140.0 / 20.0, rel=1e-12)
+def test_a_titan_body_takes_the_haze_altitudes_in_km() -> None:
+    """The scale height and reference altitude are Titan's, in km, whatever the body's size."""
+    for radius in (85.0, 400.0):
+        body = _titan_body(semi_a_km=radius, semi_b_km=radius, semi_c_km=radius)
+        resolved = _resolve(body, instrument='coiss_nac', filter_name=None)
+        assert resolved.atmosphere is not None
+        assert resolved.atmosphere.scale_height_km == SCALE_HEIGHT_KM
+        assert resolved.atmosphere.ref_altitude_km == REFERENCE_ALTITUDE_KM
 
 
 def test_the_haze_limb_sits_higher_in_the_blue() -> None:

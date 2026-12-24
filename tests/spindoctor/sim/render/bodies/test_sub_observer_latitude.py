@@ -104,7 +104,7 @@ def test_the_inventory_reports_the_foreshortened_outline() -> None:
 
 def test_a_turned_hazy_sphere_renders_as_it_does_equator_on() -> None:
     """The haze turns with the body, so a hazy sphere's image and halo do not change."""
-    haze = {'scale_height_px': 4.0, 'tau_ref': 2.0, 'g': 0.5}
+    haze = {'scale_height_km': 4.0, 'tau_ref': 2.0, 'g': 0.5}
     turned, _ = _render(atmosphere=dict(haze), sub_observer_lat_deg=40.0)
     equator_on, _ = _render(atmosphere=dict(haze))
     np.testing.assert_allclose(turned, equator_on, rtol=0.0, atol=1e-12)

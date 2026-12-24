@@ -141,7 +141,7 @@ def test_a_haze_limb_at_a_sub_pixel_position_shows_no_dark_seam() -> None:
         31.7,
         20.0,
         name='HAZE',
-        atmosphere={'scale_height_px': 3.0, 'tau_ref': 3.0, 'g': 0.75},
+        atmosphere={'scale_height_km': 3.0, 'tau_ref': 3.0, 'g': 0.75},
     )
     sun = {'illumination_angle': 90.0, 'phase_angle': 155.0}
     row = _compose(bodies=[body], sun=sun).signal[32]
@@ -159,7 +159,7 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
     A smear of the stars alone asks for the layers.  The ring lies behind the body,
     its limb pixels, and its glow, so every kind of step in the stack dims the ring.
     """
-    hazy = _near_body(atmosphere={'scale_height_px': 2.0, 'tau_ref': 1.0, 'g': 0.4})
+    hazy = _near_body(atmosphere={'scale_height_km': 2.0, 'tau_ref': 1.0, 'g': 0.4})
     frame = _compose(
         bodies=[hazy],
         ring_system=_ring_system(),

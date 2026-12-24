@@ -507,7 +507,7 @@ def test_an_atmosphere_without_a_haze_column_is_refused() -> None:
     scene = body_scene(body={'atmosphere': {'tau_ref': 1.0}})
     with pytest.raises(
         SimSceneValidationError,
-        match=re.escape('bodies[0].atmosphere.scale_height_px: required unless haze_model is set'),
+        match=re.escape('bodies[0].atmosphere.scale_height_km: required unless haze_model is set'),
     ):
         parse_scene(scene, source='probe')
 
@@ -757,6 +757,39 @@ def test_a_body_semi_axis_in_pixels_is_refused_as_unknown(key: str) -> None:
     """A body states its size in km, so a semi-axis key in pixels is no key at all."""
     raw = {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, key: 10.0}
     with pytest.raises(SimSceneValidationError, match=rf"probe: unknown keys: \['{key}'\]"):
+        parse_body(raw, source='probe')
+
+
+_OLD_FEATURE_KEYS: list[tuple[str, dict[str, Any]]] = [
+    ('corr_px', {'albedo_texture': {'corr_px': 10.0}}),
+    ('radius_px', {'transits': [{'moon': {'radius_px': 3.0}}]}),
+    ('radius_px', {'transits': [{'shadow': {'radius_px': 3.0}}]}),
+    ('scale_height_px', {'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0}}),
+    (
+        'ref_altitude_px',
+        {'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0, 'ref_altitude_px': 1.0}},
+    ),
+    ('detached_px', {'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0, 'detached_px': 9.0}}),
+    (
+        'sigma_px',
+        {
+            'atmosphere': {
+                'scale_height_km': 4.0,
+                'tau_ref': 1.0,
+                'cloud_blobs': [{'sigma_px': 2.0, 'sigma_km': 2.0, 'amplitude': 0.1}],
+            }
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize(('key', 'block'), _OLD_FEATURE_KEYS)
+def test_a_body_feature_length_in_pixels_is_refused_as_unknown(
+    key: str, block: dict[str, Any]
+) -> None:
+    """A body's feature lengths are in km, so the old pixel spelling is no key at all."""
+    raw = {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, **block}
+    with pytest.raises(SimSceneValidationError, match=rf"unknown keys: \['{key}'\]"):
         parse_body(raw, source='probe')
 
 

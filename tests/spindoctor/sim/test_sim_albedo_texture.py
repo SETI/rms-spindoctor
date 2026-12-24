@@ -16,9 +16,10 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.bodies.relief import synthesize_albedo_field
-from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
+from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, albedo_spec_from_block
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth_body import BodyAlbedoTexture
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
@@ -158,7 +159,7 @@ def _scene(seed: int) -> dict[str, Any]:
         64.0,
         40.0,
         name='MOON',
-        albedo_texture={'rms': 0.2, 'corr_px': 10.0},
+        albedo_texture={'rms': 0.2, 'corr_km': 10.0},
     )
     return frame_scene(
         size=128, seed=seed, bodies=[body], sun={'illumination_angle': 0.0, 'phase_angle': 45.0}
@@ -172,3 +173,14 @@ def test_scene_albedo_texture_draws_its_own_seeded_stream() -> None:
     assert not np.array_equal(img_a, img_b)
     img_a2, _ = render_scene(_scene(1))
     assert np.array_equal(img_a, img_a2)
+
+
+def test_the_correlation_length_in_pixels_falls_in_proportion_to_the_range() -> None:
+    """The same ``corr_km`` at twice the range spans half the pixels."""
+    block = BodyAlbedoTexture(rms=0.1, corr_km=60.0)
+    rad_per_px = 6.0e-6
+    near = albedo_spec_from_block(block, seed=1, km_per_pixel=1.0e6 * rad_per_px)
+    far = albedo_spec_from_block(block, seed=1, km_per_pixel=2.0e6 * rad_per_px)
+    assert near is not None
+    assert far is not None
+    assert far.corr_px == pytest.approx(near.corr_px / 2.0, rel=1e-12)

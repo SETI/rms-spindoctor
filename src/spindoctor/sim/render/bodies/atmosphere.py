@@ -276,13 +276,13 @@ class AtmosphereSpec:
 
 
 def atmosphere_spec_from_block(
-    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid
+    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid, km_per_pixel: float
 ) -> AtmosphereSpec | None:
     """Build an :class:`AtmosphereSpec` from a body's ``atmosphere`` block.
 
     Returns None when the body carries no atmosphere, so a body without the
-    block never enters the haze path.  Pixel lengths are scaled to the render
-    grid through ``grid``, as the body's axes are.  An optional key that
+    block never enters the haze path.  The block's km lengths divide by the km one render
+    pixel spans, as the body's axes do.  An optional key that
     the block leaves out takes its default.  A block that sets a haze model is
     resolved into the column's keys first (see
     :func:`~spindoctor.sim.render.bodies.titan_haze.resolve_model_atmosphere`).
@@ -290,6 +290,7 @@ def atmosphere_spec_from_block(
     Parameters:
         atmosphere: One body's ``atmosphere`` block, or None.
         grid: The render grid the haze is drawn on.
+        km_per_pixel: The km one render pixel spans at the body.
 
     Returns:
         The spec on the render grid, or None for a body without an atmosphere.
@@ -300,19 +301,19 @@ def atmosphere_spec_from_block(
     """
     if atmosphere is None:
         return None
-    if atmosphere.scale_height_px is None or atmosphere.tau_ref is None:
+    if atmosphere.scale_height_km is None or atmosphere.tau_ref is None:
         raise ValueError('a named haze is resolved into its column before it is drawn')
-    detached = atmosphere.detached_px
+    detached = atmosphere.detached_km
     return AtmosphereSpec(
-        scale_height_px=grid.to_render(atmosphere.scale_height_px),
+        scale_height_px=atmosphere.scale_height_km / km_per_pixel,
         tau_ref=atmosphere.tau_ref,
-        ref_altitude_px=grid.to_render(value_or(atmosphere.ref_altitude_px, 0.0)),
+        ref_altitude_px=value_or(atmosphere.ref_altitude_km, 0.0) / km_per_pixel,
         g=value_or(atmosphere.g, 0.0),
         g2=value_or(atmosphere.g2, 0.0),
         g2_fraction=value_or(atmosphere.g2_fraction, 0.0),
-        detached_px=(grid.to_render(detached) if detached is not None else None),
+        detached_px=(detached / km_per_pixel if detached is not None else None),
         albedo=value_or(atmosphere.albedo, DEFAULT_HAZE_ALBEDO),
-        structure=haze_structure_from_block(atmosphere, grid=grid),
+        structure=haze_structure_from_block(atmosphere, grid=grid, km_per_pixel=km_per_pixel),
     )
 
 

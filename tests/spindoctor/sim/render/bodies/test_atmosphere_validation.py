@@ -19,7 +19,7 @@ _RADIUS = 15.0
 def _compose_body() -> dict[str, Any]:
     """A centered atmospheric body with an explicit haze column."""
     body = disc_body(_CENTER, _CENTER, _RADIUS, name='TITAN')
-    body['atmosphere'] = {'scale_height_px': 5.0, 'tau_ref': 2.0, 'g': 0.6}
+    body['atmosphere'] = {'scale_height_km': 5.0, 'tau_ref': 2.0, 'g': 0.6}
     return body
 
 
@@ -110,8 +110,8 @@ def test_a_titan_model_haze_that_also_sets_its_column_is_refused() -> None:
 
 def test_a_titan_model_haze_with_a_detached_shell_is_refused() -> None:
     """A detached shell cannot join a named haze model, whose depth would set the shell's."""
-    with pytest.raises(SimSceneValidationError, match=r'detached_px cannot join a haze_model'):
-        validate_sim_params(_titan_model_scene(detached_px=10.0))
+    with pytest.raises(SimSceneValidationError, match=r'detached_km cannot join a haze_model'):
+        validate_sim_params(_titan_model_scene(detached_km=10.0))
 
 
 def test_a_titan_model_haze_checks_its_structure_keys() -> None:

@@ -14,8 +14,13 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
-from spindoctor.sim.render.bodies.texture import DiscTextureSpec, TransitSpec
+from spindoctor.sim.render.bodies.texture import (
+    DiscTextureSpec,
+    TransitSpec,
+    transit_specs_from_block,
+)
 from spindoctor.sim.render.stages import RenderGrid
+from spindoctor.sim.scene.truth_body import BodyTransit, BodyTransitMoon, BodyTransitShadow
 from spindoctor.support.types import NDArrayFloatType
 
 _SIZE = 200
@@ -175,3 +180,27 @@ def test_silhouette_is_untouched_by_disc_texture_and_transits() -> None:
     smooth = _render(dataclasses.replace(spec, disc_texture=None, transits=()))
     textured = _render(spec)
     assert np.array_equal(textured > 0.0, smooth > 0.0)
+
+
+def _transit_radius_px(entry: BodyTransit, *, range_km: float) -> float:
+    """The radius, in pixels, of the entry's moon (or else its shadow) at a range."""
+    spec = transit_specs_from_block((entry,), km_per_pixel=range_km * 6.0e-6)[0]
+    disc = spec.moon if spec.moon is not None else spec.shadow
+    assert disc is not None
+    return disc[2]
+
+
+def test_a_transit_moon_radius_falls_in_proportion_to_the_range() -> None:
+    """The same moon ``radius_km`` at twice the range spans half the pixels."""
+    entry = BodyTransit(moon=BodyTransitMoon(radius_km=40.0))
+    near = _transit_radius_px(entry, range_km=1.0e6)
+    far = _transit_radius_px(entry, range_km=2.0e6)
+    assert far == pytest.approx(near / 2.0, rel=1e-12)
+
+
+def test_a_transit_shadow_radius_falls_in_proportion_to_the_range() -> None:
+    """The same shadow ``radius_km`` at twice the range spans half the pixels."""
+    entry = BodyTransit(shadow=BodyTransitShadow(radius_km=40.0))
+    near = _transit_radius_px(entry, range_km=1.0e6)
+    far = _transit_radius_px(entry, range_km=2.0e6)
+    assert far == pytest.approx(near / 2.0, rel=1e-12)

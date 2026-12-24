@@ -49,7 +49,7 @@ def _scene_filling_every_cache() -> dict[str, Any]:
         'semi_a_km': pixels_to_km(12.0, 1.0e6),
         'semi_b_km': pixels_to_km(12.0, 1.0e6),
         'limb_relief_rms': 0.02,
-        'albedo_texture': {'rms': 0.2, 'corr_px': 4.0},
+        'albedo_texture': {'rms': 0.2, 'corr_km': 4.0},
         'range_km': 1.0e6,
     }
     mesh = {

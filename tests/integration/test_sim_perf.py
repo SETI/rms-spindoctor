@@ -164,11 +164,11 @@ def _haze_body_psf_detector_scene(size: int) -> dict[str, Any]:
     # not enough margin for a loaded host -- so the committed budget scene
     # keeps the thin geometry.
     scene['bodies'][0]['atmosphere'] = {
-        'scale_height_px': 4.0,
+        'scale_height_km': 4.0,
         'tau_ref': 3.0,
-        'ref_altitude_px': 0.0,
+        'ref_altitude_km': 0.0,
         'g': 0.6,
-        'detached_px': 12.0,
+        'detached_km': 12.0,
     }
     return scene
 

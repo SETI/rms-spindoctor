@@ -142,7 +142,6 @@ def resolve_scene_body(
     index: int,
     instrument: str | None,
     filter_name: str | None,
-    km_per_pixel: float,
 ) -> Body:
     """Resolve one scene body's name and named haze.
 
@@ -156,14 +155,11 @@ def resolve_scene_body(
         index: The body's position in the scene's ``bodies`` list.
         instrument: The scene's instrument.
         filter_name: The scene's ``detector.filter``, or None for the clear filter.
-        km_per_pixel: The km one pixel spans at the body.
 
     Returns:
         The body with its name and its haze written out.
     """
-    resolved = resolve_model_atmosphere(
-        body, instrument=instrument, filter_name=filter_name, km_per_pixel=km_per_pixel
-    )
+    resolved = resolve_model_atmosphere(body, instrument=instrument, filter_name=filter_name)
     return replace(resolved, name=resolved.name_at(index))
 
 
@@ -236,7 +232,9 @@ def perspective_view(
             (semi_a_px, semi_b_px, semi_c_px), body.mesh_spec(), include_depth=True
         )
     elif mode == 'auto':
-        atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+        atmosphere_spec = atmosphere_spec_from_block(
+            body.atmosphere, grid=grid, km_per_pixel=body.km_per_pixel
+        )
         if atmosphere_spec is not None:
             phase_angle = float(np.radians(body.phase_angle))
             # The halo's bounding sphere, its depth included, holds the layer at any roll.  The
@@ -803,7 +801,9 @@ def _place_ellipsoid_body(
     size_v = image_shape[0] - 2 * margin
     size_u = image_shape[1] - 2 * margin
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
-    atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+    atmosphere_spec = atmosphere_spec_from_block(
+        body.atmosphere, grid=grid, km_per_pixel=body.km_per_pixel
+    )
     reach_v, reach_u = _ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed)
     canvas = body_canvas(
         (size_v, size_u),
@@ -1001,7 +1001,9 @@ def _small_body_reach(
             )
         return reach, reach
     seeds = _surface_seeds(body, body_streams_seed=body_streams_seed, body_index=body_index)
-    atmosphere_spec = atmosphere_spec_from_block(body.atmosphere, grid=grid)
+    atmosphere_spec = atmosphere_spec_from_block(
+        body.atmosphere, grid=grid, km_per_pixel=body.km_per_pixel
+    )
     reach = max(_ellipsoid_reach(body, atmosphere_spec, relief_seed=seeds.relief_seed))
     body_reach = max(_ellipsoid_reach(body, None, relief_seed=seeds.relief_seed))
     return reach, body_reach
@@ -1225,9 +1227,11 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
             if surge is None
             else value_or(surge.width_deg, DEFAULT_SURGE_WIDTH_DEG)
         ),
-        albedo_texture=albedo_spec_from_block(body.albedo_texture, seed=seeds.albedo_seed),
+        albedo_texture=albedo_spec_from_block(
+            body.albedo_texture, seed=seeds.albedo_seed, km_per_pixel=body.km_per_pixel
+        ),
         disc_texture=disc_texture_spec_from_block(body.disc_texture),
-        transits=transit_specs_from_block(body.transits),
+        transits=transit_specs_from_block(body.transits, km_per_pixel=body.km_per_pixel),
         view=body.view,
     )
 
@@ -1413,7 +1417,7 @@ def ellipsoid_body_disc_mean(
     seeds = _SurfaceSeeds(crater_seed=None, relief_seed=0, albedo_seed=0)
     reach_v, reach_u = _ellipsoid_reach(
         body,
-        atmosphere_spec_from_block(body.atmosphere, grid=grid),
+        atmosphere_spec_from_block(body.atmosphere, grid=grid, km_per_pixel=body.km_per_pixel),
         relief_seed=0,
     )
     canvas = body_canvas(

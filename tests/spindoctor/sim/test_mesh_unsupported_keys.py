@@ -43,13 +43,13 @@ _EXPECTED_KEYS = {
 
 # A valid value for each refused key, so only the mesh rule can refuse it.
 _VALID_VALUES: dict[str, Any] = {
-    'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0},
+    'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0},
     'photometric_law': 'minnaert',
     'minnaert_k': 0.6,
     'opposition_surge': {'amplitude': 0.4, 'width_deg': 5.0},
-    'albedo_texture': {'rms': 0.05, 'corr_px': 10.0},
+    'albedo_texture': {'rms': 0.05, 'corr_km': 10.0},
     'disc_texture': {'band_amplitude': 0.1},
-    'transits': [{'moon': {'radius_px': 3.0}}],
+    'transits': [{'moon': {'radius_km': 3.0}}],
     'crater_fill': 0.5,
     'crater_min_radius': 0.06,
     'crater_max_radius': 0.2,

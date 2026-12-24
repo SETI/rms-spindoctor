@@ -14,7 +14,7 @@ exposure_sec: 0.38
 detector:
   filter: CL1+GRN
 # An icy moon with a multiplicative albedo texture: band-limited noise
-# (rms 0.25, correlation 12 px on the disc) plus a dark and a bright
+# (rms 0.25, correlation 120 km on the surface) plus a dark and a bright
 # circular albedo spot.  The texture is truth-side, so the disc correlation
 # sees realistic surface contrast against its smooth Lambert template while
 # the silhouette the limb fit uses is untouched.  The body is as bright as Dione
@@ -40,7 +40,7 @@ bodies:
     normal_albedo: 0.497
     albedo_texture:
       rms: 0.25
-      corr_px: 12.0
+      corr_km: 120.0
       spots:
         - lat_deg: 40.0
           lon_deg: 30.0

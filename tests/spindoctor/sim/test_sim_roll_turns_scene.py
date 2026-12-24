@@ -165,7 +165,7 @@ def _textured_sphere() -> dict[str, Any]:
                 _CENTER,
                 _CENTER,
                 24.0,
-                albedo_texture={'rms': 0.1, 'corr_px': 4.0, 'spots': [spot]},
+                albedo_texture={'rms': 0.1, 'corr_km': 4.0, 'spots': [spot]},
             )
         ]
     }
@@ -200,10 +200,10 @@ def _transit_sphere() -> dict[str, Any]:
                         'moon': {
                             'dv_px': -8.0,
                             'du_px': 5.0,
-                            'radius_px': 4.0,
+                            'radius_km': 4.0,
                             'albedo_factor': 1.5,
                         },
-                        'shadow': {'dv_px': 6.0, 'du_px': 9.0, 'radius_px': 4.0, 'darkness': 0.8},
+                        'shadow': {'dv_px': 6.0, 'du_px': 9.0, 'radius_km': 4.0, 'darkness': 0.8},
                     }
                 ],
             )
@@ -220,11 +220,11 @@ def _hazy_sphere() -> dict[str, Any]:
                 _CENTER,
                 18.0,
                 atmosphere={
-                    'scale_height_px': 2.0,
+                    'scale_height_km': 2.0,
                     'tau_ref': 0.5,
                     'axis_tilt_deg': 15.0,
                     'interior_ramp_amplitude': 0.1,
-                    'cloud_blobs': [{'center_vu': [-6.0, 4.0], 'sigma_px': 2.0, 'amplitude': 0.3}],
+                    'cloud_blobs': [{'center_vu': [-6.0, 4.0], 'sigma_km': 2.0, 'amplitude': 0.3}],
                 },
             )
         ],

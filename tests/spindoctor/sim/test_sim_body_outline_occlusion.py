@@ -36,7 +36,7 @@ def _body(**extra: Any) -> dict[str, Any]:
 def _umbra_body() -> dict[str, Any]:
     """The sphere with a fully dark transit shadow over its center."""
     return _body(
-        transits=[{'shadow': {'dv_px': 0.0, 'du_px': 0.0, 'radius_px': 8.0, 'darkness': 1.0}}]
+        transits=[{'shadow': {'dv_px': 0.0, 'du_px': 0.0, 'radius_km': 8.0, 'darkness': 1.0}}]
     )
 
 

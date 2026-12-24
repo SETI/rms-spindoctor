@@ -254,33 +254,34 @@ class HazeStructure:
         return max(_MIN_SCALE_FACTOR, hemispheric * sector)
 
 
-def _blob_from_block(blob: BodyCloudBlob, *, grid: RenderGrid) -> CloudBlob:
+def _blob_from_block(blob: BodyCloudBlob, *, grid: RenderGrid, km_per_pixel: float) -> CloudBlob:
     """Build one :class:`CloudBlob` on the render grid from a scene ``cloud_blobs`` entry."""
     center = value_or(blob.center_vu, (0.0, 0.0))
     center_v, center_u = grid.to_render_point(center[0], center[1])
     return CloudBlob(
         center_v=center_v,
         center_u=center_u,
-        sigma_px=max(grid.to_render(blob.sigma_px), _MIN_BLOB_SIGMA_PX),
+        sigma_px=max(blob.sigma_km / km_per_pixel, _MIN_BLOB_SIGMA_PX),
         amplitude=blob.amplitude,
     )
 
 
 def haze_structure_from_block(
-    atmosphere: BodyAtmosphere, *, grid: RenderGrid
+    atmosphere: BodyAtmosphere, *, grid: RenderGrid, km_per_pixel: float
 ) -> HazeStructure | None:
     """Build a :class:`HazeStructure` from a body's ``atmosphere`` block.
 
     Returns None when the block leaves out every key of
     :data:`~spindoctor.sim.scene.truth_atmosphere.HAZE_STRUCTURE_KEYS`, so a plain haze
     renders as an unstructured haze.  A key that the block leaves out takes its
-    default.  Pixel lengths are converted to the render grid through ``grid``, as the
-    body's axes are; the amplitudes, ratios, and angles are dimensionless and are
-    not.
+    default.  The cloud sigmas in km divide by the km one render pixel spans, as the
+    body's axes do, and the center offsets convert through ``grid``; the amplitudes,
+    ratios, and angles are dimensionless and do not convert.
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block.
         grid: The render grid the structure is drawn on.
+        km_per_pixel: The km one render pixel spans at the body.
 
     Returns:
         The structure on the render grid, or None when the block sets none of the structure keys.
@@ -294,7 +295,9 @@ def haze_structure_from_block(
         ns_falloff_ratio=value_or(atmosphere.ns_falloff_ratio, DEFAULT_NS_FALLOFF_RATIO),
         axis_tilt_deg=value_or(atmosphere.axis_tilt_deg, 0.0),
         sector_sharpness_gradient=value_or(atmosphere.sector_sharpness_gradient, 0.0),
-        cloud_blobs=tuple(_blob_from_block(blob, grid=grid) for blob in blobs),
+        cloud_blobs=tuple(
+            _blob_from_block(blob, grid=grid, km_per_pixel=km_per_pixel) for blob in blobs
+        ),
     )
 
 

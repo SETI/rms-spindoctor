@@ -142,7 +142,7 @@ _BODY_BASE = frame_scene(
             'minnaert_k': 0.8,
             'normal_albedo': 0.6,
             'opposition_surge': {'amplitude': 0.5, 'width_deg': 10.0},
-            'albedo_texture': {'rms': 0.1, 'corr_px': 8.0, 'spots': [dict(_MARK)]},
+            'albedo_texture': {'rms': 0.1, 'corr_km': 8.0, 'spots': [dict(_MARK)]},
             'disc_texture': {
                 'band_amplitude': 0.2,
                 'band_wavenumber': 5.0,
@@ -151,14 +151,14 @@ _BODY_BASE = frame_scene(
             },
             'transits': [
                 {
-                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_px': 4.0, 'albedo_factor': 0.6},
-                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_px': 3.0, 'darkness': 0.5},
+                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_km': 4.0, 'albedo_factor': 0.6},
+                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_km': 3.0, 'darkness': 0.5},
                 }
             ],
             'atmosphere': {
-                'scale_height_px': 2.0,
+                'scale_height_km': 2.0,
                 'tau_ref': 1.0,
-                'ref_altitude_px': 1.0,
+                'ref_altitude_km': 1.0,
                 'g': 0.3,
                 'albedo': 0.4,
                 'interior_ramp_amplitude': 0.05,
@@ -631,7 +631,7 @@ def test_a_left_out_mesh_pose_renders_as_no_turn() -> None:
 
 def test_a_left_out_cloud_center_renders_at_the_body_center() -> None:
     """A cloud without a center is drawn at the body center."""
-    cloud: dict[str, Any] = {'sigma_px': 3.0, 'amplitude': 0.3}
+    cloud: dict[str, Any] = {'sigma_km': 3.0, 'amplitude': 0.3}
     base = _with(
         _BODY_BASE, ('bodies', 0, 'atmosphere', 'cloud_blobs'), [{**cloud, 'center_vu': [1.0, 1.0]}]
     )

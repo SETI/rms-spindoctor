@@ -213,7 +213,7 @@ def test_large_halo_matches_the_unclipped_halo() -> None:
         12.4,
         -18.6,
         24.0,
-        atmosphere={'scale_height_px': 4.0, 'tau_ref': 1.5, 'g': 0.4},
+        atmosphere={'scale_height_km': 4.0, 'tau_ref': 1.5, 'g': 0.4},
         **_SHADING,
     )
     _, info = _render(body)

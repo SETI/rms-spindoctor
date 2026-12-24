@@ -255,7 +255,7 @@ def test_a_haze_body_reaches_the_cutoff_through_its_outer_edge() -> None:
         mode='auto',
         focal_px=40000.0,
         axis_dv=50.0,
-        atmosphere={'scale_height_px': 40.0, 'tau_ref': 0.5, 'g': 0.3},
+        atmosphere={'scale_height_km': 40.0, 'tau_ref': 0.5, 'g': 0.3},
     )
     assert (plain is None) != (hazy is None)
 
@@ -267,7 +267,7 @@ def test_a_haze_body_reaches_the_cutoff_through_the_depth_of_its_outer_edge() ->
     the ``auto`` rule draws it in perspective by the depth of the haze.  The image-plane
     reach of the haze alone leaves it orthographic.
     """
-    body = {'semi_c_km': 78.0, 'atmosphere': {'scale_height_px': 1.0, 'tau_ref': 0.5, 'g': 0.3}}
+    body = {'semi_c_km': 78.0, 'atmosphere': {'scale_height_km': 1.0, 'tau_ref': 0.5, 'g': 0.3}}
     deep = lit_body({'name': 'b', 'semi_a_km': 39.0, 'semi_b_km': 39.0, **body})
     view = body_render.perspective_view(
         deep,

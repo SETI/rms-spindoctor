@@ -76,7 +76,7 @@ def _mesh(**keys: Any) -> dict[str, Any]:
 
 def _hazy(**keys: Any) -> dict[str, Any]:
     """A sphere with a haze layer whose glow reaches past the limb."""
-    return _ellipsoid(atmosphere={'scale_height_px': 2.0, 'tau_ref': 0.5}, **keys)
+    return _ellipsoid(atmosphere={'scale_height_km': 2.0, 'tau_ref': 0.5}, **keys)
 
 
 def _drawn(

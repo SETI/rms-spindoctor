@@ -72,7 +72,7 @@ from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
-    DEFAULT_TRANSIT_RADIUS_PX,
+    DEFAULT_TRANSIT_RADIUS_KM,
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
@@ -362,7 +362,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')
     if isinstance(atmosphere, Mapping) and atmosphere.get('haze_model') is not None:
-        named = (*HAZE_MODEL_KEYS, 'detached_px')
+        named = (*HAZE_MODEL_KEYS, 'detached_km')
         _reasons(reasons, named, 'The named haze_model sets this key.', prefix='atmosphere.')
     if body.get('name') is None and override.get('name') is None:
         unnamed = "The navigator reads this key by the body's name. Set the name first."
@@ -435,7 +435,7 @@ class BodyPanel:
         for row in self.rows().values():
             row.before_set = self._refresh
         transits = self.groups['Textures'].lists['transits']
-        transits.new_entry = {'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}
+        transits.new_entry = {'shadow': {'radius_km': DEFAULT_TRANSIT_RADIUS_KM}}
 
     @property
     def widget(self) -> QWidget:

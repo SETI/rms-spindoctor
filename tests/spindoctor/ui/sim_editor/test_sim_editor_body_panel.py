@@ -30,7 +30,7 @@ from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
-from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_PX, Body
+from spindoctor.sim.scene.truth_body import DEFAULT_TRANSIT_RADIUS_KM, Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.body import BODY_SUB_PANELS, body_effective_values
@@ -53,14 +53,14 @@ _FULL_BODY: dict[str, Any] = {
     'opposition_surge': {'amplitude': 0.5},
     'albedo_texture': {'rms': 0.1, 'spots': [{'lat_deg': 10.0, 'radius_deg': 5.0}]},
     'disc_texture': {'band_amplitude': 0.2, 'storms': [{'lon_deg': 45.0}]},
-    'transits': [{'moon': {'radius_px': 3.0}, 'shadow': {'darkness': 0.5}}],
+    'transits': [{'moon': {'radius_km': 3.0}, 'shadow': {'darkness': 0.5}}],
     'atmosphere': {
-        'scale_height_px': 2.0,
+        'scale_height_km': 2.0,
         'tau_ref': 0.5,
         'g2': -0.3,
         'g2_fraction': 0.2,
         'axis_tilt_deg': 15.0,
-        'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_px': 3.0, 'amplitude': 0.1}],
+        'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_km': 3.0, 'amplitude': 0.1}],
     },
     'nav_override': {'center_v': 41.0, 'pose_euler_deg': [1.0, 2.0, 3.0]},
     'navigable': False,
@@ -272,7 +272,7 @@ def test_the_crater_radii_may_differ_by_one_displayed_unit(model: Any) -> None:
 
 def test_a_cloud_without_an_offset_starts_at_the_body_center(model: Any) -> None:
     """Checking a cloud's unset offset row makes the body center explicit."""
-    cloud = {'sigma_px': 3.0, 'amplitude': 0.1}
+    cloud = {'sigma_km': 3.0, 'amplitude': 0.1}
     panel = _loaded(
         model,
         {
@@ -321,7 +321,7 @@ def test_an_added_transit_validates(model: Any) -> None:
     panel.groups['Textures'].lists['transits'].add_button.click()
     panel.save(model.sim_params)
     transits = model.sim_params['bodies'][0]['transits']
-    assert transits == [{'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}]
+    assert transits == [{'shadow': {'radius_km': DEFAULT_TRANSIT_RADIUS_KM}}]
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
@@ -425,7 +425,7 @@ def test_a_transit_that_lacks_a_moon_and_a_shadow_is_marked(model: Any) -> None:
     panel = _loaded(model, {'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0})
     transits = panel.groups['Textures'].lists['transits']
     transits.add_button.click()
-    transits.entry_controls[0].all_rows()['shadow.radius_px'].set_check.setChecked(False)
+    transits.entry_controls[0].all_rows()['shadow.radius_km'].set_check.setChecked(False)
     model.display.update_image()
     group = transits._groups[0]
     assert group.styleSheet() != ''

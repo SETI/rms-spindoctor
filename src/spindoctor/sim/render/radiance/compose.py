@@ -369,7 +369,6 @@ def place_scene_body(
         index=body_number,
         instrument=scene.instrument,
         filter_name=_scene_filter(scene),
-        km_per_pixel=km_per_pixel,
     )
     truth_params = set_mapping(body)
     range_km = body.range_km

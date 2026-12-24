@@ -60,7 +60,7 @@ def _titan() -> dict[str, Any]:
     return _sphere(
         'TITAN',
         range_km=20.0 / resolve_frame_rad_per_px('coiss_nac', 1),
-        atmosphere={'scale_height_px': 4.0, 'tau_ref': 1.0, 'g': 0.0},
+        atmosphere={'scale_height_km': 4.0, 'tau_ref': 1.0, 'g': 0.0},
     )
 
 

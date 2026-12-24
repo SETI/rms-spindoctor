@@ -568,13 +568,13 @@ def _mesh_body() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ('key', 'value'),
     [
-        ('atmosphere', {'scale_height_px': 4.0, 'tau_ref': 1.0}),
+        ('atmosphere', {'scale_height_km': 4.0, 'tau_ref': 1.0}),
         ('photometric_law', 'minnaert'),
         ('minnaert_k', 0.6),
         ('opposition_surge', {'amplitude': 0.4, 'width_deg': 5.0}),
-        ('albedo_texture', {'rms': 0.05, 'corr_px': 10.0}),
+        ('albedo_texture', {'rms': 0.05, 'corr_km': 10.0}),
         ('disc_texture', {'band_amplitude': 0.1}),
-        ('transits', [{'moon': {'radius_px': 3.0}}]),
+        ('transits', [{'moon': {'radius_km': 3.0}}]),
         ('crater_fill', 0.5),
         ('crater_min_radius', 0.06),
         ('crater_max_radius', 0.2),
@@ -618,7 +618,7 @@ def test_validate_sim_params_accepts_ellipsoid_appearance_keys() -> None:
             'photometric_law': 'minnaert',
             'minnaert_k': 0.6,
             'crater_fill': 0.5,
-            'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0},
+            'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0},
         }
     )
     assert validate_sim_params(params) is params
@@ -646,14 +646,14 @@ def test_validate_sim_params_rejects_mesh_only_key_on_ellipsoid(
 def test_validate_sim_params_accepts_a_clear_atmosphere() -> None:
     """A ``tau_ref`` of 0 validates: a clear atmosphere that leaves the limb hard."""
     params = _sim_params()
-    params['bodies'][0]['atmosphere'] = {'scale_height_px': 4.0, 'tau_ref': 0.0}
+    params['bodies'][0]['atmosphere'] = {'scale_height_km': 4.0, 'tau_ref': 0.0}
     assert validate_sim_params(params) is params
 
 
 def test_validate_sim_params_rejects_a_negative_tau_ref() -> None:
     """A negative ``tau_ref`` fails: an optical depth can't be negative."""
     params = _sim_params()
-    params['bodies'][0]['atmosphere'] = {'scale_height_px': 4.0, 'tau_ref': -0.5}
+    params['bodies'][0]['atmosphere'] = {'scale_height_km': 4.0, 'tau_ref': -0.5}
     with pytest.raises(
         SimSceneValidationError, match=r'atmosphere\.tau_ref: expected a non-negative number'
     ):

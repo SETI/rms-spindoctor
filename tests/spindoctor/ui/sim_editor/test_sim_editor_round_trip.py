@@ -175,7 +175,7 @@ _FULL_SCENE: dict[str, Any] = {
             'opposition_surge': {'amplitude': 0.4, 'width_deg': 5.0},
             'albedo_texture': {
                 'rms': 0.05,
-                'corr_px': 18.0,
+                'corr_km': 18.0,
                 'spots': [
                     {'lat_deg': 10.0, 'lon_deg': 45.0, 'radius_deg': 8.0, 'albedo_factor': 0.7}
                 ],
@@ -190,16 +190,16 @@ _FULL_SCENE: dict[str, Any] = {
             },
             'transits': [
                 {
-                    'moon': {'dv_px': 10.0, 'du_px': -5.0, 'radius_px': 6.0, 'albedo_factor': 0.9},
-                    'shadow': {'dv_px': 12.0, 'du_px': -4.0, 'radius_px': 6.0, 'darkness': 0.8},
+                    'moon': {'dv_px': 10.0, 'du_px': -5.0, 'radius_km': 6.0, 'albedo_factor': 0.9},
+                    'shadow': {'dv_px': 12.0, 'du_px': -4.0, 'radius_km': 6.0, 'darkness': 0.8},
                 }
             ],
             'atmosphere': {
-                'scale_height_px': 4.0,
+                'scale_height_km': 4.0,
                 'tau_ref': 1.5,
-                'ref_altitude_px': 1.0,
+                'ref_altitude_km': 1.0,
                 'g': 0.6,
-                'detached_px': 8.0,
+                'detached_km': 8.0,
             },
         },
         # The planet that the ring system circles, at the ring center and range.

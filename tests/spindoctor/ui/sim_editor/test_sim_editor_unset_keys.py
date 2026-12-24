@@ -57,7 +57,7 @@ _EMPTY_BLOCK_BODIES: list[dict[str, Any]] = [
         'albedo_texture': {'spots': [{}]},
         'disc_texture': {'storms': [{}]},
         'transits': [{'moon': {}, 'shadow': {}}],
-        'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 1.0},
+        'atmosphere': {'scale_height_km': 8.0, 'tau_ref': 1.0},
         'nav_override': {},
     },
     {

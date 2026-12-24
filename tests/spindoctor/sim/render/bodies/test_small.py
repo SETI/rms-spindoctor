@@ -212,8 +212,8 @@ def test_a_small_hazy_body_keeps_the_light_of_its_haze() -> None:
     The haze's scale height shrinks with the body, so the two differ only in size, and
     the light scales with the area.
     """
-    small = _light(0.5, 30.0, atmosphere={'scale_height_px': 0.1, 'tau_ref': 0.5})
-    large = _light(5.0, 30.0, atmosphere={'scale_height_px': 1.0, 'tau_ref': 0.5})
+    small = _light(0.5, 30.0, atmosphere={'scale_height_km': 0.1, 'tau_ref': 0.5})
+    large = _light(5.0, 30.0, atmosphere={'scale_height_km': 1.0, 'tau_ref': 0.5})
     assert small * 100.0 == pytest.approx(large, rel=0.01)
 
 
@@ -230,7 +230,7 @@ def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
         'photometric_law': 'lambert',
         'normal_albedo': 1.0,
     }
-    clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
+    clear = {'scale_height_km': 1000.0, 'tau_ref': 0.0}
     sun = {'illumination_angle': 30.0, 'phase_angle': 60.0}
     frames = [
         _frame(body_scene(0.05, size=size, body={**body, **extra}, sun=sun))
@@ -282,7 +282,7 @@ def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
                 'center_v': _CENTER_V,
                 'center_u': center_u,
                 'photometric_law': 'lambert',
-                'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
+                'atmosphere': {'scale_height_km': 2.0, 'tau_ref': 1.0},
             },
             sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )
@@ -637,7 +637,7 @@ def test_a_haze_the_camera_does_not_bound_keeps_the_solid_bodys_coverage() -> No
     def coverage(focal: float) -> float:
         """The summed coverage of the hazy sphere seen from ``focal`` px."""
         image = np.zeros((_SIZE, _SIZE))
-        haze = {'scale_height_px': 2.0, 'tau_ref': 1.0}
+        haze = {'scale_height_km': 2.0, 'tau_ref': 1.0}
         body = replace(lit_body(disc_body(16.0, 16.0, 0.05, atmosphere=haze)), view=BodyView(focal))
         _mask, info = render_single_body(
             image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=RenderGrid(image.shape)
@@ -721,7 +721,7 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
                 'center_v': 512.37,
                 'center_u': 512.81,
                 'photometric_law': 'lambert',
-                'atmosphere': {'scale_height_px': 100.0, 'tau_ref': 1.0},
+                'atmosphere': {'scale_height_km': 100.0, 'tau_ref': 1.0},
             },
             sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )
