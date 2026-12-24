@@ -185,15 +185,24 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
     The camera frame is x along u, y along v, z away from the
-    observer.  The pole starts on +v and the sub-observer latitude tips it toward the
-    observer about semi-axis b, and then the in-plane rotation turns all three about
-    the line of sight, the same placement as the image renderer's.
+    observer.  The pole starts on +v with semi-axis b on +u and semi-axis c toward the
+    observer.  The sub-observer longitude turns the body about the pole, carrying the
+    point below the observer from the end of semi-axis c toward the end of semi-axis b,
+    the sub-observer latitude tips the pole toward the observer, and then the in-plane
+    rotation turns all three about the line of sight, the same placement as the image
+    renderer's.
     """
     lat = math.radians(body.sub_observer_lat_deg or 0.0)
+    lon = math.radians(body.sub_observer_lon_deg or 0.0)
     rot = math.radians(body.rotation_z or 0.0)
     pole = np.array([0.0, math.cos(lat), -math.sin(lat)])
-    axis_b = np.array([1.0, 0.0, 0.0])
-    axis_c = np.array([0.0, -math.sin(lat), -math.cos(lat)])
+    if lon == 0.0:
+        axis_b = np.array([1.0, 0.0, 0.0])
+        axis_c = np.array([0.0, -math.sin(lat), -math.cos(lat)])
+    else:
+        cos_lon, sin_lon = math.cos(lon), math.sin(lon)
+        axis_b = np.array([cos_lon, -math.sin(lat) * sin_lon, -math.cos(lat) * sin_lon])
+        axis_c = np.array([-sin_lon, -math.sin(lat) * cos_lon, -math.cos(lat) * cos_lon])
     cos_r, sin_r = math.cos(rot), math.sin(rot)
     turn = np.array([[cos_r, -sin_r, 0.0], [sin_r, cos_r, 0.0], [0.0, 0.0, 1.0]])
     return turn @ pole, turn @ axis_b, turn @ axis_c

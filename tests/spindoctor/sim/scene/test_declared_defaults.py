@@ -508,8 +508,32 @@ def _with_profile_errors(scene: dict[str, Any]) -> dict[str, Any]:
     return _with(scene, ('ring_system', 'features', 0), envelope)
 
 
+# The base of the turn about the pole: a lit triaxial ellipsoid turned about its pole, which
+# refuses the keys a turned body does not draw, so the body base cannot carry the turn.
+_TURNED_BODY_BASE = frame_scene(
+    size=64,
+    oversample=1,
+    sun={'illumination_angle': 30.0, 'phase_angle': 40.0},
+    bodies=[
+        {
+            'name': 'T',
+            'center_v': 32.0,
+            'center_u': 32.0,
+            'semi_a_px': 14.0,
+            'semi_b_px': 22.0,
+            'semi_c_px': 12.0,
+            'rotation_z': 20.0,
+            'sub_observer_lat_deg': 15.0,
+            'sub_observer_lon_deg': 40.0,
+        }
+    ],
+)
+
+
 def _base_for(path: Path) -> dict[str, Any]:
     """The base scene with the keys the key at ``path`` needs to be read."""
+    if path == ('bodies', 0, 'sub_observer_lon_deg'):
+        return _TURNED_BODY_BASE
     bases = {
         'bodies': _BODY_BASE,
         'ring_system': _RING_BASE,

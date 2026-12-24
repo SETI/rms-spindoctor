@@ -3792,12 +3792,13 @@ prediction consumes:
 The non-Lambert photometric laws, opposition surge, crater carving, limb
 roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of fourteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of fifteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
 ``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
-``limb_roughness_rms``, and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
+``limb_roughness_rms``, and the orientation keys ``sub_observer_lat_deg`` and
+``sub_observer_lon_deg``, since a mesh body is turned by its ``pose_euler_deg``
 instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
@@ -5412,17 +5413,35 @@ floor only when a tiny body's halo or a very large image holds the factor down. 
 :mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
 the averaging.
 
-Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
-semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
-a that points along +v before ``rotation_z`` turns it. ``sub_observer_lat_deg`` is the
-latitude of the point on the body directly below the observer, from -90 to 90 degrees.
-A positive value tips the north pole toward the observer, who then sees the northern
-hemisphere, as in a real Saturn or Jupiter frame whose sub-observer latitude is
-positive. The ellipsoid turns as a solid body: its outline foreshortens along the pole
-to ``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
+Ellipsoid bodies read ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg``. The body's pole is semi-axis a, and its north pole, where
+latitudes are positive, is the end of semi-axis a that points along +v before
+``rotation_z`` turns it. ``sub_observer_lat_deg`` is the latitude of the point on the
+body directly below the observer, from -90 to 90 degrees. A positive value tips the
+north pole toward the observer, who then sees the northern hemisphere, as in a real
+Saturn or Jupiter frame whose sub-observer latitude is positive. The ellipsoid turns as
+a solid body: its outline foreshortens along the pole to
+``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
 latitude, the shading and the haze follow the turned surface, and latitude bands curve
 across the disc. The navigator's predicted body turns the same way, through the same
-projection. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
+projection.
+
+``sub_observer_lon_deg`` turns the body about its pole before the latitude tips it.
+At 0 the end of semi-axis c faces an observer who sees the body equator-on; a
+longitude carries the point below the observer from the end of semi-axis c toward the
+end of semi-axis b, so a longitude of 90 degrees shows semi-axis c across the disc. A
+triaxial moon needs it: its long axis points at its planet, and the face the observer
+sees depends on where the moon is in its orbit. The outline of a body turned both ways
+is an ellipse whose axes need not lie along the pole's image, so
+:func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry` turns the projection's frame
+in the image onto the outline's own axes and carries the whole rotation from the body
+frame in the geometry. The image side, the navigator's predicted outline, and the oops
+body frame of a simulated observation all take the turn. A body turned about its pole
+refuses the keys whose drawing assumes a pole that only the latitude tips: the
+``atmosphere``, ``limb_relief_rms``, ``crater_fill``, ``albedo_texture``,
+``disc_texture``, and ``transits`` keys (``UNTURNED_ONLY_KEYS`` in
+:mod:`spindoctor.sim.scene.truth_body`). The planet of a ring system keeps the
+longitude at 0, since its equator is a circle. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
 mesh keys and ``pose_euler_deg``; 64 latitude bands and 128 longitude divisions hide the
 facets on a large body.
 
@@ -6142,10 +6161,64 @@ because the loader applies them as the camera turn. A star is kept when its pred
 pixel moved by the planted offset is in the frame, which is where the real frame shows it.
 Each star's entry carries the catalog name, magnitude, and spectral class.
 
-Bodies and rings in view are not drawn, and the generator logs them for each image
+Each body on the detector gets an entry from ``observed_bodies`` and ``body_entry``. The
+bodies on the detector (``bodies_on_detector``) are the navigator's candidate bodies that
+oops's inventory finds unobscured inside the detector's field of view widened by the
+planted offset. The inventory's test is angular. A pixel box around the center, the
+angular radius over the plate scale, as the navigator's extended field of view uses, does
+not bound the limb of a planet that fills much of the frame, and the angular test does. The
+body's line of sight is the apparent direction of its center at the midtime, light time
+and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
+gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
+of that direction. The scene sees a body from ``range_km`` along its line of sight, so
+the generator writes the distance to the center as ``range_km`` and divides each radius by
+that distance and the flat camera's angle per pixel. The radii are those of the
+body's oops surface, which the navigator's body model reads on the real frame. The scene's
+semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
+planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
+comes from the body frame at the time the light left the body, carried into the camera
+frame, then back along the shortest turn from the line of sight to the optical axis
+(``body_orientation_deg``), since the renderer and a simulated observation carry a body's
+frame onto its line of sight by that turn. ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` follow; a body whose equatorial radii are equal leaves the
+longitude out. Every body is drawn in perspective (``camera_projection: perspective``),
+since the real camera is a pinhole.
+
+The Sun's direction is the one from the closest planet's center when the planet is on the
+detector, and from the first body otherwise, at the time the light left that body. The
+generator writes it as the scene Sun's ``illumination_angle`` and ``phase_angle`` for a
+body on the optical axis (``sun_angles_deg``); each body's own angles follow from its
+position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
+each body's orientation set from its body frame, its sub-solar point is the real one to
+within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
+cannot state a light that differs between bodies other than by their position in the
+frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
+moon's night side are left out. For a camera whose surface scale follows the Sun
+distance, the scene's ``sun.distance_au`` is the same body's distance from the Sun, so a
+frame of Jupiter's system takes Jupiter's light whatever the camera's primary target. The
+scene of any other camera cannot state a Sun distance and leaves it out. Brightness is left to the defaults that follow
+the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
+that the albedo table does not list is drawn with the default albedo and law, and the
+generator's notes name it; in the image library these are Titan and Iapetus, which the
+table leaves out for the reasons its notes give. A body whose shape class is irregular is drawn as
+the ellipsoid of its radii, and the notes name it. The simulator carries no published
+shape model of a moon, so the twin of an irregular moon leaves out the navigator's error
+from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
+pole and a constant spin as placeholders, while the moon tumbles.
+
+Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
+
+The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
+frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
+disc at the twin's default oversampling of 4, the limb found along 36 directions lies
+within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
+points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
+8 x 8 points per pixel, the 4 x 4 sampling moves the limb by up to about 0.15 pixels
+around the disc with a mean near zero, and the center and size fitted to the limb agree
+within about 0.02 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then

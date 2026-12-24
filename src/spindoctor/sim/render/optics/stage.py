@@ -22,7 +22,10 @@ The distortion, the PSF, the ghosts, and the radial stray-light bump belong to t
 camera, so a planted roll leaves them where the scene puts them on the detector.  A
 linear stray-light ramp rises toward a bright source beyond the field of view, and a
 roll turns that source's direction on the detector, so the ramp turns with the roll
-about the frame center (see :func:`apply_stray_light`).
+about the frame center (see :func:`apply_stray_light`).  A simulated twin renders without
+its planted offset and roll, which its camera map applies, so its ramp is read through
+the camera map (:class:`DrawingPositions`): it turns with the planted roll as an ordinary
+scene's does, and the real camera's distortion bends it as it bends the scene.
 
 A stage whose scene block is absent contributes nothing.  Only the distortion
 non-radial field draws randomness, from its own stream ``optics/distortion``
@@ -37,9 +40,11 @@ spread by nothing after it, so it is added to the frame alone.
 """
 
 import math
+from dataclasses import dataclass
 from typing import cast
 
 import numpy as np
+from scipy.interpolate import RectBivariateSpline
 
 from spindoctor.sim.render.optics.distortion import (
     CameraMap,
@@ -56,7 +61,18 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['apply_optics', 'apply_stray_light', 'optics_margin_px']
+__all__ = [
+    'DrawingPositions',
+    'apply_optics',
+    'apply_stray_light',
+    'optics_margin_px',
+    'twin_drawing_positions',
+]
+
+# A twin's drawing positions are computed through its camera map on a lattice this many
+# detector pixels apart and interpolated between.  On a Galileo SSI and a Voyager ISS
+# twin, the bicubic spline over this lattice lies within 1.2e-8 pixels of the map.
+_DRAWING_LATTICE_DETECTOR_PX = 16
 
 
 def optics_margin_px(
@@ -121,6 +137,71 @@ def optics_margin_px(
     return math.ceil(grid.to_detector(reach))
 
 
+@dataclass(frozen=True)
+class DrawingPositions:
+    """Where each frame pixel of a simulated twin looks in the scene's drawing.
+
+    The positions are pixel centric on the render grid, as the signal plane is.
+
+    Parameters:
+        v: Each frame pixel's drawing row, in the frame's render-grid shape.
+        u: Each frame pixel's drawing column, the same shape.
+        center_v: The frame center's drawing row.
+        center_u: The frame center's drawing column.
+    """
+
+    v: NDArrayFloatType
+    u: NDArrayFloatType
+    center_v: float
+    center_u: float
+
+
+def twin_drawing_positions(
+    camera_map: CameraMap, frame_shape: tuple[int, int], *, factor: int
+) -> DrawingPositions:
+    """The drawing position of each frame pixel of a twin, through its camera map.
+
+    The map is evaluated on a lattice of render-grid pixels every
+    ``_DRAWING_LATTICE_DETECTOR_PX`` detector pixels, with the last row and column, and
+    a bicubic spline carries it to every pixel.  The frame center is mapped directly.
+
+    Parameters:
+        camera_map: The twin's camera map, from detector to drawing position, both in
+            pixel corner coordinates.
+        frame_shape: The frame's rows and columns on the render grid.
+        factor: How many render pixels span one detector pixel along each axis.
+
+    Returns:
+        The positions, pixel centric on the render grid.
+    """
+    half = PIXEL_CENTER_TO_CORNER_PX
+    step = _DRAWING_LATTICE_DETECTOR_PX * factor
+    axes = [
+        np.unique(np.append(np.arange(0, size, step), size - 1)).astype(np.float64)
+        for size in frame_shape
+    ]
+    lattice_v, lattice_u = np.meshgrid(axes[0], axes[1], indexing='ij')
+    flat_v, flat_u = camera_map((lattice_v + half) / factor, (lattice_u + half) / factor)
+    rows = np.arange(frame_shape[0], dtype=np.float64)
+    cols = np.arange(frame_shape[1], dtype=np.float64)
+    degree = [min(3, len(axis) - 1) for axis in axes]
+    positions = [
+        RectBivariateSpline(
+            axes[0], axes[1], np.asarray(flat) * factor - half, kx=degree[0], ky=degree[1]
+        )(rows, cols)
+        for flat in (flat_v, flat_u)
+    ]
+    center_v, center_u = camera_map(
+        np.array([frame_shape[0] / (2.0 * factor)]), np.array([frame_shape[1] / (2.0 * factor)])
+    )
+    return DrawingPositions(
+        v=positions[0],
+        u=positions[1],
+        center_v=float(center_v[0]) * factor - half,
+        center_u=float(center_u[0]) * factor - half,
+    )
+
+
 def apply_stray_light(
     img: NDArrayFloatType,
     *,
@@ -130,6 +211,7 @@ def apply_stray_light(
     center_v: float | None = None,
     center_u: float | None = None,
     roll_deg: float = 0.0,
+    drawing: DrawingPositions | None = None,
 ) -> None:
     """Add a smooth low-frequency stray-light field to the signal in place.
 
@@ -148,6 +230,12 @@ def apply_stray_light(
     negative, and above ``amplitude`` left as it is.  The radial bump is centered
     by the camera's optics, so a roll leaves it alone.
 
+    A simulated twin's ramp is read at each pixel's drawing position, measured from the
+    frame center's, with the unrolled ramp's value at the frame center: the ramp is the
+    drawing's, turned and bent as the camera map turns and bends the scene, and a
+    planted offset, which moves the whole drawing, leaves it where it is, as on an
+    ordinary scene.  It is clipped as a rolled ramp is.
+
     Parameters:
         img: Normalized signal image, modified in place.
         amplitude: Peak stray-light level added, in normalized signal units.
@@ -159,6 +247,8 @@ def apply_stray_light(
         center_u: Bump center u for 'radial'; frame center when None.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``;
             it turns the 'linear' ramp only.
+        drawing: A simulated twin's drawing positions of the frame's pixels, at which
+            the 'linear' ramp is read, or None for an ordinary scene.
 
     Raises:
         ValueError: If ``model`` is not 'linear' or 'radial'.
@@ -177,6 +267,14 @@ def apply_stray_light(
         span = float(proj.max())
         if span <= 0.0:
             field = np.zeros_like(proj)
+        elif drawing is not None:
+            center = np.cos(theta) * (size_v - 1) / 2.0 + np.sin(theta) * (size_u - 1) / 2.0
+            read = (
+                np.cos(theta) * (drawing.v - drawing.center_v)
+                + np.sin(theta) * (drawing.u - drawing.center_u)
+                + (center - low)
+            )
+            field = amplitude * np.maximum(read, 0.0) / span
         elif roll_deg == 0.0:
             field = amplitude * (proj / span)
         else:
@@ -302,13 +400,20 @@ def apply_optics(frame: SimFrame) -> None:
             center_u = grid.to_render(float(center_u)) - PIXEL_CENTER_TO_CORNER_PX
         # The linear ramp rises toward a bright source beyond the field of view, so a
         # planted roll turns it; the radial bump is centered by the optics and stays
-        # put.
+        # put.  A twin renders unrolled, and its camera map carries the roll.
+        model = str(declared_value(stray, 'model'))
+        drawing = (
+            twin_drawing_positions(settings.camera_map, frame.frame_shape, factor=grid.factor)
+            if settings.camera_map is not None and model == 'linear'
+            else None
+        )
         apply_stray_light(
             frame.signal[frame.frame_box],
             amplitude=float(declared_value(stray, 'amplitude')),
             direction_deg=float(declared_value(stray, 'direction_deg')),
-            model=str(declared_value(stray, 'model')),
+            model=model,
             center_v=center_v,
             center_u=center_u,
             roll_deg=roll_deg,
+            drawing=drawing,
         )
