@@ -13,22 +13,31 @@ exposure_sec: 0.22
 # its median exposure.
 detector:
   filter: CL1+GRN
+# The point of the scene is two bodies of different sizes at different ranges, so the two
+# moons are fictional: NEAR-MOON has a radius of 60 km and FAR-MOON 71.4 km, which are
+# not the body-shape table's radii for any moon, and neither name is in the table, so the
+# navigator reads the stated radii.  Their normal albedos are the ones that the albedo
+# table's phase curves give Tethys (0.649557) and Dione (0.552552) at this scene's 30
+# degrees of phase, so each disc is as bright as the moon the frame's exposure was
+# matched to.
 bodies:
-  - name: TETHYS
+  - name: NEAR-MOON
     shape_model: ellipsoid
     center_v: 44.0
     center_u: 44.0
     semi_a_km: 60.00054117411618
     semi_b_km: 60.00054117411618
     semi_c_km: 60.00054117411618
+    normal_albedo: 0.649557
     range_km: 500000.0
-  - name: DIONE
+  - name: FAR-MOON
     shape_model: ellipsoid
     center_v: 86.0
     center_u: 90.0
     semi_a_km: 71.40064399719824
     semi_b_km: 71.40064399719824
     semi_c_km: 71.40064399719824
+    normal_albedo: 0.552552
     range_km: 700000.0
 sun:
   illumination_angle: 20.0

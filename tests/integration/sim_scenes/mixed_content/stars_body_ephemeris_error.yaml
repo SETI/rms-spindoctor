@@ -46,6 +46,11 @@ exposure_sec: 1.2
 #
 # The pointing error is the size real NAC frames carry, pointing up and to the right,
 # and the twist is the NAC's measured 0.0115 degrees, unfit, as the camera ships.
+#
+# Dione takes the body-shape table's radii by name, and its range, 1,336,734 km, puts the
+# disc's mean radius at the 70 px that a 252 km radius spanned at the former range of
+# 600,000 km.  The spk_error displacement is stated at that range, so the body still moves
+# 1.81 px.
 artifacts:
   instrument_defaults: true
 detector:
@@ -53,16 +58,13 @@ detector:
 spk_error:
   dv_px: 1.13
   du_px: -1.41
-  reference_range_km: 600000.0
+  reference_range_km: 1336734.0
 bodies:
   - name: DIONE
     center_v: 430.0
     center_u: 610.0
-    semi_a_km: 252.00227293128796
-    semi_b_km: 252.00227293128796
-    semi_c_km: 252.00227293128796
     normal_albedo: 0.402
-    range_km: 600000.0
+    range_km: 1336734.0
 sun:
   illumination_angle: 120.0
   phase_angle: 50.0
