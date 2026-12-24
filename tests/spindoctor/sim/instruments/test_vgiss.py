@@ -75,7 +75,7 @@ _VOYAGER_OPTICAL_KEYS = (
     ('detector', 'vidicon', 'dn_per_s_per_if'),
     ('detector', 'vidicon', 'reference_sun_distance_au'),
     ('detector', 'quantization'),
-    ('detector', 'calibrated_sky_if'),
+    ('detector', 'vidicon', 'calibrated_sky_dn'),
     ('artifact_modes', 'shape_defaults', 'banding'),
     ('artifact_modes', 'shape_defaults', 'beam_bend'),
     ('artifact_modes', 'shape_defaults', 'residual_image'),

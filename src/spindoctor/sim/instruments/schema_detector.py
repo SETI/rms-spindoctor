@@ -30,12 +30,14 @@ from spindoctor.schema import (
     NonNegInt,
     Positive,
     RuleError,
+    Str,
     Unit,
 )
 from spindoctor.schema.errors import RangeError
 from spindoctor.sim.artifact_modes.params import DetectorModel, QuantizationMode
 
 __all__ = [
+    'VIDICON_CLEAR_FILTER',
     'BiasDn',
     'BiasTable',
     'CalibrationColumnResidualE',
@@ -47,6 +49,7 @@ __all__ = [
     'DarkCurrentEPerSec',
     'Detector',
     'ExposureRefSec',
+    'FilterCombination',
     'FullWellDn',
     'GainState',
     'GainTable',
@@ -59,6 +62,7 @@ __all__ = [
     'ShutterOffsetSec',
     'SignalFullScaleFrac',
     'VidiconChain',
+    'canonical_filter_elements',
 ]
 
 # The electron-chain keys a CCD entry carries.
@@ -211,29 +215,88 @@ GainTable = Annotated[
 BiasTable = dict[Annotated[DigitInt, AfterValidator(_non_negative_key)], NonNeg]
 
 
+def canonical_filter_elements(filter_name: str) -> list[str]:
+    """Split a filter combination into its elements as the catalog spells them.
+
+    Each ``+``-separated element is stripped of surrounding whitespace and
+    upper-cased, which is how a scene's ``detector.filter`` is read before lookup.
+
+    Parameters:
+        filter_name: A filter combination, such as ``'cl1 + grn'``.
+
+    Returns:
+        The elements, such as ``['CL1', 'GRN']``.
+    """
+    return [element.strip().upper() for element in filter_name.split('+')]
+
+
+def _canonical_combination(name: str) -> str:
+    """Return a filter combination if a scene's filter could fold onto its spelling.
+
+    A scene's filter is stripped and upper-cased element by element before lookup,
+    so a key spelled any other way could never be selected.
+
+    Raises:
+        ValueError: If an element is empty or the spelling is not canonical.
+    """
+    elements = canonical_filter_elements(name)
+    if '' in elements:
+        raise ValueError(f'{name!r} has an empty filter element')
+    canonical = '+'.join(elements)
+    if canonical != name:
+        raise ValueError(
+            f'{name!r} is not in canonical form; write {canonical!r} (a scene filter is read '
+            'stripped and upper-cased)'
+        )
+    return name
+
+
+FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
+
+#: The filter that a vidicon scene which sets none takes.
+VIDICON_CLEAR_FILTER = 'CLEAR'
+
+
 @dataclass(frozen=True)
 class VidiconChain:
-    """The DN-domain scale and noise of a vidicon's readout.
+    """The DN-domain scale, sky pedestal, and noise of a vidicon's readout.
 
-    A signal of 1.0 (a surface of I/F 1.0) deposits ``dn_per_s_per_if`` raw DN per second
-    of exposure at the reference Sun distance, and the DN follows the inverse square of the
-    scene's Sun distance from there.
+    A signal of 1.0 (a surface of I/F 1.0) deposits the DN scale of the frame's filter,
+    ``dn_per_s_per_if[filter]``, raw DN per second of exposure at the reference Sun
+    distance, and the DN follows the inverse square of the scene's Sun distance from there.
+    A filter's passband sets its scale, so the table holds a value only for a filter that
+    was measured, and a scene that selects any other filter is refused.
 
     Parameters:
         dn_per_s_per_if: The raw DN a surface of I/F 1.0 deposits per second of exposure at
-            ``reference_sun_distance_au``.
+            ``reference_sun_distance_au``, keyed by filter name as the frame labels spell it.
+            The table holds ``CLEAR``, which a scene that sets no filter takes.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
+        calibrated_sky_dn: The calibrated sky pedestal, in raw DN.  The frame's own DN scale
+            (filter, exposure, and Sun distance) turns it into the I/F that a calibrated
+            frame's sky reads.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    dn_per_s_per_if: Positive
+    dn_per_s_per_if: dict[FilterCombination, Positive]
     reference_sun_distance_au: Positive
+    calibrated_sky_dn: Positive
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+
+    def __post_init__(self) -> None:
+        """Refuse a scale table that lacks the clear filter."""
+        if VIDICON_CLEAR_FILTER not in self.dn_per_s_per_if:
+            raise RuleError(
+                f'the vidicon DN scale table needs {VIDICON_CLEAR_FILTER!r}, which a scene '
+                'that sets no filter takes',
+                at='dn_per_s_per_if',
+                reads=('dn_per_s_per_if',),
+            )
 
 
 @dataclass(frozen=True)
@@ -305,7 +368,8 @@ class Detector:
             electrons.
         cosmic_ray_spread_px: The sigma, in native pixels, of a hit's diffusion.
         calibrated_sky_if: The calibrated sky residual, in I/F, of a calibrated
-            frame.
+            frame.  A detector with a vidicon chain states the pedestal in DN there
+            instead, and cannot state this.
         dark_sky_ceiling_if: The realism match's dark-sky ceiling, in I/F.
         calibration_column_residual_e: The calibration's residual column pattern, in
             electrons.
@@ -376,6 +440,13 @@ class Detector:
                 'the DN scale of its vidicon chain, not both',
                 at='signal_full_scale_frac',
                 reads=('signal_full_scale_frac', 'vidicon'),
+            )
+        if self.vidicon is not None and self.calibrated_sky_if is not None:
+            raise RuleError(
+                'a detector with a vidicon chain states its sky pedestal in DN as the '
+                "chain's calibrated_sky_dn, so it cannot state calibrated_sky_if",
+                at='calibrated_sky_if',
+                reads=('calibrated_sky_if', 'vidicon'),
             )
         if model == 'vidicon' and self.extra_integration_sec != 0.0:
             raise RuleError(

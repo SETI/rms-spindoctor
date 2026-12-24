@@ -1041,7 +1041,10 @@ residual to every pixel
 The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block. If
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
-value. Each camera's value, and
+value. A camera whose ``vidicon`` block states ``calibrated_sky_dn`` (the Voyager
+cameras) states the residual in raw DN instead, and the inverse divides it by the frame's
+own DN per unit I/F, so the pedestal is the same number of DN at every filter, exposure,
+and Sun distance. Each camera's value, and
 the real sky measurements behind it, are on its instrument page: the Voyager
 page for the ``vgiss`` cameras and the Cassini page for the CALIB cameras.
 
@@ -1566,7 +1569,8 @@ The Cassini cameras' table and its measurement are on the Cassini page
 (:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch)
 is not photon-noise dominated, so it skips the electron conversion: the signal
 maps to DN through the chain's DN per unit I/F, which for a Voyager camera is the
-camera's ``dn_per_s_per_if`` times the exposure times the square of the ratio of its
+camera's ``dn_per_s_per_if`` for the scene's filter (the CLEAR value when the scene sets
+none) times the exposure times the square of the ratio of its
 ``reference_sun_distance_au`` to the scene's Sun distance (a scene that states neither
 ``sun.distance_au`` nor ``sun.distance_body`` takes the reference distance), and for
 another vidicon camera is ``signal_full_scale_frac`` times the full scale. The target
@@ -1937,8 +1941,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
        may carry: the read-noise terms, and, for a camera whose surface scale follows
        its exposure and the Sun distance (the Voyager cameras), the measured
-       ``dn_per_s_per_if`` (DN per second per unit I/F at the reference distance) and
-       the ``reference_sun_distance_au`` it is stated at. Optional: the cosmic-ray dwell, amplitude, and spread, and
+       ``dn_per_s_per_if`` (DN per second per unit I/F at the reference distance, a table
+       keyed by the filter names of the frame labels, which must hold ``CLEAR``; a scene's
+       ``detector.filter`` selects one, and a filter left out is refused with the measured
+       filters named), the ``reference_sun_distance_au`` it is stated at, and
+       ``calibrated_sky_dn``, the sky pedestal in raw DN, which a ``vidicon`` entry states
+       in place of ``calibrated_sky_if``. Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
        exposure (zero when left out; at least 0 and below 0.1 s; a ``vidicon`` entry
        may not state it), and ``shutter_offset_sec``, the time by which the shutter's
@@ -1947,7 +1955,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        (native_frame_size_px - 1)`` (the offset lies at least 0 and below 0.1 s across
        the detector; an entry that states it also states ``native_frame_size_px``; a
        ``vidicon`` entry may not state it). Also optional are the calibrated-product terms
-       (``calibrated_sky_if``,
+       (``calibrated_sky_if``, which a CCD
+       entry states and an entry with a ``vidicon`` chain refuses,
        ``calibration_column_residual_e``, and ``calibration_pixel_residual_e``) and the
        realism match's dark-sky ceiling, ``dark_sky_ceiling_if``. Only an entry whose
        ``data_units`` is ``calibrated_if`` may set the ceiling.

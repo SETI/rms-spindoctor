@@ -618,8 +618,8 @@ so a smeared zero-point star loses more light outside the aperture than the kern
 the open item on the zero-point stars' exposures). The Voyager 1 estimate is sized in the simulator's own DN chain rather than measured as a
 raw-pixel aperture sum, so the two factors do not apply to it.
 
-The simulator's vidicon chain works in raw DN. A surface of unit I/F deposits
-``dn_per_s_per_if`` x ``exposure_sec`` x (``reference_sun_distance_au`` / Sun
+The simulator's vidicon chain works in raw DN. A surface of unit I/F deposits the
+scale of the scene's filter (``dn_per_s_per_if``, a table keyed by filter name) x ``exposure_sec`` x (``reference_sun_distance_au`` / Sun
 distance)\ :sup:`2` raw DN, capped at the full scale, and the calibration inverse
 divides the same factor out, so a calibrated frame reads the same I/F at every
 exposure and Sun distance, while the DN step of one raw DN, in I/F, follows both. A
@@ -628,23 +628,32 @@ simulated star at a given exposure has the real star's raw DN and the I/F that t
 archive's calibration gives that DN.
 
 **Surface DN scale.** Each camera's scale is measured on its own pairs of RAW and
-CALIB products (``util/vgiss_dn_scale/measure_dn_scale.py``, outputs in
-``util/vgiss_dn_scale/results``). Each pair is a clear-filter, low-gain frame at full
-frame whose shutter was open. A frame keeps the pixels where the RAW and CLEANED
+CALIB products for each filter of its wheel
+(``util/vgiss_dn_scale/measure_dn_scale.py``, outputs in
+``util/vgiss_dn_scale/results``). Each pair is a low-gain frame at full
+frame whose shutter was open, and a frame belongs to the filter that its label names.
+A frame keeps the pixels where the RAW and CLEANED
 products agree, that read between 25 and 180 raw DN, and that are not in the
 10-pixel border, and where the calibrated I/F is above the frame's median by six robust
 sigmas, which leaves the lit surface and drops the sky. The CALIB product scales its
 counts by the ``REFLECTANCE_SCALING_FACTOR`` of its own label, which is 1e-4 on some
-frames and 1e-5 on others. A frame's slope of raw DN against I/F is its DN per unit
+frames and 1e-5 on others, and the script reads it for each frame. A frame's slope of raw
+DN against I/F is its DN per unit
 I/F, and dividing it by the exposure and by (9.5 AU / Sun distance)\ :sup:`2`, with
 the Sun distance the planet's from SPICE at the frame's time, gives the camera's scale
-``K``. The fit of log ``K`` against log exposure and log of the inverse squared Sun
-distance tests both scalings with a free exponent each.
+``K`` through that filter. A frame whose ``K`` lies more than three robust sigmas
+(at least 3%) from its filter's median is clipped first, and the fit of log ``K`` against
+log exposure and log of the inverse squared Sun distance, with a free exponent each,
+clips a further three sigma. The value is the geometric mean of the kept frames. A filter
+has a value when it has at least 6 kept frames and a scatter of at most 15%.
+
+Each filter of each camera, measured from at most 60 frames tried:
 
 .. list-table::
    :header-rows: 1
 
    * - Camera
+     - Filter
      - ``K`` (DN per s per unit I/F at 9.5 AU)
      - Frames kept of fitted
      - Exposure (s)
@@ -653,51 +662,276 @@ distance tests both scalings with a free exponent each.
      - Exposure exponent
      - Inverse-square exponent
    * - ``vgiss_1_nac``
+     - CLEAR
      - 427
      - 22 of 24
-     - 0.03 to 15.4
+     - 0.03 to 15.36
      - 5.3 to 9.5
      - 3.8%
-     - 0.997 +- 0.005
+     - 1.00 +- 0.01
      - 1.04 +- 0.01
-   * - ``vgiss_1_wac``
-     - 2690
+   * - ``vgiss_1_nac``
+     - BLUE
+     - 197
      - 24 of 24
-     - 0.04 to 3.8
+     - 0.12 to 1.44
      - 5.3 to 9.5
-     - 10.1%
-     - 0.98 +- 0.02
-     - 1.03 +- 0.08
-   * - ``vgiss_2_nac``
-     - 662
+     - 5.4%
+     - 1.02 +- 0.07
+     - 1.06 +- 0.11
+   * - ``vgiss_1_nac``
+     - GREEN
+     - 92.7
      - 23 of 24
-     - 0.12 to 46.1
+     - 0.24 to 1.92
+     - 5.3 to 9.5
+     - 4.4%
+     - 0.91 +- 0.04
+     - 0.93 +- 0.04
+   * - ``vgiss_1_nac``
+     - ORANGE
+     - 42.8
+     - 22 of 24
+     - 0.96 to 2.88
+     - 5.3 to 9.5
+     - 2.8%
+     - not determined
+     - not determined
+   * - ``vgiss_1_nac``
+     - UV
+     - 17.1
+     - 23 of 24
+     - 7.68 to 15.36
+     - 5.3 to 9.5
+     - 7.3%
+     - 0.79 +- 0.06
+     - 0.95 +- 0.03
+   * - ``vgiss_1_nac``
+     - VIOLET
+     - 160
+     - 22 of 24
+     - 0.18 to 1.92
+     - 5.3 to 9.5
+     - 6.7%
+     - 1.04 +- 0.05
+     - 1.07 +- 0.07
+   * - ``vgiss_1_wac``
+     - CLEAR
+     - 2680
+     - 22 of 24
+     - 0.06 to 3.84
+     - 5.3 to 9.5
+     - 7.2%
+     - 1.00 +- 0.01
+     - 1.08 +- 0.04
+   * - ``vgiss_1_wac``
+     - BLUE
+     - 1380
+     - 24 of 24
+     - 0.06 to 0.72
+     - 5.3 to 9.5
+     - 2.9%
+     - 1.00 +- 0.01
+     - 1.01 +- 0.02
+   * - ``vgiss_1_wac``
+     - CH4_JS
+     - 27.3
+     - 24 of 24
+     - 3.84 to 7.68
+     - 5.3 to 9.5
+     - 2.1%
+     - not determined
+     - not determined
+   * - ``vgiss_1_wac``
+     - GREEN
+     - 741
+     - 22 of 24
+     - 0.09 to 0.48
+     - 5.3 to 9.5
+     - 1.8%
+     - 0.99 +- 0.02
+     - 0.98 +- 0.03
+   * - ``vgiss_1_wac``
+     - ORANGE
+     - 179
+     - 23 of 24
+     - 0.36 to 1.92
+     - 5.3 to 9.5
+     - 2.3%
+     - 0.96 +- 0.03
+     - 0.96 +- 0.04
+   * - ``vgiss_1_wac``
+     - SODIUM
+     - 19.3
+     - 7 of 10
+     - 15.36 to 96
+     - 5.3 to 5.3
+     - 8.4%
+     - not determined
+     - not determined
+   * - ``vgiss_1_wac``
+     - VIOLET
+     - 728
+     - 24 of 24
+     - 0.09 to 0.96
+     - 5.3 to 9.5
+     - 2.3%
+     - 0.96 +- 0.02
+     - 0.97 +- 0.02
+   * - ``vgiss_2_nac``
+     - CLEAR
+     - 659
+     - 22 of 24
+     - 0.12 to 46.08
      - 5.3 to 30.2
-     - 3.9%
-     - 0.989 +- 0.010
+     - 2.9%
      - 0.99 +- 0.01
+     - 0.98 +- 0.01
+   * - ``vgiss_2_nac``
+     - BLUE
+     - 273
+     - 23 of 24
+     - 0.24 to 11.52
+     - 5.3 to 30.2
+     - 4.3%
+     - 0.99 +- 0.01
+     - 1.02 +- 0.01
+   * - ``vgiss_2_nac``
+     - GREEN
+     - 140
+     - 20 of 24
+     - 0.12 to 15.36
+     - 5.3 to 30.2
+     - 5.4%
+     - 0.99 +- 0.03
+     - 1.00 +- 0.03
+   * - ``vgiss_2_nac``
+     - ORANGE
+     - 60.7
+     - 23 of 24
+     - 0.24 to 30.72
+     - 5.3 to 30.2
+     - 4.8%
+     - 0.99 +- 0.01
+     - 1.01 +- 0.01
+   * - ``vgiss_2_nac``
+     - UV
+     - 20.8
+     - 23 of 24
+     - 1.44 to 61.44
+     - 5.3 to 30.2
+     - 6.1%
+     - 1.03 +- 0.02
+     - 1.04 +- 0.01
+   * - ``vgiss_2_nac``
+     - VIOLET
+     - 206
+     - 22 of 24
+     - 0.09 to 11.52
+     - 5.3 to 30.2
+     - 4.5%
+     - 0.99 +- 0.01
+     - 1.02 +- 0.01
    * - ``vgiss_2_wac``
+     - CLEAR
      - 3560
      - 22 of 24
-     - 0.06 to 11.5
+     - 0.06 to 11.52
      - 5.3 to 30.2
      - 6.2%
-     - 0.984 +- 0.006
+     - 0.98 +- 0.01
      - 1.02 +- 0.01
+   * - ``vgiss_2_wac``
+     - BLUE
+     - 1850
+     - 21 of 24
+     - 0.06 to 0.96
+     - 5.3 to 30.2
+     - 3.2%
+     - 0.98 +- 0.01
+     - 1.01 +- 0.01
+   * - ``vgiss_2_wac``
+     - CH4_JS
+     - 36.9
+     - 24 of 24
+     - 1.92 to 111.36
+     - 5.3 to 30.2
+     - 2.6%
+     - 1.05 +- 0.02
+     - 1.05 +- 0.02
+   * - ``vgiss_2_wac``
+     - CH4_U
+     - 83.9
+     - 21 of 24
+     - 15.36 to 46.08
+     - 19.1 to 30.2
+     - 6.3%
+     - 0.98 +- 0.03
+     - 0.93 +- 0.03
+   * - ``vgiss_2_wac``
+     - GREEN
+     - 1070
+     - 24 of 24
+     - 0.04 to 15.36
+     - 5.3 to 30.2
+     - 9.0%
+     - 0.97 +- 0.01
+     - 1.02 +- 0.02
+   * - ``vgiss_2_wac``
+     - ORANGE
+     - 291
+     - 22 of 24
+     - 0.18 to 7.68
+     - 5.3 to 30.2
+     - 3.4%
+     - 0.95 +- 0.02
+     - 0.96 +- 0.02
+   * - ``vgiss_2_wac``
+     - SODIUM
+     - no value
+     - 3 fitted, too few to keep
+     - --
+     - --
+     - --
+     - --
+     - --
+   * - ``vgiss_2_wac``
+     - VIOLET
+     - 798
+     - 24 of 24
+     - 0.09 to 2.88
+     - 5.3 to 30.2
+     - 4.4%
+     - 0.99 +- 0.01
+     - 1.01 +- 0.01
 
-Every camera's exposure and inverse-square exponents are within 0.1 of 1, so
-the scale follows both. The frames are Jupiter and Saturn on the Voyager 1 cameras, and
-Jupiter, Saturn, Uranus, and Neptune on the Voyager 2 cameras, so the Voyager 1
-cameras' Sun distance leverage is a factor of 1.8, and the wide angle camera's
-inverse-square exponent has an error of 0.08. The kept frames are those within three
-sigma of the fit; the scatter is the per-frame spread of ``K`` about the fit. The
-archive's calibration is mildly nonlinear in raw DN, with the local I/F per DN
-varying about 10% between 32 and 255 DN, so each slope averages it and has a
+Where a filter's frames span a factor of at least 1.3 in Sun distance and the exponents
+have an error of at most 0.25, both exponents are within 0.1 of 1 except for two
+``vgiss_1_nac`` filters: GREEN (0.91 and 0.93, each +- 0.04) and UV (exposure exponent
+0.79 +- 0.06). Where a
+filter's frames cover too narrow a range of exposure or Sun distance for the fit, the
+exponents are not determined and the value rests on the model's exponents of 1: the
+``vgiss_1_nac`` ORANGE filter (exposure range 3 times), the ``vgiss_1_wac`` CH4_JS filter
+(two exposures), and the ``vgiss_1_wac`` SODIUM filter (one Sun distance, Jupiter, at 15
+to 96 s). The SODIUM value rests on 6 frames of Io and one of Callisto and is the
+least secure; the ``vgiss_2_wac`` SODIUM filter has only 3 usable frames, so it has no
+value, and a scene that selects it is refused with a message that names the measured
+filters. The frames are Jupiter and Saturn on the Voyager 1 cameras, and
+Jupiter, Saturn, Uranus, and Neptune on the Voyager 2 cameras (some filters lack the
+farther planets), so the Voyager 1
+cameras' Sun distance leverage is a factor of 1.8. Three Neptune frames of the
+``vgiss_2_nac`` GREEN filter and two of its VIOLET filter, at 30 AU, read 2.4 to 11
+times the other frames' ``K`` and are clipped; the reason is not known. The archive's calibration is mildly nonlinear in raw DN, with the local I/F
+per DN varying about 10% between 32 and 255 DN, so each slope averages it and has a
 systematic error of about 5%. The Voyager 2 narrow angle frame C2676527 (rings of
 Uranus, 15.36 s at 19.1 AU) has 2660 DN per unit I/F in its own pixels, against 2500
-from the camera's scale, which is 3.75e-4 and 4.0e-4 I/F per DN. Other filters use the
-clear scale, because the filters' relative transmission is not measured on these
-frames. Each camera's value is its own, and the scales are not interchangeable.
+from the camera's clear scale, which is 3.75e-4 and 4.0e-4 I/F per DN. A scene's
+``detector.filter`` selects its filter's scale, in the spelling the label gives, and a
+scene that sets none takes CLEAR. This is the Voyager part of the per-filter throughput
+tables of issue 885: the CCD cameras key their tables under ``filters`` and the vidicon
+cameras key theirs in the ``vidicon`` block. The measurement covers the surface scale
+only. A star's zero point is the camera's, through CLEAR, and a filter does not scale it.
+Each camera's value is its own, and the scales are not interchangeable.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
 frames, and includes the blur of the archive's resampling to the GEOMED grid:
@@ -1103,19 +1337,20 @@ author should expect a frame to span about 0.012 to 1. A tool scaled for a DN fr
 shows a Voyager frame as black.
 
 The calibration inverse subtracts the bias pedestal and then adds a calibrated
-sky residual, a constant I/F for each camera (0.0035, 0.00056, 0.0023, and 0.00042 on
-``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac``), so the dark
-sky sits above the marker, as on the real products. The value is 1.5 raw DN on the
-camera's DN scale at an effective exposure of 1 s, the exposure of a scene that states
-none. Half a DN off the whole-DN grid, the residual keeps every digitized pixel off 0
-at that exposure. At a shorter effective exposure the same I/F is fewer DN, so the
-pedestal is smaller than 1.5 DN, and the vidicon read noise and banding (0.40 DN rms) can
-take a sky pixel to 0; at a longer one it is larger. In the GEOMED products of the
-frames that the DN scale was measured on, the sky level has a median between -9.5e-4
-and 1.1e-3 I/F, and it varies from frame to frame by far more than one constant
-covers, because it is the residue of a dark subtraction in DN. In five archived
-frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark frame
-from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
+sky residual of 1.5 raw DN on the frame's own DN scale: the camera's value for the
+frame's filter, times the exposure, times the Sun distance factor. The pedestal is
+the same 1.5 DN on every frame, and its I/F follows the scale (0.015 I/F for a
+``vgiss_1_nac`` frame at 0.24 s through CLEAR, 7.2e-3 for a ``vgiss_1_wac`` frame at
+7.68 s through CH4_JS), so the dark sky sits above the marker, as on the real products.
+The entry states it as ``calibrated_sky_dn`` in the ``vidicon`` block, and a Voyager
+entry cannot state ``calibrated_sky_if``. Half a DN off the whole-DN grid, the residual
+keeps every digitized pixel off 0 at every exposure, filter, and distance, unless the
+vidicon read noise and banding (0.40 DN rms) take a sky pixel 1.5 DN down. In the
+GEOMED products of the frames that the DN scale was measured on, the sky level has a
+median between -9.5e-4 and 1.1e-3 I/F, and it varies from frame to frame by far more
+than one value covers, because it is the residue of a dark subtraction in DN. In five
+archived frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark
+frame from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
 residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every
 frame, and at most 0.03% of those pixels are exactly 0.
 
@@ -1315,11 +1550,14 @@ Open items
 * Model the archive despike that damages Voyager star cores. The cleaned, calibrated,
   and GEOMED products carry it, and simulated stars have undamaged cores.
 * The Voyager 1 simulator cameras keep an estimated star zero point.
-* The surface DN scale of every filter is the clear one. Measure each filter's scale
-  from RAW and CALIB pairs through that filter.
-* The simulator's calibrated sky residual is one constant for each camera, where the
-  real GEOMED sky level varies about 50x between frames and its median on some frames
-  is below 0, and the pedestal is 1.5 DN only at an effective exposure of 1 s. State the
-  pedestal in DN, so that it follows the exposure.
+* The ``vgiss_2_wac`` SODIUM filter and any other filter without enough usable frames
+  have no DN scale, and the ``vgiss_1_wac`` SODIUM value rests on one Sun distance.
+  Measure them as more frames are read; the volumes of the index that the table
+  reader refuses (13 of them) are not read.
+* A filter does not scale a star's zero point. Measure each filter's star throughput
+  from star frames through that filter.
+* The simulator's calibrated sky residual is one pedestal of 1.5 DN for each camera,
+  where the real GEOMED sky level varies about 50x between frames and its median on some
+  frames is below 0.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.

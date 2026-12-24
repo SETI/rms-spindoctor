@@ -375,9 +375,16 @@ def test_the_reference_exposure_is_grayed_out_on_a_voyager_camera(model: Any) ->
     model._detector_panel.show_effective(model.sim_params)
     row = model._detector_panel.controls.rows['exposure_ref_sec']
     assert row.unavailable == (
-        "The camera's DN scale, the exposure, and the scene's Sun distance set the surface "
-        'scale. Set the exposure or the Sun distance instead.'
+        "The camera's DN scale for the filter, the exposure, and the scene's Sun distance set "
+        'the surface scale. Set the filter, the exposure, or the Sun distance instead.'
     )
+
+
+def test_the_filter_is_offered_on_a_voyager_camera(model: Any) -> None:
+    """A Voyager camera catalogs the filters it has a measured DN scale for."""
+    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model._detector_panel.show_effective(model.sim_params)
+    assert model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 
 
 def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> None:
@@ -494,7 +501,7 @@ def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
 
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
     """A camera that catalogs no filters grays the filter row out."""
-    model.apply_scene({**_COISS_NAC, 'instrument': 'vgiss_2_nac'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi'})
     model._detector_panel.show_effective(model.sim_params)
     assert not model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 

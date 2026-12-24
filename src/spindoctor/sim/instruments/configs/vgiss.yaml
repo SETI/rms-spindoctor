@@ -100,20 +100,6 @@ vgiss_1_nac:
     full_well_dn: 255.0
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse (the
-    # generic entry carries the value for an entry without its own).  Real GEOMED
-    # sky sits above 0: inside the resample border of five archived frames (four
-    # VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1 dark frame)
-    # the sky's 1st percentile is positive and at most 0.03% of the pixels are
-    # exactly 0.  The value is 1.5 raw DN on this camera's DN scale (the vidicon chain below), taken at an
-    # effective exposure of 1 s, the exposure of a scene that states none; an exposure t at a Sun
-    # distance r counts as t * (9.5 / r)**2.  That puts the sky half a DN off the integer DN grid
-    # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky pixel below
-    # 0.  The GEOMED sky of the frames that the DN scale was measured on has a median of 0.00017
-    # I/F and spans -0.0013 to 0.041 per frame; the value sits inside that span.  That sky is a
-    # dark-subtraction residual in DN, so its I/F follows the DN scale from frame to frame, which
-    # one constant cannot.
-    calibrated_sky_if: 0.0035
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -122,19 +108,41 @@ vgiss_1_nac:
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
-      # at 9.5 AU from the Sun, through the clear filter in the low gain state, which
-      # every filter takes until the per-filter throughput is measured (issue 885).
-      # The DN follows the exposure and the inverse square of the scene's Sun
-      # distance from there.  Measured 2026-12-23 on this camera's own frames with
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
+      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit
-      # and that are not saturated, for 22 frames (24 fitted, outliers clipped) of
-      # Jupiter and Saturn at exposures of 0.03 to 15.36 s and Sun distances of 5.3 to 9.5 AU.  The scatter of one frame about the value is 3.8%.  A fit
-      # of the exposure and inverse-square exponents gives 1.00 +- 0.01 and 1.04 +- 0.01
-      # (1 and 1 for the model).  Local slopes of the archive's linearization
-      # vary by about 10% across a frame's DN range, which the one value averages.
-      dn_per_s_per_if: 427
+      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
+      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    24 of 24, 0.12 to 1.44 s, 5.3 to 9.5 AU, 5.4%
+      #   CLEAR   22 of 24, 0.03 to 15.36 s, 5.3 to 9.5 AU, 3.8%
+      #   GREEN   23 of 24, 0.24 to 1.92 s, 5.3 to 9.5 AU, 4.4%
+      #   ORANGE  22 of 24, 0.96 to 2.88 s, 5.3 to 9.5 AU, 2.8%
+      #   UV      23 of 24, 7.68 to 15.36 s, 5.3 to 9.5 AU, 7.3%
+      #   VIOLET  22 of 24, 0.18 to 1.92 s, 5.3 to 9.5 AU, 6.7%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, which the one value per filter averages.
+      dn_per_s_per_if:
+        CLEAR: 427
+        BLUE: 197
+        GREEN: 92.7
+        ORANGE: 42.8
+        UV: 17.1
+        VIOLET: 160
       reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F that its sky reads.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -298,20 +306,6 @@ vgiss_1_wac:
     full_well_dn: 255.0
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse (the
-    # generic entry carries the value for an entry without its own).  Real GEOMED
-    # sky sits above 0: inside the resample border of five archived frames (four
-    # VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1 dark frame)
-    # the sky's 1st percentile is positive and at most 0.03% of the pixels are
-    # exactly 0.  The value is 1.5 raw DN on this camera's DN scale (the vidicon chain below), taken at an
-    # effective exposure of 1 s, the exposure of a scene that states none; an exposure t at a Sun
-    # distance r counts as t * (9.5 / r)**2.  That puts the sky half a DN off the integer DN grid
-    # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky pixel below
-    # 0.  The GEOMED sky of the frames that the DN scale was measured on has a median of -0.00095
-    # I/F and spans -0.004 to 0.0002 per frame; the value sits above that span, since a sky I/F of
-    # 0 or below cannot stay off the zero marker.  That sky is a dark-subtraction residual in DN,
-    # so its I/F follows the DN scale from frame to frame, which one constant cannot.
-    calibrated_sky_if: 0.00056
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -320,19 +314,43 @@ vgiss_1_wac:
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
-      # at 9.5 AU from the Sun, through the clear filter in the low gain state, which
-      # every filter takes until the per-filter throughput is measured (issue 885).
-      # The DN follows the exposure and the inverse square of the scene's Sun
-      # distance from there.  Measured 2026-12-23 on this camera's own frames with
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
+      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit
-      # and that are not saturated, for 24 frames (24 fitted, outliers clipped) of
-      # Jupiter and Saturn at exposures of 0.04 to 3.84 s and Sun distances of 5.3 to 9.5 AU.  The scatter of one frame about the value is 10.1%.  A fit
-      # of the exposure and inverse-square exponents gives 0.98 +- 0.02 and 1.03 +- 0.08
-      # (1 and 1 for the model).  Local slopes of the archive's linearization
-      # vary by about 10% across a frame's DN range, which the one value averages.
-      dn_per_s_per_if: 2690
+      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
+      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    24 of 24, 0.06 to 0.72 s, 5.3 to 9.5 AU, 2.9%
+      #   CH4_JS  24 of 24, 3.84 to 7.68 s, 5.3 to 9.5 AU, 2.1%
+      #   CLEAR   22 of 24, 0.06 to 3.84 s, 5.3 to 9.5 AU, 7.2%
+      #   GREEN   22 of 24, 0.09 to 0.48 s, 5.3 to 9.5 AU, 1.8%
+      #   ORANGE  23 of 24, 0.36 to 1.92 s, 5.3 to 9.5 AU, 2.3%
+      #   SODIUM   7 of 10, 15.36 to 96 s, 5.3 to 5.3 AU, 8.4%
+      #   VIOLET  24 of 24, 0.09 to 0.96 s, 5.3 to 9.5 AU, 2.3%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, which the one value per filter averages.
+      dn_per_s_per_if:
+        CLEAR: 2680
+        BLUE: 1380
+        CH4_JS: 27.3
+        GREEN: 741
+        ORANGE: 179
+        SODIUM: 19.3
+        VIOLET: 728
       reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F that its sky reads.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -538,20 +556,6 @@ vgiss_2_nac:
     full_well_dn: 255.0
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse (the
-    # generic entry carries the value for an entry without its own).  Real GEOMED
-    # sky sits above 0: inside the resample border of five archived frames (four
-    # VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1 dark frame)
-    # the sky's 1st percentile is positive and at most 0.03% of the pixels are
-    # exactly 0.  The value is 1.5 raw DN on this camera's DN scale (the vidicon chain below), taken at an
-    # effective exposure of 1 s, the exposure of a scene that states none; an exposure t at a Sun
-    # distance r counts as t * (9.5 / r)**2.  That puts the sky half a DN off the integer DN grid
-    # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky pixel below
-    # 0.  The GEOMED sky of the frames that the DN scale was measured on has a median of 0.0011
-    # I/F and spans -0.001 to 0.23 per frame; the value sits inside that span.  That sky is a
-    # dark-subtraction residual in DN, so its I/F follows the DN scale from frame to frame, which
-    # one constant cannot.
-    calibrated_sky_if: 0.0023
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -560,20 +564,41 @@ vgiss_2_nac:
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
-      # at 9.5 AU from the Sun, through the clear filter in the low gain state, which
-      # every filter takes until the per-filter throughput is measured (issue 885).
-      # The DN follows the exposure and the inverse square of the scene's Sun
-      # distance from there.  Measured 2026-12-23 on this camera's own frames with
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
+      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit
-      # and that are not saturated, for 23 frames (24 fitted, outliers clipped) of
-      # Jupiter, Saturn, Uranus, and Neptune at exposures of 0.12 to 46.08 s and Sun distances
-      # of 5.3 to 30.2 AU.  The scatter of one frame about the value is 3.9%.  A fit
-      # of the exposure and inverse-square exponents gives 0.99 +- 0.01 and 0.99 +- 0.01
-      # (1 and 1 for the model).  Local slopes of the archive's linearization
-      # vary by about 10% across a frame's DN range, which the one value averages.
-      dn_per_s_per_if: 662
+      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
+      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    23 of 24, 0.24 to 11.52 s, 5.3 to 30.2 AU, 4.3%
+      #   CLEAR   22 of 24, 0.12 to 46.08 s, 5.3 to 30.2 AU, 2.9%
+      #   GREEN   20 of 24, 0.12 to 15.36 s, 5.3 to 30.2 AU, 5.4%
+      #   ORANGE  23 of 24, 0.24 to 30.72 s, 5.3 to 30.2 AU, 4.8%
+      #   UV      23 of 24, 1.44 to 61.44 s, 5.3 to 30.2 AU, 6.1%
+      #   VIOLET  22 of 24, 0.09 to 11.52 s, 5.3 to 30.2 AU, 4.5%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, which the one value per filter averages.
+      dn_per_s_per_if:
+        CLEAR: 659
+        BLUE: 273
+        GREEN: 140
+        ORANGE: 60.7
+        UV: 20.8
+        VIOLET: 206
       reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F that its sky reads.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -778,20 +803,6 @@ vgiss_2_wac:
     full_well_dn: 255.0
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse (the
-    # generic entry carries the value for an entry without its own).  Real GEOMED
-    # sky sits above 0: inside the resample border of five archived frames (four
-    # VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1 dark frame)
-    # the sky's 1st percentile is positive and at most 0.03% of the pixels are
-    # exactly 0.  The value is 1.5 raw DN on this camera's DN scale (the vidicon chain below), taken at an
-    # effective exposure of 1 s, the exposure of a scene that states none; an exposure t at a Sun
-    # distance r counts as t * (9.5 / r)**2.  That puts the sky half a DN off the integer DN grid
-    # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky pixel below
-    # 0.  The GEOMED sky of the frames that the DN scale was measured on has a median of -0.00029
-    # I/F and spans -0.0015 to 0.022 per frame; the value sits inside that span.  That sky is a
-    # dark-subtraction residual in DN, so its I/F follows the DN scale from frame to frame, which
-    # one constant cannot.
-    calibrated_sky_if: 0.00042
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -800,20 +811,43 @@ vgiss_2_wac:
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
-      # at 9.5 AU from the Sun, through the clear filter in the low gain state, which
-      # every filter takes until the per-filter throughput is measured (issue 885).
-      # The DN follows the exposure and the inverse square of the scene's Sun
-      # distance from there.  Measured 2026-12-23 on this camera's own frames with
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
+      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit
-      # and that are not saturated, for 22 frames (24 fitted, outliers clipped) of
-      # Jupiter, Saturn, Uranus, and Neptune at exposures of 0.06 to 11.52 s and Sun distances
-      # of 5.3 to 30.2 AU.  The scatter of one frame about the value is 6.2%.  A fit
-      # of the exposure and inverse-square exponents gives 0.98 +- 0.01 and 1.02 +- 0.01
-      # (1 and 1 for the model).  Local slopes of the archive's linearization
-      # vary by about 10% across a frame's DN range, which the one value averages.
-      dn_per_s_per_if: 3560
+      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
+      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    21 of 24, 0.06 to 0.96 s, 5.3 to 30.2 AU, 3.2%
+      #   CH4_JS  24 of 24, 1.92 to 111.36 s, 5.3 to 30.2 AU, 2.6%
+      #   CH4_U   21 of 24, 15.36 to 46.08 s, 19.1 to 30.2 AU, 6.3%
+      #   CLEAR   22 of 24, 0.06 to 11.52 s, 5.3 to 30.2 AU, 6.2%
+      #   GREEN   24 of 24, 0.04 to 15.36 s, 5.3 to 30.2 AU, 9.0%
+      #   ORANGE  22 of 24, 0.18 to 7.68 s, 5.3 to 30.2 AU, 3.4%
+      #   VIOLET  24 of 24, 0.09 to 2.88 s, 5.3 to 30.2 AU, 4.4%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, which the one value per filter averages.
+      dn_per_s_per_if:
+        CLEAR: 3560
+        BLUE: 1850
+        CH4_JS: 36.9
+        CH4_U: 83.9
+        GREEN: 1070
+        ORANGE: 291
+        VIOLET: 798
       reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F that its sky reads.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN

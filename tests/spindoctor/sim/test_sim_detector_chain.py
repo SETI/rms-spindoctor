@@ -22,6 +22,8 @@ from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.render.detector import chain
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
+from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.validate import validate_sim_params
 
 
 def _disc(instrument: str, *, size: int = 64, **extra: Any) -> dict[str, Any]:
@@ -142,12 +144,14 @@ def test_vidicon_calibrated_if_is_exposure_invariant() -> None:
 
     The vidicon's DN per unit I/F follows the exposure, and the calibration inverse
     divides that scale back out, so a scene's I/F is a property of the geometry, not of
-    how long the shutter was open.  The longest exposure keeps the disc under the clip.
+    how long the shutter was open.  The longest exposure keeps the disc under the clip.  The
+    sky pedestal is a fixed number of DN, so its I/F differs from frame to frame and comes off.
     """
     peaks = []
     for exposure in (0.075, 0.15, 0.3):
-        img, _ = render_scene(_disc('vgiss_1_nac', exposure_sec=exposure))
-        peaks.append(float(img.max()))
+        scene = _disc('vgiss_1_nac', exposure_sec=exposure)
+        img, _ = render_scene(scene)
+        peaks.append(float(img.max()) - settings_for(scene).detector.calibrated_sky_if)
     assert abs(peaks[1] - peaks[0]) < 0.01
     assert abs(peaks[2] - peaks[0]) < 0.01
     assert peaks[0] > 0.9
@@ -336,8 +340,10 @@ def test_doubling_the_vidicon_exposure_keeps_a_calibrated_bodys_mean_if() -> Non
     """A body bright enough to fill many DN keeps its mean I/F when the exposure doubles."""
     means = []
     for exposure in (0.1, 0.2):
-        img, _ = render_scene(_vgiss_disc(exposure, 9.5, 0.5))
-        means.append(float(img[img > 0.25].mean()))
+        scene = _vgiss_disc(exposure, 9.5, 0.5)
+        img, _ = render_scene(scene)
+        sky_if = settings_for(scene).detector.calibrated_sky_if
+        means.append(float(img[img > 0.25].mean()) - sky_if)
     assert means[1] == pytest.approx(means[0], rel=0.02)
 
 
@@ -353,4 +359,47 @@ def test_the_vidicon_dn_per_if_follows_the_exposure_exactly() -> None:
     entry = instrument_entry('vgiss_2_nac').detector.vidicon
     assert entry is not None
     dn_per_if = settings_for(_vgiss_disc(2.0, entry.reference_sun_distance_au, 0.5))
-    assert dn_per_if.detector.vidicon_dn_per_if == pytest.approx(2.0 * entry.dn_per_s_per_if)
+    assert dn_per_if.detector.vidicon_dn_per_if == pytest.approx(
+        2.0 * entry.dn_per_s_per_if['CLEAR']
+    )
+
+
+def _vgiss_filter_dn_per_if(filter_name: str | None, exposure_sec: float = 1.0) -> float:
+    """The DN per unit I/F of a vgiss_1_wac disc through a filter, at the reference distance."""
+    scene = _vgiss_disc(exposure_sec, 9.5, 0.5, instrument='vgiss_1_wac')
+    if filter_name is not None:
+        scene['detector']['filter'] = filter_name
+    return settings_for(scene).detector.vidicon_dn_per_if
+
+
+def test_a_vidicon_filter_selects_its_own_dn_scale() -> None:
+    """A scene's filter, in any spelling, sets the DN per unit I/F of its measured scale."""
+    entry = instrument_entry('vgiss_1_wac').detector.vidicon
+    assert entry is not None
+    assert _vgiss_filter_dn_per_if(' ch4_js ') == pytest.approx(entry.dn_per_s_per_if['CH4_JS'])
+
+
+def test_a_vidicon_scene_with_no_filter_takes_the_clear_scale() -> None:
+    """A scene that sets no filter reads the clear filter's DN scale."""
+    assert _vgiss_filter_dn_per_if(None) == _vgiss_filter_dn_per_if('CLEAR')
+
+
+def test_a_vidicon_filter_without_a_measured_scale_is_refused_with_the_measured_ones() -> None:
+    """A filter the camera's table lacks is refused, and the message names the table's."""
+    scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
+    scene['detector']['filter'] = 'CH4_JS'
+    with pytest.raises(SimSceneValidationError, match=r'measured filters: \[.BLUE., .CLEAR.,'):
+        validate_sim_params(scene)
+
+
+@pytest.mark.parametrize('filter_name', [None, 'CH4_JS'])
+@pytest.mark.parametrize('exposure_sec', [0.05, 7.68])
+def test_a_vidicon_sky_pedestal_is_the_same_dn_at_every_filter_and_exposure(
+    filter_name: str | None, exposure_sec: float
+) -> None:
+    """The sky reads 1.5 DN above the bias whatever the frame's DN scale."""
+    scene = _vgiss_disc(exposure_sec, 9.5, 0.5, instrument='vgiss_1_wac')
+    if filter_name is not None:
+        scene['detector']['filter'] = filter_name
+    detector = settings_for(scene).detector
+    assert detector.calibrated_sky_if * detector.vidicon_dn_per_if == pytest.approx(1.5)

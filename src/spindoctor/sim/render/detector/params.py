@@ -71,6 +71,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_mode_with_catalog,
     resolve_native_frame_size_px,
     resolve_surface_rate,
+    resolve_vidicon_dn_scale,
     shutter_offset_profile,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
@@ -657,20 +658,23 @@ def _vidicon_dn_per_if(
     detector_block: DetectorOverride,
     detector_defaults: Detector,
     *,
+    instrument: str | None,
     full_well_dn: float,
     exposure_sec: float,
     sun_distance_au: float | None,
 ) -> float:
     """The DN a signal of 1.0 deposits on the vidicon chain.
 
-    A camera whose entry states the DN scale of its vidicon chain deposits that scale per
-    second of exposure at its reference Sun distance, and the DN follows the inverse square
-    of the scene's distance from there.  Any other camera deposits the fraction of the DN
+    A camera whose entry states the DN scale of its vidicon chain deposits the scale of the
+    scene's filter (the clear filter when it sets none) per second of exposure at its
+    reference Sun distance, and the DN follows the inverse square of the scene's distance
+    from there.  Any other camera deposits the fraction of the DN
     full scale that the scene or the entry states, whatever the exposure.
 
     Parameters:
         detector_block: The scene ``detector`` block.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
+        instrument: The sim instrument name, for the filter's DN scale.
         full_well_dn: The resolved DN full scale.
         exposure_sec: The scene exposure, as commanded; a non-positive one counts as 1 s,
             as the calibration counts it.
@@ -686,7 +690,8 @@ def _vidicon_dn_per_if(
         distance = chain.reference_sun_distance_au if sun_distance_au is None else sun_distance_au
         exposure = exposure_sec if exposure_sec > 0.0 else 1.0
         sun_factor = (chain.reference_sun_distance_au / distance) ** 2
-        return float(chain.dn_per_s_per_if * exposure * sun_factor)
+        scale = resolve_vidicon_dn_scale(instrument, detector_block.filter)
+        return float(scale * exposure * sun_factor)
     return _signal_fraction(detector_block, detector_defaults) * full_well_dn
 
 
@@ -751,7 +756,7 @@ def _resolve_signal_chain(
         if entry_ref_sec is None:
             entry_ref_sec = 1.0
         exposure_ref_sec = float(value_or(detector_block.exposure_ref_sec, entry_ref_sec))
-        if detector_block.filter is not None:
+        if detector_block.filter is not None and detector_defaults.vidicon is None:
             exposure_ref_sec = signal_full_scale_e / resolve_filter_throughput(
                 instrument, detector_block.filter
             )
@@ -762,6 +767,7 @@ def _resolve_signal_chain(
         'vidicon_dn_per_if': _vidicon_dn_per_if(
             detector_block,
             detector_defaults,
+            instrument=instrument,
             full_well_dn=full_well_dn,
             exposure_sec=exposure_sec,
             sun_distance_au=sun_distance_au,
@@ -959,14 +965,36 @@ def _resolve_calibration(
     return {
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,
-        'calibrated_sky_if': (
-            resolve_calibrated_sky_if(instrument)
-            if detector_defaults.calibrated_sky_if is None
-            else detector_defaults.calibrated_sky_if
-        ),
+        'calibrated_sky_if': _calibrated_sky_if(chain, detector_defaults, instrument=instrument),
         'extra_integration_sec': extra_integration_sec,
         'shutter_offset_coefficients': None if shutter_offset is None else tuple(shutter_offset),
     }
+
+
+def _calibrated_sky_if(
+    chain: _SignalChain, detector_defaults: Detector, *, instrument: str | None
+) -> float:
+    """The calibrated sky residual, in I/F, that a frame's sky reads.
+
+    A camera whose vidicon chain states a sky pedestal in DN reads that pedestal through
+    the frame's own DN scale, which carries the filter, the exposure, and the Sun distance,
+    so the pedestal is the same number of DN on every frame.  Any other camera states the
+    residual in I/F.
+
+    Parameters:
+        chain: The fields :func:`_resolve_signal_chain` resolved.
+        detector_defaults: The instrument's detector defaults in the scene's readout mode.
+        instrument: The sim instrument name, for the generic sky residual.
+
+    Returns:
+        The sky residual in I/F.
+    """
+    vidicon = detector_defaults.vidicon
+    if vidicon is not None:
+        return vidicon.calibrated_sky_dn / chain['vidicon_dn_per_if']
+    if detector_defaults.calibrated_sky_if is None:
+        return resolve_calibrated_sky_if(instrument)
+    return detector_defaults.calibrated_sky_if
 
 
 def _resolve_companding(

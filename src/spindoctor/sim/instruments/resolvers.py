@@ -53,10 +53,14 @@ from spindoctor.sim.instruments.schema import (
     DownlinkTable,
     Filters,
     PsfKernel,
-    canonical_filter_elements,
     mode_table_maps,
 )
-from spindoctor.sim.instruments.schema_detector import Detector, ReadoutMode
+from spindoctor.sim.instruments.schema_detector import (
+    VIDICON_CLEAR_FILTER,
+    Detector,
+    ReadoutMode,
+    canonical_filter_elements,
+)
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.support.types import NDArrayFloatType
 
@@ -100,6 +104,7 @@ __all__ = [
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
     'resolve_surface_rate',
+    'resolve_vidicon_dn_scale',
     'shutter_offset_profile',
 ]
 
@@ -791,8 +796,11 @@ def cataloged_filters(instrument: str | None) -> tuple[str, ...]:
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
-    filters = instrument_entry(instrument).filters
-    return () if filters is None else tuple(sorted(filters.throughput_e_per_s_per_if))
+    entry = instrument_entry(instrument)
+    if entry.filters is not None:
+        return tuple(sorted(entry.filters.throughput_e_per_s_per_if))
+    chain = entry.detector.vidicon
+    return () if chain is None else tuple(sorted(chain.dn_per_s_per_if))
 
 
 def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float:
@@ -817,6 +825,42 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
         raise FilterCatalogError(
             f'filter {filter_name!r} is not cataloged for sim instrument {instrument!r}; '
             f'available filters: {sorted(table)}'
+        )
+    return table[canonical]
+
+
+def resolve_vidicon_dn_scale(instrument: str | None, filter_name: str | None) -> float:
+    """Return a filter's raw DN per second per unit I/F on a vidicon camera.
+
+    The value holds at the reference Sun distance of the camera's vidicon chain.  A filter
+    that was not measured has no value, and a scene that selects it is refused.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The filter name in any spelling :func:`canonical_filter` folds onto a
+            table key, or None for the clear filter.
+
+    Returns:
+        The DN per second per unit I/F of the filter.
+
+    Raises:
+        FilterCatalogError: If the instrument has no vidicon DN scale table, or the filter
+            is not in it.
+        ValueError: If the instrument is not in the catalog.
+    """
+    chain = instrument_entry(instrument).detector.vidicon
+    if chain is None:
+        raise FilterCatalogError(
+            f'sim instrument {instrument!r} has no vidicon DN scale table to select a filter in'
+        )
+    table = chain.dn_per_s_per_if
+    canonical = (
+        VIDICON_CLEAR_FILTER if filter_name is None else canonical_filter(instrument, filter_name)
+    )
+    if canonical not in table:
+        raise FilterCatalogError(
+            f'filter {filter_name!r} has no measured DN scale for sim instrument '
+            f'{instrument!r}; measured filters: {sorted(table)}'
         )
     return table[canonical]
 
@@ -943,13 +987,15 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
         filter_name: The scene's ``detector.filter``, or ``None``.
 
     Returns:
-        1.0 when the scene leaves the filter unset, the combination lacks a polarizer, or the
-        camera calibrates every frame by its own combination; else the throughput ratio.
+        1.0 when the scene leaves the filter unset, the camera is a vidicon (whose filter
+        sets the DN scale that its calibration divides back out), the combination lacks a
+        polarizer, or the camera calibrates every frame by its own combination; else the
+        throughput ratio.
 
     Raises:
         FilterCatalogError: As :func:`resolve_filter_throughput`.
     """
-    if filter_name is None:
+    if filter_name is None or instrument_entry(instrument).detector.vidicon is not None:
         return 1.0
     filters = _require_filters(instrument)
     throughput = resolve_filter_throughput(instrument, filter_name)
@@ -969,12 +1015,13 @@ def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> f
         filter_name: The scene's ``detector.filter``, or ``None``.
 
     Returns:
-        1.0 when the scene sets no filter, else the throughput ratio.
+        1.0 when the scene sets no filter or the camera is a vidicon, whose star zero point
+        is the camera's own and takes no filter factor; else the throughput ratio.
 
     Raises:
         FilterCatalogError: As :func:`resolve_filter_throughput`.
     """
-    if filter_name is None:
+    if filter_name is None or instrument_entry(instrument).detector.vidicon is not None:
         return 1.0
     throughput = resolve_filter_throughput(instrument, filter_name)
     clear = _require_filters(instrument).clear

@@ -245,10 +245,11 @@ def detector_unused_keys(scene: Mapping[str, Any]) -> dict[str, str]:
             f'This scene uses the {chain} detector model. That model ignores this key.'
         )
     if has_scale:
-        if chain == 'vidicon' and not has_filters:
+        if chain == 'vidicon':
             scale_reason = (
-                "The camera's DN scale, the exposure, and the scene's Sun distance set the "
-                'surface scale. Set the exposure or the Sun distance instead.'
+                "The camera's DN scale for the filter, the exposure, and the scene's Sun "
+                'distance set the surface scale. Set the filter, the exposure, or the Sun '
+                'distance instead.'
             )
         else:
             scale_reason = (

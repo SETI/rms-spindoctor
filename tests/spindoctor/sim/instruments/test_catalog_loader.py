@@ -163,6 +163,10 @@ _BASE = keyed(
             'detector.vidicon',
         ),
         (
+            'base: vgiss_1_nac\ndetector: {calibrated_sky_if: 1.0e-3}\n',
+            'detector.calibrated_sky_if',
+        ),
+        (
             'base: nhlorri\ndetector: {gain_e_per_dn_by_state: {1: 20.0}}\n',
             'readout_modes.4.gain_e_per_dn_by_state',
         ),
@@ -205,6 +209,7 @@ _BASE = keyed(
         'filters-on-a-vidicon',
         'mode-chain',
         'vidicon-chain-on-a-ccd',
+        'sky-in-if-on-a-vidicon-chain',
         'readout-gain-states',
         'readout-default-gain-state',
         'default-gain-state',

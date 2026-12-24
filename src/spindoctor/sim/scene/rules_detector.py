@@ -33,6 +33,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_downlink_table,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
+    resolve_vidicon_dn_scale,
 )
 from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
@@ -295,7 +296,10 @@ def _check_cataloged(detector: DetectorOverride, *, instrument: str, source: str
             )
     if detector.filter is not None:
         try:
-            resolve_filter_throughput(instrument, detector.filter)
+            if instrument_entry(instrument).detector.vidicon is None:
+                resolve_filter_throughput(instrument, detector.filter)
+            else:
+                resolve_vidicon_dn_scale(instrument, detector.filter)
         except FilterCatalogError as exc:
             raise SimSceneValidationError.for_key(
                 source,

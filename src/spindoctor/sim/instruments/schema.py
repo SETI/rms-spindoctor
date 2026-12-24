@@ -50,7 +50,12 @@ from spindoctor.schema import (
 )
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
-from spindoctor.sim.instruments.schema_detector import Detector, ReadoutModes
+from spindoctor.sim.instruments.schema_detector import (
+    Detector,
+    FilterCombination,
+    ReadoutModes,
+    canonical_filter_elements,
+)
 
 __all__ = [
     'GENERIC_INSTRUMENT',
@@ -74,7 +79,6 @@ __all__ = [
     'ShapeDefaults',
     'StarFlux',
     'StarPhotometryState',
-    'canonical_filter_elements',
     'mode_table_maps',
     'parametric_decoded_dn',
 ]
@@ -101,21 +105,6 @@ _MODEL_PATH: KeyPath = ('detector', 'detector_model')
 _MIN_TABLE_CODES = 2
 
 
-def canonical_filter_elements(filter_name: str) -> list[str]:
-    """Split a filter combination into its elements as the catalog spells them.
-
-    Each ``+``-separated element is stripped of surrounding whitespace and
-    upper-cased, which is how a scene's ``detector.filter`` is read before lookup.
-
-    Parameters:
-        filter_name: A filter combination, such as ``'cl1 + grn'``.
-
-    Returns:
-        The elements, such as ``['CL1', 'GRN']``.
-    """
-    return [element.strip().upper() for element in filter_name.split('+')]
-
-
 def _registered_mode(name: str) -> str:
     """Return ``name`` if it is a registered artifact mode.
 
@@ -124,27 +113,6 @@ def _registered_mode(name: str) -> str:
     """
     if name not in ARTIFACT_MODES:
         raise ValueError(f'{name!r} is not a registered artifact mode')
-    return name
-
-
-def _canonical_combination(name: str) -> str:
-    """Return a filter combination if a scene's filter could fold onto its spelling.
-
-    A scene's filter is stripped and upper-cased element by element before lookup,
-    so a key spelled any other way could never be selected.
-
-    Raises:
-        ValueError: If an element is empty or the spelling is not canonical.
-    """
-    elements = canonical_filter_elements(name)
-    if '' in elements:
-        raise ValueError(f'{name!r} has an empty filter element')
-    canonical = '+'.join(elements)
-    if canonical != name:
-        raise ValueError(
-            f'{name!r} is not in canonical form; write {canonical!r} (a scene filter is read '
-            'stripped and upper-cased)'
-        )
     return name
 
 
@@ -188,7 +156,6 @@ def _decoded_levels(decoded: list[float]) -> list[float]:
 
 
 ModeName = Annotated[Str, AfterValidator(_registered_mode)]
-FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
 TableCodes = Annotated[PositiveInt, AfterValidator(_at_least_two_codes)]
 DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
 

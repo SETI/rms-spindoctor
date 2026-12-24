@@ -269,7 +269,7 @@ def test_units_label_leaves_the_vgiss_sky_out_of_the_marker_count(model: Any) ->
     _set_body_scene(model, instrument='vgiss_1_nac', semi_px=43.0, center_u=64.0, offset_u=0.0)
     model.sim_params['exposure_sec'] = 0.2986
     render_fully(model)
-    assert model.display.units_label.text() == 'I/F 0.0035 to 1.007'
+    assert model.display.units_label.text() == 'I/F 0.01176 to 1.016'
 
 
 def test_units_label_clears_after_a_failed_render(
