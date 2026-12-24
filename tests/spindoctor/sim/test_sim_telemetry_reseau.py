@@ -133,9 +133,3 @@ def test_a_generic_scene_with_zero_probability_needs_no_positions_table() -> Non
     """A mode that is off renders nothing, so the scene need not name a table."""
     scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 0.0}})
     validate_sim_params(scene)
-
-
-def test_a_generic_scene_with_zero_probability_needs_no_positions_table() -> None:
-    """A mode that is off renders nothing, so the scene need not name a table."""
-    scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 0.0}})
-    validate_sim_params(scene)

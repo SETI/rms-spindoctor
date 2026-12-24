@@ -886,7 +886,7 @@
       }
     }
   },
-  "frames_tried_per_camera_at_most": 60,
+  "frames_tried_per_camera_and_filter_at_most": 60,
   "reference_sun_distance_au": 9.5,
   "unit": "raw DN per second per unit I/F, at the reference Sun distance",
   "volumes_skipped_for_index_row_mismatch": [
