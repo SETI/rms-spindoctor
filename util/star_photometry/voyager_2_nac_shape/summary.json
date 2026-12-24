@@ -92,11 +92,19 @@
   }
  },
  "consistency": {
-  "dof": 3.0,
-  "ratio_mean": 1.4511005882090775,
-  "ratio_chi2": 0.05270857571148374,
-  "angle_deg_mean": -13.519626400710536,
-  "angle_deg_chi2": 2.1634173783087784
+  "encounter": {
+   "dof": 0.0
+  },
+  "exposure": {
+   "dof": 0.0
+  },
+  "brightness": {
+   "dof": 1.0,
+   "ratio_mean": 1.4603323700352508,
+   "ratio_chi2": 0.022321266645831846,
+   "angle_deg_mean": -12.227697303695933,
+   "angle_deg_chi2": 1.8315568979541101
+  }
  },
  "frames": {
   "C1205032": {

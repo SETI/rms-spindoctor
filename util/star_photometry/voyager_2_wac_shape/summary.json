@@ -137,11 +137,27 @@
   }
  },
  "consistency": {
-  "dof": 6.0,
-  "ratio_mean": 1.8630610235645049,
-  "ratio_chi2": 14.792018506796008,
-  "angle_deg_mean": -30.215231687227085,
-  "angle_deg_chi2": 8.429878161801957
+  "encounter": {
+   "dof": 2.0,
+   "ratio_mean": 1.8810998369484415,
+   "ratio_chi2": 13.744229298195547,
+   "angle_deg_mean": -30.360280794725394,
+   "angle_deg_chi2": 3.0300756596319074
+  },
+  "exposure": {
+   "dof": 1.0,
+   "ratio_mean": 1.8414165401421771,
+   "ratio_chi2": 0.01760711584074568,
+   "angle_deg_mean": -32.03951430226131,
+   "angle_deg_chi2": 1.24645618376514
+  },
+  "brightness": {
+   "dof": 1.0,
+   "ratio_mean": 1.8544771727045086,
+   "ratio_chi2": 0.8456238714861185,
+   "angle_deg_mean": -29.514137383383577,
+   "angle_deg_chi2": 3.3368062623128356
+  }
  },
  "frames": {
   "C1138153": {

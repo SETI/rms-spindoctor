@@ -1284,10 +1284,14 @@ camera the three encounters (1981 to 1989) give 1.96 +- 0.48 at -36 +- 8 degrees
 2.08 +- 0.08 at -28 +- 2, and 1.63 +- 0.09 at -34 +- 3; the exposures of at most 3 s and
 over 3 s give 1.88 +- 0.28 at -40 +- 7 and 1.84 +- 0.08 at -31 +- 3; the fainter and
 brighter halves give 2.03 +- 0.21 at -28 +- 2 and 1.82 +- 0.09 at -34 +- 3. The angles
-agree within their errors, with a chi-square of 8.4 over 6 degrees of freedom; the ratios
-do not quite (14.8 over 6), the Uranus frames' being the highest. The narrow angle stars
-are all on 1989 frames of 0.96 to 5.76 s, and its two brightness halves give 1.47 +- 0.09
-at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3. Fitted frame by frame, the angle of the 19 wide
+agree within their errors. Each split is tested alone, so that no star enters a
+chi-square twice: the angles give 3.0 over 2 degrees of freedom across the encounters, 1.2
+over 1 across the exposures, and 3.3 over 1 across the brightness halves. The ratios agree
+across the exposures (0.02 over 1) and the brightness halves (0.8 over 1) but not quite
+across the encounters (13.7 over 2), the Uranus frames' being the highest. The narrow angle
+stars are all on 1989 frames of 0.96 to 5.76 s, and its two brightness halves give
+1.47 +- 0.09 at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3, a chi-square of 0.02 for the ratios
+and 1.8 for the angles over 1 degree of freedom. Fitted frame by frame, the angle of the 19 wide
 angle frames with two or more stars has a median of -32.5 degrees and a scatter (1.48
 times the median absolute deviation) of 8 degrees, between -64 and -26; the six narrow
 angle frames with two or more stars have a median of -15 and a scatter of 8. The
