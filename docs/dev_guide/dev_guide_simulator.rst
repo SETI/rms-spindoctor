@@ -6211,6 +6211,77 @@ Rings in view are not drawn, and the generator logs them for each image
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
 
+**The ring optical-depth table.** The twin of a frame of Saturn's rings draws the main
+rings from a table of effective normal optical depth against radius, packaged with the
+simulator (``spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``, loaded by
+``spindoctor.sim.twin_rings.load_saturn_tau``). It comes from the Voyager ISS radial ring
+profiles of Showalter and Gordon (2004), volume ``VG_2810``, data set
+``VG1/VG2-SR-ISS-4-PROFILES-V1.0``: the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``,
+1981-08-25, phase 47, incidence 81.95, and emission 66.7 degrees) and the dark-side profile of
+Voyager 1 (``IS1_P0001_V01_KM004``, 1980-11-12, phase 46.6, incidence 86.13, and emission
+101.9 degrees). Both are sampled every 4 km, and the table covers the radii they share,
+74,000 to 138,700 km. ``util/ring_profiles/derive_saturn_tau.py`` builds it from the
+volume, and an integration test rebuilds it and compares it with the packaged file.
+
+A brightness profile alone cannot give a twin's rings on a frame taken from the other side:
+the dark-to-lit ratio of the mean I/F is 1.2 in the C ring and 0.03 in the B ring. The
+table therefore holds the optical depth, and the renderer turns it into brightness at the
+twin's own geometry. The builder registers the dark profile to the lit one (shifts of up to
+12 km, found in 1000 km windows), and at each radius it finds the optical depth and
+single-scattering albedo for which the renderer's photometry gives both measured I/F values
+at each profile's own geometry. Only the optical depth is kept. The dark side cannot tell an
+optical depth above about 1.5 from a larger one, so a thick ring's value is the smallest
+consistent one.
+
+The closure check renders the packaged optical depth through the renderer's photometry at
+each profile's own geometry and compares it with the measured profile. With the albedo the
+inversion found at each radius, the root-mean-square residual over each region's samples is
+at most 2.8 percent of the region's mean I/F, for the lit and the dark profile of every
+region. A twin gives each region one albedo, so the residual that matters is that of one
+albedo for each region, fitted to both profiles together:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Region (km)
+     - Albedo
+     - Lit mean I/F, measured and rendered
+     - Lit residual
+     - Dark mean I/F, measured and rendered
+     - Dark residual
+   * - C (74,000 to 91,975)
+     - 0.33
+     - 0.0146, 0.0131
+     - 40 percent
+     - 0.0173, 0.0152
+     - 46 percent
+   * - B (91,975 to 117,507)
+     - 0.56
+     - 0.0698, 0.0596
+     - 20 percent
+     - 0.0021, 0.0021
+     - 20 percent
+   * - Cassini Division (117,507 to 122,050)
+     - 0.47
+     - 0.0242, 0.0227
+     - 29 percent
+     - 0.0238, 0.0219
+     - 34 percent
+   * - A (122,050 to 136,770)
+     - 0.51
+     - 0.0545, 0.0524
+     - 11 percent
+     - 0.0101, 0.0103
+     - 11 percent
+
+The residuals are those of the root-mean-square difference over each region's samples. They
+are large in the C ring and the Cassini Division because the albedo that fits each radius
+varies there, and a twin's one albedo cannot follow it. The region boundaries are the
+profile's own at 74,000 km, the oops ring constants at 91,975 and 117,507 km (the navigator's
+ring catalog has neither edge), the catalog's A ring inner edge at 122,050 km, and its Keeler
+gap A ring outer edge entry for 2006 to 2009 at 136,770 km. The Voyager profile's half-level
+step lies within 15 km of each of these four, on the lit side and the dark.
+
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
