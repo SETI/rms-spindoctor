@@ -71,8 +71,8 @@ ring_system:
   azimuthal:
     spokes:
       count: 120
-      r_inner_km: 104774.72
-      r_outer_km: 116289.97
+      r_inner_km: 104775
+      r_outer_km: 116290
       contrast: -0.5
       width_deg: 1.0
 artifacts:

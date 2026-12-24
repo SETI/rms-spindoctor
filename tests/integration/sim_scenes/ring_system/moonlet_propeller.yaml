@@ -152,11 +152,11 @@ ring_system:
       outer_orbit:
         sigma_a_km: 0.808255
   moonlets:
-  - a_km: 133584.0008
+  - a_km: 133584
     lam_deg: -0.5
     radius_km: 14.06
     amplitude: 0.5
-  - a_km: 134899.9983
+  - a_km: 134900
     lam_deg: 0.0
     radius_km: 9.25
     amplitude: 0.5
