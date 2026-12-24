@@ -602,4 +602,10 @@ def build_twin_scene(
                     f'{name} has no row in the albedo table and is drawn with the default '
                     'albedo and photometric law'
                 )
+    elif has_surface_scale(
+        instrument, detector_model=resolve_detector_defaults(instrument, binning).detector_model
+    ):
+        # No body gives the Sun's geometry, so the scene states the spacecraft's own
+        # distance; the DN scale would otherwise take the camera's default distance.
+        scene['sun'] = {'distance_au': round(obs.sun_distance_au(), 6)}
     return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)

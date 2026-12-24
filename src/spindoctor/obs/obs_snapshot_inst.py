@@ -5,10 +5,13 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from filecache import FCPath
 from oops.body import Body
+from oops.frame import Frame
 from oops.observation import Snapshot
+from oops.path import Path
 from starcat import StarCatalog
 
 from spindoctor.config import Config
+from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support import star_catalogs
@@ -166,6 +169,19 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             because its simulated instrument has no filter table and one gain state.
         """
         return TwinFrameSettings()
+
+    def sun_distance_au(self) -> float:
+        """The spacecraft's distance from the Sun at the frame's midtime, in AU.
+
+        The distance is the frame's own, whether or not a body is in view.  A simulated
+        twin of a frame whose camera scales its DN with the Sun distance states it, and
+        the realism matcher states it for the same cameras.
+
+        Returns:
+            The distance from the Sun to the spacecraft, in AU.
+        """
+        sun = Path.as_path('SUN').wrt(self.path, Frame.J2000).event_at_time(self.midtime)
+        return float(sun.pos.norm().vals) / KM_PER_AU
 
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:

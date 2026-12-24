@@ -5,7 +5,7 @@ so a twin that does not state the filter renders at the CLEAR scale while the re
 is filtered.  The vidicon DN scale also follows the Sun's distance, and a Voyager frame
 may be of Saturn (9.5 AU), Uranus, or Neptune (30 AU), so a twin that does not state it
 renders at the 9.5 AU reference.  This module reads the filter from the frame's label and
-the Sun's distance from the spacecraft's geometry at the frame's time.  When it is imported,
+the Sun's distance from the observation (``sun_distance_au``).  When it is imported,
 it registers its reader for the ``VGISS`` cohort (see
 :mod:`util.sim_realism.sim_realism_frames_cassini` for the pattern).
 """
@@ -15,26 +15,11 @@ from __future__ import annotations
 import warnings
 from typing import Any
 
-from oops.frame import Frame
-from oops.path import Path
 from util.sim_realism.sim_realism_support import FrameSettings, register_frame_settings_reader
 
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
-from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 
 __all__ = ['voyager_frame_settings']
-
-
-def _sun_distance_au(obs: Any) -> float:
-    """The spacecraft's distance from the Sun at the frame's midtime, in AU.
-
-    The distance is the frame's own, whether or not a body is in view.
-
-    Parameters:
-        obs: The real observation.
-    """
-    sun = Path.as_path('SUN').wrt(obs.path, Frame.J2000).event_at_time(obs.midtime)
-    return float(sun.pos.norm().vals) / KM_PER_AU
 
 
 def voyager_frame_settings(
@@ -55,7 +40,7 @@ def voyager_frame_settings(
         label gives none or the instrument catalogs no DN scale for it (a warning gives the
         image ID in the second case, and the matched scene renders at the CLEAR scale).
     """
-    sun_distance_au = _sun_distance_au(obs)
+    sun_distance_au = obs.sun_distance_au()
     filter_name: str | None = obs.subfields.get('filter')
     if filter_name is None:
         return FrameSettings(sun_distance_au=sun_distance_au)
