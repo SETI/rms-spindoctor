@@ -44,7 +44,7 @@ from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     has_surface_scale,
     resolve_calibration_polarizer_factor,
-    resolve_filter_combination,
+    resolve_effective_wavelength,
     resolve_filter_throughput,
     resolve_shutter_offset_sec,
     resolve_surface_rate,
@@ -88,21 +88,6 @@ def _body(**overrides: Any) -> dict[str, Any]:
 def test_a_filter_is_read_stripped_and_upper_cased() -> None:
     """Spelling is folded to upper case, and a polarizer stays in its place."""
     assert canonical_filter('coiss_nac', ' p120 + grn ') == 'P120+GRN'
-
-
-def test_a_scene_without_a_filter_is_taken_through_the_clear_combination() -> None:
-    """The combination a scene's frame is taken through is its camera's clear one."""
-    assert resolve_filter_combination('coiss_wac', None) == 'CL1+CL2'
-
-
-def test_a_named_filter_resolves_in_the_catalogs_spelling() -> None:
-    """The combination is folded as the catalog folds it."""
-    assert resolve_filter_combination('coiss_nac', ' cl1 + grn ') == 'CL1+GRN'
-
-
-def test_a_camera_without_a_table_has_no_combination() -> None:
-    """LORRI has no filter wheel, so a frame is taken through no combination."""
-    assert resolve_filter_combination('nhlorri', None) is None
 
 
 # The clear element each polarizer replaces in its wheel.
@@ -153,6 +138,60 @@ def test_a_polarizer_passes_its_unpolarized_share_of_the_clear_combination(
 def test_a_calibrated_camera_shares_its_raw_camera_table() -> None:
     """The CALIB product's throughput is the raw camera's."""
     assert resolve_filter_throughput('coiss_calib_nac', 'CL1+GRN') == _NAC_GREEN
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'wavelength'),
+    [
+        ('coiss_wac', None, 633.81717),
+        ('coiss_wac', 'CL1+CL2', 633.81717),
+        ('coiss_wac', ' cl1 + grn ', 568.21414),
+        ('coiss_wac', 'CL1+BL1', 462.86494),
+        ('coiss_nac', None, 651.05671),
+        ('coiss_nac', 'BL1+CL2', 455.47051),
+        ('coiss_nac', 'IRP0+MT2', 727.42444),
+        ('coiss_calib_wac', 'CL1+BL1', 462.86494),
+    ],
+    ids=[
+        'wac-clear',
+        'wac-named-clear',
+        'wac-spelling',
+        'wac-blue',
+        'nac-clear',
+        'nac-blue',
+        'nac-polarizer',
+        'calibrated',
+    ],
+)
+def test_a_cassini_filter_has_the_effective_wavelength_of_the_calibration_volume(
+    instrument: str, filter_name: str | None, wavelength: float
+) -> None:
+    """The wavelength is column 5 of the calibration volume's file for the camera."""
+    assert resolve_effective_wavelength(instrument, filter_name) == wavelength
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name'),
+    [('coiss_nac', 'P0+CL2'), ('vgiss_1_nac', None), ('nhlorri', None), ('generic', None)],
+    ids=['unlisted-combination', 'voyager', 'lorri', 'generic'],
+)
+def test_a_filter_without_a_stated_wavelength_has_none(
+    instrument: str, filter_name: str | None
+) -> None:
+    """A combination the file does not list, and a camera without wavelengths, give None."""
+    assert resolve_effective_wavelength(instrument, filter_name) is None
+
+
+def test_a_wavelength_for_an_uncataloged_combination_is_refused(tmp_path: Path) -> None:
+    """A wavelength table may list only combinations of the throughput table."""
+    text = FICTIONAL_CAMERA.replace(
+        '    clear: CLEAR\n', '    clear: CLEAR\n    effective_wavelength_nm: {BLUE: 450.0}\n'
+    )
+    assert text != FICTIONAL_CAMERA
+    with pytest.raises(SchemaError, match=r"'BLUE' is not in throughput_e_per_s_per_if"):
+        instrument_catalog.load_instrument_catalog(
+            config_dir=catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+        )
 
 
 def test_an_uncataloged_filter_is_refused_with_the_available_ones() -> None:

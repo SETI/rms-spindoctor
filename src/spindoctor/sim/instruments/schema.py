@@ -557,6 +557,9 @@ class Filters:
             pixel at I/F 1.0, keyed by the combination in canonical spelling, such as
             ``CL1+GRN``.
         clear: The clear combination the star zero point refers to.
+        effective_wavelength_nm: Each listed combination's effective wavelength, in nm,
+            keyed like the throughput table, or None for a camera whose combinations have
+            none.  A combination left out has none.
         passbands: The name of the camera's passband table in
             ``spindoctor/sim/instruments/passbands/`` (see
             :mod:`spindoctor.sim.instruments.passbands`), or None for a camera whose
@@ -579,6 +582,7 @@ class Filters:
 
     throughput_e_per_s_per_if: dict[FilterCombination, Positive]
     clear: Str
+    effective_wavelength_nm: dict[FilterCombination, Positive] | None = None
     passbands: Str | None = None
     polarizer_clear: dict[Str, Str] | None = None
     reference_sun_distance_au: Positive | None = None
@@ -599,6 +603,13 @@ class Filters:
                 at='clear',
                 reads=('clear', (table, self.clear)),
             )
+        for combination in self.effective_wavelength_nm or {}:
+            if combination not in self.throughput_e_per_s_per_if:
+                raise RuleError(
+                    f'{combination!r} is not in {table}',
+                    at=('effective_wavelength_nm', combination),
+                    reads=(('effective_wavelength_nm', combination), table),
+                )
         for name in [*(self.polarizer_clear or {}), *(self.polarizer_clear or {}).values()]:
             if canonical_filter_elements(name) != [name]:
                 raise RuleError(

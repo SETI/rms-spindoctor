@@ -373,7 +373,7 @@ class BlockControls(QWidget):
                 default, or a blank for a key without one.  :data:`UNKNOWN` in place of
                 the mapping blanks every row.
         """
-        known: Mapping[str, Any] = {} if isinstance(values, UnknownType) else values
+        known: Mapping[str, Any] = {} if values is UNKNOWN else values
         for key, row in self.rows.items():
             value = known.get(key)
             if isinstance(value, InheritedTable):

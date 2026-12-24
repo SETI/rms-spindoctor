@@ -21,7 +21,7 @@ from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import parse_body, parse_scene
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     make_irregular_mesh,
@@ -122,7 +122,7 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     render_single_mesh_body(
         img,
-        parse_body(body),
+        lit_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,
@@ -226,7 +226,7 @@ def test_pose_scatter_draw_is_returned_with_the_body_info() -> None:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     _, info = render_single_mesh_body(
         img,
-        parse_body(body),
+        lit_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,

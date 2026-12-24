@@ -23,7 +23,6 @@ from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
 from spindoctor.sim.render.bodies.render import clear_ellipsoid_shape_caches, render_single_body
-from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
@@ -569,8 +568,8 @@ def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
     assert 'normal_albedo' not in values
 
 
-def _saturn_scene(filter_name: str, phase: float = 30.0) -> dict[str, Any]:
-    """A Saturn that states no law and no albedo, seen through a filter at a phase."""
+def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
+    """SATURN with neither key set shows the minnaert law and the clear curve's exponent 0.88."""
     body = {
         'name': 'SATURN',
         'center_v': 50.0,
@@ -578,117 +577,7 @@ def _saturn_scene(filter_name: str, phase: float = 30.0) -> dict[str, Any]:
         'semi_a_px': 20.0,
         'semi_b_px': 22.0,
     }
-    return {
-        **_FRAME,
-        'instrument': 'coiss_nac',
-        'bodies': [body],
-        'sun': {'phase_angle': phase},
-        'detector': {'filter': filter_name},
-    }
-
-
-def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
-    """SATURN with no law and no albedo set shows the law and exponent of its scene filter."""
-    shown = body_effective_values(_saturn_scene('CL1+GRN'), 0)
+    scene = {**_FRAME, 'bodies': [body], 'sun': {'phase_angle': 30.0}}
+    shown = body_effective_values(scene, 0)
     assert shown['photometric_law'] == 'minnaert'
-    assert shown['minnaert_k'] == pytest.approx(0.85)
-
-
-def test_the_editor_shows_no_law_for_saturn_in_a_filter_without_a_curve() -> None:
-    """A filter with no curve leaves the law and exponent out, as the render refuses the disc."""
-    shown = body_effective_values(_saturn_scene('P0+GRN'), 0)
-    assert 'photometric_law' not in shown
-
-
-def _refused_saturn_row(model: Any, scene: dict[str, Any], key: str) -> Any:
-    """The row of a Saturn disc that the render refuses, after the editor shows the refusal."""
-    model.apply_scene(scene)
-    panel = model.object_tabs.body_panels[0]
-    panel.show_effective(model.sim_params)
-    with pytest.raises(SimSceneValidationError) as caught:
-        render_scene(model.sim_params, ignore_offset=True, preview=True)
-    panel.show_refusal(caught.value)
-    return next(c.rows[key] for c in panel.groups.values() if key in c.rows)
-
-
-def _shown(row: Any) -> str:
-    """The text a row displays."""
-    editor = row.editor
-    return str(editor.currentText() if hasattr(editor, 'currentText') else editor.text())
-
-
-_REFUSED_SCENES = [_saturn_scene('P0+GRN'), _saturn_scene('CL1+CL2', phase=10.0)]
-_REFUSED_IDS = ['unmeasured_filter', 'unmeasured_phase']
-
-
-@pytest.mark.parametrize('scene', _REFUSED_SCENES, ids=_REFUSED_IDS)
-@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k', 'normal_albedo'])
-def test_the_panel_keeps_blank_rows_for_a_saturn_disc_the_render_refuses(
-    model: Any, scene: dict[str, Any], key: str
-) -> None:
-    """The render refuses the disc, so its law and exponent rows stay blank, not defaulted."""
-    assert _shown(_refused_saturn_row(model, scene, key)) == ''
-
-
-@pytest.mark.parametrize('scene', _REFUSED_SCENES, ids=_REFUSED_IDS)
-@pytest.mark.parametrize('key', ['photometric_law', 'minnaert_k', 'normal_albedo'])
-def test_checking_a_blank_row_of_a_refused_saturn_waits_for_a_value(
-    model: Any, scene: dict[str, Any], key: str
-) -> None:
-    """Checking a blank row writes no fallback and keeps it blank until a value is typed."""
-    row = _refused_saturn_row(model, scene, key)
-    row.set_check.setChecked(True)
-    assert row.value() is None
-    assert _shown(row) == ''
-
-
-def test_a_refusal_of_another_key_does_not_blank_the_photometry_rows(model: Any) -> None:
-    """Only the photometry refusal of the body blanks its law row."""
-    model.apply_scene(_saturn_scene('CL1+GRN'))
-    panel = model.object_tabs.body_panels[0]
-    panel.show_effective(model.sim_params)
-    panel.show_refusal(SimSceneValidationError('scene: bodies[0].center_v: refused'))
-    row = next(
-        c.rows['photometric_law'] for c in panel.groups.values() if 'photometric_law' in c.rows
-    )
-    assert _shown(row) != ''
-
-
-def test_the_panel_blanks_the_photometry_rows_from_the_scene_before_any_preview(model: Any) -> None:
-    """Removing the only override of a refused Saturn blanks its rows, and fixing the filter
-    shows their values again, with no preview in between."""
-    scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0]['normal_albedo'] = 0.5
-    model.apply_scene(scene)
-    panel = model.object_tabs.body_panels[0]
-    panel.show_effective(model.sim_params)
-    rows = {key: row for c in panel.groups.values() for key, row in c.rows.items()}
-    rows['normal_albedo'].set_check.setChecked(False)
-    rows['minnaert_k'].set_check.setChecked(True)
-    assert rows['minnaert_k'].value() is None
-    model.sim_params['detector']['filter'] = 'CL1+GRN'
-    rows['minnaert_k'].set_check.setChecked(False)
-    panel.show_effective(model.sim_params)
-    assert _shown(rows['minnaert_k']) != ''
-
-
-def test_a_refused_saturn_keeps_blank_rows_while_another_key_stops_the_scene_parsing(
-    model: Any,
-) -> None:
-    """With an unmeasured filter and a transit that lacks a shadow, a Saturn that states
-    none of the three photometry keys keeps its rows blank, so checking the law writes no
-    default."""
-    scene = _saturn_scene('P0+GRN')
-    scene['bodies'][0]['normal_albedo'] = 0.5
-    model.apply_scene(scene)
-    panel = model.object_tabs.body_panels[0]
-    panel.show_effective(model.sim_params)
-    transits = panel.groups['Textures'].lists['transits']
-    transits.add_button.click()
-    transits.entry_controls[0].all_rows()['shadow.radius_px'].set_check.setChecked(False)
-    rows = {key: row for c in panel.groups.values() for key, row in c.rows.items()}
-    rows['normal_albedo'].set_check.setChecked(False)
-    model.display.update_image()
-    assert _shown(rows['photometric_law']) == ''
-    rows['photometric_law'].set_check.setChecked(True)
-    assert rows['photometric_law'].value() is None
+    assert shown['minnaert_k'] == pytest.approx(0.88)

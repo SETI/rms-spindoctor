@@ -430,6 +430,66 @@ coiss_nac:
       UV1+CL2: 13100.0
       UV2+CL2: 20800.0
       UV2+UV3: 6700.0
+    # Effective wavelength in nm of each narrow angle combination that the Cassini ISS
+    # calibration volume lists: column 5 of na_effwl.tab, in COISS_0011/calib/efficiency, the
+    # central wavelength convolved with the solar spectrum.  A combination the file does not
+    # list has no entry.  The file spells the infrared
+    # polarizer IRPO, with a letter O; the catalog's IRP0 is that filter.
+    effective_wavelength_nm:
+      BL1+CL2: 455.47051
+      BL1+GRN: 497.43474
+      CL1+BL2: 440.97984
+      CL1+CB1: 619.29245
+      CL1+CB2: 750.49504
+      CL1+CB3: 937.92783
+      CL1+CL2: 651.05671
+      CL1+GRN: 569.23560
+      CL1+IR1: 750.04823
+      CL1+IR3: 928.30424
+      CL1+MT1: 618.94905
+      CL1+MT2: 727.41454
+      CL1+MT3: 889.19622
+      CL1+UV3: 343.13612
+      HAL+CL2: 655.62131
+      IR2+CL2: 861.06574
+      IR2+IR1: 827.33120
+      IR2+IR3: 901.63028
+      IR4+CL2: 1001.9070
+      IR4+IR3: 996.45963
+      IRP0+CB2: 750.50160
+      IRP0+CB3: 937.96138
+      IRP0+IR1: 750.96799
+      IRP0+IR3: 928.58325
+      IRP0+MT1: 618.96789
+      IRP0+MT2: 727.42444
+      IRP0+MT3: 889.20854
+      P0+BL2: 441.07917
+      P0+CB1: 619.87249
+      P0+CB2: 750.52474
+      P0+GRN: 569.63066
+      P0+MT1: 618.92016
+      P0+MT2: 727.42147
+      P0+UV3: 345.49268
+      P120+BL2: 441.07917
+      P120+CB1: 619.87249
+      P120+CB2: 750.52474
+      P120+GRN: 569.63066
+      P120+MT1: 618.92016
+      P120+MT2: 727.42147
+      P120+UV3: 345.49268
+      P60+BL2: 441.07917
+      P60+CB1: 619.87249
+      P60+CB2: 750.52474
+      P60+GRN: 569.63066
+      P60+MT1: 618.92016
+      P60+MT2: 727.42147
+      P60+UV3: 345.49268
+      RED+CL2: 648.87862
+      RED+GRN: 600.95891
+      RED+IR1: 701.69196
+      UV1+CL2: 266.32112
+      UV2+CL2: 306.47710
+      UV2+UV3: 317.60874
     # The combination the star zero point refers to: it is measured through it.
     clear: CL1+CL2
     # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the
@@ -952,6 +1012,43 @@ coiss_wac:
       MT3+CL2: 39300.0
       MT3+IRP0: 19400.0
       MT3+IRP90: 19400.0
+    # Effective wavelength in nm of each wide angle combination that the Cassini ISS
+    # calibration volume lists: column 5 of wa_effwl.tab, in COISS_0011/calib/efficiency, the
+    # central wavelength convolved with the solar spectrum.  A combination the file does not
+    # list has no entry.
+    effective_wavelength_nm:
+      CB2+CL2: 752.35413
+      CB2+IRP0: 752.36383
+      CB2+IRP90: 752.36383
+      CB3+CL2: 938.44540
+      CB3+IRP0: 938.61148
+      CB3+IRP90: 938.61148
+      CL1+BL1: 462.86494
+      CL1+CL2: 633.81717
+      CL1+GRN: 568.21414
+      CL1+HAL: 656.38581
+      CL1+IR1: 739.82611
+      CL1+RED: 647.23872
+      CL1+VIO: 419.82197
+      IR2+CL2: 852.44754
+      IR2+IR1: 826.25476
+      IR2+IRP0: 852.51012
+      IR2+IRP90: 852.51012
+      IR3+CL2: 916.72668
+      IR3+IRP0: 916.77052
+      IR3+IRP90: 916.77052
+      IR4+CL2: 1001.8816
+      IR4+IRP0: 1001.9831
+      IR4+IRP90: 1001.9831
+      IR5+CL2: 1033.8679
+      IR5+IRP0: 1034.8592
+      IR5+IRP90: 1034.8592
+      MT2+CL2: 728.41805
+      MT2+IRP0: 728.43515
+      MT2+IRP90: 728.43515
+      MT3+CL2: 890.33240
+      MT3+IRP0: 890.36403
+      MT3+IRP90: 890.36403
     # The combination the star zero point refers to.
     clear: CL1+CL2
     # The Sun distance, in AU, at which the throughputs above hold.  Fitted by the

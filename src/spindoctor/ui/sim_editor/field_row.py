@@ -38,7 +38,6 @@ from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NanBox
 
 __all__ = [
     'REFUSAL_PREFIX',
-    'REFUSED',
     'REFUSED_STYLE',
     'UNKNOWN',
     'FieldRow',
@@ -138,7 +137,6 @@ class UnknownType(enum.Enum):
     """The type of :data:`UNKNOWN`."""
 
     UNKNOWN = 'unknown'
-    REFUSED = 'refused'
 
 
 #: Marks, among a panel's renderer values, a key or nested block whose renderer's value
@@ -146,10 +144,6 @@ class UnknownType(enum.Enum):
 #: whose panel cannot say its renderer's value, and which lacks a declared default, is
 #: unknown as well.
 UNKNOWN: typing.Final = UnknownType.UNKNOWN
-
-#: Marks a key whose value the renderer cannot say because it refuses the body.  The row
-#: is blank and stays refused, so checking it waits for the operator to type a value.
-REFUSED: typing.Final = UnknownType.REFUSED
 
 # The tooltip line of an unset row whose renderer's value the editor cannot know, by the
 # key's boundary class: an expected-outcome key is read by the navigation test, and every
@@ -465,7 +459,7 @@ class FieldRow(QWidget):
         self._unwritable = None
         if self.control.kind == 'flag':
             return False
-        if value is UNKNOWN or value is REFUSED:
+        if value is UNKNOWN:
             return None
         if value is None:
             return self.control.declaration.default
@@ -538,10 +532,9 @@ class FieldRow(QWidget):
         Parameters:
             value: The renderer's value; None when the panel cannot say it, which shows
                 the declared default, or a blank for a key without one; or
-                :data:`UNKNOWN`, which shows a blank; or :data:`REFUSED`, which shows a blank
-                and keeps the row refused.
+                :data:`UNKNOWN`, which shows a blank.
         """
-        self._refused = value is REFUSED
+        self._refused = False
         self._unset_value = self._renderer_value(value)
         if not self.is_set():
             self._show_unset()

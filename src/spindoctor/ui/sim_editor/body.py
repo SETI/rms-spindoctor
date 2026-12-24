@@ -46,10 +46,8 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
-from spindoctor.sim.instruments.resolvers import resolve_filter_combination
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
-    body_law,
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
@@ -57,7 +55,7 @@ from spindoctor.sim.render.radiance.compose import place_scene_body
 from spindoctor.sim.render.roll import scene_pointing
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.declare import scene_key
-from spindoctor.sim.scene.errors import SimSceneValidationError, UnmeasuredDiscError
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
     MESH_UNSUPPORTED_KEYS,
@@ -70,7 +68,7 @@ from spindoctor.sim.scene.idealized import (
     body_km_per_pixel,
     body_range_km,
 )
-from spindoctor.sim.scene.rules_body import check_body_names_unique, check_body_photometry
+from spindoctor.sim.scene.rules_body import check_body_names_unique
 from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
@@ -80,7 +78,7 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.ui.sim_editor.block_controls import BlockControls
-from spindoctor.ui.sim_editor.field_row import REFUSED, FieldRow, refusal_reasons
+from spindoctor.ui.sim_editor.field_row import FieldRow, refusal_reasons
 from spindoctor.ui.sim_editor.scene_panel import scrolled
 
 __all__ = [
@@ -174,22 +172,22 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
-def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
-    """The normal albedo the render uses for a body, from the scene's Sun on the body.
+def _rendered_photometry(scene: Scene, index: int) -> tuple[str, float, float | None]:
+    """The law, exponent, and normal albedo the render uses for a body.
 
     The body is placed as the render places it: its named haze resolved, its roll and the
-    planted offset applied.
+    planted offset applied, and its photometry resolved for the scene's camera, filter, and Sun.
 
     Parameters:
         scene: The typed scene.
         index: The body's position in the scene's ``bodies`` list.
 
     Returns:
-        The body's own normal albedo, or the value the render derives from the albedo table
-        for the scene's phase and the body's disc, or None when the render derives it from
-        a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
-        relief, or a body whose canvas follows its position), or when the body's row of the
-        albedo table has no measurement at the scene's phase (the render refuses that disc).
+        The law's name, the Minnaert exponent, and the body's normal albedo: its own, or the
+        value the render derives from the albedo table for the scene's phase and the body's
+        disc.  The albedo is None when the render derives it from a drawing that the editor
+        cannot reproduce (a mesh body, a small body, a body with limb relief, or a body whose
+        canvas follows its position).
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -207,61 +205,17 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             interactive=True,
         )
 
+    law, minnaert_k = lit.photometry.law, lit.photometry.minnaert_k
     try:
-        return effective_normal_albedo(
+        albedo = effective_normal_albedo(
             lit,
             phase_angle=math.radians(lit.phase_angle),
-            filter_name=lit.filter_name,
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
-    except (DiscMeanNotReproducibleError, SimSceneValidationError):
-        return None
-
-
-def _photometry_refused(scene: Mapping[str, Any], index: int) -> bool:
-    """Whether the scene check refuses one body for lack of measured disc photometry.
-
-    Parameters:
-        scene: A scene mapping.
-        index: The body's position in the scene's ``bodies`` list.
-
-    Returns:
-        True if the check raises an unmeasured-disc refusal for the body.  When another key
-        stops the scene from parsing, the check cannot run, so the answer is True for a body
-        whose row has Minnaert curves and that states none of its law, exponent, and normal
-        albedo, and False otherwise.
-    """
-    try:
-        check_body_photometry(parse_scene(scene), index, source='scene')
-    except UnmeasuredDiscError:
-        return True
-    except (SimSceneValidationError, IndexError):
-        return _states_no_photometry_of_a_curved_row(scene, index)
-    return False
-
-
-def _states_no_photometry_of_a_curved_row(scene: Mapping[str, Any], index: int) -> bool:
-    """Whether a body's row has Minnaert curves and the body states none of the three keys.
-
-    The answer reads the body's mapping alone, so it holds while the scene does not parse.
-
-    Parameters:
-        scene: A scene mapping.
-        index: The body's position in the scene's ``bodies`` list.
-
-    Returns:
-        True if the body's row has Minnaert curves and the body leaves out its law,
-        exponent, and normal albedo.
-    """
-    bodies = scene.get('bodies') or ()
-    if not 0 <= index < len(bodies):
-        return False
-    body = bodies[index]
-    entry = body_albedo_row(body.get('name'))
-    if entry is None or entry.minnaert_curves is None:
-        return False
-    return all(body.get(key) is None for key in ('photometric_law', 'minnaert_k', 'normal_albedo'))
+    except DiscMeanNotReproducibleError:
+        albedo = None
+    return law, minnaert_k, albedo
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -291,17 +245,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
+    law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
     if body.effective_shape_model() != 'polyhedral_mesh':
-        try:
-            values['photometric_law'], values['minnaert_k'] = body_law(
-                body,
-                filter_name=resolve_filter_combination(
-                    typed.instrument, None if typed.detector is None else typed.detector.filter
-                ),
-            )
-        except SimSceneValidationError:
-            pass
-    normal_albedo = _rendered_normal_albedo(typed, index)
+        values['photometric_law'], values['minnaert_k'] = law, minnaert_k
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
@@ -527,29 +473,15 @@ class BodyPanel:
 
     def show_effective(self, scene: Mapping[str, Any]) -> None:
         """Show the renderer's value of each unset key, and the size that the range gives."""
-        self._show_values(body_effective_values(scene, self.index), scene)
+        self._show_values(body_effective_values(scene, self.index))
         self.range_info.setText(body_range_info(scene, self.index))
 
-    def _show_values(self, values: Mapping[str, Any], scene: Mapping[str, Any]) -> None:
-        """Show the renderer's values in the unset rows, and the refused photometry rows blank."""
+    def _show_values(self, values: Mapping[str, Any]) -> None:
+        """Show the renderer's values in the unset rows."""
         self._widen_crater_bounds()
         for controls in self.groups.values():
             controls.show_unset(values)
-        self._show_refused_keys(scene)
         self._show_unused()
-
-    def _show_refused_keys(self, scene: Mapping[str, Any]) -> None:
-        """Show the photometry rows blank and refused when the scene's check refuses the body.
-
-        The refusal is a function of the scene alone, so it is read from the scene as it
-        stands and not from the last preview.
-        """
-        if not _photometry_refused(scene, self.index):
-            return
-        for controls in self.groups.values():
-            for key in ('photometric_law', 'minnaert_k', 'normal_albedo'):
-                if key in controls.rows:
-                    controls.rows[key].show_unset(REFUSED)
 
     def show_refusal(self, error: SimSceneValidationError | None) -> None:
         """Show each line of a refusal that refers to the body."""
@@ -565,7 +497,6 @@ class BodyPanel:
             self.range_info.setText('')
             for controls in self.groups.values():
                 controls.show_refused()
-            self._show_refused_keys(self._scene())
         reasons = refusal_reasons(error, prefix=f'bodies[{self.index}]')
         for controls in self.groups.values():
             controls.mark_refused(reasons)
@@ -576,11 +507,10 @@ class BodyPanel:
         values = body_effective_values(scene, self.index)
         self.range_info.setText(body_range_info(scene, self.index))
         if values:
-            self._show_values(values, scene)
+            self._show_values(values)
         else:
             for controls in self.groups.values():
                 controls.show_refused()
-            self._show_refused_keys(scene)
 
     def _show_unused(self) -> None:
         """Gray out each key that the body does not use, and tie the crater radii."""

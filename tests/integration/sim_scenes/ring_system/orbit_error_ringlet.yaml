@@ -40,10 +40,6 @@ bodies:
   sub_observer_lat_deg: 15.0
   rotation_z: 180.0
   range_km: 3333304.0
-  # Saturn is far outside the frame and not drawn.  Its measured CL1+CL2 curve does not cover
-  # this scene's phase, so the law and exponent of that curve are stated.
-  photometric_law: minnaert
-  minnaert_k: 0.88
 # The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
 # of 15 degrees above the ring plane.
 sun:

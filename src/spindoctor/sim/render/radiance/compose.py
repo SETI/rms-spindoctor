@@ -55,10 +55,11 @@ from scipy import ndimage
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
     resolve_detector_defaults,
-    resolve_filter_combination,
+    resolve_effective_wavelength,
     resolve_integration_sec,
     resolve_star_flux_zero_point,
 )
+from spindoctor.sim.render.bodies.photometry import resolve_body_photometry
 from spindoctor.sim.render.bodies.render import perspective_view, resolve_scene_body, scaled_body
 from spindoctor.sim.render.radiance.compositing import (
     Composite,
@@ -418,7 +419,10 @@ def place_scene_body(
         render_body,
         illumination_angle=lit_illumination,
         phase_angle=lit_phase,
-        filter_name=resolve_filter_combination(scene.instrument, _scene_filter(scene)),
+        photometry=resolve_body_photometry(
+            render_body,
+            wavelength_nm=resolve_effective_wavelength(scene.instrument, _scene_filter(scene)),
+        ),
     )
     # The camera stands one focal length from the body's center, along the line of
     # sight through the stated center turned by the roll.  The planted offset and the

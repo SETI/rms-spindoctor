@@ -47,7 +47,6 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     SCALED_DISC_MEAN_REACH_PX,
     DiscMeanNotReproducibleError,
-    body_law,
     scale_by_normal_albedo,
 )
 from spindoctor.sim.render.bodies.placement import (
@@ -551,7 +550,6 @@ def render_single_body(
             body_streams_seed=body_streams_seed,
             body_index=body_index,
             margin=margin,
-            filter_name=body.filter_name,
         )
     else:
         placed = _place_ellipsoid_body(
@@ -725,7 +723,6 @@ def _place_in_box(
             body_index=body_index,
             margin=0,
             box_drawing=True,
-            filter_name=body.filter_name,
         )
     return _place_ellipsoid_body(
         image_shape,
@@ -1181,7 +1178,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     surge = body.opposition_surge
-    photometric_law, minnaert_k = body_law(body, filter_name=body.filter_name)
+    photometric_law, minnaert_k = body.photometry.law, body.photometry.minnaert_k
     return EllipsoidBodySpec(
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,
@@ -1448,7 +1445,6 @@ def _apply_body_atmosphere(
         ellipsoid_render.intensity,
         body,
         phase_angle=float(np.radians(body.phase_angle)),
-        filter_name=body.filter_name,
         disc_mean=disc_mean,
     )
     if atmosphere_spec is None:

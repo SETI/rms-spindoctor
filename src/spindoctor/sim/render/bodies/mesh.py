@@ -53,6 +53,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_LIMB_RELIEF_CORR_DEG,
     DEFAULT_SHADING,
     Body,
+    LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.body_view import (
@@ -192,7 +193,7 @@ def clear_mesh_shape_caches() -> None:
 
 def render_single_mesh_body(
     img: NDArrayFloatType,
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -207,7 +208,6 @@ def render_single_mesh_body(
     body_index: int = 0,
     margin: int = 0,
     view: BodyView | None = None,
-    filter_name: str | None = None,
 ) -> tuple[NDArrayBoolType, dict[str, Any]]:
     """Render one polyhedral-mesh body into the image in place.
 
@@ -237,8 +237,6 @@ def render_single_mesh_body(
         body_index: Stable index of this body in the scene's body list.
         margin: How many pixels the image extends past the frame on each side.
         view: The pinhole camera that sees the body, in render-grid pixels, or None.
-        filter_name: The scene's filter combination, or None for a camera without a filter
-            table.
 
     Returns:
         Tuple of (body_mask, body_info_dict) matching the ellipsoid path.
@@ -262,7 +260,6 @@ def render_single_mesh_body(
         margin=margin,
         box_drawing=False,
         view=view,
-        filter_name=filter_name,
     )
     # A mesh body's pose is an arbitrary 3D rotation.  The orthographic inventory takes the
     # bounding sphere of the ellipsoidal envelope for both image axes.  A perspective view
@@ -293,7 +290,7 @@ def render_single_mesh_body(
 
 def place_mesh_body(
     image_shape: tuple[int, int],
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -309,7 +306,6 @@ def place_mesh_body(
     margin: int,
     box_drawing: bool,
     view: BodyView | None = None,
-    filter_name: str | None = None,
 ) -> PlacedBody:
     """Place one polyhedral-mesh body on the image.
 
@@ -332,8 +328,6 @@ def place_mesh_body(
             drawing can hold millions of pixels, so it is kept with the large canvases
             and not with the shapes drawn on a frame.
         view: The pinhole camera that sees the body, in the image's pixels, or None.
-        filter_name: The scene's filter combination, or None for a camera without a filter
-            table.
 
     Returns:
         The body on the image.  When a pose scatter is drawn, its extra info carries the
@@ -405,7 +399,6 @@ def place_mesh_body(
             body_render.intensity,
             body,
             phase_angle=phase_angle,
-            filter_name=filter_name,
             law='lambert',
             disc_mean=lambda: _mesh_disc_mean(
                 streams.mesh,
