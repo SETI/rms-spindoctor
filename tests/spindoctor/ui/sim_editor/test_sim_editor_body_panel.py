@@ -440,14 +440,14 @@ def test_a_refusal_clears_the_range_info(model: Any) -> None:
     assert panel.range_info.text() == ''
 
 
-def test_a_bodys_range_shows_its_diameter_and_scale(model: Any) -> None:
-    """A body shows its diameter in pixels and its km per pixel at its range.
+def test_a_bodys_range_shows_its_radius_and_scale(model: Any) -> None:
+    """A body shows its apparent radius in pixels and its km per pixel at its range.
 
     The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and
-    semi-axes of 40 km (the third left to its default) give a diameter of 16.5 pixels.
+    semi-axes of 40 km (the third left to its default) give an apparent radius of 8.251 pixels.
     """
     panel = _loaded(model, {'semi_a_km': 40.0, 'semi_b_km': 40.0, 'range_km': 1e6})
-    assert panel.range_info.text() == 'diameter 16.5 px, 4.848 km per pixel'
+    assert panel.range_info.text() == 'radius 8.251 px, 4.848 km per pixel'
 
 
 def test_the_range_info_follows_the_range(model: Any) -> None:
@@ -455,7 +455,7 @@ def test_the_range_info_follows_the_range(model: Any) -> None:
     panel = _loaded(model, {'semi_a_km': 40.0, 'semi_b_km': 40.0, 'range_km': 1e6})
     _set(panel.rows()['range_km'], 2e6)
     panel.show_effective(model.sim_params)
-    assert panel.range_info.text() == 'diameter 8.251 px, 9.696 km per pixel'
+    assert panel.range_info.text() == 'radius 4.125 px, 9.696 km per pixel'
 
 
 def _crescent_scene(body: dict[str, Any], *, size: int, oversample: int | None) -> dict[str, Any]:

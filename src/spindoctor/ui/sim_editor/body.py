@@ -283,8 +283,8 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
 def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     """The size that a body's range gives, in words, for the label beside its range.
 
-    The text gives the km that one pixel spans at the range and the body's diameter in
-    pixels, from the mean of its semi-axes.
+    The text gives the body's apparent radius in pixels, from the mean of its semi-axes, and
+    the km that one pixel spans at the range.
 
     Parameters:
         scene: A scene mapping.
@@ -301,8 +301,8 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     if index >= len(bodies):
         return ''
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
-    diameter_px = 2.0 * sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
-    return f'diameter {diameter_px:.4g} px, {km_per_pixel:.4g} km per pixel'
+    radius_px = sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
+    return f'radius {radius_px:.4g} px, {km_per_pixel:.4g} km per pixel'
 
 
 def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
