@@ -40,6 +40,7 @@ from spindoctor.nav_technique.titan_fitting import (
     axis_vectors,
     fit_titan_center,
 )
+from spindoctor.support.types import NDArrayBoolType
 
 SHAPE_VU = (170, 170)
 CENTER_VU = (85.0, 85.0)
@@ -947,7 +948,7 @@ def test_fit_leaves_out_the_missing_pixels(
     image = haze_disc_image(SHAPE_VU, CENTER_VU, R_LIMB_PX, 0.0)
     missing = np.zeros(SHAPE_VU, dtype=bool)
     missing[:10, :] = True
-    masks: list[np.ndarray] = []
+    masks: list[NDArrayBoolType] = []
 
     def _spy(*args: Any, **kwargs: Any) -> Any:
         masks.append(args[1])

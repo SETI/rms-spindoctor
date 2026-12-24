@@ -919,7 +919,8 @@ def test_body_limb_nav_ignores_the_values_of_unread_pixels(
         )
         results.append(BodyLimbNav().navigate([feature], context))
     # The lost lines remove limb samples; the masked fit lands about 0.1 px off on each
-    # axis, so recovery is looser than the unmasked 0.05.
+    # axis, so recovery is looser than the unmasked 0.05.  Lost lines running along the
+    # limb move the fit about 0.1 px; issue #1713 tracks that bias.
     assert results[0].offset_px[0] == pytest.approx(1.5, abs=0.15)
     assert results[0].offset_px[1] == pytest.approx(2.5, abs=0.15)
     assert results[0].spurious is False

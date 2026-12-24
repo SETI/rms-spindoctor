@@ -1795,6 +1795,9 @@ def test_the_pyramid_correlation_does_not_depend_on_the_value_of_an_unread_pixel
     assert clean['quality'] == dirty['quality']
     assert clean['consistency'] == dirty['consistency']
     assert clean['top_k_peaks'] == dirty['top_k_peaks']
+    if probe is not None:
+        assert 'outside_light_shift_px' in clean
+        assert 'outside_light_shift_px' in dirty
     assert clean.get('outside_light_shift_px') == dirty.get('outside_light_shift_px')
 
 

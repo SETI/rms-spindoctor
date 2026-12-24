@@ -167,6 +167,9 @@ def test_no_navigation_result_depends_on_the_value_of_an_unread_pixel(
     """Garbage at every unread pixel leaves the result and every technique's result identical."""
     scene = _UNREAD_SCENES[scene_name]()
     clean = _navigate(scene)
+    # The ring scene's clean result is conflicted, so require techniques to have run.
+    assert clean.offset_px is not None
+    assert clean.per_technique
     for values in ('normal', 'high', 'low', 'nan'):
         with monkeypatch.context() as patch:
             patch.setattr(

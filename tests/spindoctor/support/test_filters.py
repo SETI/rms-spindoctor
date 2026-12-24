@@ -186,3 +186,7 @@ def test_dilation_to_read_pixels_is_zero_at_every_unread_pixel() -> None:
     spec = NavFilterSpec(kind=NavFilterKind.MORPH_DILATE, sigma_xy=(1.0, 1.0))
     result = apply_filter_to_read_pixels(image, spec, read_mask)
     assert result[4, 4] == 0.0
+    expected = np.zeros(image.shape, np.float64)
+    expected[3:6, 2:5] = 5.0
+    expected[4, 4] = 0.0
+    assert np.array_equal(result, expected)
