@@ -151,8 +151,8 @@ def convert_text(text: str) -> tuple[str, int]:
         ``(new_text, count)``, ``count`` the number of keys rewritten; the text itself when
         the count is 0.
 
-    The scene's values are read as the scene loader reads them (YAML 1.2), and each number
-    is converted from its own text, so ``1.0e3`` is 1000 and ``010`` is 10.
+    Each number is converted from the value the scene loader reads (YAML 1.2), so ``1.0e3``
+    is 1000, ``010`` is 10, and ``0x10`` is 16.  A renamed key keeps its quoting.
 
     Raises:
         ValueError: If a ring pixel key is present and the scene has no
@@ -174,32 +174,40 @@ def convert_text(text: str) -> tuple[str, int]:
         keys = [0]
         scale: list[float] = []
 
-        def number(node: yaml.Node) -> None:
-            if not isinstance(node, yaml.ScalarNode):
+        def number(node: yaml.Node, value: Any) -> None:
+            if (
+                not isinstance(node, yaml.ScalarNode)
+                or isinstance(value, bool)
+                or not (isinstance(value, int | float))
+            ):
                 raise ValueError(f'a ring pixel key holds a non-number: {node.start_mark}')
-            value = float(node.value)
             if not scale:
                 scale.append(_km_per_pixel(scene))
             edits.append((node.start_mark.index, node.end_mark.index, _number(value * scale[0])))
 
-        def walk(node: yaml.Node, *, below_ring: bool) -> None:
+        def walk(node: yaml.Node, data: Any, *, below_ring: bool) -> None:
             if isinstance(node, yaml.MappingNode):
                 for key_node, value_node in node.value:
                     key = key_node.value if isinstance(key_node, yaml.ScalarNode) else None
+                    value = data.get(key) if isinstance(data, dict) else None
                     stem = _stem(key) if below_ring else None
                     if stem is None:
-                        walk(value_node, below_ring=below_ring or key == 'ring_system')
+                        walk(value_node, value, below_ring=below_ring or key == 'ring_system')
                         continue
                     keys[0] += 1
-                    edits.append((key_node.start_mark.index, key_node.end_mark.index, f'{stem}_km'))
-                    items = value_node.value if isinstance(value_node, yaml.SequenceNode) else []
-                    for item in items or [value_node]:
-                        number(item)
+                    start, end = key_node.start_mark.index, key_node.end_mark.index
+                    edits.append((start, end, text[start:end].replace(key, f'{stem}_km', 1)))
+                    if isinstance(value_node, yaml.SequenceNode) and isinstance(value, list):
+                        for item_node, item in zip(value_node.value, value, strict=True):
+                            number(item_node, item)
+                    else:
+                        number(value_node, value)
             elif isinstance(node, yaml.SequenceNode):
-                for item in node.value:
-                    walk(item, below_ring=below_ring)
+                items = data if isinstance(data, list) else [None] * len(node.value)
+                for item_node, item in zip(node.value, items, strict=True):
+                    walk(item_node, item, below_ring=below_ring)
 
-        walk(root, below_ring=False)
+        walk(root, scene, below_ring=False)
     finally:
         loader.dispose()
     if not edits:

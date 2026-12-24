@@ -310,6 +310,17 @@ def test_the_spoke_radii_cannot_cross(model: Any) -> None:
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
+def test_the_outer_spoke_radius_stays_above_a_large_inner_radius(model: Any) -> None:
+    """At a radius of tens of thousands of km the outer spoke radius stops above the
+    inner one, where a fixed rounding tolerance is finer than the arithmetic."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    system['azimuthal']['spokes'].update({'r_inner_km': 70000.0002, 'r_outer_km': 80000.0})
+    _loaded_with_planet(model, system)
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_km']
+    row.editor.setValue(row.editor.minimum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
 def test_a_loaded_orbit_is_not_clipped_by_the_previous_scene(model: Any) -> None:
     """A feature loaded after a large orbit shows its own semimajor axis."""
     big = copy.deepcopy(_FULL_RING_SYSTEM)

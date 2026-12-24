@@ -31,7 +31,6 @@ its outer radius.
 """
 
 import dataclasses
-import math
 import re
 import typing
 from collections.abc import Callable, Collection, Mapping
@@ -277,21 +276,27 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
     return text
 
 
-def _step(row: FieldRow) -> float:
-    """The smallest increment a number row can show."""
-    return float(10.0 ** -int(typing.cast(Any, row.editor).decimals()))
+def _steps(row: FieldRow) -> int:
+    """How many of a number row's smallest increments make one unit."""
+    return int(10 ** int(typing.cast(Any, row.editor).decimals()))
 
 
 def _below(row: FieldRow, bound: float) -> float:
     """The largest value a number row can show that lies strictly below ``bound``."""
-    step = _step(row)
-    return (math.ceil(bound / step - 1e-9) - 1) * step
+    steps = _steps(row)
+    index = round(bound * steps)
+    if index / steps >= bound:
+        index -= 1
+    return index / steps
 
 
 def _above(row: FieldRow, bound: float) -> float:
     """The smallest value a number row can show that lies strictly above ``bound``."""
-    step = _step(row)
-    return (math.floor(bound / step + 1e-9) + 1) * step
+    steps = _steps(row)
+    index = round(bound * steps)
+    if index / steps <= bound:
+        index += 1
+    return index / steps
 
 
 def _shown(row: FieldRow) -> float:

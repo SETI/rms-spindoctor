@@ -91,13 +91,23 @@ def test_convert_mapping_matches_convert_text() -> None:
 
 
 @pytest.mark.parametrize(
-    ('spelling', 'pixels'), [('1.0e1', 10.0), ('010', 10.0)], ids=['exponent', 'leading-zero']
+    ('spelling', 'pixels'),
+    [('1.0e1', 10.0), ('010', 10.0), ('0x10', 16.0)],
+    ids=['exponent', 'leading-zero', 'hexadecimal'],
 )
 def test_convert_text_reads_a_number_as_the_scene_loader_does(spelling: str, pixels: float) -> None:
-    """A number is read by YAML 1.2 rules: 1.0e1 is a number and 010 is ten."""
+    """A number is read by YAML 1.2 rules: 1.0e1 is a number, 010 is ten, 0x10 is 16."""
     text, _ = convert_text(_SCENE.replace('width_px: 4.0', f'width_px: {spelling}'))
     band = _parsed(text)['ring_system']['features'][0]
     assert band['width_km'] == pytest.approx(pixels * _KM_PER_PX, rel=1e-14)
+
+
+def test_convert_text_keeps_a_quoted_key_quoted() -> None:
+    """A quoted pixel key in a flow mapping is renamed inside its quotes."""
+    scene = _SCENE.replace('orbit: {a_px: 20.0, ae_px: 0.5}', 'orbit: {"a_px":20.0, ae_px: 0.5}')
+    text, _ = convert_text(scene)
+    orbit = _parsed(text)['ring_system']['features'][0]['orbit']
+    assert orbit['a_km'] == pytest.approx(20.0 * _KM_PER_PX, rel=1e-14)
 
 
 def test_convert_text_refuses_an_alias() -> None:
