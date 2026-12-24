@@ -5558,12 +5558,17 @@ the angle between the boresight and the line of sight to its center, which chang
 angle (see :func:`~spindoctor.sim.shared.lighting.body_light`). On a frame of Saturn's rings
 54 degrees off the axis, the boresight phase angle puts the Sun on the unlit side of the rings
 and the turned one puts it on the lit side. The Sun's
-elevation above the ring plane, which side of the plane it lights, and its ring
-longitude all follow from that direction and the ring pole. A Sun exactly in the ring plane leaves the rings dark.
+elevation above the ring plane, which side of the plane it lights, its ring
+longitude, and the planet's shadow all follow from that turned direction and the ring pole.
+The phase function does not take the turned phase angle: the ring pixels in the frame lie near
+the boresight, where the phase angle is the stated one, while the center can stand tens of
+degrees off the frame. The renderer takes the stated phase angle for the photometry
+(``photometric_phase_angle_deg``) and the turned direction for the geometry. A Sun exactly in
+the ring plane leaves the rings dark.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
-one-term Henyey-Greenstein phase function evaluated at the Sun's
+one-term Henyey-Greenstein phase function evaluated at the scene's stated
 ``phase_angle``; the unlit side (the observer and the Sun on opposite sides of
 the ring plane) produces the
 real inversion, moderate-tau features bright from the dark side and high-tau

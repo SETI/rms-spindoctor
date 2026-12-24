@@ -22,6 +22,7 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.sim.render.radiance import compose as compose_module
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
+from spindoctor.sim.render.rings.render import render_ring_system
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared import lighting
@@ -190,3 +191,25 @@ def test_a_ring_system_takes_the_light_of_a_body_at_its_center(
     assert calls[0]['offset_v_px'] == pytest.approx(32.5 - _SIZE / 2.0)
     assert calls[0]['offset_u_px'] == pytest.approx(40.5 - _SIZE / 2.0)
     assert calls[0]['rad_per_px'] > 0.0
+
+
+def test_a_ring_system_off_the_boresight_keeps_the_stated_phase_for_its_photometry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Sun is turned for the center, but the phase function takes the stated phase."""
+    seen: list[dict[str, Any]] = []
+
+    def spy(*args: Any, **keys: Any) -> Any:
+        """Record the phase angles the ring renderer is given."""
+        seen.append(keys)
+        return render_ring_system(*args, **keys)
+
+    monkeypatch.setattr(compose_module, 'render_ring_system', spy)
+    sun = {'illumination_angle': 30.0, 'phase_angle': 50.0}
+    ring_system = _ring_system()
+    ring_system['geometry']['center_v'] = 4.0
+    ring_system['geometry']['center_u'] = 60.0
+    _compose(ring_system=ring_system, sun=sun, instrument='coiss_wac')
+    assert len(seen) == 1
+    assert seen[0]['photometric_phase_angle_deg'] == pytest.approx(50.0)
+    assert seen[0]['phase_angle_deg'] != pytest.approx(50.0, abs=1e-3)

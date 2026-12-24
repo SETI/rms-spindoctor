@@ -458,7 +458,11 @@ def _place_ring_system(
     parallax move the drawn system as they move every other object, so the system
     predicted by the navigator and the one drawn differ by the planted pointing alone.
     The scene's Sun lights the system, turned by the roll as a body's light is, and the
-    system's planet casts its shadow on it, along the lines of sight the view draws.
+    system's planet casts its shadow on it, along the lines of sight the view draws.  The
+    Sun is turned for the system's center, as a body's is, for its direction in the ring
+    frame: its elevation above the ring plane, the lit face, and the shadow.  The phase
+    function takes the scene's stated phase angle, since the visible ring pixels lie
+    near the boresight and not at the center.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -487,7 +491,9 @@ def _place_ring_system(
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     # The Sun is stated for the boresight; the system's center stands off it as a body's
-    # does, so the light it takes is the one a body at that position takes.
+    # does, so the direction it takes is the one a body at that position takes.  The phase
+    # function keeps the stated phase angle: the visible pixels are near the boresight.
+    stated_phase_deg = phase_deg
     illumination_deg, phase_deg = body_light(
         illumination_deg,
         phase_deg,
@@ -539,6 +545,7 @@ def _place_ring_system(
         projection=projection,
         illumination_angle_deg=illumination_deg - pointing.roll_deg,
         phase_angle_deg=phase_deg,
+        photometric_phase_angle_deg=stated_phase_deg,
         planet=_ring_planet(scene, frame.grid, bodies, roll_deg=pointing.roll_deg),
         km_per_pixel=ring_km_per_pixel(scene, readout),
         time=value_or(scene.time_tdb, 0.0),

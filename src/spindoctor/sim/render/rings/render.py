@@ -88,9 +88,12 @@ a brightness factor that scales only that feature's light.  The features are pla
 
 The scene's Sun lights the rings: its elevation above the ring plane gives the
 photometry's ``mu0`` and the lit or unlit face, and its phase angle the phase
-function's.  When the ring system gives its planet, the planet's shadow scales the
-emitted intensity by the lit fraction of each pixel, and the rendered maps carry
-what the planet's renderer needs to cast the rings' shadow back on it
+function's.  The two can differ: a caller that turns the Sun's direction for a
+system center off the boresight passes the stated phase angle for the phase function
+separately (``photometric_phase_angle_deg``).  When the ring system gives its planet,
+the planet's shadow scales the emitted intensity by the lit fraction of each pixel, and
+the rendered maps carry what the planet's renderer needs to cast the rings' shadow back
+on it
 (:mod:`spindoctor.sim.render.rings.shadows`).
 
 Each feature is evaluated only inside its radial annulus: the orbit's exact
@@ -210,6 +213,7 @@ def render_ring_system(
     projection: RingProjection,
     illumination_angle_deg: float = 0.0,
     phase_angle_deg: float = 0.0,
+    photometric_phase_angle_deg: float | None = None,
     planet: RingPlanet | None = None,
     km_per_pixel: float = 1.0,
     time: float = 0.0,
@@ -235,7 +239,13 @@ def render_ring_system(
             and its node angle including the camera roll.
         illumination_angle_deg: The image-plane direction of the scene's sunlight,
             in degrees, with the camera roll applied, as it is to a body's.
-        phase_angle_deg: The scene Sun's phase angle, in degrees.
+        phase_angle_deg: The phase angle of the Sun's direction in the ring frame, in
+            degrees: with the illumination angle, it gives the Sun's elevation above the
+            ring plane, the lit face, and the planet's shadow.
+        photometric_phase_angle_deg: The phase angle the phase function takes, in degrees,
+            or None for ``phase_angle_deg``.  The visible ring pixels lie near the
+            boresight, so this is the scene's stated phase angle even when the Sun's
+            direction was turned for a system center that stands off the boresight.
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
             range times the frame's angular pixel scale, or 1 for a system without a range.
@@ -322,7 +332,9 @@ def render_ring_system(
     lit = (b_obs > 0.0) == (sun.z > 0.0)
     if inclination > 0.0:
         lit = lit or edge_on or sun.z == 0.0
-    phase_angle = math.radians(phase_angle_deg)
+    phase_angle = math.radians(
+        phase_angle_deg if photometric_phase_angle_deg is None else photometric_phase_angle_deg
+    )
 
     range_km = ring_system.range_km
     r, lam, radial_scale, xy = _ring_plane_grid(
