@@ -23,8 +23,10 @@ exposure_sec: 0.48
 # blur, lowers their peaks.  The scene states the Sun distance of C1205021, 30.359
 # AU, the spacecraft's distance at the frame's midtime (Voyager 2 near Neptune).  At
 # this CLEAR frame's 0.48 s the camera's DN scale is 316 raw DN per unit I/F at the
-# 9.5 AU reference and 30.9 at that distance, so the brightest peak reads 7.6 in I/F,
-# against 2.97 on the real frame.
+# 9.5 AU reference and 31.0 at that distance, so the brightest peak, 235 DN above the
+# sky, reads 7.6 in I/F (235 / 31.0), against 2.97 on the real frame.  The camera's
+# 255 DN clip is 7.64 I/F at this scale (255 less the 20 DN bias, over 31.0 DN per
+# I/F, plus the 0.048 I/F sky residual).
 #
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
 # turned to point mostly along -u.  The roll is the camera's measured mean
