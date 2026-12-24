@@ -106,17 +106,6 @@ EXPONENT_TOLERANCE = 0.1
 #: the normalized value is reported beside the verdict and is not part of it.
 MAX_CLIPPED_FRACTION = 0.2
 
-#: A frame's sky level is the median I/F of the GEOMED interior pixels that lie below the
-#: frame's own floor (the I/F at which its fit puts the raw DN at ``FLOOR_DN``, where a pixel
-#: sits within the dark and bias level).  The floor comes from the lit pixels' fit, so the
-#: sky population does not depend on the frame's median, which a target that fills the frame
-#: raises.  A frame with fewer such pixels than this has no sky level.
-MIN_SKY_PIXELS = 3000
-
-#: The interior of the 1000 by 1000 GEOMED product that the sky level is read from, which
-#: leaves out the resample border.
-GEOMED_INTERIOR = slice(100, 900)
-
 #: The sky pedestal of a calibrated frame, in raw DN, that the simulator keeps above 0 so that
 #: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
 #: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that states none.
@@ -287,35 +276,6 @@ def _read(frame_dir: Path, frame: str, kind: str) -> np.ndarray:
     return data[: lines * record_bytes].reshape(lines, record_bytes)[:, prefix : prefix + samples]
 
 
-def _geomed_sky_if(frame_dir: Path, frame: str, floor_if: float) -> tuple[float | None, int]:
-    """The sky level, in I/F, of a frame's GEOMED product, and the pixels it is read from.
-
-    The sky is the pixels of the product's interior below ``floor_if``, so that a target
-    which fills the frame leaves few of them rather than moving the sky level up.
-
-    Parameters:
-        frame_dir: The directory of the frame's products.
-        frame: The frame's name, such as ``C2676527``.
-        floor_if: The I/F below which a pixel is sky: where the frame's fit puts the raw DN at
-            ``FLOOR_DN``.
-
-    Returns:
-        The median I/F of the interior pixels below ``floor_if``, or None when fewer than
-        ``MIN_SKY_PIXELS`` of them lie there, and the count of those pixels.
-    """
-    label = pdsparser.PdsLabel.from_file(frame_dir / f'{frame}_GEOMED.LBL')
-    offset = (int(label['^IMAGE_offset']) - 1) * int(label['RECORD_BYTES'])
-    lines, samples = int(label['IMAGE']['LINES']), int(label['IMAGE']['LINE_SAMPLES'])
-    scale = float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR'])
-    data = np.fromfile(frame_dir / f'{frame}_GEOMED.IMG', dtype='<i2', offset=offset)
-    interior = data[: lines * samples].reshape(lines, samples)[GEOMED_INTERIOR, GEOMED_INTERIOR]
-    values = interior.astype(float) * scale
-    sky = values[values < floor_if]
-    if sky.size < MIN_SKY_PIXELS:
-        return None, int(sky.size)
-    return float(np.median(sky)), int(sky.size)
-
-
 def _fit_line(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, int]:
     """OLS of y on x with iterated 3-sigma clipping: slope, intercept, rms, pixels kept."""
     keep = np.ones(x.size, dtype=bool)
@@ -358,7 +318,6 @@ def _frame_fit(row: dict[str, Any]) -> dict[str, Any]:
     slope, intercept, rms, kept = _fit_line(x, y)
     if slope <= 0.0:
         return {'status': 'non-positive slope'}
-    sky_if, sky_pixels = _geomed_sky_if(directory, frame, (FLOOR_DN - intercept) / slope)
     return {
         'status': 'ok',
         'k_dn_per_if': slope,
@@ -366,8 +325,6 @@ def _frame_fit(row: dict[str, Any]) -> dict[str, Any]:
         'rms_dn': rms,
         'lit_pixels': int(lit.sum()),
         'kept_pixels': kept,
-        'sky_if': sky_if,
-        'sky_pixels': sky_pixels,
         'if_p50': float(np.percentile(x, 50)),
         'dn_p50': float(np.percentile(y, 50)),
     }
@@ -432,10 +389,7 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     clipped fraction is under ``MAX_CLIPPED_FRACTION``.  K is the geometric mean over the kept
     frames of the normalized value, and its scatter the standard deviation of the logarithm.
     The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at an effective exposure
-    (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``, and the
-    summary states the median sky level of the frames' GEOMED products beside it, and names
-    each frame left out of that median for having fewer than ``MIN_SKY_PIXELS`` sky pixels,
-    with the count it had.
+    (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``.
     """
     all_fits = fits
     t = np.array([f['exposure_sec'] for f in fits])
@@ -483,15 +437,9 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
         )
     k_geomean = math.exp(float(np.mean(log_ratio)))
     effective_exposure = float(np.median((t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)[keep]))
-    skies = np.array([f['sky_if'] for f in fits if f.get('sky_if') is not None], dtype=float)
-    no_sky = {f['frame']: f['sky_pixels'] for f in fits if f.get('sky_if') is None}
     return {
         'median_effective_exposure_sec_kept': effective_exposure,
         'calibrated_sky_if_for_1p5_dn_at_1s': SKY_DN / (k_geomean * SKY_EXPOSURE_SEC),
-        'sky_if_frames': int(skies.size),
-        'sky_if_omitted_for_too_few_sky_pixels': no_sky,
-        'sky_if_median': float(np.median(skies)) if skies.size else None,
-        'sky_if_range': [float(skies.min()), float(skies.max())] if skies.size else None,
         'frames_fitted': len(all_fits),
         'frames_kept': int(keep.sum()),
         'frames_clipped': ratio_clipped
@@ -548,8 +496,6 @@ def main() -> None:
         'rms_dn',
         'lit_pixels',
         'kept_pixels',
-        'sky_if',
-        'sky_pixels',
         'if_p50',
         'dn_p50',
     ]

@@ -1470,10 +1470,7 @@ the same 1.5 DN on every frame, and its I/F follows the scale (0.015 I/F for a
 The entry states it as ``calibrated_sky_dn`` in the ``vidicon`` block, and a Voyager
 entry cannot state ``calibrated_sky_if``. Half a DN off the whole-DN grid, the residual
 keeps every digitized pixel off 0 at every exposure, filter, and distance, unless the
-vidicon read noise and banding (0.40 DN rms) take a sky pixel 1.5 DN down. In the
-GEOMED products of the frames that the DN scale was measured on, the sky level has a
-median (by camera) between -1.4e-3 and 4.0e-4 I/F, and it varies from frame to frame by
-far more than one value covers, because it is the residue of a dark subtraction in DN. In five
+vidicon read noise and banding (0.40 DN rms) take a sky pixel 1.5 DN down. In five
 archived frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark
 frame from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
 residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every
@@ -1687,8 +1684,9 @@ Open items
 * A filter scales a star's zero point by its surface DN scale, which holds for a star
   of the Sun's color. Measure each filter's color term from star frames through that
   filter.
-* The simulator's calibrated sky residual is one pedestal of 1.5 DN for each camera,
-  where the real GEOMED sky level varies about 50x between frames and its median on some
-  frames is below 0.
+* The simulator's calibrated sky residual is one pedestal of 1.5 DN on every frame. In
+  the five archived frames that the central 800 by 800 measurement read, the real products
+  sit on a positive calibration residual between 6.6e-4 and 3.2e-2 I/F. Measure the
+  residual over more frames before choosing whether one pedestal covers it.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
