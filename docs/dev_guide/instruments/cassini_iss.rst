@@ -1567,6 +1567,19 @@ times the polarizer combination's entry over the clear combination's. The entry'
 A raw frame's electrons follow the polarizer combination's own entry, and a
 calibrated frame through a combination without a polarizer divides by its own.
 
+.. _coiss-effective-wavelengths:
+
+**Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
+wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's passband
+table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
+(``coiss_wac``) of the Cassini ISS calibration volume, in ``COISS_0011/calib/efficiency``,
+to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` gives 633.82 nm
+for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
+gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
+simulator reads the wavelength to choose a body's measured Minnaert curve (see
+:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its camera's clear
+combination.
+
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for
 ``coiss_nac`` and 9.13 AU for ``coiss_wac``. A surface at another distance collects the

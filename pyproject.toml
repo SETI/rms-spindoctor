@@ -185,6 +185,10 @@ filterwarnings = [
   # The unit tier loads no SPICE kernels, so a Cassini scene that states a time takes the
   # Sun-distance table's mean and the resolver warns.  A test of the warning uses pytest.warns.
   "ignore:the scene states a time, but SPICE does not give the distance:UserWarning",
+  # Committed ring scenes put an undrawn Saturn at zero phase, outside its measured Minnaert
+  # curves' range, and the render holds the end value and warns.  A test of the warning uses
+  # pytest.warns.
+  "ignore:.*has no measured disc photometry at a phase:UserWarning",
   # Astropy's FITS reader can leave a file handle open while the cache
   # owns the underlying path; the resulting unraisable exception is
   # outside our control.  Allow it through as a non-fatal warning.

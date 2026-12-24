@@ -313,32 +313,43 @@ _MINNAERT = {
     'measured_phase_max_deg': 28.0,
     'band': 'test band',
     'wavelength_nm': 568,
+    'cameras': ['coiss_wac'],
     'source': 'test',
+    'default': True,
 }
 
 
 def _row_with_minnaert(**curve: Any) -> dict[str, Any]:
-    """An albedo row whose Minnaert curve is the test curve with ``curve`` applied."""
+    """An albedo row whose one Minnaert curve is the test curve with ``curve`` applied."""
     row = {'quantity': 'geometric_albedo', 'value': 0.5, 'band': 'V', 'source': 'test'}
-    return {**row, 'minnaert_curve': {**_MINNAERT, **curve}}
+    return {**row, 'minnaert_curves': [{**_MINNAERT, **curve}]}
 
 
-def test_saturn_carries_a_measured_minnaert_curve() -> None:
-    """Saturn's row has one exponent, bins in increasing phase, and a frame count per bin."""
-    curve = Config().sky.bodies.albedo['SATURN'].minnaert_curve
-    assert curve is not None
-    assert curve.minnaert_k == 0.85
-    edges = [(item.phase_min_deg, item.phase_max_deg) for item in curve.bins]
-    assert edges == sorted(edges)
-    assert all(item.frames > 0 for item in curve.bins)
+def test_saturn_carries_a_measured_minnaert_curve_for_each_passband() -> None:
+    """Saturn's curves each have bins in increasing phase and a frame count per bin."""
+    curves = Config().sky.bodies.albedo['SATURN'].minnaert_curves
+    assert curves is not None
+    assert len(curves) == 3
+    for curve in curves:
+        edges = [(item.phase_min_deg, item.phase_max_deg) for item in curve.bins]
+        assert edges == sorted(edges)
+        assert all(item.frames > 0 for item in curve.bins)
+
+
+def test_saturns_curves_state_their_cameras_and_one_is_the_default() -> None:
+    """Each curve names the cameras it was measured on, and the CL1+CL2 curve is the default."""
+    curves = Config().sky.bodies.albedo['SATURN'].minnaert_curves
+    assert curves is not None
+    assert all(curve.cameras for curve in curves)
+    assert [curve.wavelength_nm for curve in curves if curve.default] == [633.81717]
 
 
 def test_a_minnaert_curve_is_read_from_a_user_file(nav_config_with: NavConfigWith) -> None:
     """A row with a well-formed Minnaert curve parses, and its bins are read."""
     config = nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': _row_with_minnaert()}}}})
-    curve = config.sky.bodies.albedo['TITAN'].minnaert_curve
-    assert curve is not None
-    assert [item.normal_albedo for item in curve.bins] == [0.6, 0.55]
+    curves = config.sky.bodies.albedo['TITAN'].minnaert_curves
+    assert curves is not None
+    assert [item.normal_albedo for item in curves[0].bins] == [0.6, 0.55]
 
 
 @pytest.mark.parametrize(
@@ -388,8 +399,31 @@ def test_a_malformed_minnaert_curve_is_refused(
 
 def test_a_row_with_both_curves_is_refused(nav_config_with: NavConfigWith) -> None:
     """A row carries a phase curve or a Minnaert curve, not both."""
-    row = {**_row_with_curve(), 'minnaert_curve': _MINNAERT}
-    with pytest.raises(SchemaError, match='a phase curve or a Minnaert curve, not both'):
+    row = {**_row_with_curve(), 'minnaert_curves': [_MINNAERT]}
+    with pytest.raises(SchemaError, match='a phase curve or Minnaert curves, not both'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_row_without_a_default_curve_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A row's curves need one default for a scene whose filter has no wavelength."""
+    row = _row_with_minnaert(default=False)
+    with pytest.raises(SchemaError, match='exactly one Minnaert curve of a row sets default'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_a_row_with_two_default_curves_is_refused(nav_config_with: NavConfigWith) -> None:
+    """Two default curves leave a scene without a wavelength with no single choice."""
+    row = _row_with_minnaert()
+    row['minnaert_curves'].append({**_MINNAERT, 'wavelength_nm': 600})
+    with pytest.raises(SchemaError, match='exactly one Minnaert curve of a row sets default'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
+def test_two_curves_of_one_wavelength_are_refused(nav_config_with: NavConfigWith) -> None:
+    """Two curves of one wavelength leave the nearest one ambiguous."""
+    row = _row_with_minnaert()
+    row['minnaert_curves'].append({**_MINNAERT, 'default': False})
+    with pytest.raises(SchemaError, match='have the same wavelength_nm'):
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 

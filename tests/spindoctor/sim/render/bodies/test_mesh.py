@@ -5,10 +5,10 @@ Each body's drawing is cached at the reference center until the cache is cleared
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import lit_body
 
 from spindoctor.sim.render.bodies import mesh as body_mesh
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.body_view import BodyView
 
 
@@ -24,7 +24,7 @@ def _render_mesh_body() -> None:
     }
     body_mesh.render_single_mesh_body(
         np.zeros((64, 64)),
-        parse_body(params),
+        lit_body(params),
         center_v=32.0,
         center_u=32.0,
         semi_a_px=20.0,
@@ -60,7 +60,7 @@ def test_a_perspective_mesh_inventory_holds_its_projected_extent() -> None:
     }
     mask, info = body_mesh.render_single_mesh_body(
         np.zeros((size, size)),
-        parse_body(params),
+        lit_body(params),
         center_v=size / 2.0,
         center_u=size / 2.0,
         semi_a_px=40.0,
@@ -98,7 +98,7 @@ def test_a_perspective_mesh_inventory_holds_the_scattered_pose_it_draws() -> Non
     }
     mask, info = body_mesh.render_single_mesh_body(
         np.zeros((size, size)),
-        parse_body(params),
+        lit_body(params),
         center_v=size / 2.0,
         center_u=size / 2.0,
         semi_a_px=15.0,

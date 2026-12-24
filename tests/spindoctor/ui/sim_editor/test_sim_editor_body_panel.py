@@ -569,7 +569,7 @@ def test_a_normal_albedo_the_editor_cannot_reproduce_is_not_shown(
 
 
 def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
-    """SATURN with neither key set shows the measured curve's minnaert law and exponent 0.85."""
+    """SATURN without either key shows the minnaert law and the clear curve's exponent 0.88."""
     body = {
         'name': 'SATURN',
         'center_v': 50.0,
@@ -580,4 +580,4 @@ def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
     scene = {**_FRAME, 'bodies': [body], 'sun': {'phase_angle': 30.0}}
     shown = body_effective_values(scene, 0)
     assert shown['photometric_law'] == 'minnaert'
-    assert shown['minnaert_k'] == pytest.approx(0.85)
+    assert shown['minnaert_k'] == pytest.approx(0.88)

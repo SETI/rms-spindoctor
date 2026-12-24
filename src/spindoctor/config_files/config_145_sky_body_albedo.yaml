@@ -20,24 +20,27 @@
 #       phase_min_deg: float         # the phase range the fit covers
 #       phase_max_deg: float
 #       source: str                  # authors, year, journal, table
-#     minnaert_curve:                # optional: a measured Minnaert law, in place of a phase_curve
-#       minnaert_k: float            # the exponent every bin's coefficient was fitted with
-#       bins:                        # in increasing phase, without overlap
-#         - phase_min_deg: float     # the bin's lower edge
-#           phase_max_deg: float     # the bin's upper edge
-#           normal_albedo: float     # the coefficient K of I/F = K mu0**k mu**(k - 1) for the bin
-#           frames: int              # how many frames the value comes from
-#       measured_phase_min_deg: float  # the smallest phase of any frame used, in the first bin
-#       measured_phase_max_deg: float  # the largest phase of any frame used, in the last bin
-#       band: str                    # the filter and camera of the frames
-#       wavelength_nm: float
-#       source: str                  # the measurement, its frame set, and its masking
+#     minnaert_curves:              # optional: measured Minnaert laws, in place of a phase_curve
+#       - minnaert_k: float         # the exponent every bin's coefficient was fitted with
+#         bins:                     # in increasing phase, without overlap
+#           - phase_min_deg: float  # the bin's lower edge
+#             phase_max_deg: float  # the bin's upper edge
+#             normal_albedo: float  # the coefficient K of I/F = K mu0**k mu**(k - 1) for the bin
+#             frames: int           # how many frames the value comes from
+#         measured_phase_min_deg: float  # the smallest phase of any frame used, in the first bin
+#         measured_phase_max_deg: float  # the largest phase of any frame used, in the last bin
+#         band: str                 # the filter and camera of the frames
+#         wavelength_nm: float      # the effective wavelength of the passband of the frames
+#         cameras: [str]            # the sim cameras the frames come from (provenance only)
+#         source: str               # the measurement, its frame set, and its masking
+#         default: bool             # optional, false: exactly one curve of a row sets it true
 #
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
 # key, and one whose smallest phase is not below its largest, with the file and the path.  It
-# refuses a minnaert_curve with no bin, a bin whose lower edge is not below its upper edge,
-# bins that overlap, a measured range that is not inside the first and last bins, and a row
-# that carries both curves.
+# refuses a minnaert_curves list with no curve, a curve with no bin, a bin whose lower edge is
+# not below its upper edge, bins that overlap, a measured range that is not inside the first
+# and last bins, a row with no default curve or with two, a row with two curves of one
+# wavelength, and a row that carries both kinds of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
@@ -50,15 +53,20 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has a minnaert_curve draws with the Minnaert law and the curve's
-# exponent when it leaves photometric_law and minnaert_k out.  When it also leaves
-# normal_albedo out and is drawn with that law and exponent, it takes the curve's coefficient
-# at the scene's phase: linear between the bins' centers, and the end bins' values between the
-# measured range's ends and their centers.  A phase outside measured_phase_min_deg to
-# measured_phase_max_deg has no measurement, and the renderer refuses the disc with a message
-# that names the phase and the range, never holding the nearest value (see
-# spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A scene that states normal_albedo is
-# not refused.  The navigator reads only quantity and value.
+# A simulated body whose row has minnaert_curves takes the curve whose wavelength_nm is nearest
+# the effective wavelength of its scene's camera and filter (spindoctor.sim.instruments
+# .passbands.effective_wavelength_nm); a scene that sets no filter takes its camera's clear
+# combination.  A scene whose camera has no passband table takes the default curve.  Each key the body states
+# (photometric_law, minnaert_k, normal_albedo) is used as stated.  A body that leaves
+# photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
+# A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's
+# exponent takes the curve's coefficient at the scene's phase: linear between the bins'
+# centers, and the end bins' values beyond the outermost centers.  A phase outside
+# measured_phase_min_deg to measured_phase_max_deg takes the value at the nearest end of that
+# range and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
+# drawn with another law or exponent takes the normal albedo derived from its row's value.  A
+# polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
+# navigator reads only quantity and value.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published
@@ -81,9 +89,10 @@
 # The five midsize moons carry the curve of Filacchione et al. 2022, Tables .2 to .6, at
 # 549 nm.  The fit covers 10 to 120 degrees of phase (sections 3 and 4) and does not model
 # the opposition surge.  Janus carries Mimas's curve and Hyperion Rhea's, each scaled to the
-# body's own geometric albedo, as a stand-in.  Saturn's row carries a Minnaert curve (below).
-# Every other row keeps the law at one normal albedo at every phase.  No published curve was
-# read for Epimetheus, Prometheus, Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
+# body's own geometric albedo, as a stand-in.  Saturn's row carries one measured Minnaert
+# curve for each of three filter combinations (below).  Every other row keeps the law at one
+# normal albedo at every phase.  No published curve was read for Epimetheus, Prometheus,
+# Atlas, Pan, Calypso, or Callirrhoe, and none is borrowed.
 #
 # Bodies without a row, because none of the sources read covers them: Titan (the
 # simulator draws its haze, not a surface) and Iapetus.  Iapetus has two terrains, a leading
@@ -103,70 +112,172 @@ sky:
         band: V (Johnson-Cousins)
         wavelength_nm: 549
         source: 'Mallama, Krobusek, and Pavlov 2017, Icarus (arXiv:1609.05048), Table 7 (geometric albedos), V column; effective wavelength 0.549 um from their Table 1'
-        minnaert_curve:
-          minnaert_k: 0.85
-          bins:
-          - phase_min_deg: 0
-            phase_max_deg: 15
-            normal_albedo: 0.605
-            frames: 5
-          - phase_min_deg: 15
-            phase_max_deg: 30
-            normal_albedo: 0.549
-            frames: 5
-          - phase_min_deg: 30
-            phase_max_deg: 45
-            normal_albedo: 0.5
-            frames: 5
-          - phase_min_deg: 45
-            phase_max_deg: 60
-            normal_albedo: 0.486
-            frames: 5
-          - phase_min_deg: 60
-            phase_max_deg: 75
-            normal_albedo: 0.47
-            frames: 5
-          - phase_min_deg: 75
-            phase_max_deg: 90
-            normal_albedo: 0.475
-            frames: 5
-          - phase_min_deg: 90
-            phase_max_deg: 105
-            normal_albedo: 0.498
-            frames: 5
-          - phase_min_deg: 105
-            phase_max_deg: 120
-            normal_albedo: 0.546
-            frames: 5
-          - phase_min_deg: 120
-            phase_max_deg: 135
-            normal_albedo: 0.63
-            frames: 5
-          - phase_min_deg: 135
-            phase_max_deg: 142.5
-            normal_albedo: 0.88
-            frames: 3
-          - phase_min_deg: 142.5
-            phase_max_deg: 147.5
-            normal_albedo: 1.144
-            frames: 5
-          - phase_min_deg: 147.5
-            phase_max_deg: 152.5
-            normal_albedo: 1.372
-            frames: 4
-          - phase_min_deg: 152.5
-            phase_max_deg: 157.5
-            normal_albedo: 2.413
-            frames: 5
-          - phase_min_deg: 157.5
-            phase_max_deg: 162.5
-            normal_albedo: 2.438
-            frames: 5
-          measured_phase_min_deg: 3.6
-          measured_phase_max_deg: 160.4
-          band: Cassini ISS CL1+GRN, narrow-angle and wide-angle cameras
-          wavelength_nm: 568
-          source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees.'
+        minnaert_curves:
+          - minnaert_k: 0.85
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.605
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.549
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.5
+              frames: 5
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.486
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.47
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.475
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.498
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.546
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.63
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 0.88
+              frames: 3
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.144
+              frames: 5
+            - phase_min_deg: 147.5
+              phase_max_deg: 152.5
+              normal_albedo: 1.372
+              frames: 4
+            - phase_min_deg: 152.5
+              phase_max_deg: 157.5
+              normal_albedo: 2.413
+              frames: 5
+            - phase_min_deg: 157.5
+              phase_max_deg: 162.5
+              normal_albedo: 2.438
+              frames: 5
+            measured_phase_min_deg: 3.6
+            measured_phase_max_deg: 160.4
+            band: Cassini ISS CL1+GRN, narrow-angle and wide-angle cameras
+            wavelength_nm: 568.21414
+            cameras: [coiss_nac, coiss_wac]
+            source: 'Measured for issue 1672 on calibrated Cassini ISS CL1+GRN frames, 67 in all. Phase 3.6 to 131 degrees: 45 wide-angle frames, 5 in each 15 degree bin, showing most or all of the disc (the 0 to 15 degree frames show part of it). Phase 139.5 to 160.4 degrees: 22 frames of the lit part of the disc near its limb, 3 wide-angle and 19 narrow-angle. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (3 to 7 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 0.85, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames. Where no frame exists the row has no measurement: none lies below 3.6 degrees, and none above 160.4 degrees has a usable lit pixel. At 120 to 135 degrees two of the five frames show a fifth of the disc, and K at mu0 = 1 is an extrapolation at high phase, where the smallest incidence is about the phase less 90 degrees. The wavelength is the effective wavelength of the wide-angle CL1+GRN pair, 568.21414 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 569.23560 nm in na_effwl.tab.'
+          - minnaert_k: 0.88
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.63
+              frames: 4
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.553
+              frames: 3
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.55
+              frames: 4
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.499
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.551
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.494
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.524
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.567
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.634
+              frames: 4
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 1.067
+              frames: 3
+            - phase_min_deg: 142.5
+              phase_max_deg: 147.5
+              normal_albedo: 1.217
+              frames: 5
+            measured_phase_min_deg: 12.45
+            measured_phase_max_deg: 146.06
+            band: Cassini ISS CL1+CL2, wide-angle camera
+            wavelength_nm: 633.81717
+            cameras: [coiss_wac]
+            default: true
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+CL2 wide-angle frames, 48 in all, at phase 12.45 to 146.06 degrees. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. Clear-combination exposures longer than 20 ms saturate the lit disc, so only frames of 20 ms or less are used. k is 0.88, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.77 to 1.00, 38 frames). A bin needs at least 3 usable frames and a curve does not span an empty bin: 147.5 to 152.5 degrees has 1 usable frame (K 1.29), 152.5 to 162.5 degrees has none, so the curve ends at 146.06 degrees. The wavelength is the effective wavelength of the wide-angle CL1+CL2 pair, 633.81717 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency); the narrow-angle camera''s is 651.05671 nm in na_effwl.tab.'
+          - minnaert_k: 0.75
+            bins:
+            - phase_min_deg: 0
+              phase_max_deg: 15
+              normal_albedo: 0.393
+              frames: 5
+            - phase_min_deg: 15
+              phase_max_deg: 30
+              normal_albedo: 0.372
+              frames: 5
+            - phase_min_deg: 30
+              phase_max_deg: 45
+              normal_albedo: 0.329
+              frames: 4
+            - phase_min_deg: 45
+              phase_max_deg: 60
+              normal_albedo: 0.306
+              frames: 5
+            - phase_min_deg: 60
+              phase_max_deg: 75
+              normal_albedo: 0.296
+              frames: 5
+            - phase_min_deg: 75
+              phase_max_deg: 90
+              normal_albedo: 0.294
+              frames: 5
+            - phase_min_deg: 90
+              phase_max_deg: 105
+              normal_albedo: 0.312
+              frames: 5
+            - phase_min_deg: 105
+              phase_max_deg: 120
+              normal_albedo: 0.341
+              frames: 5
+            - phase_min_deg: 120
+              phase_max_deg: 135
+              normal_albedo: 0.384
+              frames: 5
+            - phase_min_deg: 135
+              phase_max_deg: 142.5
+              normal_albedo: 0.593
+              frames: 5
+            measured_phase_min_deg: 13.07
+            measured_phase_max_deg: 141.49
+            band: Cassini ISS CL1+BL1, wide-angle camera
+            wavelength_nm: 462.86494
+            cameras: [coiss_wac]
+            source: 'Measured for issue 1679 on calibrated Cassini ISS CL1+BL1 wide-angle frames, 49 in all, at phase 13.07 to 141.49 degrees, 4 or 5 in each bin. In each frame the rings in front of the planet, the ring shadow, moons and their shadows, saturated pixels, and pixels within the limb pointing error (at most 15 px) are left out, and only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its two-pass limb fit leaves a margin of at most 15 px and a Minnaert fit residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed, clipped at 3.5 sigma, per frame; the value is the median of the bin''s frames, at most 5 per bin. Frames come from the summary tables, read with pdstable. From 135 degrees on they are frames of the lit part near the limb; below that they are wide-angle frames whose summary table shows the disc center (emission below 20 degrees) and the limb (above 80) with a lit pixel at incidence below 75, spread over phase within the bin. k is 0.75, the median of the free per-frame exponents of the frames below 120 degrees (16 to 84 percent 0.65 to 0.79, 43 frames); the exponent rises with phase from 0.6 to 0.8. No bin lies from 142.5 to 152.5 degrees, where no frame has a usable lit pixel, and the four frames at 152.5 to 157.5 degrees scatter by 16 percent of their median, so the curve ends at 141.49 degrees. The wavelength is the effective wavelength of the wide-angle CL1+BL1 pair, 462.86494 nm, in wa_effwl.tab of the Cassini ISS calibration volume (COISS_0011, calib/efficiency).'
       # The five midsize moons: Verbiscer, French, Showalter, and Helfenstein 2007, Science
       # 315, 815, HST at true opposition.  The values were read from Filacchione et al. 2022
       # (arXiv:2111.15541, Icarus, section 4), which quotes them to two decimals as the

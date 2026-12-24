@@ -22,6 +22,7 @@ from spindoctor.sim.instruments.resolvers import (
     instrument_default_modes,
     resolve_frame_rad_per_px,
 )
+from spindoctor.sim.render.bodies.photometry import resolve_body_photometry
 from spindoctor.sim.render.feature_loci import FeatureLoci
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import sun_for_ring_elevation
@@ -563,7 +564,11 @@ def ring_system_block(
 
 
 def lit_body(
-    raw: dict[str, Any], *, illumination_angle: float = 0.0, phase_angle: float = 0.0
+    raw: dict[str, Any],
+    *,
+    illumination_angle: float = 0.0,
+    phase_angle: float = 0.0,
+    wavelength_nm: float | None = None,
 ) -> LitBody:
     """The parsed body entry with the light of a Sun on it, as the renderer takes it.
 
@@ -571,10 +576,16 @@ def lit_body(
         raw: A body entry (see :func:`disc_body`).
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        wavelength_nm: The effective wavelength of the scene's camera and filter, or None for
+            a scene whose camera or filter has none.
 
     Returns:
-        The parsed body, with the two angles.
+        The parsed body, with the two angles and its resolved photometry.
     """
+    body = parse_body(raw)
     return LitBody.lit(
-        parse_body(raw), illumination_angle=illumination_angle, phase_angle=phase_angle
+        body,
+        illumination_angle=illumination_angle,
+        phase_angle=phase_angle,
+        photometry=resolve_body_photometry(body, wavelength_nm=wavelength_nm),
     )
