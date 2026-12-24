@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import itertools
 import json
 import math
@@ -65,6 +66,7 @@ import numpy as np
 import scipy.optimize
 import scipy.special
 from numpy.typing import NDArray
+from util.star_photometry.star_field import KERNEL_OVERSAMPLE
 from util.star_photometry.star_psf_summary import resampled_kernel
 from util.star_photometry.star_wing import finite_or_none
 from util.star_photometry.voyager_iss_star_limits import (
@@ -78,7 +80,11 @@ from util.star_photometry.voyager_iss_star_limits import (
     geoma_map,
     reseau_mask,
 )
-from util.star_photometry.voyager_iss_star_psf import RAW_SIZE, _geomed_products
+from util.star_photometry.voyager_iss_star_psf import (
+    RAW_SIZE,
+    TRUNCATION_RAW_PX,
+    _geomed_products,
+)
 
 __all__ = [
     'FIT_RADIUS_PX',
@@ -208,6 +214,21 @@ def _moffat_density(r2: FloatArray, r0: float, n: float) -> FloatArray:
     return out
 
 
+@functools.lru_cache(maxsize=32)
+def _window_fraction(r0: float, n: float) -> float:
+    """Return the share of an infinite-plane Moffat wing inside the simulator's window.
+
+    The simulator normalizes the wing over its finite window, ``TRUNCATION_RAW_PX`` raw
+    pixels either side of the center, sampled on the render grid
+    (:data:`KERNEL_OVERSAMPLE` points per pixel).  This sums the same points, so dividing
+    the infinite-plane density by the result gives the wing the simulator draws.
+    """
+    reach = TRUNCATION_RAW_PX * KERNEL_OVERSAMPLE
+    offsets = np.arange(-reach, reach + 1, dtype=np.float64) / KERNEL_OVERSAMPLE
+    gv, gu = np.meshgrid(offsets, offsets, indexing='ij')
+    return float(_moffat_density(gv**2 + gu**2, r0, n).sum() / KERNEL_OVERSAMPLE**2)
+
+
 _SUB = (np.arange(SUBSAMPLES) + 0.5) / SUBSAMPLES - 0.5
 
 
@@ -224,7 +245,8 @@ def star_model(
         center: The star's center, ``(v, u)`` offsets from the same point.
 
     Returns:
-        The light each pixel collects for a star of unit flux.
+        The light each pixel collects for a star of unit flux.  The wing is normalized over
+        the simulator's truncation window, as the wing fit's kernel and the simulator's are.
     """
     sv, su = np.meshgrid(_SUB, _SUB, indexing='ij')
     v = dv[:, None] + sv.ravel()[None, :] - center[0]
@@ -235,7 +257,9 @@ def star_model(
     core = np.exp(-0.5 * ((x / shape.sigma_u) ** 2 + (y / shape.sigma_v) ** 2)) / (
         2.0 * math.pi * shape.sigma_u * shape.sigma_v
     )
-    wing_density = _moffat_density(v**2 + u**2, wing['r0'], wing['n'])
+    wing_density = _moffat_density(v**2 + u**2, wing['r0'], wing['n']) / _window_fraction(
+        wing['r0'], wing['n']
+    )
     return np.asarray(((1.0 - wing['w']) * core + wing['w'] * wing_density).mean(axis=1))
 
 
@@ -497,6 +521,9 @@ def summarize(
 def consistency(groups: dict[str, dict[str, Any]]) -> dict[str, float]:
     """Return the chi-square of groups' ratios and angles about their weighted means.
 
+    The angles are axial (periodic over 180 degrees), so their mean is an axial mean and
+    their residuals wrap modulo 180.
+
     Parameters:
         groups: Group summaries with ``ratio``, ``ratio_err``, ``angle_deg``, and
             ``angle_err_deg``.
@@ -513,9 +540,19 @@ def consistency(groups: dict[str, dict[str, Any]]) -> dict[str, float]:
         value = np.array([groups[k][key] for k in names])
         sigma = np.array([groups[k][err] for k in names])
         weight = 1.0 / sigma**2
-        mean = float(np.sum(weight * value) / np.sum(weight))
+        if key == 'angle_deg':
+            # A major axis repeats every 180 degrees: average it as an axis, and take each
+            # residual about the mean modulo 180.
+            twice = np.radians(2.0 * value)
+            mean = 0.5 * math.degrees(
+                math.atan2(float(np.sum(weight * np.sin(twice))), float(np.sum(weight * np.cos(twice))))
+            )
+            residual = (value - mean + 90.0) % 180.0 - 90.0
+        else:
+            mean = float(np.sum(weight * value) / np.sum(weight))
+            residual = value - mean
         out[f'{key}_mean'] = mean
-        out[f'{key}_chi2'] = float(np.sum(((value - mean) / sigma) ** 2))
+        out[f'{key}_chi2'] = float(np.sum((residual / sigma) ** 2))
     return out
 
 
@@ -685,6 +722,12 @@ def _main_fit(args: argparse.Namespace) -> None:
         args: The parsed arguments.
     """
     wing_summary = json.loads((args.wing_dir / 'summary.json').read_text())
+    form = wing_summary.get('adopted_form', 'moffat')
+    if form != 'moffat':
+        raise SystemExit(
+            f'{args.wing_dir / "summary.json"} adopts a {form!r} wing; this fit holds only a '
+            "'moffat' wing (r0 and n)."
+        )
     kernel = wing_summary['adopted_kernel']
     wing = {'w': kernel['w'] * args.wing_scale, 'r0': kernel['r0'], 'n': kernel['n']}
     camera_name = f'vgiss_2_{args.camera.lower()}'

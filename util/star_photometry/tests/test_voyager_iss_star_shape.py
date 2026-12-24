@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import argparse
 import dataclasses
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 from util.star_photometry.voyager_iss_star_shape import (
     Shape,
     Star,
+    _main_fit,
     _split,
     canonical,
     consistency,
@@ -135,3 +139,37 @@ def test_each_partition_of_the_stability_check_holds_every_star_once() -> None:
     for groups in partitions.values():
         members = [(s.image_id, s.index) for group in groups.values() for s in group]
         assert sorted(members) == sorted((s.image_id, s.index) for s in stars)
+
+
+def test_the_wing_is_normalized_over_the_simulators_window() -> None:
+    """A star's light inside the simulator's 14 px window is its whole light.
+
+    The simulator normalizes the wing over that window, so a wing as broad as the narrow
+    angle camera's puts all of its fraction inside it; normalized over the infinite plane
+    it would leave about 13% of the wing outside.
+    """
+    gv, gu = np.mgrid[-14:15, -14:15].astype(np.float64)
+    wing = {'w': 0.5, 'r0': 2.0, 'n': 3.0}
+    light = star_model(TRUE, wing, gv.ravel(), gu.ravel(), np.zeros(2)).sum()
+    assert light == pytest.approx(1.0, abs=0.01)
+
+
+def test_a_power_law_wing_is_refused_by_name(tmp_path: Path) -> None:
+    """A wing fit that adopted a power-law form is refused, naming the form."""
+    (tmp_path / 'summary.json').write_text(
+        json.dumps({'adopted_form': 'power_law', 'adopted_kernel': {'w': 0.2, 'index': 5.0}})
+    )
+    args = argparse.Namespace(wing_dir=tmp_path, wing_scale=1.0, camera='NAC')
+    with pytest.raises(SystemExit, match="adopts a 'power_law' wing"):
+        _main_fit(args)
+
+
+def test_angles_either_side_of_the_wrap_agree() -> None:
+    """Axes at +85 and -85 degrees are 10 degrees apart, so their groups are consistent."""
+    groups = {
+        name: {'ratio': 1.8, 'ratio_err': 0.1, 'angle_deg': angle, 'angle_err_deg': 2.0}
+        for name, angle in (('a', 85.0), ('b', -85.0))
+    }
+    result = consistency(groups)
+    assert abs(result['angle_deg_mean']) == pytest.approx(90.0)
+    assert result['angle_deg_chi2'] < 30.0
