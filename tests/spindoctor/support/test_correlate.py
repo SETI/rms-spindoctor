@@ -1826,3 +1826,22 @@ def test_the_residual_correlation_area_counts_only_read_pairs() -> None:
     read[30:36, :] = False
     garbage = np.where(read, resid, 1.0e12)
     assert _residual_correlation_area(resid, read) == _residual_correlation_area(garbage, read)
+
+
+def test_covariance_of_a_model_varying_along_v_is_degenerate_over_a_rectangle() -> None:
+    """A model with no u structure gives no u constraint at the sides of a read rectangle."""
+    size = 64
+    v = np.arange(size, dtype=np.float64)[:, None]
+    model = np.broadcast_to(np.sin(2.0 * np.pi * 3.0 * v / size), (size, size)).copy()
+    image = model + 0.01 * np.cos(2.0 * np.pi * 5.0 * v / size)
+    read = np.zeros((size, size), bool)
+    read[10:50, 12:52] = True
+    cov = correlate_module._candidate_covariance(
+        image_pad=image,
+        model_pad=model,
+        offset=(0.0, 0.0),
+        model_shape=model.shape,
+        image_shape=image.shape,
+        read=read,
+    )
+    assert cov[1, 1] >= 1e6

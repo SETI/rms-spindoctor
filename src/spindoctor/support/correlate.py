@@ -1334,7 +1334,10 @@ def _candidate_covariance(
     covariance is :func:`matched_filter_covariance` of the normalized model at that
     noise, inflated by the residual's :func:`_residual_correlation_area`.  Every
     statistic, the normalizations, the noise, the correlation area, and the gradient
-    sums, runs over the read pixels only.
+    sums, runs over the read pixels only.  The normalized image is 0.0 at unread pixels
+    (so no unread image value reaches a statistic), but the normalized model keeps its
+    true values there, so the model's central-difference gradient at a read pixel beside
+    an unread one sees the model and not a false step to zero.
 
     Parameters:
         image_pad: The padded image; its top-left ``image_shape`` block is the image.
@@ -1363,8 +1366,8 @@ def _candidate_covariance(
         read = np.ones((image_h, image_w), bool)
     if not read.any():
         return np.diag([1e6, 1e6])
-    model_norm = _normalize_over(model_crop, read)
-    resid = _normalize_over(image_crop, read) - model_norm
+    model_norm = _normalize_whole_by_read(model_crop, read)
+    resid = _normalize_over(image_crop, read) - np.where(read, model_norm, 0.0)
     sigma_n = mad_std(resid[read])
     if sigma_n <= 1e-12:
         # Near-perfect match (or a constant residual): fall back to the plain
@@ -1378,6 +1381,28 @@ def _candidate_covariance(
     return matched_filter_covariance(
         model_norm, sigma_n, correlation_area=correlation_area, read=read
     )
+
+
+def _normalize_whole_by_read(values: NDArrayFloatType, read: NDArrayBoolType) -> NDArrayFloatType:
+    """Normalize a whole array by the mean and standard deviation of its read pixels.
+
+    Parameters:
+        values: The array; it must be finite everywhere.
+        read: Where ``values`` was read, the shape of ``values``, with at least one
+            ``True``.
+
+    Returns:
+        The array minus the mean of its read pixels, divided by their standard
+        deviation (all zeros when that is below ``1e-12``, as
+        :func:`~spindoctor.support.image.normalize_array`).  Unread pixels keep their true
+        values, normalized the same way.
+    """
+    arr = np.asarray(values, np.float64)
+    read_values = arr[read]
+    std = float(read_values.std())
+    if std < 1e-12:
+        return np.zeros(arr.shape, np.float64)
+    return cast(NDArrayFloatType, (arr - read_values.mean()) / std)
 
 
 def _normalize_over(values: NDArrayFloatType, read: NDArrayBoolType) -> NDArrayFloatType:
