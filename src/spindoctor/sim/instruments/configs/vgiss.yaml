@@ -718,39 +718,40 @@ vgiss_2_wac:
   native_frame_size_px: 1000
 
   psf:
-    # FITTED 2026-12-23 (#1490): a Gaussian core with a Moffat wing, the four values
-    # fitted together to the stacked profile of 90 isolated, unsaturated stars,
-    # peaks 15 to 100 DN above the sky, on 29 RAW clear-filter frames of 0.48 to
-    # 15.36 s (the fit command of util/star_photometry/voyager_iss_star_psf.py;
-    # results in util/star_photometry/voyager_2_wac_psf/).  In raw pixels: core
-    # sigma 0.651 +- 0.035, wing fraction 0.464 +- 0.072, r0 3.39 +- 1.02, and n 8.0,
-    # the fit's upper bound (formal errors).  Its chi-square against the stack is 6.5
-    # over 25 points, where the kernel of the earlier raw fit (#1259: sigma 0.643, w
-    # 0.604, r0 2, n 5) gives 20.0, more than the 9.5 that four fitted parameters
-    # need; a power-law wing gives 5.2, which does not repay its fifth parameter.
-    # The stars' rings beyond 6 px are zero within 1.7e-4 of the light within 4 px,
-    # so the wing is a shoulder of the core within about 5 px: the light within 8 px
-    # is 1.028 +- 0.020 times the light within 4 px, against 1.035 for this kernel.
-    # The core is elliptical (#1319): fitted 2026-12-23 to 90 stars on 29 frames of that
-    # set on their RAW pixels within 5.5 px of each star's center, with the wing held (the
-    # fit command of util/star_photometry/voyager_iss_star_shape.py; results in
-    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.745 +- 0.017
-    # and 0.405 +- 0.022 raw px, a ratio of 1.84 +- 0.08, with the long axis 32.5 +- 2.3
+    # FITTED 2026-12-23 (#1490): the wing is the earlier raw fit's (#1259), a Moffat with
+    # core sigma 0.643 raw pixels, wing fraction 0.604, r0 2 and n 5, which the stacked
+    # profile of 11 isolated, unsaturated stars, peaks 15 to 100 DN above the sky, on 5
+    # RAW clear-filter frames of 0.48 to 2.88 s does not replace (the fit command of
+    # util/star_photometry/voyager_iss_star_psf.py; results in
+    # util/star_photometry/voyager_2_wac_psf/).  A frame whose catalog search stopped at
+    # its star budget is left out, which removes every frame over 16 s and 24 of the 29
+    # frames the fit once used.  A Moffat fitted to the stack (sigma 0.659, wing fraction 0.444,
+    # r0 3.83, n 7.7) lowers the chi-square against the stack from 22.2 to 12.9 over 25
+    # points, short of the 9.49 that four fitted parameters need, with errors of 0.057 on
+    # sigma, 0.097 on the fraction, 2.1 on r0, and 4.3 on n; a power-law wing gives 12.0.
+    # The stars' rings beyond 6 px are zero within 1.3 times their uncertainties, 1.1e-4 to
+    # 2.2e-4 of the light within 4 px.
+    # The core is elliptical (#1319): fitted 2026-12-24 to those 11 stars on 5 frames on their
+    # RAW pixels within 5.5 px of each star's center, with that wing held (the fit command of
+    # util/star_photometry/voyager_iss_star_shape.py; results in
+    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.809 +- 0.022
+    # and 0.504 +- 0.056 raw px, a ratio of 1.60 +- 0.17, with the long axis 50.4 +- 6.8
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
-    # chi-square against the stars' pixels falls from 27,622 for a round core to 18,168.
-    # The ratio rests on the wing held: with half the wing fraction it is 1.68.  Carried
+    # chi-square against the stars' pixels falls from 1,506 for a round core to 1,256.
+    # The ratio rests on the wing held: with no wing it is 1.32, and with half the fraction
+    # 1.40.  Carried
     # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
     # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
     # and blurred by its bilinear interpolation (resampled_kernel of
     # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.48% of the peak).  The Voyager ISS chapter
+    # wing fraction; it matches its target to 0.61% of the peak).  The Voyager ISS chapter
     # of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.700
-      sigma_u: 1.027
-      angle_deg: -32.7
-      w: 0.489
-      wing: {form: moffat, r0: 4.002, n: 8.0}
+      sigma_v: 0.801
+      sigma_u: 1.156
+      angle_deg: -50.3
+      w: 0.648
+      wing: {form: moffat, r0: 2.359, n: 5.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -779,11 +780,11 @@ vgiss_2_wac:
   #   at the frame's center and 1.239 at the 90th percentile of the frame's area;
   #   the factor is the square of its median over the frame's area, 1.180, the
   #   factor of a star at a typical place in the frame.
-  # - Aperture, 1.007.  The camera's raw kernel (#1490: core sigma 0.651 raw
-  #   pixels, wing fraction 0.464, Moffat r0 3.39 and n 8), drawn at 200 sub-pixel
+  # - Aperture, 1.020.  The camera's raw kernel (#1490: core sigma 0.643 raw
+  #   pixels, wing fraction 0.604, Moffat r0 2 and n 5), drawn at 200 sub-pixel
   #   centers with the simulator's 16 GEOMED pixel half-width (14 raw pixels) and
-  #   measured with the same aperture and annulus, keeps 0.993 of its light.
-  # 4.6e+3 * 1.391 * 1.007 = 6.44e+3, 0.37 mag brighter than the raw rate.  The area
+  #   measured with the same aperture and annulus, keeps 0.980 of its light.
+  # 4.6e+3 * 1.391 * 1.020 = 6.53e+3, 0.38 mag brighter than the raw rate.  The area
   # and aperture factors are the stretch and aperture_factor of
   # util/star_photometry/voyager_iss_star_psf.py.
   # The 13 bright stars peak at 140 to 200 DN, where the vidicon compresses, and
@@ -795,7 +796,7 @@ vgiss_2_wac:
   # vidicon is linear up to its full scale and has no compression, so it takes
   # the rate of the V 2 to 7 stars that this camera's frames navigate on (#1709).
   star_flux:
-    dn_per_s_vmag0: 6.44e+3
+    dn_per_s_vmag0: 6.53e+3
 
   # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
   # of the Voyager 2 wide angle GEOMED labels in the PDS Voyager ISS volumes, 3.3640E-03 degrees,
