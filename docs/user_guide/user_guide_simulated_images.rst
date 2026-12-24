@@ -98,7 +98,7 @@ The twin of a frame that shows Saturn's main rings draws them. Their gaps, ringl
 edges are the navigator's catalog's, and their optical depth and albedo between those
 features come from a table measured by Voyager. Each region of the rings (C ring, B ring,
 Cassini Division, and A ring) is scaled to the brightness it has on the real frame. A
-region that the frame shows too little of to measure is not drawn, and neither are the F, G,
+region that the frame shows too little of to measure is not drawn, and nor are the F, G,
 and E rings, the D ring, or the rings of Jupiter, Uranus, and Neptune. The run log names each
 of them with the reason. The sunlight on each body comes from one direction for the whole frame, so a shadow that one
 body casts on another, the shadow of the planet on a moon, and the planet's light on a

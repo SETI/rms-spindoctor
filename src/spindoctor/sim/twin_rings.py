@@ -96,7 +96,7 @@ _FACE_ON_COS = 1.0e-9
 #: from the planet's center: name and ``(inner, outer)`` radius.  The inner end of the C ring
 #: is the profile's own.  The C and B rings meet at oops's ``SATURN_C_RING`` /
 #: ``SATURN_B_RING`` boundary, and the B ring ends at oops's ``SATURN_B_RING`` outer radius,
-#: since the navigator's ring catalog has neither edge.  The inner edge of the A ring is the
+#: since the navigator's ring catalog lists either edge.  The inner edge of the A ring is the
 #: catalog's ``a_ring_inner_edge``, and its outer edge is the catalog's Keeler gap A-ring
 #: outer edge entry dated 2006 to 2009.  Each of these four boundaries lies within 15 km of
 #: the half-level radius of the Voyager profile's step, lit and dark.
@@ -555,7 +555,7 @@ def _read_bands(
                 _excess, depth = _excess_km(radius, tau, band, sheet)
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
-        # A band that draws nothing leaves its sheet's level to the bands inside it.
+        # A band that draws no ring leaves its sheet's level to the bands inside it.
     return filled, filled_albedo, clusters
 
 
@@ -644,8 +644,8 @@ def ring_features_for_view(
     catalog's gaps and ringlets with two edges draw their edges at the catalog's orbits, on a
     sheet that replaces the table inside each feature's window (:func:`_read_bands`).  The
     A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, so its inner
-    edge follows the catalog's.  A region without a factor is not drawn, and neither is a
-    catalog feature in it.  The catalog's one-sided edges, other than the A ring's, are drawn
+    edge follows the catalog's.  A region without a factor is not drawn, and a
+    catalog feature in it is not drawn either.  The catalog's one-sided edges, other than the A ring's, are drawn
     by the table alone, at its radius, and the notes name them.
 
     Parameters:

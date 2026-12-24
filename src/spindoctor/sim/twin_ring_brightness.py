@@ -15,7 +15,7 @@ frame's own units:
 2. The renderer is linear in the albedo, so the ratio of the real frame to the model, taken
    over the region's clean pixels, is the region's factor.  It is fitted through the origin
    with Tukey biweight weights, after the real frame's background (the median over the
-   pixels where the model draws nothing) is removed.
+   pixels where the model draws no ring) is removed.
 3. A pixel is clean when it is in the region, is finite in the real frame, is not a
    point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
    every body and of the planet's disc, wings and all (the drawing without rings is above 1

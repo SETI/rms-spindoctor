@@ -451,7 +451,7 @@ def test_a_region_is_two_sheets_that_carry_the_tables_depth_and_albedo() -> None
 
 
 def test_a_region_with_no_albedo_draws_nothing() -> None:
-    """Without an albedo for the A ring, neither its sheet nor a catalog feature in it is drawn."""
+    """Without an albedo for the A ring, its sheet and a catalog feature in it are both left out."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(133300.0, 133900.0), factors={'B': 0.5}, config=DEFAULT_CONFIG
     )

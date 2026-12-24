@@ -6288,7 +6288,7 @@ With one albedo for each region, fitted to both profiles together, the residuals
 Division, and 11 and 11 percent in the A ring. The albedo that fits varies along each region,
 so the table keeps it at every radius. The region boundaries are the
 profile's own at 74,000 km, the oops ring constants at 91,975 and 117,507 km (the navigator's
-ring catalog has neither edge), the catalog's A ring inner edge at 122,050 km, and its Keeler
+ring catalog lists either edge), the catalog's A ring inner edge at 122,050 km, and its Keeler
 gap A ring outer edge entry for 2006 to 2009 at 136,770 km. The Voyager profile's half-level
 step lies within 15 km of each of these four, on the lit side and the dark.
 
@@ -6324,7 +6324,7 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
 - A catalog edge with one side is drawn by the table alone, at the table's radius, which
   differs from the catalog's by the profile's few km. The notes name each one that falls in a
   drawn region. The A ring's inner edge is the exception, since it starts the A sheet.
-- A region without a brightness is not drawn, and neither is a catalog feature in it.
+- A region without a brightness is not drawn, and a catalog feature in it is not drawn either.
 
 **Placement.** A catalog edge that the twin draws lies where the production ring model puts
 it. Two integration tests render the zero-offset twin with its A sheet and catalog gaps only,
@@ -6431,7 +6431,7 @@ each circular catalog edge in view.
 
 ``N1467344214`` and ``N1863267861`` show no circular catalog edge with a usable crossing: the
 first sees only the C ring between 87,284 and 87,513 km, and the second only radii from
-136,286 to 136,772 km, so neither measures an edge. On the wide frames the median misses
+136,286 to 136,772 km, so no edge is measured on either. On the wide frames the median misses
 0.1 px where the sheet carries the table's structure, and meets it with a flat sheet, so that
 residual is the table's brightness beside the edge shifting the measured crossing, and not a
 misplaced plane. The Keeler gap's outer edge, an edge between the A ring and empty sky, sits
@@ -6464,7 +6464,7 @@ I/F or raw DN, and any camera that the twin generator supports needs no conversi
 renderer is linear in the albedo, so the region's factor is the one that scales the model
 to the real frame over the region's clean pixels, fitted through the origin with Tukey
 biweight weights after the real frame's background, the median over the pixels where the
-model draws nothing, is removed.
+model draws no ring, is removed.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real
 frame, is not a point-like outlier, is clear of every body, and has a model of at least 5
