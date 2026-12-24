@@ -29,7 +29,6 @@ from util.ring_frame import (
     ring_center_under,
     ring_clearance_px,
 )
-from util.sim_reports.body_px_to_km import semi_axes_to_km
 
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import build_models_for_obs
@@ -50,6 +49,11 @@ _PHOTOMETRIC_KEYS = frozenset(
 _MANY = 150
 # The generator offsets a ring anchor by up to 30 px.  The projection adds 1 px of margin.
 _ANCHOR_TOLERANCE_PX = 31.0
+
+
+def _semi_px(body: dict[str, Any], axis: str) -> float:
+    """A body's semi-axis ``a``, ``b``, or ``c`` on the frame, in pixels: km over km per pixel."""
+    return float(body[f'semi_{axis}_km']) / (float(body['range_km']) * _NAC_RAD_PER_PX)
 
 
 def _load_scene_gen() -> ModuleType:
@@ -172,20 +176,20 @@ def test_ring_and_titan_families_take_the_exposure_and_filter_of_a_real_frame(
 
 def test_a_ring_scene_that_clipped_at_one_second_keeps_its_contrast() -> None:
     """Under half of a ring scene's pixels exceed 150 DN, where 94 percent did at 1 s."""
-    image, _ = render_scene(semi_axes_to_km(scene_gen.gen_ring(random.Random(2))))
+    image, _ = render_scene(scene_gen.gen_ring(random.Random(2)))
     assert float(np.mean(image > 150.0)) < 0.5
 
 
 def test_a_titan_scene_does_not_clip_its_haze() -> None:
     """Under 1 percent of a Titan scene's pixels sit at the 12-bit ceiling."""
-    image, _ = render_scene(semi_axes_to_km(scene_gen.gen_titan(random.Random(5))))
+    image, _ = render_scene(scene_gen.gen_titan(random.Random(5)))
     assert float(np.mean(image >= 4095.0)) < 0.01
 
 
 def test_catalog_body_width_is_twice_its_radius() -> None:
     """A catalog body's semi-axis a is its radius, so it is twice the radius across."""
     body = _bodies(irregular_fraction=0.0, count=1)[0]
-    assert 2.0 * body['semi_a_px'] == 80.0
+    assert 2.0 * _semi_px(body, 'a') == pytest.approx(80.0)
 
 
 @pytest.mark.parametrize(
@@ -200,8 +204,8 @@ def test_semi_axes_scale_from_the_radius(
 ) -> None:
     """Semi-axes b and c are drawn fractions of the full radius, not of half of it."""
     for body in _bodies(irregular_fraction=irregular_fraction):
-        assert b_range[0] * 40.0 <= body['semi_b_px'] <= b_range[1] * 40.0
-        assert c_range[0] * 40.0 <= body['semi_c_px'] <= c_range[1] * 40.0
+        assert b_range[0] * 40.0 <= _semi_px(body, 'b') <= b_range[1] * 40.0
+        assert c_range[0] * 40.0 <= _semi_px(body, 'c') <= c_range[1] * 40.0
 
 
 @pytest.mark.parametrize('irregular_fraction', [0.0, 1.0], ids=['regular', 'irregular'])
@@ -212,7 +216,7 @@ def test_drawn_mean_radius_in_km_is_the_catalog_mean_radius(
     instrument = scene_gen._base(random.Random(_SEED), size=100)['instrument']
     rad_per_px = resolve_frame_rad_per_px(instrument, 1)
     for body in _bodies(irregular_fraction=irregular_fraction):
-        mean_radius_px = (body['semi_a_px'] + body['semi_b_px'] + body['semi_c_px']) / 3.0
+        mean_radius_px = sum(_semi_px(body, axis) for axis in 'abc') / 3.0
         catalog_mean_radius_km = scene_gen._catalog()[body['name']][0]
         assert body['range_km'] * rad_per_px * mean_radius_px == pytest.approx(
             catalog_mean_radius_km
@@ -301,7 +305,7 @@ def test_transiting_moon_is_a_fraction_of_the_body_radius() -> None:
     """A transiting moon's radius is 0.10 to 0.25 of the body's radius."""
     bodies = _disc_bodies(4 * _MANY)
     moon_fractions = [
-        transit['moon']['radius_px'] / body['semi_a_px']
+        transit['moon']['radius_km'] / body['semi_a_km']
         for body in bodies
         for transit in body.get('transits', [])
     ]
@@ -313,7 +317,7 @@ def test_transiting_moon_is_a_fraction_of_the_body_radius() -> None:
 def test_blob_family_spans_below_the_emission_floor() -> None:
     """Some blob bodies are narrower than the 5 px BodyBlobNav emission floor."""
     rng = random.Random(_SEED)
-    widths = [2.0 * scene_gen.gen_blob(rng)['bodies'][0]['semi_a_px'] for _ in range(_MANY)]
+    widths = [2.0 * _semi_px(scene_gen.gen_blob(rng)['bodies'][0], 'a') for _ in range(_MANY)]
     assert min(widths) < 5.0
     assert max(widths) > 5.0
 

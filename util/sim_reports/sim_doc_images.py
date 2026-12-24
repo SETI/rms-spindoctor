@@ -32,8 +32,8 @@ from typing import Any
 import numpy as np
 from tests.integration.checkout_guard import require_checkout_package
 from util.ring_frame import PLANET_NORMAL_ALBEDO
-from util.sim_reports.body_px_to_km import semi_axes_to_km
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.png_export import render_scene_png
 from spindoctor.sim.scene.io import load_sim_scene
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -44,6 +44,12 @@ _SCENES_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_scenes
 _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 
 _COISS = 'coiss_nac'
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px(_COISS, 1)
+
+# The scale at a gallery body that states no range (km/px).  A later body of the same scene
+# sits a fraction farther, so that the list order is the order of distance.
+_KM_PER_PX = 10.0
+_ORDER_STEP = 1.0e-3
 
 # No gallery image is larger than this on either axis, in pixels.
 _MAX_IMAGE_PX = 1024
@@ -61,18 +67,22 @@ def _gallery_upscale(params: dict[str, Any]) -> int:
     return 2 if 2 * max(int(params['size_v']), int(params['size_u'])) <= _MAX_IMAGE_PX else 1
 
 
+# The scale at the planet of the WAC ring-shadow panel, read out summed 2 by 2, at 5,600,000 km.
+_WAC_BINNED_KM_PER_PX = 5600000.0 * resolve_frame_rad_per_px('coiss_wac', 2)
+
 # Saturn face-on at 1,300 km/px, the scale of the developer guide's ring and composite
 # panels (the report's ring panel is the 20 km/px planted_offset_ring scene): the radii come
 # from the body-shape table (polar 54,364 km, equatorial 60,268 km) and the range from the
 # NAC plate scale.
 _SATURN_FACE_ON_RANGE_KM = 216666667.0
+_SATURN_FACE_ON_KM_PER_PX = _SATURN_FACE_ON_RANGE_KM * _NAC_RAD_PER_PX
 _SATURN_FACE_ON: dict[str, Any] = {
     'name': 'SATURN',
     'center_v': 110.0,
     'center_u': 110.0,
-    'semi_a_px': 41.818,
-    'semi_b_px': 46.36,
-    'semi_c_px': 46.36,
+    'semi_a_km': 41.818 * _SATURN_FACE_ON_KM_PER_PX,
+    'semi_b_km': 46.36 * _SATURN_FACE_ON_KM_PER_PX,
+    'semi_c_km': 46.36 * _SATURN_FACE_ON_KM_PER_PX,
     'sub_observer_lat_deg': 90.0,
     'rotation_z': 180.0,
     'range_km': _SATURN_FACE_ON_RANGE_KM,
@@ -114,17 +124,46 @@ def _scene(bodies: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
         'sun': {'illumination_angle': 25.0, 'phase_angle': 35.0},
     }
     params.update(extra)
-    return semi_axes_to_km(params)
+    return params
 
 
-def _ellipsoid(**over: Any) -> dict[str, Any]:
+def _ellipsoid(
+    *,
+    index: int = 0,
+    semi_a_px: float = 80.0,
+    semi_b_px: float = 60.0,
+    semi_c_px: float = 55.0,
+    range_km: float | None = None,
+    **over: Any,
+) -> dict[str, Any]:
+    """A body entry drawn at the given size on the frame, stating its size and range in km.
+
+    Parameters:
+        index: The body's position in the scene's ``bodies`` list, which steps the scale of
+            a body that states no range.
+        semi_a_px: Semi-axis a as drawn on the frame, in pixels.
+        semi_b_px: Semi-axis b as drawn on the frame, in pixels.
+        semi_c_px: Semi-axis c as drawn on the frame, in pixels.
+        range_km: The body's range, in km; a body that states none sits where a pixel spans
+            ``_KM_PER_PX`` km, stepped by its list position.
+        over: Further body keys, which replace the defaults.
+
+    Returns:
+        The entry.
+    """
+    if range_km is None:
+        km_per_px = _KM_PER_PX * (1.0 + _ORDER_STEP * index)
+        range_km = km_per_px / _NAC_RAD_PER_PX
+    else:
+        km_per_px = range_km * _NAC_RAD_PER_PX
     body = {
         'name': 'BODY',
         'center_v': 110.0,
         'center_u': 110.0,
-        'semi_a_px': 80.0,
-        'semi_b_px': 60.0,
-        'semi_c_px': 55.0,
+        'semi_a_km': semi_a_px * km_per_px,
+        'semi_b_km': semi_b_px * km_per_px,
+        'semi_c_km': semi_c_px * km_per_px,
+        'range_km': range_km,
         # Rhea's albedo at 30 degrees of phase, as in mutual_event/mutual_half.yaml; the
         # exposure above is that of the Rhea disc scene, which takes the same albedo by name.
         'normal_albedo': 0.514093,
@@ -134,7 +173,9 @@ def _ellipsoid(**over: Any) -> dict[str, Any]:
 
 
 def _mesh(**over: Any) -> dict[str, Any]:
-    body = _ellipsoid()
+    """A polyhedral-mesh body entry; ``over`` takes the keys of :func:`_ellipsoid`."""
+    sizes = ('index', 'semi_a_px', 'semi_b_px', 'semi_c_px', 'range_km')
+    body = _ellipsoid(**{key: over.pop(key) for key in sizes if key in over})
     body.update(
         {
             'shape_model': 'polyhedral_mesh',
@@ -242,7 +283,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=85.0,
                     semi_b_px=85.0,
                     semi_c_px=85.0,
-                    atmosphere={'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.6},
+                    atmosphere={'scale_height_km': 8.0 * _KM_PER_PX, 'tau_ref': 3.0, 'g': 0.6},
                 )
             ],
             sun={'illumination_angle': 90.0, 'phase_angle': 40.0},
@@ -260,7 +301,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_a_px=85.0,
                     semi_b_px=85.0,
                     semi_c_px=85.0,
-                    atmosphere={'scale_height_px': 8.0, 'tau_ref': 3.0, 'g': 0.75},
+                    atmosphere={'scale_height_km': 8.0 * _KM_PER_PX, 'tau_ref': 3.0, 'g': 0.75},
                 )
             ],
             sun={'illumination_angle': 90.0, 'phase_angle': 150.0},
@@ -302,7 +343,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                             'moon': {
                                 'dv_px': -28.0,
                                 'du_px': 36.0,
-                                'radius_px': 11.0,
+                                'radius_km': 11.0 * _KM_PER_PX,
                                 'albedo_factor': 1.3,
                             }
                         },
@@ -310,7 +351,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                             'shadow': {
                                 'dv_px': 10.0,
                                 'du_px': -32.0,
-                                'radius_px': 9.0,
+                                'radius_km': 9.0 * _KM_PER_PX,
                                 'darkness': 0.85,
                             }
                         },
@@ -413,9 +454,9 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     'name': 'SATURN',
                     'center_v': 270.0,
                     'center_u': 250.0,
-                    'semi_a_px': 80.3,
-                    'semi_b_px': 89.0,
-                    'semi_c_px': 89.0,
+                    'semi_a_km': 80.3 * _WAC_BINNED_KM_PER_PX,
+                    'semi_b_km': 89.0 * _WAC_BINNED_KM_PER_PX,
+                    'semi_c_km': 89.0 * _WAC_BINNED_KM_PER_PX,
                     'range_km': 5600000.0,
                     'sub_observer_lat_deg': 20.0,
                     'rotation_z': 180.0,
@@ -492,6 +533,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
         _scene(
             [
                 _ellipsoid(
+                    index=0,
                     name='A',
                     center_v=70.0,
                     center_u=70.0,
@@ -500,6 +542,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_c_px=37.5,
                 ),
                 _mesh(
+                    index=1,
                     name='B',
                     center_v=150.0,
                     center_u=150.0,
@@ -508,6 +551,7 @@ _GUI_GALLERY: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
                     semi_c_px=25.0,
                 ),
                 _ellipsoid(
+                    index=2,
                     name='C',
                     center_v=60.0,
                     center_u=160.0,

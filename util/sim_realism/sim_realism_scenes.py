@@ -51,7 +51,6 @@ from util.ring_frame import (
     ring_center_under,
     ring_clearance_px,
 )
-from util.sim_reports.body_px_to_km import semi_axes_to_km
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.instruments.resolvers import binning_for_frame_size
@@ -74,6 +73,9 @@ __all__ = [
 # The frame size that the ring scene's body offset is laid out for.  A matched ring scene
 # scales it to the real frame's size.
 _DEFAULT_SCENE_SIZE = 512
+
+# The scale at a matched frame's sphere (km/px).
+_BODY_KM_PER_PX = 10.0
 
 # The finest scale a matched ring frame samples (km/px), for a frame whose pixels are fine
 # enough to keep the camera well outside Saturn at that scale.  The coarsest is the scale
@@ -142,6 +144,35 @@ RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'
 MATCHED_BODY_LAW = 'lunar_lambert'
 """The photometric law of every matched body, and the law its normal albedo is
 measured against."""
+
+
+def _matched_body(
+    scene: dict[str, Any], *, center_v: float, center_u: float, semi_px: float
+) -> dict[str, Any]:
+    """The matched scene's sphere, drawn ``semi_px`` in radius on the frame.
+
+    The sphere sits where a pixel spans ``_BODY_KM_PER_PX`` km, so its radius in km is
+    ``semi_px`` times that, and its range is the one that gives the scene's frame that scale.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument`` and the frame's detector.
+        center_v: The sphere's center row, in pixels.
+        center_u: The sphere's center column, in pixels.
+        semi_px: The sphere's radius as drawn on the frame, in pixels.
+
+    Returns:
+        The body entry.
+    """
+    return {
+        'name': 'REALISM_BODY',
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_km': semi_px * _BODY_KM_PER_PX,
+        'semi_b_km': semi_px * _BODY_KM_PER_PX,
+        'semi_c_km': semi_px * _BODY_KM_PER_PX,
+        'range_km': _BODY_KM_PER_PX / frame_rad_per_px(scene),
+        'photometric_law': MATCHED_BODY_LAW,
+    }
 
 
 def _seed_for(image_id: str) -> int:
@@ -277,22 +308,11 @@ def limb_scene(
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
-    # The scene's semi-axes are half the apparent diameter in pixels (a body
-    # with semi_a_px = D / 2 renders a D-px-diameter silhouette; ``matched_scene`` states
-    # these in km).
+    # The sphere's radius is half the apparent diameter in pixels, so that it renders a
+    # silhouette of that diameter.
     semi_px = max(40.0, float(diameter_px)) / 2.0
     center = min(size_vu) / 2.0
-    scene['bodies'] = [
-        {
-            'name': 'REALISM_BODY',
-            'center_v': center,
-            'center_u': center,
-            'semi_a_px': semi_px,
-            'semi_b_px': semi_px,
-            'semi_c_px': semi_px,
-            'photometric_law': MATCHED_BODY_LAW,
-        }
-    ]
+    scene['bodies'] = [_matched_body(scene, center_v=center, center_u=center, semi_px=semi_px)]
     scene['sun'] = {
         'illumination_angle': float(illumination_deg),
         'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
@@ -708,15 +728,9 @@ def _ring_scene_at(
         return None
     if with_body:
         scene['bodies'] = [
-            {
-                'name': 'REALISM_BODY',
-                'center_v': frame_center[0],
-                'center_u': frame_center[1],
-                'semi_a_px': semi_px,
-                'semi_b_px': semi_px,
-                'semi_c_px': semi_px,
-                'photometric_law': MATCHED_BODY_LAW,
-            }
+            _matched_body(
+                scene, center_v=frame_center[0], center_u=frame_center[1], semi_px=semi_px
+            )
         ]
         scene['sun'] = {
             'illumination_angle': float(illumination_deg),
@@ -918,6 +932,5 @@ def matched_scene(
         scene.setdefault('detector', {})['gain_state'] = gain_state
     if quantization is not None:
         scene.setdefault('detector', {})['quantization'] = quantization
-    scene = semi_axes_to_km(scene)
     validate_sim_params(scene)
     return scene

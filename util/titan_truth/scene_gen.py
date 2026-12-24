@@ -153,7 +153,7 @@ def _haze_block() -> dict[str, Any]:
     return {'haze_model': 'titan'}
 
 
-def _cloud_blobs(rng: random.Random, r_solid_px: float) -> list[dict[str, Any]]:
+def _cloud_blobs(rng: random.Random, r_solid_px: float, km_per_px: float) -> list[dict[str, Any]]:
     """Draw one to four Gaussian clouds inside the disc.
 
     Positions are drawn uniformly over the disc area (the square-root radial
@@ -163,9 +163,10 @@ def _cloud_blobs(rng: random.Random, r_solid_px: float) -> list[dict[str, Any]]:
     Parameters:
         rng: The scene's random source.
         r_solid_px: The apparent solid radius in pixels.
+        km_per_px: The km one pixel spans at the body.
 
     Returns:
-        The ``cloud_blobs`` list.
+        The ``cloud_blobs`` list, each cloud's sigma in km.
     """
     blobs: list[dict[str, Any]] = []
     for _ in range(rng.randint(1, 4)):
@@ -177,7 +178,7 @@ def _cloud_blobs(rng: random.Random, r_solid_px: float) -> list[dict[str, Any]]:
                     round(radius * math.sin(angle), 4),
                     round(radius * math.cos(angle), 4),
                 ],
-                'sigma_px': round(r_solid_px * rng.uniform(0.05, 0.20), 4),
+                'sigma_km': round(r_solid_px * rng.uniform(0.05, 0.20), 4) * km_per_px,
                 'amplitude': round(rng.choice((-1.0, 1.0)) * rng.uniform(0.10, 0.35), 4),
             }
         )
@@ -395,7 +396,9 @@ def generate_scenes(
         sim_params, r_solid_px = _base_scene(rng, seed)
         atmosphere = sim_params['bodies'][0]['atmosphere']
         if family in ('clouds', 'combined'):
-            atmosphere['cloud_blobs'] = _cloud_blobs(rng, r_solid_px)
+            body = sim_params['bodies'][0]
+            km_per_px = body['range_km'] * _NAC_RAD_PER_PX
+            atmosphere['cloud_blobs'] = _cloud_blobs(rng, r_solid_px, km_per_px)
         if family in ('asymmetry', 'combined'):
             atmosphere.update(_asymmetry_keys(rng))
         if family in ('stars', 'combined'):

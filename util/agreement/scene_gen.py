@@ -67,7 +67,8 @@ from util.ring_frame import (  # noqa: E402
     edge_scale_limit_km_per_px,
     pin_ring_epoch,
 )
-from util.sim_reports.body_px_to_km import semi_axes_to_km  # noqa: E402
+
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 FAMILIES = (
     'limb_disc',
@@ -109,6 +110,48 @@ _RING_DRAWS = 20
 
 # Bodies drawn for the single-body cohorts (regular, near-spherical).
 _BODY_NAMES = ('RHEA', 'DIONE', 'TETHYS')
+
+# The scale at a body (km/px).  Each later body of the scene sits a fraction farther, so
+# that the list order is the order of distance.
+_BODY_KM_PER_PX = 10.0
+_BODY_ORDER_STEP = 1.0e-3
+_NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def _body_entry(
+    index: int,
+    *,
+    name: str,
+    center_v: float,
+    center_u: float,
+    semi_a_px: float,
+    semi_b_px: float,
+    semi_c_px: float,
+) -> dict[str, Any]:
+    """A body entry stating the sizes it is drawn at, in km, with its range.
+
+    Parameters:
+        index: The body's position in the scene's ``bodies`` list.
+        name: The body's name.
+        center_v: The body center's row, in pixels.
+        center_u: The body center's column, in pixels.
+        semi_a_px: Semi-axis a as drawn on the frame, in pixels.
+        semi_b_px: Semi-axis b as drawn on the frame, in pixels.
+        semi_c_px: Semi-axis c as drawn on the frame, in pixels.
+
+    Returns:
+        The entry, whose semi-axes are the pixel sizes times the body's km per pixel.
+    """
+    km_per_px = _BODY_KM_PER_PX * (1.0 + _BODY_ORDER_STEP * index)
+    return {
+        'name': name,
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_km': semi_a_px * km_per_px,
+        'semi_b_km': semi_b_px * km_per_px,
+        'semi_c_km': semi_c_px * km_per_px,
+        'range_km': km_per_px / _NAC_RAD_PER_PX,
+    }
 
 
 def _base(rng: random.Random) -> dict[str, Any]:
@@ -154,14 +197,15 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], fl
     diameter = rng.uniform(104.0, 130.0)
     center_v = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
     center_u = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
-    body = {
-        'name': rng.choice(_BODY_NAMES),
-        'center_v': center_v,
-        'center_u': center_u,
-        'semi_a_px': diameter / 2.0,
-        'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
-        'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
-    }
+    body = _body_entry(
+        0,
+        name=rng.choice(_BODY_NAMES),
+        center_v=center_v,
+        center_u=center_u,
+        semi_a_px=diameter / 2.0,
+        semi_b_px=diameter / 2.0 * rng.uniform(0.97, 1.0),
+        semi_c_px=diameter / 2.0 * rng.uniform(0.96, 1.0),
+    )
     sun = {
         'illumination_angle': rng.uniform(0.0, 360.0),
         'phase_angle': rng.uniform(10.0, 45.0),
@@ -365,14 +409,15 @@ def _gen_limb_ring_aniso(
     dist = rng.uniform(0.55, 0.65) * radius
     center_v = _FRAME_CENTER + dist * math.cos(theta)
     center_u = _FRAME_CENTER + dist * math.sin(theta)
-    body = {
-        'name': rng.choice(_BODY_NAMES),
-        'center_v': center_v,
-        'center_u': center_u,
-        'semi_a_px': radius,
-        'semi_b_px': radius * rng.uniform(0.985, 1.0),
-        'semi_c_px': radius * rng.uniform(0.98, 1.0),
-    }
+    body = _body_entry(
+        0,
+        name=rng.choice(_BODY_NAMES),
+        center_v=center_v,
+        center_u=center_u,
+        semi_a_px=radius,
+        semi_b_px=radius * rng.uniform(0.985, 1.0),
+        semi_c_px=radius * rng.uniform(0.98, 1.0),
+    )
     params['bodies'] = [body]
     params['sun'] = {
         'illumination_angle': rng.uniform(0.0, 360.0),
@@ -427,20 +472,23 @@ def _gen_multi_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]
     phase = rng.uniform(10.0, 40.0)
     illumination = rng.uniform(0.0, 360.0)
     bodies = []
-    for name, base_v, base_u, dia_lo, dia_hi in (
-        ('RHEA', 68.0, 68.0, 100.0, 115.0),
-        ('DIONE', 188.0, 188.0, 100.0, 112.0),
+    for index, (name, base_v, base_u, dia_lo, dia_hi) in enumerate(
+        (
+            ('RHEA', 68.0, 68.0, 100.0, 115.0),
+            ('DIONE', 188.0, 188.0, 100.0, 112.0),
+        )
     ):
         diameter = rng.uniform(dia_lo, dia_hi)
         bodies.append(
-            {
-                'name': name,
-                'center_v': base_v + rng.uniform(-6.0, 6.0),
-                'center_u': base_u + rng.uniform(-6.0, 6.0),
-                'semi_a_px': diameter / 2.0,
-                'semi_b_px': diameter / 2.0 * rng.uniform(0.97, 1.0),
-                'semi_c_px': diameter / 2.0 * rng.uniform(0.96, 1.0),
-            }
+            _body_entry(
+                index,
+                name=name,
+                center_v=base_v + rng.uniform(-6.0, 6.0),
+                center_u=base_u + rng.uniform(-6.0, 6.0),
+                semi_a_px=diameter / 2.0,
+                semi_b_px=diameter / 2.0 * rng.uniform(0.97, 1.0),
+                semi_c_px=diameter / 2.0 * rng.uniform(0.96, 1.0),
+            )
         )
     params['bodies'] = bodies
     params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
@@ -492,6 +540,5 @@ def generate_scenes(
         rng = random.Random(f'{campaign_seed}/{family}/{index}')
         scene_id = f'{family}_{index:05d}'
         params, geometry = generator(rng)
-        params = semi_axes_to_km(params)
         scenes.append((scene_id, validate_sim_params(params, source=scene_id), geometry))
     return scenes
