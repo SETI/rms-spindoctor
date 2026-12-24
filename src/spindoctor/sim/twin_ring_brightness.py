@@ -1,0 +1,332 @@
+"""The brightness of each region of Saturn's rings in a simulated twin, measured on the real frame.
+
+The twin's ring sheets carry the optical depth of the packaged table and a single-scattering
+albedo for each region, and the renderer turns both into brightness at the frame's own
+geometry (see :mod:`spindoctor.sim.twin_rings`).  The albedo of a region is measured on the
+real frame, through the twin's own scene, in the real frame's own units:
+
+1. A model scene is the twin's scene without its stars, with the camera's optics (its PSF)
+   and no noise, cosmic rays, or artifacts, and with every region at an albedo of 1.  It is
+   drawn through the twin's camera map, so the planted pointing error lands in the model
+   as it does in the twin.  A second drawing leaves the rings out.  Both are in the units
+   that the real camera's frame holds, whatever those are, because they come through the
+   same detector chain.
+2. The renderer is linear in the albedo, so the ratio of the real frame to the model, taken
+   over the region's clean pixels, is the region's albedo.  It is fitted through the origin
+   with Tukey biweight weights, after the real frame's background (the median over the
+   pixels where the model draws nothing) is removed.
+3. A pixel is clean when it is in the region, is finite in the real frame, is not a
+   point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
+   every body and of the planet's disc, wings and all (the drawing without rings is above 1
+   percent of the rings' median), has a model of at least 5 percent of the region's largest,
+   and lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial boundaries and
+   from any pixel that fails the model floor.  The margin when the frame has no navigation
+   record is :data:`UNKNOWN_OFFSET_MARGIN_PX`, since the pointing error is then unknown.
+4. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels in at least
+   ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM`` with at least ``MIN_BIN_PIXELS`` each.
+   A region that is not measured is not drawn, and the reason is returned.
+
+The minimums were fixed before any frame was measured.
+
+Known biases: the planet's stray light in the real frame is read as ring brightness, and the
+twin then adds its own on top.  The brightness of a region is one number, so the geometry
+dependence that the single-scattering photometry does not carry is absorbed into the level
+and not the structure within the region.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from oops import Meshgrid
+from oops.backplane import Backplane
+from scipy.ndimage import binary_dilation, binary_erosion, median_filter
+
+from spindoctor.config import Config
+from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
+from spindoctor.obs.sim_real_frame import render_navigated_frame
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+
+__all__ = [
+    'BOUNDARY_MARGIN_PX',
+    'MIN_BIN_PIXELS',
+    'MIN_CLEAN_PIXELS',
+    'MIN_RADIAL_BINS',
+    'MODEL_FLOOR_FRACTION',
+    'RADIAL_BIN_KM',
+    'UNKNOWN_OFFSET_MARGIN_PX',
+    'RingBrightness',
+    'fit_region',
+    'measure_ring_albedos',
+    'tukey_scale',
+]
+
+#: The fewest clean pixels a region needs to be measured.
+MIN_CLEAN_PIXELS = 500
+#: A region's clean pixels must fill this many radial bins of :data:`RADIAL_BIN_KM`, each
+#: with at least :data:`MIN_BIN_PIXELS`, so that a single ring edge cannot give a mean.
+MIN_RADIAL_BINS = 2
+RADIAL_BIN_KM = 20.0
+MIN_BIN_PIXELS = 50
+#: How far a clean pixel lies from a region's boundary, in pixels, when the frame's
+#: navigation record gives the pointing error.
+BOUNDARY_MARGIN_PX = 3
+#: The margin, in pixels, when the pointing error is unknown and the model may sit that far
+#: from the real frame.
+UNKNOWN_OFFSET_MARGIN_PX = 25
+#: The smallest model brightness, as a fraction of the region's largest, a clean pixel has.
+MODEL_FLOOR_FRACTION = 0.05
+#: A model of the frame without rings above this fraction of the rings' median brightness is
+#: a body's light.
+_BODY_FRACTION = 0.01
+#: A model of the frame below this fraction of the rings' median brightness is empty sky, from
+#: which the real frame's background is read.
+_BACKGROUND_FRACTION = 1.0e-3
+#: The sigma, over the local 5 by 5 median, beyond which a real pixel is a point-like outlier.
+_OUTLIER_SIGMA = 5.0
+#: A point-like pixel also exceeds its local median by this fraction of it.
+_OUTLIER_FRACTION = 0.5
+_TUKEY_C = 4.685
+_TUKEY_ITERATIONS = 50
+#: The albedo of the model scene's rings, which the fit divides out.
+_REFERENCE_ALBEDO = 1.0
+
+
+@dataclass(frozen=True)
+class RingBrightness:
+    """The measured brightness of the regions of Saturn's rings on a real frame.
+
+    Parameters:
+        albedos: The albedo of each region that was measured, by region name.
+        reasons: Why each region in view that was not measured was not, by region name.
+        pixels: The clean pixels each region in view had.
+    """
+
+    albedos: dict[str, float]
+    reasons: dict[str, str]
+    pixels: dict[str, int]
+
+
+def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
+    """The factor that scales a model to data, through the origin, with Tukey biweight weights.
+
+    Parameters:
+        observed: The data.
+        model: The model, the same shape; its values are positive.
+
+    Returns:
+        The factor ``k`` of ``observed ~ k * model``.
+    """
+    scale = float(np.sum(observed * model) / np.sum(model * model))
+    for _ in range(_TUKEY_ITERATIONS):
+        residual = observed - scale * model
+        sigma = 1.4826 * float(np.median(np.abs(residual - np.median(residual))))
+        if sigma == 0.0:
+            break
+        ratio = residual / (_TUKEY_C * sigma)
+        weight = np.where(np.abs(ratio) < 1.0, (1.0 - ratio * ratio) ** 2, 0.0)
+        denominator = float(np.sum(weight * model * model))
+        if denominator == 0.0:
+            break
+        updated = float(np.sum(weight * observed * model) / denominator)
+        if abs(updated - scale) <= 1e-12 * abs(scale):
+            scale = updated
+            break
+        scale = updated
+    return scale
+
+
+def fit_region(
+    observed: NDArrayFloatType,
+    model: NDArrayFloatType,
+    radius_km: NDArrayFloatType,
+    clean: NDArrayBoolType,
+) -> tuple[float | None, int, str | None]:
+    """The albedo of one region from its clean pixels, or the reason it cannot be measured.
+
+    Parameters:
+        observed: The real frame, with its background removed.
+        model: The model of the region at an albedo of :data:`_REFERENCE_ALBEDO`.
+        radius_km: The ring-plane radius of each pixel.
+        clean: The region's clean pixels.
+
+    Returns:
+        The albedo, or None; the number of clean pixels; and the reason when there is no
+        albedo.
+    """
+    count = int(clean.sum())
+    if count < MIN_CLEAN_PIXELS:
+        return None, count, f'it has {count} clean pixels, and {MIN_CLEAN_PIXELS} are needed'
+    bins = np.floor(radius_km[clean] / RADIAL_BIN_KM).astype(np.int64)
+    _unique, counts = np.unique(bins, return_counts=True)
+    filled = int((counts >= MIN_BIN_PIXELS).sum())
+    if filled < MIN_RADIAL_BINS:
+        return (
+            None,
+            count,
+            f'its clean pixels fill {filled} radial bins of {RADIAL_BIN_KM:g} km, and '
+            f'{MIN_RADIAL_BINS} are needed',
+        )
+    albedo = tukey_scale(observed[clean], model[clean]) * _REFERENCE_ALBEDO
+    if not (math.isfinite(albedo) and albedo > 0.0):
+        return None, count, f'its fitted albedo is {albedo:.3g}, which is not positive'
+    return albedo, count, None
+
+
+def _dilate(mask: NDArrayBoolType, pixels: int) -> NDArrayBoolType:
+    """A mask grown by a number of pixels."""
+    if pixels <= 0:
+        return mask
+    grown: NDArrayBoolType = binary_dilation(mask, iterations=pixels)
+    return grown
+
+
+def _outliers(image: NDArrayFloatType) -> NDArrayBoolType:
+    """The point-like pixels of the real frame: stars and cosmic rays, grown by two pixels.
+
+    A pixel is point-like when it exceeds its 5 by 5 median by more than 5 sigma, the sigma
+    taken from the whole frame's scatter about that median, and by more than half the median.
+    """
+    finite = np.isfinite(image)
+    filled = np.where(finite, image, 0.0)
+    local = median_filter(filled, size=5)
+    excess = filled - local
+    spread = 1.4826 * float(np.median(np.abs(excess[finite])))
+    flagged = (
+        finite
+        & (excess > _OUTLIER_SIGMA * max(spread, 1e-30))
+        & (excess > _OUTLIER_FRACTION * np.abs(local))
+    )
+    return _dilate(flagged, 2)
+
+
+def _ring_radius_map(
+    obs: ObsSnapshotInst, planet: str, planted_offset_vu: tuple[float, float]
+) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """The ring-plane radius at each pixel of the real frame, and its gradient in km per pixel.
+
+    The pixel ``q`` of the frame shows what the SPICE pointing predicts at ``q - d`` for the
+    planted offset ``d``, so the radius is read there.
+
+    Parameters:
+        obs: The real observation.
+        planet: The ring planet's name.
+        planted_offset_vu: The ``(dv, du)`` offset.
+
+    Returns:
+        The radius of each pixel (NaN where the pixel does not look at the ring plane), and
+        the magnitude of its gradient.
+    """
+    rows, cols = (int(n) for n in obs.data_shape_vu)
+    v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
+    uv = np.stack([u + 0.5 - planted_offset_vu[1], v + 0.5 - planted_offset_vu[0]], axis=-1)
+    key = obs.oops_ring_key(planet)
+    assert key is not None
+    radius = Backplane(obs, Meshgrid(obs.fov, uv)).ring_radius(key)
+    values = np.asarray(radius.vals, dtype=np.float64)
+    values = np.where(
+        np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape), np.nan, values
+    )
+    d_v, d_u = np.gradient(np.where(np.isfinite(values), values, np.nan))
+    return values, np.hypot(d_v, d_u)
+
+
+def _model_scene(scene: Mapping[str, Any], rings: dict[str, Any] | None) -> dict[str, Any]:
+    """The twin's scene made into a model for the fit: no stars or noise, with the PSF.
+
+    Parameters:
+        scene: The twin's scene.
+        rings: The scene's ring features at the reference albedo, or None to leave the rings
+            out.
+
+    Returns:
+        The model scene.
+    """
+    model = copy.deepcopy(dict(scene))
+    model['stars'] = []
+    model['artifacts'] = {'instrument_defaults': ['optics']}
+    if rings is None:
+        model['ring_system'].pop('features', None)
+    else:
+        model['ring_system']['features'] = rings['features']
+    return model
+
+
+def measure_ring_albedos(
+    obs: ObsSnapshotInst,
+    scene: Mapping[str, Any],
+    *,
+    planet: str,
+    time: float,
+    radii_km: tuple[float, float],
+    planted_offset_vu: tuple[float, float],
+    offset_known: bool,
+    config: Config,
+) -> RingBrightness:
+    """Measure each region's albedo on the real frame, through the twin's scene.
+
+    Parameters:
+        obs: The real observation.
+        scene: The twin's scene with its ring plane and planet, and without ring features.
+        planet: The ring planet's name.
+        time: The scene's time, in TDB seconds.
+        radii_km: The innermost and outermost ring-plane radius of the view.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error.
+        offset_known: Whether the offset is the frame's navigated one.  When it is not, the
+            model may sit far from the real frame, and the margins grow.
+        config: The configuration.
+
+    Returns:
+        The albedos, the reasons, and the clean pixel counts.
+    """
+    reference = dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_ALBEDO)
+    built = ring_features_for_view(time=time, radii_km=radii_km, albedos=reference, config=config)
+    with_rings, _meta = render_navigated_frame(
+        _model_scene(scene, {'features': built.features}), obs
+    )
+    without_rings, _meta = render_navigated_frame(_model_scene(scene, None), obs)
+    real = np.asarray(obs.data, dtype=np.float64)
+    radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
+    margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
+    ring_signal = with_rings - without_rings
+    positive = ring_signal[ring_signal > 0.0]
+    median_signal = float(np.median(positive)) if positive.size else 0.0
+    # The drawing without rings has a sky level of its own, which is not a body's light.
+    sky = float(np.median(without_rings))
+    bodies = _dilate(without_rings - sky > _BODY_FRACTION * median_signal, margin)
+    quiet = _BACKGROUND_FRACTION * median_signal
+    empty = (ring_signal <= quiet) & (without_rings - sky <= quiet) & np.isfinite(real)
+    empty &= ~_outliers(real)
+    background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else 0.0
+    observed = real - background
+    usable = np.isfinite(real) & ~_outliers(real) & ~bodies & np.isfinite(radius)
+    albedos: dict[str, float] = {}
+    reasons: dict[str, str] = {}
+    pixels: dict[str, int] = {}
+    safe_gradient = np.where(gradient > 0.0, gradient, np.inf)
+    for region, (low, high) in SATURN_RING_REGIONS.items():
+        inside = usable & (radius >= low) & (radius < high)
+        if not (np.isfinite(radius) & (radius >= low) & (radius < high)).any():
+            continue
+        # A pixel within the margin of a radial boundary: the distance in km over the km per
+        # pixel there.
+        away = (radius - low) / safe_gradient >= margin
+        away &= (high - radius) / safe_gradient >= margin
+        model = np.where(inside, ring_signal, 0.0)
+        top = float(model.max()) if inside.any() else 0.0
+        bright = inside & (model >= MODEL_FLOOR_FRACTION * top) & (model > 0.0)
+        clear: NDArrayBoolType = binary_erosion(bright, iterations=margin) if margin > 0 else bright
+        clean = clear & away & inside
+        albedo, count, reason = fit_region(observed, ring_signal, radius, clean)
+        pixels[region] = count
+        if albedo is None:
+            reasons[region] = str(reason)
+        else:
+            albedos[region] = albedo
+    return RingBrightness(albedos=albedos, reasons=reasons, pixels=pixels)

@@ -61,6 +61,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
+from spindoctor.sim.twin_ring_brightness import measure_ring_albedos
 from spindoctor.sim.twin_rings import (
     RingPlane,
     ring_features_for_view,
@@ -612,6 +613,7 @@ def build_twin_scene(
     *,
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
+    planted_offset_known: bool = True,
     ring_albedos: Mapping[str, float] | None = None,
 ) -> TwinScene:
     """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
@@ -622,8 +624,12 @@ def build_twin_scene(
         config: The configuration the observation was built with.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels; the twin's
             stars appear at the flat positions turned by it.  The roll is zero.
+        planted_offset_known: Whether the planted offset is the frame's navigated one.  When it
+            is not, the pointing error of the real frame is unknown, which widens the margins
+            of the ring brightness fit.
         ring_albedos: The single-scattering albedo of each region of Saturn's main rings to
-            draw, by region name; a region left out is not drawn.  None draws no region.
+            draw, by region name; a region left out is not drawn.  None measures each region on
+            the real frame (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_albedos`).
 
     Returns:
         The scene and what it leaves out.
@@ -682,6 +688,7 @@ def build_twin_scene(
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
     ring_host = ring_planet(obs, config)
     drawn_regions: list[str] = []
+    ring_reasons: Mapping[str, str] = {}
     if ring_host is not None and ring_host not in names:
         # The rings need their planet in the scene for the shadows and the ring plane, even
         # when the planet is far off the detector.
@@ -719,13 +726,30 @@ def build_twin_scene(
                 )
         if plane is not None:
             scene['ring_system'] = ring_system_entry(plane)
-            albedos = dict(ring_albedos or {})
             radii = ring_radii_in_view(obs)
+            view_km = (float(radii.min()), float(radii.max()))
+            if ring_albedos is None:
+                brightness = measure_ring_albedos(
+                    obs,
+                    scene,
+                    planet=plane.planet,
+                    time=float(obs.midtime),
+                    radii_km=view_km,
+                    planted_offset_vu=planted_offset_vu,
+                    offset_known=planted_offset_known,
+                    config=config,
+                )
+                albedos = brightness.albedos
+                ring_reasons = brightness.reasons
+                notes.extend(
+                    f'ring region {name} is drawn at an albedo of {albedo:.4f}, measured on '
+                    f'{brightness.pixels[name]} clean pixels'
+                    for name, albedo in albedos.items()
+                )
+            else:
+                albedos = dict(ring_albedos)
             rings = ring_features_for_view(
-                time=float(obs.midtime),
-                radii_km=(float(radii.min()), float(radii.max())),
-                albedos=albedos,
-                config=config,
+                time=float(obs.midtime), radii_km=view_km, albedos=albedos, config=config
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features
@@ -733,5 +757,7 @@ def build_twin_scene(
             notes.extend(rings.notes)
             drawn_regions = list(albedos)
     return TwinScene(
-        scene=scene, undrawn=undrawn_in_view(obs, config, drawn=drawn_regions), notes=notes
+        scene=scene,
+        undrawn=undrawn_in_view(obs, config, drawn=drawn_regions, reasons=ring_reasons),
+        notes=notes,
     )

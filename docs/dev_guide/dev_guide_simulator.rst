@@ -6339,6 +6339,42 @@ production model, so leaving it out changes what the unmodeled-content stage add
 the navigator predicts. Another planet's rings in view are named as a whole, since no
 optical-depth profile is stored for them.
 
+**Region brightness.** The table holds no brightness, so the generator measures one
+single-scattering albedo for each region of the main rings on the real frame
+(``spindoctor.sim.twin_ring_brightness.measure_ring_albedos``), and it measures in the real
+frame's own units. It draws a model of the frame from the twin's scene, with every region at
+an albedo of 1, with the camera's PSF and without stars, noise, cosmic rays, or artifacts, and
+through the same camera map as the twin, so the planted pointing error lands in the model as it
+does in the twin. A second drawing leaves the rings out. Both come through the camera's
+detector chain, so the model is in the units of the real frame, whether that is calibrated
+I/F or raw DN, and any camera that the twin generator supports needs no conversion. The
+renderer is linear in the albedo, so the region's albedo is the factor that scales the model
+to the real frame over the region's clean pixels, fitted through the origin with Tukey
+biweight weights after the real frame's background, the median over the pixels where the
+model draws nothing, is removed.
+
+A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real
+frame, is not a point-like outlier, is clear of every body, and has a model of at least 5
+percent of the region's largest. A point-like outlier, a star or a cosmic ray, exceeds the
+median of its 5 by 5 neighbors by more than 5 sigma and by more than half that median, and
+it is grown by 2 pixels. A body's light is the drawing without rings above its sky level by
+more than 1 percent of the rings' median, grown by the margin below, which includes the planet's disc
+and its wings. A clean pixel also lies at least 3 pixels from the region's radial boundaries
+and from any pixel that fails the model's 5 percent floor, which leaves out the narrow
+features and the shadow's edge. When the frame has no navigation record, the pointing error is
+unknown, and the margin is 25 pixels. The radius of each pixel is read at the pixel shifted
+by the planted offset, and the margin covers the small difference from the camera turn.
+
+A region is measured when it has at least 500 clean pixels, and at least 2 radial bins of 20
+km hold at least 50 each, so that a single ring edge cannot give a region mean. These
+minimums were fixed before any frame was measured. A region that is not measured is not
+drawn, is not interpolated from a neighbor, and is named in the undrawn list with its reason.
+
+Two biases remain. The planet's stray light in the real frame is read as ring brightness,
+and the twin adds its own stray light on top. A region has one albedo, so the dependence of the
+single-scattering photometry on the frame's geometry that the model leaves out is absorbed into
+the level and not into the structure within the region.
+
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
 frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
 disc at the twin's default oversampling of 4, the limb found along 36 directions lies
