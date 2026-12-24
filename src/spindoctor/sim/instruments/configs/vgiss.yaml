@@ -204,19 +204,12 @@ vgiss_1_nac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera (Benesh and Jepsen 1978).  Measured 2026-12-23 on
-      # the same 40 frames: each frame's *_RESLOC.TAB gives the 202 marks in the raw
-      # frame, and its *_GEOMA.TAB tiepoints carry each mark to the GEOMED grid, where
-      # the marks of this camera sit at the same place on every frame.  Their median
-      # nearest-neighbor distance there is 57.34 GEOMED pixels, against 47.30 raw
-      # pixels, a stretch of 1.19 GEOMED pixels per raw pixel between neighboring
-      # marks.  The stretch is 1.166 at the frame's center and about 1.24 beyond
-      # 500 pixels from it, and the marks reach the frame's edges, so the spacing is
-      # the marks' own median distance on the GEOMED grid, not the raw distance
-      # times the central stretch.  The lattice is a property of each camera's
-      # faceplate, and these are this camera's own marks.  The patch radius is the
-      # camera model's.
-      reseau_scars: {spacing_px: 57, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_1_nac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 1 wide-angle camera.
@@ -403,19 +396,12 @@ vgiss_1_wac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera (Benesh and Jepsen 1978).  Measured 2026-12-23 on
-      # the same 40 frames: each frame's *_RESLOC.TAB gives the 202 marks in the raw
-      # frame, and its *_GEOMA.TAB tiepoints carry each mark to the GEOMED grid, where
-      # the marks of this camera sit at the same place on every frame.  Their median
-      # nearest-neighbor distance there is 57.33 GEOMED pixels, against 47.27 raw
-      # pixels, a stretch of 1.19 GEOMED pixels per raw pixel between neighboring
-      # marks.  The stretch is 1.173 at the frame's center and about 1.25 beyond
-      # 500 pixels from it, and the marks reach the frame's edges, so the spacing is
-      # the marks' own median distance on the GEOMED grid, not the raw distance
-      # times the central stretch.  The lattice is a property of each camera's
-      # faceplate, and these are this camera's own marks.  The patch radius is the
-      # camera model's.
-      reseau_scars: {spacing_px: 57, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_1_wac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 narrow-angle camera.
@@ -642,19 +628,12 @@ vgiss_2_nac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera (Benesh and Jepsen 1978).  Measured 2026-12-23 on
-      # the same 40 frames: each frame's *_RESLOC.TAB gives the 202 marks in the raw
-      # frame, and its *_GEOMA.TAB tiepoints carry each mark to the GEOMED grid, where
-      # the marks of this camera sit at the same place on every frame.  Their median
-      # nearest-neighbor distance there is 57.37 GEOMED pixels, against 47.60 raw
-      # pixels, a stretch of 1.18 GEOMED pixels per raw pixel between neighboring
-      # marks.  The stretch is 1.162 at the frame's center and about 1.23 beyond
-      # 500 pixels from it, and the marks reach the frame's edges, so the spacing is
-      # the marks' own median distance on the GEOMED grid, not the raw distance
-      # times the central stretch.  The lattice is a property of each camera's
-      # faceplate, and these are this camera's own marks.  The patch radius is the
-      # camera model's.
-      reseau_scars: {spacing_px: 57, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_2_nac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 wide-angle camera.
@@ -878,17 +857,10 @@ vgiss_2_wac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera (Benesh and Jepsen 1978).  Measured 2026-12-23 on
-      # the same 40 frames: each frame's *_RESLOC.TAB gives the 202 marks in the raw
-      # frame, and its *_GEOMA.TAB tiepoints carry each mark to the GEOMED grid, where
-      # the marks of this camera sit at the same place on every frame.  Their median
-      # nearest-neighbor distance there is 57.40 GEOMED pixels, against 47.32 raw
-      # pixels, a stretch of 1.19 GEOMED pixels per raw pixel between neighboring
-      # marks.  The stretch is 1.166 at the frame's center and about 1.24 beyond
-      # 500 pixels from it, and the marks reach the frame's edges, so the spacing is
-      # the marks' own median distance on the GEOMED grid, not the raw distance
-      # times the central stretch.  The lattice is a property of each camera's
-      # faceplate, and these are this camera's own marks.  The patch radius is the
-      # camera model's.
-      reseau_scars: {spacing_px: 57, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_2_wac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}

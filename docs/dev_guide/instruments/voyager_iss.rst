@@ -956,17 +956,22 @@ Each length takes the value that suits how the simulator draws it:
 
 * The star zero points take the square of the median over the frame, the area factor of
   a star at a typical place (see Star zero points).
-* ``reseau_scars.spacing_px`` takes the marks' own median distance to their nearest
-  neighbor on the GEOMED grid, 57 pixels on every camera. Each frame's
-  ``*_RESLOC.TAB`` gives the 202 marks in the raw frame, and the tiepoints carry each
-  to the GEOMED grid, where a camera's marks sit at the same place on every frame.
-  Between neighboring marks the stretch is 1.18 to 1.19, larger than at the center,
-  because the marks reach the frame's edges. The marks are not one uniform lattice: the
-  82 marks within 400 pixels of the center along each axis form a square grid 92 GEOMED
-  pixels on a side, and the other 120 lie in a denser border, so the median is set by
-  the border. The simulator draws a uniform triangular lattice at the stated spacing and
-  thins it to the mark count, a layout unlike the real square interior and border (see
-  the open item on drawing the real reseau layout).
+* ``reseau_scars.positions`` names each camera's own table of the 202 marks on the
+  GEOMED grid, ``src/spindoctor/sim/instruments/reseau/<camera>.csv``. Each frame's
+  ``*_RESLOC.TAB`` gives the marks in the raw frame, and the tiepoints of its
+  ``*_GEOMA.TAB`` carry each to the GEOMED grid, where a camera's marks sit at the same
+  place on every frame. Neither table has a PDS3 table label, so
+  ``util/reseau/build_reseau_positions.py`` reads both as the comma-separated text they
+  are. It takes 40 frames of each camera, spaced evenly through the star-field cohort's
+  index, and stores each mark's median position (zero-based line and sample). A mark
+  falls at the same GEOMED place on 95 percent of the mark-and-frame pairs (to 1e-12
+  pixel, because the tiepoints sit on the marks), and differs from its median by at most
+  0.4, 0.5, 0.5, and 0.6 pixel on the four cameras. The marks are not one uniform
+  lattice: the 82 marks within 400 pixels of the center along each axis form a square
+  grid 92 GEOMED pixels on a side, and the other 120 lie in a denser border. The
+  median distance between neighboring marks is 57.3 to 57.4 pixels on the four
+  cameras. Each scar is a disc of ``patch_radius_px`` pixels, the camera model's
+  radius.
 * ``edited_frame.band_width_px`` takes the band's median width over the GEOMED lines.
   On each line the width is the distance between the two points the tiepoints carry to
   the band's raw edges. The band widens toward the top and bottom lines, and the
@@ -1009,9 +1014,8 @@ samples in a raw line. Each entry's shape defaults give ``edited_frame`` the
 ``vgiss_1_nac``, ``vgiss_2_nac``, and ``vgiss_2_wac``, and 518 on ``vgiss_1_wac``. A
 scene that sets only a ``probability`` gets that band. ``instrument_defaults`` turns
 on ``banding``, which draws the published coherent component as vertical bands of
-0.25 DN at 8 pixels. The shape defaults give ``reseau_scars`` 202 marks on a
-57-pixel lattice, the median distance between neighboring marks on the GEOMED grid
-(see GEOMED stretch above).
+0.25 DN at 8 pixels. The shape defaults give ``reseau_scars`` the 202 marks of
+the camera's own table on the GEOMED grid (see GEOMED stretch above).
 ``native_frame_size_px`` is 1000, the GEOMED product's size, which the realism
 match uses to tell a full frame from a subframe.
 
@@ -1225,9 +1229,6 @@ Open items
   looser fix points, would add stars.
 * Redo the encircled-energy comparisons under PSF kernel with the kernels the entries
   set. They compare the core fit's kernels, at the fitted stars' median stretch.
-* Draw the real reseau layout. The simulator draws a uniform triangular lattice thinned
-  to 202 marks, where each camera's marks sit at fixed GEOMED places: a square grid of
-  92 pixels inside a denser border.
 * Fill the outside of a simulated edited band as the archive does. The simulator
   writes the missing-data marker there, where the edited GEOMED products read hold the
   calibration of zero raw DN, and real edited bands of 400, 480, 544, and 88 raw samples

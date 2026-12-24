@@ -198,7 +198,7 @@ relative to ``sim/render/``):
    * - ``telemetry/artifacts.py``
      - Telemetry-stage artifacts beyond packet loss: lossy DCT compression
        blockiness and the scars of a ground pipeline's geometric correction
-       (reseau-removal patches on a lattice and the resample texture).
+       (reseau-removal patches at a camera's reseau marks and the resample texture).
    * - ``feature_loci.py``
      - Navigation-feature loci (body / ring rows, limb and star pixels)
        extracted from the frame truth for adversarial artifact placement.
@@ -2230,7 +2230,7 @@ entries.
      - all CCD
      - ``probability``
    * - ``reseau_scars``
-     - reseau-removal smudges on the vidicon lattice (archive processing)
+     - reseau-removal smudges at the camera's reseau marks (archive processing)
      - vgiss_*
      - ``probability``
    * - ``resample_texture``
@@ -6408,10 +6408,10 @@ before packets drop, leaving any commanded ``truth_window`` clean; on a calibrat
 frame it quantizes the DN the spacecraft transmitted, pedestal included, and maps
 the result back to I/F, so its ``scale_factor`` step is in DN on every frame), and
 the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
-pipeline removed the reseau marks, on the camera's reseau lattice) then
+pipeline removed the reseau marks, at the camera's own mark positions) then
 ``resample_texture`` (the warp, blank border, and missing-line interpolation
 banding of the pipeline's geometric resample). :doc:`instruments/voyager_iss`
-gives the camera's lattice and product.
+gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
 their events preferentially on the navigation features (a limb arc, a ring edge,

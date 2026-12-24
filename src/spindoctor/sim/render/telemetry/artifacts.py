@@ -3,8 +3,8 @@
 Two families live here: the lossy DCT compression blockiness a codec plants on
 the transmitted signal before any packet loss, and the scars a ground pipeline's
 geometric correction leaves in an archive product.  The geometric-correction
-scars are two parameterized mechanics: reseau-removal patches, smoothed squares at
-the points of a triangular lattice whose spacing and mark count the mode sets,
+scars are two parameterized mechanics: reseau-removal patches, smoothed discs at
+the marks of a camera's reseau table (the mark count and disc radius the mode sets),
 and the resample texture, a smooth subpixel warp with an optional blank border
 and interpolated alternate lines.  The values that make either one match a
 particular camera's archive product come from that instrument's configuration
@@ -21,6 +21,8 @@ after the losses).
 
 from __future__ import annotations
 
+import functools
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -34,6 +36,7 @@ __all__ = [
     'apply_compression_dct',
     'apply_resample_texture',
     'apply_reseau_scars',
+    'reseau_positions',
 ]
 
 
@@ -102,27 +105,23 @@ def apply_compression_dct(
     return {'active': True, 'scale_factor': scale, 'block': block}
 
 
-def _reseau_lattice(
-    size_v: int, size_u: int, spacing: int, mark_count: int
-) -> list[tuple[int, int]]:
-    """The triangular reseau lattice points, thinned uniformly to ``mark_count`` marks.
+#: The directory of the per-camera reseau position tables.
+RESEAU_DIR = Path(__file__).resolve().parents[2] / 'instruments' / 'reseau'
 
-    The full triangular lattice at ``spacing`` is generated first; when it holds
-    more than the mark count, every-kth subsampling across the row-major
-    ordering keeps exactly ``mark_count`` marks spread over the whole frame (a
-    truncation would instead crowd the marks into the top rows at archive frame
-    sizes).
+
+@functools.cache
+def reseau_positions(name: str) -> NDArrayFloatType:
+    """The reseau mark positions of one camera on its archive product's grid.
+
+    Parameters:
+        name: The table's name, the camera's instrument entry (``'vgiss_2_nac'``);
+            its file is ``<name>.csv`` in :data:`RESEAU_DIR`.
+
+    Returns:
+        A ``(marks, 2)`` array of array-index ``(v, u)`` positions in numbered order.
     """
-    dv = max(1, round(spacing * np.sqrt(3.0) / 2.0))
-    points: list[tuple[int, int]] = []
-    for i, v in enumerate(range(0, size_v, dv)):
-        offset = (spacing // 2) if (i % 2) else 0
-        for u in range(offset, size_u, spacing):
-            points.append((v, u))
-    if len(points) <= mark_count:
-        return points
-    indices = np.linspace(0, len(points) - 1, mark_count).round().astype(int)
-    return [points[i] for i in indices]
+    table = np.loadtxt(RESEAU_DIR / f'{name}.csv', delimiter=',', skiprows=1, ndmin=2)
+    return np.asarray(table[:, 1:3], dtype=np.float64)
 
 
 def apply_reseau_scars(
@@ -131,17 +130,18 @@ def apply_reseau_scars(
     rng: np.random.Generator,
     ctx: TelemetryContext,
 ) -> dict[str, Any]:
-    """Smooth small patches on the reseau lattice, the reseau-removal scars.
+    """Smooth small discs at the camera's reseau marks, the reseau-removal scars.
 
     The archive removes each reseau mark by interpolating over it, leaving an
-    anomalously smooth patch on the triangular lattice.  This blends the frame
-    toward its locally-smoothed version inside a ``patch_radius_px`` disc at each
-    lattice point, so a mark that sat on a limb or ring edge shows a smooth patch
-    there.  A mode that does not fire is a no-op.
+    anomalously smooth patch at the mark's place.  This blends the frame toward its
+    locally-smoothed version inside a ``patch_radius_px`` disc at each mark of the
+    camera's table (:func:`reseau_positions`), so a mark that sat on a limb or ring
+    edge shows a smooth patch there.  A table longer than ``mark_count`` is thinned
+    evenly to that many marks.  A mode that does not fire is a no-op.
 
     Parameters:
         signal: The DN image, modified in place.
-        cfg: The resolved mode config (``probability``, ``spacing_px``,
+        cfg: The resolved mode config (``probability``, ``positions``,
             ``patch_radius_px``, ``mark_count``).
         rng: The mode's seeded generator (for the activation draw).
         ctx: The stage's shared context, which the scars do not read.
@@ -152,18 +152,26 @@ def apply_reseau_scars(
     probability = float(cfg['probability'])
     if not mode_activated(rng, probability):
         return {'active': False, 'marks': 0}
-    spacing = int(cfg['spacing_px'])
     radius = int(cfg['patch_radius_px'])
-    if spacing <= 0 or radius <= 0:
+    if radius <= 0:
         return {'active': False, 'marks': 0}
+    points = reseau_positions(str(cfg['positions']))
+    mark_count = int(cfg['mark_count'])
+    if len(points) > mark_count:
+        keep = np.linspace(0, len(points) - 1, mark_count).round().astype(int)
+        points = points[keep]
     size_v, size_u = signal.shape
     smoothed = ndimage.gaussian_filter(signal, sigma=max(1.0, radius / 2.0))
-    points = _reseau_lattice(size_v, size_u, spacing, int(cfg['mark_count']))
     for v, u in points:
-        v0, v1 = max(0, v - radius), min(size_v, v + radius + 1)
-        u0, u1 = max(0, u - radius), min(size_u, u + radius + 1)
-        signal[v0:v1, u0:u1] = smoothed[v0:v1, u0:u1]
-    return {'active': True, 'marks': len(points), 'spacing_px': spacing}
+        v0, v1 = max(0, int(np.floor(v - radius))), min(size_v, int(np.ceil(v + radius)) + 1)
+        u0, u1 = max(0, int(np.floor(u - radius))), min(size_u, int(np.ceil(u + radius)) + 1)
+        if v0 >= v1 or u0 >= u1:
+            continue
+        vv, uu = np.mgrid[v0:v1, u0:u1]
+        disc = (vv - v) ** 2 + (uu - u) ** 2 <= radius**2
+        window = signal[v0:v1, u0:u1]
+        window[disc] = smoothed[v0:v1, u0:u1][disc]
+    return {'active': True, 'marks': len(points), 'positions': str(cfg['positions'])}
 
 
 def apply_resample_texture(
