@@ -403,8 +403,11 @@ reads 0, as it does in the real products.
   raw counts (DN). The dark sky sits a little above 0.
 * ``coiss_calib_nac``, ``coiss_calib_wac``, and the four ``vgiss`` cameras' frames
   are in I/F, like the calibrated Cassini products and the geometrically corrected
-  Voyager products. The dark sky never reads exactly 0: it sits at about 0.012 on a
-  Voyager frame, and at about 0.00004 on a calibrated Cassini frame.
+  Voyager products. The dark sky never reads exactly 0: on a Voyager frame it sits 1.5 DN
+  above 0 on the frame's own scale, which follows the filter, the exposure, and the Sun's
+  distance (about 0.0035 for a Voyager 1 narrow angle frame through the clear filter,
+  exposed 1 second at the Saturn distance), and on a calibrated Cassini frame it sits at
+  about 0.00004.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.

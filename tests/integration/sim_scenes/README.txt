@@ -375,7 +375,8 @@ lost pixel with 0, as the real products do:
 An I/F frame spans roughly 0 to 1 (a vgiss_1_nac frame tops out at 1.85, a
 coiss_calib_nac frame near 2.0), so a display or threshold scaled for DN shows it
 as black.  The calibration inverse adds a calibrated sky residual, so no
-noise-free dark sky reads exactly 0: each vgiss camera sits at 0.0118 I/F (1.5 DN), above 0
+noise-free dark sky reads exactly 0: each vgiss camera sits at 1.5 DN on the frame's own scale
+(0.0035 I/F for vgiss_1_nac through CLEAR at 1 s at the 9.5 AU reference distance), above 0
 as the GEOMED sky does, and a calibrated Cassini frame at 4.0e-5 I/F, the median
 real CALIB sky.  Under instrument_defaults a coiss_calib_nac sky scatters around
 0, more than a quarter of a disc scene's pixels slightly below it, and a vgiss

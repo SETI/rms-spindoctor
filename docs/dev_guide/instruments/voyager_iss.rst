@@ -1477,13 +1477,14 @@ marker. The four Voyager entries keep a full well, the 255 DN clip. It sets an I
 255 over the frame's DN scale, which follows the filter, the exposure, and the Sun
 distance (see :ref:`Instruments <sim-instruments>`): 2.49 for ``vgiss_1_nac`` through the
 clear filter for 0.24 s, and higher for a shorter exposure or a filter that passes less
-light. An author should expect a frame to span about 0.012 to 1. A tool scaled for a DN frame
+light. An author should expect a frame to span from its 1.5 DN pedestal (0.0035 I/F for
+``vgiss_1_nac`` through CLEAR at 1 s at the reference distance) to about 1. A tool scaled for a DN frame
 shows a Voyager frame as black.
 
 The calibration inverse subtracts the bias pedestal and then adds a calibrated
 sky residual of 1.5 raw DN on the frame's own DN scale: the camera's value for the
 frame's filter, times the exposure, times the Sun distance factor. The pedestal is
-the same 1.5 DN on every frame, and its I/F follows the scale (0.015 I/F for a
+the same 1.5 DN on every frame, and its I/F follows the scale (0.015 I/F at the 9.5 AU reference distance for a
 ``vgiss_1_nac`` frame at 0.24 s through CLEAR, 7.2e-3 for a ``vgiss_1_wac`` frame at
 7.68 s through CH4_JS), so the dark sky sits above the marker, as on the real products.
 The entry states it as ``calibrated_sky_dn`` in the ``vidicon`` block, and a Voyager

@@ -2923,8 +2923,9 @@ calibrated cohorts.
 
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
 and Voyager GEOMED products do, and the calibration inverse adds a calibrated sky
-residual so a dark sky never reads as missing data: 0.0118 I/F on the four ``vgiss``
-cameras, above 0 as the GEOMED sky is, and 4.0e-5 I/F on the calibrated Cassini cameras,
+residual so a dark sky never reads as missing data: 1.5 DN on each frame's own DN scale
+on the four ``vgiss`` cameras (0.0035 I/F for a ``vgiss_1_nac`` frame through CLEAR at 1 s
+at the 9.5 AU reference distance, 1.5 over 427), above 0 as the GEOMED sky is, and 4.0e-5 I/F on the calibrated Cassini cameras,
 whose real sky scatters around 0. The disc scene with a planted (3, -2) px offset
 recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
 the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
