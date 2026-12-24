@@ -57,6 +57,7 @@ from spindoctor.nav_technique.ring_edge_geometry import (
     _straight_edge_normals,
 )
 from spindoctor.nav_technique.ring_edge_stats import (
+    _counted_edge_count,
     _EdgeFitStat,
     _matched_edge_strength_fraction,
     _per_edge_fit_stats,
@@ -402,6 +403,7 @@ class RingEdgeNav(NavTechnique):
             per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px, counted)
             per_edge_median_max = _per_edge_median_max(features, result.residuals_px, counted)
             edge_count = len(feature_ids)
+            counted_edge_count = _counted_edge_count(features, counted)
             # ``result.rms_px`` is the *Tukey-weighted* residual RMS; when
             # the LM converges to a local minimum where one edge fits
             # cleanly and the rest are wholly mis-aligned, Tukey rejects
@@ -674,7 +676,7 @@ class RingEdgeNav(NavTechnique):
                     float(orbit_g[1]),
                     float(np.linalg.norm(orbit_g)),
                 )
-            per_edge_rms_mean = per_edge_rms_summed / float(max(edge_count, 1))
+            per_edge_rms_mean = per_edge_rms_summed / float(max(counted_edge_count, 1))
             diagnostics = RingEdgeDiagnostics(
                 total_edge_length_px=total_edge_length_px,
                 per_edge_dt_rms_summed=per_edge_rms_summed,

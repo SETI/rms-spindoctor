@@ -1421,6 +1421,27 @@ def test_find_secondary_dt_minimum_exclude_radius_hides_converged_basin() -> Non
     assert basin.distance_px == pytest.approx(math.sqrt(26.0))
 
 
+def test_find_secondary_dt_minimum_reports_a_basin_when_most_of_the_polyline_is_unread() -> None:
+    """A polyline read over under half its length still reports a planted rival basin."""
+    dt = _two_line_dt((100, 100), u1=30, u2=50)
+    vertices = _vertical_polyline(30.0, 20, 80)
+    # Rows 20-39 are read: 20 of 60 vertices, under the half the whole polyline would need.
+    read_mask = np.ones(dt.shape, bool)
+    read_mask[40:, :] = False
+    basin = find_secondary_dt_minimum(
+        dt,
+        vertices,
+        converged_offset_vu=(0.0, 0.0),
+        search_window_vu=(2, 40),
+        exclude_radius_px=5.0,
+        min_support_fraction=0.5,
+        read_mask=read_mask,
+    )
+    assert basin is not None
+    assert basin.offset_vu == (0, 20)
+    assert basin.cost_px == pytest.approx(0.0)
+
+
 def test_find_secondary_dt_minimum_empty_polyline_returns_none() -> None:
     """An empty polyline yields no basin verdict."""
     dt = _two_line_dt((50, 50), u1=10, u2=30)

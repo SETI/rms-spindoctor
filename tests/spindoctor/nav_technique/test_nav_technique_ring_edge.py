@@ -32,6 +32,27 @@ from spindoctor.nav_technique.nav_technique_ring_edge import (
     aggregate_edge_normal_angle_deg,
 )
 from spindoctor.nav_technique.ring_edge_geometry import _RANK1_NULL_RELATIVE_THRESHOLD
+from spindoctor.nav_technique.ring_edge_stats import _counted_edge_count, _per_edge_rms_summed
+
+
+def test_per_edge_rms_mean_divides_by_the_edges_with_a_counted_vertex(
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+) -> None:
+    """An edge entirely on unread pixels is in neither the sum nor the count."""
+    features = []
+    for radius in (30.0, 40.0):
+        vertices, normals = circle_polyline((100.0, 100.0), radius, 20)
+        features.append(
+            make_ring_feature(
+                f'r{radius:.0f}', vertices=vertices, outward_normals=normals, is_straight_line=False
+            )
+        )
+    counted = np.zeros(40, dtype=bool)
+    counted[:20] = True
+    residuals = np.full(40, 0.5, dtype=np.float64)
+    assert _counted_edge_count(features, counted) == 1
+    assert _per_edge_rms_summed(features, residuals, counted) == pytest.approx(0.5)
 
 
 def test_ring_edge_nav_recovers_planted_offset_curved(

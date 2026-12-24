@@ -47,21 +47,21 @@ def _mean_dt_cost(
     *,
     min_support: float,
     read_mask: NDArrayBoolType | None,
-) -> float | None:
-    """Mean DT value over the counted vertices at ``offset_vu``.
+) -> tuple[int, float | None]:
+    """Count the vertices that count at ``offset_vu`` and take their mean DT value.
 
     Parameters:
         image_edge_dt: 2-D edge distance transform.
         vertices_vu: ``(N, 2)`` polyline vertex positions in ``(v, u)``.
         offset_vu: ``(dv, du)`` shift applied to every vertex.
         min_support: Minimum number of counted vertices for the cost to
-            be trustworthy.
+            be measured; the DT is not sampled below it.
         read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex counts only if
             it is in bounds and, with a mask, lands on one.
 
     Returns:
-        The mean DT value, or None when fewer than ``min_support`` vertices
-        count.
+        ``(count, cost)``: the number of counted vertices, and their mean DT value, or
+        None when no vertex counts or fewer than ``min_support`` do.
     """
     height, width = image_edge_dt.shape
     shifted = vertices_vu + np.asarray(offset_vu, np.float64)
@@ -73,10 +73,11 @@ def _mean_dt_cost(
     )
     if read_mask is not None:
         in_bounds &= _counted_vertices(shifted, read_mask)
-    if float(np.count_nonzero(in_bounds)) < min_support:
-        return None
+    count = int(np.count_nonzero(in_bounds))
+    if count == 0 or float(count) < min_support:
+        return count, None
     values = sample_dt_bilinear(image_edge_dt, shifted[in_bounds])
-    return float(values.mean())
+    return count, float(values.mean())
 
 
 def find_secondary_dt_minimum(
@@ -114,52 +115,73 @@ def find_secondary_dt_minimum(
             converged offset belong to the converged basin and are not
             candidates.
         min_support_fraction: Minimum fraction of vertices that must stay
-            in bounds for a shift to be scored.
+            in bounds for a shift to be scored.  With ``read_mask`` the fraction
+            applies instead to the largest number of vertices that count at any
+            scored shift or at the converged offset, so a polyline lying mostly
+            on unread pixels is still measured.
         read_mask: Optional ``(H, W)`` mask of valid pixels; the cost at a shift is the
-            mean over the vertices that land on one, and ``min_support_fraction``
-            applies to their number.
+            mean over the vertices that land on one.
 
     Returns:
         The best competing basin, or None when the polyline is empty, the
-        converged cost is unmeasurable, or no eligible shift exists.
+        converged cost is unmeasurable (too few vertices count at the converged
+        offset), or no eligible shift exists.  A caller reads None as "no second
+        opinion available", not as evidence that the fit is unimodal.
     """
     n_vertices = int(vertices_vu.shape[0])
     if n_vertices == 0:
         return None
-    min_support = min_support_fraction * float(n_vertices)
-    converged_cost = _mean_dt_cost(
+    # Without a read mask the support is a fraction of the whole polyline.  With one it
+    # is a fraction of the largest count at any scored shift or at the converged offset,
+    # known only after the scan, so the scan records every shift and chooses afterward.
+    scan_support = 0.0 if read_mask is not None else min_support_fraction * float(n_vertices)
+    converged_count, converged_cost = _mean_dt_cost(
         image_edge_dt,
         vertices_vu,
         converged_offset_vu,
-        min_support=min_support,
+        min_support=scan_support,
         read_mask=read_mask,
     )
-    if converged_cost is None:
+    if read_mask is None and converged_cost is None:
         return None
     margin_v, margin_u = int(search_window_vu[0]), int(search_window_vu[1])
     conv_dv, conv_du = float(converged_offset_vu[0]), float(converged_offset_vu[1])
-    best: SecondaryBasin | None = None
+    scored: list[tuple[int, float, float, int, int]] = []
     for dv in range(-margin_v, margin_v + 1):
         for du in range(-margin_u, margin_u + 1):
             distance = math.hypot(dv - conv_dv, du - conv_du)
             if distance <= exclude_radius_px:
                 continue
-            cost = _mean_dt_cost(
+            count, cost = _mean_dt_cost(
                 image_edge_dt,
                 vertices_vu,
                 (float(dv), float(du)),
-                min_support=min_support,
+                min_support=scan_support,
                 read_mask=read_mask,
             )
             if cost is None:
                 continue
-            # Ties break toward the nearest rival so the reported distance is
-            # deterministic on cost plateaus (a DT constant along one axis).
-            if best is None or (cost, distance) < (best.cost_px, best.distance_px):
-                best = SecondaryBasin(
-                    offset_vu=(dv, du),
-                    distance_px=distance,
-                    cost_px=cost,
-                    converged_cost_px=converged_cost,
-                )
+            scored.append((count, cost, distance, dv, du))
+    min_support = scan_support
+    if read_mask is not None:
+        min_support = min_support_fraction * float(
+            max([converged_count] + [count for count, _, _, _, _ in scored])
+        )
+        if float(converged_count) < min_support:
+            return None
+    if converged_cost is None:
+        return None
+    best: SecondaryBasin | None = None
+    for count, cost, distance, dv, du in scored:
+        if float(count) < min_support:
+            continue
+        # Ties break toward the nearest rival so the reported distance is
+        # deterministic on cost plateaus (a DT constant along one axis).
+        if best is None or (cost, distance) < (best.cost_px, best.distance_px):
+            best = SecondaryBasin(
+                offset_vu=(dv, du),
+                distance_px=distance,
+                cost_px=cost,
+                converged_cost_px=converged_cost,
+            )
     return best
