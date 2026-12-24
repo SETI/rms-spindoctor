@@ -527,6 +527,8 @@ model does not gain them.
 | #1320 | **Open (Priority 3 Important); released by the operator 2026-12-23, in progress.** The Voyager entries scale raw lengths to GEOMED by 1.25 where the GEOMA tiepoints give 1.165 to 1.172 at the center, rising toward the corners; set the reseau spacing and edited-frame band width from the measured stretch |
 | #1317 | **Open (Priority 3 Important); released by the operator 2026-12-23, in progress.** The Voyager star zero points are raw-pixel aperture sums the simulator deposits over GEOMED pixels, where a real star holds about 1.36 times its raw sum, and the wide angle 6 px aperture misses part of the measured wing; restate them as totals on the GEOMED grid. The two Voyager 2 star scenes draw their stars about 0.3 to 0.5 mag faint |
 | #1490 | **Open (Priority 3 Important); released by the operator 2026-12-23; after #1317.** Measure each Voyager camera's PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
+| #1612 | **Open (Priority 3 Important); released by the operator 2026-12-24, in progress with #1320.** Voyager beam bend (both axes, a uniform interior at rest), reseau scars at each camera's measured mark positions, and a DN scale that follows the exposure time and the Sun distance (items 2 to 4 of #907) |
+| #1319 | **Open (Priority 3 Important); released by the operator 2026-12-24; after #1490.** Draw Voyager stars elongated and wider with brightness where the measurement shows the effect is real optics |
 
 **4f. Filters beyond Cassini throughput:**
 
@@ -536,7 +538,9 @@ model does not gain them.
 | #882 | **Done.** Star color in narrow filters (mechanism done by #1514; values moved to #1307) |
 | #884 | **Done (PR #1620); adoption moved to #1636.** Body photometry by filter; the measurement PR (per-filter Minnaert k and band contrast) is in progress, and adoption follows #1554 |
 | #881 | **Done (PR #1137).** The simulated haze changes its optical depth, albedo, and limb altitude with wavelength |
-| #885 | **Open (Priority 3 Important); released by the operator 2026-12-23, Galileo part in progress.** Galileo and Voyager filter throughput tables. The Voyager part waits on an exposure-dependent vidicon DN scale (#1612) |
+| #885 | **Open (Priority 3 Important); released by the operator 2026-12-23, Galileo part done (PR #1702).** Galileo and Voyager filter throughput tables. The Voyager part waits on an exposure-dependent vidicon DN scale (#1612) |
+| #1704 | **Open (Priority TBD).** Effective filter wavelengths for Voyager, Galileo, and LORRI, so Saturn's measured curves are chosen by wavelength on every camera (#1679) |
+| #1701 | **Open (Priority TBD); after the Voyager work (operator 2026-12-24).** Unfiltered Galileo scenes at the camera's published scale |
 
 4a and 4b come first because Phase 5 needs them. 4c through 4f can run in parallel with Phase 5
 once 4a and 4b land; within them, work the camera whose library classes are next in line for
@@ -769,10 +773,10 @@ The rows below are deferred by the operator. Each moved here from its phase with
 | Issue | Subject | Why now |
 |---|---|---|
 | #806, naming part (was 2a) | **Done (PR #1118).** `vgiss.yaml` holds `vgiss_1_nac`, `vgiss_1_wac`, `vgiss_2_nac`, and `vgiss_2_wac`, each stating every value itself with the same numbers, so nothing renders differently; `instrument: vgiss` now fails as unknown. Split the `vgiss` entry into four per-camera entries, renaming the scene's instrument value | Renames a scene value before Phase 2b writes Voyager scenes. The per-camera values stay in Phase 4e. |
-| #1612 | **Deferred.** Voyager beam bend, reseau scars, and exposure-dependent DN scale (items 2 to 4 of #907) | |
+| #1612 | **Moved to 4e (operator 2026-12-24).** Voyager beam bend, reseau scars, and exposure-dependent DN scale (items 2 to 4 of #907) | |
 | #1125 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The vidicon residual image is shifted with wraparound, so a source at one edge puts its ghost on the opposite edge | |
 | #1318 (was 4d) | **Deferred (operator 2026-12-01).** **Affects every Voyager scene with stars, which are drawn with undamaged cores.** The archive despike step changes a pixel within 2.5 raw px of the center of 64% of the Voyager 2 stars that peak 15 to 60 DN above the sky and 45% at 60 to 100 DN, often the brightest; CALIB and GEOMED carry the damage and the simulator does not draw it | |
-| #1319 (was 4d) | **Deferred (operator 2026-12-01).** **Affects the Voyager 2 star scenes, whose stars are drawn round and equally wide at every brightness.** Real Voyager 2 stars are 1.4 (narrow angle) and 1.2 to 1.7 (wide angle) times longer than wide, and their core sigma grows with brightness; decide what is optics and draw it | |
+| #1319 (was 4d) | **Moved to 4e (operator 2026-12-24).** **Deferred (operator 2026-12-01).** **Affects the Voyager 2 star scenes, whose stars are drawn round and equally wide at every brightness.** Real Voyager 2 stars are 1.4 (narrow angle) and 1.2 to 1.7 (wide angle) times longer than wide, and their core sigma grows with brightness; decide what is optics and draw it | |
 | #1432 (was 4d) | **Deferred (operator 2026-12-01).** The simulator cannot draw Voyager vidicon readout shear (a vidicon reads out over 48 x n seconds, so a moving target is sheared row by row), split out of #333 | |
 | #806, per-camera values (was 4e) | **Closed (operator 2026-12-13): per-camera values are tracked in their own issues.** **Deferred (operator 2026-12-01).** One `vgiss` key for four cameras; the split of the entry and the scene value is Phase 2a; this part gives each camera its own values. Operator ruling 2026-11-23: optical values (PSF, distortion, plate scale, star zero point, vidicon values) are per camera and never shared or inherited, because each vidicon and telescope is unique; PR #1118 states every value in each entry, with the same numbers until a camera is measured. Operator ruling, second part: every analysis (realism, field-of-view distortion, rotation) is per camera; the realism cohort of each entry holds only its own camera's frames, and a sidecar gives its spacecraft | |
 | #907 (was 4e) | **Closed (operator 2026-12-13): the plate scale is done (PRs #1118 and #1561), and #1612 holds the rest.** **Deferred (operator 2026-12-01).** GEOMED plate scale, beam-bend sign, reseau lattice, and a fixed DN scale with no exposure term; each is measured and stated per camera | |
