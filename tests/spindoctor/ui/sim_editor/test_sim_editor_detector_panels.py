@@ -501,7 +501,7 @@ def test_the_exposure_is_grayed_out_while_a_filter_is_set(model: Any) -> None:
 
 def test_the_filter_is_grayed_out_on_a_camera_without_filters(model: Any) -> None:
     """A camera that catalogs no filters grays the filter row out."""
-    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'nhlorri'})
     model._detector_panel.show_effective(model.sim_params)
     assert not model._detector_panel.controls.rows['filter'].set_check.isEnabled()
 

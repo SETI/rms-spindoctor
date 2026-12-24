@@ -288,9 +288,9 @@ def test_the_calibration_factor_is_the_polarizer_over_its_clear_throughput() -> 
     [
         ('coiss_nac', {'filter': 'CL1+XYZ'}, r"detector\.filter: filter 'CL1\+XYZ' is not"),
         (
-            'gossi',
+            'nhlorri',
             {'filter': 'CLEAR'},
-            r"detector\.filter: sim instrument 'gossi' has no",
+            r"detector\.filter: sim instrument 'nhlorri' has no",
         ),
         ('coiss_nac', {'filter': 3}, r'detector\.filter: expected a string'),
         (

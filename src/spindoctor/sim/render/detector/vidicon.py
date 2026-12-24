@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = ['BEAM_BEND_GRADIENT_FLOOR', 'add_residual_image', 'apply_beam_bend']
@@ -102,7 +103,7 @@ def apply_beam_bend(
     smooth = ndimage.gaussian_filter(signal, sigma=2.0)
     brightness = np.clip(smooth / full_brightness_dn, 0.0, 1.0)
     grad_v, grad_u = np.gradient(brightness)
-    slope = np.hypot(grad_v, grad_u)
+    slope = stable_hypot(grad_v, grad_u)
     # Displace toward the brighter side, scaled by local brightness, only where
     # there is an edge for the beam to bend toward.
     scale = np.where(
@@ -117,5 +118,5 @@ def apply_beam_bend(
     signal[:] = warped
     return {
         'active': True,
-        'max_displacement_px': float(np.hypot(disp_v, disp_u).max()),
+        'max_displacement_px': float(stable_hypot(disp_v, disp_u).max()),
     }
