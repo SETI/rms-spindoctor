@@ -79,6 +79,7 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
             reads=['instrument'],
         )
     detector = scene.detector or DetectorOverride()
+    _check_chain_fits_camera(detector, instrument=instrument, source=source)
     _check_cataloged(detector, instrument=instrument, source=source)
     defaults = resolve_detector_defaults(instrument, detector.binning or DEFAULT_BINNING)
     _check_gain_state(detector, defaults, instrument=instrument, source=source)
@@ -281,6 +282,22 @@ def _chain_names(mode: ArtifactMode) -> str:
     return ' and '.join(sorted(mode.detector_models))
 
 
+def _check_chain_fits_camera(detector: DetectorOverride, *, instrument: str, source: str) -> None:
+    """Refuse a CCD chain on a camera whose entry is a vidicon.
+
+    A vidicon entry states no electron scale, signal fraction, or full well in electrons,
+    so a CCD override would resolve a signal scale of zero and render no extended source.
+    """
+    if detector.detector_model == 'ccd' and instrument_entry(instrument).detector.vidicon:
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.detector_model ccd is not available for instrument {instrument!r}, '
+            'a vidicon camera. Leave detector_model out, or set it to vidicon.',
+            at='detector.detector_model',
+            reads=['detector.detector_model', 'instrument'],
+        )
+
+
 def _check_cataloged(detector: DetectorOverride, *, instrument: str, source: str) -> None:
     """Refuse a readout mode, filter, or downlink table the camera lacks."""
     if detector.binning is not None:
@@ -295,11 +312,17 @@ def _check_cataloged(detector: DetectorOverride, *, instrument: str, source: str
                 reads=['detector.binning', 'instrument'],
             )
     if detector.filter is not None:
+        entry = instrument_entry(instrument).detector
         try:
-            if instrument_entry(instrument).detector.vidicon is None:
-                resolve_filter_throughput(instrument, detector.filter)
-            else:
+            if entry.vidicon is not None:
                 resolve_vidicon_dn_scale(instrument, detector.filter)
+            elif (detector.detector_model or entry.detector_model) == 'vidicon':
+                raise FilterCatalogError(
+                    'filter sets the CCD signal scale. The vidicon detector model does not '
+                    'use a reference exposure.'
+                )
+            else:
+                resolve_filter_throughput(instrument, detector.filter)
         except FilterCatalogError as exc:
             raise SimSceneValidationError.for_key(
                 source,

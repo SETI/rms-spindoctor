@@ -392,6 +392,33 @@ def test_a_vidicon_filter_without_a_measured_scale_is_refused_with_the_measured_
         validate_sim_params(scene)
 
 
+def test_a_measured_vidicon_filter_validates_with_either_spelling_of_the_chain() -> None:
+    """A measured filter works with detector_model vidicon spelled out or left out."""
+    for model in (None, 'vidicon'):
+        scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
+        scene['detector']['filter'] = 'BLUE'
+        if model is not None:
+            scene['detector']['detector_model'] = model
+        validate_sim_params(scene)
+
+
+def test_an_unmeasured_filter_with_the_vidicon_chain_names_the_measured_ones() -> None:
+    """The explicit vidicon spelling refuses an unmeasured filter by the catalog's rule."""
+    scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
+    scene['detector'].update(filter='CH4_JS', detector_model='vidicon')
+    with pytest.raises(SimSceneValidationError, match=r'measured filters: \[.BLUE., .CLEAR.,'):
+        validate_sim_params(scene)
+
+
+def test_a_ccd_chain_on_a_vidicon_camera_is_refused() -> None:
+    """A vidicon entry states no CCD scale, so a CCD override would render no extended source."""
+    scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
+    scene.pop('sun', None)
+    scene['detector']['detector_model'] = 'ccd'
+    with pytest.raises(SimSceneValidationError, match=r'detector_model ccd is not available'):
+        validate_sim_params(scene)
+
+
 @pytest.mark.parametrize('filter_name', [None, 'CH4_JS'])
 @pytest.mark.parametrize('exposure_sec', [0.05, 7.68])
 def test_a_vidicon_sky_pedestal_is_the_same_dn_at_every_filter_and_exposure(
