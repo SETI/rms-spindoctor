@@ -539,10 +539,7 @@ vgiss_2_nac:
   # C1205021 (the Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and
   # 140 DN and hold 0.64 of what the raw rate predicts.  The simulated vidicon is
   # linear up to its full scale, so it takes the linear rate, and its bright stars
-  # read brighter than real ones, up to the full scale, where they clip.  The
-  # archive's calibration of C1205021 maps about 30 raw DN to I/F 1, where the
-  # simulator maps 127.5 DN to I/F 1 at every exposure, so a simulated star of the
-  # same raw DN reads about 4 times fainter in I/F than the real one (#907).
+  # read brighter than real ones, up to the full scale, where they clip (#1709).
   star_flux:
     dn_per_s_vmag0: 1.23e+5
 
@@ -796,10 +793,7 @@ vgiss_2_wac:
   # the catalog's own error at those magnitudes (0.5 to 0.9 mag too faint), so
   # the camera's linear rate for faint stars is not settled.  The simulated
   # vidicon is linear up to its full scale and has no compression, so it takes
-  # the rate of the V 2 to 7 stars that this camera's frames navigate on.  The
-  # archive's calibration of C1204825 (0.48 s) maps about 150 raw DN to I/F 1,
-  # near the simulator's fixed 127.5 DN per unit I/F, so a simulated star of
-  # the same raw DN has about the real star's I/F at that exposure.
+  # the rate of the V 2 to 7 stars that this camera's frames navigate on (#1709).
   star_flux:
     dn_per_s_vmag0: 6.44e+3
 
