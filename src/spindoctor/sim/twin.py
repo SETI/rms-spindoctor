@@ -527,8 +527,9 @@ def build_twin_scene(
         The scene and what it leaves out.
 
     Raises:
-        ValueError: If no simulated instrument emulates the frame's camera, or the frame's
-            exposure is not positive.
+        ValueError: If no simulated instrument emulates the frame's camera, the frame's
+            exposure is not positive, or the frame's filter is not one the instrument
+            catalogs.
     """
     instrument = sim_instrument_for_camera(observation_camera(obs, config))
     entry = load_instrument_catalog().entry(instrument)
@@ -549,7 +550,13 @@ def build_twin_scene(
         if canonical_filter(instrument, settings.filter_name) in cataloged_filters(instrument):
             detector['filter'] = canonical_filter(instrument, settings.filter_name)
         else:
-            notes.append(f'filter {settings.filter_name} is not cataloged for {instrument}')
+            # A scene refuses an uncataloged filter, and a twin that dropped it would
+            # stand in at the camera's CLEAR or nominal scale.
+            raise ValueError(
+                f'the frame filter {settings.filter_name} is not cataloged for sim '
+                f'instrument {instrument!r}, so no twin can render in it; cataloged filters: '
+                f'{list(cataloged_filters(instrument))}'
+            )
     if settings.gain_state is not None:
         detector['gain_state'] = settings.gain_state
     scene: dict[str, Any] = {

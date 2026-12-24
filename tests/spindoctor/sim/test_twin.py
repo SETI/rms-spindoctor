@@ -658,3 +658,23 @@ def test_a_body_twin_renders_byte_for_byte_again(body_twin: tuple[Any, dict[str,
     first = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
     second = ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(scene))
     assert np.asarray(first.data).tobytes() == np.asarray(second.data).tobytes()
+
+
+def test_a_frame_of_an_unmeasured_filter_has_no_twin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A filter without a measured DN scale refuses the twin, naming it and the measured ones."""
+    monkeypatch.setattr(
+        twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_wac')
+    )
+    monkeypatch.setattr(twin, 'on_axis_plate_scale_arcsec', lambda *a, **k: 1.0)
+    obs = SimpleNamespace(
+        data_shape_vu=(800, 800),
+        texp=1.0,
+        midtime=0.0,
+        twin_frame_settings=lambda: SimpleNamespace(filter_name='SODIUM', gain_state=None),
+    )
+    with pytest.raises(ValueError, match=r'SODIUM.*not cataloged.*vgiss_2_wac.*CLEAR'):
+        build_twin_scene(
+            obs,  # type: ignore[arg-type]
+            RealFrame(dataset='vgiss', image='C1204825'),
+            config=DEFAULT_CONFIG,
+        )
