@@ -1472,8 +1472,8 @@ entry cannot state ``calibrated_sky_if``. Half a DN off the whole-DN grid, the r
 keeps every digitized pixel off 0 at every exposure, filter, and distance, unless the
 vidicon read noise and banding (0.40 DN rms) take a sky pixel 1.5 DN down. In the
 GEOMED products of the frames that the DN scale was measured on, the sky level has a
-median between -9.5e-4 and 1.1e-3 I/F, and it varies from frame to frame by far more
-than one value covers, because it is the residue of a dark subtraction in DN. In five
+median (by camera) between -1.4e-3 and 4.0e-4 I/F, and it varies from frame to frame by
+far more than one value covers, because it is the residue of a dark subtraction in DN. In five
 archived frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark
 frame from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
 residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every
