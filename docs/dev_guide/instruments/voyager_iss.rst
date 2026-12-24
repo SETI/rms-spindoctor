@@ -1379,7 +1379,7 @@ Each length takes the value that suits how the simulator draws it:
   GEOMED grid, ``src/spindoctor/sim/instruments/reseau/<camera>.csv``. Each frame's
   ``*_RESLOC.TAB`` gives the marks in the raw frame, and the tiepoints of its
   ``*_GEOMA.TAB`` carry each to the GEOMED grid, where a camera's marks sit at the same
-  place on every frame. Neither table has a PDS3 table label, so
+  place on every frame. Both tables lack a PDS3 table label, so
   ``util/reseau/build_reseau_positions.py`` reads both as the comma-separated text they
   are. It takes 40 frames of each camera, spaced evenly through the star-field cohort's
   index, and stores each mark's median position (zero-based line and sample). A mark

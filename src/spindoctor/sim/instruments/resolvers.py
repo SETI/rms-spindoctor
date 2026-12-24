@@ -586,8 +586,8 @@ def resolve_integration_sec(scene: 'Scene') -> float:
     one a frame's label gives.  A camera with a shutter offset
     (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
     the exposure its calibration divides by.  A scene rendered through the vidicon
-    chain collects for its exposure alone, since that chain takes neither an extra
-    integration time nor a shutter offset.
+    chain collects for its exposure alone, since that chain takes no extra
+    integration time and no shutter offset.
 
     Parameters:
         scene: The typed scene, whose ``instrument``, ``exposure_sec`` (1 s when absent),

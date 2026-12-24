@@ -8,7 +8,7 @@ Each Voyager frame's archive products include ``*_RESLOC.TAB`` (the 202 reseau m
 located in the raw 800 x 800 frame: mark number, line, sample, and a repeat of the
 mark number, one-based) and ``*_GEOMA.TAB`` (the tiepoints that carry the raw frame
 onto the 1000 x 1000 GEOMED grid the navigator reads: row number, GEOMED line and
-sample, raw line and sample, one-based).  Neither file has a PDS3 table label (the
+sample, raw line and sample, one-based).  Both files lack a PDS3 table label (the
 labels beside them describe the VICAR files they came from), so both are read as the
 plain comma-separated text they are.
 

@@ -28,7 +28,7 @@ exposure_sec: 0.24
 # albedo as the realism match measures it is not available, because the match
 # does not measure this frame; both frames are in I/F, so the image alone
 # gives the brightness.  At a normal albedo of 1 the disc peaked at I/F 1.56,
-# three times the real frame's 0.5; it now peaks at 0.44, far below the 2.49
+# three times the real frame's 0.5; it peaks at 0.44, far below the 2.49
 # I/F of the camera's 255 DN clip at this scale.
 #
 # The planted offset, 41.6 px down and right, lies inside the 28 to 49 px of

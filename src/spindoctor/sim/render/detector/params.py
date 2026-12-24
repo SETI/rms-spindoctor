@@ -471,7 +471,7 @@ def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
         resolves from the scene's ``sun`` block and ``time``, for a frame whose surface
         scale follows the Sun distance (see
         :func:`~spindoctor.sim.instruments.resolvers.has_surface_scale`).  A scene of a
-        camera that has no default body, and states neither ``sun.distance_au`` nor
+        camera that has no default body, and states no ``sun.distance_au`` or
         ``sun.distance_body``, gets the camera's reference Sun distance, as a vidicon's
         scale states it, so its scale needs no correction.
     """
@@ -743,7 +743,7 @@ def _resolve_signal_chain(
         # nominal surface scale, so the well moves only where pixels clip, or the
         # fraction of the well a scene asks for.
         # A vidicon entry with a DN scale states no fraction and no electron scale, and the
-        # vidicon chain reads neither.
+        # vidicon chain reads no such key.
         entry_scale_e = detector_defaults.signal_full_scale_e
         fraction = _signal_fraction(detector_block, detector_defaults)
         if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:

@@ -77,7 +77,7 @@ def apply_beam_bend(
     bright disc's limb moves outward by the same rule on all four sides.  Where the
     gradient is below :data:`BEAM_BEND_GRADIENT_FLOOR` the displacement is zero, so
     the noise in the interior of a uniform disc or of the sky sets no direction and
-    moves nothing.  It is a deliberately simple, tunable model of a real
+    leaves the image as it is.  It is a deliberately simple, tunable model of a real
     navigation-error source -- the amplitude and sign are knobs a later
     calibration pass fits, not a first-principles beam-physics solution.  A zero
     amplitude is a no-op.

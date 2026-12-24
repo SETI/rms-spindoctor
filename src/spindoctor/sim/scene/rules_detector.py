@@ -156,8 +156,8 @@ def check_distance_body(scene: Scene, *, source: str) -> None:
     The body is the scene's ``sun.distance_body``, else the camera's default body.  The
     distance comes from SPICE at the scene's ``time`` when oops has the body. Otherwise it
     comes from the committed table.  A camera with no default body (a vidicon) takes the
-    reference distance of its scale when the scene states no body, so there is nothing to
-    check.
+    reference distance of its scale when the scene states no body, so no distance needs
+    checking.
 
     Parameters:
         scene: The typed scene.  A scene without a body is checked only when its
