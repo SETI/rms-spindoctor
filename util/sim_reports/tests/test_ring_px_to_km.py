@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
-from util.sim_reports.ring_px_to_km import convert_mapping, convert_text
+from util.sim_reports.ring_px_to_km import convert_mapping, convert_text, main
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
@@ -108,6 +109,21 @@ def test_convert_text_keeps_a_quoted_key_quoted() -> None:
     text, _ = convert_text(scene)
     orbit = _parsed(text)['ring_system']['features'][0]['orbit']
     assert orbit['a_km'] == pytest.approx(20.0 * _KM_PER_PX, rel=1e-14)
+
+
+def test_convert_text_refuses_an_escaped_key() -> None:
+    """A pixel key spelled with an escape cannot be renamed in place, so it is refused."""
+    scene = _SCENE.replace('orbit: {a_px: 20.0, ae_px: 0.5}', 'orbit: {"a\\u005fpx": 20.0}')
+    with pytest.raises(ValueError, match='escape'):
+        convert_text(scene)
+
+
+def test_main_keeps_the_line_endings(tmp_path: Path) -> None:
+    """A scene written with CRLF line endings keeps them."""
+    path = tmp_path / 'scene.yaml'
+    path.write_bytes(_SCENE.replace('\n', '\r\n').encode())
+    main([str(path)])
+    assert path.read_bytes().count(b'\r\n') == _SCENE.count('\n')
 
 
 def test_convert_text_refuses_an_alias() -> None:

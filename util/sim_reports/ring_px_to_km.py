@@ -196,6 +196,10 @@ def convert_text(text: str) -> tuple[str, int]:
                         continue
                     keys[0] += 1
                     start, end = key_node.start_mark.index, key_node.end_mark.index
+                    if key not in text[start:end]:
+                        raise ValueError(
+                            f'a ring pixel key is written with an escape: {key_node.start_mark}'
+                        )
                     edits.append((start, end, text[start:end].replace(key, f'{stem}_km', 1)))
                     if isinstance(value_node, yaml.SequenceNode) and isinstance(value, list):
                         for item_node, item in zip(value_node.value, value, strict=True):
@@ -243,7 +247,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     status = 0
     for path in _files(args.paths or [_DEFAULT_ROOT]):
         try:
-            new, count = convert_text(path.read_text())
+            new, count = convert_text(path.read_bytes().decode())
         except ValueError as error:
             print(f'{path}: {error}', file=sys.stderr)
             status = 1
@@ -254,7 +258,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.check:
             status = 1
         else:
-            path.write_text(new)
+            path.write_text(new, newline='')
     return status
 
 

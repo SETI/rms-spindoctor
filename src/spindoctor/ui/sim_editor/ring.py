@@ -281,20 +281,39 @@ def _steps(row: FieldRow) -> int:
     return int(10 ** int(typing.cast(Any, row.editor).decimals()))
 
 
-def _below(row: FieldRow, bound: float) -> float:
-    """The largest value a number row can show that lies strictly below ``bound``."""
+def _below(row: FieldRow, bound: float, *, valid: Callable[[float], bool] | None = None) -> float:
+    """The largest value a number row can show that lies strictly below ``bound``.
+
+    Parameters:
+        row: The number row.
+        bound: The value the row must stay below.
+        valid: The rule the value must pass, written with validation's own arithmetic, for
+            a bound computed by a subtraction whose rounding can land on the grid value.
+
+    Returns:
+        The row's largest allowed value.
+    """
     steps = _steps(row)
     index = round(bound * steps)
-    if index / steps >= bound:
+    if index / steps >= bound or (valid is not None and not valid(index / steps)):
         index -= 1
     return index / steps
 
 
-def _above(row: FieldRow, bound: float) -> float:
-    """The smallest value a number row can show that lies strictly above ``bound``."""
+def _above(row: FieldRow, bound: float, *, valid: Callable[[float], bool] | None = None) -> float:
+    """The smallest value a number row can show that lies strictly above ``bound``.
+
+    Parameters:
+        row: The number row.
+        bound: The value the row must stay above.
+        valid: The rule the value must pass, as for :func:`_below`.
+
+    Returns:
+        The row's smallest allowed value.
+    """
     steps = _steps(row)
     index = round(bound * steps)
-    if index / steps <= bound:
+    if index / steps <= bound or (valid is not None and not valid(index / steps)):
         index += 1
     return index / steps
 
@@ -477,14 +496,33 @@ class RingFeaturePanel:
         delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
         # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
         # must exceed it.
+        # Each bound is a difference, so each value offered is also checked with the sums
+        # validation computes.
         drawn_ae = max(0.0, ae_set + delta_ae)
-        limit_row(ae_row, high=_below(ae_row, min(a, a + delta_a - delta_ae)))
+        limit_row(
+            ae_row,
+            high=_below(
+                ae_row,
+                min(a, a + delta_a - delta_ae),
+                valid=lambda value: max(0.0, value + delta_ae) < a + delta_a,
+            ),
+        )
         low_a = drawn_ae - delta_a
         if ae_row.is_set():
             low_a = max(low_a, ae)
-        limit_row(a_row, low=_above(a_row, low_a))
-        limit_row(delta_a_row, low=_above(delta_a_row, drawn_ae - a))
-        limit_row(delta_ae_row, high=_below(delta_ae_row, a + delta_a - ae_set))
+        limit_row(a_row, low=_above(a_row, low_a, valid=lambda value: drawn_ae < value + delta_a))
+        limit_row(
+            delta_a_row,
+            low=_above(delta_a_row, drawn_ae - a, valid=lambda value: drawn_ae < a + value),
+        )
+        limit_row(
+            delta_ae_row,
+            high=_below(
+                delta_ae_row,
+                a + delta_a - ae_set,
+                valid=lambda value: max(0.0, ae_set + value) < a + delta_a,
+            ),
+        )
 
     def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
         """Why ``feature`` would share a name with another feature, or None when it would
