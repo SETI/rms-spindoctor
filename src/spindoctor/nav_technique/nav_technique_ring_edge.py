@@ -400,6 +400,9 @@ class RingEdgeNav(NavTechnique):
                 float(result.rotation_rad),
                 read_mask,
             )
+            # The rank-1 axis is taken over the edges read at the fitted pose: an edge lying
+            # wholly on unread pixels constrains nothing and must not turn the axis.
+            counted_normals = polarity_normals[counted] if counted.any() else polarity_normals
             per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px, counted)
             per_edge_median_max = _per_edge_median_max(features, result.residuals_px, counted)
             edge_count = len(feature_ids)
@@ -630,7 +633,7 @@ class RingEdgeNav(NavTechnique):
                 # test fires and the tangent axis is reported through the
                 # ``sigma_along_unobservable_px = inf`` sentinel instead of
                 # a confidently full-rank fix (issue #203).
-                covariance = _rank1_projected_covariance(covariance, polarity_normals)
+                covariance = _rank1_projected_covariance(covariance, counted_normals)
             if inlier_fraction_low and veto_waived:
                 # A veto-waived fit is carried by a minority of its model
                 # in a scene whose parallel ringlet structure offers alias
@@ -663,7 +666,7 @@ class RingEdgeNav(NavTechnique):
             sigma_orbit_px = _effective_orbit_sigma_px(features, result.weights)
             if sigma_orbit_px > 0.0:
                 if is_rank_1:
-                    orbit_g = _aggregate_normal_orientation(polarity_normals)
+                    orbit_g = _aggregate_normal_orientation(counted_normals)
                 else:
                     orbit_g = _absorbed_orbit_sensitivity(polarity_normals, result.weights)
                 covariance = _orbit_inflated_covariance(covariance, orbit_g, sigma_orbit_px)

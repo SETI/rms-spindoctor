@@ -48,7 +48,7 @@ from spindoctor._version import __version__ as _spindoctor_version
 from spindoctor.annotation import Annotations
 from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.nav_orchestrator.orchestrator import read_image
-from spindoctor.obs import ObsSnapshot, ObsSnapshotInst
+from spindoctor.obs import ObsSnapshotInst
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.correlate import masked_ncc, navigate_with_pyramid_kpeaks
 from spindoctor.support.image import apply_linear_gamma_stretch
@@ -294,7 +294,7 @@ class ManualNavDialog(QDialog):
     def __init__(
         self,
         *,
-        obs: ObsSnapshot,
+        obs: ObsSnapshotInst,
         model_img_ext: NDArrayFloatType,
         model_mask_ext: NDArrayBoolType,
         config: Config | None,
@@ -341,7 +341,7 @@ class ManualNavDialog(QDialog):
         self._img_fov = obs.data  # V x U, float64
         # The correlation reads the pixels the orchestrator reads: a missing pixel, the
         # padding, and the exterior of the window are unread, not zeros.
-        read = read_image(cast(ObsSnapshotInst, obs))
+        read = read_image(obs)
         self._img_ext = read.raw_image
         self._data_mask_ext = ~read.unread
         if model_img_ext.shape != model_mask_ext.shape:
