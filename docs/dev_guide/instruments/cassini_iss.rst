@@ -2144,10 +2144,8 @@ measured twist of +0.0115 degrees, and the wide angle scenes -0.0115 degrees.
   template meets the lunar-Lambert surface (see :ref:`sim-photometric-laws`).
 - ``coiss_wac_disc``: a raw wide angle frame of a moon 128 px across, offset
   13 px, as bright as Rhea in a real frame taken through the same filters at the
-  same 5 ms exposure. The disc correlation finds the offset to 0.28 px but marks
-  it spurious, because it lies within 2 px of the edge of the 13 px search window.
-  The limb fit carries the frame at low confidence, 0.11 to 0.13 px off, and the
-  scene's expected block holds the low tier.
+  same 5 ms exposure. The disc correlation finds the offset to 0.25 px, and the
+  frame lands 0.29 px off at medium confidence on every draw.
 - ``coiss_calib_wac_star_field``: a calibrated wide angle star field, 95 stars
   of V 7.4 to 10.4 at 26 s, offset 12 px. The answer lands 0.01 to 0.02 px off.
 - ``coiss_calib_wac_star_field_large_offset``: the same field with the offset at

@@ -17,11 +17,8 @@ compress" path) when individual edges fall below the resolvability threshold.
 The orchestrator constructs one model instance per planet whose ring system overlaps the
 extfov. It reads its catalog through ``obs.ring_catalog``, which returns the configured catalog
 of a real frame. A simulated frame that holds a ring plane in oops, for a planet that the
-configuration has a ring catalog for, returns the catalog of the scene's navigable features
-in km, with the configured catalog's tuning numbers, so the production model navigates it. A simulated-image sibling
-(:class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`) renders rings
-from operator-supplied parameters for a ring system that the production model does not navigate. Both
-classes share annotation helpers on
+configuration has a ring catalog for, returns the catalog of the scene's navigable features in km, with the configured catalog's tuning numbers, so the
+same model navigates it. The model shares annotation helpers on
 :class:`~spindoctor.nav_model.nav_model_rings_base.NavModelRingsBase`.
 
 Theory
@@ -402,14 +399,13 @@ base. One helper lives there:
 
 - ``_create_edge_annotations`` — builds the per-edge polyline + per-edge label
   :class:`~spindoctor.annotation.annotations.Annotations` collection for the summary PNG.
-  Consumes the ``label_*`` keys documented above. Used by both
-  :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` and
-  :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated`.
+  Consumes the ``label_*`` keys documented above. Used by
+  :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings`.
 
 The per-edge anti-aliasing math invoked from
 :class:`~spindoctor.nav_model.rings.ring_feature.RingFeature` lives in
-:mod:`~spindoctor.nav_model.rings.ring_math` (``compute_antialiasing``); it is shared between
-the real and simulated paths but is not part of the annotation pipeline.
+:mod:`~spindoctor.nav_model.rings.ring_math` (``compute_antialiasing``). It is not part of
+the annotation pipeline.
 
 Per-image metadata
 ------------------

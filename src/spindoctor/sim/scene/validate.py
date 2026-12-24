@@ -34,7 +34,10 @@ from spindoctor.sim.scene.rules_body import (
 )
 from spindoctor.sim.scene.rules_common import _refuse_nulls
 from spindoctor.sim.scene.rules_detector import check_distance_body, check_scene_camera
-from spindoctor.sim.scene.rules_instrument_config import check_instrument_config
+from spindoctor.sim.scene.rules_instrument_config import (
+    check_instrument_config,
+    check_rotation_band_is_fitted,
+)
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.truth_echo import check_truth_echo
@@ -159,6 +162,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
         instrument=scene.instrument,
         source=source,
     )
+    check_rotation_band_is_fitted(scene, source=source)
     check_body_names_unique(scene.bodies or (), source=source)
     check_shape_attributes_named(scene.bodies or (), source=source)
     check_model_atmosphere_filters(scene, source=source)

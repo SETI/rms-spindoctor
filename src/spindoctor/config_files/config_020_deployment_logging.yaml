@@ -44,8 +44,8 @@ deployment:
     #
     # Technique and model keys are the snake_case form of the class name with the
     # NavTechnique / NavModel prefix, a trailing Nav, and a trailing Simulated
-    # removed, so TitanHazeNav is "titan_haze" and both NavModelRings and
-    # NavModelRingsSimulated are "rings".
+    # removed, so TitanHazeNav is "titan_haze" and both NavModelBody and
+    # NavModelBodySimulated are "body".
     techniques: {}
     models: {}
 

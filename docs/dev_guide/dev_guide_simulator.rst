@@ -18,8 +18,8 @@ single-variable sensitivity sweeps, and the sensitivity report
 Its results are reproducibility and self-consistency results, measured mostly on
 the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
 production body, ring, and haze models navigate whatever the scene registers in oops.
-Simulated counterparts that share the renderer's geometry navigate the rest: the mesh
-bodies and a ring system that has no ring plane. A body shades as the
+The simulated body model shares the renderer's geometry and navigates the mesh
+bodies. An edge-on ring system does not supply ring features. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -40,7 +40,7 @@ The simulator has three equally valid entry points (the "three peers"):
   package), an interactive editor for the same parameters.
 
 The Python API and the YAML catalog reach every scene key. The editor has a control
-for every key except the few listed under :ref:`keys without controls
+for every key except the two listed under :ref:`keys without controls
 <sim-editor-keys-without-controls>`, and a
 test sets every one of its controls and checks that the keys written cover the scene's
 field table, so a key added to the field table without a control fails it. A key that
@@ -53,8 +53,7 @@ the scene came from a file, a Python dict, or the editor. The editor's fast prev
 and its full render are both such renders. The navigator side -- how a simulated
 frame is turned into ``NavFeature`` objects and navigated -- is documented in the
 simulated-model chapters
-(:doc:`dev_guide_navigation_models_body_simulated`,
-:doc:`dev_guide_navigation_models_ring_simulated`) and, for stars, in
+(:doc:`dev_guide_navigation_models_body_simulated`) and, for stars, in
 :ref:`star-simulated-frames`; this chapter documents the
 architecture, the rendering side, and the scene formats.
 
@@ -270,32 +269,30 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
        the entries of each stage.
 
 **The navigator side** predicts what the scene *should* look like, standing in
-for the SPICE-backed models that predict a real frame. The production star model runs on a
-simulated frame and reads the scene's stars, and the production body, ring, and haze models
-run on it wherever the scene registers what they read in oops. The simulated models predict
-the rest. The production models build their predictions from the scene's published geometry
-through oops and share no outline, ring projection, or flux routine with the renderer, so a
-recovery test through them can detect an error in the renderer's. A mesh body is the exception,
-because oops does not hold it. The production models predict a mesh body's occluding outline
-with ``render_polyhedral_body``, the routine that renders it. A recovery test cannot detect
-an error in that routine through a mesh occluder. A simulated model's
-predictions share the renderer's geometry and ring projection. A recovery test through a
-simulated model cannot detect an error in that shared code. The simulated
-body template shades with the Lambert law, and a body's shading matches it only when the scene states
+for the SPICE-backed models that predict a real frame. The production models navigate a
+simulated frame through the observation seams: the star model, which reads the scene's
+stars, the body model for the ellipsoid bodies, the ring model for a ring system that the
+observation holds in oops, and the haze model for Titan. Every ring system of a scene states
+its planet and its range, so the scene is refused otherwise. The production models build their
+predictions from the scene's published geometry through oops and share no outline, ring
+projection, or flux routine with the renderer, so a recovery test through them can detect an
+error in the renderer's. A mesh body is the exception, because oops does not hold it. The
+simulated body model stands in for the SPICE-backed body model only for the polyhedral-mesh
+bodies. It predicts a mesh body's occluding outline with ``render_polyhedral_body``, the
+routine that renders it, so a recovery test cannot detect an error in that routine through a
+mesh occluder. Its predictions share the renderer's geometry, point-spread function, and star
+flux. Its body template shades with the Lambert law, and a body's shading matches it only when
+the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
 deliberate mismatch is the navigator's own template plus a shift and noise. For stars
 that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
-doesn't match. The simulated models and the simulated ring renderer live under
-``nav_model/simulated/`` so the package layout states who owns them. The production
-body model navigates every ellipsoid body of a simulated frame, over a synthetic oops
-observation, so the simulated body model covers the mesh bodies alone.
-:mod:`spindoctor.nav_model.simulated.predicted_ring` draws the
-predicted rings. :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-and :class:`~spindoctor.nav_model.simulated.rings.NavModelRingsSimulated` emit those
-templates as features. A ``polyhedral_mesh`` body is drawn by
+doesn't match. The simulated body model lives under
+``nav_model/simulated/`` so the package layout states who owns it.
+:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
+emits its templates as features. A ``polyhedral_mesh`` body is drawn by
 :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
 model emits that image as its template. The shared
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
@@ -553,10 +550,10 @@ model omits. This does not depend on the renderer being realistic: the informati
 (:ref:`sim-information-boundary`) guarantees the navigator cannot read the
 planted offset. A planted-truth recovery, an algorithmic-invariant test, or a
 regression pin is therefore an exact statement about the techniques navigating
-against the simulated models: if a change breaks a baseline, the techniques,
-those models, or the rendered scene changed behavior. It does not measure how the production body,
-ring, and star models fare on a real frame, because a simulated frame gives them the scene's
-oops geometry in place of SPICE kernels. Within that
+against the models of a simulated frame: if a change breaks a baseline, the techniques,
+those models, or the rendered scene changed behavior. The production body, ring, haze, and
+star models are among those models. A simulated frame does not test the real
+catalogs or the SPICE geometry that they read on a real frame. Within that
 scope, this is the axis on which the simulator's word is final.
 
 **Precision is unconditional too, and is labeled as such.** The sweep curves
@@ -622,7 +619,7 @@ Three things, each impossible with real frames alone:
   the method's assumption does not describe.
 - **Failure modes real data cannot isolate become provable.** The worked
   example is the planted-radial-error family: ``orbit_error_ringlet`` plants a
-  2.5 px radial catalog error. The fused result is a success that is 1.63 px
+  3 px radial catalog error. The fused result is a success that is 3.1 px
   wrong. On a real frame this is indistinguishable from a good lock -- only a
   frame whose truth is known by construction can *prove* the ensemble absorbs
   this error into the offset, and keep proving it (the known-error check in
@@ -2585,7 +2582,8 @@ and its adversarial twin, ``two_moons``, the full-frame discs
 other twelve:
 
 - ``orbit_error_ringlet`` plants a radial catalog error. The declared-sigma
-  covariance channel demotes its tier, but the bias survives.
+  covariance channel demotes its tier, but the bias survives: the frame is a
+  low-confidence success 3.09 to 3.12 px off, 1.7 to 2.1 times its reported sigma.
 - In ``relief_psf_stray_light``, the disc correlation lands on the maximum of its
   high-pass surface, 0.99 to 1.00 px off, pulled by the relief that the smooth
   template lacks and by the same template bias.
@@ -2630,8 +2628,8 @@ a ``known_error`` band in the ``fused`` entry under ``expected.techniques``, as
 of the truth checks: the scene's own draw and 23 more. On ``textured_moon_offset`` and
 ``relief_psf_stray_light`` the 23 are all noise draws. Each end of the band sits outside
 the measured range by a margin of 0.05 px or a fifth of the spread, whichever is
-larger. On ``orbit_error_ringlet`` the error is 3.118 to 3.147 px over the 24 draws, and
-the declared pair runs from 3.068 to 3.197 px. The assertion fails in *both* directions. A
+larger. On ``orbit_error_ringlet`` the scene's ``known_offset_error_px`` and
+``known_offset_error_tol_px`` hold that band. The assertion fails in *both* directions. A
 regression that worsens the error fails. A genuine fix that shrinks the error
 also fails loudly, which prompts a deliberate re-measurement of the known error,
 or retirement of the check, instead of a silent behavior change. The success the
@@ -2710,8 +2708,9 @@ Camera-roll scenes
 A technique that fits a camera roll states its shift about the boresight, so two
 techniques that see the same roll report the same shift. The ``camera_roll`` scene
 class (``tests/integration/sim_scenes/camera_roll/``) checks that on full-size frames.
-Each scene plants a roll of 1.2 to 1.4 degrees, well inside the camera's limit, turns
-roll fitting on, and puts its content about 300 px or more from the boresight. At that
+Each scene except ``roll_ring_edges`` plants a roll of 1.18 to 1.43 degrees in magnitude,
+well inside the camera's limit. Each turns roll fitting on and puts its content about
+300 px or more from the boresight, apart from the stars of ``roll_stars_blob``. At that
 distance a roll of 1.3 degrees moves a feature by about 7 px, so a shift stated about
 the wrong point misses by several pixels. Each scene feeds a different kind of
 technique:
@@ -2720,8 +2719,12 @@ technique:
   large moon that runs off the frame edge, whose lit crescent feeds ``BodyLimbNav`` and
   whose terminator feeds ``BodyTerminatorNav``, both lit by one Sun at 90 degrees
   phase.
-- ``roll_ring_edges``: an inclined ringlet whose two edges are ellipses, so the edge
-  fit constrains both axes and the roll.
+- ``roll_ring_edges``: the A ring at 20 km/px, seen at a ring opening of 15 degrees, in
+  a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
+  6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
+  so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
+  part, at -0.087 to -0.056 degrees over the 24 draws. The edge regime of the production
+  ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
   allows, so the production body model emits the limb and, beside it, the disc. The disc
@@ -3606,8 +3609,8 @@ and the law sets its shape.
 
 The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
 Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
-albedo at every phase: Pallene, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
-is not a row of the table.
+albedo at every phase: Pallene, Epimetheus, Pan, Atlas, Prometheus, Calypso, Callirrhoe,
+Phoebe, Io, Europa, Ganymede, Callisto, and each body that is not a row of the table.
 
 .. _sim-minnaert-curves:
 
@@ -3789,12 +3792,13 @@ prediction consumes:
 The non-Lambert photometric laws, opposition surge, crater carving, limb
 roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of fourteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of fifteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
 ``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
-``limb_roughness_rms``, and ``sub_observer_lat_deg``, since a mesh body is turned by its ``pose_euler_deg``
+``limb_roughness_rms``, and the orientation keys ``sub_observer_lat_deg`` and
+``sub_observer_lon_deg``, since a mesh body is turned by its ``pose_euler_deg``
 instead. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
@@ -4437,15 +4441,20 @@ otherwise. The base is the mode-1 precessing ellipse (``a_px``, ``ae_px``,
   it".
 
 An orbit's ``inclination_modes`` are drawn on the image side only (see
-:ref:`sim-ring-system`). Both families above are idealized. The simulated ring model predicts
-the same scalloped,
-wave-perturbed boundaries the renderer draws. The production ring model, which navigates a
-scene that registers a ring plane in oops, predicts the boundaries without the edge wave.
-The catalog scene ``mmode_ringlet`` pins that the planted pointing offset is recovered
-through m-modes under inclined projection. The scene ``edge_wave_gap`` pins two results
-under an edge wave: the fused answer lands 0.950 px from the planted offset, while the
-ring-edge technique alone is 50.478 to 50.485 px off and is not flagged spurious. The scene
-therefore does not show the edge fit recovering the edge wave.
+:ref:`sim-ring-system`). Both families above are idealized, but the navigator predicts only one of them. The
+catalog carries the m-modes. The navigator therefore predicts the same scalloped boundaries
+the renderer draws. The catalog leaves out an ``edge_wave``. Only the renderer draws it. The
+scene ``mmode_ringlet`` is drawn at 250 km/px, where the ring model emits zero features.
+Its recorded status is ``conflicted``: the limb fit and the disc correlation disagree on
+Saturn's shape. The disc correlation lands 1.961 px from the planted offset. The scene
+does not test the m-modes. The scene ``edge_wave_gap`` fails with every technique skipped, so none runs on its edges.
+The edge wave does not cause that failure. The two gap edges are too short in radial
+extent to survive the gate on the annulus composite, with or without the wave.
+The close-up scenes ``mmode_ringlet_closeup`` and ``edge_wave_gap_closeup`` are
+regression fixtures of the same planted features in a 220 px frame, where the edge fit
+runs. They test the radial modes and the scalloped edges.
+
+.. _sim-ring-orbit-error:
 
 Planted orbit error and the navigable subset
 --------------------------------------------
@@ -4464,12 +4473,12 @@ in quadrature to its reported covariance along the fit's radial direction
 (see :doc:`dev_guide_techniques_ring_edge`).
 
 The measured behavior on this axis stays deliberately uncomfortable, and the
-``orbit_error_ringlet`` scene pins it: a navigable ringlet rendered 2.5 px
-outward of its catalog orbit navigates to a success that is 1.63 px wrong on
-every noise draw measured. A uniform radial misplacement has no
-exact translational equivalent. The robust edge fit therefore down-weights one
-arc, locks onto one side of the annulus, and absorbs the ephemeris error into
-the recovered offset. The declared sigma widens the covariance enough to keep
+``orbit_error_ringlet`` scene pins it. The scene draws the outer A ring and the
+Encke gap at 20 km/px, in a 512 px frame centered on an ansa of the Encke gap, with every
+orbit rendered 60 km (3 px) outward of its catalog orbit. At an ansa a radial
+displacement of the edges is nearly a translation along the line of nodes. The robust
+edge fit therefore locks onto a translation and absorbs the ephemeris error into the
+recovered offset. The declared sigma widens the covariance enough to keep
 the fused result out of the high tier, but it cannot remove the bias. The
 scene's known-error check (``known_offset_error_px``) keeps that bias in view.
 
@@ -4525,10 +4534,9 @@ inclination, where it is far smaller than a pixel at any scale a frame has (a th
 of 100 m seen at one degree widens an edge by 6 km).
 
 What navigation sees: an edge-on line constrains one direction, across the line, and
-says nothing about the position along it. The navigator's simulated ring model reads
-only the idealized keys, and the geometric prediction at an exactly edge-on opening
-angle is empty, as it always was. The ring techniques then have nothing to fit, and the
-other techniques decide the offset. A frame at a small nonzero opening
+leaves the position along it open. An exactly edge-on ring system lacks a ring
+plane in oops. The production ring model does not run, the ring techniques lack a
+feature to fit, and the other techniques decide the offset. A frame at a small nonzero opening
 angle gives the navigator a prediction. The rendered ring is drawn at that opening angle
 only when it is above the thickness inclination. Below the inclination the ring is drawn
 at the inclination, so its geometry can differ from the navigator's prediction.
@@ -4580,11 +4588,38 @@ features:
   sitting exactly on the navigable features; the propeller adds the paired
   edge disturbance around it.
 
-The catalog scenes pin the intended outcome: ``spoked_sheet`` (six dark
-spokes crossing a navigable band) and ``moonlet_propeller`` (an Encke-style
-non-navigable gap plus a bright propeller moonlet at its center) both
-recover the planted offset from the catalog edges alone, with the clutter
-present and unmodeled.
+.. _sim-ring-catalog-scenes:
+
+The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet`` (120 dark
+spokes over the outer half of the B ring's width) recovers the planted offset from the
+catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
+bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
+from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the planted offset, at
+7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
+scene holds the fused answer to a band on the error.
+
+The production ring model emits ring edges only when the ring plane's radial resolution,
+averaged over the frame and its margin, is finer than its per-planet threshold, 25 km/px for
+Saturn (``kmpp_threshold`` in ``config_310_navigation_feature_emission.yaml``, described in
+:doc:`dev_guide_techniques_ring_edge`). At or above that threshold it emits one annulus and
+no edges. The radial resolution is the image scale where the radial direction lies across
+the line of sight, at an ansa, and coarser elsewhere on an inclined ring. Four ring scenes
+are drawn at 20 km/px, each in a view centered on an ansa of the ring, and the production
+model emits ring edges on each:
+
+- ``planted_offset_ring``: the A ring's outer edge and the Encke gap, in a 512 px frame
+  at a ring opening of 12 degrees. The three edges are nested hairpins whose normals turn
+  through more than 90 degrees across the frame. The edge fit therefore constrains both
+  axes. The planted offset is recovered from the edges alone.
+- ``orbit_error_ringlet``: the same geometry at a ring opening of 15 degrees, with the
+  catalog error described under :ref:`sim-ring-orbit-error`.
+- ``spoked_sheet``: a 512 px frame at a ring opening of 12 degrees whose ansa view
+  holds the B ring's outer edge at 280 px and the A ring's inner edge at 504 px, across
+  the empty Cassini Division. The spokes are truth-side clutter inside the B ring.
+- ``roll_ring_edges``: described with the camera-roll scenes.
+
+Each scene's comment gives the geometry. Every radius in it is read from the ring
+catalog.
 
 .. _sim-ring-structure:
 
@@ -4593,7 +4628,7 @@ Structure around a single feature
 
 A feature's ``structure`` block varies that one feature around the ring. The block is
 truth. The renderer draws it, the boundary filter drops it along with the feature's other
-truth keys, and the navigator's ring models, simulated and production, see only the
+truth keys, and the navigator's ring model sees only the
 catalog orbit. Longitudes are in degrees from the ascending node, in the same ring-plane
 frame as the modes and moonlets.
 
@@ -4704,10 +4739,11 @@ light from behind them, and the line stays bright when the observer is in the pl
 
 ``mixed_content/saturn_ring_shadow_wac`` puts the planet's shadow across the
 far side of the C, B, and A rings on a WAC frame, with the Sun 20 degrees above
-the lit face of the rings. Over 24 draws it is a success at medium tier every time, and
-the fused answer lands 0.314 to 0.315 px off. The navigator's production ring model
-removes the shadowed pixels from its rendered image and mask. The ring edges it samples for
-the edge fit are trimmed only where the planet hides them. Edges inside the shadow stay in that fit.
+the lit face of the rings. Over 24 draws it is a success at medium tier every time.
+``RingAnnulusNav`` lands 0.312 to 0.315 px off, and the fused answer 0.313 to 0.315 px. The navigator's production ring
+model removes the shadowed pixels from its rendered image and mask. The ring edges it
+samples for the edge fit are trimmed only where the planet hides them. Edges inside the
+shadow stay in that fit.
 
 .. _sim-dense-rings:
 
@@ -4901,17 +4937,19 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   An inclined ring system (B = 50 deg, rotated node): a gap carved into a
-   sheet, its edges scalloped by a satellite edge wave downstream of the
-   perturbing moon's longitude.
+   An inclined ring system (B = 50 deg): a gap carved into a sheet, its edges
+   scalloped by a satellite edge wave. The wave starts near the left side of the frame
+   at the perturbing moon's longitude and damps to under a pixel before the right side.
+   Its amplitude and damping length are planted so that the frame holds the whole wave.
 
 .. figure:: _sim_images/ring_mmode.png
    :width: 45%
    :align: center
 
-   A resonantly forced m = 2 ringlet under inclined projection -- the
-   two-lobed outer-B-ring edge shape, part of the catalog orbit both sides
-   evaluate.
+   The B ring's outer edge under inclined projection, with the whole ring in the frame.
+   The m = 2 to 6 modes of the catalog orbit are planted far above their real amplitudes
+   so that the lobes read by eye against the circular, concentric Cassini Division
+   ringlet. Both sides evaluate the same modes.
 
 .. figure:: _sim_images/ring_spokes.png
    :width: 45%
@@ -4924,8 +4962,9 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    :width: 45%
    :align: center
 
-   A bright moonlet with a propeller tau disturbance at the center of a
-   non-navigable gap -- a blob/star confounder sitting exactly on the ring.
+   A bright moonlet at the center of a non-navigable gap, a blob and star confounder
+   that sits on the ring, and a second moonlet in the sheet whose propeller carves
+   two partial-gap lobes. The lobes show only where the sheet has material.
 
 .. figure:: _sim_images/ring_planet_shadows.png
    :width: 45%
@@ -5053,8 +5092,9 @@ navigator then has to reconcile those answers. Reconciling answers from differen
 kinds of content is the main job of the step that combines the techniques'
 results.
 
-A complete YAML scene -- a noisy Cassini NAC frame with one irregular mesh body, a
-ring, a couple of stars, and a planted offset the navigator must recover -- reads:
+A complete YAML scene reads as follows. It is a noisy Cassini NAC frame with the A ring
+of Saturn, the ring system's planet, a couple of stars, and a planted offset that the
+navigator must recover:
 
 .. code-block:: yaml
 
@@ -5066,34 +5106,33 @@ ring, a couple of stars, and a planted offset the navigator must recover -- read
    random_seed: 42
    exposure_sec: 1.0
    bodies:
-     - name: HYPERION
-       shape_model: polyhedral_mesh
-       mesh_lumpiness: 0.4
-       mesh_seed: 3
-       mesh_n_lat: 64
-       mesh_n_lon: 128
-       pose_euler_deg: [10.0, 35.0, 0.0]
+     - name: SATURN
        center_v: 110.0
-       center_u: 110.0
-       semi_a_px: 75.0
-       semi_b_px: 55.0
-       semi_c_px: 47.5
+       center_u: -6688.0
+       semi_a_px: 2718.2
+       semi_b_px: 3013.4
+       semi_c_px: 3013.4
+       sub_observer_lat_deg: 12.0
+       rotation_z: 180.0
+       range_km: 3333304.0
    sun:
      illumination_angle: 25.0
      phase_angle: 40.0
    ring_system:
+     planet: SATURN
+     range_km: 3333304.0
      geometry:
        center_v: 110.0
-       center_u: 110.0
-       opening_deg_obs: 90.0
+       center_u: -6688.0
+       opening_deg_obs: 12.0
        node_deg: 0.0
      features:
-       - name: RINGLET
+       - name: A_RING
          kind: ringlet
-         tau: 1.2
-         width_px: 8.0
+         tau: 2.0
+         width_km: 14720.013
          navigable: true
-         orbit: {a_px: 90.0, ae_px: 6.0}
+         orbit: {a_km: 122050.077}
    sky_counts: {density_factor: 40.0}
    stars:
      - {name: S1, v: 30.0, u: 60.0, vmag: 6.0}
@@ -5132,10 +5171,11 @@ cell, and a scene author never applies it.
 that rule. A star, a lit body, a Titan with its haze, and a face-on ringlet, each
 stated at ``(60.5, 60.5)``, must render centered on array pixel ``(60, 60)``. Each
 simulated navigation model must also predict its object on that pixel: the body's
-``BODY_DISC`` and ``BODY_BLOB`` centers, the Titan limb center, and the ring
-annulus center, all pixel centric in the extended FOV. The body disc and ring
-annulus templates must be painted there too: each template's centroid, placed at
-its bounding box, lands on the rendered centroid.
+``BODY_DISC`` and ``BODY_BLOB`` centers and the Titan limb center, all pixel
+centric in the extended FOV. The production ring model reports the frame center for
+its annulus. The ringlet is therefore checked only through its painted template. The body disc
+and ring annulus templates must be painted on that pixel: each template's centroid,
+placed at its bounding box, lands on the rendered centroid.
 
 The scene's displacements need no conversion: the planted ``offset_v`` /
 ``offset_u``, the ``star_smear`` vector, a planted
@@ -5298,7 +5338,11 @@ grid, a quarter of a detector pixel along each axis. The cutoff is therefore 0.1
 detector pixels whatever grid the scene's ``anti_aliasing`` or ``oversample`` selects. A
 ring system without ``range_km`` is always drawn orthographically in ring-plane pixels. A
 scene that asks for ``orthographic`` draws a ring system with ``range_km``
-orthographically as well.
+orthographically as well. Oops holds the ring plane of a
+pinhole camera under ``auto`` whichever drawing the rule picks, because the rule picks the
+orthographic one only where the two differ by less than the cutoff. A scene that asks for
+``orthographic`` and has a navigable ring feature is refused, because the navigator would
+predict that ring from a plane the drawing does not match.
 
 The navigator's predicted outline of a simulated mesh body is drawn through the same
 view. The observation supplies the focal length from the frame's plate scale, as a real
@@ -5369,17 +5413,35 @@ floor only when a tiny body's halo or a very large image holds the factor down. 
 :mod:`spindoctor.sim.render.bodies.supersample` holds the size rule, the box layout, and
 the averaging.
 
-Ellipsoid bodies read ``rotation_z`` and ``sub_observer_lat_deg``. The body's pole is
-semi-axis a, and its north pole, where latitudes are positive, is the end of semi-axis
-a that points along +v before ``rotation_z`` turns it. ``sub_observer_lat_deg`` is the
-latitude of the point on the body directly below the observer, from -90 to 90 degrees.
-A positive value tips the north pole toward the observer, who then sees the northern
-hemisphere, as in a real Saturn or Jupiter frame whose sub-observer latitude is
-positive. The ellipsoid turns as a solid body: its outline foreshortens along the pole
-to ``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
+Ellipsoid bodies read ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg``. The body's pole is semi-axis a, and its north pole, where
+latitudes are positive, is the end of semi-axis a that points along +v before
+``rotation_z`` turns it. ``sub_observer_lat_deg`` is the latitude of the point on the
+body directly below the observer, from -90 to 90 degrees. A positive value tips the
+north pole toward the observer, who then sees the northern hemisphere, as in a real
+Saturn or Jupiter frame whose sub-observer latitude is positive. The ellipsoid turns as
+a solid body: its outline foreshortens along the pole to
+``sqrt((a cos lat)^2 + (c sin lat)^2)``, so a sphere stays the same circle at any
 latitude, the shading and the haze follow the turned surface, and latitude bands curve
 across the disc. The navigator's predicted body turns the same way, through the same
-projection. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
+projection.
+
+``sub_observer_lon_deg`` turns the body about its pole before the latitude tips it.
+At 0 the end of semi-axis c faces an observer who sees the body equator-on; a
+longitude carries the point below the observer from the end of semi-axis c toward the
+end of semi-axis b, so a longitude of 90 degrees shows semi-axis c across the disc. A
+triaxial moon needs it: its long axis points at its planet, and the face the observer
+sees depends on where the moon is in its orbit. The outline of a body turned both ways
+is an ellipse whose axes need not lie along the pole's image, so
+:func:`~spindoctor.sim.shared.ellipsoid.oriented_geometry` turns the projection's frame
+in the image onto the outline's own axes and carries the whole rotation from the body
+frame in the geometry. The image side, the navigator's predicted outline, and the oops
+body frame of a simulated observation all take the turn. A body turned about its pole
+refuses the keys whose drawing assumes a pole that only the latitude tips: the
+``atmosphere``, ``limb_relief_rms``, ``crater_fill``, ``albedo_texture``,
+``disc_texture``, and ``transits`` keys (``UNTURNED_ONLY_KEYS`` in
+:mod:`spindoctor.sim.scene.truth_body`). The planet of a ring system keeps the
+longitude at 0, since its equator is a circle. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
 mesh keys and ``pose_euler_deg``; 64 latitude bands and 128 longitude divisions hide the
 facets on a large body.
 
@@ -5465,8 +5527,9 @@ A ring system that is drawn in perspective is seen by a pinhole camera at its
 ``range_km``, with its optical axis through the frame center and a focal length of
 ``1 / rad_per_px`` pixels. Here ``rad_per_px`` is the frame's angular pixel scale, equal
 to ``km_per_pixel / range_km`` for the system's km per pixel.
-:ref:`sim-camera-projection` gives the rule that chooses the view. A ring system without
-``range_km`` is drawn orthographically. Every line of sight is parallel, as from a camera
+:ref:`sim-camera-projection` gives the rule that chooses the view. A loaded scene always
+gives its ring system a ``range_km``, equal to the range of its planet. The projection class
+also draws an orthographic view. Every line of sight is parallel, as from a camera
 infinitely far away. The frame has one center, one opening angle, and one scale. A system
 with ``|B| = 90`` draws sky-plane circles. B is the opening angle at the ring center. The
 line of sight to the ring center passes through ``center_v`` and ``center_u``. Each pixel
@@ -6047,7 +6110,10 @@ Real-frame block
 A scene with the optional ``real_frame`` block (truth-side) is the simulated twin of a real
 frame: the real frame with its pixels replaced by a render of the scene. The navigator
 reads the real frame's label, geometry, and pointing, and runs the production models on
-them, so the only simulated part of a twin is its pixels. The navigator is graded against
+them, so the only simulated part of a twin is its pixels. One setting is the scene's to
+choose: a twin's own ``fit_camera_rotation``, at the top level or in its
+``instrument_config``, replaces the real camera's, so a roll scene can fit the rotation that
+the real camera's configuration leaves unfitted. The navigator is graded against
 the scene's planted offset, as on any simulated frame. A scene without the block is
 navigated as an ordinary simulated frame.
 
@@ -6095,10 +6161,64 @@ because the loader applies them as the camera turn. A star is kept when its pred
 pixel moved by the planted offset is in the frame, which is where the real frame shows it.
 Each star's entry carries the catalog name, magnitude, and spectral class.
 
-Bodies and rings in view are not drawn, and the generator logs them for each image
+Each body on the detector gets an entry from ``observed_bodies`` and ``body_entry``. The
+bodies on the detector (``bodies_on_detector``) are the navigator's candidate bodies that
+oops's inventory finds unobscured inside the detector's field of view widened by the
+planted offset. The inventory's test is angular. A pixel box around the center, the
+angular radius over the plate scale, as the navigator's extended field of view uses, does
+not bound the limb of a planet that fills much of the frame, and the angular test does. The
+body's line of sight is the apparent direction of its center at the midtime, light time
+and aberration included, as ``Path.photon_to_event`` gives it, which is the direction oops
+gives the navigator's body model; its flat-camera position is ``FlatCamera.flat_from_los``
+of that direction. The scene sees a body from ``range_km`` along its line of sight, so
+the generator writes the distance to the center as ``range_km`` and divides each radius by
+that distance and the flat camera's angle per pixel. The radii are those of the
+body's oops surface, which the navigator's body model reads on the real frame. The scene's
+semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
+planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
+comes from the body frame at the time the light left the body, carried into the camera
+frame, then back along the shortest turn from the line of sight to the optical axis
+(``body_orientation_deg``), since the renderer and a simulated observation carry a body's
+frame onto its line of sight by that turn. ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` follow; a body whose equatorial radii are equal leaves the
+longitude out. Every body is drawn in perspective (``camera_projection: perspective``),
+since the real camera is a pinhole.
+
+The Sun's direction is the one from the closest planet's center when the planet is on the
+detector, and from the first body otherwise, at the time the light left that body. The
+generator writes it as the scene Sun's ``illumination_angle`` and ``phase_angle`` for a
+body on the optical axis (``sun_angles_deg``); each body's own angles follow from its
+position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
+each body's orientation set from its body frame, its sub-solar point is the real one to
+within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
+cannot state a light that differs between bodies other than by their position in the
+frame, so a body's shadow on another, the planet's shadow on a moon, and planetshine on a
+moon's night side are left out. For a camera whose surface scale follows the Sun
+distance, the scene's ``sun.distance_au`` is the same body's distance from the Sun, so a
+frame of Jupiter's system takes Jupiter's light whatever the camera's primary target. The
+scene of any other camera cannot state a Sun distance and leaves it out. Brightness is left to the defaults that follow
+the body's name: the albedo table's albedo and phase law, and Saturn's disc law. A body
+that the albedo table does not list is drawn with the default albedo and law, and the
+generator's notes name it; in the image library these are Titan and Iapetus, which the
+table leaves out for the reasons its notes give. A body whose shape class is irregular is drawn as
+the ellipsoid of its radii, and the notes name it. The simulator carries no published
+shape model of a moon, so the twin of an irregular moon leaves out the navigator's error
+from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
+pole and a constant spin as placeholders, while the moon tumbles.
+
+Rings in view are not drawn, and the generator logs them for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
+
+The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
+frame of Dione (``N1488823805``), without a planted error and with the body drawn as a uniform
+disc at the twin's default oversampling of 4, the limb found along 36 directions lies
+within 0.052 pixels of the limb in oops's coverage of the pixels sampled on the same 4 x 4
+points per pixel, measured the same way. Against oops's true pixel coverage, sampled on
+8 x 8 points per pixel, the 4 x 4 sampling moves the limb by up to about 0.15 pixels
+around the disc with a mean near zero, and the center and size fitted to the limb agree
+within about 0.02 pixels.
 
 **Loading a twin.** ``ObsSim.from_file_with_truth`` finds the image through the dataset
 the way ``sd_offset`` does and reads it with the dataset's own observation class. It then
@@ -6216,10 +6336,12 @@ quantization is refused (see :ref:`sim-detector-stage`).
 ``filter`` sets the filter combination the frame was shot through, written as
 the product label writes it (``CL1+CL2``). It sets how many electrons per second
 a native pixel collects from a surface at I/F 1.0, so the raw DN, a calibrated
-product's DN-to-I/F scale, and the star brightness all follow the filter. Only
-the Cassini NAC and WAC and their calibrated products have filter tables, in
-their instrument entries, which :mod:`spindoctor.sim.instruments.resolvers` reads.
-The values come from Cassini raw/CALIB pairs: the CISSCAL efficiency and
+product's DN-to-I/F scale, and the star brightness all follow the filter. The
+Cassini NAC and WAC, their calibrated products, and Galileo SSI have filter tables,
+in their instrument entries, which :mod:`spindoctor.sim.instruments.resolvers`
+reads. The Galileo SSI values are the published ground calibration at 5.2 AU (see
+:ref:`the Galileo SSI chapter <gossi-filter-throughputs>`). The Cassini values come
+from Cassini raw/CALIB pairs: the CISSCAL efficiency and
 absolute-correction factors in each CALIB label, times a camera constant fitted
 on 12-bit pairs, with measured values for the combinations that 12-bit pairs
 cover. The clear throughputs are 1.45 million e-/s per I/F for the NAC and 13.5
@@ -6460,7 +6582,7 @@ are equal on purpose, the scene lists the truth paths in
 ``published_equals_truth``, which silences those warnings. A listed path whose
 values differ fails validation, so an opt-out can't outlive its reason. The
 scene editor lists the declarations on the General tab, each with a remove button, and
-has no control to add one. When an edit
+offers each path the validator compares, with a button that declares it. When an edit
 separates a listed pair, the path stays in the list, so validation refuses the
 scene: the status bar gives the reason, and Save Scene refuses to write the file
 and shows the reason in its error dialog. The author removes the stale path with its
@@ -6526,11 +6648,9 @@ change alters rendered output:
   stay in ``sim_truth.py``. The
   block's ``techniques`` mapping has one entry per technique, keyed by the
   technique's name, or by ``fused`` for the fused answer. An entry holds a
-  ``tolerance``, a ``known_error`` band, or a ``sigma_band``, each with the
-  numbers it was measured from, and a ``#`` comment above the entry says why a
-  known error is wrong. A ``known_error`` entry for a technique whose answer the
-  navigator flags spurious also sets ``spurious: true``, and the check then asserts
-  the flag. The scene with a rank-1 result also holds
+  ``tolerance``, a ``known_error`` band, a ``sigma_band``, or a ``rotation_band``,
+  each with the numbers it was measured from, and a ``#`` comment above the entry says why a
+  known error is wrong. The scene with a rank-1 result also holds
   ``rank1_normal_error`` in its ``expected`` block. ``sim_truth.py`` keeps the
   rules and the constants, and gathers the entries into its tables when it loads.
 
@@ -6541,6 +6661,13 @@ change alters rendered output:
   understood reason. Each of those is held to a band on the same measure,
   widened by 0.1 sigma or a fifth of its spread, whichever is larger, so a
   fix moves the scene out of its band.
+
+  A scene that plants a camera roll and recovers only part of it holds the fused
+  rotation error, in degrees, to a ``rotation_band``. The band runs from the
+  smallest error minus the margin to the largest error plus the margin. The
+  lower end is raised to 0 degrees when the subtraction is negative, because
+  the errors are absolute values. The margin is 0.01 degree or a fifth of the
+  spread, whichever is larger. Each end is rounded outward to 0.001 degree.
 
   At an offset whose fractional part is 0 or 0.5, a disc or star error can
   vanish by symmetry. No validation scene plants such an offset on either
@@ -6681,7 +6808,8 @@ the object tabs), ``RenderDisplay`` (the picture and its status-bar labels), ``P
 the edited scene. Each object reads it through a callable, since loading a scene replaces
 it, and each reaches the others only through the callables passed to it by the window: a
 right click on the picture shows the object's tab through one, and a drag reloads the
-object's panel through another.
+object's panel through another. A drag of the rings or of their planet moves both centers
+and reloads both panels.
 
 .. list-table::
    :widths: 30 70
@@ -6973,23 +7101,28 @@ value the renderer draws with:
 
 .. _sim-editor-keys-without-controls:
 
-Every key of the scene's field table has an editor control except these, which a
-loaded scene carries through unedited:
+Every key of the scene's field table has an editor control except these two:
 
-* ``instrument_config``, the overrides of the camera's published values, set in YAML
-  only;
-* ``published_equals_truth``, the key paths that a scene declares equal on purpose in
-  its own keys and in ``instrument_config``, which the General tab lists with a remove
-  button on each path and no control to add one;
-* ``expected.techniques``, each navigation technique's expected result keyed by the
-  technique's name, set in YAML only; and
 * ``schema_version`` and ``scene_name``, which the save writes from the file format's
   version and the file's name.
 
+A field that maps names to values, such as ``expected.techniques``, is edited by a
+``KeyedEntryList`` (``block_controls.py``), which holds one entry for each name and offers
+each name from the panel's list once. An entry renamed to a name that another entry uses
+takes back its earlier name. The ``instrument_config`` panel
+(``build_instrument_config_panel`` in ``global_fields.py``) shows each unset key at the
+value of the scene camera's navigator block, and grays out the star-limit noise values by
+the validator's own test. It lists each table of the camera above the table's
+``KeyedEntryList``, and the first entry added copies the table into the list. The General
+tab's ``TruthDeclarationsPanel`` offers each path of ``declarable_truth_paths``, the truth
+paths that the validator compares with a published value, and shows the validator's
+warning for each undeclared pair.
+
 ``test_every_scene_key_has_an_editor_control_that_writes_it`` in
 ``tests/spindoctor/ui/sim_editor/test_sim_editor_round_trip.py`` sets every row of
-every panel, turns on every artifact mode, and adds an entry to each entry list, then
-checks that the keys written cover every key of the field table but these. It lists
+every panel, turns on every artifact mode, adds an entry to each entry list, and declares
+one path, then checks that the keys written cover every key of the field table but these.
+It lists
 the same keys, each with its reason. Scenes round-trip through the **Load / Save Scene
 (YAML)** buttons, so a scene rendered in the GUI can be saved as a catalog artifact and
 a catalog scene can be loaded back to edit, and the same test file checks that the
@@ -7091,16 +7224,14 @@ that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
 :ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds the simulated models
-(``NavModelBodySimulated`` and ``NavModelRingsSimulated``), which read that navigator view,
-the production star model, which reads the scene's stars as the ``sim`` catalog, and the
-production body, ring, and haze models wherever the observation registers what they read in
-oops. From there the same techniques run and produce the same ``NavResult``.
+``scene_view``, the navigator builds the simulated body model (``NavModelBodySimulated``),
+which reads that navigator view, the production star model, which reads the scene's stars
+as the ``sim`` catalog, and the production body, ring, and haze models wherever the
+observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 
 Which model navigates a simulated frame follows from what the scene states:
 
-- A body that oops draws, which is every ellipsoid except ``TITAN``, is navigated by
-  ``NavModelBody``.
+- A body that oops draws, which is every ellipsoid, is navigated by ``NavModelBody``.
   A polyhedral mesh is navigated by ``NavModelBodySimulated``, because oops does not hold
   it.
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
@@ -7109,22 +7240,20 @@ Which model navigates a simulated frame follows from what the scene states:
   after that override is refused when the scene loads. The check reads the shape the
   navigator is given. A ``nav_override`` can change that shape from the rendered shape.
   A body marked ``navigable: false`` is skipped.
-- A ring system whose ``planet`` is an ellipsoid body that the navigator is given (a body
-  marked ``navigable: false`` is not), that states its ``range_km``, and whose opening
-  angle is not zero, holds a ring plane in oops. Its
-  navigable features are published as the ring catalog of the planet, in km, and
+- Every ring system states its ``planet``, which is an ellipsoid body that the navigator is
+  given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
+  refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
+  oops. Its navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
   pixels in the planet's shadow from the rendered image when ``sky.rings.remove_planet_shadow``
-  is true (the packaged value), scores each feature by its visible
-  arc, and runs the four-pass filter. A ring
-  system that lacks a ring plane, because it leaves out its planet or its range or has an edge-on
-  opening angle, or whose planet has no ring catalog in the configuration, is navigated by
-  ``NavModelRingsSimulated``. Both models never claim one ring
-  system.
+  is true (the packaged value), scores each feature by its visible arc, and runs the
+  four-pass filter. An edge-on ring system lacks a ring plane. The ring model does not run
+  on it, or on a ring system whose planet has no ring catalog in the configuration. The other
+  techniques decide the offset there.
 
-A ramp and a wave are published as the one sharp edge they have. A gap or a ringlet
-whose orbit carries an ``edge_wave`` is published as its inner and outer edges, each without
-the wave. The production ring model predicts those edges without the wave, and the
+A ramp and a wave are published as the one sharp edge they have. A gap or ringlet whose
+orbit carries an ``edge_wave`` is published with both of its edges, each without the wave.
+The production ring model predicts those edges without the wave. The
 renderer draws the wave. The scene therefore tests the offset recovered from edges that carry
 content the navigator does not model. The linear end of a ramp and the damped train of a
 wave are in the image alone, as they are on a real frame. The
@@ -7396,6 +7525,11 @@ frame, a multi-feature ring system for a ring frame, near-empty sky for the
 negative and scattered-light frames.  Scene seeds derive from the real
 frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
+
+A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
+of the frame and the rings clear of the body, or the navigator's ring model emits no ring
+feature from the scene, the pair is left out of both sides and its image id is listed in the
+summary's ``twins_without_rings``.
 
 A star frame's matched scene holds the catalog stars in the real frame's field
 of view.  The navigator's star
@@ -8591,7 +8725,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-11-27 took 49 minutes (2,941 seconds), with other heavy runs
+committed record of 2026-12-21 took 55 minutes (3,303 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, which takes
 about one minute (62 seconds measured on 2026-11-15, 45 of them on
@@ -8615,8 +8749,7 @@ measured when, replacing what.
 See also
 ========
 
-- :doc:`dev_guide_navigation_models_body_simulated`,
-  :doc:`dev_guide_navigation_models_ring_simulated`,
+- :doc:`dev_guide_navigation_models_body_simulated`
   and :ref:`star-simulated-frames` -- the navigator side.
 - :doc:`dev_guide_testing` -- the test kinds the simulator drives, including
   the information-boundary test.

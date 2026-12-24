@@ -449,6 +449,122 @@ The 1990 cruise frames, the library's two Pleiades frames among them, read 1.3 m
 fainter than the 1992 frames, 7.0e7 in total, for a reason not yet known. The zero
 point follows the 1992 frames, as the navigator's star photometry does.
 
+.. _gossi-filter-throughputs:
+
+**Filter throughputs.** ``filters.throughput_e_per_s_per_if`` gives the electrons per
+second a native pixel collects from a surface of I/F 1.0 in sunlight at 5.2 AU, for
+each of the eight positions of the one filter wheel, keyed by the label's
+``FILTER_NAME``. ``filters.clear`` is ``CLEAR``, the filter that the star zero point
+refers to. The values are published. The SSI Calibration Report Part 2 (Klaasen 1993,
+on the calibration volume GO_0001 as ``DOCUMENT/CALRPT2.PDF``), Table 3-8 on report page 27,
+gives the DN per millisecond of a surface of unit reflectivity in sunlight at 5.2 AU, in
+gain state 2, from the best fit to the whole ground calibration at +8 C with the optics
+cover off. The report's gain state 2 is the 100K state, about 380 e-/DN. Each entry is
+the table's value times 1000 and the entry's 100K gain of 377 e-/DN, so a simulated
+100K frame reads the published DN per millisecond. The report puts the systematic
+error of its luminance standard at about 4%.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Table 3-8 (DN/ms)
+     - Entry (e-/s per I/F)
+     - Belton et al. 1992 (DN/ms)
+   * - ``CLEAR``
+     - 32.16
+     - 1.21e7
+     - 35.0
+   * - ``GREEN``
+     - 5.092
+     - 1.92e6
+     - 5.5
+   * - ``RED``
+     - 5.375
+     - 2.03e6
+     - 4.9
+   * - ``VIOLET``
+     - 1.263
+     - 4.76e5
+     - 2.0
+   * - ``IR-7270``
+     - 0.4311
+     - 1.63e5
+     - 0.44
+   * - ``IR-7560``
+     - 0.7373
+     - 2.78e5
+     - 0.78
+   * - ``IR-8890``
+     - 0.1233
+     - 4.65e4
+     - 0.17
+   * - ``IR-9680``
+     - 0.1124
+     - 4.24e4
+     - 0.16
+
+Belton et al. (1992, Table II) list the same quantity from an earlier reduction, with
+an accuracy of about 10%. Their violet value is 1.6 times the report's, and their
+IR-8890 and IR-9680 values are 1.4 times.
+
+Two checks were made on 2026-12-23. The first compares the table with the star zero
+point. A native pixel of 2.0942 arcsec that sees a surface of I/F 1.0 at 5.2 AU, with
+the Sun at V = -26.76, collects 1.41e7 e-/s by the zero point, and the ``CLEAR`` entry
+is 0.86 of that. The Cassini cameras' check of their tables against their zero points
+holds a ratio within 0.25 of 1, and this one falls inside that band.
+
+The second compares the table with real frames. In 11 sequences that image one moon
+through several filters within minutes, on volumes GO_0017 to GO_0023 from 1996 to
+2002, each frame was registered on the sequence's reference frame, and the median
+ratio of the two frames' DN over the moon, less the sky, was taken per millisecond and
+converted to electrons with the report's gain ratios (Table 3-2). Table 3-4 of the
+report gives each filter's response to the spectra of Io, Europa's leading and trailing
+sides, Ganymede, and Callisto, so it predicts each ratio for the moon in view. The
+measured ratio over the predicted one:
+
+* ``RED`` over ``GREEN``: 0.94 to 1.04, on three Io sequences.
+* ``IR-7560`` over ``GREEN``: 1.02 to 1.25, with a mean of 1.14, on three Io and two
+  Europa sequences.
+* ``VIOLET`` over ``GREEN``: 0.93 on Ganymede and 0.90 on Callisto. On Europa's leading
+  side it is 0.90 and 1.03, and on its trailing side 1.73. On Io it is 0.55 to 0.74,
+  over ``GREEN`` or ``RED``. Table 3-4's violet factor for Io runs from 25 to 86 between
+  its whitest and reddest terrain, so the ratio on Io and Europa follows the terrain in
+  view. ``VIOLET`` over ``CLEAR`` on one Io sequence is 0.73, which agrees with the Io
+  ratios over ``GREEN``.
+* ``IR-9680`` over ``GREEN``: 1.48 on Ganymede, 1.52 on Callisto, and 1.56 to 1.80 on
+  three Europa sequences. On Io, over ``IR-7560``, it is 1.35.
+* ``IR-8890`` over ``GREEN``: 1.63 on Europa. On Io it is 1.56 over ``RED`` and 1.33 over
+  ``IR-7560``.
+
+The real frames therefore read ``IR-8890`` and ``IR-9680`` about 1.5 times brighter,
+relative to ``GREEN``, than the report predicts, and ``IR-7560`` about 1.14 times
+brighter. These frames cannot separate a change in the camera after launch from an
+error in the report's spectra of the moons. The entries keep the report's values. The
+sky beside each moon reads 2 to 8 DN in every filter, which is the bias and dark level.
+
+The frames, by sequence:
+
+* Io, 1996-06-27: C0349746300R, C0349746313R, C0349746326R, and C0349746336R.
+* Io, 1996-12-17: C0374493500R and C0374493623R.
+* Io, 1997-09-18: C0413570407R, C0413570900R, and C0413571407R.
+* Io, 1999-10-11: C0520873465R, C0520873478R, and C0520873500R.
+* Io, 2000-12-30: C0584333978R, C0584333985R, C0584334178R, and C0584334185R; and
+  C0584396678R, C0584396685R, C0584396878R, and C0584396885R.
+* Europa, 1996-09-07: C0360063900R, C0360063913R, and C0360063926R.
+* Europa, 1997-06-27: C0401727700R, C0401727726R, C0401727733R, C0401727765R, and
+  C0401727772R.
+* Europa, 2002-01-18: C0639063400R, C0639063413R, C0639063426R, and C0639063433R.
+* Ganymede, 2001-05-25: C0605087600R, C0605087900R, and C0605088200R.
+* Callisto, 2001-05-26: C0605271600R, C0605271900R, and C0605272200R.
+
+The entry does not state ``filters.reference_sun_distance_au``. A scene renders the 5.2
+AU rate at any Sun distance, and a scene that does not set a filter keeps the detector
+block's nominal scale, ``signal_full_scale_e`` over ``exposure_ref_sec``, 2.7e5 e-/s per I/F.
+The Venus and Earth frames of 1990 were taken through the optics cover, which the
+report's Table 3-9 puts at 0.39 of the ``CLEAR`` value; the simulator does not model
+the cover.
+
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis: a ``k2``-dominated pincushion reaching about
@@ -671,6 +787,13 @@ Open items
   the same settings, and the cause is not known. The star limit uses the 1992 scale.
 * The filter offsets are the published solar filter factors, which the few stars
   measured through filters do not confirm.
+* The simulator's filter throughputs are the published ground calibration, and real
+  frames read ``IR-8890`` and ``IR-9680`` about 1.5 times brighter, and ``IR-7560``
+  about 1.14 times brighter, relative to ``GREEN`` (see :ref:`the filter throughputs
+  <gossi-filter-throughputs>`).
+* The simulator's filter table holds at 5.2 AU and does not scale with the Sun distance.
+  A scene that does not set a filter renders at 2.7e5 e-/s per I/F, 1/45 of the ``CLEAR``
+  entry and 1/7 of the ``GREEN`` entry.
 * ``from_file`` carries a TODO saying the extended-FOV margin branch belongs
   somewhere shared.
 * The simulator's PSF wing is not determined by the 1992 star frames, and the

@@ -1,8 +1,8 @@
 {
-  "confidence": 0.9290824053255564,
-  "confidence_rank": "high",
-  "offset_du_px": 2.1171313157934164,
-  "offset_dv_px": 1.6597260566524628,
+  "confidence": 0.8110746884259794,
+  "confidence_rank": "medium",
+  "offset_du_px": 1.9304090086455017,
+  "offset_dv_px": 1.476875639517933,
   "scene_name": "roll_ring_edges",
   "status": "success"
 }

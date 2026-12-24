@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     'PERSPECTIVE_SAFETY_FACTOR',
+    'RING_EDGE_TOLERANCE_PX',
     'UNBOUNDED_EXTENTS_PX',
     'WHOLE_GRID_PX',
     'BodyView',
@@ -77,6 +78,12 @@ CameraProjection = Literal['auto', 'perspective', 'orthographic']
 #: The exact gap measured over radii of 5 to 300 px, focal lengths of 1e3 to 1e5 px, and
 #: angles off the axis of 0 to 25 degrees is at most 1.57 times the bound.
 PERSPECTIVE_SAFETY_FACTOR = 1.6
+
+#: How far, in pixels, oops may put the worst ring edge from the renderer's.  Both are the
+#: view of one pinhole camera at the ring system's range, so they differ by rounding alone.
+#: The automatic projection of a ring system with a navigable feature draws in perspective
+#: wherever the two views differ by this much.
+RING_EDGE_TOLERANCE_PX = 0.01
 
 
 @dataclass(frozen=True)
@@ -397,13 +404,14 @@ def uses_perspective(
     offset_px: float,
     focal_px: float,
     supersampling: int,
+    tolerance_px: float | None = None,
 ) -> bool:
     """Whether a body or a ring system is drawn in perspective.
 
     ``perspective`` and ``orthographic`` decide it outright.  ``auto`` draws in
     perspective when :data:`PERSPECTIVE_SAFETY_FACTOR` times the closed-form gap bound
-    reaches :func:`perspective_cutoff_px`.  A drawing whose two views differ by less than
-    a subpixel stays orthographic.
+    reaches :func:`perspective_cutoff_px`, or reaches ``tolerance_px`` when that is given
+    and smaller.  A drawing whose two views differ by less than that stays orthographic.
 
     Parameters:
         mode: The scene's camera projection.
@@ -411,6 +419,9 @@ def uses_perspective(
         offset_px: The object center's distance from the optical axis, in pixels.
         focal_px: The focal length, in pixels.
         supersampling: The drawing's supersampling along each axis.
+        tolerance_px: The gap, in pixels, that an object predicted in the pinhole view may
+            differ from its drawing by; None for an object whose drawing only has to be
+            indistinguishable to a subpixel.
 
     Returns:
         True for a perspective drawing.
@@ -418,7 +429,10 @@ def uses_perspective(
     if mode != 'auto':
         return mode == 'perspective'
     bound = perspective_gap_bound_px(reach_px, offset_px=offset_px, focal_px=focal_px)
-    return PERSPECTIVE_SAFETY_FACTOR * bound >= perspective_cutoff_px(supersampling)
+    cutoff = perspective_cutoff_px(supersampling)
+    if tolerance_px is not None:
+        cutoff = min(cutoff, tolerance_px)
+    return PERSPECTIVE_SAFETY_FACTOR * bound >= cutoff
 
 
 def sight_turn(axis_du: float, axis_dv: float, focal: float) -> NDArrayFloatType:
@@ -755,13 +769,7 @@ def _sight_block(
         returns them.
     """
     semi = (geometry.semi_a, geometry.semi_b, geometry.semi_c)
-    semi_a_outline = (
-        geometry.semi_a
-        if geometry.sin_lat == 0.0
-        else float(
-            stable_hypot(geometry.semi_a * geometry.cos_lat, geometry.semi_c * geometry.sin_lat)
-        )
-    )
+    semi_a_outline, semi_b_outline = geometry.outline_semi_axes
     (cam_x, cam_y, cam_z), (dx, dy, dz) = view_sight_directions(
         dv, du, view=view, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
@@ -770,9 +778,16 @@ def _sight_block(
     on_y = cam_y * camera_scale
     on_z = cam_z * camera_scale
     along_sq = dx * dx + dy * dy + dz * dz
-    cross_x = -on_z * dy
-    cross_y = on_z * dx - on_x * dz
-    cross_z = on_x * dy
+    if geometry.turn is None:
+        # The camera of a body that only the latitude tips lies in the plane of the pole
+        # and semi-axis c, so its component along semi-axis b is zero.
+        cross_x = -on_z * dy
+        cross_y = on_z * dx - on_x * dz
+        cross_z = on_x * dy
+    else:
+        cross_x = on_y * dz - on_z * dy
+        cross_y = on_z * dx - on_x * dz
+        cross_z = on_x * dy - on_y * dx
     miss_sq = (cross_x**2 + cross_y**2 + cross_z**2) / along_sq
     closest_x = (dy * cross_z - dz * cross_y) / along_sq
     closest_y = (dz * cross_x - dx * cross_z) / along_sq
@@ -783,7 +798,7 @@ def _sight_block(
     point_y = (closest_y - back * dy) / norm * semi[1]
     point_z = (closest_z - back * dz) / norm * semi[2]
     first, second, _toward = geometry.to_view(point_x, point_y, point_z)
-    outline_sq = (first / semi_a_outline) ** 2 + (second / geometry.semi_b) ** 2
+    outline_sq = (first / semi_a_outline) ** 2 + (second / semi_b_outline) ** 2
     # A line of sight is a ray from the camera.  Its line meets the body behind the camera
     # when the ray points away from the body's center and the camera is outside the body.
     # Those pixels are far outside the body, since the camera does not see it there.

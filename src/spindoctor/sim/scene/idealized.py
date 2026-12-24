@@ -299,6 +299,8 @@ class IdealizedBody:
         semi_c_px: Semi-axis c, in pixels.
         rotation_z: An ellipsoid body's in-plane rotation, in degrees.
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
+        sub_observer_lon_deg: An ellipsoid body's turn about its pole, as the sub-observer
+            longitude, in degrees.
         range_km: The body's distance from the observer, in km.
         mesh_lumpiness: A mesh body's relief amplitude.
         mesh_n_lat: A mesh body's latitude bands.
@@ -380,6 +382,18 @@ class IdealizedBody:
         default=0.0,
         editor=EditorHint(minimum=-90.0, maximum=90.0, decimals=1),
         label='Sub-observer latitude (deg)',
+    )
+    sub_observer_lon_deg: Float | None = optional(
+        'idealized',
+        'The longitude of the point on an ellipsoid body directly below the observer, in '
+        'degrees, which turns the body about its pole. At 0 the end of semi-axis c faces '
+        'the observer when the body is seen equator-on; a longitude moves the point below '
+        'the observer from the end of semi-axis c toward the end of semi-axis b. '
+        '``sub_observer_lat_deg`` then tips the pole. A mesh body is turned by '
+        '``pose_euler_deg`` instead.',
+        default=0.0,
+        editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
+        label='Sub-observer longitude (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',
@@ -853,7 +867,9 @@ class IdealizedScene:
         'ring system through the line of sight of each pixel, ``orthographic`` draws each '
         'about its own center as a camera infinitely far away does. ``auto`` draws an '
         'object in perspective when the perspective drawing moves it from the orthographic '
-        'one by more than a subpixel of its drawing. The camera stands one focal length '
+        'one by more than a subpixel of its drawing. A ring system with a navigable feature '
+        'is drawn in perspective when the move reaches 0.01 pixel, because the navigator '
+        'predicts its edges from the pinhole camera. The camera stands one focal length '
         "(the reciprocal of the frame's plate scale) from each object's center. A ring "
         'system without a range is drawn orthographically in ring-plane pixels.',
         default='auto',

@@ -27,6 +27,7 @@ from oops.surface import Ellipsoid
 from starcat import StarCatalog
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.obs.obs_snapshot_inst import (
     ObsSnapshotInst,
     OopsBodyKey,
@@ -59,6 +60,7 @@ from spindoctor.sim.scene.idealized import (
     NavigatorScene,
 )
 from spindoctor.sim.scene.io import load_sim_scene
+from spindoctor.sim.scene.rules_instrument_config import check_rotation_band_is_fitted
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.sim.shared.body_view import BodyView, sight_turn
@@ -169,22 +171,67 @@ def _is_ellipsoid(body: IdealizedBody) -> bool:
     return body.shape_model in (None, 'ellipsoid')
 
 
+def _semi_axes_ab_px(body: IdealizedBody) -> tuple[float, float]:
+    """The body's semi-axes a and b in pixels, with the defaults oops is given.
+
+    Semi-axis a defaults to 1 pixel and semi-axis b to semi-axis a.  The ellipsoid
+    registered in oops and the haze radius read their axes here and agree.
+    """
+    semi_a = float(body.semi_a_px or 1.0)
+    return semi_a, float(body.semi_b_px or semi_a)
+
+
 def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
     The camera frame is x along u, y along v, z away from the
-    observer.  The pole starts on +v and the sub-observer latitude tips it toward the
-    observer about semi-axis b, and then the in-plane rotation turns all three about
-    the line of sight, the same placement as the image renderer's.
+    observer.  The pole starts on +v with semi-axis b on +u and semi-axis c toward the
+    observer.  The sub-observer longitude turns the body about the pole, carrying the
+    point below the observer from the end of semi-axis c toward the end of semi-axis b,
+    the sub-observer latitude tips the pole toward the observer, and then the in-plane
+    rotation turns all three about the line of sight, the same placement as the image
+    renderer's.
     """
     lat = math.radians(body.sub_observer_lat_deg or 0.0)
+    lon = math.radians(body.sub_observer_lon_deg or 0.0)
     rot = math.radians(body.rotation_z or 0.0)
     pole = np.array([0.0, math.cos(lat), -math.sin(lat)])
-    axis_b = np.array([1.0, 0.0, 0.0])
-    axis_c = np.array([0.0, -math.sin(lat), -math.cos(lat)])
+    if lon == 0.0:
+        axis_b = np.array([1.0, 0.0, 0.0])
+        axis_c = np.array([0.0, -math.sin(lat), -math.cos(lat)])
+    else:
+        cos_lon, sin_lon = math.cos(lon), math.sin(lon)
+        axis_b = np.array([cos_lon, -math.sin(lat) * sin_lon, -math.cos(lat) * sin_lon])
+        axis_c = np.array([-sin_lon, -math.sin(lat) * cos_lon, -math.cos(lat) * cos_lon])
     cos_r, sin_r = math.cos(rot), math.sin(rot)
     turn = np.array([[cos_r, -sin_r, 0.0], [sin_r, cos_r, 0.0], [0.0, 0.0, 1.0]])
     return turn @ pole, turn @ axis_b, turn @ axis_c
+
+
+def _with_rotation_fit(inst_config: CameraBlock, sim_params: Mapping[str, Any]) -> CameraBlock:
+    """The camera block with the scene's own ``fit_camera_rotation``, when it sets one.
+
+    The scene's top-level ``fit_camera_rotation`` wins over the one in its
+    ``instrument_config``, the order in which the rotation-band check reads them.
+
+    In reality ``fit_camera_rotation`` is a per-camera property, but a sim scene is a
+    navigation fixture: it can ask the navigator to solve for a planted roll on top of any
+    instrument's optics (for example Cassini NAC's sharp PSF) without pretending to be a
+    camera that happens to fit rotation.
+
+    Parameters:
+        inst_config: The camera block the observation reads.
+        sim_params: The scene mapping.
+
+    Returns:
+        The block, with the scene's setting when the scene states one.
+    """
+    override = sim_params.get('fit_camera_rotation')
+    if override is None:
+        override = (sim_params.get('instrument_config') or {}).get('fit_camera_rotation')
+    if override is None:
+        return inst_config
+    return dataclasses.replace(inst_config, fit_camera_rotation=bool(override))
 
 
 def build_oops_geometry(
@@ -225,7 +272,7 @@ def build_oops_geometry(
     number = next(_OBSERVATION_COUNTER)
     bodies = list(nav_params.bodies or ())
     ellipsoids = [(i, b) for i, b in enumerate(bodies) if _is_ellipsoid(b)]
-    ring = ring_system_of(nav_params, size_v, size_u)
+    ring = ring_system_of(nav_params)
     scale = nav_params.rad_per_px()
     distances = {index: nav_params.body_range_km(index, config) for index, _ in ellipsoids}
     fov = oops.fov.FlatFOV((scale, scale), (size_u, size_v))
@@ -278,8 +325,7 @@ def build_oops_geometry(
         frame_id = f'SIM{number}_FRAME{index}'
         Cmatrix(np.array([axis_c, -axis_b, pole]), camera_id, frame_id=frame_id)
         angular = scale * distance
-        semi_a = float(body.semi_a_px or 1.0)
-        semi_b = float(body.semi_b_px or semi_a)
+        semi_a, semi_b = _semi_axes_ab_px(body)
         semi_c = float(body.semi_c_px if body.semi_c_px is not None else min(semi_a, semi_b))
         oops_body = Body(body_id, body_id, frame_id)  # type: ignore[no-untyped-call]
         oops_body.apply_surface(  # type: ignore[no-untyped-call]
@@ -856,6 +902,16 @@ class ObsSim(ObsSnapshotInst):
         )
 
         if twin is not None:
+            # A twin keeps its own camera's block, so the band is checked against that
+            # block, and a scene's own ``fit_camera_rotation`` takes effect on it as on a
+            # simulated camera.
+            twin._camera_block = _with_rotation_fit(twin.inst_config, sim_params)
+            check_rotation_band_is_fitted(
+                validate_scene(sim_params, source=label),
+                source=label,
+                config=config,
+                camera_fit=twin.inst_config.fit_camera_rotation,
+            )
             twin.replace_data(img_rendered)
             twin.is_sim_twin = True
             # The real frame is not an ObsSim: see the Returns section.
@@ -869,22 +925,16 @@ class ObsSim(ObsSnapshotInst):
         # orchestrator sees the right units / noise / saturation settings.
         # Validation requires every scene to set its instrument.
         inst_config = scene_camera_block(config, sim_params)
+        check_rotation_band_is_fitted(
+            validate_scene(sim_params, source=label), source=label, config=config
+        )
         if extfov_margin_vu is None:
             extfov_margin_vu = resolve_extfov_margin(
                 inst_config.extfov_margin_vu, config.camera_block('sim').extfov_margin_vu, size_v
             )
 
-        # A scene may toggle camera-rotation fitting independently of the camera
-        # it emulates.  In reality ``fit_camera_rotation`` is a per-camera
-        # property, but a sim scene is a navigation fixture: it can ask the
-        # navigator to solve for a planted roll on top of any instrument's optics
-        # (e.g. Cassini NAC's sharp PSF) without pretending to be a camera that
-        # happens to fit rotation.
-        fit_rotation_override = sim_params.get('fit_camera_rotation')
-        if fit_rotation_override is not None:
-            inst_config = dataclasses.replace(
-                inst_config, fit_camera_rotation=bool(fit_rotation_override)
-            )
+        # A scene may toggle camera-rotation fitting independently of the camera it emulates.
+        inst_config = _with_rotation_fit(inst_config, sim_params)
 
         # The information boundary: nav_params is the scene's navigator view, built
         # from the idealized types with each body's nav_override overlaid (the

@@ -267,6 +267,7 @@ def _coverage_on_frame(
             semi_c_px=semi_axes_px[2],
             rotation_z=_degrees(nav_body.rotation_z),
             sub_observer_lat=_degrees(nav_body.sub_observer_lat_deg),
+            sub_observer_lon=_degrees(nav_body.sub_observer_lon_deg),
             anti_aliasing=1.0,
             view=view,
         )

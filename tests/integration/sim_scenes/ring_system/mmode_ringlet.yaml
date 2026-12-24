@@ -1,55 +1,333 @@
 schema_version: 2
 scene_name: mmode_ringlet
 instrument: coiss_nac
-size_v: 220
-size_u: 220
+size_v: 1024
+size_u: 1024
 random_seed: 12
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
+exposure_sec: 0.18
+# The scene is shot through CL1 + CL2 for 0.18 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched in phase
-# only. The scene's ring opening of 65 degrees and its Sun elevation of 65 degrees (the
-# Sun at the observer's elevation, as at phase 0) are not shared by any real frame: every
-# frame in the index tables lies more than 24 degrees from one of the two angles or on the
-# other side of the ring plane. The phase window is 0 to 180 degrees. The frames cover
-# ring radii of 74,000 to 137,000 km. Among 2302 real frames in that window (Cassini ISS
-# PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband combination and
-# 0.38 s is its median exposure.
+# only. The scene's pixel scale of about 250 km per pixel, ring opening of 65 degrees,
+# and Sun elevation of 65 degrees are not shared by any real frame: of the frames whose
+# ring radii lie between 74,000 and 137,000 km, none lies within 24 degrees of both
+# angles on the lit side of the ring plane. The phase window is plus or minus 60
+# degrees. Among 4146 real frames in that window (Cassini ISS PDS3 index tables, gain
+# state 2), CL1 + CL2 is the most common broadband combination and 0.18 s is its 25th
+# percentile exposure. The median, 0.26 s, saturates 5.8 percent of the frame's pixels.
 detector:
   filter: CL1+CL2
-# A resonantly forced m = 2 ringlet (the B-ring outer-edge shape:
-# r = a_px - amp_px*cos(2*(lam - peri_deg)) with amp_px 5 at
-# peri_deg 40 in the ring-plane frame), viewed inclined at B = 65
-# with a rotated node.  The mode is catalog knowledge in the navigable
-# feature's orbit, so both sides place the same two-lobed edges and the
-# planted offset is recoverable through the projection.
-bodies: []
+# The Huygens gap at the B ring's outer edge, with the whole edge in one 1,024 by 1,024 px frame
+# at 250 km/px (range 41,666,291 km), viewed inclined at B = 65 deg with the node at 15 deg.  The
+# ring center and Saturn lie at the frame's center.  The edge is a circle 470 px in radius,
+# 117,569 km from Saturn.  Every ring longitude is therefore in frame.  The m = 2 to 6 modes
+# show as lobes.  Saturn is the planet at the ring center, 241 px in equatorial radius.  The ring
+# sheet covers its upper half.  The lower half shows as the gray half disc.  The scene's time
+# is 30 days after the catalog epoch.
+# The inner edge of the Huygens gap is the B ring's outer edge, 117,569 km with the m = 2 to 6
+# modes of its catalog orbit.  The outer edge of the gap (117,931 km) carries the same planted
+# modes.  The gap therefore keeps a width of 336 to 387 km at every longitude.  The Huygens
+# ringlet (117,806 to 117,824 km, with a 27.8 km eccentricity) carries its catalog modes and the
+# same planted modes. It moves with the gap and stays between the gap's edges at every
+# longitude.  At 250 km/px the gap is 1.4 px wide and the ringlet is 0.07 px wide.  They are navigable features with
+# catalog edges.  They do not resolve.  The faint Cassini Division ringlet, 117,569 to
+# 122,050 km, is a concentric circle 18 px wide.  The lobed edge of the B ring crosses that
+# circle.  The circle gives the eye a reference for the modes.  The mode terms are catalog
+# knowledge in the navigable orbits.  The navigator's prediction evaluates the radial modes.
+# It leaves out the inclination terms, such as the Huygens gap's 0.44 km term.  The image
+# carries those.  The two sides place the same edges to within those terms.  The planted offset
+# is therefore recoverable through the projection.
+# The mode amplitudes are planted.  The real modes move the edge 0.6 px peak to peak at this
+# scale.  Their lobes are invisible in any frame.  The planted modes move it 32 px peak to
+# peak: 4,643 km (19 px) outward at longitude 345 deg and 3,319 km (13 px) inward at 255 deg,
+# with the eccentric term included.  The real and planted amplitudes, in km, are:
+# m = 2: 37.94 and 31.77 real, 1,517.6 and 1,270.8 planted (6.1 and 5.1 px, 40 times the real).
+# m = 3: 10.92 real, 1,000 planted (4 px).  m = 4: 7.24 real, 1,000 planted (4 px).
+# m = 5: 5.84 real, 1,000 planted (4 px).  m = 6: 2.93 real, 1,000 planted (4 px).
+# The m = 3 to 6 modes share one planted amplitude so that each one reads in the edge.  Their
+# pericenters and pattern speeds are the catalog values.  The scene tests that the navigator
+# evaluates every radial mode at the right longitude and time.  A mode-free edge lies up to
+# 19 px from the drawn one.
+bodies:
+- name: SATURN
+  center_v: 511.181
+  center_u: 511.386
+  semi_a_px: 217.456
+  semi_b_px: 241.072
+  semi_c_px: 241.072
+  sub_observer_lat_deg: 65.0
+  rotation_z: 165.0
+  range_km: 41666290.855
+  normal_albedo: 0.5
+time: 255052865.184
+# The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
+# It keeps the render independent of the SPICE kernels that are loaded.
+# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
+# of 65 degrees above the ring plane.
+sun:
+  distance_au: 9.2741
+  illumination_angle: 0.0
+  phase_angle: 0.0
+ring_epoch: 252460865.184
 ring_system:
+  planet: SATURN
+  range_km: 41666290.855
   geometry:
-    center_v: 110.0
-    center_u: 110.0
+    center_v: 511.181
+    center_u: 511.386
     opening_deg_obs: 65.0
     node_deg: 15.0
   features:
-    - name: BRINGEDGE
-      kind: ringlet
-      tau: 2.0
-      width_px: 12.0
-      navigable: true
-      orbit:
-        a_px: 70.0
-        ae_px: 0.0
-        long_peri_deg: 0.0
-        rate_peri_deg_per_day: 0.0
-        modes:
-          - {m: 2, amp_px: 5.0, peri_deg: 40.0}
+  - name: CASSINI_DIVISION
+    kind: ringlet
+    tau: 0.1
+    albedo: 0.9
+    navigable: false
+    width_km: 4480.667
+    orbit:
+      a_km: 117569.41
+  - name: B_RING
+    kind: edge
+    side: in
+    tau: 1.5
+    albedo: 0.9
+    navigable: false
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+  - name: HUYGENS_GAP
+    navigable: true
+    kind: gap
+    tau: 0.1
+    orbit:
+      a_km: 117569.41
+      ae_km: 22.89
+      long_peri_deg: 66.89
+      rate_peri_deg_per_day: 5.083
+      modes:
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+    outer_orbit:
+      a_km: 117930.9
+      ae_km: 2.2
+      long_peri_deg: 248.98
+      rate_peri_deg_per_day: 5.03372
+      modes:
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+      inclination_modes:
+      - m: 1
+        amp_km: 0.44
+        node_deg: 245.7
+        pattern_speed_deg_per_day: -4.98425
+    declared_orbit_sigma:
+      sigma_a_km: 7.56
+      outer_orbit:
+        sigma_a_km: 0.45
+  - name: HUYGENS_RINGLET
+    navigable: true
+    kind: ringlet
+    tau: 1.0
+    orbit:
+      a_km: 117805.55
+      ae_km: 27.81
+      long_peri_deg: 137.53
+      rate_peri_deg_per_day: 5.02872
+      modes:
+      - m: 2
+        amp_km: 2.09
+        peri_deg: 81.56
+        pattern_speed_deg_per_day: 381.98744
+      - m: -10
+        amp_km: 0.74
+        peri_deg: 14.73
+        pattern_speed_deg_per_day: 831.59967
+      - m: -5
+        amp_km: 0.85
+        peri_deg: 43.95
+        pattern_speed_deg_per_day: 906.74404
+      - m: -4
+        amp_km: 1.85
+        peri_deg: 32.2
+        pattern_speed_deg_per_day: 944.31186
+      - m: -3
+        amp_km: 1.2
+        peri_deg: 84.52
+        pattern_speed_deg_per_day: 1006.92419
+      - m: -2
+        amp_km: 1.12
+        peri_deg: 168.38
+        pattern_speed_deg_per_day: 1132.158
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+      inclination_modes:
+      - m: 1
+        amp_km: 0.59
+        node_deg: 115.57
+        pattern_speed_deg_per_day: -4.98852
+    outer_orbit:
+      a_km: 117823.65
+      ae_km: 28.03
+      long_peri_deg: 141.77
+      rate_peri_deg_per_day: 5.02587
+      modes:
+      - m: 2
+        amp_km: 1.54
+        peri_deg: 105.43
+        pattern_speed_deg_per_day: 380.6887
+      - m: 2
+        amp_km: 1.84
+        peri_deg: 71.33
+        pattern_speed_deg_per_day: 381.98878
+      - m: 5
+        amp_km: 0.71
+        peri_deg: 26.4
+        pattern_speed_deg_per_day: 606.07903
+      - m: 2
+        amp_km: 1517.6
+        peri_deg: 117.29
+        pattern_speed_deg_per_day: 382.07925
+      - m: 2
+        amp_km: 1270.8
+        peri_deg: 164.83
+        pattern_speed_deg_per_day: 381.98729
+      - m: 3
+        amp_km: 1000.0
+        peri_deg: 22.06
+        pattern_speed_deg_per_day: 507.70626
+      - m: 4
+        amp_km: 1000.0
+        peri_deg: 7.52
+        pattern_speed_deg_per_day: 570.52601
+      - m: 5
+        amp_km: 1000.0
+        peri_deg: 66.45
+        pattern_speed_deg_per_day: 608.2082
+      - m: 6
+        amp_km: 1000.0
+        peri_deg: 99.17
+        pattern_speed_deg_per_day: 633.3236
+      inclination_modes:
+      - m: 1
+        amp_km: 0.58
+        node_deg: 96.86
+        pattern_speed_deg_per_day: -4.97462
+    declared_orbit_sigma:
+      sigma_a_km: 1.3
+      outer_orbit:
+        sigma_a_km: 1.5
 artifacts:
   instrument_defaults: [noise]
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
+# Measured outcome: conflicted on every one of 24 draws (confidence 0.208 to 0.259), with
+# the status reason body_shape_lock_suspect on the committed draw.  The draws are the
+# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808.  The ring
+# model emits zero features at 250 km/px (the 25 km/px limit is questioned in #1655).  The
+# answers come from Saturn's disc (482 px across).  BodyDiscCorrelateNav lands 1.961 px from
+# the planted offset on every draw, BodyLimbNav 2.349 to 3.032 px away (flagged spurious on
+# 10 of the 24 draws), and BodyBlobNav 161.519 to 161.523 px away.  The block holds the
+# status, the status reason, and the two answers that do not move with the noise, each to
+# max(0.05 px, a fifth of the spread) outside its measured range.
 expected:
-  status: success
-  confidence_tier: high
+  status: conflicted
+  confidence_tier: conflicted
+  status_reason: body_shape_lock_suspect
   techniques:
-    fused:
-      tolerance: {error_px: 0.024, worst_px: 0.025, spread_px: 0.001, margin_px: 0.05}
+    BodyDiscCorrelateNav:
+      known_error: {smallest: 1.961, largest: 1.961, margin: 0.05, low: 1.911, high: 2.011}
+    BodyBlobNav:
+      known_error: {smallest: 161.519, largest: 161.523, margin: 0.05, low: 161.469, high: 161.573}

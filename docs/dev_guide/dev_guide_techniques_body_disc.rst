@@ -159,14 +159,23 @@ On those 76 frames, the high-pass refinement gives a median per-axis error of
 0.32 / 0.31 px. The median distance from the star solution hardly changes, from 0.507 to
 0.509 px. The mean distance falls from 0.923 to 0.851 px, and 43 frames improve by more
 than 0.05 px while 19 get worse by as much. 7% of the high-pass answers still stop at the
-window edge with the surface still rising, and nothing marks them.
+window edge with the surface still rising. The refinement records each axis on which it
+stopped at its window's border, as
+:attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v` and
+:attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u`, and
+the translation covariance on that axis gains the window's half-width squared (0.25 px²).
+The stop does not flag the answer spurious and does not enter the confidence formula,
+though the wider sigma can lower the confidence tier.
 
-That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks a peak
-at the edge of the whole translation search window. Either of two conditions sets it: the
-integer peak lies one pixel inside the search window's edge, or the answer lies within
-2 px of that edge. The first catches a peak at the edge even when the high-pass window has
-carried the answer more than a pixel inward from it; the second flags an answer near the
-edge even when its integer peak is not one pixel inside it.
+That half-pixel window is unrelated to the result's ``at_edge`` flag, which marks an
+answer that may be only the best cell inside the whole translation search window. The
+correlation surface is computed beyond that window, but peaks are drawn only from inside
+it. Either of two conditions sets the flag: a cell next to the integer peak and beyond the
+window holds a higher correlation, which happens when the surface's true maximum lies
+beyond the window, or the refined answer reaches the window's bound on an axis. A higher
+cell inside the window does not count, since it belongs to another candidate's peak. An
+integer peak that is the local maximum of the surface is kept even one pixel inside the
+window's edge.
 
 **Known weakness.** Bright structure that the template leaves out, lying against a modeled
 limb, pulls the high-pass maximum about 2.7 times further than the raw one. Examples are a
@@ -372,7 +381,7 @@ Restrictions and assumptions
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus four
+The reported covariance is a matched-filter (peak-curvature) statistical term plus five
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned
@@ -398,14 +407,18 @@ body size and resolution instead of pinning to a constant floor:
   body's uncertainty is larger in absolute pixels than a small body's;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
   camera distortion, sub-pixel interpolation);
+- a **window-stop** term, 0.25 px² (the half-width of the refinement's window squared) on
+  each axis along which the refinement stopped at its window's border, since the sampled
+  maximum sits on that border and the true one may lie beyond it;
 - an **outside-light** term ``outside_light_shift_px**2``, the distance the answer moves
   when the light far from the template is replaced by the sky level (see "Outside-light
   probe" above). Light the template leaves out pulls the refinement, and this move is a
   sensitivity measurement of that pull, not a bound on it.
 
 The covariance still does not model the compositing bias when bodies are
-near-occluding. When the chosen peak sits within the at-edge tolerance of any axis bound,
-the result is flagged :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
+near-occluding. When the chosen peak is on the slope of a higher peak beyond the search
+window, or the refined offset reaches an axis bound, the result is flagged
+:attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.at_edge` and the
 hard-zero gate forces confidence to zero. The pyramid-consistency check flags peaks that
 drift across levels as
 :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.spurious`.
@@ -565,6 +578,11 @@ Diagnostics
   When the final pass finds a peak, this is the measured move. When it finds none, the
   technique records 0.0, so a recorded 0.0 does not tell a measured zero from a missing
   measurement.
+- :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_v` and
+  :attr:`~spindoctor.nav_technique.diagnostics.BodyDiscDiagnostics.window_stopped_u` — True
+  when the sub-pixel refinement stopped at the border of its window along that axis. The
+  window's half-width squared is added to that axis's variance; not in the confidence
+  formula.
 
 Call path
 ---------

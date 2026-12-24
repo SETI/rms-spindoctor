@@ -15,6 +15,10 @@ the configured color term would change with it.  A query that stops at the star 
 the record marks the frame ``budget_reached`` and the fit leaves it out.  The query reports
 the stop itself, since its last steps can leave the list shorter than the budget.
 
+A camera whose parameters set ``width_agree_px`` also gets the width rule: when the strict
+fix is refused, a looser vote may fix the frame for the star width alone, and its stars are
+recorded under ``width_stars``, never ``stars`` (:func:`width_accepts` is the sharpness test).
+
 The record also holds the galactic latitude of the frame's center, from the frame's pointing
 (:func:`galactic_latitude`): a field near the galactic plane holds stars below the catalog's
 depth and stars reddened by dust, and the fit can leave such frames out.
@@ -65,7 +69,7 @@ from util.star_photometry.star_field import (
     highpass,
     robust_sigma,
 )
-from util.star_photometry.star_pointing import apply_fix, find_pointing
+from util.star_photometry.star_pointing import PointingFix, apply_fix, find_pointing
 
 from spindoctor.config.config import Config
 from spindoctor.nav_model.stars.catalog import search_catalogs
@@ -159,6 +163,19 @@ class MeasureParams:
             are dropped as a defective line (see
             :func:`util.star_photometry.star_field.detect_peaks`); a camera whose star fields
             hold several stars above the threshold on most lines raises it.
+        width_agree_px: The width rule's agreement radius, looser than ``agree_px``: a width
+            needs each peak to be a catalog star, not the pointing to a few tenths of a pixel.
+            None leaves the width rule off.
+        width_min_agree: Fewest agreeing stars of the width rule's fix.  Its chance bound is
+            ``max_chance_probability``, as the strict fix's.
+        width_match_px: A star's peak must lie within this distance of its predicted position
+            under the width rule's fix (the pointing uncertainty of that fix).
+        width_min_sigma: A star narrower than this (fitted circular sigma, pixels) is taken for
+            a cosmic ray, whose core is sharper than the optics allow.
+        width_max_residual: A star whose fit leaves a residual (rms over the peak) above this is
+            taken for a blemish or a blend.
+        width_max_axis_ratio: A source whose elliptical fit is more elongated than this
+            (major over minor sigma) is taken for a cosmic-ray track or a blemish.
     """
 
     catalog_depth_mag: float
@@ -192,6 +209,12 @@ class MeasureParams:
     highpass_subsample: int = 1
     missing_value: float | None = None
     max_peaks_per_line: int = 4
+    width_agree_px: float | None = None
+    width_min_agree: int = 2
+    width_match_px: float = 3.0
+    width_min_sigma: float = 0.6
+    width_max_residual: float = 0.15
+    width_max_axis_ratio: float = 2.0
 
 
 #: Maps navigator-image array-index positions to photometric-image positions.
@@ -346,15 +369,117 @@ def measure_frame(
         min_agree=params.min_agree,
         max_chance_probability=params.max_chance_probability,
     )
-    fix_record = asdict(fix)
-    agreeing_global = [int(voters[k]) for k in fix.agreeing]
-    fix_record['agreeing'] = agreeing_global
-    fix_record['agreeing_vmag'] = [float(vmag[k]) for k in agreeing_global]
-    record['fix'] = fix_record
-    if not fix.accepted:
+    record['fix'] = _fix_record(fix, voters, vmag)
+    context = _StarContext(
+        stars=stars,
+        pv=pv,
+        pu=pu,
+        vmag=vmag,
+        center=center,
+        nav=nav,
+        hp=hp,
+        phot=phot,
+        to_phot=to_phot,
+        occluded=occluded,
+    )
+    if fix.accepted:
+        record['stars'] = _measure_stars(context, fix, voters, params, width_only=False)
+        record['sky_sigma_phot'] = _median_sky_sigma(record['stars'])
         return record
+    if params.width_agree_px is None:
+        return record
+    # The width rule: a width needs only that each peak be a catalog star, not the pointing to
+    # a few tenths of a pixel, so a looser pairing (still held to the chance bound) may fix the
+    # frame when the strict one cannot.  Its stars are kept apart from the frame's ``stars``,
+    # which the limit and zero-point fits read.
+    loose = find_pointing(
+        pv[voters],
+        pu[voters],
+        peaks,
+        center_vu=center,
+        search_px=params.search_px,
+        vote_bin_px=params.vote_bin_px,
+        agree_px=params.width_agree_px,
+        min_agree=params.width_min_agree,
+        max_chance_probability=params.max_chance_probability,
+    )
+    record['width_fix'] = _fix_record(loose, voters, vmag)
+    if loose.accepted:
+        record['width_stars'] = _measure_stars(context, loose, voters, params, width_only=True)
+    return record
 
-    tv, tu = apply_fix(fix, pv, pu, center)
+
+def _fix_record(fix: PointingFix, voters: NDArray[np.intp], vmag: FloatArray) -> dict[str, Any]:
+    """Return a pointing fix as a record, its agreeing stars as catalog-list indexes.
+
+    Parameters:
+        fix: The fix.
+        voters: The catalog-list index of each voting star, in the fix's order.
+        vmag: V magnitude of every catalog star.
+
+    Returns:
+        The record.
+    """
+    out = asdict(fix)
+    agreeing_global = [int(voters[k]) for k in fix.agreeing]
+    out['agreeing'] = agreeing_global
+    out['agreeing_vmag'] = [float(vmag[k]) for k in agreeing_global]
+    return out
+
+
+@dataclass(frozen=True)
+class _StarContext:
+    """What measuring a frame's stars at a fix reads, which does not depend on the fix.
+
+    Attributes:
+        stars: The catalog stars.
+        pv: Predicted line of each catalog star.
+        pu: Predicted sample of each catalog star.
+        vmag: V magnitude of each catalog star.
+        center: The field center.
+        nav: The navigator's image.
+        hp: The navigator's image, high-passed.
+        phot: The photometric image.
+        to_phot: Maps navigator-image positions into ``phot``.
+        occluded: Whether a body or ring hides a predicted position.
+    """
+
+    stars: list[Any]
+    pv: FloatArray
+    pu: FloatArray
+    vmag: FloatArray
+    center: tuple[float, float]
+    nav: FloatArray
+    hp: FloatArray
+    phot: FloatArray
+    to_phot: PhotMap
+    occluded: Callable[[float, float], bool]
+
+
+def _measure_stars(
+    context: _StarContext,
+    fix: PointingFix,
+    voters: NDArray[np.intp],
+    params: MeasureParams,
+    *,
+    width_only: bool,
+) -> list[dict[str, Any]]:
+    """Measure every catalog star inside the field at a pointing fix.
+
+    Parameters:
+        context: The frame's stars and images.
+        fix: The accepted fix.
+        voters: The catalog-list index of each voting star, in the fix's order.
+        params: Measurement parameters.
+        width_only: Whether the fix is the width rule's looser one, which widens the
+            detection search to ``width_match_px``.
+
+    Returns:
+        One record per star.
+    """
+    nav, hp, phot = context.nav, context.hp, context.phot
+    pv, pu, vmag = context.pv, context.pu, context.vmag
+    tv, tu = apply_fix(fix, pv, pu, context.center)
     inside = np.nonzero(
         (tv >= params.edge_px)
         & (tv < nav.shape[0] - params.edge_px)
@@ -363,18 +488,19 @@ def measure_frame(
     )[0]
     # A star with a conflict (such as STAR, for an overlap) keeps it, so whether a body or
     # ring hides the star is also kept on its own.
-    hidden = {int(k) for k in inside if occluded(float(pv[k]), float(pu[k]))}
+    hidden = {int(k) for k in inside if context.occluded(float(pv[k]), float(pu[k]))}
     for k in hidden:
-        if not stars[k].conflicts:
-            stars[k].conflicts = 'BODY OR RING'
-    phot_v, phot_u = to_phot(tv[inside], tu[inside])
+        if not context.stars[k].conflicts:
+            context.stars[k].conflicts = 'BODY OR RING'
+    phot_v, phot_u = context.to_phot(tv[inside], tu[inside])
     hp_levels = np.unique(hp[np.isfinite(hp)])
     phot_levels = np.unique(phot[np.isfinite(phot)])
     blended = _blend_flags(tv, tu, vmag, inside, params)
-    record['stars'] = [
+    agreeing = {int(voters[k]) for k in fix.agreeing}
+    return [
         _measure_star(
             int(k),
-            stars[k],
+            context.stars[k],
             float(tv[k]),
             float(tu[k]),
             float(phot_v[j]),
@@ -385,14 +511,13 @@ def measure_frame(
             hp_levels=hp_levels,
             phot_levels=phot_levels,
             blended=blended[j],
-            agreeing=int(k) in set(agreeing_global),
+            agreeing=int(k) in agreeing,
             params=params,
+            width_only=width_only,
         )
         | {'occluded': int(k) in hidden}
         for j, k in enumerate(inside)
     ]
-    record['sky_sigma_phot'] = _median_sky_sigma(record['stars'])
-    return record
 
 
 def _blend_flags(
@@ -531,6 +656,7 @@ def _measure_star(
     blended: bool,
     agreeing: bool,
     params: MeasureParams,
+    width_only: bool = False,
 ) -> dict[str, Any]:
     """Measure one catalog star at its fixed position.
 
@@ -549,6 +675,8 @@ def _measure_star(
         blended: Whether another catalog star blends it (see :func:`_blend_flags`).
         agreeing: Whether the star was one of the pointing fix's agreeing stars.
         params: Measurement parameters.
+        width_only: Whether the fix is the width rule's looser one, which widens the
+            detection search to ``width_match_px``.
 
     Returns:
         The star's record.
@@ -575,7 +703,7 @@ def _measure_star(
         hp,
         v,
         u,
-        search_px=params.detect_search_px,
+        search_px=params.width_match_px if width_only else params.detect_search_px,
         noise_inner=params.noise_inner,
         noise_outer=params.noise_outer,
         box_half=params.box_half,
@@ -634,7 +762,41 @@ def _measure_star(
     )
     if clean:
         _add_psf(out, nav, params)
+    if params.width_agree_px is not None:
+        out['width_ok'] = width_accepts(out, params)
     return out
+
+
+def width_accepts(star: dict[str, Any], params: MeasureParams) -> bool:
+    """Return whether a measured star passes the width rule's sharpness test.
+
+    The star must be detected (the fit is attempted on peak signal-to-noise alone, which a
+    single spiked pixel can reach), and isolated, unsaturated, and unsmeared, with a PSF fit
+    whose circular sigma is at least ``width_min_sigma`` (a
+    cosmic ray is sharper than the optics), whose residual is at most ``width_max_residual``,
+    and whose elliptical axes differ by at most ``width_max_axis_ratio`` (a track or blemish
+    is elongated).  The fitted center must also lie within ``width_match_px`` of the predicted
+    position: the detection search picks the brightest pixel inside its disk, which can be
+    the wing of a source outside it, and the fit may then move on to that source.
+
+    Parameters:
+        star: The star's record, with its ``psf`` entry when the fit was attempted.
+        params: Measurement parameters.
+
+    Returns:
+        True when the star counts toward the width.
+    """
+    psf = star.get('psf')
+    if psf is None or not star.get('detected', False):
+        return False
+    offset = math.hypot(psf['center_v'] - star['v'], psf['center_u'] - star['u'])
+    return bool(
+        offset <= params.width_match_px
+        and psf['sigma'] >= params.width_min_sigma
+        and psf['sigma'] < params.psf_half - 1
+        and psf['rms_residual'] <= params.width_max_residual
+        and psf['sigma_major'] <= params.width_max_axis_ratio * psf['sigma_minor']
+    )
 
 
 def _add_psf(out: dict[str, Any], nav: FloatArray, params: MeasureParams) -> None:

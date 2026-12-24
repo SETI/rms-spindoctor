@@ -11,6 +11,7 @@ from scipy.ndimage import binary_erosion, distance_transform_edt, gaussian_filte
 
 from spindoctor.config import IMAGE_LOGGER, logged_section
 from spindoctor.support.correlate_subpixel import (
+    CROSS_POWER_WINDOW_HALF_WIDTH_PX,
     HIGHPASS_SIGMA_PX,
     NCC_QUADRATIC_MAX_SHIFT_PX,
     SUBPIXEL_REFINEMENTS,
@@ -709,9 +710,10 @@ def nms_topk(
             ``|dU| < max_offset_vu[1]`` are eligible (strict inequality:
             peaks at the exact window boundary are excluded because they
             signal a clipped search and cannot be trusted; the pyramid
-            driver additionally marks a final peak one pixel inside the
-            boundary, and any final result within 2 pixels of it, as
-            spurious). Signed offsets are derived from the
+            driver additionally marks a final peak as at the edge when a
+            higher neighbor lies on or beyond the boundary; a higher
+            neighbor inside the window does not count).
+            Signed offsets are derived from the
             FFT-convention wrap-around used by :func:`int_to_signed`.
 
     The surface is circular, so the suppression distance is taken around its edges:
@@ -1152,6 +1154,12 @@ def evaluate_candidate(
         ``corr``).  The ``offset`` is the ``(dv, du)`` displacement that carries the
         model onto the image.  A displacement is a difference of two positions, so it
         belongs to no pixel coordinate system and crosses between them unchanged.
+        ``window_stopped_vu`` is a ``(v, u)`` pair of booleans, each True when the
+        refinement stopped at the border of its search window on that axis: the
+        maximum of the upsampled cross-power lies on the border of the grid, or the
+        NCC quadratic fit is limited to ``NCC_QUADRATIC_MAX_SHIFT_PX``.  The flag
+        marks a sampled maximum on the border; it does not bound where the true
+        maximum lies.
 
     Raises:
         ValueError: If ``refinement`` is not one of the names above, or when it is
@@ -1190,6 +1198,10 @@ def evaluate_candidate(
             )
         dy = dy_i + vertex[0]
         dx = dx_i + vertex[1]
+        window_stopped = (
+            abs(vertex[0]) >= NCC_QUADRATIC_MAX_SHIFT_PX,
+            abs(vertex[1]) >= NCC_QUADRATIC_MAX_SHIFT_PX,
+        )
     else:
         if refine_spectrum is None:
             raise ValueError(f'the {refinement} refinement needs a refine_spectrum')
@@ -1199,9 +1211,10 @@ def evaluate_candidate(
         # factor.  Using upsample_factor here caused increasing bias for large
         # factors.  Use a region size that scales with upsample_factor so the true
         # peak (which can be ~0.5*upsample_factor samples from center) is inside the
-        # window.
-        region_v = upsample_factor + 1
-        region_u = upsample_factor + 1
+        # window.  The grid has an odd number of samples so that it reaches as far on
+        # each side of its center; an even one would stop on one side a step sooner.
+        region_v = 2 * int(CROSS_POWER_WINDOW_HALF_WIDTH_PX * upsample_factor) + 1
+        region_u = region_v
         oy = region_v // 2
         ox = region_u // 2
         # The window's center, in steps of 1 / upsample_factor px.  The NCC picked the
@@ -1224,6 +1237,13 @@ def evaluate_candidate(
         upy, upx = np.unravel_index(np.argmax(np.abs(Up)), Up.shape)
         dy = center_v / upsample_factor + (upy - oy) / upsample_factor
         dx = center_u / upsample_factor + (upx - ox) / upsample_factor
+        # A maximum on the grid's border is where the search stopped, not a maximum
+        # found inside it.  A grid with no interior (an upsample factor of 1 gives a
+        # single sample) does not refine, so it never stops.
+        window_stopped = (
+            region_v > 2 and upy in (0, region_v - 1),
+            region_u > 2 and upx in (0, region_u - 1),
+        )
 
     # Quality metric
     peak_val = corr[p, q]
@@ -1254,7 +1274,46 @@ def evaluate_candidate(
         'peak_quality': float(peak_quality.real),
         'peak_val': float(peak_val.real),
         'rc': (int(p), int(q)),
+        'window_stopped_vu': window_stopped,
     }
+
+
+def _higher_neighbor_beyond_window(
+    corr: NDArrayFloatType, rc: tuple[int, int], max_offset_vu: tuple[int, int] | None
+) -> bool:
+    """Tell whether a cell beside a peak, beyond the search window, is higher.
+
+    The surface is circular, so a neighbor past an edge of the array is read from the
+    opposite edge.  A neighbor is beyond the window when its signed lag reaches
+    ``max_offset_vu`` on either axis, the cells :func:`nms_topk` never offers.  A higher
+    neighbor inside the window is another candidate's slope, not a clipped peak, and
+    does not count.  An invalid lag reads ``-inf`` and a NaN compares False, so neither
+    counts as higher.
+
+    Parameters:
+        corr: The circular correlation surface.
+        rc: Row and column of the peak.
+        max_offset_vu: The search window's ``(max_dV, max_dU)``, or None for no window.
+
+    Returns:
+        True when a neighbor beyond the search window is higher; always False without a
+        window.
+    """
+    if max_offset_vu is None:
+        return False
+    corr_v, corr_u = corr.shape
+    peak_val = corr[rc]
+    for dv in (-1, 0, 1):
+        for du in (-1, 0, 1):
+            row = (rc[0] + dv) % corr_v
+            col = (rc[1] + du) % corr_u
+            beyond = (
+                abs(int_to_signed(row, corr_v)) >= max_offset_vu[0]
+                or abs(int_to_signed(col, corr_u)) >= max_offset_vu[1]
+            )
+            if beyond and corr[row, col] > peak_val:
+                return True
+    return False
 
 
 def _candidate_covariance(
@@ -1408,14 +1467,18 @@ def navigate_single_scale_kpeaks(
         ``peak_quality``, ``peak_val``, and ``rc`` (see :func:`evaluate_candidate`), and
         ``all_candidates``, every evaluated candidate with those five keys, sorted by
         quality with the winner first.  It also has ``peak_vu``, the winner's
-        whole-pixel peak as a signed ``(v, u)`` lag before refinement.  With
+        whole-pixel peak as a signed ``(v, u)`` lag before refinement, and
+        ``peak_on_slope``, True when a cell next to that peak and beyond the search
+        window holds a higher correlation.  Each candidate and the winner have
+        ``window_stopped_vu`` (see :func:`evaluate_candidate`).  With
         ``outside_light`` given and a cross-power refinement, it has
         ``outside_light_shift_px``, the distance in pixels the winner's offset moves;
         without them, or when no peak survives, that key is absent.  With
         ``covariance`` True it also has ``cov``, the winner's ``2x2`` covariance, and
         ``sigma_xy``, the square roots of its diagonal; the other candidates carry no
         covariance.  When no peak survives, the offset is ``(0.0, 0.0)``, the quality
-        ``-inf``, ``peak_vu`` ``(0, 0)``, ``all_candidates`` empty, and the covariance
+        ``-inf``, ``peak_vu`` ``(0, 0)``, ``peak_on_slope`` and each ``window_stopped_vu``
+        False, ``all_candidates`` empty, and the covariance
         (when requested) ``1e6`` on each axis.
 
     Raises:
@@ -1484,6 +1547,8 @@ def navigate_single_scale_kpeaks(
             'peak_val': 0.0,
             'rc': (0, 0),
             'peak_vu': (0, 0),
+            'peak_on_slope': False,
+            'window_stopped_vu': (False, False),
             'all_candidates': [],
         }
         if covariance:
@@ -1574,6 +1639,9 @@ def navigate_single_scale_kpeaks(
         int_to_signed(winner['rc'][0], corr_v),
         int_to_signed(winner['rc'][1], corr_u),
     )
+    # Whether the winner is only the best cell inside the search window, on the slope
+    # of a higher peak beyond it.
+    result['peak_on_slope'] = _higher_neighbor_beyond_window(corr, winner['rc'], max_offset_vu)
     if outside_light is not None and refine_spectrum is not None:
         # The refinement reads the image some pixels beyond the model's footprint,
         # through its low-pass and high-pass filters and through the shifts it tries.
@@ -1805,12 +1873,16 @@ def navigate_with_pyramid_kpeaks(
         - quality: The quality of the navigation.
         - metric: The metric used for the navigation.
         - consistency: The consistency of the navigation.
-        - spurious: True if the navigation is spurious, False otherwise.
         - spurious: True if the navigation is spurious, False otherwise.  It is
           True when the quality is below ``quality_thresh`` or NaN, when the
           consistency exceeds ``consistency_tol``, or when ``at_edge`` is True.
-        - at_edge: True if the winning peak lies at the search window's edge, or
-          within 2 pixels of it.
+        - at_edge: True if the winning peak may be only the best cell inside the
+          search window: a cell next to its whole-pixel peak, which can lie beyond the
+          window, has a higher correlation, or the refined offset reaches the
+          window's bound on an axis.  Always False without ``max_offset_vu``.
+        - window_stopped_vu: A ``(v, u)`` pair of booleans, each True when the final
+          pass's sub-pixel refinement stopped at the border of its search window on
+          that axis (see :func:`evaluate_candidate`).
         - prior_overruled: True if a final-pass candidate farther than
           ``consistency_tol`` from the winner has the higher quality before the
           prior penalty, so the full-resolution surface prefers a different answer
@@ -2111,21 +2183,16 @@ def navigate_with_pyramid_kpeaks(
 
     at_edge = False
     if max_offset_vu is not None:
-        # The integer NMS argmax can land at |signed| = max - 1, one row inside the
-        # strict-inequality exclusion: a boundary peak, which cannot be trusted.  The
-        # refinement then moves the reported offset from that whole pixel by up to
-        # 0.5 px with the raw cross-power, 1 px with the NCC quadratic fit, and 1.5 px
-        # with the high-pass cross-power, whose half-pixel window is centered up to
-        # 1 px from the whole pixel (#791).  So the whole-pixel peak itself is tested
-        # against the edge, and any reported offset within 2 px of the boundary is
-        # flagged as well.  For the two refinements that move at most 1 px, the offset
-        # test alone already catches every boundary peak.
-        peak_v, peak_u = result['peak_vu']
-        at_edge = (
-            abs(peak_v) >= max_offset_vu[0] - 1
-            or abs(peak_u) >= max_offset_vu[1] - 1
-            or abs(result['offset'][0]) >= max_offset_vu[0] - 2.0
-            or abs(result['offset'][1]) >= max_offset_vu[1] - 2.0
+        # The search window ends where the model stops: the surface just beyond it is
+        # computed but the candidates are drawn only from inside.  The result is at
+        # the edge when the answer cannot be the surface's maximum: a higher cell
+        # beside the whole-pixel peak and beyond the window, or a refined offset that
+        # reaches the window's bound.  A peak that is the surface's local maximum is
+        # kept even one pixel inside the window.
+        at_edge = bool(
+            result['peak_on_slope']
+            or abs(result['offset'][0]) >= max_offset_vu[0]
+            or abs(result['offset'][1]) >= max_offset_vu[1]
         )
     # Written so a NaN quality fails it: the PSR is NaN when every valid shift lies
     # within the peak's guard radius, as on a tiny frame or template.  Such a peak
@@ -2149,8 +2216,8 @@ def navigate_with_pyramid_kpeaks(
     spurious = (not quality_ok) or (consistency > consistency_tol) or at_edge
     if at_edge:
         logger.debug(
-            'Correlation peak at the max-offset window edge, or within 2 pixels of it; '
-            'marking result spurious'
+            'Correlation peak on the slope of a higher peak beyond the max-offset window, '
+            'or refined offset at its bound; marking result spurious'
         )
 
     # Surface the per-peak telemetry from the final-pass single-scale
@@ -2195,6 +2262,7 @@ def navigate_with_pyramid_kpeaks(
         'consistency': consistency,
         'spurious': bool(spurious),
         'at_edge': bool(at_edge),
+        'window_stopped_vu': result['window_stopped_vu'],
         'prior_overruled': bool(prior_overruled),
         'used_gradient': bool(use_gradient),
         'top_k_peaks': top_k_peaks,

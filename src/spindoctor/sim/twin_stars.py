@@ -15,7 +15,7 @@ real filter does, so the filter decides how many of the stars can be seen, in th
 in the real frame.
 
 A star that lies behind a body or an opaque ring in the real frame is left out, because
-the real frame can't show it and the twin has no body or ring to hide it.  The test is
+the real frame can't show it and a twin draws no ring to hide it.  The test is
 the navigator's (``mark_body_and_ring_conflicts``), with the same bodies, the same window
 of ``stars.body_conflict_margin`` pixels around the star, the same opaque annuli, and the
 same opaque fraction.  The navigator skips a star that carries a conflict, such

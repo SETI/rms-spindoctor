@@ -82,7 +82,7 @@ def test_log_key_of_a_real_model_is_its_family() -> None:
 
 def test_log_key_of_a_simulated_model_is_the_same_family() -> None:
     """A simulated model collapses onto its real sibling's key, not a variant of it."""
-    assert log_key_for(type('NavModelRingsSimulated', (), {})) == 'rings'
+    assert log_key_for(type('NavModelBodySimulated', (), {})) == 'body'
 
 
 def test_log_key_strips_both_suffixes_in_either_order() -> None:
