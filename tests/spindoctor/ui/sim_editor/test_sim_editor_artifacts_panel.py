@@ -490,6 +490,19 @@ def test_checking_an_unset_bloom_length_writes_a_positive_length(model: Any) -> 
     assert model.sim_params['artifacts']['bloom']['bloom_length'] == 1
 
 
+def test_an_unset_reseau_table_name_is_not_a_number(model: Any) -> None:
+    """A camera that states no reseau table leaves the name unset, never 0.0, in the editor."""
+    _load(model, {**_GENERIC, 'artifacts': {'reseau_scars': {'probability': 0.0}}})
+    _effective(model)
+    row = _row(model, 'reseau_scars', 'positions')
+    assert row._unset_value is None
+    row.set_check.setChecked(True)
+    assert model.sim_params['artifacts']['reseau_scars']['positions'] == ''
+    frame = FrameFacts(size_v=100, size_u=140, binning=1, full_well_e=1.0e5)
+    cfg = {'probability': 0.0, 'positions': None, 'patch_radius_px': 4, 'mark_count': 202}
+    assert unset_render_values('reseau_scars', cfg, frame)['positions'] is None
+
+
 def test_camera_bias_shows_under_its_detector_artifacts(model: Any) -> None:
     """nhlorri's bias structure shows the camera's values under its detector artifacts."""
     scene = {'instrument': 'nhlorri', 'size_v': 100, 'size_u': 100, 'random_seed': 1}

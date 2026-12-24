@@ -288,7 +288,9 @@ def _check_artifacts(
 def _check_reseau_positions(
     values: object, *, instrument: str, detector_artifacts: bool, source: str
 ) -> None:
-    """Refuse a reseau_scars mode with no positions table, or one that is not shipped.
+    """Refuse an active reseau_scars mode with no positions table, or one not shipped.
+
+    A mode whose resolved probability is 0 renders nothing, so it needs no table.
 
     Parameters:
         values: The scene's ``reseau_scars`` parameter instance.
@@ -301,12 +303,15 @@ def _check_reseau_positions(
         SimSceneValidationError: If the scene and the camera both name no table, or the
             named table is not one the package ships.
     """
-    positions = resolve_mode_with_catalog(
+    resolved = resolve_mode_with_catalog(
         'reseau_scars',
         mode_scene_map(values),
         instrument,
         detector_artifacts=detector_artifacts,
-    )['positions']
+    )
+    if not float(resolved['probability']) > 0.0:
+        return
+    positions = resolved['positions']
     available = reseau_table_names()
     reads = ['artifacts.reseau_scars.positions', 'instrument']
     if positions is None:
