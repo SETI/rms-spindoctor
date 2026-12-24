@@ -345,8 +345,8 @@ twist on them. Fit the cutouts with ``fit_psf_kernel`` and carry the result to G
 pixels with ``resampled_kernel``, as that section describes. To measure a camera's wing,
 run ``python -m util.star_photometry.voyager_iss_star_psf fit OUT_DIR RECORDS.jsonl ...
 --camera NAC`` (or ``WAC``) on star-limit records; ``--max-texp`` lifts the exposure
-limit. Its summary gives each fitted kernel, the form and kernel it adopts, and the
-adopted kernel's aperture factor. ``python -m util.star_photometry.voyager_iss_star_psf
+limit. Its summary gives each fitted kernel, the form the stars support, the kernel it
+adopts and that kernel's form, and the adopted kernel's aperture factor. ``python -m util.star_photometry.voyager_iss_star_psf
 stretch OUT.json`` measures each camera's GEOMED stretch and area factor.
 
 Frames, attitude, and rotation fitting

@@ -14,6 +14,7 @@ from util.star_photometry.voyager_iss_star_psf import (
     adopted_form,
     aperture_factor,
     aperture_ratio,
+    kernel_form,
     replaces_current,
     star_reason,
     stretch_summary,
@@ -127,6 +128,15 @@ def test_the_power_law_must_buy_more_than_two_in_chi_square(
 ) -> None:
     """The power law's extra parameter is charged two in chi-square."""
     assert adopted_form({'moffat': 9.5, 'power_law': power_law_chi2}) == form
+
+
+@pytest.mark.parametrize(
+    ('replaced', 'form'),
+    [(True, 'power_law'), (False, 'moffat')],
+)
+def test_the_adopted_form_is_that_of_the_adopted_kernel(replaced: bool, form: str) -> None:
+    """A power law that wins on AIC but does not replace the earlier kernel adopts a Moffat."""
+    assert kernel_form('power_law', replaced=replaced) == form
 
 
 @pytest.mark.parametrize(

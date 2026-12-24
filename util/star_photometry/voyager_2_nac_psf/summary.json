@@ -317,6 +317,7 @@
   "moffat": 0.4185374319144639,
   "power_law": 0.42888163626832293
  },
+ "best_candidate_form": "moffat",
  "adopted_form": "moffat",
  "chi2_earlier_raw_kernel": 15.052446610289927,
  "replaces_earlier_raw_kernel": false,

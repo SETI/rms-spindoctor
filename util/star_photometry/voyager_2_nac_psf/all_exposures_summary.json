@@ -317,7 +317,17 @@
   "moffat": 4.206305553160183,
   "power_law": 4.847343002706778
  },
+ "best_candidate_form": "moffat",
  "adopted_form": "moffat",
+ "chi2_earlier_raw_kernel": 992.0518828923109,
+ "replaces_earlier_raw_kernel": true,
+ "adopted_kernel": {
+  "sigma_v": 1.4854826567644586,
+  "sigma_u": 1.4854826567644586,
+  "w": 0.1737910825801809,
+  "r0": 19.99999993684472,
+  "n": 2.2000000078055146
+ },
  "aperture_factor": {
   "earlier raw kernel": 1.023756405555006,
   "adopted kernel": 1.2013408375066026

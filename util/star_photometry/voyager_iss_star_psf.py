@@ -343,6 +343,22 @@ def adopted_form(chi2: dict[str, float]) -> str:
     return 'power_law' if charged['power_law'] < charged['moffat'] else 'moffat'
 
 
+def kernel_form(best_form: str, *, replaced: bool) -> str:
+    """Return the wing form of the kernel a camera adopts.
+
+    A fitted kernel that does not replace the earlier raw kernel leaves that kernel in
+    place, and the earlier raw kernel is a Moffat.
+
+    Parameters:
+        best_form: The form the stars support, from :func:`adopted_form`.
+        replaced: Whether that form's fitted kernel replaces the earlier raw kernel.
+
+    Returns:
+        ``best_form`` when the fitted kernel is adopted, else ``'moffat'``.
+    """
+    return best_form if replaced else 'moffat'
+
+
 def replaces_current(chi2_current: float, chi2_fitted: float, *, form: str, reduced: float) -> bool:
     """Return whether a fitted kernel is a better account of the stars than the current one.
 
@@ -571,7 +587,8 @@ def _main_fit(args: argparse.Namespace) -> None:
         'fitted_power_law_kernel_errors': fits['power_law'][1],
         'chi2': chi2,
         'reduced_chi2': reduced,
-        'adopted_form': form,
+        'best_candidate_form': form,
+        'adopted_form': kernel_form(form, replaced=replaced),
         'chi2_earlier_raw_kernel': chi2_current,
         'replaces_earlier_raw_kernel': replaced,
         'adopted_kernel': adopted,
