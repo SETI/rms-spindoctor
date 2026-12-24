@@ -89,7 +89,8 @@ def _silhouette(
     """
     typed = parse_scene(scene, source='mesh seed rule')
     body = scene['bodies'][0]
-    base = typed.bodies[0].mesh_spec()
+    typed_body = (typed.bodies or ())[0]
+    base = typed_body.mesh_spec()
     spec = MeshBodySpec(
         lumpiness=lumpiness,
         n_lat=base.n_lat,
@@ -99,7 +100,7 @@ def _silhouette(
         detail_octaves=base.detail_octaves,
     )
     km_per_pixel = body_km_per_pixel(typed, 0, scene_readout(typed))
-    semi = typed.bodies[0].semi_axes_px(km_per_pixel)
+    semi = typed_body.semi_axes_px(km_per_pixel)
     image = render_mesh_body_image(
         size=(size[0] * _SCALE, size[1] * _SCALE),
         center=(float(body['center_v']) * _SCALE, float(body['center_u']) * _SCALE),
