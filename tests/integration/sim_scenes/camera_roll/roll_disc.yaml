@@ -46,8 +46,8 @@ offset_rotation_deg: 1.43
 # its reported sigma.  BodyLimbNav fits a roll 0.55 to 0.57 deg short of the planted one,
 # with a reported sigma of 1.7 deg.  BodyDiscCorrelateNav and BodyBlobNav do not report an
 # angle, so their shifts are stated with the roll agreed in the first pass, and the short
-# roll moves each of them about 2.7 px at the moon's 304 px from the boresight.  Each
-# technique's known error is held to a band with the rule of sim_truth.py:
+# roll moves each of them by the shortfall in radians times the moon's 304 px from the
+# boresight.  Each technique's known error is held to a band with the rule of sim_truth.py:
 # - BodyDiscCorrelateNav lands 2.73 to 2.85 px off.  Its answer is the fused answer.
 # - BodyLimbNav lands 2.85 to 2.95 px off.
 # - BodyBlobNav lands 2.80 to 2.91 px off.
