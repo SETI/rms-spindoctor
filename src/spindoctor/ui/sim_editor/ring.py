@@ -31,6 +31,7 @@ its outer radius.
 """
 
 import dataclasses
+import math
 import re
 import typing
 from collections.abc import Callable, Collection, Mapping
@@ -277,13 +278,28 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
 
 
 def _step(row: FieldRow) -> float:
-    """The smallest increment a number row can show, which a strict bound keeps between two
-    values."""
+    """The smallest increment a number row can show."""
     return float(10.0 ** -int(typing.cast(Any, row.editor).decimals()))
 
 
+def _below(row: FieldRow, bound: float) -> float:
+    """The largest value a number row can show that lies strictly below ``bound``."""
+    step = _step(row)
+    return (math.ceil(bound / step - 1e-9) - 1) * step
+
+
+def _above(row: FieldRow, bound: float) -> float:
+    """The smallest value a number row can show that lies strictly above ``bound``."""
+    step = _step(row)
+    return (math.floor(bound / step + 1e-9) + 1) * step
+
+
 def _shown(row: FieldRow) -> float:
-    """The value shown by a number row: the scene's value, or the renderer's when unset."""
+    """A number row's value: the scene's exact value when it sets the key, which may be finer
+    than the control shows, else the value the control shows (the renderer's)."""
+    value = row.value() if row.is_set() else None
+    if isinstance(value, (int, float)):
+        return float(value)
     return float(typing.cast(Any, row.editor).value())
 
 
@@ -457,13 +473,13 @@ class RingFeaturePanel:
         # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
         # must exceed it.
         drawn_ae = max(0.0, ae_set + delta_ae)
-        limit_row(ae_row, high=min(a - _step(ae_row), a + delta_a - delta_ae - _step(ae_row)))
-        low_a = drawn_ae - delta_a + _step(a_row)
+        limit_row(ae_row, high=_below(ae_row, min(a, a + delta_a - delta_ae)))
+        low_a = drawn_ae - delta_a
         if ae_row.is_set():
-            low_a = max(low_a, ae + _step(a_row))
-        limit_row(a_row, low=low_a)
-        limit_row(delta_a_row, low=drawn_ae - a + _step(delta_a_row))
-        limit_row(delta_ae_row, high=a + delta_a - ae_set - _step(delta_ae_row))
+            low_a = max(low_a, ae)
+        limit_row(a_row, low=_above(a_row, low_a))
+        limit_row(delta_a_row, low=_above(delta_a_row, drawn_ae - a))
+        limit_row(delta_ae_row, high=_below(delta_ae_row, a + delta_a - ae_set))
 
     def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
         """Why ``feature`` would share a name with another feature, or None when it would
@@ -594,5 +610,5 @@ class RingSystemPanel(BlockPanel):
         """Keep the spokes' inner radius below their outer radius, as validation requires."""
         rows = self.controls.all_rows()
         inner, outer = rows['azimuthal.spokes.r_inner_km'], rows['azimuthal.spokes.r_outer_km']
-        limit_row(inner, high=_shown(outer) - _step(inner))
-        limit_row(outer, low=_shown(inner) + _step(outer))
+        limit_row(inner, high=_below(inner, _shown(outer)))
+        limit_row(outer, low=_above(outer, _shown(inner)))

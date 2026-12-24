@@ -107,3 +107,10 @@ def test_convert_text_refuses_an_alias() -> None:
     scene = scene.replace('  moonlets:', twin + '  moonlets:')
     with pytest.raises(ValueError, match='anchors or aliases'):
         convert_text(scene)
+
+
+def test_convert_text_refuses_an_anchored_key() -> None:
+    """A key shared through an anchor and an alias is refused too."""
+    scene = _SCENE.replace('orbit: {a_px: 20.0, ae_px: 0.5}', 'orbit: {&k a_px: 20.0, ae_px: 0.5}')
+    with pytest.raises(ValueError, match='anchors or aliases'):
+        convert_text(scene)

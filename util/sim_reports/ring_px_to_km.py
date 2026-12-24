@@ -159,6 +159,11 @@ def convert_text(text: str) -> tuple[str, int]:
             ``ring_system.range_km``, or if the file uses an anchor or an alias, whose shared
             node a text edit cannot rewrite once per use.
     """
+    if any(
+        isinstance(event, yaml.AliasEvent) or getattr(event, 'anchor', None) is not None
+        for event in yaml.parse(text)
+    ):
+        raise ValueError('a scene that uses YAML anchors or aliases is not converted')
     loader = yaml.SafeLoader(text)
     try:
         root = loader.get_single_node()
@@ -168,15 +173,8 @@ def convert_text(text: str) -> tuple[str, int]:
         edits: list[tuple[int, int, str]] = []
         keys = [0]
         scale: list[float] = []
-        seen: set[int] = set()
-
-        def visit(node: yaml.Node) -> None:
-            if id(node) in seen:
-                raise ValueError('a scene that uses YAML anchors or aliases is not converted')
-            seen.add(id(node))
 
         def number(node: yaml.Node) -> None:
-            visit(node)
             if not isinstance(node, yaml.ScalarNode):
                 raise ValueError(f'a ring pixel key holds a non-number: {node.start_mark}')
             value = float(node.value)
@@ -185,7 +183,6 @@ def convert_text(text: str) -> tuple[str, int]:
             edits.append((node.start_mark.index, node.end_mark.index, _number(value * scale[0])))
 
         def walk(node: yaml.Node, *, below_ring: bool) -> None:
-            visit(node)
             if isinstance(node, yaml.MappingNode):
                 for key_node, value_node in node.value:
                     key = key_node.value if isinstance(key_node, yaml.ScalarNode) else None

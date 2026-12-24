@@ -269,6 +269,16 @@ def test_the_eccentric_amplitude_bound_is_the_row_precision(model: Any) -> None:
     assert rows['orbit.ae_km'].editor.maximum() == pytest.approx(a - precision)
 
 
+def test_the_eccentric_amplitude_bound_follows_a_finer_loaded_axis(model: Any) -> None:
+    """A loaded semimajor axis finer than its control shows bounds the amplitude below it."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    system['features'][0]['orbit']['a_km'] = 29.996
+    panel = _loaded_with_planet(model, system)
+    row = panel.rows()['orbit.ae_km']
+    row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
 def test_the_semimajor_axis_stays_above_the_eccentric_amplitude(model: Any) -> None:
     """The smallest semimajor axis offered gives a closed orbit."""
     panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
