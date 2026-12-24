@@ -7,7 +7,7 @@ pixel, which is ``ring_system.range_km`` times the frame's radians per pixel, so
 same pixel length back to floating-point rounding.  The rewrite edits the key and the
 number in place and leaves every comment and every other byte of the file alone, so it can
 run again after other work lands on the scenes.  A file with no ring pixel key is left
-as it is, so a second run changes nothing.
+as it is, so a second run leaves every file as the first left it.
 
 Usage::
 
@@ -15,7 +15,7 @@ Usage::
 
 Each PATH is a scene file or a directory searched for ``*.yaml``; with none, the committed
 scenes under ``tests/integration/sim_scenes`` are converted.  ``--check`` reports the files
-that would change and writes nothing.
+that would change and writes no file.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from ruamel.yaml import YAML
 
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
@@ -150,27 +151,41 @@ def convert_text(text: str) -> tuple[str, int]:
         ``(new_text, count)``, ``count`` the number of keys rewritten; the text itself when
         the count is 0.
 
+    The scene's values are read as the scene loader reads them (YAML 1.2), and each number
+    is converted from its own text, so ``1.0e3`` is 1000 and ``010`` is 10.
+
     Raises:
         ValueError: If a ring pixel key is present and the scene has no
-            ``ring_system.range_km``.
+            ``ring_system.range_km``, or if the file uses an anchor or an alias, whose shared
+            node a text edit cannot rewrite once per use.
     """
     loader = yaml.SafeLoader(text)
     try:
         root = loader.get_single_node()
         if not isinstance(root, yaml.MappingNode):
             return text, 0
-        scene = loader.construct_object(root, deep=True)
+        scene = YAML(typ='safe', pure=True).load(text)
         edits: list[tuple[int, int, str]] = []
         keys = [0]
         scale: list[float] = []
+        seen: set[int] = set()
+
+        def visit(node: yaml.Node) -> None:
+            if id(node) in seen:
+                raise ValueError('a scene that uses YAML anchors or aliases is not converted')
+            seen.add(id(node))
 
         def number(node: yaml.Node) -> None:
-            value = loader.construct_object(node, deep=True)
+            visit(node)
+            if not isinstance(node, yaml.ScalarNode):
+                raise ValueError(f'a ring pixel key holds a non-number: {node.start_mark}')
+            value = float(node.value)
             if not scale:
                 scale.append(_km_per_pixel(scene))
             edits.append((node.start_mark.index, node.end_mark.index, _number(value * scale[0])))
 
         def walk(node: yaml.Node, *, below_ring: bool) -> None:
+            visit(node)
             if isinstance(node, yaml.MappingNode):
                 for key_node, value_node in node.value:
                     key = key_node.value if isinstance(key_node, yaml.ScalarNode) else None
@@ -218,7 +233,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('paths', nargs='*', type=Path, help='scene files or directories')
-    parser.add_argument('--check', action='store_true', help='report only; write nothing')
+    parser.add_argument('--check', action='store_true', help='report only; write no file')
     args = parser.parse_args(argv)
     status = 0
     for path in _files(args.paths or [_DEFAULT_ROOT]):

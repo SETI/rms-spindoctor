@@ -88,3 +88,22 @@ def test_convert_mapping_matches_convert_text() -> None:
     from_text = _parsed(convert_text(_SCENE)[0])['ring_system']['features'][0]['width_km']
     from_mapping = convert_mapping(_parsed(_SCENE))['ring_system']['features'][0]['width_km']
     assert from_mapping == pytest.approx(from_text, rel=1e-14)
+
+
+@pytest.mark.parametrize(
+    ('spelling', 'pixels'), [('1.0e1', 10.0), ('010', 10.0)], ids=['exponent', 'leading-zero']
+)
+def test_convert_text_reads_a_number_as_the_scene_loader_does(spelling: str, pixels: float) -> None:
+    """A number is read by YAML 1.2 rules: 1.0e1 is a number and 010 is ten."""
+    text, _ = convert_text(_SCENE.replace('width_px: 4.0', f'width_px: {spelling}'))
+    band = _parsed(text)['ring_system']['features'][0]
+    assert band['width_km'] == pytest.approx(pixels * _KM_PER_PX, rel=1e-14)
+
+
+def test_convert_text_refuses_an_alias() -> None:
+    """A node shared through an anchor and an alias would be edited twice, so it is refused."""
+    scene = _SCENE.replace('orbit: {a_px: 20.0, ae_px: 0.5}', 'orbit: &o {a_px: 20.0, ae_px: 0.5}')
+    twin = '    - {name: TWIN, kind: ringlet, tau: 1.0, width_px: 4.0, orbit: *o}\n'
+    scene = scene.replace('  moonlets:', twin + '  moonlets:')
+    with pytest.raises(ValueError, match='anchors or aliases'):
+        convert_text(scene)
