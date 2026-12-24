@@ -929,8 +929,10 @@ from the camera's clear scale, which is 3.75e-4 and 4.0e-4 I/F per DN. A scene's
 ``detector.filter`` selects its filter's scale, in the spelling the label gives, and a
 scene that sets none takes CLEAR. This is the Voyager part of the per-filter throughput
 tables of issue 885: the CCD cameras key their tables under ``filters`` and the vidicon
-cameras key theirs in the ``vidicon`` block. The measurement covers the surface scale
-only. A star's zero point is the camera's, through CLEAR, and a filter does not scale it.
+cameras key theirs in the ``vidicon`` block. A star's zero point is the camera's
+through CLEAR, and a filter scales it by the filter's DN scale over the clear one, as
+every simulated camera scales its stars by its filter's surface throughput. The ratio is
+exact for a star of the Sun's color.
 Each camera's value is its own, and the scales are not interchangeable.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
@@ -1669,8 +1671,9 @@ Open items
   have no DN scale, and the ``vgiss_1_wac`` SODIUM value rests on one Sun distance.
   Measure them as more frames are read; the volumes of the index that the table
   reader refuses (13 of them) are not read.
-* A filter does not scale a star's zero point. Measure each filter's star throughput
-  from star frames through that filter.
+* A filter scales a star's zero point by its surface DN scale, which holds for a star
+  of the Sun's color. Measure each filter's color term from star frames through that
+  filter.
 * The simulator's calibrated sky residual is one pedestal of 1.5 DN for each camera,
   where the real GEOMED sky level varies about 50x between frames and its median on some
   frames is below 0.

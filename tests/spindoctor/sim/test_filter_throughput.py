@@ -159,8 +159,9 @@ def test_a_camera_without_a_table_refuses_every_filter() -> None:
         ('coiss_nac', 'CL1+CL2', 1.0),
         ('coiss_nac', 'CL1+GRN', _NAC_GREEN / _NAC_CLEAR),
         ('coiss_wac', 'CL1+RED', 5.76e6 / 1.35e7),
+        ('vgiss_2_nac', 'BLUE', 273.0 / 659.0),
     ],
-    ids=['unnamed', 'clear', 'green', 'wac-red'],
+    ids=['unnamed', 'clear', 'green', 'wac-red', 'vidicon-blue'],
 )
 def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
     instrument: str, filter_name: str | None, scale: float

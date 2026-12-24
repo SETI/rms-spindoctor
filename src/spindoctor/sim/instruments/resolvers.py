@@ -1006,23 +1006,28 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
 def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> float:
     """Return the factor a filter applies to the camera's star zero point.
 
-    The zero point refers to the camera's clear combination (``filters.clear``),
-    so a scene's filter scales it by that filter's throughput over the clear
-    throughput.
+    The zero point refers to the camera's clear filter, so a scene's filter scales it by
+    that filter's surface throughput over the clear one: the ``filters`` table of a CCD
+    camera, or the DN scale table of a vidicon camera.  Every camera dims its stars this
+    way; the ratio is exact for a star of the Sun's color.
 
     Parameters:
         instrument: The sim instrument name.
         filter_name: The scene's ``detector.filter``, or ``None``.
 
     Returns:
-        1.0 when the scene sets no filter or the camera is a vidicon, whose star zero point
-        is the camera's own and takes no filter factor; else the throughput ratio.
+        1.0 when the scene sets no filter, else the throughput ratio.
 
     Raises:
-        FilterCatalogError: As :func:`resolve_filter_throughput`.
+        FilterCatalogError: As :func:`resolve_filter_throughput`, or as
+            :func:`resolve_vidicon_dn_scale` on a vidicon camera.
     """
-    if filter_name is None or instrument_entry(instrument).detector.vidicon is not None:
+    if filter_name is None:
         return 1.0
+    if instrument_entry(instrument).detector.vidicon is not None:
+        return resolve_vidicon_dn_scale(instrument, filter_name) / resolve_vidicon_dn_scale(
+            instrument, None
+        )
     throughput = resolve_filter_throughput(instrument, filter_name)
     clear = _require_filters(instrument).clear
     return throughput / resolve_filter_throughput(instrument, clear)
