@@ -55,6 +55,7 @@ from typing import Any
 import pytest
 from threadpoolctl import threadpool_limits
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from tests.spindoctor.sim.scenes import with_ring_planet
@@ -129,6 +130,9 @@ def _body_psf_detector_scene(size: int) -> dict[str, Any]:
             'semi_a_km': size * 0.35,
             'semi_b_km': size * 0.35,
             'semi_c_km': size * 0.35,
+            # One km per pixel at the body, so the lengths in km are the pixel lengths the
+            # budget was set for.
+            'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             'limb_relief_rms': 0.01,
             'limb_relief_corr_deg': 15.0,
         }
