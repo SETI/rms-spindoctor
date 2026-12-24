@@ -6206,10 +6206,30 @@ shape model of a moon, so the twin of an irregular moon leaves out the navigator
 from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
 pole and a constant spin as placeholders, while the moon tumbles.
 
-Rings in view are not drawn, and the generator logs them for each image
+A frame that shows Saturn's rings gets a ring plane and its planet (``observed_ring_plane``),
+and the rings' structure is not yet drawn, which the generator logs for each image
 (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels for a point on the ring plane within the radii of the planet's ring
 catalog.
+
+The ring plane comes from oops at the midtime. The center is the planet's apparent center,
+which gives ``center_v``, ``center_u``, and ``range_km``. The pole is the z axis of oops's
+ring frame at the time the light left the planet, carried into the camera frame. The scene
+states the plane as an opening angle and a node, and its renderer rebuilds the pole from them
+as ``-sin(opening)`` along the line of sight plus ``cos(opening)`` along the direction
+perpendicular to the sight and to the node axis, so the generator inverts that: the sine of
+the opening angle is minus the pole's component along the sight, and the node is read from
+the node axis after undoing its projection off the sight, which matters when the planet is
+far from the optical axis. A test builds a pole with the renderer's own construction at
+centers up to 2e5 pixels off the axis and recovers the opening and node. The planet is added
+as a body whenever rings are in view, even far off the detector, because the scene's ring
+system needs it for the ring plane and the planet's shadow. A planet 6e4 pixels in radius
+centered 2e5 pixels away validates and renders. The scene requires the ring planet to take the
+ring system's center, range, latitude, and turn, so the planet's entry takes the ring plane's
+values. Its latitude agrees with the planet's own to a millidegree. Its turn about the line of
+sight does not: the planet's own observer frame carries the optical axis onto the sight by
+the shortest turn and the ring plane's node does not, so the two differ by the turn between
+the conventions, 8.9 degrees for ``N1867601758``, where Saturn is 54 degrees off the axis.
 
 **The ring optical-depth table.** The twin of a frame of Saturn's rings draws the main
 rings from a table of effective normal optical depth against radius, packaged with the

@@ -61,6 +61,12 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
+from spindoctor.sim.twin_rings import (
+    RingPlane,
+    ring_plane_geometry,
+    ring_planet_entry,
+    ring_system_entry,
+)
 from spindoctor.sim.twin_stars import (
     CatalogStar,
     select_twin_stars,
@@ -76,6 +82,8 @@ __all__ = [
     'body_orientation_deg',
     'build_twin_scene',
     'observed_bodies',
+    'observed_ring_plane',
+    'ring_planet',
     'rings_in_view',
     'sim_instrument_for_camera',
     'sun_angles_deg',
@@ -85,6 +93,9 @@ __all__ = [
 # The ring-plane samples that decide whether rings are in view are this many pixels
 # apart, which is fine enough to find a ring a few hundred pixels wide.
 _RING_SAMPLE_STEP_PX = 16
+
+# The planets whose rings a twin draws: those with a stored optical-depth profile.
+_RING_PROFILE_PLANETS = ('SATURN',)
 
 
 @dataclass(frozen=True)
@@ -158,6 +169,28 @@ def _ring_extent_km(catalog: RingCatalog) -> tuple[float, float] | None:
     return (min(radii), max(radii)) if radii else None
 
 
+def ring_radii_in_view(obs: ObsSnapshotInst) -> NDArrayFloatType:
+    """The ring-plane radii of a coarse grid of the frame's pixels, in km.
+
+    Parameters:
+        obs: The real observation.
+
+    Returns:
+        The radius of each sampled pixel that looks at the planet's ring plane; empty when
+        the frame has no closest planet or no ring plane.
+    """
+    planet = obs.closest_planet
+    ring_key = None if planet is None else obs.oops_ring_key(planet)
+    if planet is None or ring_key is None or not obs.has_oops_rings:
+        return np.empty(0)
+    meshgrid = Meshgrid.for_fov(obs.fov, undersample=_RING_SAMPLE_STEP_PX)
+    radius = Backplane(obs, meshgrid).ring_radius(ring_key)
+    values = np.asarray(radius.vals, dtype=np.float64)
+    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+    result: NDArrayFloatType = values[valid]
+    return result
+
+
 def rings_in_view(obs: ObsSnapshotInst, config: Config) -> bool:
     """Whether the planet's rings are in the frame.
 
@@ -176,15 +209,27 @@ def rings_in_view(obs: ObsSnapshotInst, config: Config) -> bool:
         return False
     catalog = obs.ring_catalog(planet, config.sky.rings.ring_features)
     extent = None if catalog is None else _ring_extent_km(catalog)
-    ring_key = obs.oops_ring_key(planet)
-    if extent is None or ring_key is None:
+    if extent is None:
         return False
-    meshgrid = Meshgrid.for_fov(obs.fov, undersample=_RING_SAMPLE_STEP_PX)
-    radius = Backplane(obs, meshgrid).ring_radius(ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    inside = valid & (values >= extent[0]) & (values <= extent[1])
-    return bool(inside.any())
+    values = ring_radii_in_view(obs)
+    return bool(((values >= extent[0]) & (values <= extent[1])).any())
+
+
+def ring_planet(obs: ObsSnapshotInst, config: Config) -> str | None:
+    """The planet whose rings the twin draws, when its rings are in view.
+
+    Parameters:
+        obs: The real observation.
+        config: The configuration.
+
+    Returns:
+        The planet's name in upper case when rings are in view and a ring optical-depth
+        profile is stored for the planet (Saturn's only), else None.
+    """
+    planet = obs.closest_planet
+    if planet is None or planet.upper() not in _RING_PROFILE_PLANETS:
+        return None
+    return planet.upper() if rings_in_view(obs, config) else None
 
 
 def body_orientation_deg(
@@ -415,6 +460,40 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
     return bodies
 
 
+def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) -> RingPlane:
+    """A planet's ring plane as the real observation sees it.
+
+    The center is the apparent position of the planet's center, as :func:`observed_bodies`
+    gives it.  The pole is the z axis of oops's ring frame at the time the light left the
+    planet, carried into the camera frame.  For Saturn, Jupiter, and Uranus that is the
+    planet's own pole; a scene draws the planet with its equator in the ring plane.
+
+    Parameters:
+        obs: The real observation.
+        planet: The planet's name.
+        flat: The flat camera of the scene.
+
+    Returns:
+        The ring plane, in the scene's terms.
+
+    Raises:
+        ValueError: If oops holds no ring plane for the planet.
+    """
+    body = Body.as_body(planet)
+    ring_body = body.ring_body
+    if ring_body is None:
+        raise ValueError(f'oops holds no ring plane for {planet}')
+    obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
+    departure, arrival = body.path.photon_to_event(obs_event)
+    center = arrival.neg_arr_ap
+    assert center is not None
+    ring_frame = Frame.as_frame(ring_body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
+    pole = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
+    return ring_plane_geometry(
+        np.asarray(center.vals, dtype=np.float64), pole, flat=flat, planet=planet
+    )
+
+
 def sun_entry(sun_km: NDArrayFloatType, *, sun_scaled: bool) -> dict[str, float]:
     """The scene's Sun for the vector from a body's center to the Sun.
 
@@ -578,9 +657,21 @@ def build_twin_scene(
     )
     flat = FlatCamera.of_scene(scene)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
+    ring_host = ring_planet(obs, config)
+    if ring_host is not None and ring_host not in names:
+        # The rings need their planet in the scene for the shadows and the ring plane, even
+        # when the planet is far off the detector.
+        names = [ring_host, *names]
     if names:
         bodies = observed_bodies(obs, names)
         scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]
+        plane = None
+        if ring_host is not None:
+            plane = observed_ring_plane(obs, ring_host, flat=flat)
+            scene['bodies'] = [
+                ring_planet_entry(entry, plane) if entry['name'] == ring_host else entry
+                for entry in scene['bodies']
+            ]
         # The real camera is a pinhole, so every body is drawn in perspective.
         scene['camera_projection'] = 'perspective'
         planet = obs.closest_planet
@@ -602,4 +693,6 @@ def build_twin_scene(
                     f'{name} has no row in the albedo table and is drawn with the default '
                     'albedo and photometric law'
                 )
+        if plane is not None:
+            scene['ring_system'] = ring_system_entry(plane)
     return TwinScene(scene=scene, undrawn=undrawn_in_view(obs, config), notes=notes)
