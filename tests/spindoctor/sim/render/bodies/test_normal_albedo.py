@@ -780,8 +780,8 @@ def test_a_curve_holds_the_last_bin_value_between_its_center_and_the_measured_en
 
 @pytest.mark.parametrize(
     ('phase', 'end'),
-    [(0.0, 0), (2.0, 0), (170.0, -1), (180.0, -1)],
-    ids=['zero', 'two', 'high', 'back'],
+    [(0.0, 0), (2.0, 0), (12.2, 0), (170.0, -1), (180.0, -1)],
+    ids=['zero', 'two', 'past-first-center', 'high', 'back'],
 )
 def test_a_phase_outside_the_measured_range_holds_the_end_bin_and_warns(
     phase: float, end: int
@@ -797,8 +797,9 @@ def test_a_phase_outside_the_measured_range_holds_the_end_bin_and_warns(
     assert f'cover {low:g} to {high:g} degrees' in str(caught[0].message)
 
 
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
 def test_a_phase_inside_the_measured_range_does_not_warn() -> None:
-    """The suite turns warnings into errors, so a call that warned would fail here."""
+    """The warning is an error here, so a call that warned would fail."""
     assert _curve_albedo(60.0) > 0.0
 
 
@@ -863,12 +864,14 @@ def test_a_saturn_at_an_unmeasured_phase_is_drawn_with_the_end_value_and_a_warni
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
 
 
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
 def test_a_stated_normal_albedo_does_not_warn_at_an_unmeasured_phase() -> None:
     """A Saturn disc that states its albedo draws at any phase without a warning."""
     image, _ = _drawn(_ellipsoid(name='SATURN', normal_albedo=0.5), phase=175.0)
     assert np.isfinite(image).all()
 
 
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
 def test_a_saturn_far_outside_the_frame_at_zero_phase_is_placed_without_a_warning() -> None:
     """The warning is issued where the albedo is read, so a body that is not drawn is silent."""
     far = disc_body(32.0, -5000.0, 2700.0, name='SATURN')

@@ -1577,7 +1577,7 @@ to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` giv
 for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
 gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
 simulator reads the wavelength to choose a body's measured Minnaert curve (see
-:ref:`sim-minnaert-curves`). A scene that names no filter takes its camera's clear
+:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its camera's clear
 combination.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its

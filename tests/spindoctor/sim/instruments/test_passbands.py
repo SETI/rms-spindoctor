@@ -181,3 +181,9 @@ def test_the_effective_wavelength_matches_the_calibration_volume(
 def test_a_camera_without_passbands_has_no_effective_wavelength() -> None:
     """A camera without a passband table gives None."""
     assert effective_wavelength_nm('nhlorri', None) is None
+
+
+def test_a_blocked_combination_has_no_effective_wavelength() -> None:
+    """A blocked pair passes only leakage, so it gives None."""
+    assert is_blocked_pair('coiss_nac', 'IRP0+UV3')
+    assert effective_wavelength_nm('coiss_nac', 'IRP0+UV3') is None

@@ -348,6 +348,8 @@ def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, n
             MinnaertPhaseWarning,
             stacklevel=2,
         )
+        end = curve.bins[0] if g_deg < low else curve.bins[-1]
+        return float(end.normal_albedo)
     centers = [0.5 * (item.phase_min_deg + item.phase_max_deg) for item in curve.bins]
     values = [item.normal_albedo for item in curve.bins]
     return float(np.interp(g_deg, centers, values))

@@ -145,9 +145,10 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
         filter_name: The scene's ``detector.filter``, or None for the clear combination.
 
     Returns:
-        The wavelength in nm, or None for a camera without a passband table.
+        The wavelength in nm, or None for a camera without a passband table or a blocked
+        combination (:func:`is_blocked_pair`), whose leakage has no meaningful wavelength.
     """
-    if not has_passbands(instrument):
+    if not has_passbands(instrument) or is_blocked_pair(instrument, filter_name):
         return None
     return solar_weighted_passband(instrument, filter_name).effective_wavelength_nm
 
