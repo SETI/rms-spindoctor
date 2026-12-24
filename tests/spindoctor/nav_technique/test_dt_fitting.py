@@ -1176,6 +1176,32 @@ def test_gradient_ridge_refine_recovers_subpixel_translation() -> None:
     assert result.iterations >= 1
 
 
+def test_ridge_normal_distances_ignores_a_false_peak_at_the_read_boundary() -> None:
+    """A monotone readable gradient beside unread pixels has no ridge, so no valid vertex."""
+    from spindoctor.nav_technique.dt_fitting.ridge import _ridge_normal_distances
+
+    magnitude = np.zeros((9, 12), np.float64)
+    magnitude[:, 5], magnitude[:, 6], magnitude[:, 7] = 10.0, 9.0, 8.0
+    read_mask = np.zeros(magnitude.shape, bool)
+    read_mask[:, 5:] = True
+    t_samples = np.arange(-2.0, 2.01, 0.5)
+    kwargs = {
+        'vertices_vu': np.array([[4.0, 6.0]]),
+        'normals_vu': np.array([[0.0, 1.0]]),
+        'pivot_vu': (4.0, 6.0),
+        'gradient_magnitude': magnitude,
+        'dv': 0.0,
+        'du': 0.0,
+        'dtheta': 0.0,
+        't_samples': t_samples,
+        'sample_step_px': 0.5,
+    }
+    _, _, valid_unmasked = _ridge_normal_distances(read_mask=None, **kwargs)  # type: ignore[arg-type]
+    _, _, valid_masked = _ridge_normal_distances(read_mask=read_mask, **kwargs)  # type: ignore[arg-type]
+    assert valid_unmasked[0]
+    assert not valid_masked[0]
+
+
 def test_gradient_ridge_refine_returns_ridge_refine_result_type() -> None:
     """The helper returns the documented dataclass."""
     shape = (96, 96)
@@ -1827,6 +1853,19 @@ def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
         search=search,
     )
     assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_finds_the_shift_when_less_than_half_the_polyline_is_read() -> None:
+    """The minimum support is of what the read pixels can hold, not the whole polyline."""
+    shape = (60, 60)
+    polyline = np.zeros(shape, bool)
+    polyline[30, 5:56] = True
+    edges = np.zeros(shape, bool)
+    edges[33, :] = True
+    read_mask = np.zeros(shape, bool)
+    read_mask[:, :21] = True
+    result = coarse_ncc_search_scored(edges, polyline, (5, 5), read_mask=read_mask)
+    assert result.offset_vu == (3, 0)
 
 
 def test_a_vertex_counts_at_the_pose_where_it_lands_on_a_valid_pixel() -> None:

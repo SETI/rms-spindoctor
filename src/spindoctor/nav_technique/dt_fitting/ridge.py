@@ -39,6 +39,32 @@ __all__ = [
 ]
 
 
+def _counted_samples(points_vu: NDArrayFloatType, read_mask: NDArrayBoolType) -> NDArrayBoolType:
+    """Return which sample points have every pixel their bilinear interpolation reads in the mask.
+
+    The interpolation of :func:`~spindoctor.support.distance_transform.sample_dt_bilinear`
+    reads the four pixels at floor and floor plus one in each axis, clipped to the array.
+
+    Parameters:
+        points_vu: ``(N, 2)`` sample positions in ``(v, u)``.
+        read_mask: ``(H, W)`` boolean mask of valid pixels.
+
+    Returns:
+        ``(N,)`` boolean array, True where all four pixels are valid.
+    """
+    height, width = read_mask.shape
+    v = np.clip(points_vu[:, 0], 0.0, height - 1.0)
+    u = np.clip(points_vu[:, 1], 0.0, width - 1.0)
+    v0 = np.floor(v).astype(np.int64)
+    u0 = np.floor(u).astype(np.int64)
+    v1 = np.minimum(v0 + 1, height - 1)
+    u1 = np.minimum(u0 + 1, width - 1)
+    return cast(
+        NDArrayBoolType,
+        read_mask[v0, u0] & read_mask[v0, u1] & read_mask[v1, u0] & read_mask[v1, u1],
+    )
+
+
 def _ridge_normal_distances(
     *,
     vertices_vu: NDArrayFloatType,
@@ -72,7 +98,10 @@ def _ridge_normal_distances(
         t_samples: ``(K,)`` monotone normal offsets to sample.
         sample_step_px: spacing of ``t_samples`` (pixels).
         read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex that does not land
-            on one carries no residual.
+            on one carries no residual.  A sample along a normal counts only if every pixel
+            its bilinear interpolation reads is valid; an uncounted sample cannot be the
+            peak or one of its two neighbors, so an unread pixel's zero gradient never
+            makes a false peak at the read boundary.
 
     Returns:
         ``(t_star, normals_current, valid)``:
@@ -84,7 +113,8 @@ def _ridge_normal_distances(
           strict interior peak (a usable sub-pixel residual).  A maximum at
           either sampling boundary means the true ridge lies outside the
           search window, so that vertex carries no usable ridge residual.  A vertex
-          that does not count (``read_mask``) is not valid either.
+          that does not count (``read_mask``), or whose peak or either neighboring
+          sample does not count, is not valid either.
     """
     norms_current = _rotate_directions(normals_vu, dtheta)
     pos = _shift_vertices(_rotate_vertices(vertices_vu, pivot_vu, dtheta), dv, du)
@@ -96,6 +126,9 @@ def _ridge_normal_distances(
     # field, so it samples the continuous gradient magnitude here just as it
     # samples the DT elsewhere.
     mag = sample_dt_bilinear(gradient_magnitude, sample_pts.reshape(-1, 2)).reshape(n, k)
+    if read_mask is not None:
+        counts = _counted_samples(sample_pts.reshape(-1, 2), read_mask).reshape(n, k)
+        mag = np.where(counts, mag, -np.inf)
     kmax = np.argmax(mag, axis=1)
     rows = np.arange(n)
     interior = (kmax > 0) & (kmax < k - 1)
@@ -105,6 +138,11 @@ def _ridge_normal_distances(
     y_minus = mag[rows, kc - 1]
     y_zero = mag[rows, kc]
     y_plus = mag[rows, kc + 1]
+    # A peak whose neighbor does not count has no readable three-point ridge.
+    triple = np.isfinite(y_minus) & np.isfinite(y_zero) & np.isfinite(y_plus)
+    y_minus = np.where(triple, y_minus, 0.0)
+    y_zero = np.where(triple, y_zero, 0.0)
+    y_plus = np.where(triple, y_plus, 0.0)
     denom = y_minus - 2.0 * y_zero + y_plus
     # A genuine peak is concave-down (denom < 0); a non-concave triple has no
     # interior vertex, so fall back to the sampled location (delta = 0).
@@ -115,7 +153,7 @@ def _ridge_normal_distances(
     delta = np.clip(delta, -0.5, 0.5)
     t_star = t_samples[kc] + delta * sample_step_px
     if read_mask is not None:
-        interior = interior & _counted_vertices(pos, read_mask)
+        interior = interior & triple & _counted_vertices(pos, read_mask)
     return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, interior)
 
 

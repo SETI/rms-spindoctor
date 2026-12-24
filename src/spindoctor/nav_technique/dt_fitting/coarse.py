@@ -103,6 +103,44 @@ class CoarseSearchResult:
     rotation_rad: float = 0.0
 
 
+def _best_supported_shift(
+    shifts: list[tuple[int, float, int, int]], min_support_fraction: float
+) -> tuple[int, int, float]:
+    """Pick the winning shift among those with enough counted vertices.
+
+    With a read mask the minimum support is a fraction of the largest number of vertices
+    that count at any shift of the window, which is known only after every shift is seen,
+    so a search records ``(count, score, dv, du)`` for each shift it scores and this
+    picks the winner afterward.  A shift is eligible if its count is at least
+    ``min_support_fraction`` times the largest count; the highest score wins, ties going
+    to the smaller ``(|dv| + |du|, |dv|, dv, du)``.
+
+    Parameters:
+        shifts: ``(count, score, dv, du)`` for every shift with a counted vertex.
+        min_support_fraction: The fraction of the largest count a shift needs.
+
+    Returns:
+        ``(dv, du, score)`` of the winner, or ``(0, 0, -1.0)`` when ``shifts`` is empty.
+    """
+    best_dv = 0
+    best_du = 0
+    best_score = -1.0
+    best_key = (math.inf, math.inf, math.inf, math.inf)
+    if not shifts:
+        return best_dv, best_du, best_score
+    min_support = min_support_fraction * float(max(count for count, _, _, _ in shifts))
+    for count, score, dv, du in shifts:
+        if float(count) < min_support:
+            continue
+        key = (abs(dv) + abs(du), abs(dv), dv, du)
+        if score > best_score or (score == best_score and key < best_key):
+            best_score = score
+            best_key = key
+            best_dv = dv
+            best_du = du
+    return best_dv, best_du, best_score
+
+
 def coarse_ncc_search(
     edge_mask: NDArrayBoolType,
     polyline_mask: NDArrayBoolType,
@@ -127,7 +165,8 @@ def coarse_ncc_search(
     because it fully cancels the in-bounds-count advantage, at the cost of
     over-rewarding shifts with very few surviving vertices.  That failure
     mode is closed by the minimum-support guard: a shift whose in-bounds
-    vertex fraction falls below ``min_support_fraction`` is ineligible, so a
+    vertex fraction falls below ``min_support_fraction`` is ineligible (with a read
+    mask, the fraction is of the most vertices that count at any shift), so a
     perfect score on a handful of edge-pixel stragglers cannot beat a dense
     well-supported match (see :data:`DEFAULT_COARSE_MIN_SUPPORT_FRACTION`).
 
@@ -147,10 +186,13 @@ def coarse_ncc_search(
             minimum support applies to their number.  ``None`` counts every vertex
             inside the array.
         min_support_fraction: Minimum fraction of the polyline's vertices
-            that must remain in bounds after a candidate shift for that
-            shift to be eligible.  The zero shift keeps every mask vertex
-            in bounds, so with any value at most 1.0 at least one candidate
-            is always eligible when the window includes the origin.
+            that must count after a candidate shift for that shift to be
+            eligible.  Without ``read_mask`` the fraction is of every vertex, and the
+            zero shift keeps every mask vertex in bounds, so with any value at most
+            1.0 at least one candidate is always eligible when the window includes the
+            origin.  With ``read_mask`` it is of the largest number of vertices that
+            count at any shift of the window, so a polyline lying mostly on unread
+            pixels still has eligible shifts.
 
     Returns:
         ``(dv, du)`` integer offset pair at the peak.
@@ -233,6 +275,7 @@ def coarse_ncc_search_scored(
     # can score a perfect 1.0 from a few edge-pixel stragglers; requiring
     # at least this many survivors keeps such shifts out of the running.
     min_support = min_support_fraction * float(poly_vs.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -253,7 +296,7 @@ def coarse_ncc_search_scored(
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 # Too few vertices survive this shift for the match
                 # fraction to be trustworthy; the candidate is ineligible.
                 continue
@@ -265,12 +308,17 @@ def coarse_ncc_search_scored(
             # more vertices in bounds.  This is not the binary NCC (which
             # would divide by ``sqrt(sv.size)``); see the docstring.
             score = float(edge_f[sv, su].sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
+    if read_mask is not None:
+        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
     return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
 
 
@@ -352,9 +400,10 @@ def coarse_polarity_search_scored(
             a valid pixel there; the score is taken over the counted vertices and the
             minimum support applies to their number.  ``None`` counts every vertex
             inside the array.
-        min_support_fraction: Minimum fraction of the polyline's vertices
-            that must remain in bounds after a candidate shift for that
-            shift to be eligible.  See :func:`coarse_ncc_search`.
+        min_support_fraction: Minimum fraction of the vertices that must count after a
+            candidate shift for that shift to be eligible, taken of the largest number
+            that count at any shift of the window when ``read_mask`` is given.  See
+            :func:`coarse_ncc_search`.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its
@@ -402,7 +451,8 @@ def coarse_polarity_search_scored(
     unit_n_u = norms[:, 1] / safe_len
     grad_v_img = image_gradient_vu[:, :, 0]
     grad_u_img = image_gradient_vu[:, :, 1]
-    min_support = min_support_fraction * float(n_vertices)
+    min_support = min_support_fraction * float(base_v.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -423,7 +473,7 @@ def coarse_polarity_search_scored(
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 continue
             on_edge = edge_mask[sv, su]
             gv = grad_v_img[sv, su]
@@ -435,12 +485,17 @@ def coarse_polarity_search_scored(
             cos_theta = (unit_n_v[valid] * gv + unit_n_u[valid] * gu) / safe_grad
             weight = np.where(on_edge, np.maximum(cos_theta, 0.0), 0.0)
             score = float(weight.sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
+    if read_mask is not None:
+        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
     return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
 
 
@@ -625,8 +680,9 @@ def coarse_edge_strength_search_scored(
     parallel to it would otherwise lock onto the frame border.
 
     Eligibility and tie-breaking follow :func:`coarse_ncc_search`: a shift that
-    keeps fewer than ``min_support_fraction`` of the vertices inside the array
-    is skipped, and ties go to the smaller ``(|dv| + |du|, |dv|, dv, du)``.
+    counts fewer than ``min_support_fraction`` of the vertices
+    (of the most that count at any shift, with a read mask) is skipped, and ties go to
+    the smaller ``(|dv| + |du|, |dv|, dv, du)``.
     The reported :attr:`CoarseSearchResult.score` is the winning shift's
     plain per-vertex match fraction (the fraction of its in-bounds vertices
     on a detected edge pixel that ``valid_mask`` admits; a vertex on an
@@ -654,9 +710,9 @@ def coarse_edge_strength_search_scored(
             a valid pixel there; the score is taken over the counted vertices and the
             minimum support applies to their number.  ``None`` counts every vertex
             inside the array.
-        min_support_fraction: Minimum fraction of the vertices that must stay
-            inside the array for a shift to be eligible.  See
-            :func:`coarse_ncc_search`.
+        min_support_fraction: Minimum fraction of the vertices that must count for a
+            shift to be eligible, taken of the largest number that count at any shift of
+            the window when ``read_mask`` is given.  See :func:`coarse_ncc_search`.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its plain
@@ -681,7 +737,8 @@ def coarse_edge_strength_search_scored(
     base_v, base_u = terms.base_v, terms.base_u
     unit_n_v, unit_n_u = terms.unit_n_v, terms.unit_n_u
     strength_v, strength_u = terms.strength_v, terms.strength_u
-    min_support = min_support_fraction * float(n_vertices)
+    min_support = min_support_fraction * float(base_v.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -702,16 +759,21 @@ def coarse_edge_strength_search_scored(
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 continue
             projected = unit_n_v[valid] * strength_v[sv, su] + unit_n_u[valid] * strength_u[sv, su]
             score = float(np.abs(projected).sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
+    if read_mask is not None:
+        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
     if best_score < 0.0:
         return CoarseSearchResult(offset_vu=(0, 0), score=0.0)
     win_v = base_v + best_dv
