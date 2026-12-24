@@ -1290,8 +1290,8 @@ is that of the long axis from the sample axis toward the line axis. Results are 
      - -14.2 +- 2.9
      - -34.7 +- 2.2
    * - Chi-square: round core, elliptical core
-     - 17,852, 9,309
-     - 22,784, 15,831
+     - 17,511, 9,309
+     - 22,479, 15,831
    * - Kernel in GEOMED pixels: ``sigma_u``, ``sigma_v``, angle, ``w``
      - 1.039, 0.813, -14.4, 0.089
      - 1.072, 0.660, -34.9, 0.649
@@ -1305,12 +1305,14 @@ brighter halves give 2.38 +- 0.42 at -28 +- 2 and 2.10 +- 0.17 at -36 +- 2. The 
 agree within their errors across the encounters and the exposures, and differ across the
 brightness halves by 8 degrees. Each split is tested alone, so that no star enters a
 chi-square twice: the angles give 0.8 over 2 degrees of freedom across the encounters, 0.7
-over 1 across the exposures, and 8.8 over 1 across the brightness halves. The ratios agree
+over 1 across the exposures, and 9.5 over 1 across the brightness halves. The two brightness halves share frames, so
+that test is made on their difference, bootstrapped by resampling the frames of both halves
+together: ratio -0.28 +- 0.45 and angle -8.5 +- 2.8 degrees. The ratios agree
 across the encounters (4.6 over 2, short of the 95% point, 6.0), the exposures (0.16 over
 1), and the brightness halves (0.4 over 1), the Uranus frames' being the highest. The narrow angle
 stars are all on 1989 frames of 0.96 to 5.76 s, and its two brightness halves give
-1.47 +- 0.09 at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3, a chi-square of 0.02 for the ratios
-and 1.8 for the angles over 1 degree of freedom. Fitted frame by frame, the angle of the 17 wide
+1.47 +- 0.09 at -7 +- 5 and 1.45 +- 0.10 at -15 +- 3, a chi-square of 0.01 for the ratios
+and 1.3 for the angles over 1 degree of freedom (differences of -0.02 +- 0.18 and -8.3 +- 7.3 degrees). Fitted frame by frame, the angle of the 17 wide
 angle frames with two or more stars has a median of -33.5 degrees and a scatter (1.48
 times the median absolute deviation) of 7 degrees, between -65 and -27; the six narrow
 angle frames with two or more stars have a median of -15 and a scatter of 8. The

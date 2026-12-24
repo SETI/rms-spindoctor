@@ -26,8 +26,8 @@
   "ratio_err": 0.1486506697442503,
   "angle_err_deg": 2.2398893719720387
  },
- "round_chi2": 22783.86057477892,
- "round_sigma": 0.5343230855864477,
+ "round_chi2": 22478.793667405625,
+ "round_sigma": 0.5307475734886447,
  "n_pixels": 7778,
  "groups": {
   "encounter VGISS_6xxx": {
@@ -154,9 +154,17 @@
   "brightness": {
    "dof": 1.0,
    "ratio_mean": 2.1400249593874947,
-   "ratio_chi2": 0.39851789263576526,
+   "ratio_chi2": 0.39314378361130986,
    "angle_deg_mean": -31.227410970019026,
-   "angle_deg_chi2": 8.807160056429664
+   "angle_deg_chi2": 9.538089887082567,
+   "joint": {
+    "ratio_diff": -0.28294081241881,
+    "ratio_diff_err": 0.4512527792279544,
+    "ratio_diff_chi2": 0.39314378361130986,
+    "angle_diff_deg": -8.49584716965093,
+    "angle_diff_err_deg": 2.7509074907140185,
+    "angle_diff_chi2": 9.538089887082567
+   }
   }
  },
  "frames": {
