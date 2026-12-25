@@ -375,7 +375,8 @@ applies where. The *channel* is structural:
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``, and they take only the
   idealized types. The defaults that both sides apply, such as a body center at the
-  frame center and semi-axis c at the smaller of a and b, are methods of those types.
+  frame center and a semi-axis that the body-shape table gives (semi-axis c at the smaller of a
+  and b when the table lists no radii), are methods of those types.
   None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
   accumulated on the frame's ``truth`` metadata -- ever crosses.
@@ -7057,7 +7058,8 @@ and reloads both panels.
        the add button starts with a shadow of the default radius, since a transit needs
        a moon or a shadow. An unset row shows the value used by the renderer
        (``body_effective_values``): the name given by the entry's position, the frame
-       center, the smaller of semi-axes a and b, the range given by the position, the
+       center, the body-shape table's radius of each omitted semi-axis (semi-axis c at the smaller
+       of a and b when the table lists no radii), the range given by the position, the
        named body's published limb roughness, and, under ``nav_override``, the body's
        own value of each idealized key. ``body_unavailable`` grays out a key that the
        body does not use: a key or block drawn only for the other shape model, the
