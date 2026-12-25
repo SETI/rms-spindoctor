@@ -70,7 +70,7 @@ def test_cosmic_ray_mask_flags_no_read_line_between_lost_lines() -> None:
     missing = np.zeros(image.shape, dtype=bool)
     missing[::2, :] = True
     image[missing] = 0.0
-    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, missing_mask=missing)
+    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, unread_mask=missing)
     assert not mask.any()
 
 
@@ -136,3 +136,88 @@ def test_grow_cosmic_ray_hits_leaves_a_body_sized_region_alone() -> None:
         image, hits, background=0.0, floor=5.0, fraction=0.5, max_region_px=50
     )
     assert int(grown.sum()) == 4
+
+
+def test_cosmic_ray_mask_never_flags_a_pixel_with_few_read_neighbors() -> None:
+    """A spike in the corner of a frame whose neighbors are unread is not flagged."""
+    image = np.full((16, 16), 100.0)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[:, :4] = True
+    unread[:, 5:] = True
+    image[8, 4] = 5000.0
+    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, unread_mask=unread)
+    assert not mask.any()
+
+
+@pytest.mark.parametrize(
+    ('also_unread', 'flagged'),
+    [((8, 9), False), (None, True)],
+    ids=['four_read_pixels', 'five_read_pixels'],
+)
+def test_cosmic_ray_mask_needs_five_read_pixels_in_the_neighborhood(
+    also_unread: tuple[int, int] | None, flagged: bool
+) -> None:
+    """A spike is flagged with five read pixels in its 3x3 neighborhood, not with four."""
+    image = np.full((16, 16), 100.0)
+    image[8, 8] = 5000.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[7, 7:10] = True
+    unread[8, 7] = True
+    if also_unread is not None:
+        unread[also_unread] = True
+    mask = cosmic_ray_mask(image, image_noise_sigma=1.0, unread_mask=unread)
+    expected = np.zeros(image.shape, dtype=bool)
+    expected[8, 8] = flagged
+    assert np.array_equal(mask, expected)
+
+
+def test_cosmic_ray_mask_ignores_the_values_of_unread_pixels() -> None:
+    """Garbage at the unread pixels leaves the cosmic-ray mask unchanged."""
+    rng = np.random.default_rng(5)
+    image = rng.normal(100.0, 1.0, (32, 32))
+    image[10, 10] = 5000.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[16:19, :] = True
+    unread[:, :3] = True
+    reference = cosmic_ray_mask(
+        np.where(unread, 0.0, image), image_noise_sigma=1.0, unread_mask=unread
+    )
+    for garbage in (rng.normal(0.0, 1.0e6, image.shape), 1.0e12, -1.0e12):
+        garbled = cosmic_ray_mask(
+            np.where(unread, garbage, image), image_noise_sigma=1.0, unread_mask=unread
+        )
+        assert np.array_equal(garbled, reference)
+
+
+def test_grow_cosmic_ray_hits_ignores_the_values_of_unread_pixels() -> None:
+    """A bright garbage value at an unread pixel does not join a track to a region."""
+    image = np.zeros((30, 30))
+    image[15, 5:12] = 100.0
+    hits = np.zeros(image.shape, dtype=bool)
+    hits[15, 5] = True
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[15, 12:15] = True
+    unread[15, 15:20] = True
+    garbled = np.where(unread, 1.0e12, image)
+    clean = grow_cosmic_ray_hits(
+        np.where(unread, 0.0, image),
+        hits,
+        unread_mask=unread,
+        background=0.0,
+        floor=10.0,
+        fraction=0.5,
+        max_region_px=20,
+    )
+    dirty = grow_cosmic_ray_hits(
+        garbled,
+        hits,
+        unread_mask=unread,
+        background=0.0,
+        floor=10.0,
+        fraction=0.5,
+        max_region_px=20,
+    )
+    expected = np.zeros(image.shape, dtype=bool)
+    expected[15, 5:12] = True
+    assert np.array_equal(clean, expected)
+    assert np.array_equal(dirty, expected)

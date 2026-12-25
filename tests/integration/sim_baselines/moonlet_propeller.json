@@ -1,8 +1,8 @@
 {
-  "confidence": 0.7367712680546283,
+  "confidence": 0.84,
   "confidence_rank": "medium",
-  "offset_du_px": -3.00392810526093,
-  "offset_dv_px": -3.0005096230012027,
+  "offset_du_px": -3.000000000000001,
+  "offset_dv_px": -3.000000000000001,
   "scene_name": "moonlet_propeller",
   "status": "success"
 }

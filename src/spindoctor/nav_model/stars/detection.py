@@ -19,7 +19,7 @@ The pipeline is the canonical DAOPHOT sequence in three stages:
    filtering).
 3. **Centroid + cuts.**  Fit a Gaussian to a small box around each
    maximum.  Stars hitting the saturation DN are centered by a fit that
-   leaves out their clipped pixels (:func:`centroid_saturated`, which the
+   leaves out their clipped pixels (:func:`centroid_fit_masked`, which the
    star techniques share).  Hot pixels and
    asymmetric stars are rejected via classic DAOPHOT sharpness /
    roundness criteria.
@@ -53,10 +53,11 @@ __all__ = [
     'DAOPHOT_DEFAULT_SHARPNESS_MIN',
     'DetectedSource',
     'apply_shape_cuts',
+    'centroid_fit_masked',
     'centroid_gaussian_fit',
-    'centroid_saturated',
     'detect_ccd_bloom_columns',
     'detect_sources',
+    'masked_matched_filter_image',
     'matched_filter_image',
 ]
 
@@ -151,6 +152,86 @@ def matched_filter_image(image: NDArrayFloatType, *, kernel: NDArrayFloatType) -
     return response
 
 
+def masked_matched_filter_image(
+    image: NDArrayFloatType,
+    unread: NDArrayBoolType,
+    *,
+    kernel: NDArrayFloatType,
+    min_energy_fraction: float,
+) -> NDArrayFloatType:
+    """Return the matched-filter response of ``image`` from its read pixels only.
+
+    At each pixel the kernel's support is cut to the pixels that are read (the pixels
+    beyond the array count as unread).  The kernel is re-mean-subtracted over that read
+    support, and the amplitude is the least-squares scale of that kernel against the read
+    pixels, ``sum(k' I) / sum(k'^2)``.  Where the whole support is read this is the
+    response of :func:`matched_filter_image`.  No unread value enters the sums: the image
+    is replaced by ``0.0`` there before any arithmetic.
+
+    The response is valid only where the read part of the kernel carries at least
+    ``min_energy_fraction`` of the kernel's energy (the sum of squares of the kernel less
+    its mean) and the kernel's core, the pixels within one pixel of its center, is read
+    in full.  A star's brightness is set by its core, so a response that never saw the
+    core says nothing of a star.  Everywhere else the response is ``-inf``, so a local
+    maximum search never selects it.
+
+    Parameters:
+        image: 2-D float input array.
+        unread: ``True`` where a pixel of ``image`` is unread; same shape as ``image``.
+        kernel: PSF stamp, odd on both sides.
+        min_energy_fraction: Least fraction of the kernel's energy on the read pixels.
+
+    Returns:
+        Response array of the shape of ``image``, ``-inf`` where it is not valid.
+
+    Raises:
+        ValueError: If ``kernel`` has zero energy after mean subtraction, or ``unread``
+            does not have the shape of ``image``.
+    """
+    if image.ndim != 2 or kernel.ndim != 2:
+        raise TypeError('masked_matched_filter_image requires a 2-D image and kernel')
+    if unread.shape != image.shape:
+        raise ValueError(f'unread shape {unread.shape} differs from image shape {image.shape}')
+    k = kernel.astype(np.float64)
+    centered_energy = float(np.sum((k - np.mean(k)) ** 2))
+    if centered_energy <= 0.0:
+        raise ValueError(
+            'masked_matched_filter_image kernel has zero energy after mean subtraction'
+        )
+    read = ~unread
+    read_f = read.astype(np.float64)
+    signal = np.where(read, np.asarray(image, np.float64), 0.0)
+    ones = np.ones_like(k)
+    count = correlate(read_f, ones, mode='constant', cval=0.0)
+    sum_k = correlate(read_f, k, mode='constant', cval=0.0)
+    sum_kk = correlate(read_f, k * k, mode='constant', cval=0.0)
+    sum_ki = correlate(signal, k, mode='constant', cval=0.0)
+    sum_i = correlate(signal, ones, mode='constant', cval=0.0)
+    # Energy of the read part of the kernel, taken about the mean of the whole kernel.
+    k_c = k - float(np.mean(k))
+    read_energy = correlate(read_f, k_c * k_c, mode='constant', cval=0.0)
+    core = np.zeros_like(k)
+    cv, cu = k.shape[0] // 2, k.shape[1] // 2
+    core[max(cv - 1, 0) : cv + 2, max(cu - 1, 0) : cu + 2] = 1.0
+    core_read = correlate(read_f, core, mode='constant', cval=0.0)
+    safe_count = np.where(count > 0.0, count, 1.0)
+    mean_k = sum_k / safe_count
+    centered_ki = sum_ki - mean_k * sum_i
+    centered_kk = sum_kk - sum_k * mean_k
+    # A footprint read in full passes whatever the fraction; the two energies are summed
+    # in different orders, so the comparison alone can fail on roundoff at a fraction of 1.
+    fully_read = count >= float(k.size) - 0.5
+    valid = (
+        ((read_energy >= min_energy_fraction * centered_energy) | fully_read)
+        & (core_read >= float(core.sum()) - 0.5)
+        & (centered_kk > 0.0)
+    )
+    response = np.full(image.shape, -np.inf)
+    response[valid] = centered_ki[valid] / centered_kk[valid]
+    out: NDArrayFloatType = response
+    return out
+
+
 def detect_ccd_bloom_columns(
     image: NDArrayFloatType, *, full_well_dn: float, min_run: int = 5
 ) -> NDArrayBoolType:
@@ -239,6 +320,13 @@ _SATURATED_FIT_PARAMS = 6
 _SATURATED_FIT_MIN_SIGMA_PX = 0.05
 """Smallest Gaussian width the saturated-star fit may reach, which keeps it finite."""
 
+_CENTER_BOUND_TOLERANCE_PX = 1.0e-6
+"""How near a bound of the box a fitted center may lie and still count as at the bound.
+
+The bounded solver keeps its solution strictly inside the bound, by a rounding error, so a
+center it pins at the bound is only ever that far inside it.
+"""
+
 
 def _pixel_integrated_gaussian(
     shape: tuple[int, ...], params: NDArrayFloatType
@@ -262,15 +350,15 @@ def _pixel_integrated_gaussian(
     return model
 
 
-def centroid_saturated(
+def centroid_fit_masked(
     box: NDArrayFloatType,
-    clipped: NDArrayBoolType,
+    clipped: NDArrayBoolType | None,
     *,
     psf_sigma_px: float,
     ignored: NDArrayBoolType | None,
     max_core_px: int,
 ) -> tuple[float, float] | None:
-    """Return a saturated star's centroid from a fit that leaves out its clipped pixels.
+    """Return a star's centroid from a fit that leaves out its clipped and ignored pixels.
 
     A saturated star's core is cut flat at the saturation level.  Its pixels show where
     the core is but not how bright it is, and a brightness-weighted moment of the box is
@@ -283,6 +371,10 @@ def centroid_saturated(
     so a star wider or narrower than the nominal point-spread function, or smeared along
     an axis, is still centered by its symmetry.
 
+    A box with no clipped pixel (``clipped`` ``None``) is a star with lost pixels: the fit
+    reads the pixels that remain, so the lost light does not pull the center the way a
+    moment over zero-filled pixels does.
+
     A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
     charge past the full well has moved along the column into the clipped pixels and the
     unclipped ones beside them, or a streak.  No point-spread function describes the
@@ -290,7 +382,7 @@ def centroid_saturated(
 
     Parameters:
         box: The pixels around the star, any rectangle.
-        clipped: ``True`` where a pixel of ``box`` is saturated.
+        clipped: ``True`` where a pixel of ``box`` is saturated; ``None`` when none is.
         psf_sigma_px: The nominal Gaussian sigma of a star, in pixels, where the fit
             starts.
         ignored: ``True`` where a pixel of ``box`` is left out of the fit (a missing
@@ -302,9 +394,13 @@ def centroid_saturated(
         The ``(v, u)`` center in the box's pixel indices (pixel centers at integers), or
         ``None`` when the clipped pixels are a bleed or a streak, ``psf_sigma_px`` is below
         the fit's width floor (the fit could not start inside its bounds), fewer unclipped
-        pixels than the fit has free parameters remain, the fit fails, or its center leaves
-        the box.
+        pixels than the fit has free parameters remain, the unclipped pixels lie in fewer
+        than three rows or three columns, the fit fails, or its center lies at or beyond a
+        bound of the box (the star is where the read pixels end, not measured by them).
     """
+    data = np.asarray(box, np.float64)
+    if clipped is None:
+        clipped = np.zeros(data.shape, dtype=bool)
     rows_clipped = np.flatnonzero(clipped.any(axis=1))
     cols_clipped = np.flatnonzero(clipped.any(axis=0))
     if rows_clipped.size and (
@@ -312,11 +408,13 @@ def centroid_saturated(
         or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
     ):
         return None
-    data = np.asarray(box, np.float64)
     used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
     free = used & ~clipped
     bound = used & clipped
     if int(free.sum()) <= _SATURATED_FIT_PARAMS:
+        return None
+    if free.any(axis=1).sum() < 3 or free.any(axis=0).sum() < 3:
+        # An axis read in fewer than three lines cannot tell its center, width and flux apart.
         return None
     background = float(np.median(data[free]))
     light = np.where(used, np.clip(data - background, 0.0, None), 0.0)
@@ -351,7 +449,13 @@ def centroid_saturated(
     if not fit.success:
         return None
     center_v, center_u = float(fit.x[0]), float(fit.x[1])
-    if not (-0.5 < center_v < rows - 0.5 and -0.5 < center_u < cols - 0.5):
+    margin = _CENTER_BOUND_TOLERANCE_PX
+    if not (
+        margin - 0.5 < center_v < rows - 0.5 - margin
+        and margin - 0.5 < center_u < cols - 0.5 - margin
+    ):
+        # A center held back by the box bound is where the read pixels run out, not a
+        # measurement; the bounded solver stops a rounding error inside the bound.
         return None
     return center_v, center_u
 
@@ -446,7 +550,7 @@ def detect_sources(
 
     1. Matched-filter the image against ``smear_kernel``.
     2. Find local maxima above ``detection_sigma * image_noise_sigma``.
-    3. For each maximum, take the fit of :func:`centroid_saturated` when the
+    3. For each maximum, take the fit of :func:`centroid_fit_masked` when the
        box holds a pixel at ``full_well_dn`` and the fit finds a center, and a
        moment centroid otherwise, compute DAOPHOT sharpness/roundness, and
        pass the result through ``apply_shape_cuts``.
@@ -501,7 +605,7 @@ def detect_sources(
         clipped = box >= full_well_dn
         saturated = bool(clipped.any())
         center = (
-            centroid_saturated(
+            centroid_fit_masked(
                 box, clipped, psf_sigma_px=sigma_psf, ignored=None, max_core_px=2 * box_half + 1
             )
             if saturated

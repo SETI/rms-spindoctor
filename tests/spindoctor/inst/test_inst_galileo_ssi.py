@@ -235,3 +235,57 @@ def test_a_galileo_ssi_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A Galileo SSI image file's label has the image's name and the suffix .LBL."""
     image = FCPath('volume/data/C0368211900R.IMG')
     assert ObsGalileoSSI.label_files(image) == (FCPath('volume/data/C0368211900R.LBL'),)
+
+
+def _cut_out_obs(label: dict[str, Any]) -> ObsGalileoSSI:
+    """Build a bare 800 x 800 observation with the label items given."""
+    return bare_observation(
+        ObsGalileoSSI,
+        label,
+        _data_shape_vu=(800, 800),
+        _extfov_margin_vu=(5, 5),
+        _extdata=np.zeros((810, 810)),
+    )
+
+
+def test_the_window_mask_is_the_cut_out_window() -> None:
+    """``{97, 1, 104, 800}`` is lines 97 to 200 of every sample: 104 rows of 800."""
+    mask = _cut_out_obs({'CUT_OUT_WINDOW': [97, 1, 104, 800]}).extfov_window_mask()
+    assert int(mask.sum()) == 104 * 800
+
+
+def test_the_window_mask_counts_the_first_line_from_one() -> None:
+    """Line 97 is array row 96, the window's first row."""
+    mask = _cut_out_obs({'CUT_OUT_WINDOW': [97, 1, 104, 800]}).extfov_window_mask()
+    assert mask[5 + 95 : 5 + 98, 5].tolist() == [False, True, True]
+
+
+def test_a_label_without_a_window_gives_the_whole_frame() -> None:
+    """A label with no ``CUT_OUT_WINDOW`` describes a whole frame."""
+    mask = _cut_out_obs({}).extfov_window_mask()
+    expected = np.zeros((810, 810), dtype=bool)
+    expected[5:805, 5:805] = True
+    assert np.array_equal(mask, expected)
+
+
+def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
+    """``{66, 113, 136, 208}`` on a 400 x 400 summed frame is a 136 x 208 block of that array.
+
+    The label of a summed frame (``HIS``) still reads 800 lines of 800 samples, and its
+    window's lines 66 to 201 and samples 113 to 320 are where the frame's data lie in the
+    400 x 400 array.
+    """
+    obs = bare_observation(
+        ObsGalileoSSI,
+        {'CUT_OUT_WINDOW': [66, 113, 136, 208]},
+        _data_shape_vu=(400, 400),
+        _extfov_margin_vu=(5, 5),
+        _extdata=np.zeros((410, 410)),
+    )
+    mask = obs.extfov_window_mask()
+    assert int(mask.sum()) == 136 * 208
+    assert mask[5 + 65, 5 + 112]
+    assert not mask[5 + 64, 5 + 112]
+    assert not mask[5 + 65, 5 + 111]
+    assert mask[5 + 200, 5 + 319]
+    assert not mask[5 + 201, 5 + 319]

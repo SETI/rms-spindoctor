@@ -29,6 +29,7 @@ from spindoctor.nav_technique.dt_fitting.transforms import (
     _step_norm_px,
     _weighted_cost,
     _weighted_normal_equations,
+    counted_vertices_at_pose,
 )
 from spindoctor.nav_technique.dt_fitting.weights import (
     information_matrix_to_covariance,
@@ -101,8 +102,12 @@ class LMRefineResult:
             all-``inf``; consumers treat it as a spurious fit.
         polarity_rejected_count: Number of vertices the polarity filter
             rejected at the seed offset (``0`` when ``use_polarity`` was
-            False).  ``polarity_rejected_count / N`` is the
-            polarity-rejection fraction the fit-quality gates consume.
+            False).  A vertex on unread pixels at the seed has no gradient to classify
+            there; it is left out of the fit but is not tallied as rejected.
+            ``polarity_rejected_count / N`` is the polarity-rejection fraction the
+            fit-quality gates consume.  Only the
+            vertices that count at the final pose are tallied, and the fraction is taken
+            over their number.
     """
 
     offset_vu: tuple[float, float]
@@ -163,6 +168,7 @@ def lm_subpixel_refine(
     trust_region_px: float | None = None,
     tikhonov_alpha: float = 0.0,
     final_gradient_ridge: bool = False,
+    read_mask: NDArrayBoolType | None = None,
 ) -> LMRefineResult:
     """Refine a polyline-vs-image alignment by Levenberg-Marquardt.
 
@@ -249,6 +255,13 @@ def lm_subpixel_refine(
             spurious gates and the reported uncertainty stay on the same DT
             footing as without the stage.  ``False`` (default) leaves the
             DT-LM optimum unchanged.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask`).  A vertex
+            counts at a pose only if it lands on a valid pixel there; one that lands
+            elsewhere has no weight and no residual statistic at that pose.  A trial step
+            is judged by the weighted costs of the two poses, each summed over the
+            vertices counted at both, and a trial pose sharing no counted vertex with
+            the current pose is rejected.  ``None`` counts every vertex.
     Returns:
         :class:`LMRefineResult`.
 
@@ -284,6 +297,14 @@ def lm_subpixel_refine(
         if pivot_vu is None
         else (float(pivot_vu[0]), float(pivot_vu[1]))
     )
+    # A vertex on unread pixels at the seed has no measured polarity.
+    seed_counted = (
+        np.ones(verts.shape[0], dtype=bool)
+        if read_mask is None or not use_polarity
+        else counted_vertices_at_pose(
+            verts, pivot, initial_offset_vu, float(initial_rotation_rad), read_mask
+        )
+    )
     if use_polarity:
         if image_gradient_vu is None:
             raise ValueError('use_polarity=True requires image_gradient_vu')
@@ -304,6 +325,14 @@ def lm_subpixel_refine(
         dtheta=float(initial_rotation_rad),
         polarity_mask=polarity_mask,
     )
+
+    def accepted_at(dv: float, du: float, dtheta: float) -> NDArrayBoolType:
+        """Return the vertices that are polarity-accepted and count at a pose."""
+        if read_mask is None:
+            return state.polarity_mask
+        counted = counted_vertices_at_pose(verts, pivot, (dv, du), dtheta, read_mask)
+        return state.polarity_mask & counted
+
     lambda_ = float(damping)
     best_cost = math.inf
     n_params = 3 if fit_rotation else 2
@@ -319,7 +348,8 @@ def lm_subpixel_refine(
         )
         # Polarity-reject vertices contribute the constant penalty that
         # the Tukey biweight will zero on the next reweighting step.
-        residuals = np.where(state.polarity_mask, residuals, _INFINITY_DT_PENALTY_PX)
+        accepted_now = accepted_at(state.dv, state.du, state.dtheta)
+        residuals = np.where(accepted_now, residuals, _INFINITY_DT_PENALTY_PX)
         # Compute Tukey biweight weights from the (sigma-scaled) residuals.
         scaled = residuals / sigmas
         tukey_w = tukey_biweight_weights(scaled, c=tukey_c)
@@ -328,8 +358,9 @@ def lm_subpixel_refine(
         # cutoff: that chain breaks for an enormous per-vertex sigma
         # (scaled = penalty / sigma <= c), and ``navigate`` may not raise.
         # The explicit mask makes rejection independent of sigma.
-        weights = inv_sigma_sq * tukey_w * state.polarity_mask
+        weights = inv_sigma_sq * tukey_w * accepted_now
         cost_before = _weighted_cost(weights, residuals)
+        anchor_before = 0.0
         state.raw_residuals = residuals
         state.weights = weights
         state.jacobian = jacobian
@@ -352,9 +383,10 @@ def lm_subpixel_refine(
             hessian[1, 1] += tikhonov_lambda
             rhs[0] += tikhonov_lambda * displacement_v
             rhs[1] += tikhonov_lambda * displacement_u
-            cost_before = cost_before + tikhonov_lambda * (
+            anchor_before = tikhonov_lambda * (
                 displacement_v * displacement_v + displacement_u * displacement_u
             )
+            cost_before = cost_before + anchor_before
         # LM dampening: H_lm = H + lambda * diag(H).
         diag = np.diag(np.diag(hessian))
         hessian_lm = hessian + lambda_ * diag
@@ -391,7 +423,8 @@ def lm_subpixel_refine(
             dtheta=trial_dtheta,
             fit_rotation=fit_rotation,
         )
-        trial_residuals = np.where(state.polarity_mask, trial_residuals, _INFINITY_DT_PENALTY_PX)
+        trial_accepted = accepted_at(trial_dv, trial_du, trial_dtheta)
+        trial_residuals = np.where(trial_accepted, trial_residuals, _INFINITY_DT_PENALTY_PX)
         # Compare ``trial_cost`` against ``cost_before`` using the SAME
         # weights computed at the start of this iteration.  Recomputing
         # Tukey biweights at the trial offset (the alternative)
@@ -406,14 +439,23 @@ def lm_subpixel_refine(
         # loop.  Without this, the LM can drift onto unrelated DT
         # minima (crater rims, terminator edges) on textured bodies
         # where multiple basins are reachable from the seed.
-        trial_cost = _weighted_cost(weights, trial_residuals)
+        common_weights = weights * trial_accepted
+        trial_cost = _weighted_cost(common_weights, trial_residuals)
+        reference_cost = cost_before
+        if read_mask is not None:
+            # A vertex that counts at only one of the two poses would change the cost by
+            # its presence alone, so both costs are taken over the vertices counted at
+            # both; a trial pose sharing none of them is rejected.
+            reference_cost = _weighted_cost(common_weights, residuals) + anchor_before
+            if not np.any(common_weights > 0):
+                trial_cost = math.inf
         if tikhonov_alpha > 0.0:
             trial_disp_v = trial_dv - float(initial_offset_vu[0])
             trial_disp_u = trial_du - float(initial_offset_vu[1])
             trial_cost = trial_cost + tikhonov_lambda * (
                 trial_disp_v * trial_disp_v + trial_disp_u * trial_disp_u
             )
-        if trial_cost < cost_before:
+        if trial_cost < reference_cost:
             state.dv = trial_dv
             state.du = trial_du
             state.dtheta = trial_dtheta
@@ -440,13 +482,12 @@ def lm_subpixel_refine(
                 dtheta=state.dtheta,
                 fit_rotation=fit_rotation,
             )
-            residuals_final = np.where(
-                state.polarity_mask, residuals_final, _INFINITY_DT_PENALTY_PX
-            )
+            accepted_final = accepted_at(state.dv, state.du, state.dtheta)
+            residuals_final = np.where(accepted_final, residuals_final, _INFINITY_DT_PENALTY_PX)
             final_scaled = residuals_final / sigmas
             final_tukey = tukey_biweight_weights(final_scaled, c=tukey_c)
             state.raw_residuals = residuals_final
-            state.weights = inv_sigma_sq * final_tukey * state.polarity_mask
+            state.weights = inv_sigma_sq * final_tukey * accepted_final
             state.jacobian = jacobian_final
             if step_norm < step_tolerance_px:
                 state.converged = True
@@ -465,13 +506,12 @@ def lm_subpixel_refine(
                 image_edge_dt,
                 _shift_vertices(_rotate_vertices(verts, pivot, state.dtheta), state.dv, state.du),
             )
-            residuals_final = np.where(
-                state.polarity_mask, residuals_final, _INFINITY_DT_PENALTY_PX
-            )
+            accepted_final = accepted_at(state.dv, state.du, state.dtheta)
+            residuals_final = np.where(accepted_final, residuals_final, _INFINITY_DT_PENALTY_PX)
             final_scaled = residuals_final / sigmas
             final_tukey = tukey_biweight_weights(final_scaled, c=tukey_c)
             state.raw_residuals = residuals_final
-            state.weights = inv_sigma_sq * final_tukey * state.polarity_mask
+            state.weights = inv_sigma_sq * final_tukey * accepted_final
             _, state.jacobian = _compute_residuals_and_jacobian(
                 vertices_vu=verts,
                 pivot_vu=pivot,
@@ -502,6 +542,7 @@ def lm_subpixel_refine(
             gradient_magnitude=gradient_magnitude,
             initial_offset_vu=(state.dv, state.du),
             weight_mask=state.polarity_mask.astype(np.float64),
+            read_mask=read_mask,
             initial_rotation_rad=state.dtheta,
             fit_rotation=fit_rotation,
             pivot_vu=pivot,
@@ -524,13 +565,12 @@ def lm_subpixel_refine(
                 dtheta=state.dtheta,
                 fit_rotation=fit_rotation,
             )
-            residuals_ridge = np.where(
-                state.polarity_mask, residuals_ridge, _INFINITY_DT_PENALTY_PX
-            )
+            accepted_ridge = accepted_at(state.dv, state.du, state.dtheta)
+            residuals_ridge = np.where(accepted_ridge, residuals_ridge, _INFINITY_DT_PENALTY_PX)
             ridge_scaled = residuals_ridge / sigmas
             ridge_tukey = tukey_biweight_weights(ridge_scaled, c=tukey_c)
             state.raw_residuals = residuals_ridge
-            state.weights = inv_sigma_sq * ridge_tukey * state.polarity_mask
+            state.weights = inv_sigma_sq * ridge_tukey * accepted_ridge
             state.jacobian = jacobian_ridge
     final_weights = state.weights
     final_residuals = state.raw_residuals
@@ -560,7 +600,12 @@ def lm_subpixel_refine(
     # geometry of the accepted vertices.  When every vertex is polarity-
     # rejected there is no evidence, so report ``+inf`` (consistent with the
     # ``rms_px = +inf`` degenerate branch above).
-    accepted = state.polarity_mask
+    counted = (
+        np.ones(verts.shape[0], dtype=bool)
+        if read_mask is None
+        else counted_vertices_at_pose(verts, pivot, (state.dv, state.du), state.dtheta, read_mask)
+    )
+    accepted = state.polarity_mask & counted
     if final_residuals.size and bool(accepted.any()):
         accepted_residuals = final_residuals[accepted]
         raw_rms_px = float(math.sqrt(float(np.mean(accepted_residuals**2))))
@@ -600,5 +645,7 @@ def lm_subpixel_refine(
         converged=state.converged,
         inlier_count=inlier_count,
         degenerate=degenerate,
-        polarity_rejected_count=int(np.count_nonzero(~state.polarity_mask)),
+        polarity_rejected_count=int(
+            np.count_nonzero(counted & seed_counted & ~state.polarity_mask)
+        ),
     )

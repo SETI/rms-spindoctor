@@ -163,3 +163,82 @@ def test_ring_edge_nav_keeps_the_seed_off_the_sensor_boundary(
     )
     assert result.offset_px[0] == pytest.approx(-5.0, abs=0.5)
     assert result.spurious is False
+
+
+@pytest.mark.parametrize(
+    ('overlap_share', 'strongest_share', 'overlap_strength', 'offset'),
+    [(0.0, 0.6, 1.0, (5, 5)), (0.6, 0.0, 0.0, (1, 1))],
+)
+def test_coarse_seed_takes_the_only_search_read_over_the_floor(
+    overlap_share: float,
+    strongest_share: float,
+    overlap_strength: float,
+    offset: tuple[int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A search with no shift read over the floor never wins on strength."""
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_ncc_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(1, 1), score=1.0, read_share=overlap_share
+        ),
+    )
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_edge_strength_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(5, 5), score=1.0, read_share=strongest_share
+        ),
+    )
+    # Each case's strengths alone would choose the other seed.
+    strengths = {(1, 1): overlap_strength, (5, 5): 1.0}
+    monkeypatch.setattr(
+        nav_technique_ring_edge, 'edge_strength_score', lambda *args, **_k: strengths[args[4]]
+    )
+    empty = np.zeros((4, 4), dtype=bool)
+    seed = RingEdgeNav()._coarse_seed(
+        empty,
+        np.zeros((4, 4, 2)),
+        np.zeros((1, 2)),
+        np.zeros((1, 2)),
+        (1, 1),
+        valid_mask=empty,
+        read_mask=~empty,
+        min_read_share=0.5,
+    )
+    assert seed.offset_vu == offset
+
+
+def test_coarse_seed_reports_the_larger_read_share_of_the_two_searches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The overlap seed, chosen on equal strengths, carries the other search's larger share."""
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_ncc_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(1, 1), score=1.0, read_share=0.2, max_read_share=0.2
+        ),
+    )
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_edge_strength_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(5, 5), score=1.0, read_share=0.5, max_read_share=0.5
+        ),
+    )
+    monkeypatch.setattr(nav_technique_ring_edge, 'edge_strength_score', lambda *_a, **_k: 1.0)
+    empty = np.zeros((4, 4), dtype=bool)
+    seed = RingEdgeNav()._coarse_seed(
+        empty,
+        np.zeros((4, 4, 2)),
+        np.zeros((1, 2)),
+        np.zeros((1, 2)),
+        (1, 1),
+        valid_mask=empty,
+        read_mask=~empty,
+        min_read_share=0.0,
+    )
+    assert seed.offset_vu == (1, 1)
+    assert seed.max_read_share == 0.5

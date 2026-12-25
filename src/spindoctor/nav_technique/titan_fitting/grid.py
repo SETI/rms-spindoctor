@@ -9,7 +9,7 @@ import math
 from typing import cast
 
 import numpy as np
-from scipy.ndimage import map_coordinates, maximum_filter1d
+from scipy.ndimage import maximum_filter1d
 
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -20,6 +20,7 @@ __all__ = [
     'resample_rotated_grid',
     'rotated_sample_coords',
     'sample_bool_nearest',
+    'sample_cubic_read',
     'validate_image',
 ]
 
@@ -76,6 +77,61 @@ def sample_bool_nearest(
     return out
 
 
+def _keys_weights(frac: NDArrayFloatType) -> list[NDArrayFloatType]:
+    """Return the four Keys cubic-convolution weights (a = -0.5) for a fractional offset."""
+    f2 = frac * frac
+    f3 = f2 * frac
+    return [
+        -0.5 * f3 + f2 - 0.5 * frac,
+        1.5 * f3 - 2.5 * f2 + 1.0,
+        -1.5 * f3 + 2.0 * f2 + 0.5 * frac,
+        0.5 * f3 - 0.5 * f2,
+    ]
+
+
+def sample_cubic_read(
+    image: NDArrayFloatType,
+    read_mask: NDArrayBoolType,
+    vv: NDArrayFloatType,
+    uu: NDArrayFloatType,
+) -> tuple[NDArrayFloatType, NDArrayBoolType]:
+    """Sample an image by Keys cubic convolution over the pixels that were read.
+
+    Each sample is a weighted sum over the 4 x 4 stencil of pixels around it, so it
+    depends on those sixteen pixels and no others.  A sample is valid only when all
+    sixteen lie inside the image and are read; any other sample is zero and invalid.
+    The values of unread pixels never enter a valid sample.
+
+    Parameters:
+        image: 2-D image to sample.
+        read_mask: Boolean array of the image shape, ``True`` where a pixel was read.
+        vv: Sample rows in pixels; any shape.
+        uu: Sample columns, same shape as ``vv``.
+
+    Returns:
+        ``(samples, valid)``, both of the shape of ``vv``.
+    """
+    height, width = image.shape
+    iv0 = np.floor(vv).astype(np.int64)
+    iu0 = np.floor(uu).astype(np.int64)
+    valid = (iv0 >= 1) & (iv0 <= height - 3) & (iu0 >= 1) & (iu0 <= width - 3)
+    # Out-of-frame samples gather from a clamped stencil, and the validity above drops them.
+    base = (np.clip(iv0, 1, height - 3) - 1) * width + np.clip(iu0, 1, width - 3) - 1
+    wv = _keys_weights(vv - iv0)
+    wu = _keys_weights(uu - iu0)
+    flat_image = np.ravel(image)
+    flat_read = np.ravel(read_mask)
+    samples = np.zeros(vv.shape, dtype=np.float64)
+    for i in range(4):
+        row_sum = np.zeros(vv.shape, dtype=np.float64)
+        for j in range(4):
+            index = base + (i * width + j)
+            valid &= flat_read[index]
+            row_sum += wu[j] * np.where(flat_read[index], flat_image[index], 0.0)
+        samples += wv[i] * row_sum
+    return cast(NDArrayFloatType, np.where(valid, samples, 0.0)), cast(NDArrayBoolType, valid)
+
+
 def validate_image(image: NDArrayFloatType, valid_mask: NDArrayBoolType) -> None:
     """Raise if the image and its validity mask are not a compatible 2-D pair."""
     if image.ndim != 2:
@@ -108,7 +164,8 @@ def resample_rotated_grid(
 
     The grid is centered on ``center_vu`` with axes ``(s, t)`` along
     ``c_hat`` and ``a_hat``, integer sample spacing, and half extents
-    rounded up to whole pixels.  Samples are taken by cubic interpolation.
+    rounded up to whole pixels.  Samples are taken by local cubic interpolation, and a
+    sample is valid only when every pixel of its 4 x 4 stencil lies in the image and is read.
 
     Parameters:
         image: 2-D image to sample.
@@ -121,8 +178,8 @@ def resample_rotated_grid(
     Returns:
         ``(grid, grid_valid)``.  ``grid`` holds the interpolated samples
         with invalid entries set to zero; ``grid_valid`` is False wherever
-        the sample fell outside the image or on a pixel ``valid_mask``
-        rejects.  Both have shape ``(2 * ceil(s_half) + 1,
+        the 4 x 4 stencil of the sample reaches outside the image or a pixel
+        ``valid_mask`` rejects.  Both have shape ``(2 * ceil(s_half) + 1,
         2 * ceil(t_half) + 1)``.
 
     Raises:
@@ -139,13 +196,5 @@ def resample_rotated_grid(
     s_vals = grid_axis(s_half_extent_px)
     t_vals = grid_axis(t_half_extent_px)
     vv, uu = rotated_sample_coords(center_vu, theta_rad, s_vals, t_vals)
-    samples = map_coordinates(
-        np.asarray(image, dtype=np.float64),
-        np.stack([vv, uu], axis=0),
-        order=3,
-        mode='nearest',
-    )
-    in_frame = (vv >= 0.0) & (vv <= image.shape[0] - 1) & (uu >= 0.0) & (uu <= image.shape[1] - 1)
-    grid_valid = in_frame & sample_bool_nearest(valid_mask, vv, uu)
-    grid = np.where(grid_valid, samples, 0.0)
-    return cast(NDArrayFloatType, grid), cast(NDArrayBoolType, grid_valid)
+    grid, grid_valid = sample_cubic_read(np.asarray(image, dtype=np.float64), valid_mask, vv, uu)
+    return grid, grid_valid

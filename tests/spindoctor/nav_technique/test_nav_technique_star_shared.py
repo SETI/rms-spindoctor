@@ -10,9 +10,15 @@ result with confidence zero" contract.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
-from tests.spindoctor.nav_technique.conftest import NavContextFactory, NavFeatureFactory
+from tests.spindoctor.nav_technique.conftest import (
+    DrawGaussianStarFactory,
+    NavContextFactory,
+    NavFeatureFactory,
+)
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique.nav_technique import NavTechnique
@@ -69,3 +75,77 @@ def test_star_technique_blank_image_returns_spurious(
     result = technique.navigate(features, context)
     assert result.spurious is True
     assert result.confidence == pytest.approx(0.0)
+
+
+_UNREAD_STAR_CENTERS = [
+    (60.0, 80.0),
+    (100.5, 150.2),
+    (150.0, 60.0),
+    (180.0, 170.0),
+    (40.0, 8.0),
+]
+"""Stars of the unread-pixel scenes: one beside a lost line, one beside the sensor's edge."""
+
+
+@pytest.mark.parametrize(
+    ('technique_cls', 'requires_prior'),
+    [
+        pytest.param(StarUniqueMatchNav, False, id='StarUniqueMatchNav'),
+        pytest.param(StarRefineNav, True, id='StarRefineNav'),
+        pytest.param(StarFieldFromCatalogNav, False, id='StarFieldFromCatalogNav'),
+    ],
+)
+def test_star_technique_result_does_not_depend_on_the_unread_pixels(
+    technique_cls: type[NavTechnique],
+    requires_prior: bool,
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Garbage in the unread pixels leaves every star technique's result bit for bit alone.
+
+    The unread pixels are a line lost beside one star and the padding outside the sensor
+    beside another.  The same scene, with those pixels set to zero, to normal noise of
+    standard deviation 1e6, and to plus and minus 1e12, gives the same offset,
+    covariance, confidence and diagnostics.
+    """
+    image = np.zeros((220, 220), dtype=np.float64)
+    for center in _UNREAD_STAR_CENTERS:
+        draw_gaussian_star(image, center, peak_dn=300.0, sigma=1.2)
+    sensor = np.ones(image.shape, dtype=bool)
+    sensor[:, :4] = False
+    lost = np.zeros(image.shape, dtype=bool)
+    lost[103, :] = True
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}', predicted_vu=(cv - 1.5, cu + 1.0), predicted_snr=40.0 - i
+        )
+        for i, (cv, cu) in enumerate(_UNREAD_STAR_CENTERS)
+    ]
+    unread = ~sensor | lost
+    rng = np.random.default_rng(7)
+    fills = [
+        np.zeros(image.shape),
+        rng.normal(0.0, 1.0e6, image.shape),
+        np.full(image.shape, 1.0e12),
+        np.full(image.shape, -1.0e12),
+    ]
+    results = []
+    for fill in fills:
+        context = replace(
+            make_nav_context(np.where(unread, fill, image)),
+            sensor_mask_ext=sensor,
+            missing_data_mask_ext=lost,
+        )
+        if requires_prior:
+            context = _attach_zero_prior(context).with_prior(
+                offset_px=(1.5, -1.0), covariance_px2=np.eye(2, dtype=np.float64)
+            )
+        results.append(technique_cls().navigate(features, context))
+    assert results[0].spurious is False
+    for result in results[1:]:
+        assert result.spurious == results[0].spurious
+        assert result.offset_px == results[0].offset_px
+        assert np.array_equal(result.covariance_px2, results[0].covariance_px2)
+        assert result.confidence == results[0].confidence
+        assert result.diagnostics == results[0].diagnostics
