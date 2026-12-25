@@ -681,7 +681,7 @@ def _to_tdb_seconds(value: float | str) -> float:
     if isinstance(value, str):
         try:
             return utc_to_et(value)
-        except ValueError as error:
+        except (ValueError, OverflowError) as error:
             raise RangeError(
                 f'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00 ({error})'
             ) from error

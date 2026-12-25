@@ -954,6 +954,37 @@ def test_an_edited_fractional_compact_date_stays_a_date(
     assert model.sim_params[key] == '20080616.5'
 
 
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_signed_seconds_typed_over_a_date_are_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Signed seconds typed into a row loaded with an ISO date are written as a number."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'signed.yaml', key, '2010-01-01T00:00:00')
+    _type_time(row, '-43200')
+    assert model.sim_params[key] == -43200.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_cleared_date_row_takes_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A row loaded with a date, cleared and set again, writes typed digits as seconds."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'cleared.yaml', key, '20080615')
+    row.set_check.setChecked(False)
+    _type_time(row, '43200')
+    assert model.sim_params[key] == 43200.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_overlong_date_is_refused_with_a_reason(model: Any, key: str) -> None:
+    """A date with more fractional digits than the parser holds is refused with a reason."""
+    model.apply_scene(_TIME_FRAME)
+    row = model._general_panel.controls.all_rows()[key]
+    _type_time(row, '2008-01-01T12:00:00.12345678901234567890')
+    model._updater.immediate_update()
+    assert 'TDB seconds or an ISO date-time' in row.label.toolTip()
+
+
 def test_a_locale_decimal_comma_reads_as_seconds() -> None:
     """Seconds typed with a decimal comma read as a number where the comma is the point."""
     assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5

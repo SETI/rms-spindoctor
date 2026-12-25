@@ -15,6 +15,7 @@ the paths read, and it stays editable while it is marked.
 
 import enum
 import math
+import re
 import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
@@ -130,18 +131,23 @@ def _same_number(shown: float, displayed: float | None) -> bool:
     return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
 
 
+#: Unsigned digits with an optional fraction: the form of a compact ISO date such as
+#: ``20080615.5``.
+_COMPACT_DATE = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+
+
 def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False) -> float | str:
     """A typed value as a number when the text reads as one, else as the text typed.
 
     A compact ISO date such as ``20080615`` or ``20080615.5`` also reads as a number; a
     scene file tells the two apart by quoting, and the control follows the form of the
-    value loaded into the row.
+    value loaded into the row. A signed number is always seconds.
 
     Parameters:
         text: The text in a number-or-text control.
         point: The locale's decimal point, read as a point.
-        dates_as_text: Whether text accepted by the scene's date parser stays text, as
-            for a row loaded with a date.
+        dates_as_text: Whether unsigned digits accepted by the scene's date parser stay
+            text, as for a row loaded with a date.
 
     Returns:
         The number when the text reads as one, else the text without its surrounding
@@ -149,10 +155,10 @@ def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False)
         for a refusal.
     """
     typed = text.strip()
-    if dates_as_text:
+    if dates_as_text and _COMPACT_DATE.fullmatch(typed):
         try:
             utc_to_et(typed)
-        except ValueError:
+        except (ValueError, OverflowError):
             pass
         else:
             return typed
@@ -692,6 +698,7 @@ class FieldRow(QWidget):
                 self._awaiting = True
                 self._typed_refused = False
                 self._loaded = None
+                self._loaded_as_text = False
                 # The refusal arrived while the box was already checked, so the
                 # earlier renderer value is still drawn.
                 self._show_blank()
@@ -715,9 +722,11 @@ class FieldRow(QWidget):
             if isinstance(self.editor, QSpinBox):
                 value = int(value)
             self._loaded = value
+            self._loaded_as_text = isinstance(value, str)
             self._show(value)
         else:
             self._loaded = None
+            self._loaded_as_text = False
             self._awaiting = False
             self._drop_unselected_extras(keep_current=False)
             self._show_unset()
