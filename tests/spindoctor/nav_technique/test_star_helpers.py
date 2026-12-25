@@ -792,19 +792,29 @@ def test_a_candidate_whose_own_pixel_is_unread_is_dropped() -> None:
 
 
 def test_a_spike_with_one_unread_neighbor_is_judged_on_the_neighbors_read() -> None:
-    """Three neighbors read are enough to see that the spike is sharper than a star."""
+    """Three neighbors read are enough to see that the spike is sharper than a star.
+
+    The unread neighbor holds as much as the spike, which would make it look like a star
+    if it were read.
+    """
     image = _spike_box()
+    image[20, 21] = 500.0
     unread = np.zeros(image.shape, dtype=bool)
     unread[20, 21] = True
     assert _spike_too_sharp(image, unread) is True
 
 
 def test_a_star_with_one_unread_neighbor_is_not_too_sharp() -> None:
-    """A star whose neighbors share its light is not too sharp with one neighbor unread."""
+    """A star whose neighbors share its light is not too sharp with one neighbor unread.
+
+    The unread neighbor holds a large negative value, which would make the star look too
+    sharp if it were read.
+    """
     image = np.full((40, 40), 100.0)
     image[20, 20] = 500.0
     for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
         image[20 + dv, 20 + du] = 420.0
+    image[20, 21] = -1.0e6
     unread = np.zeros(image.shape, dtype=bool)
     unread[20, 21] = True
     assert _spike_too_sharp(image, unread) is False

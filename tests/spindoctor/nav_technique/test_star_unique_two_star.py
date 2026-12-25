@@ -653,6 +653,20 @@ def test_source_peak_reads_no_unread_pixel() -> None:
     assert first == 100.0
 
 
+def test_source_peak_takes_its_background_from_the_read_ring_pixels() -> None:
+    """With most of the background ring unread, the background is the median of the rest.
+
+    The ring's outer square border, 48 of its 88 pixels, is unread and reads back as
+    zero; were those counted, the median background would be 0.0 and the peak 150.0.
+    """
+    image = np.full((60, 60), 50.0)
+    image[30, 30] += 100.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[24:37, 24:37] = True
+    unread[25:36, 25:36] = False
+    assert source_peak(image, (30.0, 30.0), box_half_px=3, missing_mask_ext=unread) == 100.0
+
+
 def test_source_peak_is_zero_when_the_whole_box_is_unread() -> None:
     """A box with no read pixel has no brightest pixel to measure."""
     image = np.full((60, 60), 50.0)
