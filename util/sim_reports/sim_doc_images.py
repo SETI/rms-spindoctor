@@ -46,7 +46,7 @@ _REPORT_DIR = _DOCS / 'simulator_report' / '_scene_images'
 _COISS = 'coiss_nac'
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px(_COISS, 1)
 
-# The scale at a gallery body that states no range (km/px).  A later body of the same scene
+# The scale at a gallery body that leaves out its range (km/px).  A later body of the same scene
 # sits a fraction farther, so that the list order is the order of distance.
 _KM_PER_PX = 10.0
 _ORDER_STEP = 1.0e-3
@@ -140,7 +140,7 @@ def _ellipsoid(
 
     Parameters:
         index: The body's position in the scene's ``bodies`` list, which steps the scale of
-            a body that states no range.
+            a body that leaves out its range.
         semi_a_px: Semi-axis a as drawn on the frame, in pixels.
         semi_b_px: Semi-axis b as drawn on the frame, in pixels.
         semi_c_px: Semi-axis c as drawn on the frame, in pixels.

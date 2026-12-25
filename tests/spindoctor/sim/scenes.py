@@ -407,7 +407,7 @@ def one_km_pixel_range(scene: dict[str, Any]) -> float:
 
 
 def give_bodies_a_range(scene: dict[str, Any]) -> None:
-    """Give each body that states no range the range of :func:`one_km_pixel_range`.
+    """Give each body that leaves out its range the range of :func:`one_km_pixel_range`.
 
     A body entry requires its range.  A test that names only a body's size writes it in km,
     so that a pixel spans 1 km at the body and the size reads as pixels.  The planet of a
@@ -697,7 +697,7 @@ def lit_body(
 
     Parameters:
         raw: A body entry (see :func:`disc_body`).  It states its semi-axes in km and, when
-            it states no range, sits at 1 km.
+            it leaves out its range, sits at 1 km.
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
         wavelength_nm: The effective wavelength of the scene's camera and filter, or None for

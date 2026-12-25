@@ -9,7 +9,7 @@ same body differently:
 
 - a body that states no center sits at the frame center, where the image-side
   renderer puts it;
-- a body that states no ``semi_c_km`` takes the shorter of its two image-plane
+- a body that leaves out ``semi_c_km`` takes the shorter of its two image-plane
   semi-axes;
 - a ``polyhedral_mesh`` body is drawn as its mesh through
   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`.

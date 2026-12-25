@@ -22,7 +22,7 @@ body's coverage-weighted light plus ``1 - c`` times what was there, so a wholly
 covered pixel hides what lies behind it and a limb pixel lets the rest show.  An
 atmospheric body's above-limb halo is a translucent screen (emission plus
 ``exp(-tau)`` transmission) that goes over the stack just before its own body, so
-it neither erases the background nor enters the body masks or the depth map.  Its
+it does not erase the background or enter the body masks or the depth map.  Its
 compositing order against whatever it covers is set by ``range_km``.  The optical-depth
 ``ring_system`` is a transmission screen too (``img = I_ring + exp(-tau/mu) * img_behind``), and it
 goes into the stack pixel by pixel at its own depth: its pixels at or beyond a

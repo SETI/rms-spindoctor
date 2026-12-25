@@ -230,7 +230,7 @@ def test_a_body_entry_reproduces_the_sampled_pixel_axes(name: str) -> None:
 
 
 def test_the_second_multi_body_axes_in_pixels_match_the_first_body_scale() -> None:
-    """Each multi_body body's axes in pixels use its own range, with no positional factor."""
+    """Each multi_body body's axes in pixels use its own range alone."""
     radii = DEFAULT_CONFIG.sky.bodies.shape
     for _, params, _ in generate_scenes('multi_body', 5, campaign_seed=_SEED):
         for body in params['bodies']:

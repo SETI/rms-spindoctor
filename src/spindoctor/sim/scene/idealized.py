@@ -603,7 +603,7 @@ class IdealizedBody:
             Semi-axes a, b, and c.
 
         Raises:
-            ValueError: If semi-axis a or b is neither stated nor in the table.  A body entry
+            ValueError: If semi-axis a or b is not stated and the table does not list the body.  A body entry
                 requires both unless the table gives them, so only a ``nav_override`` read on
                 its own lacks them.
         """
