@@ -36,15 +36,15 @@ and the lat-lon synthesis grid's polar pinch sits at the foreshortened limb poin
 the pole axis rather than anywhere on the disc face.
 
 The commanded albedo correlation length is ``corr_km``, km on the surface: it divides by
-the km one render pixel spans to give pixels on the disc, and those convert to degrees of
-surface arc using the body's mean projected radius, so it is exact where the surface is face-on (the
-field's equator crosses the disc center) and foreshortens toward the limb
-the way real surface texture does.
+the km one detector pixel spans to give detector pixels on the disc, and those convert to
+degrees of surface arc using the body's mean projected radius, so it is exact where the
+surface is face-on (the field's equator crosses the disc center) and foreshortens toward
+the limb the way real surface texture does.
 
 Transit geometry is in pixels on the image plane for the ``dv_px`` / ``du_px`` offsets
-from the body center, and in km for ``radius_km``, which divides by the km one render
-pixel spans.  A transiting disc renders only where it
-overlaps the parent silhouette -- a moon off the limb is a separate scene body,
+from the body center, and in km for ``radius_km``, which divides by the km one detector
+pixel spans, so a transit's lengths are detector pixels.  A transiting disc renders only
+where it overlaps the parent silhouette -- a moon off the limb is a separate scene body,
 not a transit entry.
 
 All keys here are truth keys: the navigator's predicted body is always the
@@ -85,7 +85,7 @@ __all__ = [
 ]
 
 
-#: The correlation length, in render pixels, of a spec built without one.
+#: The correlation length, in detector pixels, of a spec built without one.
 DEFAULT_SPEC_CORR_PX = 20.0
 
 
@@ -96,7 +96,7 @@ class AlbedoTextureSpec:
     Parameters:
         rms: Global standard deviation of the multiplicative noise field
             (0 disables the field; spots still apply).
-        corr_px: Noise correlation length in render pixels on the disc.
+        corr_px: Noise correlation length in detector pixels on the disc.
         spots: Circular albedo spots as ``(lat_deg, lon_deg, radius_deg,
             albedo_factor)`` tuples in the body-polar frame.
         seed: The 'albedo' stream seed of the noise-field realization.
@@ -140,13 +140,13 @@ class TransitSpec:
 
     Parameters:
         moon: ``(dv_px, du_px, radius_px, albedo_factor)`` -- the moon disc's
-            offset from the parent body center, its radius, and its brightness
-            as a factor of the local smooth-law shading (above 1 for a moon
-            brighter than its parent, below 1 for a darker one).  None for a
-            shadow-only entry.
+            offset from the parent body center and its radius, both in detector
+            pixels, and its brightness as a factor of the local smooth-law
+            shading (above 1 for a moon brighter than its parent, below 1 for a
+            darker one).  None for a shadow-only entry.
         shadow: ``(dv_px, du_px, radius_px, darkness)`` -- the cast shadow
-            disc; the textured shading inside it is multiplied by
-            ``1 - darkness``.  None for a moon-only entry.
+            disc, with its offset and radius in detector pixels; the textured
+            shading inside it is multiplied by ``1 - darkness``.  None for a moon-only entry.
     """
 
     moon: tuple[float, float, float, float] | None = None
