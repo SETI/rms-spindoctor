@@ -8059,7 +8059,8 @@ core drawn three times too wide, nine statistics left their bands.  Among them i
 EE50 W1/IQR, which fell from 2.36 to 1.05.  With the LORRI read noise ten times too
 high, eight statistics left their bands.  Among them is the simulated signal stretch
 from the 50th to the 95th percentile, which rose from 2 to 20 DN.  The LORRI sky-noise
-statistics themselves are unsupported, because only one real frame has sky patches.  So
+statistics themselves are unsupported: the real frames hold one sky patch between them, and the
+simulated frames hold none, so those statistics have a real side only.  So
 the read noise shows in the dynamic-range and star statistics instead.
 
 The unit tests of the helpers, the statistics modules, and the study are in
@@ -8792,7 +8793,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-12-25 took 50 minutes (3,017 seconds), with other heavy runs
+committed record of 2026-12-25 took 52 minutes (3,099 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, which takes
 about one minute (62 seconds measured on 2026-11-15, 45 of them on

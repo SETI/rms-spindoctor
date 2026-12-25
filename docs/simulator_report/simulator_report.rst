@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``11200d86`` on 2026-12-25. A separate tool
+The current record was made at commit ``85ff3368`` on 2026-12-25. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -422,9 +422,9 @@ real IQR):
      - 3166
      - 17442
    * - near-floor fraction, 0.05-0.5 s (FOM 5)
-     - 0.107
+     - 0.119
      - 0.76
-     - 0.71
+     - 0.69
      - 27
      - 27
    * - p99 - p50 stretch, 0.05-0.5 s (FOM 5)
@@ -1523,7 +1523,7 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - 12-bit
      - 79 of 79
      - 118 of 118
-     - 1.64
+     - 1.65
      - compared
    * - W1637520502
      - 5 ms
@@ -1534,7 +1534,7 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - --
      - not compared
 
-The two 12-bit frames run 1.6 and 2.0 times noisier in the simulation.  The two
+The two 12-bit frames run 1.65 and 2.01 times noisier in the simulation.  The two
 TABLE frames are not compared, because the table's code step is large against the
 noise of their sky patches, as on the NAC.  W1637520502 is a full-frame view of
 Rhea.  The remaining WAC statistics rest on 1-2
@@ -1570,13 +1570,17 @@ where the catalog's kernel is rescaled to binned pixels.  Each matched frame
 holds its field's catalog stars, and the two sides give 16 star cutouts each,
 from the same extraction.  The kernel's wing is the power law measured on 37
 LORRI stars, with the core held at the published widths.  Against the real
-frames, the simulated stars are narrower at both radii (EE50 0.46 sim vs 0.57
-px real, EE80 0.86 vs 1.14 px; normalized W1 1.9 and 0.27).  The spike
-fraction is 1.7e-3 simulated against 1.1e-3 real.  The p99 - p50 spread of the
-signal on frames of 5 s and longer is 16 DN simulated against 26.8 DN real.
-The 4x4 frames reach the kernel only through the rescaling, so they say little
-about a 1x1 frame.  The sky statistics are pedestal-invariant by construction
-(the sci products are bias-subtracted; the sim raw chain is not).
+frames, the simulated stars are narrower at EE50 (0.49 px simulated against
+0.54 px real; normalized W1 4.9) and wider at EE80 (1.16 px against 1.05 px;
+normalized W1 0.26).  The spike fraction is 1.1e-3 simulated against 1.1e-3 real.
+On frames of 5 s and longer, the p95 - p50 spread of the signal is 4.5 DN
+simulated against 4.5 DN real, and the p99 - p50 spread is 23.5 DN against 26.8 DN.
+The near-floor fraction on those frames is 0.12 simulated against 0.089 real, and
+the saturated fraction is 4.6e-5 against 8.4e-5.  The 4x4 frames reach the kernel
+only through the rescaling, so they say little about a 1x1 frame.  The sky
+statistics of FOM 1 are unsupported: the real frames hold one sky patch between
+them, and the matched frames hold none, so those statistics have a real side
+only.
 
 Technique diagnostics (read-only)
 ---------------------------------
@@ -1590,7 +1594,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
   LORRI star pair, with the simulated inlier residual tighter than the real
-  one (0.11 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
+  one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
   sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
   against 0.26 px real on the WAC and 0.06 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too, at
@@ -1694,11 +1698,12 @@ cannot close, it is recorded here rather than force-fitted:
    transient share is pulled up by a few frames that flag 900-2,400
    spikes from quantization steps and ring or body texture, so the
    mean-based split runs below it while the per-frame median matches.
-   And LORRI and Voyager keep a zero rate: both LORRI cohort frames are
-   binned star fields, where a faint star is indistinguishable from a
-   transient, and the Voyager GEOMED resampling interpolates most
-   transients away.  Each catalog entry records its measurement and, for
-   a zero, the unblocking condition.
+   And LORRI's rate is a lower bound from its two binned star fields, where a
+   faint star is indistinguishable from a transient, so only events above
+   200 DN away from the catalog stars count.  Voyager keeps a zero rate,
+   because the GEOMED resampling interpolates most transients away.  Each
+   catalog entry records its measurement and, for a zero, the unblocking
+   condition.
 
 4. **Brightness in a pixel cut by a ramp.**  The renderer reads the brightness
    of overlapping features once at the pixel center and averages only the
