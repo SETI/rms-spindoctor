@@ -533,3 +533,19 @@ def test_no_lit_pixel_read_at_any_offset_gives_no_count(fake_obs: FakeObs) -> No
     missing = np.zeros(lit.shape, dtype=bool)
     model = _build_body(obs=fake_obs, diameter_px=8.0)
     assert model._lit_pixel_counts(lit, sensor, missing).size == 0
+
+
+def test_two_equal_lit_pixels_count_as_two_at_every_read_offset(fake_obs: FakeObs) -> None:
+    """Two equally bright pixels give an effective count of 2, never a rounded-down 1.
+
+    Every offset the 10 px margin allows is read; one unrelated missing pixel elsewhere
+    sends the count through the transform.
+    """
+    fake_obs.extfov_margin_vu = (10, 10)
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[50, 50:52] = 1.0
+    sensor = np.ones(lit.shape, dtype=bool)
+    missing = np.zeros(lit.shape, dtype=bool)
+    missing[0, 0] = True
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).tolist() == [2]

@@ -106,6 +106,14 @@ _BLOB_EXTENT_SCALE_PX: float = 2.0
 """Sigmoid scale (px) of the blob reliability's extent term."""
 
 
+_COUNT_SNAP_RTOL: float = 1.0e-9
+"""Relative tolerance within which an effective lit-pixel count is taken as whole.
+
+The counts come from FFT correlations, whose roundoff can leave a whole count a hair
+below its integer.
+"""
+
+
 class NavModelBodyBase(NavModel):
     """Base class for body navigation models.
 
@@ -369,7 +377,10 @@ class NavModelBodyBase(NavModel):
         counted = np.rint(lit_read) >= 1.0
         if not counted.any():
             return np.zeros(0, dtype=np.int64)
-        counts = np.maximum(1, (flux_read[counted] ** 2 / sq_read[counted]).astype(np.int64))
+        # The transform can put a whole count a hair below its integer; snap it up before
+        # the truncation that takes a fractional count down.
+        ratio = flux_read[counted] ** 2 / sq_read[counted]
+        counts = np.maximum(1, np.floor(ratio * (1.0 + _COUNT_SNAP_RTOL)).astype(np.int64))
         return cast(npt.NDArray[np.int64], np.unique(counts))
 
     def _build_blob_feature(self, shape: BodyShape, *, context: 'NavContext') -> NavFeature:
