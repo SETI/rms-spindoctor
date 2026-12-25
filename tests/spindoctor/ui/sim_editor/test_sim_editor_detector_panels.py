@@ -814,7 +814,7 @@ def test_checking_the_sun_distance_row_takes_the_resolved_distance(model: Any) -
 
 
 def test_a_voyager_scene_without_a_sun_block_shows_the_vidicon_reference_distance() -> None:
-    """The editor reports the distance the renderer takes: the vidicon chain's reference."""
+    """The editor reports the distance that the renderer takes: the vidicon chain's reference."""
     scene = frame_scene(instrument='vgiss_1_nac')
     chain = instrument_entry('vgiss_1_nac').detector.vidicon
     assert chain is not None

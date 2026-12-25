@@ -464,7 +464,8 @@ its gain states in the chosen readout mode, its readout modes, its downlink tabl
 its filters. A row whose setting the scene's camera does not use is grayed out, and its
 tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
 as shot noise on a vidicon camera. The reference exposure is grayed out on a Voyager
-camera too, whose signal follows its exposure and the Sun distance instead. The same holds for a filter or downlink table on a
+camera too, whose signal follows its exposure and the Sun distance instead.
+The same holds for a filter or downlink table on a
 camera that has none, and for a downlink table or contour step that the scene's
 quantization does not read.
 The binning menu grays each binning unavailable with the camera's detector model. A

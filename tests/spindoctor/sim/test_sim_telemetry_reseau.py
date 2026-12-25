@@ -53,7 +53,7 @@ def test_reseau_scars_change_nothing_away_from_the_marks() -> None:
 
 
 def test_reseau_scars_plant_the_requested_mark_count() -> None:
-    """The scars thin the table to the configured mark count, not a fixed one."""
+    """The scars thin the table to the configured mark count."""
     signal = np.zeros((1000, 1000), dtype=np.float64)
     record = apply_reseau_scars(
         signal, {**_CFG, 'mark_count': 40}, np.random.default_rng(1), telemetry_context()
@@ -103,15 +103,15 @@ def test_the_truth_record_counts_only_discs_that_reach_the_frame() -> None:
 
 
 def test_a_generic_scene_with_no_positions_table_is_refused() -> None:
-    """A camera that names no table needs the scene to name one."""
+    """A camera that has no reseau table needs the scene to set one."""
     scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 1.0}})
-    with pytest.raises(SimSceneValidationError, match=r'names no positions table') as caught:
+    with pytest.raises(SimSceneValidationError, match=r'does not set a positions table') as caught:
         validate_sim_params(scene)
     assert "'vgiss_2_nac'" in str(caught.value)
 
 
 def test_an_unknown_positions_table_is_refused_with_the_shipped_ones() -> None:
-    """A table name the package does not ship fails at validation, not at render."""
+    """A table name the package does not ship fails at validation."""
     scene = frame_scene(
         instrument='vgiss_2_nac',
         artifacts={'reseau_scars': {'probability': 1.0, 'positions': 'nope'}},
@@ -120,8 +120,8 @@ def test_an_unknown_positions_table_is_refused_with_the_shipped_ones() -> None:
         validate_sim_params(scene)
 
 
-def test_a_scene_names_the_table_for_a_camera_that_states_none() -> None:
-    """A generic scene that names a shipped table validates."""
+def test_a_scene_sets_the_table_for_a_camera_that_states_none() -> None:
+    """A generic scene that sets a shipped table validates."""
     scene = frame_scene(
         instrument='generic',
         artifacts={'reseau_scars': {'probability': 1.0, 'positions': 'vgiss_2_nac'}},
@@ -130,6 +130,6 @@ def test_a_scene_names_the_table_for_a_camera_that_states_none() -> None:
 
 
 def test_a_generic_scene_with_zero_probability_needs_no_positions_table() -> None:
-    """A mode that is off draws no scar, so the scene need not name a table."""
+    """A mode that is off does not draw a scar, so the scene need not set a table."""
     scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 0.0}})
     validate_sim_params(scene)

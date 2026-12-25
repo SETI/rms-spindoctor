@@ -739,7 +739,7 @@ vgiss_2_wac:
     # and 0.351 +- 0.033 raw px, a ratio of 2.12 +- 0.15, with the long axis 34.7 +- 2.2
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
     # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
-    # The ratio rests on the wing held: with no wing it is 1.57, and with half the fraction
+    # The ratio rests on the wing held: without a wing it is 1.57, and with half the fraction
     # 1.72.  Carried
     # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
     # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),

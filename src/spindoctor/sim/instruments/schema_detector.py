@@ -270,7 +270,7 @@ class VidiconChain:
     Parameters:
         dn_per_s_per_if: The raw DN a surface of I/F 1.0 deposits per second of exposure at
             ``reference_sun_distance_au``, keyed by filter name as the frame labels spell it.
-            The table holds ``CLEAR``, which a scene that sets no filter takes.
+            The table holds ``CLEAR``, which a scene that does not set a filter takes.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
         calibrated_sky_dn: The calibrated sky pedestal, in raw DN.  The frame's own DN scale
@@ -293,7 +293,7 @@ class VidiconChain:
         if VIDICON_CLEAR_FILTER not in self.dn_per_s_per_if:
             raise RuleError(
                 f'the vidicon DN scale table needs {VIDICON_CLEAR_FILTER!r}, which a scene '
-                'that sets no filter takes',
+                'that does not set a filter takes',
                 at='dn_per_s_per_if',
                 reads=('dn_per_s_per_if',),
             )
@@ -437,7 +437,7 @@ class Detector:
         if self.signal_full_scale_frac is not None and self.vidicon is not None:
             raise RuleError(
                 'a detector states its signal scale either as signal_full_scale_frac or as '
-                'the DN scale of its vidicon chain, not both',
+                'the DN scale of its vidicon chain',
                 at='signal_full_scale_frac',
                 reads=('signal_full_scale_frac', 'vidicon'),
             )

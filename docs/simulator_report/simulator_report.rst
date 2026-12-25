@@ -348,8 +348,9 @@ instrument's value and where it comes from.
        transient fraction, mostly interpolated away by reseau-anchored
        resampling, so it cannot say how many hits the target took.  Unblocked
        by more Voyager frames.  (The vidicon read noise is set by the realism match
-       against this cohort, issue #1700, and that match is tuned in-sample,
-       issue #903.)
+       against this cohort, and that match is tuned in-sample.)
+
+       .. The read noise match is tracked as issue #1700; the in-sample tuning as issue #903.
    * - ``nhlorri``
      - 0.0
      - 0.0

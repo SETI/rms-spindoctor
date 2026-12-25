@@ -1573,7 +1573,7 @@ is not photon-noise dominated, so it skips the electron conversion: the signal
 maps to DN through the chain's DN per unit I/F, which for a Voyager camera is the
 camera's ``dn_per_s_per_if`` for the scene's filter (the CLEAR value when the scene sets
 none) times the exposure times the square of the ratio of its
-``reference_sun_distance_au`` to the scene's Sun distance (a scene that states no
+``reference_sun_distance_au`` to the scene's Sun distance (a scene that does not state
 ``sun.distance_au`` or ``sun.distance_body`` takes the reference distance), and for
 another vidicon camera is ``signal_full_scale_frac`` times the full scale. The target
 saturates where the charge

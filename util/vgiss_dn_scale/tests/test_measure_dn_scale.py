@@ -25,7 +25,7 @@ def _fits(exposures: list[float], sun_au: list[float]) -> list[dict[str, Any]]:
 
 
 def test_frames_at_one_exposure_and_distance_leave_the_exponents_undetermined() -> None:
-    """A rank-deficient design reports no exponent test and keeps the normalized estimate."""
+    """A rank-deficient design has no exponent test and keeps the normalized estimate."""
     summary = _camera_summary(_fits([1.0] * 8, [9.5] * 8))
     assert summary['follows_model'] is None
     assert summary['exposure_exponent'] is None
@@ -33,7 +33,7 @@ def test_frames_at_one_exposure_and_distance_leave_the_exponents_undetermined() 
 
 
 def test_the_all_frame_median_is_taken_before_any_frame_is_clipped() -> None:
-    """Three frames far from the group are clipped, and the all-frame median still counts them."""
+    """Three frames far from the group are clipped, and the all-frame median counts them."""
     fits = _fits([1.0] * 10, [9.5] * 10)
     values = [40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 4000.0, 4000.0, 4000.0]
     for fit, value in zip(fits, values, strict=True):
@@ -63,7 +63,7 @@ def test_a_full_rank_design_with_loose_exponents_leaves_the_verdict_undetermined
 
 
 def test_a_clip_loop_that_reaches_its_limit_returns_the_line_of_its_final_mask() -> None:
-    """The slope and the rms come from the pixels the count describes, not the pass before."""
+    """The slope and the rms come from the pixels the count describes."""
     rng = np.random.default_rng(4)
     x = np.linspace(0.0, 1.0, 400)
     y = 10.0 * x + rng.normal(0.0, 0.2, size=x.size)

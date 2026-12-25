@@ -35,12 +35,12 @@ def test_the_voyager_reader_is_registered_for_the_cohort() -> None:
 
 
 def test_a_label_without_a_filter_leaves_the_twin_clear() -> None:
-    """No filter in the label gives no filter name."""
+    """A label that has no filter leaves the filter name unset."""
     assert _settings(None).filter_name is None
 
 
 def test_an_unmeasured_filter_leaves_the_frame_out_with_its_reason() -> None:
-    """A filter with no measured DN scale names itself, the image, and the measured ones."""
+    """A filter without a measured DN scale gives a reason with the image and the filters."""
     settings = _settings('NOSUCH')
     assert settings.filter_name is None
     assert settings.excluded_reason is not None
@@ -80,7 +80,7 @@ def test_a_voyager_frame_states_its_sun_distance() -> None:
 
 
 def test_the_matched_scene_renders_at_the_frames_sun_distance() -> None:
-    """A sky frame with no body states the Sun distance of its record."""
+    """A sky frame that has no body states the Sun distance of its record."""
     record = FrameRecord(
         image_id='C1205021',
         scene_class='no_body_no_stars',

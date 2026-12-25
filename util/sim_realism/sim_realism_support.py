@@ -152,7 +152,7 @@ class FrameSettings:
             surface scale follows it renders the matched scene at, or None to take
             the instrument's default distance.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
-            whose label names a filter that the instrument has no measured scale for is
+            whose label gives a filter without a measured scale for the instrument is
             left out, since its twin could not render in that filter.
     """
 

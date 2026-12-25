@@ -131,7 +131,7 @@ def test_the_model_star_holds_unit_flux_in_its_window() -> None:
 
 
 def test_each_partition_of_the_stability_check_holds_every_star_once() -> None:
-    """The groups of one partition are disjoint, so a chi-square over them counts no star twice."""
+    """The groups of one partition are disjoint, so a chi-square over them counts each star once."""
     rng = np.random.default_rng(2)
     stars = [
         dataclasses.replace(
@@ -162,7 +162,7 @@ def test_the_wing_is_normalized_over_the_simulators_window() -> None:
 
 
 def test_a_power_law_wing_is_refused_by_name(tmp_path: Path) -> None:
-    """A wing fit that adopted a power-law form is refused, naming the form."""
+    """A wing fit that adopted a power-law form is refused, and the message gives the form."""
     (tmp_path / 'summary.json').write_text(
         json.dumps({'adopted_form': 'power_law', 'adopted_kernel': {'w': 0.2, 'index': 5.0}})
     )

@@ -600,7 +600,7 @@ def resolve_integration_sec(scene: 'Scene') -> float:
     one a frame's label gives.  A camera with a shutter offset
     (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
     the exposure its calibration divides by.  A scene rendered through the vidicon
-    chain collects for its exposure alone, since that chain takes no extra
+    chain collects for its exposure alone, since that chain has no extra
     integration time and no shutter offset.
 
     Parameters:
@@ -926,7 +926,7 @@ def default_sun_distance_body_or_none(instrument: str | None) -> str | None:
 
     Returns:
         The body's SPICE name, or None when the camera has no filter table or its table
-        states no default body.
+        does not state a default body.
 
     Raises:
         ValueError: If the instrument is not in the catalog.

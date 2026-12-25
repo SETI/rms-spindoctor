@@ -380,12 +380,12 @@ def test_a_vidicon_filter_selects_its_own_dn_scale() -> None:
 
 
 def test_a_vidicon_scene_with_no_filter_takes_the_clear_scale() -> None:
-    """A scene that sets no filter reads the clear filter's DN scale."""
+    """A scene that does not set a filter reads the clear filter's DN scale."""
     assert _vgiss_filter_dn_per_if(None) == _vgiss_filter_dn_per_if('CLEAR')
 
 
 def test_a_vidicon_filter_without_a_measured_scale_is_refused_with_the_measured_ones() -> None:
-    """A filter the camera's table lacks is refused, and the message names the table's."""
+    """A filter the camera's table lacks is refused, and the message lists the measured ones."""
     scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
     scene['detector']['filter'] = 'CH4_JS'
     with pytest.raises(SimSceneValidationError, match=r'measured filters: \[.BLUE., .CLEAR.,'):
@@ -402,7 +402,7 @@ def test_a_measured_vidicon_filter_validates_with_either_spelling_of_the_chain()
         validate_sim_params(scene)
 
 
-def test_an_unmeasured_filter_with_the_vidicon_chain_names_the_measured_ones() -> None:
+def test_an_unmeasured_filter_with_the_vidicon_chain_lists_the_measured_ones() -> None:
     """The explicit vidicon spelling refuses an unmeasured filter by the catalog's rule."""
     scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
     scene['detector'].update(filter='CH4_JS', detector_model='vidicon')
@@ -411,7 +411,7 @@ def test_an_unmeasured_filter_with_the_vidicon_chain_names_the_measured_ones() -
 
 
 def test_a_ccd_chain_on_a_vidicon_camera_is_refused() -> None:
-    """A vidicon entry states no CCD scale, so a CCD override would render no extended source."""
+    """A vidicon entry has no CCD scale, so a CCD override would not render an extended source."""
     scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
     scene.pop('sun', None)
     scene['detector']['detector_model'] = 'ccd'

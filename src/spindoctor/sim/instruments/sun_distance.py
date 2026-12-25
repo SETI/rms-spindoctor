@@ -9,7 +9,7 @@ distance it takes, or leaves both out and takes the distance of the camera's pri
 target (``filters.default_sun_distance_body``).  A vidicon camera has no primary target,
 because each Voyager spacecraft imaged several planets.  Its entry states the reference
 Sun distance of its DN scale (``detector.vidicon.reference_sun_distance_au``), and a scene
-that states no such key takes that distance, at which the scale needs no correction.
+that does not state such a key takes that distance, at which the scale does not need a correction.
 
 :func:`resolve_sun_distance_au` finds a body's distance from SPICE at the scene's
 ``time`` when the scene states one and oops has the body's ephemeris loaded.  Otherwise
@@ -180,15 +180,15 @@ def resolve_sun_distance_au(
             leaves the process-wide warning filters alone.
 
     Returns:
-        ``distance_au`` when the scene states it.  Else, for a scene that states no body on a
-        camera with no default body, the reference Sun distance of the camera's vidicon
+        ``distance_au`` when the scene states it.  Else, for a scene that does not state a body on a
+        camera without a default body, the reference Sun distance of the camera's vidicon
         chain.  Else the heliocentric distance of ``distance_body``, or of the camera's
         default body, from SPICE at ``time_tdb`` when that is possible, and else the table's
         mean for the body.
 
     Raises:
         ValueError: If the body lacks a row in the table and a SPICE distance, or the
-            scene names no body and the camera has no default body and no vidicon
+            scene does not state a body and the camera has no default body and no vidicon
             chain.
     """
     if distance_au is not None:

@@ -159,7 +159,7 @@ def check_distance_body(scene: Scene, *, source: str) -> None:
     The body is the scene's ``sun.distance_body``, else the camera's default body.  The
     distance comes from SPICE at the scene's ``time`` when oops has the body. Otherwise it
     comes from the committed table.  A camera with no default body (a vidicon) takes the
-    reference distance of its scale when the scene states no body, so no distance needs
+    reference distance of its scale when the scene does not state a body, so no distance needs
     checking.
 
     Parameters:
@@ -288,9 +288,9 @@ def _check_artifacts(
 def _check_reseau_positions(
     values: object, *, instrument: str, detector_artifacts: bool, source: str
 ) -> None:
-    """Refuse an active reseau_scars mode with no positions table, or one not shipped.
+    """Refuse an active reseau_scars mode that has no positions table, or one not shipped.
 
-    A mode whose resolved probability is 0 draws no scar, so it needs no table.
+    A mode whose resolved probability is 0 does not draw a scar, so it does not need a table.
 
     Parameters:
         values: The scene's ``reseau_scars`` parameter instance.
@@ -300,8 +300,8 @@ def _check_reseau_positions(
         source: The label that begins each error message.
 
     Raises:
-        SimSceneValidationError: If the scene and the camera both name no table, or the
-            named table is not one the package ships.
+        SimSceneValidationError: If the scene and the camera both leave the table unset, or the
+            table is not one that the package ships.
     """
     resolved = resolve_mode_with_catalog(
         'reseau_scars',
@@ -316,8 +316,8 @@ def _check_reseau_positions(
     reads = ['artifacts.reseau_scars.positions', 'instrument']
     if positions is None:
         message = (
-            f'artifacts.reseau_scars names no positions table, and instrument {instrument!r} '
-            f'states none. Set positions to one of {list(available)}.'
+            f'artifacts.reseau_scars does not set a positions table, and instrument {instrument!r} '
+            f'does not state one. Set positions to one of {list(available)}.'
         )
     elif positions not in available:
         message = (
@@ -339,8 +339,9 @@ def _chain_names(mode: ArtifactMode) -> str:
 def _check_chain_fits_camera(detector: DetectorOverride, *, instrument: str, source: str) -> None:
     """Refuse a CCD chain on a camera whose entry is a vidicon.
 
-    A vidicon entry states no electron scale, signal fraction, or full well in electrons,
-    so a CCD override would resolve a signal scale of zero and render no extended source.
+    A vidicon entry does not state an electron scale, signal fraction, or full well in
+    electrons, so a CCD override would resolve a signal scale of zero and would not render an
+    extended source.
     """
     if detector.detector_model == 'ccd' and instrument_entry(instrument).detector.vidicon:
         raise SimSceneValidationError.for_key(

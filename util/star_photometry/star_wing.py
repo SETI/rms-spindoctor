@@ -265,7 +265,7 @@ def _replace_outliers(
     ring, so it stays.  Each outlier's four neighbors beyond the reference radius go with
     it, so a hit's skirt goes too, and each replaced pixel takes its ring's level.  The
     light within the reference radius, which every profile is divided by, is kept.  A
-    pixel outside ``valid`` does not hold the star's light: it sets no ring's level and
+    pixel outside ``valid`` does not hold the star's light: it does not set a ring's level and
     takes its ring's level, wherever it lies.
 
     Parameters:

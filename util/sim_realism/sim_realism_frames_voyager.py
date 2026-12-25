@@ -36,9 +36,9 @@ def voyager_frame_settings(
 
     Returns:
         The frame's settings, with the Sun distance in AU.  The filter is None when the
-        label gives none, and the matched scene renders at the CLEAR scale.  A label that
-        names a filter without a cataloged DN scale gives the reason the match leaves the
-        frame out, with the image ID, the filter, and the measured ones, since a twin
+        label gives none, and the matched scene renders at the CLEAR scale.  A label with
+        a filter that has no cataloged DN scale gives the reason for leaving the frame out of
+        the match, with the image ID, the filter, and the measured ones, since a twin
         cannot stand in a different filter.
     """
     sun_distance_au = obs.sun_distance_au()

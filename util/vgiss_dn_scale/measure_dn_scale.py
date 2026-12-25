@@ -20,7 +20,7 @@ fits, pixel for pixel,
 
 over the illuminated pixels, using an ordinary least-squares line with iterated 3-sigma
 clipping.  A pixel is used only if the RAW and CLEANED products agree there (the ground
-pipeline edited no reseau mark, dropout, or bad line there), its RAW DN is below the
+pipeline did not edit a reseau mark, dropout, or bad line there), its RAW DN is below the
 saturation margin, its CALIB value is below the 16-bit clip, and it lies off the 10-pixel
 border.  An illuminated pixel has an I/F above the frame's median by six times its
 robust sky scatter, so the fit takes the lit target and leaves the sky.  Each frame's slope is
@@ -32,7 +32,7 @@ in raw DN per second per unit I/F at the reference distance ``r_ref``.  Only fra
 gain state with a lit shutter mode are used (the scan rate is kept in the table).  Each
 camera's frames are grouped by the label's ``FILTER_NAME`` and each (camera, filter) group is
 fitted on its own, since a filter's passband sets its raw DN per unit I/F.  A filter with
-fewer than ``MIN_FRAMES_FOR_VALUE`` kept frames is reported and given no value.
+fewer than ``MIN_FRAMES_FOR_VALUE`` kept frames is reported without a value.
 
 The target's Sun distance is the heliocentric distance of its planet's barycenter at the
 frame's start time, from the planetary ephemeris and the leapseconds kernel under

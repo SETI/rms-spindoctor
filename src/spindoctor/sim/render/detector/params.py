@@ -470,9 +470,9 @@ def _scene_sun_distance_au(scene: Scene, detector_model: str) -> float | None:
         resolves from the scene's ``sun`` block and ``time``, for a frame whose surface
         scale follows the Sun distance (see
         :func:`~spindoctor.sim.instruments.resolvers.has_surface_scale`).  A scene of a
-        camera that has no default body, and states no ``sun.distance_au`` or
+        camera that has no default body, and that does not state ``sun.distance_au`` or
         ``sun.distance_body``, gets the camera's reference Sun distance, as a vidicon's
-        scale states it, so its scale needs no correction.
+        scale states it, so its scale does not need a correction.
     """
     if not has_surface_scale(scene.instrument, detector_model=detector_model):
         return None
@@ -633,7 +633,7 @@ class _Calibration(TypedDict):
 def _signal_fraction(detector_block: DetectorOverride, detector_defaults: Detector) -> float:
     """The well fraction a signal of 1.0 fills: the scene's, else the entry's, else 0.
 
-    An entry that states the DN scale of its vidicon chain states no fraction, and the
+    An entry that states the DN scale of its vidicon chain does not state a fraction, and the
     value is then 0, which no chain reads.
 
     Parameters:
@@ -675,7 +675,7 @@ def _vidicon_dn_per_if(
             reference distance.
 
     Returns:
-        The DN per unit of signal; 0 for a camera that states no vidicon scale and no
+        The DN per unit of signal; 0 for a camera that does not state a vidicon scale or a
         fraction, which only the CCD chain renders.
     """
     chain = detector_defaults.vidicon
@@ -707,7 +707,7 @@ def _resolve_signal_chain(
         exposure_sec: The scene exposure, as commanded, which the vidicon's DN scale follows.
         sun_distance_au: The scene's distance from the Sun, in AU, for a camera whose
             surface scale follows it.  None for a camera whose does not, and for a vidicon
-            scene that states no distance, which takes the reference distance.
+            scene that does not state a distance, which takes the reference distance.
 
     Returns:
         The :class:`DetectorParams` fields ``detector_model``, ``exposure_ref_sec``,
@@ -735,8 +735,8 @@ def _resolve_signal_chain(
         # The charge a signal of 1.0 deposits over the reference exposure: the entry's
         # nominal surface scale, so the well moves only where pixels clip, or the
         # fraction of the well a scene asks for.
-        # A vidicon entry with a DN scale states no fraction and no electron scale, and the
-        # vidicon chain reads no such key.
+        # A vidicon entry with a DN scale does not state a fraction or an electron scale, and
+        # the vidicon chain does not read either key.
         entry_scale_e = detector_defaults.signal_full_scale_e
         fraction = _signal_fraction(detector_block, detector_defaults)
         if entry_scale_e is None or detector_block.signal_full_scale_frac is not None:
@@ -938,7 +938,7 @@ def _resolve_calibration(
         calibration_scale = image_well_dn / exposure_sec if exposure_sec > 0.0 else image_well_dn
         extra_integration_sec = 0.0
         dark_dn = 0.0
-        # The vidicon chain's DN scale carries the exposure, so it takes no shutter offset.
+        # The vidicon chain's DN scale carries the exposure, so it has no shutter offset.
         shutter_offset = None
     else:
         image_well_dn = chain['signal_full_scale_e'] / gain_e_per_dn

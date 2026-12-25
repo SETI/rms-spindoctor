@@ -59,7 +59,7 @@ def test_star_reasons_from_the_record(fields: dict[str, Any], reason: str) -> No
 
 
 def test_a_star_off_the_tiepoints_is_left_out() -> None:
-    """A star the tiepoints do not carry to the raw frame reads off_tiepoints."""
+    """A star that the tiepoints do not carry to the raw frame has the reason off_tiepoints."""
     assert _reason(_star(), raw_vu=np.array([[np.nan, np.nan]])) == 'off_tiepoints'
 
 
@@ -172,7 +172,7 @@ def _record(**fields: Any) -> dict[str, Any]:
 
 
 def test_a_fixed_record_of_the_camera_is_used() -> None:
-    """A record with no exclusion has an empty reason."""
+    """A record that has no exclusion has an empty reason."""
     assert _frame_reason(_record(), 'NAC', 'CLEAR', CUTS['NAC']) == ''
 
 

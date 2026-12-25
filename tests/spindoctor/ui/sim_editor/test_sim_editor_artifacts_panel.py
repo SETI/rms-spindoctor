@@ -491,7 +491,7 @@ def test_checking_an_unset_bloom_length_writes_a_positive_length(model: Any) -> 
 
 
 def test_an_unset_reseau_table_name_is_not_a_number(model: Any) -> None:
-    """A camera that states no reseau table leaves the name unset, never 0.0, in the editor."""
+    """A camera that does not state a reseau table leaves the name unset in the editor."""
     _load(model, {**_GENERIC, 'artifacts': {'reseau_scars': {'probability': 0.0}}})
     _effective(model)
     row = _row(model, 'reseau_scars', 'positions')

@@ -905,7 +905,7 @@ def _main_fit(args: argparse.Namespace) -> None:
     linear = [s for s in stars if _in_shape_range(s)]
     round_start = Shape(kernel['sigma_u'], kernel['sigma_v'] * 0.8, 20.0)
     # The round core is fitted on its own copies, with centers refit for the round model, so
-    # that neither model sees the other's centers.  The elliptical refinement then moves the
+    # that each model sees only its own centers.  The elliptical refinement then moves the
     # linear stars' centers in place for everything that follows.
     round_stars = _copied(linear)
     round_shape, round_chi2, n_pixels = _refine_centers(round_stars, wing, start, scale_only=True)

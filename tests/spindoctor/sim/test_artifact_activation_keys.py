@@ -64,7 +64,7 @@ def _scene_for(mode_name: str, artifacts: dict[str, Any]) -> dict[str, Any]:
     scene = _scene(artifacts)
     scene['detector'] = {'detector_model': min(ARTIFACT_MODES[mode_name].detector_models)}
     if mode_name == 'reseau_scars':
-        # A generic scene names no positions table; the mode needs a shipped one.
+        # A generic scene does not set a positions table; the mode needs a shipped one.
         values = {**artifacts[mode_name], 'positions': 'vgiss_1_nac'}
         scene['artifacts'] = {**artifacts, mode_name: values}
     return scene

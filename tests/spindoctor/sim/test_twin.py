@@ -661,7 +661,7 @@ def test_a_body_twin_renders_byte_for_byte_again(body_twin: tuple[Any, dict[str,
 
 
 def test_a_frame_of_an_unmeasured_filter_has_no_twin(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A filter without a measured DN scale refuses the twin, naming it and the measured ones."""
+    """A filter without a measured DN scale refuses the twin, and the message gives the filters."""
     monkeypatch.setattr(
         twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_wac')
     )

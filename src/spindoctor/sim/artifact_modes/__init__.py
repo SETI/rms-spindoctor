@@ -265,7 +265,7 @@ _UNSET_RULES: dict[tuple[str, str], Callable[[Mapping[str, Any], FrameFacts], An
     ('cutout_window', 'rect'): lambda cfg, frame: list(
         cutout_window_rect(cfg, (frame.size_v, frame.size_u))
     ),
-    # A camera that states no table leaves the name unset; it has no number to show.
+    # A camera that does not state a table leaves the name unset; it has no number to show.
     ('reseau_scars', 'positions'): lambda cfg, _frame: cfg.get('positions'),
     ('residual_image', 'offset_px'): lambda cfg, _frame: residual_image_offset_px(cfg),
     ('radiation_transients', 'amplitude_e'): lambda cfg, frame: transient_amplitude_e(
