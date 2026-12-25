@@ -1202,6 +1202,30 @@ def test_ridge_normal_distances_ignores_a_false_peak_at_the_read_boundary() -> N
     assert not valid_masked[0]
 
 
+def test_ridge_normal_distances_keeps_a_peak_at_the_span_end_only_when_asked() -> None:
+    """A ridge beyond the sampled span gives a turn its direction but not a residual."""
+    from spindoctor.nav_technique.dt_fitting.ridge import _ridge_normal_distances
+
+    magnitude = np.tile(np.arange(12.0), (9, 1))
+    kwargs = {
+        'vertices_vu': np.array([[4.0, 5.0]]),
+        'normals_vu': np.array([[0.0, 1.0]]),
+        'pivot_vu': (4.0, 5.0),
+        'gradient_magnitude': magnitude,
+        'dv': 0.0,
+        'du': 0.0,
+        'dtheta': 0.0,
+        't_samples': np.arange(-2.0, 2.01, 0.5),
+        'sample_step_px': 0.5,
+        'read_mask': np.ones(magnitude.shape, bool),
+    }
+    t_star, _, valid_residual = _ridge_normal_distances(**kwargs)  # type: ignore[arg-type]
+    _, _, valid_turned = _ridge_normal_distances(require_interior_peak=False, **kwargs)  # type: ignore[arg-type]
+    assert not valid_residual[0]
+    assert valid_turned[0]
+    assert t_star[0] > 0.0
+
+
 def test_gradient_ridge_refine_returns_ridge_refine_result_type() -> None:
     """The helper returns the documented dataclass."""
     shape = (96, 96)

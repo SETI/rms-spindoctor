@@ -25,8 +25,8 @@ detector:
 # The ring center is 6,000 px from the boresight, where the roll moves it by 10 px.  An
 # ellipse turned about its own center is a different curve.  The roll is therefore observable
 # from the edges, because the ellipse's normals deviate from its radial direction across the
-# frame.  The fit recovers the roll only in part: its roll lies 0.050 deg from the planted -0.1
-# on the committed draw, and 0.014 to 0.050 deg from it over the 24 draws.
+# frame.  The fit recovers the roll only in part: its roll lies 0.051 deg from the planted -0.1
+# on the committed draw, and 0.016 to 0.051 deg from it over the 24 draws.
 # At 8 and 12 deg of opening the frame fails to navigate.  At 20 deg the roll is recovered
 # less well.  The planted offset (1.73, 2.21) px is recovered from the edges through
 # RingEdgeNav.
@@ -69,16 +69,18 @@ offset_u: 2.21
 offset_rotation_deg: -0.1
 expected:
   status: success
-  confidence_tier: medium
+  # High on the committed draw, at a fused error of 16.8 sigma: RingEdgeNav understates its
+  # along-edge sigma on these weakly curved edges (#1710).
+  confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.481, worst_px: 0.481, spread_px: 0.268, margin_px: 0.10}
+      tolerance: {error_px: 0.493, worst_px: 0.493, spread_px: 0.282, margin_px: 0.10}
       # The tolerance and the sigma band are both translational: they measure the fused
       # offset in pixels and do not check the fitted roll. The roll is only partly
-      # recovered. The reported sigma does not cover the remaining error: it is 5.6 to
-      # 16.3 sigma over the draws.
-      sigma_band: {smallest: 5.562, largest: 16.301, margin: 2.1479, low: 3.413, high: 18.450}
-      # The fitted roll lies 0.0142 to 0.0501 deg from the planted -0.1 over the 24 draws.
-      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0359 deg spread
+      # recovered. The reported sigma does not cover the remaining error: it is 5.5 to
+      # 16.8 sigma over the draws.
+      sigma_band: {smallest: 5.475, largest: 16.771, margin: 2.2592, low: 3.215, high: 19.031}
+      # The fitted roll lies 0.0163 to 0.0513 deg from the planted -0.1 over the 24 draws.
+      # The band is the range plus the 0.01 deg margin (a fifth of the 0.0350 deg spread
       # is smaller), rounded outward to 0.001 deg.
-      rotation_band: {smallest: 0.0142, largest: 0.0501, margin: 0.01, low: 0.004, high: 0.061}
+      rotation_band: {smallest: 0.0163, largest: 0.0513, margin: 0.01, low: 0.006, high: 0.062}

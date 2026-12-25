@@ -77,6 +77,7 @@ def _ridge_normal_distances(
     t_samples: NDArrayFloatType,
     sample_step_px: float,
     read_mask: NDArrayBoolType | None,
+    require_interior_peak: bool = True,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Locate the sub-pixel gradient-magnitude ridge along each vertex normal.
 
@@ -102,6 +103,9 @@ def _ridge_normal_distances(
             read by its bilinear interpolation is valid; an uncounted sample cannot be the
             peak or one of its two neighbors, so an unread pixel's zero gradient never
             makes a false peak at the read boundary.
+        require_interior_peak: Whether a maximum at either end of ``t_samples``
+            makes the vertex invalid.  The rotation derivative passes False: there a
+            peak at the end still moves the right way, by as much as the span allows.
 
     Returns:
         ``(t_star, normals_current, valid)``:
@@ -112,9 +116,10 @@ def _ridge_normal_distances(
         - ``valid`` ``(N,)`` boolean: True where the sampled maximum is a
           strict interior peak (a usable sub-pixel residual).  A maximum at
           either sampling boundary means the true ridge lies outside the
-          search window, so that vertex has no usable ridge residual.  A vertex
-          that does not count (``read_mask``), or whose peak or either neighboring
-          sample does not count, is not valid either.
+          search window, so that vertex has no usable ridge residual (unless
+          ``require_interior_peak`` is False).  A vertex that does not count
+          (``read_mask``), or whose peak or either neighboring sample does not count,
+          is not valid either.
     """
     norms_current = _rotate_directions(normals_vu, dtheta)
     pos = _shift_vertices(_rotate_vertices(vertices_vu, pivot_vu, dtheta), dv, du)
@@ -152,9 +157,10 @@ def _ridge_normal_distances(
     # throw ``t*`` past the neighboring samples.
     delta = np.clip(delta, -0.5, 0.5)
     t_star = t_samples[kc] + delta * sample_step_px
+    valid = interior if require_interior_peak else np.ones(n, dtype=bool)
     if read_mask is not None:
-        interior = interior & triple & _counted_vertices(pos, read_mask)
-    return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, interior)
+        valid = valid & triple & _counted_vertices(pos, read_mask)
+    return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, valid)
 
 
 @dataclass(frozen=True)
@@ -332,6 +338,7 @@ def gradient_ridge_refine(
                 t_samples=t_samples,
                 sample_step_px=step,
                 read_mask=read_mask,
+                require_interior_peak=False,
             )
             t_minus, _, valid_minus = _ridge_normal_distances(
                 vertices_vu=verts,
@@ -344,9 +351,12 @@ def gradient_ridge_refine(
                 t_samples=t_samples,
                 sample_step_px=step,
                 read_mask=read_mask,
+                require_interior_peak=False,
             )
-            # A vertex counts only where both turned samples are valid too: a turned
-            # stencil that falls on unread pixels does not give a ridge distance to difference.
+            # A vertex counts only where both turned samples were read too: a turned
+            # stencil that falls on unread pixels does not give a ridge distance to
+            # difference.  A turned peak at the end of the span still does, since it
+            # moves the right way.
             weights = weights * valid_plus * valid_minus
             if not np.any(weights > 0):
                 break
