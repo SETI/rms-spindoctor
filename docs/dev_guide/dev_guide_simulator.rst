@@ -1041,12 +1041,12 @@ residual to every pixel
 The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block. If
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
-value. A camera whose ``vidicon`` block states ``calibrated_sky_dn`` (the Voyager
-cameras) states the residual in raw DN instead, and the inverse divides it by the frame's
-own DN per unit I/F, so the pedestal is the same number of DN at every filter, exposure,
-and Sun distance. Each camera's value, and
-the real sky measurements behind it, are on its instrument page: the Voyager
-page for the ``vgiss`` cameras and the Cassini page for the CALIB cameras.
+value. A camera whose ``vidicon`` block has ``calibrated_sky_dn`` (the Voyager cameras)
+gives the residual in raw DN instead. The inverse divides it by the frame's own DN per
+unit I/F, so the pedestal is the same number of DN at every filter, exposure, and Sun
+distance. Each camera's value, and the real sky measurements behind it, are on its
+instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
+CALIB cameras.
 
 Before the divide, the inverse subtracts the calibration residual: the
 structure a real pipeline's per-pixel corrections leave in its product. A real
@@ -1166,8 +1166,8 @@ exactly the optical effects it wants and leaves the rest at the floor.
    ``optics.psf`` block always has a Moffat wing. The core is
    elliptical (``sigma_v`` may differ from ``sigma_u``, and an entry's ``angle_deg``
    turns its axes from the sample axis toward the line axis; a scene's block has no
-   angle); ``w`` is exactly the
-   fraction of the kernel's energy in the isotropic wing, and each term is
+   angle); ``w`` is exactly the fraction of the kernel's energy in the isotropic wing,
+   and each term is
    normalized so the kernel conserves flux. Each instrument entry states
    the kernel's truncation window (``psf.truncation_px``); the Cassini cameras
    state a wider one for their documented long wings. Like the warp, the blur
@@ -1570,13 +1570,13 @@ The Cassini cameras' table and its measurement are on the Cassini page
 **The vidicon path.** The Voyager vidicon
 (:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch)
 is not photon-noise dominated, so it skips the electron conversion: the signal
-maps to DN through the chain's DN per unit I/F, which for a Voyager camera is the
-camera's ``dn_per_s_per_if`` for the scene's filter (the CLEAR value when the scene sets
-none) times the exposure times the square of the ratio of its
-``reference_sun_distance_au`` to the scene's Sun distance (a scene that does not state
-``sun.distance_au`` or ``sun.distance_body`` takes the reference distance), and for
-another vidicon camera is ``signal_full_scale_frac`` times the full scale. The target
-saturates where the charge
+maps to DN through the chain's DN per unit I/F. For a Voyager camera, that is the
+camera's ``dn_per_s_per_if`` for the scene's filter, times the exposure, times the
+square of the ratio of the camera's ``reference_sun_distance_au`` to the scene's Sun
+distance. When the scene does not set a filter, the CLEAR value is used. When the scene
+does not set ``sun.distance_au`` or ``sun.distance_body``, the Sun distance is the
+reference distance. For another vidicon camera, the DN per unit I/F is
+``signal_full_scale_frac`` times the full scale. The target saturates where the charge
 stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
 together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
 line-correlated read-noise term (a per-line offset plus a within-line white
@@ -1929,9 +1929,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        a camera with a table may add ``bias_ls8b_dn``, the table of the 8LSB frames),
        ``saturation_dn`` (the ADC ceiling), ``full_well_dn``,
        ``signal_full_scale_frac`` (the fraction of the well a signal of 1.0 fills on
-       the vidicon chain; a ``vidicon`` entry that states ``dn_per_s_per_if`` and
-       ``reference_sun_distance_au`` in its ``vidicon`` block leaves it out, and one that
-       leaves them out states it),
+       the vidicon chain; a ``vidicon`` entry states either this key or, in its
+       ``vidicon`` block, both ``dn_per_s_per_if`` and ``reference_sun_distance_au``),
        ``missing_data_rate``, ``quantization``, and
        ``cosmic_ray_events_per_pixel_per_sec``. ``full_well_dn`` is the DN full scale of
        the vidicon chain. A ``ccd`` entry also
@@ -1941,14 +1940,21 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
-       may carry: the read-noise terms, and, for a camera whose surface scale follows
-       its exposure and the Sun distance (the Voyager cameras), the measured
-       ``dn_per_s_per_if`` (DN per second per unit I/F at the reference distance, a table
-       keyed by the filter names of the frame labels, which must hold ``CLEAR``; a scene's
-       ``detector.filter`` selects one, and a filter left out is refused with the measured
-       filters named), the ``reference_sun_distance_au`` it is stated at, and
-       ``calibrated_sky_dn``, the sky pedestal in raw DN, which a ``vidicon`` entry states
-       in place of ``calibrated_sky_if``. Optional: the cosmic-ray dwell, amplitude, and spread, and
+       may carry. The sub-map holds the read-noise terms. A camera whose surface scale
+       follows its exposure and the Sun distance (the Voyager cameras) also states these
+       three keys:
+
+       * ``dn_per_s_per_if``, the measured DN per second per unit I/F at the reference
+         distance. It is a table keyed by the filter names of the frame labels, and it
+         must hold ``CLEAR``. A scene's ``detector.filter`` selects one entry, and a
+         filter that is left out is refused with a message that lists the measured
+         filters.
+       * ``reference_sun_distance_au``, the distance that ``dn_per_s_per_if`` is stated
+         at.
+       * ``calibrated_sky_dn``, the sky pedestal in raw DN, which a ``vidicon`` entry
+         states in place of ``calibrated_sky_if``.
+
+       Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
        exposure (zero when left out; at least 0 and below 0.1 s; a ``vidicon`` entry
        may not state it), and ``shutter_offset_sec``, the time by which the shutter's
@@ -1957,11 +1963,11 @@ The keys of an entry, all directly under the instrument's top-level key:
        (native_frame_size_px - 1)`` (the offset lies at least 0 and below 0.1 s across
        the detector; an entry that states it also states ``native_frame_size_px``; a
        ``vidicon`` entry may not state it). Also optional are the calibrated-product terms
-       (``calibrated_sky_if``, which a CCD
-       entry states and an entry with a ``vidicon`` chain refuses,
-       ``calibration_column_residual_e``, and ``calibration_pixel_residual_e``) and the
-       realism match's dark-sky ceiling, ``dark_sky_ceiling_if``. Only an entry whose
-       ``data_units`` is ``calibrated_if`` may set the ceiling.
+       (``calibrated_sky_if``, which a CCD entry states and an entry with a ``vidicon``
+       chain refuses, ``calibration_column_residual_e``, and
+       ``calibration_pixel_residual_e``) and the realism match's dark-sky ceiling,
+       ``dark_sky_ceiling_if``. Only an entry whose ``data_units`` is ``calibrated_if``
+       may set the ceiling.
    * - ``readout_modes``
      - yes
      - The binning factors at which the camera reads out. Each maps to the
@@ -1991,10 +1997,10 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
        (``sigma_v`` and ``sigma_u`` in native pixels, ``w`` the wing's share of the
-       light, ``wing``, and optionally ``angle_deg``, the angle in degrees above -90 and
-       at most 90 of the ``sigma_u`` axis from the sample axis toward the line axis,
-       0 when absent), the kernel that the ``optics`` group applies.
-       ``wing`` states its ``form``:
+       light, ``wing``, and optionally ``angle_deg``), the kernel that the ``optics``
+       group applies. The angle ``angle_deg`` is that of the ``sigma_u`` axis from the
+       sample axis toward the line axis, in degrees; it is greater than -90 and at most
+       90, and 0 when absent. ``wing`` states its ``form``:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,
        ``r_inner``, and ``r_outer``, the outer radius at most ``truncation_px``.
        Without a kernel the frame renders unblurred unless the scene states
