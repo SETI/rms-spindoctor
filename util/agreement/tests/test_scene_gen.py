@@ -20,6 +20,7 @@ sys.path.insert(0, str(_HERE.parent.parent.parent / 'src'))
 from scene_gen import (  # noqa: E402
     FAMILIES,
     FRAME_SIZE,
+    _body_entry,
     generate_scenes,
 )
 from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
@@ -207,6 +208,42 @@ def test_multi_body_names_and_separation() -> None:
         b1, b2 = params['bodies']
         gap = math.hypot(b1['center_v'] - b2['center_v'], b1['center_u'] - b2['center_u'])
         assert gap > _semi_a_px(params, b1) + _semi_a_px(params, b2) + 20.0
+
+
+@pytest.mark.parametrize('name', ['RHEA', 'DIONE'])
+def test_a_body_entry_reproduces_the_sampled_pixel_axes(name: str) -> None:
+    """A body's axes in pixels (km over range times rad per pixel) are the sampled ones."""
+    sampled = (52.0, 51.0, 50.5)
+    entry = _body_entry(
+        name=name,
+        center_v=100.0,
+        center_u=120.0,
+        semi_a_px=sampled[0],
+        semi_b_px=sampled[1],
+        semi_c_px=sampled[2],
+    )
+    rad_per_px = resolve_frame_rad_per_px('coiss_nac', 1)
+    px_per_km = 1.0 / (float(entry['range_km']) * rad_per_px)
+    assert entry['semi_a_km'] * px_per_km == pytest.approx(sampled[0], rel=1e-12)
+    assert entry['semi_b_km'] * px_per_km == pytest.approx(sampled[1], rel=1e-12)
+    assert entry['semi_c_km'] * px_per_km == pytest.approx(sampled[2], rel=1e-12)
+
+
+def test_the_second_multi_body_axes_in_pixels_match_the_first_body_scale() -> None:
+    """Each multi_body body's axes in pixels use its own range, with no positional factor."""
+    radii = DEFAULT_CONFIG.sky.bodies.shape
+    for _, params, _ in generate_scenes('multi_body', 5, campaign_seed=_SEED):
+        for body in params['bodies']:
+            radii_km = radii[body['name']].radii_km
+            assert radii_km is not None
+            mean_km = sum(radii_km) / 3.0
+            mean_px = (
+                _semi_a_px(params, body)
+                + body['semi_b_km'] / body['semi_a_km'] * _semi_a_px(params, body)
+                + body['semi_c_km'] / body['semi_a_km'] * _semi_a_px(params, body)
+            ) / 3.0
+            rad_per_px = resolve_frame_rad_per_px(params['instrument'], 1)
+            assert mean_px * body['range_km'] * rad_per_px == pytest.approx(mean_km, rel=1e-12)
 
 
 @pytest.mark.parametrize('family', FAMILIES[2:6])

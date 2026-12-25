@@ -112,15 +112,12 @@ _RING_DRAWS = 20
 # Bodies drawn for the single-body cohorts (regular, near-spherical).
 _BODY_NAMES = ('RHEA', 'DIONE', 'TETHYS')
 
-# Each later body of the scene sits a fraction farther, so that the list order is the order
-# of distance.  The body's scale (km/px) comes from the body-shape table: the table's mean
-# radius over the drawn mean radius in pixels.
-_BODY_ORDER_STEP = 1.0e-3
+# The body's scale (km/px) comes from the body-shape table: the table's mean radius over
+# the drawn mean radius in pixels.
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
 
 def _body_entry(
-    index: int,
     *,
     name: str,
     center_v: float,
@@ -133,10 +130,10 @@ def _body_entry(
 
     The scale is the body-shape table's mean radius over the mean of the three drawn
     semi-axes in pixels, so the body keeps its table size and its pixel size.  The range
-    of each later body is a fraction farther.
+    is the distance at which that scale spans one pixel, so the axes in pixels are the
+    drawn ones at any range.  Bodies at equal range keep their list order, nearest first.
 
     Parameters:
-        index: The body's position in the scene's ``bodies`` list.
         name: The body's name.
         center_v: The body center's row, in pixels.
         center_u: The body center's column, in pixels.
@@ -158,7 +155,7 @@ def _body_entry(
         'semi_a_km': semi_a_px * km_per_px,
         'semi_b_km': semi_b_px * km_per_px,
         'semi_c_km': semi_c_px * km_per_px,
-        'range_km': km_per_px * (1.0 + _BODY_ORDER_STEP * index) / _NAC_RAD_PER_PX,
+        'range_km': km_per_px / _NAC_RAD_PER_PX,
     }
 
 
@@ -206,7 +203,6 @@ def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], fl
     center_v = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
     center_u = _FRAME_CENTER + rng.uniform(-10.0, 10.0)
     body = _body_entry(
-        0,
         name=rng.choice(_BODY_NAMES),
         center_v=center_v,
         center_u=center_u,
@@ -418,7 +414,6 @@ def _gen_limb_ring_aniso(
     center_v = _FRAME_CENTER + dist * math.cos(theta)
     center_u = _FRAME_CENTER + dist * math.sin(theta)
     body = _body_entry(
-        0,
         name=rng.choice(_BODY_NAMES),
         center_v=center_v,
         center_u=center_u,
@@ -480,16 +475,13 @@ def _gen_multi_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any]]
     phase = rng.uniform(10.0, 40.0)
     illumination = rng.uniform(0.0, 360.0)
     bodies = []
-    for index, (name, base_v, base_u, dia_lo, dia_hi) in enumerate(
-        (
-            ('RHEA', 68.0, 68.0, 100.0, 115.0),
-            ('DIONE', 188.0, 188.0, 100.0, 112.0),
-        )
+    for name, base_v, base_u, dia_lo, dia_hi in (
+        ('RHEA', 68.0, 68.0, 100.0, 115.0),
+        ('DIONE', 188.0, 188.0, 100.0, 112.0),
     ):
         diameter = rng.uniform(dia_lo, dia_hi)
         bodies.append(
             _body_entry(
-                index,
                 name=name,
                 center_v=base_v + rng.uniform(-6.0, 6.0),
                 center_u=base_u + rng.uniform(-6.0, 6.0),
