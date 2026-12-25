@@ -129,11 +129,18 @@ def _same_number(shown: float, displayed: float | None) -> bool:
     return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
 
 
-def _number_or_text(text: str) -> float | str:
+def _number_or_text(text: str, *, point: str = '.', digits_as_text: bool = False) -> float | str:
     """A typed value as a number when the text reads as one, else as the text typed.
+
+    A string of digits alone reads both as seconds and as a compact ISO date such as
+    ``20080615``; a scene file tells the two apart by quoting, and the control follows
+    the form of the value loaded into the row.
 
     Parameters:
         text: The text in a number-or-text control.
+        point: The locale's decimal point, read as a point.
+        digits_as_text: Whether a string of digits alone stays text, as for a row loaded
+            with a date.
 
     Returns:
         The number when the text reads as one, else the text without its surrounding
@@ -141,8 +148,10 @@ def _number_or_text(text: str) -> float | str:
         for a refusal.
     """
     typed = text.strip()
+    if digits_as_text and typed.isdigit():
+        return typed
     try:
-        return float(typed)
+        return float(typed if point == '.' else typed.replace(point, '.'))
     except ValueError:
         return typed
 
@@ -237,6 +246,9 @@ class FieldRow(QWidget):
         self._unset_value: Any = self._renderer_value(None)
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
+        # Whether the scene wrote the key as text, which a string of digits typed into a
+        # number-or-text row then follows.
+        self._loaded_as_text = False
         # Why the scene's camera does not use the key, or None when it does.
         self._unavailable: str | None = None
         # Whether the scene is refused, so the renderer cannot say the unset key's value.
@@ -351,7 +363,11 @@ class FieldRow(QWidget):
             return None if index < 0 else self._choices[index]
         if isinstance(editor, QLineEdit):
             if self.control.kind == 'number_or_text':
-                return _number_or_text(editor.text())
+                return _number_or_text(
+                    editor.text(),
+                    point=editor.locale().decimalPoint(),
+                    digits_as_text=self._loaded_as_text,
+                )
             return editor.text()
         if isinstance(editor, ListBox):
             return editor.value()
@@ -533,6 +549,7 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self._loaded = value
+        self._loaded_as_text = isinstance(value, str)
         self._awaiting = False
         if value is None:
             self._show_unset()

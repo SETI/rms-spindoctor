@@ -43,6 +43,7 @@ from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor import field_row as field_row_module
 from spindoctor.ui.sim_editor.block_controls import EntryList
 from spindoctor.ui.sim_editor.field_row import FieldRow
 
@@ -913,7 +914,7 @@ def test_typed_seconds_are_saved_as_a_number(model: Any, key: str) -> None:
 
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])
 def test_a_bad_date_is_refused_with_the_parsers_reason(model: Any, key: str) -> None:
-    """A date that the scene's parser refuses is refused, and the row shows that reason."""
+    """A bad date is refused, and the row shows the reason given by the scene's parser."""
     model.apply_scene(_TIME_FRAME)
     row = model._general_panel.controls.all_rows()[key]
     _type_time(row, 'not a date')
@@ -921,3 +922,18 @@ def test_a_bad_date_is_refused_with_the_parsers_reason(model: Any, key: str) -> 
     reason = row.label.toolTip()
     assert 'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00' in reason
     assert 'not a date' in reason
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_edited_compact_date_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Digits typed into a row loaded with a compact ISO date are written as a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'compact.yaml', key, '20080615')
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == '20080616'
+
+
+def test_a_locale_decimal_comma_reads_as_seconds() -> None:
+    """Seconds typed with a decimal comma read as a number where the comma is the point."""
+    assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5
