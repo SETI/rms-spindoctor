@@ -3,9 +3,9 @@
     "runs": 10,
     "statistics": {
       "curve_divergences.star_profile.w1_normalized": {
-        "band": 0.00569,
+        "band": 0.00295,
         "spread": 0.0,
-        "value": 0.284348
+        "value": 0.147123
       },
       "divergences.artifact_missing_line_frac.real_median": {
         "band": 0.0,
@@ -23,24 +23,24 @@
         "value": 0.00108337
       },
       "divergences.artifact_spike_frac.sim_median": {
-        "band": 3.42e-05,
+        "band": 2.19e-05,
         "spread": 0.0,
-        "value": 0.00170898
+        "value": 0.001091
       },
       "divergences.frac_near_floor_ge_5s.real_median": {
-        "band": 0.000911,
+        "band": 0.00179,
         "spread": 0.0,
-        "value": 0.0455399
+        "value": 0.0890884
       },
       "divergences.frac_near_floor_ge_5s.sim_median": {
-        "band": 0.00185,
+        "band": 0.00248,
         "spread": 0.0,
-        "value": 0.092247
+        "value": 0.123589
       },
       "divergences.frac_saturated_ge_5s.real_median": {
-        "band": 0.0,
+        "band": 1.68e-06,
         "spread": 0.0,
-        "value": 0.0
+        "value": 8.39233e-05
       },
       "divergences.frac_saturated_ge_5s.sim_median": {
         "band": 9.16e-07,
@@ -53,9 +53,9 @@
         "value": 4.48988
       },
       "divergences.signal_p95_minus_p50_ge_5s.sim_median": {
-        "band": 0.05,
+        "band": 0.09,
         "spread": 0.0,
-        "value": 2.5
+        "value": 4.5
       },
       "divergences.signal_p99_minus_p50_ge_5s.real_median": {
         "band": 0.536,
@@ -63,39 +63,39 @@
         "value": 26.7749
       },
       "divergences.signal_p99_minus_p50_ge_5s.sim_median": {
-        "band": 0.32,
+        "band": 0.47,
         "spread": 0.0,
-        "value": 16.0
+        "value": 23.5
       },
       "divergences.star_ee50.real_median": {
-        "band": 0.0114,
+        "band": 0.0109,
         "spread": 0.0,
-        "value": 0.565389
+        "value": 0.540782
       },
       "divergences.star_ee50.sim_median": {
-        "band": 0.00927,
+        "band": 0.0098,
         "spread": 0.0,
-        "value": 0.46336
+        "value": 0.48962
       },
       "divergences.star_ee50.w1_normalized": {
-        "band": 0.0382,
+        "band": 0.0972,
         "spread": 0.0,
-        "value": 1.90676
+        "value": 4.85796
       },
       "divergences.star_ee80.real_median": {
-        "band": 0.0229,
+        "band": 0.0211,
         "spread": 0.0,
-        "value": 1.14077
+        "value": 1.05166
       },
       "divergences.star_ee80.sim_median": {
-        "band": 0.0172,
+        "band": 0.0232,
         "spread": 0.0,
-        "value": 0.855384
+        "value": 1.15687
       },
       "divergences.star_ee80.w1_normalized": {
-        "band": 0.0055,
+        "band": 0.00529,
         "spread": 0.0,
-        "value": 0.274571
+        "value": 0.264161
       }
     }
   }
