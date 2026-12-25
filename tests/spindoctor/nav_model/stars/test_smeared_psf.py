@@ -11,6 +11,7 @@ import pytest
 
 from spindoctor.nav_model.stars.smeared_psf import (
     compute_smear_vector_px,
+    measure_image_smear,
     movement_granularity_px,
     render_smeared_psf,
     smear_length_px,
@@ -214,3 +215,52 @@ def test_smear_from_an_obs_that_cannot_report_its_center_is_not_silently_zero() 
 
     with pytest.raises(AttributeError, match='center_ra_dec'):
         compute_smear_vector_px(cast(Any, _NoCenterObs()))
+
+
+def _star_field(length: int, *, horizontal: bool = False) -> np.ndarray:
+    """Return a 200 x 200 image of 12 stars drawn as streaks of ``length`` pixels."""
+    image = np.zeros((200, 200))
+    profile = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
+    for row in range(3):
+        for col in range(4):
+            v0, u0 = 20 + 55 * row, 20 + 45 * col
+            if horizontal:
+                image[v0 - 2 : v0 + 3, u0 : u0 + length] = profile[:, None]
+            else:
+                image[v0 : v0 + length, u0 - 2 : u0 + 3] = profile[None, :]
+    return image
+
+
+def _measure(image: np.ndarray) -> tuple[float, float, int]:
+    """Measure the smear of ``image`` with nothing saturated or missing."""
+    none = np.zeros(image.shape, dtype=bool)
+    return measure_image_smear(image, noise_sigma=1.0, saturated_mask=none, missing_mask=none)
+
+
+def test_measure_image_smear_finds_a_vertical_streak() -> None:
+    """A field of 9-row streaks measures about 9 px along v."""
+    my, mx, _n = _measure(_star_field(9))
+    assert my == pytest.approx(9.0, abs=1.5)
+    assert mx == pytest.approx(0.0, abs=0.5)
+
+
+def test_measure_image_smear_finds_a_horizontal_streak() -> None:
+    """A field of 7-column streaks measures about 7 px along u, with a positive v part."""
+    my, mx, _n = _measure(_star_field(7, horizontal=True))
+    assert my == pytest.approx(0.0, abs=0.5)
+    assert abs(mx) == pytest.approx(7.0, abs=1.5)
+
+
+def test_measure_image_smear_is_none_for_compact_stars() -> None:
+    """A field of compact stars measures no smear."""
+    assert _measure(_star_field(2))[:2] == (0.0, 0.0)
+
+
+def test_measure_image_smear_ignores_a_saturated_source() -> None:
+    """A source with a saturated pixel in its stamp is not measured."""
+    image = _star_field(9)
+    saturated = image > 0.0
+    none = np.zeros(image.shape, dtype=bool)
+    assert measure_image_smear(
+        image, noise_sigma=1.0, saturated_mask=saturated, missing_mask=none
+    ) == (0.0, 0.0, 0)

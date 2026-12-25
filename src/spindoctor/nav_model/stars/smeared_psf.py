@@ -19,19 +19,38 @@ import math
 from typing import TYPE_CHECKING
 
 import numpy as np
+from scipy import ndimage
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
     from psfmodel import PSF
 
     from spindoctor.obs import ObsSnapshot
-    from spindoctor.support.types import MutableStar, NDArrayFloatType
+    from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'MIN_MEASURED_SMEAR_PX',
     'compute_smear_vector_px',
+    'measure_image_smear',
     'movement_granularity_px',
     'render_smeared_psf',
     'smear_length_px',
 ]
+
+# A measured smear shorter than this is the sampled point-spread function and the stray
+# readout lines near a source, not motion; a smear this short does not change the isolation test.
+MIN_MEASURED_SMEAR_PX = 4.0
+
+_SMEAR_PEAK_SIGMA = 15.0
+_SMEAR_EDGE_FRACTION = 0.15
+_SMEAR_EDGE_SIGMA = 4.0
+_SMEAR_BOX_HALF_PX = 14
+_SMEAR_PEAK_WINDOW_HALF_PX = 5
+_SMEAR_MAX_STAMP_PIXELS = 120
+_SMEAR_MAX_STARS = 30
+# A star's wings reach the pixels on both sides of its stamp; a readout line's do not.
+_SMEAR_MIN_WING_RATIO = 0.02
+_SMEAR_MIN_STARS = 4
+_SMEAR_AXIS_TOLERANCE_RAD = math.radians(25.0)
 
 
 def smear_length_px(move_v: float, move_u: float) -> float:
@@ -154,3 +173,134 @@ def compute_smear_vector_px(obs: ObsSnapshot) -> tuple[float, float]:
     u0, v0 = center_uv0.to_scalars()
     u1, v1 = center_uv1.to_scalars()
     return float(v1.vals) - float(v0.vals), float(u1.vals) - float(u0.vals)
+
+
+def _has_wings_both_sides(
+    stamp: NDArrayFloatType, member: NDArrayBoolType, axis_v: float, axis_u: float
+) -> bool:
+    """Return whether a source's flux reaches the pixels on both sides of its streak.
+
+    A star's point-spread function leaves a wing beside the streak on each side; a
+    readout line is one pixel thick and has at most a bias step on one side.
+
+    Parameters:
+        stamp: Background-subtracted stamp around the source.
+        member: ``True`` on the source's pixels.
+        axis_v: V component of the streak's unit axis.
+        axis_u: U component of the streak's unit axis.
+
+    Returns:
+        True when each side's mean excess is at least ``_SMEAR_MIN_WING_RATIO`` of the
+        source's.
+    """
+    rows, cols = np.nonzero(member)
+    center_v, center_u = float(rows.mean()), float(cols.mean())
+    ring = ndimage.binary_dilation(member, structure=np.ones((3, 3), bool)) & ~member
+    ring_v, ring_u = np.nonzero(ring)
+    along = (ring_v - center_v) * axis_v + (ring_u - center_u) * axis_u
+    across = (ring_u - center_u) * axis_v - (ring_v - center_v) * axis_u
+    span = float(np.abs((rows - center_v) * axis_v + (cols - center_u) * axis_u).max()) + 0.5
+    source_level = float(stamp[member].mean())
+    for side in (across > 0.5, across < -0.5):
+        beside = side & (np.abs(along) <= span)
+        if not beside.any():
+            return False
+        if (
+            float(stamp[ring_v[beside], ring_u[beside]].mean())
+            < _SMEAR_MIN_WING_RATIO * source_level
+        ):
+            return False
+    return True
+
+
+def measure_image_smear(
+    image: NDArrayFloatType,
+    *,
+    noise_sigma: float,
+    saturated_mask: NDArrayBoolType,
+    missing_mask: NDArrayBoolType,
+) -> tuple[float, float, int]:
+    """Measure the smear vector ``(my, mx)`` of the stars in an image.
+
+    Image motion during an exposure that the pointing does not predict draws every star
+    as the same streak.  Each bright, unsaturated source's stamp (the pixels connected to
+    its peak above a fraction of that peak, and with wings around it, which a readout line
+    lacks) has second moments whose major-minus-minor
+    variance is ``length**2 / 12`` for a uniform streak, which gives the streak's length
+    and axis.  The frame's smear is the median length over the sources whose axes agree
+    with the median axis.
+
+    Parameters:
+        image: Image in DN.
+        noise_sigma: Robust noise sigma of ``image``.
+        saturated_mask: ``True`` where a pixel is saturated; a source whose stamp holds
+            one is not measured.
+        missing_mask: ``True`` where a pixel was not read; a source whose stamp holds one
+            is not measured.
+
+    Returns:
+        ``(my, mx, n_stars)``: the smear vector in pixels, with ``my >= 0``, and the
+        number of sources that agree on it.  The vector is ``(0.0, 0.0)`` and the count
+        the number of sources measured when fewer than a handful agree or the length is
+        under ``MIN_MEASURED_SMEAR_PX``.
+    """
+    background = float(np.median(image[~missing_mask])) if np.any(~missing_mask) else 0.0
+    excess = np.where(missing_mask, 0.0, image - background)
+    window = 2 * _SMEAR_PEAK_WINDOW_HALF_PX + 1
+    is_peak = (excess == ndimage.maximum_filter(excess, size=window)) & (
+        excess > _SMEAR_PEAK_SIGMA * noise_sigma
+    )
+    peak_v, peak_u = np.nonzero(is_peak)
+    order = np.argsort(-excess[peak_v, peak_u])
+    half = _SMEAR_BOX_HALF_PX
+    claimed = np.zeros(image.shape, bool)
+    lengths: list[float] = []
+    axes: list[float] = []
+    for index in order:
+        v, u = int(peak_v[index]), int(peak_u[index])
+        if v < half or u < half or v >= image.shape[0] - half or u >= image.shape[1] - half:
+            continue
+        if claimed[v, u]:
+            continue
+        box = (slice(v - half, v + half + 1), slice(u - half, u + half + 1))
+        if saturated_mask[box].any() or missing_mask[box].any():
+            continue
+        stamp = excess[box]
+        edge = max(_SMEAR_EDGE_FRACTION * stamp[half, half], _SMEAR_EDGE_SIGMA * noise_sigma)
+        labels, _ = ndimage.label(stamp > edge)
+        member = labels == labels[half, half]
+        claimed[box] |= member
+        count = int(member.sum())
+        touches_box = (
+            member[0].any() or member[-1].any() or member[:, 0].any() or member[:, -1].any()
+        )
+        if count < 5 or count > _SMEAR_MAX_STAMP_PIXELS or touches_box:
+            continue
+        rows, cols = np.nonzero(member)
+        weights = stamp[member]
+        cov = np.cov(np.vstack([rows, cols]), aweights=weights)
+        eigenvalues, eigenvectors = np.linalg.eigh(cov)
+        axis_v, axis_u = float(eigenvectors[0, 1]), float(eigenvectors[1, 1])
+        if not _has_wings_both_sides(stamp, member, axis_v, axis_u):
+            continue
+        lengths.append(math.sqrt(12.0 * max(float(eigenvalues[1] - eigenvalues[0]), 0.0)))
+        axes.append(math.atan2(axis_v, axis_u))
+        if len(lengths) >= _SMEAR_MAX_STARS:
+            break
+    if len(lengths) < _SMEAR_MIN_STARS:
+        return 0.0, 0.0, len(lengths)
+    # An axis is a direction mod pi, so its mean is taken on the doubled angle.
+    axis_angles = np.asarray(axes)
+    mean_axis = 0.5 * math.atan2(
+        float(np.sin(2.0 * axis_angles).mean()), float(np.cos(2.0 * axis_angles).mean())
+    )
+    deviation = np.abs(np.angle(np.exp(2j * (axis_angles - mean_axis)))) / 2.0
+    agree = deviation <= _SMEAR_AXIS_TOLERANCE_RAD
+    n_agree = int(agree.sum())
+    if n_agree < _SMEAR_MIN_STARS or n_agree < 0.5 * len(lengths):
+        return 0.0, 0.0, len(lengths)
+    length = float(np.median(np.asarray(lengths)[agree]))
+    if length < MIN_MEASURED_SMEAR_PX:
+        return 0.0, 0.0, n_agree
+    my, mx = length * math.sin(mean_axis), length * math.cos(mean_axis)
+    return (my, mx, n_agree) if my >= 0.0 else (-my, -mx, n_agree)
