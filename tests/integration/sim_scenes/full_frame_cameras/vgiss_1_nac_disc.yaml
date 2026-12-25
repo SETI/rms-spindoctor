@@ -59,6 +59,7 @@ exposure_sec: 0.24
 # and navigate on a quiet machine and about 140 s on a busy one.
 artifacts:
   instrument_defaults: true
+  despike: {probability: 1.0}
 bodies:
   - name: GANYMEDE
     center_v: 610.0

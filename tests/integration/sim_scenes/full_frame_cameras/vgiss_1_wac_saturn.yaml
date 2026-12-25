@@ -74,6 +74,7 @@ detector:
   filter: CH4_JS
 artifacts:
   instrument_defaults: true
+  despike: {probability: 1.0}
 bodies:
   - name: SATURN
     center_v: 540.0

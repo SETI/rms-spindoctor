@@ -43,6 +43,7 @@ exposure_sec: 0.48
 # twist still passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
+  despike: {probability: 1.0}
 sky_counts: {}
 bodies: []
 sun:
