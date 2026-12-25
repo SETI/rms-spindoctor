@@ -52,8 +52,8 @@ vgiss_1_nac:
 
   psf:
     # An estimate, kept (#1259): the pointing fix locks on 5 of the 543 frames of
-    # this camera tried, which hold one usable star, too few to measure the kernel.
-    # Radii in GEOMED pixels.
+    # this camera tried, which hold one usable star, too few to measure the kernel or
+    # a core's elongation (#1319), so the core stays round.  Radii in GEOMED pixels.
     kernel:
       sigma_v: 0.85
       sigma_u: 0.85
@@ -72,7 +72,10 @@ vgiss_1_nac:
   # The vidicon has no electron domain, so its zero point is DN a magnitude-0
   # star deposits per second.  Estimated: sized so stars at the vidicon's
   # published limiting magnitudes land at the matched-filter boundary in the DN
-  # chain.  Not yet measured for the Voyager 1 narrow angle camera.
+  # chain.  No star frame of the Voyager 1 narrow angle camera is measured, so the
+  # estimate stays.  It is sized in the simulator's own DN chain rather than measured
+  # as a raw-pixel aperture sum, so the GEOMED area and aperture factors of the
+  # Voyager 2 zero points do not apply to it.
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
@@ -86,37 +89,17 @@ vgiss_1_nac:
 
   detector:
     detector_model: vidicon
-    # The vidicon skips the electron conversion; signal maps straight to the
-    # 8-bit DN full scale, then the DN-domain vidicon noise model applies.  The
+    # The vidicon skips the electron conversion; signal maps straight to DN
+    # through the DN scale of its vidicon chain (below), then the DN-domain
+    # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  Not yet measured for the Voyager 1 narrow angle camera.
     exposure_ref_sec: 1.0
     bias_dn: 20.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
-    signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse
-    # (the generic entry carries the value for an entry without its own).  It is
-    # the sky level the calibration and the resample leave in the GEOMED product,
-    # sized from this camera's vidicon noise and DN scale (below), so it is stated
-    # per camera with the vidicon values.  Real
-    # GEOMED sky sits above 0: inside the resample border of five archived
-    # frames (four VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1
-    # dark frame) the sky's 1st percentile is positive, at most 0.03% of the
-    # pixels are exactly 0, and the sky level spans 6.6e-4 to 3.2e-2 I/F (median
-    # about 5e-3).  The vidicon's calibration scale is 127.5 DN per unit I/F
-    # (signal_full_scale_frac 0.5 of the 255 DN full scale), so this value is
-    # 1.5 / 127.5, 1.5 DN: half a DN off the integer DN grid, so no digitized
-    # pixel lands on exactly 0, and one and a half steps up, so the
-    # instrument_defaults noise (0.40 DN rms from the two vidicon read-noise terms
-    # below and the banding) takes a -1.5 DN excursion (3.8 sigma, about 7e-5 of
-    # the pixels) to put a
-    # sky pixel below 0.  0.5 DN (3.9e-3 I/F, nearer the cohort median) would
-    # put about 10% of the noisy sky one step below 0.  The value sits inside
-    # the cohort's range, 2.3x its median.
-    calibrated_sky_if: 0.011764705882352941
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -124,6 +107,42 @@ vgiss_1_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    24 of 24, 0.12 to 1.44 s, 5.3 to 9.5 AU, 5.4%
+      #   CLEAR   22 of 24, 0.03 to 15.36 s, 5.3 to 9.5 AU, 3.8%
+      #   GREEN   23 of 24, 0.24 to 1.92 s, 5.3 to 9.5 AU, 4.4%
+      #   ORANGE  22 of 24, 0.96 to 2.88 s, 5.3 to 9.5 AU, 2.8%
+      #   UV      23 of 24, 7.68 to 15.36 s, 5.3 to 9.5 AU, 7.3%
+      #   VIOLET  22 of 24, 0.18 to 1.92 s, 5.3 to 9.5 AU, 6.7%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, and the one value per filter averages over them.
+      dn_per_s_per_if:
+        CLEAR: 427
+        BLUE: 197
+        GREEN: 92.7
+        ORANGE: 42.8
+        UV: 17.1
+        VIOLET: 160
+      reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F of its sky.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -174,18 +193,25 @@ vgiss_1_nac:
     # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, the reseau-removal
-    # scars on the ~59-px lattice, and the GEOMED resample texture (blank border
+    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
     # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau, and resample values describe each camera's own vidicon and
+    # dark, reseau patch, and resample values describe each camera's own vidicon and
     # have not been measured for Voyager 1 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
       # 272, 160, or 80 of the 800 raw samples (the PDS Ring-Moon Systems Node
-      # instrument catalogs).  The GEOMED resample spreads the 800 raw samples
-      # over 1000 pixels, so the 440-sample band is 550 GEOMED pixels wide.  A
-      # scene that sets only a probability gets that band.  The downlink format
-      # is the same for all four cameras.
-      edited_frame: {band_width_px: 550}
+      # instrument catalogs); the raw product of an edited frame of this camera
+      # (C1570945, edit mode 1:2) holds the middle 440 samples and zero DN
+      # outside them.  The GEOMED width of that band is measured 2026-12-23 through
+      # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
+      # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
+      # 515.2 pixels on the middle line and 515.4 as the median over lines, and it
+      # widens to 527 on the top and bottom lines, where the resample stretches the
+      # frame most.  The simulated band has straight edges, so it takes the median
+      # line's width.
+      # A scene that sets only a probability gets this band.
+      edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.
@@ -194,13 +220,12 @@ vgiss_1_nac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera on a triangular lattice (Benesh and Jepsen
-      # 1978).  Measured 2026-11-08 in VGISS_5101's C1385455_RESLOC.TAB: 202 marks,
-      # median nearest-neighbor distance 47.25 raw pixels (a Voyager 1 frame).  The
-      # GEOMED resample spreads the 800 raw pixels over 1000, so the spacing here
-      # is 47.25 * 1.25, about 59 GEOMED pixels.  The lattice is a property of
-      # each camera's faceplate; it is not yet measured for the Voyager 1 narrow angle camera.
-      reseau_scars: {spacing_px: 59, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_1_nac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 1 wide-angle camera.
@@ -234,7 +259,8 @@ vgiss_1_wac:
 
   psf:
     # An estimate, kept (#1259): the pointing fix locks on none of the 130 frames
-    # of this camera tried, so no star measures the kernel.  Radii in GEOMED pixels.
+    # of this camera tried, and no star measures the kernel or a core's elongation
+    # (#1319), so the core stays round.  Radii in GEOMED pixels.
     kernel:
       sigma_v: 0.85
       sigma_u: 0.85
@@ -253,7 +279,10 @@ vgiss_1_wac:
   # The vidicon has no electron domain, so its zero point is DN a magnitude-0
   # star deposits per second.  Estimated: sized so stars at the vidicon's
   # published limiting magnitudes land at the matched-filter boundary in the DN
-  # chain.  Not yet measured for the Voyager 1 wide angle camera.
+  # chain.  No star frame of the Voyager 1 wide angle camera is measured, so the
+  # estimate stays.  It is sized in the simulator's own DN chain rather than measured
+  # as a raw-pixel aperture sum, so the GEOMED area and aperture factors of the
+  # Voyager 2 zero points do not apply to it.
   star_flux:
     dn_per_s_vmag0: 3.0e+3
 
@@ -267,37 +296,17 @@ vgiss_1_wac:
 
   detector:
     detector_model: vidicon
-    # The vidicon skips the electron conversion; signal maps straight to the
-    # 8-bit DN full scale, then the DN-domain vidicon noise model applies.  The
+    # The vidicon skips the electron conversion; signal maps straight to DN
+    # through the DN scale of its vidicon chain (below), then the DN-domain
+    # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  Not yet measured for the Voyager 1 wide angle camera.
     exposure_ref_sec: 1.0
     bias_dn: 20.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
-    signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse
-    # (the generic entry carries the value for an entry without its own).  It is
-    # the sky level the calibration and the resample leave in the GEOMED product,
-    # sized from this camera's vidicon noise and DN scale (below), so it is stated
-    # per camera with the vidicon values.  Real
-    # GEOMED sky sits above 0: inside the resample border of five archived
-    # frames (four VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1
-    # dark frame) the sky's 1st percentile is positive, at most 0.03% of the
-    # pixels are exactly 0, and the sky level spans 6.6e-4 to 3.2e-2 I/F (median
-    # about 5e-3).  The vidicon's calibration scale is 127.5 DN per unit I/F
-    # (signal_full_scale_frac 0.5 of the 255 DN full scale), so this value is
-    # 1.5 / 127.5, 1.5 DN: half a DN off the integer DN grid, so no digitized
-    # pixel lands on exactly 0, and one and a half steps up, so the
-    # instrument_defaults noise (0.40 DN rms from the two vidicon read-noise terms
-    # below and the banding) takes a -1.5 DN excursion (3.8 sigma, about 7e-5 of
-    # the pixels) to put a
-    # sky pixel below 0.  0.5 DN (3.9e-3 I/F, nearer the cohort median) would
-    # put about 10% of the noisy sky one step below 0.  The value sits inside
-    # the cohort's range, 2.3x its median.
-    calibrated_sky_if: 0.011764705882352941
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -305,6 +314,44 @@ vgiss_1_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    24 of 24, 0.06 to 0.72 s, 5.3 to 9.5 AU, 2.9%
+      #   CH4_JS  24 of 24, 3.84 to 7.68 s, 5.3 to 9.5 AU, 2.1%
+      #   CLEAR   22 of 24, 0.06 to 3.84 s, 5.3 to 9.5 AU, 7.2%
+      #   GREEN   22 of 24, 0.09 to 0.48 s, 5.3 to 9.5 AU, 1.8%
+      #   ORANGE  23 of 24, 0.36 to 1.92 s, 5.3 to 9.5 AU, 2.3%
+      #   SODIUM   7 of 10, 15.36 to 96 s, 5.3 to 5.3 AU, 8.4%
+      #   VIOLET  24 of 24, 0.09 to 0.96 s, 5.3 to 9.5 AU, 2.3%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, and the one value per filter averages over them.
+      dn_per_s_per_if:
+        CLEAR: 2680
+        BLUE: 1380
+        CH4_JS: 27.3
+        GREEN: 741
+        ORANGE: 179
+        SODIUM: 19.3
+        VIOLET: 728
+      reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F of its sky.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -355,18 +402,27 @@ vgiss_1_wac:
     # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, the reseau-removal
-    # scars on the ~59-px lattice, and the GEOMED resample texture (blank border
+    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
     # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau, and resample values describe each camera's own vidicon and
+    # dark, reseau patch, and resample values describe each camera's own vidicon and
     # have not been measured for Voyager 1 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
       # 272, 160, or 80 of the 800 raw samples (the PDS Ring-Moon Systems Node
-      # instrument catalogs).  The GEOMED resample spreads the 800 raw samples
-      # over 1000 pixels, so the 440-sample band is 550 GEOMED pixels wide.  A
-      # scene that sets only a probability gets that band.  The downlink format
-      # is the same for all four cameras.
-      edited_frame: {band_width_px: 550}
+      # instrument catalogs); the raw product of an edited frame of this camera
+      # (C1570956, edit mode 1:2) holds the middle 440 samples and zero DN
+      # outside them.  The GEOMED width of that band is measured 2026-12-23 through
+      # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
+      # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
+      # 518.3 pixels on the middle line and 518.4 as the median over lines, and it
+      # widens to 532 on the top and bottom lines, where the resample stretches the
+      # frame most.  The simulated band has straight edges, so it takes the median
+      # line's width.
+      # On C1570956 the GEOMED band itself, read where its edges meet the
+      # calibrated zero DN outside it, is 518.7 pixels wide at the middle line.
+      # A scene that sets only a probability gets this band.
+      edited_frame: {band_width_px: 518}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.
@@ -375,13 +431,12 @@ vgiss_1_wac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera on a triangular lattice (Benesh and Jepsen
-      # 1978).  Measured 2026-11-08 in VGISS_5101's C1385455_RESLOC.TAB: 202 marks,
-      # median nearest-neighbor distance 47.25 raw pixels (a Voyager 1 frame).  The
-      # GEOMED resample spreads the 800 raw pixels over 1000, so the spacing here
-      # is 47.25 * 1.25, about 59 GEOMED pixels.  The lattice is a property of
-      # each camera's faceplate; it is not yet measured for the Voyager 1 wide angle camera.
-      reseau_scars: {spacing_px: 59, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_1_wac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 narrow-angle camera.
@@ -415,14 +470,34 @@ vgiss_2_nac:
   psf:
     # Fitted 2026-11-28 (#1259) to 12 images of 6 stars on 6 RAW Pleiades frames
     # at 0.96 and 1.44 s, peaks 15 to 100 DN, with r0 2 raw px and n 3 held (no
-    # wing form of a grid fits better).  Carried to GEOMED pixels with the archive's
-    # resample folded in: stretched 1.165 per raw pixel and blurred by its bilinear
-    # interpolation.  The Voyager ISS chapter of the developer guide gives the fit.
+    # wing form of a grid fits better): in raw pixels, core sigma 0.679, wing
+    # fraction 0.093.  The wing measured 2026-12-23 (#1490) on the stacked profile of
+    # 15 isolated, unsaturated stars on 9 RAW clear-filter frames of 0.96 to 5.76 s
+    # (the fit command of util/star_photometry/voyager_iss_star_psf.py; results in
+    # util/star_photometry/voyager_2_nac_psf/) does not replace it: the best Moffat
+    # wing lowers the chi-square against the stack from 15.1 to 8.4 over 25 points,
+    # short of the 9.5 that four fitted parameters need, and its index runs to the
+    # fit's bound of 2.2 with r0 2.7 +- 8.3 raw px, so the stars do not fix the
+    # wing's form.  A power-law wing gives 8.1.  The core is elliptical (#1319): fitted
+    # 2026-12-23 to the same 15 stars on their RAW pixels within 5.5 px of each star's
+    # center, with that wing held (the fit command of
+    # util/star_photometry/voyager_iss_star_shape.py; results in
+    # util/star_photometry/voyager_2_nac_shape/), the core's axes are sigma 0.763 +- 0.012
+    # and 0.528 +- 0.035 raw px, a ratio of 1.45 +- 0.11, with the long axis 14.3 +- 2.9
+    # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
+    # chi-square against the stars' pixels falls from 17,853 for a round core to 9,315.
+    # Carried to GEOMED pixels with the archive's resample folded in: stretched 1.175 per
+    # raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
+    # and blurred by its bilinear interpolation (resampled_kernel of
+    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
+    # wing fraction; it matches its target to 0.34% of the peak).  The Voyager ISS chapter
+    # of the developer guide gives both fits.
     kernel:
-      sigma_v: 0.946
-      sigma_u: 0.946
+      sigma_v: 0.813
+      sigma_u: 1.039
+      angle_deg: -14.4
       w: 0.089
-      wing: {form: moffat, r0: 2.331, n: 3.0}
+      wing: {form: moffat, r0: 2.350, n: 3.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -434,25 +509,39 @@ vgiss_2_nac:
   distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
-  # magnitude-0 star deposits per second through the clear filter.  The
-  # simulator's vidicon chain works in raw DN (its bias, 8-bit full scale, and
-  # read noise are raw values), so the zero point is a raw DN rate.  Measured
-  # 2026-11-25 on this camera's star frames (VGISS_8xxx; each frame pointed by
-  # its own stars, independent of the navigator's star techniques; the DN read
-  # on the CLEANED product at each star's position): 8.7e+4 DN/s, +-0.07 mag,
-  # fitted on 53 stars (48 through the clear filter), mostly fainter than
-  # V 9.5, which peak at 35 to 70 DN, where the vidicon is linear.  Brighter stars
-  # read low because the vidicon compresses at high signal: on C1205021 (the
-  # Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and 140 DN and
-  # hold 0.64 of what this rate predicts.  The simulated vidicon is linear up
-  # to its full scale, so it takes the linear rate, and its bright stars read
-  # brighter than real ones, up to the full scale, where they clip.  The archive's
-  # calibration of C1205021 maps about 30 raw DN to I/F 1, where the simulator
-  # maps 127.5 DN to I/F 1 at every exposure, so a simulated star of the same
-  # raw DN reads about 4 times fainter in I/F than the real one (#907).  The
-  # value replaces the 3.0e+3 estimate from the published limiting magnitudes.
+  # magnitude-0 star deposits per second through the clear filter, in total, on
+  # the GEOMED grid rendered by the simulator.  The simulator's vidicon chain works in
+  # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
+  # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
+  # (VGISS_8xxx; each frame pointed by its own stars, independent of the
+  # navigator's star techniques; the DN read on the CLEANED product at each star's
+  # position, in a 6-pixel aperture less the median of an 8 to 13 pixel sky
+  # annulus, in raw pixels): 8.7e+4 DN/s, +-0.07 mag, fitted on 53 stars (48
+  # through the clear filter), mostly fainter than V 9.5, which peak at 35 to 70
+  # DN, where the vidicon is linear.  Restated 2026-12-23 as a total on the GEOMED
+  # grid with two measured factors:
+  # - Area, 1.381.  The archive's bilinear resample keeps each pixel's DN, so a
+  #   star's GEOMED sum is its raw sum times the square of the GEOMED pixels per raw
+  #   pixel.  Over the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread
+  #   through the PDS3 indexes of VGISS_5xxx to VGISS_8xxx, that stretch is 1.162
+  #   at the frame's center and 1.228 at the 90th percentile of the frame's area;
+  #   the factor is the square of its median over the frame's area, 1.175, the
+  #   factor of a star at a typical place in the frame.
+  # - Aperture, 1.024.  The camera's raw kernel (#1259: core sigma 0.679 raw
+  #   pixels, wing fraction 0.093, Moffat r0 2 and n 3), drawn at 200 sub-pixel
+  #   centers with the simulator's 16 GEOMED pixel half-width (14 raw pixels) and
+  #   measured with the same aperture and annulus, keeps 0.977 of its light.  The
+  #   wing measured on this camera's stars (#1490) keeps that kernel (see psf).
+  # 8.7e+4 * 1.381 * 1.024 = 1.23e+5, 0.38 mag brighter than the raw rate.  The area
+  # and aperture factors are the stretch and aperture_factor of
+  # util/star_photometry/voyager_iss_star_psf.py.
+  # Brighter stars read low because the vidicon compresses at high signal: on
+  # C1205021 (the Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and
+  # 140 DN and hold 0.64 of the DN predicted by the raw rate.  The simulated vidicon is
+  # linear up to its full scale, so it takes the linear rate, and its bright stars
+  # read brighter than real ones, up to the full scale, where they clip (#1709).
   star_flux:
-    dn_per_s_vmag0: 8.7e+4
+    dn_per_s_vmag0: 1.23e+5
 
   # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
   # of the Voyager 2 narrow angle GEOMED labels in the PDS Voyager ISS volumes, 4.4930E-04 degrees,
@@ -464,37 +553,17 @@ vgiss_2_nac:
 
   detector:
     detector_model: vidicon
-    # The vidicon skips the electron conversion; signal maps straight to the
-    # 8-bit DN full scale, then the DN-domain vidicon noise model applies.  The
+    # The vidicon skips the electron conversion; signal maps straight to DN
+    # through the DN scale of its vidicon chain (below), then the DN-domain
+    # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  Not yet measured for the Voyager 2 narrow angle camera.
     exposure_ref_sec: 1.0
     bias_dn: 20.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
-    signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse
-    # (the generic entry carries the value for an entry without its own).  It is
-    # the sky level the calibration and the resample leave in the GEOMED product,
-    # sized from this camera's vidicon noise and DN scale (below), so it is stated
-    # per camera with the vidicon values.  Real
-    # GEOMED sky sits above 0: inside the resample border of five archived
-    # frames (four VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1
-    # dark frame) the sky's 1st percentile is positive, at most 0.03% of the
-    # pixels are exactly 0, and the sky level spans 6.6e-4 to 3.2e-2 I/F (median
-    # about 5e-3).  The vidicon's calibration scale is 127.5 DN per unit I/F
-    # (signal_full_scale_frac 0.5 of the 255 DN full scale), so this value is
-    # 1.5 / 127.5, 1.5 DN: half a DN off the integer DN grid, so no digitized
-    # pixel lands on exactly 0, and one and a half steps up, so the
-    # instrument_defaults noise (0.40 DN rms from the two vidicon read-noise terms
-    # below and the banding) takes a -1.5 DN excursion (3.8 sigma, about 7e-5 of
-    # the pixels) to put a
-    # sky pixel below 0.  0.5 DN (3.9e-3 I/F, nearer the cohort median) would
-    # put about 10% of the noisy sky one step below 0.  The value sits inside
-    # the cohort's range, 2.3x its median.
-    calibrated_sky_if: 0.011764705882352941
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -502,6 +571,42 @@ vgiss_2_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    23 of 24, 0.24 to 11.52 s, 5.3 to 30.2 AU, 4.3%
+      #   CLEAR   22 of 24, 0.12 to 46.08 s, 5.3 to 30.2 AU, 2.9%
+      #   GREEN   20 of 24, 0.12 to 15.36 s, 5.3 to 30.2 AU, 5.4%
+      #   ORANGE  23 of 24, 0.24 to 30.72 s, 5.3 to 30.2 AU, 4.8%
+      #   UV      23 of 24, 1.44 to 61.44 s, 5.3 to 30.2 AU, 6.1%
+      #   VIOLET  22 of 24, 0.09 to 11.52 s, 5.3 to 30.2 AU, 4.5%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, and the one value per filter averages over them.
+      dn_per_s_per_if:
+        CLEAR: 659
+        BLUE: 273
+        GREEN: 140
+        ORANGE: 60.7
+        UV: 20.8
+        VIOLET: 206
+      reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F of its sky.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -552,18 +657,27 @@ vgiss_2_nac:
     # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, the reseau-removal
-    # scars on the ~59-px lattice, and the GEOMED resample texture (blank border
+    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
     # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau, and resample values describe each camera's own vidicon and
+    # dark, reseau patch, and resample values describe each camera's own vidicon and
     # have not been measured for Voyager 2 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
       # 272, 160, or 80 of the 800 raw samples (the PDS Ring-Moon Systems Node
-      # instrument catalogs).  The GEOMED resample spreads the 800 raw samples
-      # over 1000 pixels, so the 440-sample band is 550 GEOMED pixels wide.  A
-      # scene that sets only a probability gets that band.  The downlink format
-      # is the same for all four cameras.
-      edited_frame: {band_width_px: 550}
+      # instrument catalogs); the raw product of an edited frame of this camera
+      # (C1996650 and C2041429, edit mode 1:2) holds the middle 440 samples and zero DN
+      # outside them.  The GEOMED width of that band is measured 2026-12-23 through
+      # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
+      # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
+      # 514.3 pixels on the middle line and 515.3 as the median over lines, and it
+      # widens to 528 on the top and bottom lines, where the resample stretches the
+      # frame most.  The simulated band has straight edges, so it takes the median
+      # line's width.
+      # On C2041429 the GEOMED band itself, read where its edges meet the
+      # calibrated zero DN outside it, is 514.2 pixels wide at the middle line.
+      # A scene that sets only a probability gets this band.
+      edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.
@@ -572,13 +686,12 @@ vgiss_2_nac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera on a triangular lattice (Benesh and Jepsen
-      # 1978).  Measured 2026-11-08 in VGISS_5101's C1385455_RESLOC.TAB: 202 marks,
-      # median nearest-neighbor distance 47.25 raw pixels (a Voyager 1 frame).  The
-      # GEOMED resample spreads the 800 raw pixels over 1000, so the spacing here
-      # is 47.25 * 1.25, about 59 GEOMED pixels.  The lattice is a property of
-      # each camera's faceplate; it is not yet measured for the Voyager 2 narrow angle camera.
-      reseau_scars: {spacing_px: 59, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_2_nac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 wide-angle camera.
@@ -605,16 +718,41 @@ vgiss_2_wac:
   native_frame_size_px: 1000
 
   psf:
-    # Fitted 2026-11-28 (#1259) to 215 images of 57 stars on 43 RAW frames at
-    # 0.48 to 15.36 s, peaks 15 to 100 DN, with r0 2 raw px and n 5 held, the best
-    # wing form of a grid.  Carried to GEOMED pixels with the archive's resample
-    # folded in: stretched 1.172 per raw pixel and blurred by its bilinear
-    # interpolation.  The Voyager ISS chapter of the developer guide gives the fit.
+    # FITTED 2026-12-24 (#1490): the wing is the earlier raw fit's (#1259), a Moffat with
+    # core sigma 0.643 raw pixels, wing fraction 0.604, r0 2 and n 5.  The stacked
+    # profile of 82 isolated, unsaturated stars, peaks 15 to 100 DN above the sky, on 26
+    # RAW clear-filter frames of 0.48 to 15.36 s does not replace it (the fit command of
+    # util/star_photometry/voyager_iss_star_psf.py; results in
+    # util/star_photometry/voyager_2_wac_psf/).  A frame whose catalog search stopped at
+    # its star budget is left out; the frames whose searches stopped at 3,000 stars were
+    # measured again at 12,000 and 48,000, and 38 of them stopped at 48,000 as well.  A
+    # Moffat fitted to the stack (sigma 0.663, wing fraction 0.450, r0 3.53, n 8.0, its
+    # bound) lowers the chi-square against the stack from 11.8 to 5.7 over 25 points, short
+    # of the 9.49 that four fitted parameters need, with errors of 0.032 on sigma, 0.061 on
+    # the fraction, and 1.0 on r0; a power-law wing gives 5.3.  The stars' rings beyond 6 px
+    # are zero within 1.1 times their uncertainties, 0.8e-4 to 1.8e-4 of the light within
+    # 4 px.
+    # The core is elliptical (#1319): fitted 2026-12-24 to those 82 stars on 26 frames on their
+    # RAW pixels within 5.5 px of each star's center, with that wing held (the fit command of
+    # util/star_photometry/voyager_iss_star_shape.py; results in
+    # util/star_photometry/voyager_2_wac_shape/), the core's axes are sigma 0.744 +- 0.030
+    # and 0.351 +- 0.033 raw px, a ratio of 2.12 +- 0.15, with the long axis 34.7 +- 2.2
+    # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
+    # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
+    # The ratio depends on the held wing: without a wing it is 1.57, and with half the fraction
+    # 1.72.  Carried
+    # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
+    # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
+    # and blurred by its bilinear interpolation (resampled_kernel of
+    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
+    # wing fraction; it matches its target to 0.55% of the peak).  The Voyager ISS chapter
+    # of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.948
-      sigma_u: 0.948
+      sigma_v: 0.660
+      sigma_u: 1.072
+      angle_deg: -34.9
       w: 0.649
-      wing: {form: moffat, r0: 2.344, n: 5.0}
+      wing: {form: moffat, r0: 2.359, n: 5.0}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -626,26 +764,40 @@ vgiss_2_wac:
   distortion_residual: {k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
-  # magnitude-0 star deposits per second through the clear filter.  The
-  # simulator's vidicon chain works in raw DN (its bias, 8-bit full scale, and
-  # read noise are raw values), so the zero point is a raw DN rate.  Measured
-  # 2026-11-25 on this camera's star frames (VGISS_8xxx; each frame pointed by
-  # its own stars, independent of the navigator's star techniques; the DN read
-  # on the CLEANED product at each star's position): 4.6e+3 DN/s, +-0.20 mag,
-  # fitted on 13 Tycho-2 stars of V 2 to 4.  These stars peak at 140 to 200 DN,
-  # where the vidicon compresses, and 55 fainter catalog stars of V 4 to 7
-  # (peaks near 85 DN) give the same rate, 4.0e+3 to 5.1e+3.  Stars of V 8 to
+  # magnitude-0 star deposits per second through the clear filter, in total, on
+  # the GEOMED grid rendered by the simulator.  The simulator's vidicon chain works in
+  # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
+  # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
+  # (VGISS_8xxx; each frame pointed by its own stars, independent of the
+  # navigator's star techniques; the DN read on the CLEANED product at each star's
+  # position, in a 6-pixel aperture less the median of an 8 to 13 pixel sky
+  # annulus, in raw pixels): 4.6e+3 DN/s, +-0.20 mag, fitted on 13 Tycho-2 stars
+  # of V 2 to 4.  Restated 2026-12-23 as a total on the GEOMED grid with two
+  # measured factors:
+  # - Area, 1.391.  The archive's bilinear resample keeps each pixel's DN, so a
+  #   star's GEOMED sum is its raw sum times the square of the GEOMED pixels per raw
+  #   pixel.  Over the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread
+  #   through the PDS3 indexes of VGISS_5xxx to VGISS_8xxx, that stretch is 1.166
+  #   at the frame's center and 1.239 at the 90th percentile of the frame's area;
+  #   the factor is the square of its median over the frame's area, 1.180, the
+  #   factor of a star at a typical place in the frame.
+  # - Aperture, 1.020.  The camera's raw kernel (#1490: core sigma 0.643 raw
+  #   pixels, wing fraction 0.604, Moffat r0 2 and n 5), drawn at 200 sub-pixel
+  #   centers with the simulator's 16 GEOMED pixel half-width (14 raw pixels) and
+  #   measured with the same aperture and annulus, keeps 0.980 of its light.
+  # 4.6e+3 * 1.391 * 1.020 = 6.53e+3, 0.38 mag brighter than the raw rate.  The area
+  # and aperture factors are the stretch and aperture_factor of
+  # util/star_photometry/voyager_iss_star_psf.py.
+  # The 13 bright stars peak at 140 to 200 DN, where the vidicon compresses, and
+  # 55 fainter catalog stars of V 4 to 7 (peaks near 85 DN) give the same raw
+  # rate, 4.0e+3 to 5.1e+3.  Stars of V 8 to
   # 9 read 2.8 to 3.9 times brighter (1.3e+4 to 1.8e+4), but part of that is
   # the catalog's own error at those magnitudes (0.5 to 0.9 mag too faint), so
   # the camera's linear rate for faint stars is not settled.  The simulated
   # vidicon is linear up to its full scale and has no compression, so it takes
-  # the rate of the V 2 to 7 stars that this camera's frames navigate on.  The
-  # archive's calibration of C1204825 (0.48 s) maps about 150 raw DN to I/F 1,
-  # near the simulator's fixed 127.5 DN per unit I/F, so a simulated star of
-  # the same raw DN has about the real star's I/F at that exposure.  The value
-  # replaces the 3.0e+3 estimate from the published limiting magnitudes.
+  # the rate of the V 2 to 7 stars used in navigating this camera's frames (#1709).
   star_flux:
-    dn_per_s_vmag0: 4.6e+3
+    dn_per_s_vmag0: 6.53e+3
 
   # Plate scale per GEOMED pixel, the frame the simulator renders: the HORIZONTAL_PIXEL_FOV
   # of the Voyager 2 wide angle GEOMED labels in the PDS Voyager ISS volumes, 3.3640E-03 degrees,
@@ -657,37 +809,17 @@ vgiss_2_wac:
 
   detector:
     detector_model: vidicon
-    # The vidicon skips the electron conversion; signal maps straight to the
-    # 8-bit DN full scale, then the DN-domain vidicon noise model applies.  The
+    # The vidicon skips the electron conversion; signal maps straight to DN
+    # through the DN scale of its vidicon chain (below), then the DN-domain
+    # vidicon noise model applies.  The
     # exposure reference, bias, and quantization describe this camera's vidicon
     # and read-out chain, so each entry states them.  Not yet measured for the Voyager 2 wide angle camera.
     exposure_ref_sec: 1.0
     bias_dn: 20.0
     saturation_dn: 255.0  # 8-bit ADC
     full_well_dn: 255.0
-    signal_full_scale_frac: 0.5
     missing_data_rate: 0.0
     quantization: 8bit
-    # The calibrated sky residual in I/F, added after the calibration inverse
-    # (the generic entry carries the value for an entry without its own).  It is
-    # the sky level the calibration and the resample leave in the GEOMED product,
-    # sized from this camera's vidicon noise and DN scale (below), so it is stated
-    # per camera with the vidicon values.  Real
-    # GEOMED sky sits above 0: inside the resample border of five archived
-    # frames (four VGISS_8210 Voyager 2 star frames and one VGISS_5101 Voyager 1
-    # dark frame) the sky's 1st percentile is positive, at most 0.03% of the
-    # pixels are exactly 0, and the sky level spans 6.6e-4 to 3.2e-2 I/F (median
-    # about 5e-3).  The vidicon's calibration scale is 127.5 DN per unit I/F
-    # (signal_full_scale_frac 0.5 of the 255 DN full scale), so this value is
-    # 1.5 / 127.5, 1.5 DN: half a DN off the integer DN grid, so no digitized
-    # pixel lands on exactly 0, and one and a half steps up, so the
-    # instrument_defaults noise (0.40 DN rms from the two vidicon read-noise terms
-    # below and the banding) takes a -1.5 DN excursion (3.8 sigma, about 7e-5 of
-    # the pixels) to put a
-    # sky pixel below 0.  0.5 DN (3.9e-3 I/F, nearer the cohort median) would
-    # put about 10% of the noisy sky one step below 0.  The value sits inside
-    # the cohort's range, 2.3x its median.
-    calibrated_sky_if: 0.011764705882352941
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
     # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
@@ -695,6 +827,44 @@ vgiss_2_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
+      # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
+      # the inverse square of the scene's Sun distance from there.  A filter left out has
+      # too few usable frames for a value, and a scene that selects it is refused.
+      # Measured 2026-12-23 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
+      # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
+      # one frame about the value.
+      #   BLUE    21 of 24, 0.06 to 0.96 s, 5.3 to 30.2 AU, 3.2%
+      #   CH4_JS  24 of 24, 1.92 to 111.36 s, 5.3 to 30.2 AU, 2.6%
+      #   CH4_U   21 of 24, 15.36 to 46.08 s, 19.1 to 30.2 AU, 6.3%
+      #   CLEAR   22 of 24, 0.06 to 11.52 s, 5.3 to 30.2 AU, 6.2%
+      #   GREEN   24 of 24, 0.04 to 15.36 s, 5.3 to 30.2 AU, 9.0%
+      #   ORANGE  22 of 24, 0.18 to 7.68 s, 5.3 to 30.2 AU, 3.4%
+      #   VIOLET  24 of 24, 0.09 to 2.88 s, 5.3 to 30.2 AU, 4.4%
+      # Local slopes of the archive's linearization vary by about 10% across a
+      # frame's DN range, and the one value per filter averages over them.
+      dn_per_s_per_if:
+        CLEAR: 3560
+        BLUE: 1850
+        CH4_JS: 36.9
+        CH4_U: 83.9
+        GREEN: 1070
+        ORANGE: 291
+        VIOLET: 798
+      reference_sun_distance_au: 9.5
+      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
+      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
+      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
+      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
+      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
+      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
+      # into the I/F of its sky.
+      calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
       # placing the products in the low-gain regime of the published 0.3-0.75 DN
@@ -745,18 +915,25 @@ vgiss_2_wac:
     # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, the reseau-removal
-    # scars on the ~59-px lattice, and the GEOMED resample texture (blank border
+    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
     # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau, and resample values describe each camera's own vidicon and
+    # dark, reseau patch, and resample values describe each camera's own vidicon and
     # have not been measured for Voyager 2 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
       # 272, 160, or 80 of the 800 raw samples (the PDS Ring-Moon Systems Node
-      # instrument catalogs).  The GEOMED resample spreads the 800 raw samples
-      # over 1000 pixels, so the 440-sample band is 550 GEOMED pixels wide.  A
-      # scene that sets only a probability gets that band.  The downlink format
-      # is the same for all four cameras.
-      edited_frame: {band_width_px: 550}
+      # instrument catalogs); the raw product of an edited frame of this camera
+      # (C1996657, edit mode 1:2) holds the middle 440 samples and zero DN
+      # outside them.  The GEOMED width of that band is measured 2026-12-23 through
+      # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
+      # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
+      # 514.5 pixels on the middle line and 514.7 as the median over lines, and it
+      # widens to 527 on the top and bottom lines, where the resample stretches the
+      # frame most.  The simulated band has straight edges, so it takes the median
+      # line's width.
+      # A scene that sets only a probability gets this band.
+      edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.
@@ -765,11 +942,10 @@ vgiss_2_wac:
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
       # 48 x n s readout ramp, nonlinear in wait time.
       readout_dark: {amplitude: 6.0, nonlinear: 1.5}
-      # 202 reseau marks per camera on a triangular lattice (Benesh and Jepsen
-      # 1978).  Measured 2026-11-08 in VGISS_5101's C1385455_RESLOC.TAB: 202 marks,
-      # median nearest-neighbor distance 47.25 raw pixels (a Voyager 1 frame).  The
-      # GEOMED resample spreads the 800 raw pixels over 1000, so the spacing here
-      # is 47.25 * 1.25, about 59 GEOMED pixels.  The lattice is a property of
-      # each camera's faceplate; it is not yet measured for the Voyager 2 wide angle camera.
-      reseau_scars: {spacing_px: 59, patch_radius_px: 4, mark_count: 202}
+      # 202 reseau marks per camera (Benesh and Jepsen 1978), drawn where this camera's
+      # own marks sit on the GEOMED grid: the table named here, measured 2026-12-23 from
+      # each frame's *_RESLOC.TAB and *_GEOMA.TAB tiepoints (the median over 40 frames,
+      # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
+      # patch radius is the camera model's.
+      reseau_scars: {positions: vgiss_2_wac, patch_radius_px: 4, mark_count: 202}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}

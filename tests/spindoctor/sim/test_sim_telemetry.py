@@ -280,11 +280,11 @@ def test_edited_frame_keeps_only_a_centered_band() -> None:
 
 
 def test_edited_frame_bare_probability_keeps_the_default_band() -> None:
-    """A bare probability renders the vgiss default band, 550 GEOMED pixels wide."""
+    """A bare probability renders the vgiss default band, 515 GEOMED pixels wide."""
     frame = _frame(size=1000)
     record = _render(frame, {'edited_frame': {'probability': 1.0}}, instrument='vgiss_1_nac')
     u0, u1 = record['edited_frame']['kept_band']
-    assert u1 - u0 == 550
+    assert u1 - u0 == 515
     assert np.all(frame.signal[:, :u0] == 0.0)
     assert np.all(frame.signal[:, u1:] == 0.0)
     assert np.all(frame.signal[:, u0:u1] == 1.0)
@@ -418,12 +418,19 @@ def test_pixel_spikes_flip_pixels_without_zeroing() -> None:
         assert frame.signal[v, u] != 100.0
 
 
-def _vgiss_calibration() -> CalibrationMap:
-    """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F."""
-    calibration = calibration_map(
-        settings_for({'instrument': 'vgiss_1_nac', 'random_seed': 42}).detector,
-        size_u=_SIZE,
-    )
+def _vgiss_calibration(*, exposure_sec: float | None = None, size_u: int = _SIZE) -> CalibrationMap:
+    """The DN-to-I/F map of a vgiss frame, which renders calibrated I/F.
+
+    The DN scale follows the exposure, so a render's map takes the render's exposure.
+
+    Parameters:
+        exposure_sec: The frame's exposure, or None for a scene that does not state one.
+        size_u: The frame's width in pixels.
+    """
+    params: dict[str, Any] = {'instrument': 'vgiss_1_nac', 'random_seed': 42}
+    if exposure_sec is not None:
+        params['exposure_sec'] = exposure_sec
+    calibration = calibration_map(settings_for(params).detector, size_u=size_u)
     assert calibration is not None
     return calibration
 
@@ -507,7 +514,9 @@ def test_a_vgiss_render_keeps_garble_and_spikes_on_the_calibrated_scale() -> Non
         for value in img[line['row'], line['garble_from'] :]
     ]
     spiked = [float(img[v, u]) for v, u in meta['artifacts']['pixel_spikes']['pixels']]
-    ceiling = float(_vgiss_calibration().to_if(np.array([255.0]))[0])
+    exposure_sec = frame_scene(instrument='vgiss_1_nac', size=128, seed=3)['exposure_sec']
+    calibration = _vgiss_calibration(exposure_sec=exposure_sec, size_u=128)
+    ceiling = float(calibration.to_if(np.array([255.0]))[0])
     assert garbled
     assert spiked
     assert max(garbled + spiked) <= ceiling + 1e-9

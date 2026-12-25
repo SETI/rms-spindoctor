@@ -522,7 +522,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
         'size_v': 64,
         'size_u': 64,
         'random_seed': 1,
-        'detector': {'exposure_ref_sec': 2.0},
+        'detector': {'bias_dn': 2.0},
     }
     src = tmp_path / 'vgiss.yaml'
     save_sim_scene(scene, src)
@@ -535,7 +535,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     panel = model._detector_panel
     panel.show_effective(model.sim_params)
     assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
-    panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
+    panel.controls.rows['bias_dn'].editor.setValue(3.0)
 
     out = tmp_path / 'vgiss_edited.yaml'
     monkeypatch.setattr(
@@ -543,7 +543,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     )
     model.scene_files.save()
     resaved = load_sim_scene(out)
-    assert resaved['detector'] == {'exposure_ref_sec': 3.0}
+    assert resaved['detector'] == {'bias_dn': 3.0}
 
     assert settings_for(resaved).detector.detector_model == 'vidicon'
 

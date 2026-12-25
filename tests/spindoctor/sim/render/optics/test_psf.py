@@ -22,6 +22,7 @@ from spindoctor.sim.render.optics.psf import (
     clear_psf_caches,
     jitter_kernel,
     psf_kernel,
+    wing_profile,
 )
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_optics import OpticsJitterStep, OpticsPsfJitter
@@ -123,6 +124,62 @@ def test_elliptical_core_is_wider_along_the_larger_sigma() -> None:
     var_v = float((signal * (vv - 30.0) ** 2).sum()) / total
     var_u = float((signal * (uu - 30.0) ** 2).sum()) / total
     assert var_v > var_u
+
+
+def _core_moments(angle_deg: float) -> tuple[float, float, float]:
+    """Return the major sigma, minor sigma, and major-axis angle of a turned core's kernel.
+
+    The kernel has no wing, so its second moments about its center are the core's.  Its
+    axes are 3 and 1 detector pixels, with the 3 px axis ``angle_deg`` from u toward v.
+    """
+    kernel = PsfKernel(
+        sigma_v=1.0,
+        sigma_u=3.0,
+        w=0.0,
+        wing=MoffatWing(form='moffat', r0=2.0, n=3.0),
+        angle_deg=angle_deg,
+    )
+    image = psf_kernel(kernel, truncation_px=14, grid=_grid(2))
+    grid = _grid(2)
+    offsets = grid.to_detector(np.arange(image.shape[0], dtype=np.float64) - image.shape[0] // 2)
+    dv, du = np.meshgrid(offsets, offsets, indexing='ij')
+    cov = np.array(
+        [
+            [(image * dv * dv).sum(), (image * dv * du).sum()],
+            [(image * dv * du).sum(), (image * du * du).sum()],
+        ]
+    )
+    values, vectors = np.linalg.eigh(cov)
+    angle = float(np.degrees(np.arctan2(vectors[0, 1], vectors[1, 1])))
+    return float(np.sqrt(values[1])), float(np.sqrt(values[0])), (angle + 90.0) % 180.0 - 90.0
+
+
+def test_a_turned_core_keeps_its_axis_ratio() -> None:
+    """The second moments of a turned core give its axes' sigmas, 3 and 1 px."""
+    major, minor, _ = _core_moments(-25.0)
+    assert major / minor == pytest.approx(3.0, rel=1e-3)
+
+
+def test_a_turned_core_lies_at_its_angle() -> None:
+    """The second moments of a turned core put its major axis at the stated angle."""
+    _, _, angle = _core_moments(-25.0)
+    assert angle == pytest.approx(-25.0, abs=0.05)
+
+
+def test_a_core_turned_by_zero_is_the_axis_aligned_core_exactly() -> None:
+    """Without an angle the kernel is axis-aligned."""
+    kernel = moffat_kernel(1.3, 0.8, 0.2, r0=2.0, n=3.0)
+    assert kernel.angle_deg == 0.0
+    grid = _grid(2)
+    radius = grid.to_render_count(8)
+    offsets = grid.to_detector(np.arange(-radius, radius + 1, dtype=np.float64))
+    dv, du = np.meshgrid(offsets, offsets, indexing='ij')
+    core = np.exp(-0.5 * ((dv / 1.3) ** 2 + (du / 0.8) ** 2))
+    core /= core.sum()
+    wing = wing_profile(kernel.wing, np.sqrt(dv**2 + du**2))
+    wing /= wing.sum()
+    expected = 0.8 * core + 0.2 * wing
+    assert np.array_equal(psf_kernel(kernel, truncation_px=8, grid=grid), expected)
 
 
 def test_point_source_plane_is_also_blurred() -> None:

@@ -83,9 +83,15 @@ def test_the_wide_angle_kernel_is_its_fit_to_real_stars(name: str) -> None:
     assert wing.n == pytest.approx(_WAC_FIT['n'][0], abs=_WAC_FIT['n'][1])
 
 
-@pytest.mark.parametrize('name', [n for n in sim_instrument_names() if has_surface_scale(n)])
+@pytest.mark.parametrize(
+    'name', [n for n in sim_instrument_names() if has_surface_scale(n, detector_model='ccd')]
+)
 def test_a_sun_scaled_camera_holds_its_table_and_zero_point_within_the_band(name: str) -> None:
-    """The table's surface rate and the star zero point give the same surface to the band."""
+    """A CCD camera's table rate and its star zero point give the same surface to the band.
+
+    A vidicon camera states its DN scale instead of an electron rate, so the check is for the
+    cameras whose filter table states a reference Sun distance.
+    """
     assert abs(camera_surface_star_ratio(name) - 1.0) <= RATIO_BAND
 
 
