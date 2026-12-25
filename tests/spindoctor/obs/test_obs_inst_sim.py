@@ -32,6 +32,7 @@ from oops.body import Body as OopsBody
 from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER
@@ -1626,3 +1627,20 @@ def test_an_instrument_config_setting_turns_the_fit_on_for_a_twin(
     """The scene's ``instrument_config.fit_camera_rotation`` reaches the twin's camera block."""
     real = _load_twin(monkeypatch, twin_fit=False, instrument_config={'fit_camera_rotation': True})
     assert real.inst_config.fit_camera_rotation
+
+
+def test_a_configured_radii_override_reaches_every_navigator_reader(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A named body's radii come from the active configuration, as oops holds them too."""
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
+    )
+    scene = _body_scene()
+    body = scene['bodies'][0]
+    body['name'] = 'RHEA'
+    del body['semi_a_km']
+    del body['semi_b_km']
+    obs = ObsSim.from_file('sim://radii_override', sim_params=scene, config=config)
+    view = (obs.nav_params.bodies or ())[0]
+    assert (view.semi_a_km, view.semi_b_km, view.semi_c_km) == (70.0, 90.0, 80.0)

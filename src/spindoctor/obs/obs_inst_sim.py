@@ -938,6 +938,7 @@ class ObsSim(ObsSnapshotInst):
         # The render validated the scene under the same label, so the typed scene comes
         # from the validation cache.
         nav_params = build_nav_params(validate_scene(sim_params, source=label))
+        nav_params = nav_params.with_stated_semi_axes(config)
 
         # The frame's geometry is built in oops from the navigator's view alone, so the
         # production body model reads it as it reads a real frame's.

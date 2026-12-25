@@ -53,7 +53,7 @@ have, so mypy checks the information boundary.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator
@@ -1059,6 +1059,28 @@ class NavigatorScene(IdealizedScene):
         "The filter combination, from the scene's ``detector.filter``.",
         when_absent="none; the star limit takes the clear filter's offset of 0",
     )
+
+    def with_stated_semi_axes(self, config: Config) -> NavigatorScene:
+        """The view with each body's semi-axes stated, as ``config`` resolves them.
+
+        A body that leaves an axis out takes it from the body-shape table, so the answer
+        depends on the configuration.  Stating the axes once, from the configuration the
+        navigator runs under, makes every later reader of the body agree with it.
+
+        Parameters:
+            config: The configuration whose body-shape table gives the omitted axes.
+
+        Returns:
+            A view equal to this one except that each body states ``semi_a_km``,
+            ``semi_b_km``, and ``semi_c_km``.
+        """
+        if self.bodies is None:
+            return self
+        bodies: list[IdealizedBody] = []
+        for body in self.bodies:
+            semi_a, semi_b, semi_c = body.semi_axes_km(config)
+            bodies.append(replace(body, semi_a_km=semi_a, semi_b_km=semi_b, semi_c_km=semi_c))
+        return replace(self, bodies=tuple(bodies))
 
     def readout(self) -> FrameReadout:
         """The frame's binning and plate scale override."""
