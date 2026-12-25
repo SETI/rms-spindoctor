@@ -737,8 +737,7 @@ class FieldRow(QWidget):
             and self.control.kind == 'number_or_text'
             and editor.text() == str(self._loaded)
         ):
-            # Return pressed without a change keeps the loaded value, whichever form
-            # the author gave it.
+            # Return pressed without a change keeps the loaded value in the author's form.
             return
         self._loaded = None
         self.edited.emit()
