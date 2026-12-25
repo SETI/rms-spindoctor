@@ -16,6 +16,7 @@ that the per-camera programs share.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 import math
 from collections import defaultdict
@@ -42,6 +43,8 @@ from util.star_photometry.star_wing import (
     wing_level_and_slope,
 )
 
+from spindoctor.sim.instruments.catalog import instrument_entry
+
 __all__ = [
     'MIN_BOOTSTRAP',
     'MIN_EE_VAR',
@@ -65,6 +68,7 @@ __all__ = [
     'plot_wing',
     'profile_chosen',
     'registration_widening',
+    'simulator_kernel',
     'stack_profiles',
     'write_csv',
     'write_tables',
@@ -677,6 +681,7 @@ def fit_wing(
     truncation_px: int,
     n_boot: int,
     power_law_start: dict[str, float] = POWER_LAW_START,
+    sim_truncation_px: int | None = None,
 ) -> WingFit:
     """Stack stars' profiles and fit a Moffat-wing kernel and a power-law-wing kernel to them.
 
@@ -688,6 +693,8 @@ def fit_wing(
         truncation_px: The kernel's half-width in pixels.
         n_boot: Bootstrap resamples of whole frames.
         power_law_start: The starting kernel of the power-law fit.
+        sim_truncation_px: The half-width at which the simulator draws its kernel, when it
+            differs from ``truncation_px``.
 
     Returns:
         The fit.
@@ -699,13 +706,14 @@ def fit_wing(
         )
         for form, start in (('moffat', center_kernel), ('power_law', power_law_start))
     }
+    sim_truncation = truncation_px if sim_truncation_px is None else sim_truncation_px
     models = {
-        label: kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation_px)
-        for label, kernel in (
-            ('tuned kernel', center_kernel),
-            ('simulator kernel', sim_kernel),
-            ('fitted kernel', fits['moffat'][0]),
-            ('fitted power-law kernel', fits['power_law'][0]),
+        label: kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=half_width)
+        for label, kernel, half_width in (
+            ('tuned kernel', center_kernel, truncation_px),
+            ('simulator kernel', sim_kernel, sim_truncation),
+            ('fitted kernel', fits['moffat'][0], truncation_px),
+            ('fitted power-law kernel', fits['power_law'][0], truncation_px),
         )
     }
     i8, i12 = EE_RADII_PX.index(8.0), EE_RADII_PX.index(12.0)
@@ -839,3 +847,24 @@ def write_wing(
     for label, report in fit.summary['kernels'].items():
         shown = {k: v for k, v in report.items() if k not in ('ee', 'rings')}
         print(label, json.dumps(shown, allow_nan=False))
+
+
+def simulator_kernel(instrument: str) -> tuple[dict[str, float], int]:
+    """Return an instrument's simulator kernel as a flat mapping, and its truncation.
+
+    Parameters:
+        instrument: The simulator instrument's name (``'coiss_nac'``).
+
+    Returns:
+        ``(kernel, truncation_px)``, the kernel with the keys of the fit's kernels.
+
+    Raises:
+        ValueError: If the instrument has no PSF kernel.
+    """
+    psf = instrument_entry(instrument).psf
+    k = psf.kernel
+    if k is None:
+        raise ValueError(f'{instrument} lacks a PSF kernel')
+    wing = {key: float(v) for key, v in dataclasses.asdict(k.wing).items() if key != 'form'}
+    kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, **wing}
+    return kernel, int(psf.truncation_px)

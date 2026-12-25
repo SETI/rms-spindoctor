@@ -91,13 +91,12 @@ from util.star_photometry.star_wing_fit import (
     mark_failures,
     neighbor_reason,
     profile_chosen,
+    simulator_kernel,
     write_tables,
     write_wing,
 )
 from vicar import VicarImage
 from vicar.vicarlabel import VicarError
-
-from spindoctor.sim.instruments.catalog import instrument_entry
 
 __all__ = [
     'CAMERAS',
@@ -346,14 +345,7 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
 
 def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
     """Return the simulator's kernel of a camera (``'NAC'`` or ``'WAC'``) and its half-width."""
-    name = SIM_INSTRUMENT[camera]
-    psf = instrument_entry(name).psf
-    k = psf.kernel
-    if k is None:
-        raise ValueError(f'{name} lacks a PSF kernel')
-    wing = {key: float(v) for key, v in dataclasses.asdict(k.wing).items() if key != 'form'}
-    kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, **wing}
-    return kernel, int(psf.truncation_px)
+    return simulator_kernel(SIM_INSTRUMENT[camera])
 
 
 def has_missing_pixel(cutout: FloatArray) -> bool:

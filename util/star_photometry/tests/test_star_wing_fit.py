@@ -19,6 +19,7 @@ from util.star_photometry.star_wing_fit import (
     mark_failures,
     profile_chosen,
     registration_widening,
+    simulator_kernel,
     stack_profiles,
     write_tables,
 )
@@ -235,3 +236,16 @@ def test_a_star_whose_center_fit_fails_is_left_out(monkeypatch: pytest.MonkeyPat
     profiles, failed, _ = _profile_chosen([[cutout]])
     assert not profiles
     assert failed == {('N1', 3): 'center_fit_failed'}
+
+
+def test_the_simulator_kernel_of_a_moffat_instrument_has_its_wing_keys() -> None:
+    """A kernel with a Moffat wing reads as sigmas, the wing fraction, and the wing's keys."""
+    kernel, truncation = simulator_kernel('nhlorri')
+    assert set(kernel) == {'sigma_v', 'sigma_u', 'w', 'r0', 'n'}
+    assert truncation > 0
+
+
+def test_the_simulator_kernel_of_a_power_law_instrument_has_its_wing_keys() -> None:
+    """A kernel with a power-law wing reads with the index and the two radii."""
+    kernel, _ = simulator_kernel('coiss_nac')
+    assert set(kernel) == {'sigma_v', 'sigma_u', 'w', 'index', 'r_inner', 'r_outer'}
