@@ -915,7 +915,7 @@ def has_surface_scale(instrument: str | None, *, detector_model: str | None = No
 
 
 def default_sun_distance_body_or_none(instrument: str | None) -> str | None:
-    """Return the body whose Sun distance a scene takes without stating one, if the camera has one.
+    """Return the body whose Sun distance the camera uses by default, or None.
 
     A camera whose filter table states a default body takes that body's distance.  A camera
     without one, such as a vidicon, takes the reference Sun distance of its scale
