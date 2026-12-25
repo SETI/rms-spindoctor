@@ -321,6 +321,14 @@ _SATURATED_FIT_MIN_SIGMA_PX = 0.05
 """Smallest Gaussian width the saturated-star fit may reach, which keeps it finite."""
 
 _CENTER_BOUND_TOLERANCE_PX = 1.0e-6
+
+#: A clipped region is a bleed when it extends this many times farther along one axis than
+#: across it, and at least ``_BLEED_MIN_LENGTH_PX`` pixels.
+_BLEED_MIN_ASPECT = 2.5
+_BLEED_MIN_LENGTH_PX = 4
+
+#: Rows of clipped pixels past the widest rows that make a bleed rather than the core's taper.
+_BLEED_MIN_TAIL_ROWS = 2
 """How near a bound of the box a fitted center may lie and still count as at the bound.
 
 The bounded solver keeps its solution strictly inside the bound, by a rounding error, so a
@@ -350,6 +358,56 @@ def _pixel_integrated_gaussian(
     return model
 
 
+def _bleed_wake(clipped: NDArrayBoolType) -> NDArrayBoolType | None:
+    """Return the pixels of a one-sided column bleed's wake, else None.
+
+    A saturated star whose charge runs past the full well along a column clips a long
+    narrow run beyond its core.  The core is the widest rows of the clipped region; the
+    run of at least two narrower rows past it on one side is the wake, the charge the core spilled,
+    which says nothing about where the core is.  The wake is those rows, the row after
+    them (the unclipped skirt of the bleed), and everything in them.  A region that is
+    not elongated, whose widest part is a single pixel (the core cannot be told from the
+    run), or whose narrow rows lie on both sides of the core (a symmetric bleed, whose
+    middle is the center) has no wake to leave out.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+
+    Returns:
+        A boolean array of ``clipped``'s shape, True on the wake; ``None`` when there is
+        none to leave out.
+    """
+    for transposed in (False, True):
+        grid = clipped.T if transposed else clipped
+        rows = np.flatnonzero(grid.any(axis=1))
+        cols = np.flatnonzero(grid.any(axis=0))
+        length = int(rows[-1] - rows[0] + 1) if rows.size else 0
+        width = int(cols[-1] - cols[0] + 1) if cols.size else 0
+        if length < _BLEED_MIN_LENGTH_PX or length < _BLEED_MIN_ASPECT * width:
+            continue
+        widths = grid.sum(axis=1)
+        widest = int(widths.max())
+        if widest < 2:
+            return None
+        core = np.flatnonzero(widths == widest)
+        # A row or two of taper either side of the widest rows is the core's own roundness;
+        # a run of at least two rows past it is the bleed.
+        narrow_before = int(core[0] - rows[0]) >= _BLEED_MIN_TAIL_ROWS
+        narrow_after = int(rows[-1] - core[-1]) >= _BLEED_MIN_TAIL_ROWS
+        if narrow_before == narrow_after:
+            return None
+        wake = np.zeros_like(grid)
+        if narrow_after:
+            last = int(rows[-1])
+            wake[core[-1] + 1 : min(last + 2, grid.shape[0]), :] = True
+        else:
+            first = int(rows[0])
+            wake[max(first - 1, 0) : core[0], :] = True
+        out: NDArrayBoolType = wake.T if transposed else wake
+        return out
+    return None
+
+
 def centroid_fit_masked(
     box: NDArrayFloatType,
     clipped: NDArrayBoolType | None,
@@ -374,6 +432,10 @@ def centroid_fit_masked(
     A box with no clipped pixel (``clipped`` ``None``) is a star with lost pixels: the fit
     reads the pixels that remain, so the lost light does not pull the center the way a
     moment over zero-filled pixels does.
+
+    A one-sided column bleed (a core with a longer, narrower clipped run past it on one
+    side, :func:`_bleed_wake`) is fitted without that wake: the core's clipped pixels bound
+    the fit and the pixels around them that follow the point-spread function center it.
 
     A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
     charge past the full well has moved along the column into the clipped pixels and the
@@ -401,6 +463,12 @@ def centroid_fit_masked(
     data = np.asarray(box, np.float64)
     if clipped is None:
         clipped = np.zeros(data.shape, dtype=bool)
+    wake = _bleed_wake(clipped)
+    if wake is not None:
+        # The wake of a one-sided bleed is left out of the fit and the core's clipped
+        # pixels bound it, so the center is the PSF's, not the bleed's.
+        ignored = wake if ignored is None else (ignored | wake)
+        clipped = clipped & ~wake
     rows_clipped = np.flatnonzero(clipped.any(axis=1))
     cols_clipped = np.flatnonzero(clipped.any(axis=0))
     if rows_clipped.size and (
