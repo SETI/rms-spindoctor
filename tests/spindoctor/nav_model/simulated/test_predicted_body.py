@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame
+from tests.spindoctor.sim.scenes import apparent_body, frame_scene, stage_frame
 
 from spindoctor.nav_model.simulated.predicted_body import (
     BODY_PEDESTAL,
@@ -47,9 +47,10 @@ def _mesh_body(**overrides: Any) -> IdealizedBody:
         'mesh_seed': 2,
         'center_v': 90.7,
         'center_u': 130.3,
-        'semi_a_px': 30.0,
-        'semi_b_px': 18.0,
-        'semi_c_px': 18.0,
+        'semi_a_km': 30.0,
+        'semi_b_km': 18.0,
+        'semi_c_km': 18.0,
+        'range_km': 1.0,
         **overrides,
     }
     return IdealizedBody(**params)
@@ -58,7 +59,7 @@ def _mesh_body(**overrides: Any) -> IdealizedBody:
 def test_ellipsoid_reach_ignores_the_mesh_keys() -> None:
     """An ellipsoid reaches half again its longest semi-axis, whatever mesh keys it carries."""
     body = _mesh_body(shape_model='ellipsoid', mesh_lumpiness=3.0, mesh_seed=5)
-    assert predicted_reach_px(body) == pytest.approx(1.5 * 30.0)
+    assert predicted_reach_px(body, 1.0) == pytest.approx(1.5 * 30.0)
 
 
 def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
@@ -74,8 +75,14 @@ def test_extended_silhouette_keeps_the_sub_pixel_center() -> None:
         math.radians(45.0),
         shape_vu=(_SHAPE_VU[0] + 2 * _MARGIN_VU[0], _SHAPE_VU[1] + 2 * _MARGIN_VU[1]),
         center_vu=(90.5 + _MARGIN_VU[0], 130.5 + _MARGIN_VU[1]),
+        km_per_pixel=1.0,
     ).silhouette
-    got = predicted_silhouette(body, _SHAPE_VU, margin_vu=_MARGIN_VU)
+    got = predicted_silhouette(
+        body,
+        _SHAPE_VU,
+        margin_vu=_MARGIN_VU,
+        km_per_pixel=1.0,
+    )
     assert np.array_equal(got, expected)
 
 
@@ -85,19 +92,26 @@ def test_mesh_coverage_is_the_mesh_renderers_coverage() -> None:
     expected = render_mesh_body_image(
         size=_SHAPE_VU,
         center=body.center_vu(_SHAPE_VU),
-        semi_axes_px=body.semi_axes_px(),
+        semi_axes_px=body.semi_axes_px(1.0),
         spec=body.mesh_spec(),
         illumination_angle=_LIGHT_RAD,
         phase_angle=math.radians(45.0),
         anti_aliasing=1.0,
     ).coverage
-    assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
+    assert np.array_equal(
+        predicted_coverage(
+            body,
+            _SHAPE_VU,
+            km_per_pixel=1.0,
+        ),
+        expected,
+    )
 
 
 def test_ellipsoid_coverage_is_the_projected_outline() -> None:
     """An ellipsoid occluder's predicted coverage is the coverage of its projection."""
     body = _mesh_body(shape_model='ellipsoid', rotation_z=20.0, sub_observer_lat_deg=15.0)
-    semi_a, semi_b, semi_c = body.semi_axes_px()
+    semi_a, semi_b, semi_c = body.semi_axes_px(1.0)
     expected = ellipsoid_coverage(
         project_ellipsoid(
             _SHAPE_VU,
@@ -110,7 +124,14 @@ def test_ellipsoid_coverage_is_the_projected_outline() -> None:
             anti_aliasing=1.0,
         )
     )
-    assert np.array_equal(predicted_coverage(body, _SHAPE_VU), expected)
+    assert np.array_equal(
+        predicted_coverage(
+            body,
+            _SHAPE_VU,
+            km_per_pixel=1.0,
+        ),
+        expected,
+    )
 
 
 def test_silhouette_covers_the_night_side() -> None:
@@ -122,9 +143,21 @@ def test_silhouette_covers_the_night_side() -> None:
     body = _mesh_body()
     center_vu = (90.7, 130.3)
     crescent = render_predicted_body(
-        body, _LIGHT_RAD, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=center_vu
+        body,
+        _LIGHT_RAD,
+        math.radians(150.0),
+        shape_vu=_SHAPE_VU,
+        center_vu=center_vu,
+        km_per_pixel=1.0,
     )
-    face_on = render_predicted_body(body, _LIGHT_RAD, 0.0, shape_vu=_SHAPE_VU, center_vu=center_vu)
+    face_on = render_predicted_body(
+        body,
+        _LIGHT_RAD,
+        0.0,
+        shape_vu=_SHAPE_VU,
+        center_vu=center_vu,
+        km_per_pixel=1.0,
+    )
     assert np.array_equal(crescent.silhouette, face_on.image > 0.0)
 
 
@@ -132,7 +165,12 @@ def test_night_side_carries_the_pedestal() -> None:
     """The night side is the 0.05 pedestal, under a lit maximum of 1.05 and above 0 sky."""
     body = _mesh_body()
     crescent = render_predicted_body(
-        body, _LIGHT_RAD, math.radians(150.0), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body,
+        _LIGHT_RAD,
+        math.radians(150.0),
+        shape_vu=_SHAPE_VU,
+        center_vu=(90.7, 130.3),
+        km_per_pixel=1.0,
     )
     night = crescent.silhouette & ~crescent.lit
     assert night.any()
@@ -146,7 +184,12 @@ def test_body_with_no_lit_pixel_is_flat() -> None:
     """A body entirely on its night side is a flat 0.01 on the silhouette, as in production."""
     body = _mesh_body()
     dark = render_predicted_body(
-        body, _LIGHT_RAD, math.radians(179.9), shape_vu=_SHAPE_VU, center_vu=(90.7, 130.3)
+        body,
+        _LIGHT_RAD,
+        math.radians(179.9),
+        shape_vu=_SHAPE_VU,
+        center_vu=(90.7, 130.3),
+        km_per_pixel=1.0,
     )
     assert not dark.lit.any()
     assert np.all(dark.image[dark.silhouette] == UNLIT_BODY_BRIGHTNESS)
@@ -159,7 +202,12 @@ _NEAR_CAMERA = {'sky_pixel_scale_arcsec': 500.0}
 
 def _perspective_scene(shape_model: str, **keys: Any) -> tuple[Any, NavigatorScene]:
     """A near-camera frame with one off-axis body, staged, and the navigator's view of it."""
-    body = disc_body(250.0, 150.0, 50.0, range_km=1.0e6)
+    body = {
+        'name': 'B',
+        'center_v': 250.0,
+        'center_u': 150.0,
+        **apparent_body(50.0, range_km=1.0e6, instrument='coiss_wac', sky_pixel_scale_arcsec=500.0),
+    }
     if shape_model == 'polyhedral_mesh':
         body.update({'shape_model': shape_model, 'mesh_lumpiness': 0.3, 'mesh_seed': 3})
     scene = frame_scene(
@@ -167,6 +215,12 @@ def _perspective_scene(shape_model: str, **keys: Any) -> tuple[Any, NavigatorSce
     )
     frame = stage_frame(scene)
     return frame, build_nav_params(frame.scene)
+
+
+def _scale(nav: NavigatorScene) -> float:
+    """The km that one pixel spans at the navigator's first body."""
+    assert nav.bodies is not None
+    return nav.bodies[0].required_range_km() * nav.rad_per_px()
 
 
 def _drawn_body_and_mask(frame: Any) -> tuple[Any, Any]:
@@ -226,7 +280,15 @@ def test_a_perspective_body_is_predicted_where_the_renderer_draws_its_limb(
     assert nav.bodies is not None
     body = nav.bodies[0]
     view = body.perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
-    assert np.array_equal(predicted_silhouette(body, (300, 300), view=view), drawn)
+    assert np.array_equal(
+        predicted_silhouette(
+            body,
+            (300, 300),
+            view=view,
+            km_per_pixel=_scale(nav),
+        ),
+        drawn,
+    )
 
 
 @pytest.mark.parametrize('shape_model', ['ellipsoid', 'polyhedral_mesh'])
@@ -235,7 +297,11 @@ def test_the_orthographic_prediction_misses_the_perspective_limb(shape_model: st
     frame, nav = _perspective_scene(shape_model, camera_projection='perspective')
     _, drawn = _drawn_body_and_mask(frame)
     assert nav.bodies is not None
-    ortho = predicted_silhouette(nav.bodies[0], (300, 300))
+    ortho = predicted_silhouette(
+        nav.bodies[0],
+        (300, 300),
+        km_per_pixel=_scale(nav),
+    )
     assert int(np.count_nonzero(ortho != drawn)) > 100
 
 
@@ -246,7 +312,12 @@ def test_a_body_occluded_in_perspective_hides_the_pixels_it_covers() -> None:
     assert nav.bodies is not None
     body = nav.bodies[0]
     view = body.perspective_view(nav.camera_projection, (300, 300), nav.rad_per_px())
-    coverage = predicted_coverage(body, (300, 300), view=view)
+    coverage = predicted_coverage(
+        body,
+        (300, 300),
+        view=view,
+        km_per_pixel=_scale(nav),
+    )
     assert np.array_equal(coverage > 0.0, drawn)
 
 
@@ -283,8 +354,8 @@ def test_the_canvas_of_a_perspective_body_is_larger() -> None:
     The orthographic canvas is 2 * 45 + 16 px.
     """
     body = _mesh_body()
-    assert predicted_canvas_px(body) == 106
-    assert predicted_canvas_px(body, BodyView(100.0, 80.0, 0.0)) == 153
+    assert predicted_canvas_px(body, 1.0) == 106
+    assert predicted_canvas_px(body, 1.0, BodyView(100.0, 80.0, 0.0)) == 153
 
 
 def test_a_bounded_mesh_near_the_camera_has_a_finite_reach() -> None:
@@ -293,8 +364,8 @@ def test_a_bounded_mesh_near_the_camera_has_a_finite_reach() -> None:
     The sphere of radius 70 is bounded in the image.  Half again its radius reaches the
     camera, so the perspective bound leaves the safety multiplier out.
     """
-    body = _mesh_body(mesh_lumpiness=0.0, semi_a_px=70.0, semi_b_px=70.0, semi_c_px=70.0)
-    assert predicted_reach_px(body, BodyView(100.0)) == pytest.approx(105.0)
+    body = _mesh_body(mesh_lumpiness=0.0, semi_a_km=70.0, semi_b_km=70.0, semi_c_km=70.0)
+    assert predicted_reach_px(body, 1.0, BodyView(100.0)) == pytest.approx(105.0)
 
 
 def test_a_mesh_body_that_is_long_along_the_line_of_sight_is_drawn_in_perspective() -> None:
@@ -303,9 +374,10 @@ def test_a_mesh_body_that_is_long_along_the_line_of_sight_is_drawn_in_perspectiv
         mesh_lumpiness=0.0,
         center_v=150.0,
         center_u=150.0,
-        semi_a_px=1.0,
-        semi_b_px=1.0,
-        semi_c_px=900.0,
+        semi_a_km=1.0,
+        semi_b_km=1.0,
+        semi_c_km=900.0,
+        range_km=1000.0,
     )
     assert body.perspective_view('auto', (300, 300), 1.0e-3) is not None
 
@@ -313,9 +385,9 @@ def test_a_mesh_body_that_is_long_along_the_line_of_sight_is_drawn_in_perspectiv
 def test_the_reach_of_a_mesh_near_the_camera_holds_every_projected_vertex() -> None:
     """A smooth mesh sphere of radius 99 at focal length 100 projects out to 701.24 px."""
     body = _mesh_body(
-        mesh_lumpiness=0.0, mesh_n_lat=128, semi_a_px=99.0, semi_b_px=99.0, semi_c_px=99.0
+        mesh_lumpiness=0.0, mesh_n_lat=128, semi_a_km=99.0, semi_b_km=99.0, semi_c_km=99.0
     )
-    assert predicted_reach_px(body, BodyView(100.0)) >= 701.2377
+    assert predicted_reach_px(body, 1.0, BodyView(100.0)) >= 701.2377
 
 
 def test_a_flat_mesh_wider_than_the_camera_distance_has_a_finite_reach() -> None:
@@ -324,6 +396,6 @@ def test_a_flat_mesh_wider_than_the_camera_distance_has_a_finite_reach() -> None
     The bounding sphere holds the camera, but every vertex is at least 45 px ahead of it.
     """
     body = _mesh_body(
-        mesh_lumpiness=0.0, mesh_n_lat=64, semi_a_px=65.0, semi_b_px=65.0, semi_c_px=10.0
+        mesh_lumpiness=0.0, mesh_n_lat=64, semi_a_km=65.0, semi_b_km=65.0, semi_c_km=10.0
     )
-    assert predicted_reach_px(body, BodyView(55.0)) < 200.0
+    assert predicted_reach_px(body, 1.0, BodyView(55.0)) < 200.0

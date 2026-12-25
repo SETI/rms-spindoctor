@@ -1237,7 +1237,12 @@ def _plant_meshes(
         return meshes
 
     def silhouette(
-        mesh: Any, shape: tuple[int, int], *, margin_vu: tuple[int, int], view: Any
+        mesh: Any,
+        shape: tuple[int, int],
+        *,
+        km_per_pixel: float,
+        margin_vu: tuple[int, int],
+        view: Any,
     ) -> Any:
         if views is not None:
             views.append(view)
@@ -1254,6 +1259,7 @@ def _plant_meshes(
         FakeObs, 'body_range_km', lambda self, name, oops_range_km: titan_scene_range_km
     )
     monkeypatch.setattr(FakeObs, 'body_view', lambda self, body: ('view of', body))
+    monkeypatch.setattr(FakeObs, 'body_km_per_pixel', lambda self, body: 1.0)
     monkeypatch.setattr(geometry_module, 'predicted_silhouette', silhouette)
 
 

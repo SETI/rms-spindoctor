@@ -684,7 +684,7 @@ def test_an_unrelated_refusal_keeps_the_noise_keys_the_chain_ignores_grayed(mode
         {
             **_COISS_NAC,
             'spk_error': {'dv_px': 1.0},
-            'bodies': [{'semi_a_px': 20.0, 'semi_b_px': 15.0}],
+            'bodies': [{'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0}],
         }
     )
     assert not row.label.isEnabled()

@@ -73,9 +73,10 @@ def _set_scene(model: Any) -> None:
                     'name': 'RHEA',
                     'center_v': 30.3,
                     'center_u': 33.7,
-                    'semi_a_px': 15.0,
-                    'semi_b_px': 15.0,
-                    'semi_c_px': 15.0,
+                    'semi_a_km': 15.0,
+                    'range_km': 1.0e6,
+                    'semi_b_km': 15.0,
+                    'semi_c_km': 15.0,
                 }
             ],
             'sun': {'illumination_angle': 20.0, 'phase_angle': 30.0},
