@@ -2332,3 +2332,37 @@ def test_detect_image_sources_leaves_sensor_padding_out_of_a_masked_fit(
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.05)
     assert detected[0].u == pytest.approx(center[1], abs=0.05)
+
+
+def test_detect_image_sources_leaves_out_an_unsaturated_star_whose_masked_fit_fails(
+    draw_gaussian_star: DrawGaussianStarFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A star with a lost pixel in its box and a failed fit is not measured by a moment.
+
+    The core is read, so the star passes detection; the light of the lost pixel cannot be
+    recovered by a moment, so the star is left out.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        monkeypatch: Makes the masked fit fail to return a center.
+    """
+    monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
+    image = _star_field_image([(150.0, 150.0)], draw=draw_gaussian_star)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[150, 153] = True
+    image[missing] = 0.0
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert detected == []

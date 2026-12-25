@@ -1191,6 +1191,8 @@ def test_fit_titan_center_ignores_the_values_of_unread_pixels() -> None:
                 recenter_threshold_px=RECENTER_PX,
             )
         )
+    assert fits[0][0].gate_failed is None
+    assert fits[0][1].gate_failed is None
     assert fits[0][2] == pytest.approx((0.0, 0.0), abs=CASE1_ALONG_PX)
     assert fits[0][2] == fits[1][2]
     assert fits[0][2] == fits[2][2]

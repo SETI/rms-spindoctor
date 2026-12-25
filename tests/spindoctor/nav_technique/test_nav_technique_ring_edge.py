@@ -1380,6 +1380,7 @@ def test_ring_edge_nav_counts_a_vertex_where_it_lands_at_the_trial_offset(
     result = RingEdgeNav().navigate([feature], context)
     assert result.offset_px[0] == pytest.approx(52.0, abs=0.5)
     assert result.offset_px[1] == pytest.approx(0.0, abs=0.5)
+    assert result.spurious is False
 
 
 def test_ring_edge_nav_rank_1_when_the_only_read_edge_is_straight(
@@ -1415,3 +1416,4 @@ def test_ring_edge_nav_rank_1_when_the_only_read_edge_is_straight(
     result = RingEdgeNav().navigate([flat, arc], context)
     assert isinstance(result.diagnostics, RingEdgeDiagnostics)
     assert result.diagnostics.is_rank_1 is True
+    assert result.spurious is False
