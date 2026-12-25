@@ -647,10 +647,28 @@ def test_is_isolated_point_source_accepts_a_star_and_refuses_a_track(
     draw_gaussian_star(image, (40.0, 40.0), peak_dn=100.0, sigma=1.2)
     image[80, 60:90] = 100.0
     star = is_isolated_point_source(
-        image, (40.0, 40.0), sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
+        image,
+        (40.0, 40.0),
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=4,
+        outer_px=6,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
     )
     track = is_isolated_point_source(
-        image, (80.0, 75.0), sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
+        image,
+        (80.0, 75.0),
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=4,
+        outer_px=6,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
     )
     assert star
     assert not track
@@ -1558,3 +1576,45 @@ def test_star_unique_match_leaves_a_missing_pixel_out_of_a_saturated_detection(
     assert det == pytest.approx(center, abs=0.01)
     assert len(found) == 1
     assert found[0] == pytest.approx(center, abs=0.01)
+
+
+def _lost_line_detection(
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+    lost_row: int,
+) -> tuple[float, float] | None:
+    """Return the isolated detection of a star at (50.4, 60.3) with row ``lost_row`` lost."""
+    center = (50.4, 60.3)
+    image = np.zeros((100, 100), dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=300.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[lost_row, :] = True
+    image[missing] = 0.0
+    star = make_star_feature('star:UCAC4:0', predicted_vu=center, predicted_snr=60.0)
+    return StarUniqueMatchNav()._isolated_detection_at(
+        image,
+        star,
+        center,
+        1.0,
+        search_half_vu=(4.0, 4.0),
+        missing_mask_ext=missing,
+        saturated_mask_ext=np.zeros(image.shape, dtype=bool),
+    )
+
+
+def test_star_unique_match_centers_a_star_beside_a_lost_line(
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A line lost beside a star's core does not pull the detection off the star."""
+    det = _lost_line_detection(make_star_feature, draw_gaussian_star, 53)
+    assert det is not None
+    assert det == pytest.approx((50.4, 60.3), abs=0.03)
+
+
+def test_star_unique_match_has_no_isolated_detection_where_the_core_row_is_lost(
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A line lost through a star's core leaves nothing valid to judge at the star."""
+    assert _lost_line_detection(make_star_feature, draw_gaussian_star, 50) is None

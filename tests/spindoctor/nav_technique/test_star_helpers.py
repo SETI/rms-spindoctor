@@ -15,6 +15,7 @@ from spindoctor.nav_technique._star_helpers import (
     gaussian_psf_kernel,
     local_centroid,
     search_window_bounds,
+    too_sharp,
     window_sources,
 )
 from spindoctor.nav_technique._star_isolation import (
@@ -96,6 +97,7 @@ def test_a_brighter_single_pixel_does_not_win_the_stars_window(
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert centroid is not None
     assert centroid[0] == pytest.approx(110.0, abs=0.1)
@@ -115,6 +117,7 @@ def test_a_brighter_single_pixel_elsewhere_makes_the_window_ambiguous(
         (110.0, 100.0),
         search_half_vu=(30.0, 30.0),
         exclude_half_px=5,
+        missing_mask_ext=None,
     )
     assert ratio == pytest.approx(15.0 / 27.0, rel=1e-6)
 
@@ -141,6 +144,7 @@ def test_a_star_outside_the_window_is_not_measured_through_its_flank(
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert centroid is None
 
@@ -165,6 +169,7 @@ def test_a_bump_on_a_bright_floor_is_no_detection() -> None:
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert centroid is None
 
@@ -189,6 +194,7 @@ def test_a_saturated_core_as_tall_as_the_box_is_measured_about_its_middle() -> N
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert centroid is not None
     assert centroid[0] == pytest.approx(100.0, abs=0.1)
@@ -228,7 +234,13 @@ def _clipped_core_region(image: np.ndarray, candidate: tuple[int, int]) -> objec
     bounds = search_window_bounds((100.0, 100.0), (30.0, 30.0), image.shape)
     assert bounds is not None
     return _flat_top_region(
-        image, candidate[0], candidate[1], half=3, tolerance_dn=4.0, bounds=bounds
+        image,
+        candidate[0],
+        candidate[1],
+        half=3,
+        tolerance_dn=4.0,
+        bounds=bounds,
+        missing_mask_ext=None,
     )
 
 
@@ -289,6 +301,7 @@ def test_a_window_outshone_from_outside_is_refused_on_request(
         refuse_outshone=refuse,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert (centroid is None) is expect_none
 
@@ -304,6 +317,7 @@ def _centroid(image: np.ndarray, prediction: tuple[float, float], **overrides: o
         'detection_sigma': 4.0,
         'refuse_outshone': False,
         'missing_mask_ext': None,
+        'min_energy_fraction': 0.75,
         'saturated_mask_ext': None,
     }
     kwargs.update(overrides)
@@ -431,7 +445,12 @@ def test_the_peak_ratio_of_a_detection_off_the_window_is_zero() -> None:
     """A detection whose exclusion box misses the window has no ratio."""
     image = np.ones((200, 200), dtype=np.float64)
     ratio = detection_peak_ratio(
-        image, (100.0, 100.0), (180.0, 180.0), search_half_vu=(30.0, 30.0), exclude_half_px=5
+        image,
+        (100.0, 100.0),
+        (180.0, 180.0),
+        search_half_vu=(30.0, 30.0),
+        exclude_half_px=5,
+        missing_mask_ext=None,
     )
     assert ratio == 0.0
 
@@ -460,7 +479,9 @@ def test_a_window_is_outshone_by_a_brighter_pixel_at_its_edge_with_no_peak_near(
     window[bright_vu] = bright_dn
     peaks = np.full((13, 13), -np.inf)
     peaks[peak_vu] = 1.0
-    assert _flank_outshines(window, peaks, 10.0, half=3) is outshone
+    assert (
+        _flank_outshines(window, np.ones(window.shape, dtype=bool), peaks, 10.0, half=3) is outshone
+    )
 
 
 def test_a_broad_source_just_past_the_window_leaves_it_no_peak() -> None:
@@ -473,7 +494,13 @@ def test_a_broad_source_just_past_the_window_leaves_it_no_peak() -> None:
     image = 100.0 * np.exp(-((vv - 30.0) ** 2 + (uu - 43.0) ** 2) / (2.0 * 4.0 * 4.0))
     bounds = search_window_bounds((30.0, 30.0), (12.0, 12.0), image.shape)
     assert bounds is not None
-    peaks = _window_peaks(image, bounds, kernel=gaussian_psf_kernel(1.0, size=7))
+    peaks = _window_peaks(
+        image,
+        bounds,
+        kernel=gaussian_psf_kernel(1.0, size=7),
+        missing_mask_ext=None,
+        min_energy_fraction=0.75,
+    )
     assert not np.isfinite(peaks).any()
 
 
@@ -486,7 +513,9 @@ def test_a_peak_on_a_raised_response_is_isolated() -> None:
     """Isolation is judged above the annulus mean, so a uniform offset changes nothing."""
     vv, uu = np.mgrid[-10:11, -10:11]
     response = 10.0 + 5.0 * np.exp(-(vv * vv + uu * uu) / 2.0)
-    isolated = isolated_response(response, inner_px=4, outer_px=6, max_ratio=0.5)
+    isolated = isolated_response(
+        response, inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.5
+    )
     assert bool(isolated[10, 10])
 
 
@@ -502,11 +531,21 @@ def _sources(image: np.ndarray, *, max_sources: int = 5) -> list[tuple[float, fl
         image_noise_sigma=1.0,
         detection_sigma=4.0,
         accept=lambda c: is_isolated_point_source(
-            image, c, sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
+            image,
+            c,
+            sigma_px=1.0,
+            kernel_half_px=3,
+            inner_px=4,
+            outer_px=6,
+            max_ratio=0.5,
+            missing_mask_ext=None,
+            min_energy_fraction=0.75,
+            min_valid_fraction=0.5,
         ),
         max_sources=max_sources,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     return [s.centroid_vu for s in found]
 
@@ -528,6 +567,7 @@ def test_a_saturated_core_longer_than_the_box_is_one_source() -> None:
         max_sources=5,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert [s.centroid_vu for s in found] == [pytest.approx((100.0, 100.5), abs=0.01)]
 
@@ -579,6 +619,7 @@ def test_window_sources_off_the_image_are_none() -> None:
         max_sources=5,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert found == []
 
@@ -603,6 +644,7 @@ def test_window_sources_count_a_source_reached_from_two_peaks_once(
         max_sources=5,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert len(found) == 1
 
@@ -621,7 +663,16 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
     bounds = search_window_bounds((80.0, 110.0), (70.0, 100.0), image.shape)
     assert bounds is not None
     lookup = isolation_lookup(
-        image, bounds, sigma_px=1.0, kernel_half_px=3, inner_px=inner, outer_px=outer, max_ratio=0.5
+        image,
+        bounds,
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=inner,
+        outer_px=outer,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
     )
     points = rng.uniform((bounds[0], bounds[2]), (bounds[1] - 1, bounds[3] - 1), (300, 2))
     disagree = [
@@ -636,6 +687,9 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
             inner_px=inner,
             outer_px=outer,
             max_ratio=0.5,
+            missing_mask_ext=None,
+            min_energy_fraction=0.75,
+            min_valid_fraction=0.5,
         )
     ]
     assert disagree == []
@@ -675,16 +729,127 @@ def test_isolation_lookup_answers_as_the_single_detection_test_at_the_image_corn
     bounds = search_window_bounds((20.0, 25.0), (40.0, 45.0), image.shape)
     assert bounds is not None
     lookup = isolation_lookup(
-        image, bounds, sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
+        image,
+        bounds,
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=4,
+        outer_px=6,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
     )
     answers = [
         (
             lookup(vu),
             is_isolated_point_source(
-                image, vu, sigma_px=1.0, kernel_half_px=3, inner_px=4, outer_px=6, max_ratio=0.5
+                image,
+                vu,
+                sigma_px=1.0,
+                kernel_half_px=3,
+                inner_px=4,
+                outer_px=6,
+                max_ratio=0.5,
+                missing_mask_ext=None,
+                min_energy_fraction=0.75,
+                min_valid_fraction=0.5,
             ),
         )
         for vu in stars
     ]
     assert sum(single for _, single in answers) >= 5
     assert [window for window, _ in answers] == [single for _, single in answers]
+
+
+def _spike_box() -> np.ndarray:
+    """Return a flat 40 px field of 100 DN holding a 500 DN spike at (20, 20)."""
+    image = np.full((40, 40), 100.0)
+    image[20, 20] = 500.0
+    return image
+
+
+def _spike_too_sharp(image: np.ndarray, unread: np.ndarray) -> bool:
+    """Return :func:`too_sharp` for the spike of :func:`_spike_box` with ``unread``."""
+    return too_sharp(
+        image,
+        20,
+        20,
+        half=3,
+        max_sharpness=8.0,
+        noise_sigma=1.0,
+        detection_sigma=4.0,
+        missing_mask_ext=unread,
+    )
+
+
+def test_a_candidate_whose_own_pixel_is_unread_is_dropped() -> None:
+    """A candidate that sits on an unread pixel is never a candidate, whatever it holds."""
+    image = _spike_box()
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[20, 20] = True
+    assert _spike_too_sharp(image, unread) is True
+
+
+def test_a_spike_with_one_unread_neighbor_is_judged_on_the_neighbors_read() -> None:
+    """Three neighbors read are enough to see that the spike is sharper than a star.
+
+    The unread neighbor holds as much as the spike, which would make it look like a star
+    if it were read.
+    """
+    image = _spike_box()
+    image[20, 21] = 500.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[20, 21] = True
+    assert _spike_too_sharp(image, unread) is True
+
+
+def test_a_star_with_one_unread_neighbor_is_not_too_sharp() -> None:
+    """A star whose neighbors share its light is not too sharp with one neighbor unread.
+
+    The unread neighbor holds a large negative value, which would make the star look too
+    sharp if it were read.
+    """
+    image = np.full((40, 40), 100.0)
+    image[20, 20] = 500.0
+    for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        image[20 + dv, 20 + du] = 420.0
+    image[20, 21] = -1.0e6
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[20, 21] = True
+    assert _spike_too_sharp(image, unread) is False
+
+
+def test_a_candidate_with_fewer_than_two_neighbors_read_is_dropped_as_unmeasurable() -> None:
+    """With three of four neighbors unread the sharpness cannot be measured."""
+    image = np.full((40, 40), 100.0)
+    image[20, 20] = 500.0
+    for dv, du in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        image[20 + dv, 20 + du] = 420.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[19, 20] = unread[21, 20] = unread[20, 19] = True
+    assert _spike_too_sharp(image, unread) is True
+
+
+def _half_invalid_response() -> np.ndarray:
+    """Return a response of zeros, invalid left of column 20, with a peak of 5 at (20, 20)."""
+    response = np.zeros((41, 41))
+    response[:, :20] = -np.inf
+    response[20, 20] = 5.0
+    return response
+
+
+def test_a_peak_with_too_little_of_its_annulus_valid_is_not_isolated() -> None:
+    """A peak with about half of its annulus valid fails a 0.9 valid-fraction requirement."""
+    isolated = isolated_response(
+        _half_invalid_response(), inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.9
+    )
+    assert not isolated[20, 20]
+
+
+def test_a_peak_with_enough_of_its_annulus_valid_is_isolated_on_the_valid_part() -> None:
+    """The same peak passes a 0.3 requirement, judged on the valid pixels of its annulus."""
+    isolated = isolated_response(
+        _half_invalid_response(), inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.3
+    )
+    assert isolated[20, 20]

@@ -265,7 +265,7 @@ class StarUniqueMatchNav(NavTechnique):
                     star,
                     noise_sigma,
                     search_half_vu=window_vu,
-                    missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                    missing_mask_ext=context.unread_mask_ext,
                     saturated_mask_ext=context.saturation_mask_ext,
                 )
                 for star in searched
@@ -352,7 +352,11 @@ class StarUniqueMatchNav(NavTechnique):
                 hyp, image_ext, searched, sources, noise_sigma, context
             ),
             brightness=lambda hyp: pair_brightness(
-                image_ext, hyp, searched, box_half_px=self.tuning.centroid_box_half_px
+                image_ext,
+                hyp,
+                searched,
+                box_half_px=self.tuning.centroid_box_half_px,
+                missing_mask_ext=context.unread_mask_ext,
             ),
             predictions=predictions,
             tolerance_px=tolerance_px,
@@ -425,7 +429,7 @@ class StarUniqueMatchNav(NavTechnique):
                 target,
                 noise_sigma,
                 search_half_vu=half_vu,
-                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask_ext=context.unread_mask_ext,
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             detect_star_like_at=lambda star, target, half_vu, scale: self._star_like_detection_at(
@@ -435,7 +439,7 @@ class StarUniqueMatchNav(NavTechnique):
                 noise_sigma,
                 search_half_vu=half_vu,
                 peak_per_snr=scale,
-                missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask_ext=context.unread_mask_ext,
                 saturated_mask_ext=context.saturation_mask_ext,
             ),
             margin_vu=search_window_for_obs(context),
@@ -445,7 +449,7 @@ class StarUniqueMatchNav(NavTechnique):
             contradiction_stars=self.tuning.pair_contradiction_stars,
             absent_stars_needed=self.tuning.pair_absent_stars,
             box_half_px=self.tuning.centroid_box_half_px,
-            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            missing_mask_ext=context.unread_mask_ext,
         )
 
     def _search_window(self, context: NavContext) -> tuple[float, float]:
@@ -481,7 +485,7 @@ class StarUniqueMatchNav(NavTechnique):
             star: The star; its expected smear widens the isolation annulus.
             noise_sigma: Image noise sigma used by the detection threshold.
             search_half_vu: ``(v, u)`` half-widths of the window around its prediction.
-            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is unread.
             saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
                 saturated.
 
@@ -513,10 +517,14 @@ class StarUniqueMatchNav(NavTechnique):
                 inner_px=inner_px,
                 outer_px=outer_px,
                 max_ratio=self.tuning.source_isolation_max_ratio,
+                missing_mask_ext=missing_mask_ext,
+                min_energy_fraction=self.tuning.min_read_energy_fraction,
+                min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
             ),
             max_sources=self.tuning.pair_search_sources,
             missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
+            min_energy_fraction=self.tuning.min_read_energy_fraction,
         )
         return [s.centroid_vu for s in found]
 
@@ -548,8 +556,11 @@ class StarUniqueMatchNav(NavTechnique):
             refuse_outshone=False,
             missing_mask_ext=missing_mask_ext,
             saturated_mask_ext=saturated_mask_ext,
+            min_energy_fraction=self.tuning.min_read_energy_fraction,
         )
-        if det is None or not self._is_point_source(image_ext, det, smear_px=smear_length_px(star)):
+        if det is None or not self._is_point_source(
+            image_ext, det, smear_px=smear_length_px(star), missing_mask_ext=missing_mask_ext
+        ):
             return None
         return det
 
@@ -583,7 +594,7 @@ class StarUniqueMatchNav(NavTechnique):
                 ``center_vu``.
             peak_per_snr: The pair's peak per unit of predicted SNR
                 (:func:`peak_per_snr`), or ``None`` when the pair gave none.
-            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is missing.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is unread.
             saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
                 saturated.
 
@@ -606,9 +617,12 @@ class StarUniqueMatchNav(NavTechnique):
         )
         if det is None:
             return None
-        ratio = source_peak(image_ext, det, box_half_px=self.tuning.centroid_box_half_px) / (
-            peak_per_snr * snr
-        )
+        ratio = source_peak(
+            image_ext,
+            det,
+            box_half_px=self.tuning.centroid_box_half_px,
+            missing_mask_ext=missing_mask_ext,
+        ) / (peak_per_snr * snr)
         if (
             not 1.0 / self.tuning.pair_vote_peak_factor
             <= ratio
@@ -781,6 +795,7 @@ class StarUniqueMatchNav(NavTechnique):
                     max_sharpness=self.tuning.one_star_max_peak_sharpness,
                     noise_sigma=noise_sigma,
                     detection_sigma=0.0,
+                    missing_mask_ext=context.unread_mask_ext,
                 )
             ),
             margin_vu=(margin_v, margin_u),
@@ -788,7 +803,7 @@ class StarUniqueMatchNav(NavTechnique):
             peak_factor=self.tuning.pair_vote_peak_factor,
             absent_stars_needed=self.tuning.one_star_absent_stars,
             box_half_px=half,
-            missing_mask_ext=np.asarray(context.missing_data_mask_ext, bool),
+            missing_mask_ext=context.unread_mask_ext,
             max_background_spread=self.tuning.one_star_max_background_spread,
             max_peak_per_snr=self._max_peak_per_snr(context, noise_sigma),
         )
@@ -830,6 +845,7 @@ class StarUniqueMatchNav(NavTechnique):
             det,
             search_half_vu=search_half_vu,
             exclude_half_px=half + 2,
+            missing_mask_ext=context.unread_mask_ext,
         )
         # The 1-star path has no second observation to subtract, so its residual is the
         # offset magnitude: the only measure of how far the match travelled, which the
@@ -973,7 +989,12 @@ class StarUniqueMatchNav(NavTechnique):
         return None if bound is None else bound * noise_sigma
 
     def _is_point_source(
-        self, image_ext: NDArrayFloatType, detection_vu: tuple[float, float], *, smear_px: float
+        self,
+        image_ext: NDArrayFloatType,
+        detection_vu: tuple[float, float],
+        *,
+        smear_px: float,
+        missing_mask_ext: NDArrayBoolType,
     ) -> bool:
         """Return whether a window's detection is an isolated point source of the image.
 
@@ -988,6 +1009,7 @@ class StarUniqueMatchNav(NavTechnique):
             image_ext: The extended-FOV image.
             detection_vu: ``(v, u)`` centroid :func:`local_centroid` returned.
             smear_px: The star's expected smear length in pixels.
+            missing_mask_ext: ``True`` where a pixel of the extended-FOV image is unread.
 
         Returns:
             True when the detection is isolated.
@@ -1003,6 +1025,9 @@ class StarUniqueMatchNav(NavTechnique):
             inner_px=inner_px,
             outer_px=outer_px,
             max_ratio=self.tuning.source_isolation_max_ratio,
+            missing_mask_ext=missing_mask_ext,
+            min_energy_fraction=self.tuning.min_read_energy_fraction,
+            min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
         )
 
     def _evaluate_confidence(

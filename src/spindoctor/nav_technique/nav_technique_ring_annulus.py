@@ -225,7 +225,7 @@ class RingAnnulusNav(NavTechnique):
                 types.  Features without a template payload are dropped
                 before fitting.
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, ``obs.extfov_margin_vu``, and
+                ``unread_mask_ext``, ``obs.extfov_margin_vu``, and
                 ``fit_camera_rotation``.
 
         Returns:
@@ -275,13 +275,17 @@ class RingAnnulusNav(NavTechnique):
                 margin_u,
                 up_factor,
             )
+            # Only the pixels that were read take part in the correlation; no value of
+            # a lost line, the extended-FOV padding, or an unreliable edge column
+            # reaches any pyramid level, refinement, or covariance.
+            read_mask = ~np.asarray(context.unread_mask_ext, bool)
             ncc_result = navigate_with_pyramid_kpeaks(
                 image=context.image_ext,
                 model=template_img,
                 mask=template_mask,
                 upsample_factor=up_factor,
                 max_offset_vu=(margin_v, margin_u),
-                data_mask=context.sensor_mask_ext,
+                data_mask=read_mask,
                 use_gradient='auto',
                 localization_uncertainty_scale=self.tuning.localization_uncertainty_scale,
                 logger=self.logger,
@@ -378,9 +382,7 @@ class RingAnnulusNav(NavTechnique):
                 # The correlation shift is where the template's read pixels moved,
                 # so under a roll it is the shift at their centroid.
                 abstained_pivot_vu=(
-                    _read_mask_centroid_vu(
-                        template_mask, np.asarray(context.sensor_mask_ext, bool), (dv, du)
-                    )
+                    _read_mask_centroid_vu(template_mask, read_mask, (dv, du))
                     if fit_rotation
                     else None
                 ),

@@ -22,6 +22,7 @@ from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_TUKEY_C,
 )
 from spindoctor.nav_technique.dt_fitting.transforms import (
+    _counted_vertices,
     _rotate_directions,
     _rotate_vertices,
     _shift_vertices,
@@ -30,12 +31,38 @@ from spindoctor.nav_technique.dt_fitting.transforms import (
 )
 from spindoctor.nav_technique.dt_fitting.weights import tukey_biweight_weights
 from spindoctor.support.distance_transform import sample_dt_bilinear
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'RidgeRefineResult',
     'gradient_ridge_refine',
 ]
+
+
+def _counted_samples(points_vu: NDArrayFloatType, read_mask: NDArrayBoolType) -> NDArrayBoolType:
+    """Return which sample points have every pixel their bilinear interpolation reads in the mask.
+
+    The interpolation of :func:`~spindoctor.support.distance_transform.sample_dt_bilinear`
+    reads the four pixels at floor and floor plus one in each axis, clipped to the array.
+
+    Parameters:
+        points_vu: ``(N, 2)`` sample positions in ``(v, u)``.
+        read_mask: ``(H, W)`` boolean mask of valid pixels.
+
+    Returns:
+        ``(N,)`` boolean array, True where all four pixels are valid.
+    """
+    height, width = read_mask.shape
+    v = np.clip(points_vu[:, 0], 0.0, height - 1.0)
+    u = np.clip(points_vu[:, 1], 0.0, width - 1.0)
+    v0 = np.floor(v).astype(np.int64)
+    u0 = np.floor(u).astype(np.int64)
+    v1 = np.minimum(v0 + 1, height - 1)
+    u1 = np.minimum(u0 + 1, width - 1)
+    return cast(
+        NDArrayBoolType,
+        read_mask[v0, u0] & read_mask[v0, u1] & read_mask[v1, u0] & read_mask[v1, u1],
+    )
 
 
 def _ridge_normal_distances(
@@ -49,6 +76,8 @@ def _ridge_normal_distances(
     dtheta: float,
     t_samples: NDArrayFloatType,
     sample_step_px: float,
+    read_mask: NDArrayBoolType | None,
+    require_interior_peak: bool = True,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Locate the sub-pixel gradient-magnitude ridge along each vertex normal.
 
@@ -69,6 +98,14 @@ def _ridge_normal_distances(
         dtheta: current rotation (radians).
         t_samples: ``(K,)`` monotone normal offsets to sample.
         sample_step_px: spacing of ``t_samples`` (pixels).
+        read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex that does not land
+            on one has no residual.  A sample along a normal counts only if every pixel
+            read by its bilinear interpolation is valid; an uncounted sample cannot be the
+            peak or one of its two neighbors, so an unread pixel's zero gradient never
+            makes a false peak at the read boundary.
+        require_interior_peak: Whether a maximum at either end of ``t_samples``
+            makes the vertex invalid.  The rotation derivative passes False: there a
+            peak at the end still moves the right way, by as much as the span allows.
 
     Returns:
         ``(t_star, normals_current, valid)``:
@@ -79,7 +116,10 @@ def _ridge_normal_distances(
         - ``valid`` ``(N,)`` boolean: True where the sampled maximum is a
           strict interior peak (a usable sub-pixel residual).  A maximum at
           either sampling boundary means the true ridge lies outside the
-          search window, so that vertex carries no usable ridge residual.
+          search window, so that vertex has no usable ridge residual (unless
+          ``require_interior_peak`` is False).  A vertex that does not count
+          (``read_mask``), or whose peak or either neighboring sample does not count,
+          is not valid either.
     """
     norms_current = _rotate_directions(normals_vu, dtheta)
     pos = _shift_vertices(_rotate_vertices(vertices_vu, pivot_vu, dtheta), dv, du)
@@ -91,6 +131,9 @@ def _ridge_normal_distances(
     # field, so it samples the continuous gradient magnitude here just as it
     # samples the DT elsewhere.
     mag = sample_dt_bilinear(gradient_magnitude, sample_pts.reshape(-1, 2)).reshape(n, k)
+    if read_mask is not None:
+        counts = _counted_samples(sample_pts.reshape(-1, 2), read_mask).reshape(n, k)
+        mag = np.where(counts, mag, -np.inf)
     kmax = np.argmax(mag, axis=1)
     rows = np.arange(n)
     interior = (kmax > 0) & (kmax < k - 1)
@@ -100,6 +143,11 @@ def _ridge_normal_distances(
     y_minus = mag[rows, kc - 1]
     y_zero = mag[rows, kc]
     y_plus = mag[rows, kc + 1]
+    # A peak whose neighbor does not count has no readable three-point ridge.
+    triple = np.isfinite(y_minus) & np.isfinite(y_zero) & np.isfinite(y_plus)
+    y_minus = np.where(triple, y_minus, 0.0)
+    y_zero = np.where(triple, y_zero, 0.0)
+    y_plus = np.where(triple, y_plus, 0.0)
     denom = y_minus - 2.0 * y_zero + y_plus
     # A genuine peak is concave-down (denom < 0); a non-concave triple has no
     # interior vertex, so fall back to the sampled location (delta = 0).
@@ -109,7 +157,10 @@ def _ridge_normal_distances(
     # throw ``t*`` past the neighboring samples.
     delta = np.clip(delta, -0.5, 0.5)
     t_star = t_samples[kc] + delta * sample_step_px
-    return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, interior)
+    valid = interior if require_interior_peak else np.ones(n, dtype=bool)
+    if read_mask is not None:
+        valid = valid & triple & _counted_vertices(pos, read_mask)
+    return cast(NDArrayFloatType, t_star), norms_current, cast(NDArrayFloatType, valid)
 
 
 @dataclass(frozen=True)
@@ -154,6 +205,7 @@ def gradient_ridge_refine(
     half_width_px: float = DEFAULT_RIDGE_HALF_WIDTH_PX,
     sample_step_px: float = DEFAULT_RIDGE_SAMPLE_STEP_PX,
     max_total_displacement_px: float = DEFAULT_RIDGE_MAX_TOTAL_DISPLACEMENT_PX,
+    read_mask: NDArrayBoolType | None = None,
 ) -> RidgeRefineResult:
     """Polish a polyline alignment against the continuous gradient-ridge field.
 
@@ -202,6 +254,8 @@ def gradient_ridge_refine(
         sample_step_px: spacing of the normal sample points.
         max_total_displacement_px: cap on cumulative displacement from
             ``initial_offset_vu``; exceeding it discards the refinement.
+        read_mask: optional ``(H, W)`` mask of valid pixels; a vertex counts at a pose
+            only if it lands on one.  ``None`` counts every vertex.
 
     Returns:
         :class:`RidgeRefineResult`.
@@ -264,6 +318,7 @@ def gradient_ridge_refine(
             dtheta=dtheta,
             t_samples=t_samples,
             sample_step_px=step,
+            read_mask=read_mask,
         )
         scaled = t_star / sigmas
         tukey_w = tukey_biweight_weights(scaled, c=tukey_c)
@@ -272,7 +327,7 @@ def gradient_ridge_refine(
             # No usable ridge evidence; keep whatever pose we have.
             break
         if fit_rotation:
-            t_plus, _, _ = _ridge_normal_distances(
+            t_plus, _, valid_plus = _ridge_normal_distances(
                 vertices_vu=verts,
                 normals_vu=norms,
                 pivot_vu=pivot,
@@ -282,8 +337,10 @@ def gradient_ridge_refine(
                 dtheta=dtheta + eps_t,
                 t_samples=t_samples,
                 sample_step_px=step,
+                read_mask=read_mask,
+                require_interior_peak=False,
             )
-            t_minus, _, _ = _ridge_normal_distances(
+            t_minus, _, valid_minus = _ridge_normal_distances(
                 vertices_vu=verts,
                 normals_vu=norms,
                 pivot_vu=pivot,
@@ -293,7 +350,16 @@ def gradient_ridge_refine(
                 dtheta=dtheta - eps_t,
                 t_samples=t_samples,
                 sample_step_px=step,
+                read_mask=read_mask,
+                require_interior_peak=False,
             )
+            # A vertex counts only where both turned samples were read too: a turned
+            # stencil that falls on unread pixels does not give a ridge distance to
+            # difference.  A turned peak at the end of the span still does, since it
+            # moves the right way.
+            weights = weights * valid_plus * valid_minus
+            if not np.any(weights > 0):
+                break
             drdth = (t_plus - t_minus) / (2.0 * eps_t)
             jacobian = np.stack([-norms_current[:, 0], -norms_current[:, 1], drdth], axis=-1)
         else:

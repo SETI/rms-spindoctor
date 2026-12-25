@@ -36,7 +36,10 @@ pointing offset never clips half the vertices.  A shift that does remove
 half the polyline cannot be the correct correction, while 0.5 still
 tolerates bodies and ring arcs that legitimately hang partly off-frame.
 The zero shift keeps every vertex in bounds (the mask is built from
-in-frame vertices only), so at least one candidate is always eligible.
+in-frame vertices only), so at least one candidate is always eligible.  With a
+read mask the fraction is taken of the most vertices that count at any shift
+of the search window, so a polyline lying mostly on unread pixels is still
+searched over the part that was read.
 """
 
 

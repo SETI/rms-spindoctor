@@ -284,7 +284,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 upsample_factor=up_factor,
                 consistency_tol=consistency_tol,
                 max_offset_vu=(margin_v, margin_u),
-                data_mask=context.sensor_mask_ext,
+                data_mask=~context.unread_mask_ext,
                 use_gradient='auto',
                 prior_overruled_is_spurious=True,
                 refine_lowpass_sigma_px=self.tuning.refine_lowpass_sigma_px,
@@ -375,7 +375,7 @@ class BodyDiscCorrelateNav(NavTechnique):
                 sigma_rotation_rad = rotation_unobservable_sigma_rad()
                 abstained_pivot_vu = _composite_pivot_vu(
                     _discs_read_at_offset(
-                        eligible, np.asarray(context.sensor_mask_ext, bool), (dv, du)
+                        eligible, ~np.asarray(context.unread_mask_ext, bool), (dv, du)
                     )
                 )
             at_edge = bool(ncc_result['at_edge'])
@@ -438,7 +438,8 @@ class BodyDiscCorrelateNav(NavTechnique):
 
         Parameters:
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, and ``cosmic_ray_mask_ext``.
+                ``unread_mask_ext``, and ``cosmic_ray_mask_ext``.  No value of an
+                unread pixel enters the background, the growth, or either correlation.
             template_img: The template the winner was found with.
             template_mask: The mask of ``template_img``.
             peak_vu: The winning whole-pixel peak, as a signed ``(v, u)`` lag.
@@ -448,29 +449,31 @@ class BodyDiscCorrelateNav(NavTechnique):
             True when the peak keeps at least the configured fraction of its
             correlation without the hits, or when the frame has no hit.
         """
-        sensor = np.asarray(context.sensor_mask_ext, bool)
-        flagged = sensor & np.asarray(context.cosmic_ray_mask_ext, bool)
+        unread = np.asarray(context.unread_mask_ext, bool)
+        read = ~unread
+        flagged = read & np.asarray(context.cosmic_ray_mask_ext, bool)
         if not flagged.any():
             return True
-        image = np.asarray(context.image_ext, np.float64)
+        image = np.where(read, np.asarray(context.image_ext, np.float64), 0.0)
         # A track wider than one pixel is flagged only at its ends, so its body is grown
         # from the flagged pixels before it is left out.
-        hits = sensor & grow_cosmic_ray_hits(
+        hits = read & grow_cosmic_ray_hits(
             image,
             flagged,
-            background=float(np.median(image[sensor])),
+            background=float(np.median(image[read])),
             floor=self.tuning.hit_growth_floor_sigma * max(context.image_noise_sigma, 1e-6),
             fraction=self.tuning.hit_growth_fraction,
             max_region_px=self.tuning.hit_growth_max_region_px,
+            unread_mask=unread,
         )
-        clean = sensor & ~hits
+        clean = read & ~hits
         shift = (int(peak_vu[0]), int(peak_vu[1]))
         if use_gradient:
-            image_all, mask_all = sensor_gradient_magnitude(image, sensor)
+            image_all, mask_all = sensor_gradient_magnitude(image, read)
             image_clean, mask_clean = sensor_gradient_magnitude(np.where(clean, image, 0.0), clean)
             model = gradient_magnitude(template_img)
         else:
-            image_all, mask_all = image, sensor
+            image_all, mask_all = image, read
             image_clean, mask_clean = image, clean
             model = template_img
         assert mask_all is not None  # sensor_gradient_magnitude keeps a given mask

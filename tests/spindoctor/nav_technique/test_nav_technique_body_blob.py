@@ -122,7 +122,7 @@ def test_the_blob_line_states_both_positions_in_the_image_frame(
         image_signal=np.clip(image, 0.0, None),
         margin_vu=(32, 32),
         prior_offset_vu=None,
-        missing_mask_ext=np.zeros(image.shape, dtype=bool),
+        unread_mask_ext=np.zeros(image.shape, dtype=bool),
         max_missing_shift_frac=0.01,
     )
     args = logger.debug_calls[-1][1]
@@ -671,7 +671,11 @@ def test_coarse_disc_offset_locates_body_outside_predicted_center() -> None:
     # Bright disc centered at (80, 50), radius 6.
     signal[(vv - 80) ** 2 + (uu - 50) ** 2 <= 36] = 100.0
     dv, du = _coarse_disc_offset(
-        signal, predicted_center_vu=(60.0, 60.0), predicted_diameter_px=12.0, margin_vu=(40, 40)
+        signal,
+        predicted_center_vu=(60.0, 60.0),
+        predicted_diameter_px=12.0,
+        margin_vu=(40, 40),
+        unread_mask_ext=np.zeros(signal.shape, bool),
     )
     # Predicted (60, 60) -> body (80, 50): offset (+20, -10).
     assert dv == pytest.approx(20, abs=1)
@@ -682,7 +686,11 @@ def test_coarse_disc_offset_returns_zero_on_blank_window() -> None:
     """With no signal in the window the coarse offset is zero (no relocation)."""
     signal = np.zeros((64, 64), dtype=np.float64)
     dv, du = _coarse_disc_offset(
-        signal, predicted_center_vu=(32.0, 32.0), predicted_diameter_px=8.0, margin_vu=(10, 10)
+        signal,
+        predicted_center_vu=(32.0, 32.0),
+        predicted_diameter_px=8.0,
+        margin_vu=(10, 10),
+        unread_mask_ext=np.zeros(signal.shape, bool),
     )
     assert (dv, du) == (0, 0)
 
@@ -772,6 +780,7 @@ def test_coarse_crescent_offset_locates_a_displaced_crescent() -> None:
         phase_deg=phase_deg,
         sub_solar_dir_vu=sub_solar,
         margin_vu=(40, 40),
+        unread_mask_ext=np.zeros(shape, bool),
     )
     assert dv == pytest.approx(body_center[0] - 64, abs=1)
     assert du == pytest.approx(body_center[1] - 64, abs=1)
@@ -935,7 +944,9 @@ def test_coarse_disc_offset_bounded_for_offframe_giant() -> None:
     """
     image = np.zeros((128, 128), dtype=np.float64)
     image[40:90, 30:80] = 50.0
-    offset = _coarse_disc_offset(image, (64.0, 64.0), 40_000.0, (32, 32))
+    offset = _coarse_disc_offset(
+        image, (64.0, 64.0), 40_000.0, (32, 32), np.zeros(image.shape, bool)
+    )
     assert isinstance(offset, tuple)
     assert abs(offset[0]) <= 32
     assert abs(offset[1]) <= 32
@@ -951,7 +962,15 @@ def test_coarse_crescent_offset_bounded_for_offframe_giant() -> None:
     """
     image = np.zeros((128, 128), dtype=np.float64)
     image[40:90, 30:80] = 50.0
-    offset = _coarse_crescent_offset(image, (64.0, 64.0), 40_000.0, 120.0, (0.0, -1.0), (32, 32))
+    offset = _coarse_crescent_offset(
+        image,
+        (64.0, 64.0),
+        40_000.0,
+        120.0,
+        (0.0, -1.0),
+        (32, 32),
+        np.zeros(image.shape, bool),
+    )
     # Completing at all on a 128x128 frame proves the clamp: unclamped, the
     # 40,000 px diameter would allocate a 40k x 40k kernel before the FFT.
     # The returned shift is the margin-bounded correlation peak plus the
@@ -1050,3 +1069,49 @@ def test_body_blob_missing_light_model_sits_at_the_fractional_center() -> None:
     missing = np.zeros((200, 200), dtype=bool)
     missing[96, :] = True
     assert _missing_shift_px(feature, (0, 0), (90, 90, 111, 111), missing) == 0.0
+
+
+def test_body_blob_does_not_depend_on_the_value_of_an_unread_pixel(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Garbage at the missing lines and off the sensor changes nothing in the result.
+
+    The off-sensor strip lies inside the blob's bounding box and the lost lines cross the
+    frame beside the body, so the coarse correlation, the background, and the centroid all
+    see unread pixels.
+    """
+    shape = (200, 200)
+    image = disc_image(shape, (100.0, 100.0), 8.0)
+    feature = _make_blob_feature(
+        'moonA', predicted_center_vu=(98.0, 103.0), predicted_diameter_px=16.0, bbox_pad=8
+    )
+    sensor = np.ones(shape, dtype=bool)
+    sensor[:, 112:116] = False
+    missing = np.zeros(shape, dtype=bool)
+    missing[140:150, :] = True
+    unread = missing | ~sensor
+
+    def navigate(garbage: float | None) -> NavTechniqueResult:
+        values = image.copy()
+        if garbage is None:
+            values[unread] = np.random.default_rng(5).normal(0.0, 1.0e6, int(unread.sum()))
+        else:
+            values[unread] = garbage
+        context = dataclasses.replace(
+            make_nav_context(image),
+            image_ext=values,
+            sensor_mask_ext=sensor,
+            missing_data_mask_ext=missing,
+        )
+        return BodyBlobNav().navigate([feature], context)
+
+    clean = navigate(0.0)
+    assert clean.offset_px == pytest.approx((2.0, -3.0), abs=0.5)
+    assert clean.spurious is False
+    for garbage in (1.0e12, -1.0e12, None):
+        dirty = navigate(garbage)
+        assert dirty.spurious == clean.spurious
+        assert dirty.offset_px == clean.offset_px
+        assert np.array_equal(dirty.covariance_px2, clean.covariance_px2)
+        assert dirty.confidence == clean.confidence
