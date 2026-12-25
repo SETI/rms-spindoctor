@@ -1807,6 +1807,34 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
     assert result.rotation_rad == angles[1]
 
 
+def test_coarse_search_over_rotation_holds_every_angle_to_one_read_support_floor() -> None:
+    """A turn that leaves few vertices read loses to angle 0, whatever its score.
+
+    Angle 0 counts 160 of 181 vertices at its answer; each turned angle counts 63, all of
+    them matched, which is under half the most any angle counts.
+    """
+    vertices = np.stack([np.zeros(181), np.arange(-90.0, 91.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+        calls.append(1)
+        if len(calls) == 1:
+            return CoarseSearchResult(offset_vu=(0, 0), score=0.88, support=160, max_support=181)
+        return CoarseSearchResult(offset_vu=(0, 0), score=1.0, support=63, max_support=63)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(500, 500),
+        min_support_fraction=0.5,
+        search=search,
+    )
+    assert len(calls) > 1
+    assert result.rotation_rad == 0.0
+
+
 def test_coarse_search_over_rotation_searches_angle_zero_on_the_given_arrays() -> None:
     """The angle-0 search receives the caller's arrays, so it is the plain search."""
     vertices = np.array([[0.0, 100.0], [0.0, -100.0]])

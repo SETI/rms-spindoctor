@@ -156,7 +156,12 @@ angle-0 seed, which the angle-0 search computes on the model exactly as given.
 
 A turned angle is a candidate only if at least half of the original model's vertices still round
 to a pixel inside the image, since a search that counts only the surviving vertices could score
-a small fragment of the model perfectly. Angle 0 is always a candidate.
+a small fragment of the model perfectly. Angle 0 is always a candidate. On a frame with lost
+pixels or a commanded window, the same holds for the read pixels: a turn can move most of the
+model off a narrow window while the part still read matches perfectly. Each search reports how
+many vertices count at its answer and the most that count at any of its shifts, and an angle's
+result is kept only if its count is at least half of the most that count at any shift of any
+angle. The angles are thus held to one support floor, as the shifts of one search are.
 
 The grid (:func:`~spindoctor.nav_technique.dt_fitting.rotation_seed_angles_rad`) is set by
 geometry. The integer search places the model on a one-pixel grid, so its seed already carries

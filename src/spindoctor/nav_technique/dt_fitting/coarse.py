@@ -96,16 +96,22 @@ class CoarseSearchResult:
         rotation_rad: The model rotation, in radians about the search's pivot,
             at which ``offset_vu`` was found.  ``0.0`` from every plain search;
             :func:`coarse_search_over_rotation` sets it to the winning angle.
+        support: With a read mask, the number of vertices that count at ``offset_vu``;
+            ``0`` from a search without one.
+        max_support: With a read mask, the most vertices that count at any shift the
+            search scored; ``0`` from a search without one.
     """
 
     offset_vu: tuple[int, int]
     score: float
     rotation_rad: float = 0.0
+    support: int = 0
+    max_support: int = 0
 
 
 def _best_supported_shift(
     shifts: list[tuple[int, float, int, int]], min_support_fraction: float
-) -> tuple[int, int, float]:
+) -> tuple[int, int, float, int, int]:
     """Pick the winning shift among those with enough counted vertices.
 
     With a read mask the minimum support is a fraction of the largest number of vertices
@@ -120,15 +126,19 @@ def _best_supported_shift(
         min_support_fraction: The fraction of the largest count a shift needs.
 
     Returns:
-        ``(dv, du, score)`` of the winner, or ``(0, 0, -1.0)`` when ``shifts`` is empty.
+        ``(dv, du, score, count, max_count)``: the winner, the number of vertices that
+        count at it, and the largest count at any shift; ``(0, 0, -1.0, 0, 0)`` when
+        ``shifts`` is empty.
     """
     best_dv = 0
     best_du = 0
     best_score = -1.0
+    best_count = 0
     best_key = (math.inf, math.inf, math.inf, math.inf)
     if not shifts:
-        return best_dv, best_du, best_score
-    min_support = min_support_fraction * float(max(count for count, _, _, _ in shifts))
+        return best_dv, best_du, best_score, 0, 0
+    max_count = max(count for count, _, _, _ in shifts)
+    min_support = min_support_fraction * float(max_count)
     for count, score, dv, du in shifts:
         if float(count) < min_support:
             continue
@@ -138,7 +148,8 @@ def _best_supported_shift(
             best_key = key
             best_dv = dv
             best_du = du
-    return best_dv, best_du, best_score
+            best_count = count
+    return best_dv, best_du, best_score, best_count, max_count
 
 
 def coarse_ncc_search(
@@ -317,9 +328,17 @@ def coarse_ncc_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
+    support = max_support = 0
     if read_mask is not None:
-        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
+        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
+            shifts, min_support_fraction
+        )
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=max(best_score, 0.0),
+        support=support,
+        max_support=max_support,
+    )
 
 
 def coarse_polarity_search_scored(
@@ -494,9 +513,17 @@ def coarse_polarity_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
+    support = max_support = 0
     if read_mask is not None:
-        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
+        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
+            shifts, min_support_fraction
+        )
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=max(best_score, 0.0),
+        support=support,
+        max_support=max_support,
+    )
 
 
 @dataclass(frozen=True)
@@ -772,8 +799,11 @@ def coarse_edge_strength_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
+    support = max_support = 0
     if read_mask is not None:
-        best_dv, best_du, best_score = _best_supported_shift(shifts, min_support_fraction)
+        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
+            shifts, min_support_fraction
+        )
     if best_score < 0.0:
         return CoarseSearchResult(offset_vu=(0, 0), score=0.0)
     win_v = base_v + best_dv
@@ -783,7 +813,12 @@ def coarse_edge_strength_search_scored(
         in_bounds &= read_mask[np.clip(win_v, 0, height - 1), np.clip(win_u, 0, width - 1)]
     counted = edge_mask if valid_mask is None else edge_mask & valid_mask
     match_fraction = float(counted[win_v[in_bounds], win_u[in_bounds]].mean())
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=match_fraction)
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=match_fraction,
+        support=support,
+        max_support=max_support,
+    )
 
 
 def rotation_seed_angles_rad(
@@ -875,7 +910,11 @@ def coarse_search_over_rotation(
     the survivors can score a small fragment of the model perfectly.  A turned angle
     is therefore a candidate only if at least ``min_support_fraction`` of the
     ORIGINAL model's vertices still round to a pixel inside ``shape_vu``; angle 0
-    is always a candidate.
+    is always a candidate.  A search with a read mask reports how many vertices count
+    at its answer, and a turn can move most of the model off the read pixels of a
+    narrow window while the part still read matches perfectly.  Its support floor is
+    therefore one for every angle: a result is kept only if its count is at least
+    ``min_support_fraction`` of the most vertices that count at any shift of any angle.
 
     Parameters:
         vertices_vu: ``(N, 2)`` model vertex positions.
@@ -914,6 +953,13 @@ def coarse_search_over_rotation(
                 rotation_rad=angle,
             )
         )
+    max_support = max(result.max_support for result in results)
+    # The result whose search saw the largest count clears this floor, so one is kept.
+    results = [
+        result
+        for result in results
+        if float(result.support) >= min_support_fraction * float(max_support)
+    ]
     best_score = max(result.score for result in results)
     n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
     # A mean of unit-bounded terms can round a hair above 1.0; the binomial needs [0, 1].
