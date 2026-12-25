@@ -14,14 +14,16 @@ exposure_sec: 0.48
 # and returns spurious, and the two-star match and the refinement carry the
 # answer (fused confidence 0.83).  Its brightest star, V 2.6 (beta1 Sco, S2),
 # has a V 4.5 companion 1.1 px away (beta2 Sco, S6).  The real pair peaks 44
-# raw DN above the sky (I/F 0.27), and the simulated pair 24 DN.  The real
+# raw DN above the sky (I/F 0.27), and the simulated pair 37 DN.  The real
 # pair holds 360 DN in a 6 px raw aperture, 0.47 mag more than the camera's
 # star zero point gives the pair (234 DN).  The simulator also spreads the zero
 # point's raw-pixel flux over GEOMED pixels, where a real star holds about 1.36
 # times its raw sum (#1317).  The sky_counts field adds the faint stars no
 # catalog lists.  instrument_defaults turns on the camera's vidicon chain:
 # the line and pixel read noise, the banding, and the PSF and distortion
-# residual.
+# residual.  The scene states C1204825's Sun distance, 30.359 AU, the
+# spacecraft's distance at the frame's midtime (Voyager 2 near Neptune), which
+# scales the vidicon's DN scale from its 9.5 AU reference.
 #
 # The planted offset, 35.2 px up and right, lies inside the 28 to 49 px of the
 # image library's Voyager frames.  The roll is the camera's measured mean
@@ -43,6 +45,8 @@ artifacts:
   instrument_defaults: true
 sky_counts: {}
 bodies: []
+sun:
+  distance_au: 30.359
 stars:
   - {name: S1, v: -84.05, u: 56.58, vmag: 2.28}
   - {name: S2, v: 767.00, u: 375.80, vmag: 2.60}

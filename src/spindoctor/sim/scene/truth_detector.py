@@ -363,10 +363,3 @@ class DetectorOverride:
                 at='filter',
                 reads=('filter', 'exposure_ref_sec'),
             )
-        if self.detector_model == 'vidicon':
-            raise RuleError(
-                'filter sets the CCD signal scale. The vidicon detector model does not use a '
-                'reference exposure.',
-                at='filter',
-                reads=('filter', 'detector_model'),
-            )

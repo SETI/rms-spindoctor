@@ -536,7 +536,8 @@ accompany ``conflicted``. Every other value accompanies ``failed``.
      - The image classifier saw most pixels at full-well DN.
    * - ``missing_data_dominant``
      - The image classifier saw too many missing-data pixels on the lines that
-       were read out.
+       were read out. The count leaves out the pixels outside the commanded window and
+       includes the missing pixels inside it.
    * - ``image_corrupt``
      - The image file failed to parse or read after loading began.
    * - ``kernels_unavailable``
@@ -822,12 +823,17 @@ The image-quality verdict for this frame:
        pixels never count as saturated.
    * - ``missing_frac``
      - number
-     - Fraction of pixels that are missing, 3 decimals.
+     - Fraction of the pixels inside the commanded window that are missing, 3 decimals.
+       Pixels outside the window are left out of the count. Lines on which every pixel is
+       missing are counted, so a window whose only loss is half its lines unread reports
+       0.5. The limit that refuses a frame as mostly missing data uses a
+       narrower share: only the missing pixels on lines that were partly read, so unread
+       lines never raise it.
    * - ``unread_line_frac``
      - number
-     - Fraction of the image's lines on which every pixel is missing, 3 decimals.
-       These are lines whose pixels are all missing, such as the end of a readout
-       that stopped early. They do not count against the limit on missing pixels, and
+     - Fraction of the lines inside the commanded window on which every pixel is
+       missing, 3 decimals. These are lines whose pixels are all missing, such as the
+       end of a readout that stopped early. They do not count against the limit on missing pixels, and
        they never refuse a frame by themselves: the frame is navigated on the lines it
        read out, if those lines hold enough to navigate on.
    * - ``noise_sigma``

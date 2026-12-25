@@ -487,7 +487,10 @@ DETECTOR_MODES: tuple[ArtifactMode, ...] = (
             ),
         ),
         slot=12,
-        summary=('A vertical shift of bright edges that grows with local brightness.'),
+        summary=(
+            'An outward shift of bright edges, into the darker side, that grows with local '
+            'brightness.'
+        ),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the brightness-dependent limb bend is applied',
         detector_models=_VIDICON_ONLY,

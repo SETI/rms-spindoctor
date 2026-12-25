@@ -26,8 +26,8 @@ from util.star_photometry.newhorizons_lorri_star_psf import (
     select_stars,
     snr_column,
 )
-from util.star_photometry.star_wing import HALF_PX
-from util.star_photometry.star_wing_fit import MIN_BOOTSTRAP, OUTER_ISOLATION_PX
+from util.star_photometry.star_wing import HALF_PX, MIN_BOOTSTRAP
+from util.star_photometry.star_wing_fit import OUTER_ISOLATION_PX
 
 from spindoctor.obs import ObsNewHorizonsLORRI
 

@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
+from annotated_types import Gt, Le
 from pydantic import AfterValidator
 
 from spindoctor.schema import (
@@ -50,7 +51,12 @@ from spindoctor.schema import (
 )
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
-from spindoctor.sim.instruments.schema_detector import Detector, ReadoutModes
+from spindoctor.sim.instruments.schema_detector import (
+    Detector,
+    FilterCombination,
+    ReadoutModes,
+    canonical_filter_elements,
+)
 
 __all__ = [
     'GENERIC_INSTRUMENT',
@@ -74,7 +80,6 @@ __all__ = [
     'ShapeDefaults',
     'StarFlux',
     'StarPhotometryState',
-    'canonical_filter_elements',
     'mode_table_maps',
     'parametric_decoded_dn',
 ]
@@ -101,21 +106,6 @@ _MODEL_PATH: KeyPath = ('detector', 'detector_model')
 _MIN_TABLE_CODES = 2
 
 
-def canonical_filter_elements(filter_name: str) -> list[str]:
-    """Split a filter combination into its elements as the catalog spells them.
-
-    Each ``+``-separated element is stripped of surrounding whitespace and
-    upper-cased, which is how a scene's ``detector.filter`` is read before lookup.
-
-    Parameters:
-        filter_name: A filter combination, such as ``'cl1 + grn'``.
-
-    Returns:
-        The elements, such as ``['CL1', 'GRN']``.
-    """
-    return [element.strip().upper() for element in filter_name.split('+')]
-
-
 def _registered_mode(name: str) -> str:
     """Return ``name`` if it is a registered artifact mode.
 
@@ -124,27 +114,6 @@ def _registered_mode(name: str) -> str:
     """
     if name not in ARTIFACT_MODES:
         raise ValueError(f'{name!r} is not a registered artifact mode')
-    return name
-
-
-def _canonical_combination(name: str) -> str:
-    """Return a filter combination if a scene's filter could fold onto its spelling.
-
-    A scene's filter is stripped and upper-cased element by element before lookup,
-    so a key spelled any other way could never be selected.
-
-    Raises:
-        ValueError: If an element is empty or the spelling is not canonical.
-    """
-    elements = canonical_filter_elements(name)
-    if '' in elements:
-        raise ValueError(f'{name!r} has an empty filter element')
-    canonical = '+'.join(elements)
-    if canonical != name:
-        raise ValueError(
-            f'{name!r} is not in canonical form; write {canonical!r} (a scene filter is read '
-            'stripped and upper-cased)'
-        )
     return name
 
 
@@ -188,7 +157,6 @@ def _decoded_levels(decoded: list[float]) -> list[float]:
 
 
 ModeName = Annotated[Str, AfterValidator(_registered_mode)]
-FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
 TableCodes = Annotated[PositiveInt, AfterValidator(_at_least_two_codes)]
 DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
 
@@ -314,11 +282,19 @@ PsfWing = Annotated[MoffatWing | PowerLawWing, tagged('form')]
 class PsfKernel:
     """The native whole-scene PSF kernel: a Gaussian core with a wing of a stated form.
 
+    The core is elliptical when ``sigma_v`` differs from ``sigma_u``.  Its two principal
+    axes lie along v and u when ``angle_deg`` is 0, and turn together by ``angle_deg``
+    otherwise; the wing is isotropic.
+
     Parameters:
-        sigma_v: The core's sigma along v, in native pixels.
-        sigma_u: The core's sigma along u, in native pixels.
+        sigma_v: The core's sigma along its second principal axis (along v when the angle
+            is 0), in native pixels.
+        sigma_u: The core's sigma along its first principal axis (along u when the angle is
+            0), in native pixels.
         w: The wing's share of the energy.
         wing: The wing's form and its parameters.
+        angle_deg: The angle of the first principal axis from the u axis toward the v axis,
+            in degrees, above -90 and at most 90.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -327,6 +303,7 @@ class PsfKernel:
     sigma_u: Positive
     w: Unit
     wing: PsfWing
+    angle_deg: Annotated[Float, Gt(-90.0), Le(90.0)] = 0.0
 
 
 @dataclass(frozen=True)
@@ -986,6 +963,19 @@ class InstrumentEntry:
                     at=path,
                     reads=(path, _MODEL_PATH),
                 )
+            if self.detector.vidicon is not None:
+                for key, why in (
+                    ('signal_full_scale_frac', 'takes its signal scale from the DN scale'),
+                    ('calibrated_sky_if', 'takes its sky pedestal from calibrated_sky_dn'),
+                ):
+                    if getattr(mode, key) is not None:
+                        path_key = (*path, key)
+                        raise RuleError(
+                            f'a detector with a vidicon chain {why} of its chain, so a '
+                            f'readout mode cannot state {key}',
+                            at=path_key,
+                            reads=(path_key, ('detector', 'vidicon')),
+                        )
             table = mode.gain_e_per_dn_by_state
             if table is None:
                 table = base_table

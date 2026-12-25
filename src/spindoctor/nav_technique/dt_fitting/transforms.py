@@ -9,18 +9,22 @@ import math
 from typing import cast
 
 import numpy as np
+from scipy.ndimage import binary_erosion
 
 from spindoctor.support.distance_transform import sample_dt_bilinear
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     '_compute_residuals_and_jacobian',
+    '_counted_vertices',
     '_rotate_directions',
     '_rotate_vertices',
     '_shift_vertices',
     '_step_norm_px',
     '_weighted_cost',
     '_weighted_normal_equations',
+    'counted_vertices_at_pose',
+    'read_gradient_mask',
 ]
 
 
@@ -74,6 +78,76 @@ def _shift_vertices(
     out[:, 0] += dv
     out[:, 1] += du
     return out
+
+
+def read_gradient_mask(unread_mask: NDArrayBoolType) -> NDArrayBoolType:
+    """Return the pixels where an image gradient is a property of the scene.
+
+    A pixel is valid when it and its eight neighbors were read, so the gradient stencil at
+    it touched only read pixels; the array's own border is not valid.
+
+    Parameters:
+        unread_mask: ``True`` where a pixel is unread, shaped like the image.
+
+    Returns:
+        Boolean array shaped like ``unread_mask``, True on valid pixels.
+    """
+    return cast(
+        NDArrayBoolType, binary_erosion(~unread_mask, structure=np.ones((3, 3), dtype=bool))
+    )
+
+
+def _counted_vertices(
+    positions_vu: NDArrayFloatType, read_mask: NDArrayBoolType
+) -> NDArrayBoolType:
+    """Return which vertices land on a valid pixel of ``read_mask``.
+
+    A vertex counts at a pose only if its rounded position is inside the array and the
+    pixel there is valid.  ``read_mask`` is true where the pixel was read and every pixel
+    its gradient stencil needs was read (:func:`read_gradient_mask`).
+
+    Parameters:
+        positions_vu: ``(N, 2)`` vertex positions at the pose, in ``(v, u)``.
+        read_mask: ``(H, W)`` boolean mask of valid pixels.
+
+    Returns:
+        ``(N,)`` boolean array, True where the vertex counts.
+    """
+    height, width = read_mask.shape
+    rows = np.rint(positions_vu[:, 0])
+    cols = np.rint(positions_vu[:, 1])
+    inside = (rows >= 0) & (rows < height) & (cols >= 0) & (cols < width)
+    rows_i = np.clip(rows, 0, height - 1).astype(np.int64)
+    cols_i = np.clip(cols, 0, width - 1).astype(np.int64)
+    return cast(NDArrayBoolType, inside & read_mask[rows_i, cols_i])
+
+
+def counted_vertices_at_pose(
+    vertices_vu: NDArrayFloatType,
+    pivot_vu: tuple[float, float],
+    offset_vu: tuple[float, float],
+    rotation_rad: float,
+    read_mask: NDArrayBoolType,
+) -> NDArrayBoolType:
+    """Return which model vertices count at a pose.
+
+    The model is turned by ``rotation_rad`` about ``pivot_vu`` and shifted by
+    ``offset_vu``; a vertex counts when it then lands on a valid pixel of ``read_mask``.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` unshifted model vertices.
+        pivot_vu: ``(v, u)`` rotation pivot.
+        offset_vu: ``(dv, du)`` shift.
+        rotation_rad: Rotation about the pivot, in radians.
+        read_mask: ``(H, W)`` boolean mask of valid pixels.
+
+    Returns:
+        ``(N,)`` boolean array, True where the vertex counts.
+    """
+    position = _shift_vertices(
+        _rotate_vertices(vertices_vu, pivot_vu, rotation_rad), offset_vu[0], offset_vu[1]
+    )
+    return _counted_vertices(position, read_mask)
 
 
 def _compute_residuals_and_jacobian(

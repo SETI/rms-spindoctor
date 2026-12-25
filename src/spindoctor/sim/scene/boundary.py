@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
 from spindoctor.config import Config
-from spindoctor.sim.instruments.schema import canonical_filter_elements
+from spindoctor.sim.instruments.schema_detector import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import (

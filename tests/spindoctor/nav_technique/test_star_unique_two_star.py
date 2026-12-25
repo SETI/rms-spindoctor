@@ -15,6 +15,7 @@ from spindoctor.nav_technique._star_unique_two_star import (
     PairChoice,
     PairHypothesis,
     TwoStarAssignment,
+    _unread_at,
     absent_stars,
     choose_pair,
     on_even_background,
@@ -38,7 +39,9 @@ def test_source_peak_is_the_brightest_pixel_above_the_local_background(
     """A Gaussian of peak 100 DN on a 50 DN floor stands 100 DN above it."""
     image = np.full((60, 60), 50.0)
     draw_gaussian_star(image, (30.0, 30.0), peak_dn=100.0)
-    assert source_peak(image, (30.4, 29.6), box_half_px=3) == pytest.approx(100.0)
+    assert source_peak(image, (30.4, 29.6), box_half_px=3, missing_mask_ext=None) == pytest.approx(
+        100.0
+    )
 
 
 def test_a_faint_source_on_clear_sky_is_on_an_even_background() -> None:
@@ -51,7 +54,13 @@ def test_a_faint_source_on_clear_sky_is_on_an_even_background() -> None:
     image[20, 20] += 3.0
     assert (
         on_even_background(
-            image, (20.0, 20.0), peak=3.0, max_spread_ratio=0.25, noise_sigma=1.0, box_half_px=3
+            image,
+            (20.0, 20.0),
+            peak=3.0,
+            max_spread_ratio=0.25,
+            noise_sigma=1.0,
+            box_half_px=3,
+            missing_mask_ext=None,
         )
         is True
     )
@@ -74,6 +83,7 @@ def test_the_spread_limit_is_a_ratio_of_the_peak_off_clear_sky() -> None:
         max_spread_ratio=0.25,
         noise_sigma=1.0,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     below_limit = on_even_background(
         image,
@@ -82,6 +92,7 @@ def test_the_spread_limit_is_a_ratio_of_the_peak_off_clear_sky() -> None:
         max_spread_ratio=0.25,
         noise_sigma=1.0,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     assert at_limit is True
     assert below_limit is False
@@ -90,7 +101,7 @@ def test_the_spread_limit_is_a_ratio_of_the_peak_off_clear_sky() -> None:
 def test_source_peak_is_zero_when_the_box_leaves_the_image() -> None:
     """A box and ring that do not fit inside the image hold no peak."""
     image = np.full((60, 60), 50.0)
-    assert source_peak(image, (3.0, 30.0), box_half_px=3) == 0.0
+    assert source_peak(image, (3.0, 30.0), box_half_px=3, missing_mask_ext=None) == 0.0
 
 
 def test_peak_per_snr_is_the_geometric_mean_of_the_stars_quotients(
@@ -105,7 +116,14 @@ def test_peak_per_snr_is_the_geometric_mean_of_the_stars_quotients(
         make_star_feature('star:UCAC4:0', predicted_vu=(50.0, 50.0), predicted_snr=10.0),
         make_star_feature('star:UCAC4:1', predicted_vu=(150.0, 150.0), predicted_snr=10.0),
     ]
-    scale = peak_per_snr(image, stars, _SHIFT, detect_at=lambda star, target: target, box_half_px=3)
+    scale = peak_per_snr(
+        image,
+        stars,
+        _SHIFT,
+        detect_at=lambda star, target: target,
+        box_half_px=3,
+        missing_mask_ext=None,
+    )
     assert scale == pytest.approx(20.0)
 
 
@@ -126,6 +144,7 @@ def test_peak_per_snr_is_none_when_a_star_is_not_found(
         _SHIFT,
         detect_at=lambda star, target: target if target[0] < 100.0 else None,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     assert scale is None
 
@@ -268,6 +287,7 @@ def test_star_like_source_skips_a_source_unlike_the_star(
         peak_per_snr=10.0,
         peak_factor=4.0,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     assert found == (120.0, 120.0)
 
@@ -285,6 +305,7 @@ def test_star_like_source_without_a_scale_needs_a_lone_source(
         peak_per_snr=None,
         peak_factor=4.0,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     assert (found is not None) is located
 
@@ -305,6 +326,7 @@ def test_star_like_source_of_several_as_bright_as_the_star_is_none(
         peak_per_snr=10.0,
         peak_factor=4.0,
         box_half_px=3,
+        missing_mask_ext=None,
     )
     assert found is None
 
@@ -612,3 +634,51 @@ def test_choose_pair_sets_aside_every_pair_near_a_refuted_offset() -> None:
     assert choice.best is not None
     assert choice.best.solved.offset_vu == (20.0, 0.0)
     assert choice.reasons == ['refuted']
+
+
+def test_source_peak_reads_no_unread_pixel() -> None:
+    """Changing only the unread pixels of the box and ring leaves the peak as it is."""
+    image = np.full((60, 60), 50.0)
+    image[30, 30] += 100.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[27:29, 27:29] = True
+    unread[24, 24:30] = True
+    first = source_peak(
+        np.where(unread, 1.0e12, image), (30.0, 30.0), box_half_px=3, missing_mask_ext=unread
+    )
+    second = source_peak(
+        np.where(unread, -1.0e12, image), (30.0, 30.0), box_half_px=3, missing_mask_ext=unread
+    )
+    assert first == second
+    assert first == 100.0
+
+
+def test_source_peak_takes_its_background_from_the_read_ring_pixels() -> None:
+    """With most of the background ring unread, the background is the median of the rest.
+
+    The ring's outer square border, 48 of its 88 pixels, is unread and reads back as
+    zero; were those counted, the median background would be 0.0 and the peak 150.0.
+    """
+    image = np.full((60, 60), 50.0)
+    image[30, 30] += 100.0
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[24:37, 24:37] = True
+    unread[25:36, 25:36] = False
+    image[unread] = 0.0
+    assert source_peak(image, (30.0, 30.0), box_half_px=3, missing_mask_ext=unread) == 100.0
+
+
+def test_source_peak_is_zero_when_the_whole_box_is_unread() -> None:
+    """A box with no read pixel has no brightest pixel to measure."""
+    image = np.full((60, 60), 50.0)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[27:34, 27:34] = True
+    assert source_peak(image, (30.0, 30.0), box_half_px=3, missing_mask_ext=unread) == 0.0
+
+
+@pytest.mark.parametrize(('v', 'u'), [(30, 30), (24, 36), (36, 24)])
+def test_unread_guard_covers_the_box_and_the_whole_background_ring(v: int, u: int) -> None:
+    """An unread pixel at the center, or at a corner of the ring 3 px outside the box, trips it."""
+    unread = np.zeros((60, 60), dtype=bool)
+    unread[v, u] = True
+    assert _unread_at(unread, (30.0, 30.0), box_half_px=3)

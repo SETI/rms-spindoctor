@@ -18,8 +18,8 @@ from util.star_photometry.cassini_iss_star_psf import (
     has_missing_pixel,
     select_stars,
 )
-from util.star_photometry.star_wing import HALF_PX
-from util.star_photometry.star_wing_fit import MIN_BOOTSTRAP, OUTER_ISOLATION_PX
+from util.star_photometry.star_wing import HALF_PX, MIN_BOOTSTRAP
+from util.star_photometry.star_wing_fit import OUTER_ISOLATION_PX
 from util.star_photometry.tests.test_star_wing import _cutout
 
 #: The cuts that the selection tests exercise.

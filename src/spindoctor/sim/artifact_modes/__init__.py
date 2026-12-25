@@ -265,6 +265,8 @@ _UNSET_RULES: dict[tuple[str, str], Callable[[Mapping[str, Any], FrameFacts], An
     ('cutout_window', 'rect'): lambda cfg, frame: list(
         cutout_window_rect(cfg, (frame.size_v, frame.size_u))
     ),
+    # A camera that does not state a table leaves the name unset; it has no number to show.
+    ('reseau_scars', 'positions'): lambda cfg, _frame: cfg.get('positions'),
     ('residual_image', 'offset_px'): lambda cfg, _frame: residual_image_offset_px(cfg),
     ('radiation_transients', 'amplitude_e'): lambda cfg, frame: transient_amplitude_e(
         cfg, frame.full_well_e
@@ -280,7 +282,8 @@ def unset_render_values(
 
     A parameter left unset by the scene, the camera, and the registry takes the value that
     the renderer computes for it, such as the line count of ``truncated_frame``'s fraction
-    or a centered window, and any other unset number takes 0.  The fixed ``count`` of
+    or a centered window, and any other unset number takes 0.  The reseau table name of
+    ``reseau_scars`` stays None while unset.  The fixed ``count`` of
     ``dead_pixels`` and ``dead_columns`` stays None while unset, since the activation key
     draws the count.  A binned frame's ``downlink_gaps`` group sizes take
     ``size_percentiles`` while ``summed_size_percentiles`` is unset.

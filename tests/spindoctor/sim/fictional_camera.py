@@ -35,7 +35,10 @@ FICTIONAL_CAMERA_NAME = 'fictional_cam'
 OFFERED = 'offered: [missing_lines]'
 
 # A detector's vidicon block, for the entries that model a vidicon.
-VIDICON_BLOCK = '  vidicon: {read_noise_line_dn: 1.0, read_noise_pixel_dn: 1.0}\n'
+VIDICON_BLOCK = (
+    '  vidicon: {dn_per_s_per_if: {CLEAR: 100.0, RED: 50.0}, reference_sun_distance_au: 10.0, '
+    'calibrated_sky_dn: 1.5, read_noise_line_dn: 1.0, read_noise_pixel_dn: 1.0}\n'
+)
 
 
 def generic_without(line: str) -> str:

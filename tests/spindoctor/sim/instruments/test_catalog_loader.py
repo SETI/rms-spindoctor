@@ -122,11 +122,12 @@ def test_a_rule_two_entries_break_by_inheriting_is_reported_once(tmp_path: Path)
     assert str(caught.value).splitlines() == [line]
 
 
-# An entry that turns an inherited CCD into a vidicon, with its binned modes and its
-# shutter offset dropped.
+# An entry that turns an inherited CCD into a vidicon, with its binned modes, its
+# shutter offset, and its signal fraction dropped.
 _AS_VIDICON = (
     'base: coiss_nac\nreadout_modes: {2: null, 4: null}\ndetector:\n  detector_model: vidicon\n'
-    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n' + VIDICON_BLOCK
+    '  exposure_ref_sec: 1.0\n  shutter_offset_sec: null\n  signal_full_scale_frac: null\n'
+    + VIDICON_BLOCK
 )
 
 
@@ -160,6 +161,10 @@ _BASE = keyed(
             'base: vgiss_1_nac\n'
             + CAMERA_ENTRY[CAMERA_ENTRY.index('detector:') : CAMERA_ENTRY.index('readout_modes:')],
             'detector.vidicon',
+        ),
+        (
+            'base: vgiss_1_nac\ndetector: {calibrated_sky_if: 1.0e-3}\n',
+            'detector.calibrated_sky_if',
         ),
         (
             'base: nhlorri\ndetector: {gain_e_per_dn_by_state: {1: 20.0}}\n',
@@ -204,6 +209,7 @@ _BASE = keyed(
         'filters-on-a-vidicon',
         'mode-chain',
         'vidicon-chain-on-a-ccd',
+        'sky-in-if-on-a-vidicon-chain',
         'readout-gain-states',
         'readout-default-gain-state',
         'default-gain-state',

@@ -141,6 +141,14 @@ class _FakeSnapshot(OopsSeam):
         """
         return self._sensor_mask
 
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
+
 
 @pytest.fixture(autouse=True)
 def _fakes_report_as_simulated(fakes_report_as_simulated: None) -> None:

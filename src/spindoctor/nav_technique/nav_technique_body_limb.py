@@ -15,9 +15,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
+import numpy.typing as npt
 
 from spindoctor.config import Config
-from spindoctor.feature.feature import NavFeature, body_names_from_features
+from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
 from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
@@ -26,7 +27,9 @@ from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
 from spindoctor.nav_technique.dt_fitting import (
     coarse_polarity_search_scored,
     coarse_search_over_rotation,
+    counted_vertices_at_pose,
     lm_subpixel_refine,
+    read_gradient_mask,
 )
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
@@ -57,6 +60,7 @@ def _aggregate_limb_features(
     NDArrayFloatType,
     NDArrayFloatType,
     list[str],
+    npt.NDArray[np.str_],
 ]:
     """Concatenate vertices, normals, and per-vertex sigmas from LIMB_ARC features.
 
@@ -66,12 +70,15 @@ def _aggregate_limb_features(
     bright-body convention used by the body NavModel.
 
     Returns:
-        ``(vertices, polarity_normals, sigmas, feature_ids)``.
+        ``(vertices, polarity_normals, sigmas, feature_ids, vertex_bodies)``, the last
+        the body name of each vertex's feature (an empty string when the feature has no
+        body name).
     """
     vert_chunks: list[NDArrayFloatType] = []
     normal_chunks: list[NDArrayFloatType] = []
     sigma_chunks: list[NDArrayFloatType] = []
     ids: list[str] = []
+    body_chunks: list[npt.NDArray[np.str_]] = []
     for feat in features:
         if not isinstance(feat.geometry, LimbPolyline):
             continue
@@ -83,12 +90,14 @@ def _aggregate_limb_features(
         normal_chunks.append(-feat.geometry.normals_vu.astype(np.float64))
         sigma_chunks.append(feat.geometry.sigma_normal_per_vertex_px.astype(np.float64))
         ids.append(feat.feature_id)
+        body_chunks.append(np.full(feat.geometry.vertices_vu.shape[0], feat.body_name or ''))
     empty_2 = np.empty((0, 2), np.float64)
     empty_1 = np.empty(0, np.float64)
     vertices = np.concatenate(vert_chunks, axis=0) if vert_chunks else empty_2
     normals = np.concatenate(normal_chunks, axis=0) if normal_chunks else empty_2
     sigmas = np.concatenate(sigma_chunks, axis=0) if sigma_chunks else empty_1
-    return vertices, normals, sigmas, ids
+    bodies = np.concatenate(body_chunks) if body_chunks else np.empty(0, np.str_)
+    return vertices, normals, sigmas, ids, bodies
 
 
 @dataclass(frozen=True)
@@ -247,8 +256,8 @@ class BodyLimbNav(NavTechnique):
                 len(eligible_features),
                 len(features),
             )
-            vertices, polarity_normals, sigmas, feature_ids = _aggregate_limb_features(
-                eligible_features
+            vertices, polarity_normals, sigmas, feature_ids, vertex_bodies = (
+                _aggregate_limb_features(eligible_features)
             )
             if vertices.shape[0] == 0:
                 raise RuntimeError(
@@ -257,6 +266,9 @@ class BodyLimbNav(NavTechnique):
                 )
             edge_dt = context.image_edge_dt_ext
             gradient_vu = context.image_gradient_vu_ext
+            # A vertex counts at an offset only where it lands on a pixel the gradient
+            # stencil read; that is decided at each offset, not once at the model position.
+            read_mask = read_gradient_mask(context.unread_mask_ext)
             edge_mask = edge_dt <= 0.5
             margin_v, margin_u = search_window_for_obs(context)
             self.logger.debug(
@@ -286,12 +298,14 @@ class BodyLimbNav(NavTechnique):
                 pivot_vu,
                 max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
                 shape_vu=edge_mask.shape,
-                search=lambda seed_vertices, seed_normals: coarse_polarity_search_scored(
+                search=lambda seed_vertices, seed_normals, min_share: coarse_polarity_search_scored(
                     edge_mask,
                     gradient_vu,
                     seed_vertices,
                     seed_normals,
                     (margin_v, margin_u),
+                    read_mask=read_mask,
+                    min_read_share=min_share,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
@@ -320,6 +334,7 @@ class BodyLimbNav(NavTechnique):
                 trust_region_px=self.tuning.lm_trust_region_px,
                 tikhonov_alpha=self.tuning.lm_tikhonov_alpha,
                 final_gradient_ridge=self.tuning.gradient_ridge_refine,
+                read_mask=read_mask,
             )
             dv_final, du_final = result.offset_vu
             max_rotation_rad = math.radians(context.max_rotation_deg)
@@ -382,7 +397,14 @@ class BodyLimbNav(NavTechnique):
                 or rotation_at_edge
             )
             sigma_min_px = float(sigmas.min()) if sigmas.size else 1.0
-            n_vertices = int(vertices.shape[0])
+            counted_final = counted_vertices_at_pose(
+                vertices,
+                pivot_vu,
+                (dv_final, du_final),
+                float(result.rotation_rad),
+                read_mask,
+            )
+            n_vertices = int(np.count_nonzero(counted_final))
             inlier_fraction = (
                 float(result.inlier_count) / float(n_vertices) if n_vertices > 0 else 0.0
             )
@@ -538,7 +560,8 @@ class BodyLimbNav(NavTechnique):
                 rotation_rad=rotation_rad,
                 sigma_rotation_rad=sigma_rotation_rad,
                 abstained_pivot_vu=abstained_pivot_vu,
-                source_bodies=body_names_from_features(features),
+                # A body is covered only by an arc that counts at the final pose.
+                source_bodies=frozenset(str(b) for b in vertex_bodies[counted_final] if b),
             )
 
 

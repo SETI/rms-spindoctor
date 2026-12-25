@@ -484,11 +484,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         out,
         'LORRI',
         fit,
-        curves=(
-            ('simulator kernel', 'tab:red'),
-            ('fitted kernel', 'tab:blue'),
-            ('fitted power-law kernel', 'tab:green'),
-        ),
+        drawn=('fitted kernel', 'simulator kernel', 'fitted power-law kernel'),
     )
 
 

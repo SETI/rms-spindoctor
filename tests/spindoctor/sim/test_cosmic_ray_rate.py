@@ -176,8 +176,22 @@ def test_scene_rate_reaches_the_stage_unscaled() -> None:
 # ---- Every detector path ----
 
 
-@pytest.mark.parametrize('instrument', _INSTRUMENTS)
-@pytest.mark.parametrize('model', [_ABSENT, 'ccd', 'vidicon'], ids=['default', 'ccd', 'vidicon'])
+def _model_pairs() -> list[Any]:
+    """Each instrument with each detector model its camera supports.
+
+    A vidicon camera refuses a CCD override, so the CCD model pairs only with the
+    CCD cameras and the generic scene.
+    """
+    pairs: list[Any] = []
+    for instrument in _INSTRUMENTS:
+        for model in (_ABSENT, 'ccd', 'vidicon'):
+            if model == 'ccd' and instrument.startswith('vgiss'):
+                continue
+            pairs.append(pytest.param(instrument, model, id=f'{instrument}-{model}'))
+    return pairs
+
+
+@pytest.mark.parametrize(('instrument', 'model'), _model_pairs())
 def test_a_rate_deposits_hits_on_every_detector_path(instrument: str, model: str) -> None:
     """A positive rate changes the detector output on every instrument and model."""
     extra = {} if model == _ABSENT else {'detector': {'detector_model': model}}
@@ -186,8 +200,7 @@ def test_a_rate_deposits_hits_on_every_detector_path(instrument: str, model: str
     assert not np.array_equal(without, with_rate)
 
 
-@pytest.mark.parametrize('instrument', _INSTRUMENTS)
-@pytest.mark.parametrize('model', [_ABSENT, 'ccd', 'vidicon'], ids=['default', 'ccd', 'vidicon'])
+@pytest.mark.parametrize(('instrument', 'model'), _model_pairs())
 def test_the_validator_accepts_a_rate_on_every_path(instrument: str, model: str) -> None:
     """A positive rate validates on every instrument and detector model."""
     extra = {} if model == _ABSENT else {'detector': {'detector_model': model}}
@@ -195,9 +208,11 @@ def test_the_validator_accepts_a_rate_on_every_path(instrument: str, model: str)
     assert validate_sim_params(scene) is scene
 
 
-@pytest.mark.parametrize('detector_model', ['ccd', 'vidicon'])
+@pytest.mark.parametrize(
+    ('instrument', 'detector_model'), [('coiss_nac', 'ccd'), ('vgiss_1_nac', 'vidicon')]
+)
 def test_both_chains_give_the_stage_the_rate_and_exposure(
-    monkeypatch: pytest.MonkeyPatch, detector_model: str
+    monkeypatch: pytest.MonkeyPatch, instrument: str, detector_model: str
 ) -> None:
     """The CCD and vidicon chains call the stage with the scene's rate and exposure."""
     calls: list[tuple[float, float]] = []
@@ -206,7 +221,7 @@ def test_both_chains_give_the_stage_the_rate_and_exposure(
         calls.append((kwargs['events_per_pixel_per_sec'], kwargs['exposure_sec']))
 
     monkeypatch.setattr(chain, 'add_cosmic_rays', _record)
-    scene = _scene('vgiss_1_nac', {_KEY: 3.0e-4}, detector={'detector_model': detector_model})
+    scene = _scene(instrument, {_KEY: 3.0e-4}, detector={'detector_model': detector_model})
     scene['exposure_sec'] = 2.5
     _detector_dn(scene)
     assert calls == [(3.0e-4, 2.5)]
