@@ -386,22 +386,54 @@ The stack of all 37 stars holds 1.059 +- 0.014 of the light within 4 pixels betw
 20 +- 64, 5 +- 58, and 7 +- 24 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
 9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
 every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.21 +- 0.46.
-Two kernels, each with the interim entry's core ratio and a half-width of 32 pixels,
-are fitted to the stack:
+Two kernels, each with a half-width of 32 pixels, are fitted to the stack, first with the
+core free (at the entry's ratio of sigma_v to sigma_u) and then with the core held at
+the published in-flight widths, sigma_v 1.13 and sigma_u 0.87 (Weaver et al. 2020), which
+rest on far more and brighter stars than these 37:
 
-* Moffat wing: ``{sigma_v 1.038, sigma_u 0.799, w 0.418, r0 1.482, n 3.450}``, with errors
-  of 0.023, 0.080, 0.428, and 0.257 on sigma, w, r0, and n, and a chi-square of 0.075 per
-  point.
-* Power-law wing: ``{sigma_v 1.123, sigma_u 0.864, w 0.649, index 3.070, r_inner 1.067,
-  r_outer 23.09}``, with errors of 0.026, 0.052, 0.109, 0.044, and 13.2 on sigma, w, index,
-  r_inner, and r_outer, and a chi-square of 0.080 per point.
+.. list-table::
+   :header-rows: 1
 
-The interim entry's kernel gives a chi-square of 14.8 per point: its wing at 3.5 to 5.5
-pixels lies well under the stack. The two fitted forms differ by 0.004 in chi-square, and
-the stack's errors beyond 9 pixels are as large as the wing, so the stars do not decide
-between a Moffat and a power-law wing, and the class trend leaves the level open. The
-entry is therefore left as it is. A measurement needs stars with a signal-to-noise ratio of
-100 or more in the full-resolution mode, of which the archive holds 2. Outputs are in
+   * - Fit
+     - Parameters
+     - Chi-square per point
+   * - Moffat, core free
+     - sigma_v 1.038, sigma_u 0.799, w 0.418, r0 1.482, n 3.450
+     - 0.075
+   * - Moffat, core held
+     - w 0.162 +- 0.017, r0 7.1 +- 3.9, n 7.6 +- 5.5
+     - 0.47
+   * - Power law, core free
+     - sigma_v 1.123, sigma_u 0.864, w 0.649, index 3.070, r_inner 1.067, r_outer 23.09
+     - 0.080
+   * - Power law, core held
+     - w 0.648, index 3.061, r_inner 1.058, r_outer 23.05
+     - 0.080
+
+The errors are formal, scaled by the reduced chi-square. With the core free, the Moffat
+errors are 0.023, 0.080, 0.428, and 0.257 on sigma, w, r0, and n, and the power-law errors
+are 0.026, 0.052, 0.109, 0.044, and 13.2 on sigma, w, index, r_inner, and r_outer. With the
+core held, the power-law errors are 0.050, 0.102, 0.028, and 19.0 on w, index, r_inner,
+and r_outer. The Moffat's n lies near its fit bound of 8, and its r0 and n are degenerate,
+so the fit fixes the wing's level and fall-off and not the two separately. Against the
+stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9359, 1990, 856,
+513, 237, 83, 31, 8, 1.7, 0.4, and 0.1 at the eleven radii, so it lies within the stack's
+errors at every radius, and lies under the stack's central values beyond 14 pixels.
+
+A kernel with w 0.012, r0 2.0, and n 3.0 (the wing the entry carried) gives a chi-square of 14.8 per point:
+its wing at 3.5 to 5.5 pixels lies well under the stack. With the core free, the two forms
+differ by 0.004 in chi-square, and the stack's errors beyond 9 pixels are as large as the
+wing, so the stars do not decide between a Moffat and a power-law wing. With the core
+held, the Moffat's chi-square is 0.47 and the power law's is 0.080; both are under 1, and
+the stars do not exclude either. The camera keeps the Moffat form, and its entry takes the held Moffat wing: the stack
+rejects the wing of w 0.012, and the cohort's 4x4 frames agree, with an EE80 of 1.23 binned
+pixels against the 0.66 that wing rendered. The level carries the bias of the
+selection by flux within 8 pixels, which raises a faint star's rings; the 20 to 30 class
+lies under the 5 to 10 class, so the adopted level is an upper estimate. The adopted
+wing has not been rendered against the cohort. A measurement of the form needs stars with
+a signal-to-noise ratio of 100 or more in the full-resolution mode, of which the archive
+holds 2. The held fit is reproduced with the program's ``fit`` command and its
+``--hold-core`` option; the committed outputs are those of the free fit. Outputs are in
 ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
 reason it was left out, and every star on an accepted frame that was used or has a
 signal-to-noise ratio of 5 or more, with its reason.
@@ -634,8 +666,9 @@ Open items
   brightest of them.
 * The simulator PSF describes the unbinned readout mode and the cohort holds
   only binned frames; a per-readout-mode kernel is future work.
-* The star wing is unmeasured: the full-resolution frames hold 2 stars with a
-  signal-to-noise ratio of 100 or more, and the 37 stars of the fit cannot decide the
-  wing's form or level.
+* The star wing's form is undecided, and its level rests on faint stars: the 37 stars
+  of the fit have a signal-to-noise ratio of 5 or more, and the full-resolution frames hold 2
+  stars with a ratio of 100 or more. Stars of a high ratio are needed to fix the form, the
+  level, and the Moffat's radius and index apart.
 * The camera twist is measured over one epoch cohort only. The later epochs
   fall outside the pointing-kernel coverage that was loaded and are unmeasured.

@@ -19,10 +19,10 @@ from spindoctor.sim.render.driver import render_scene
 
 
 def test_the_lorri_kernel_has_a_moffat_wing() -> None:
-    """The LORRI entry states a Moffat wing until its own stars are measured."""
+    """The LORRI entry states the Moffat wing fitted to its own stars with the core held."""
     kernel = resolve_psf_kernel('nhlorri')
     assert kernel is not None
-    assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)
+    assert kernel.wing == MoffatWing(form='moffat', r0=7.1, n=7.6)
 
 
 # The measured shares of lor_0034849319_0x630_eng, and how far a render may stray.
