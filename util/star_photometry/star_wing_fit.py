@@ -314,6 +314,7 @@ def fit_kernel_to_stack(
     *,
     start: dict[str, float],
     truncation_px: int,
+    hold_core: bool = False,
 ) -> tuple[dict[str, float], dict[str, float], float]:
     """Fit a kernel's core sigma, wing fraction, and wing to a stack.
 
@@ -333,11 +334,13 @@ def fit_kernel_to_stack(
         start: The starting kernel of the fit, which sets the wing's form and the core's
             ratio of ``sigma_v`` to ``sigma_u``, which is held fixed.
         truncation_px: The kernel's half-width in pixels.
+        hold_core: Whether to hold the core's two sigmas at the starting kernel's, fitting
+            only ``w`` and the wing.
 
     Returns:
         ``(kernel, errors, chi2_per_point)``, ``errors`` the formal one-sigma errors of
-        ``sigma`` (the geometric mean of the core's two sigmas), ``w``, and the wing's
-        parameters scaled by the reduced chi-square.  The ``ee``
+        ``sigma`` (the geometric mean of the core's two sigmas, left out when the core is
+        held), ``w``, and the wing's parameters scaled by the reduced chi-square.  The ``ee``
         values are cumulative and share pixels with the rings, so the formal errors
         understate the true ones.
 
@@ -353,25 +356,26 @@ def fit_kernel_to_stack(
 
     form = _form(start)
     aspect = start['sigma_v'] / start['sigma_u']
-    names = ('sigma', 'w', *_WING_PARAMS[form])
+    sigma0 = math.sqrt(start['sigma_v'] * start['sigma_u'])
+    first = 1 if hold_core else 0
+    fitted = ('sigma', 'w', *_WING_PARAMS[form])[first:]
     lower, upper = (np.array(b, dtype=np.float64) for b in _FIT_BOUNDS[form])
     if form == 'power_law':
         upper[-1] = float(truncation_px)
+    lower, upper = lower[first:], upper[first:]
+
+    def full(p: FloatArray) -> FloatArray:
+        """Return ``(sigma, w, *wing)`` of the fitted parameters."""
+        return np.concatenate([[sigma0], p]) if hold_core else p
 
     def residuals(p: FloatArray) -> FloatArray:
-        """Return the model-minus-data vector of the stack for ``(sigma, w, *wing)``."""
+        """Return the model-minus-data vector of the stack for the fitted parameters."""
         ee, rings = model_stack(
-            _kernel(p, form, aspect), profiles, w_ee, w_rings, truncation_px=truncation_px
+            _kernel(full(p), form, aspect), profiles, w_ee, w_rings, truncation_px=truncation_px
         )
         return _residuals(ee, rings, stack)
 
-    p0 = np.array(
-        [
-            math.sqrt(start['sigma_v'] * start['sigma_u']),
-            start['w'],
-            *(start[k] for k in _WING_PARAMS[form]),
-        ]
-    )
+    p0 = np.array([sigma0, start['w'], *(start[k] for k in _WING_PARAMS[form])])[first:]
     p0 = np.clip(p0, lower, upper)
     result = scipy.optimize.least_squares(
         residuals, p0, bounds=(lower, upper), diff_step=1e-3, x_scale='jac'
@@ -383,8 +387,8 @@ def fit_kernel_to_stack(
     covariance = np.linalg.pinv(result.jac.T @ result.jac) * reduced
     errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     return (
-        _kernel(result.x, form, aspect),
-        dict(zip(names, (float(e) for e in errors), strict=True)),
+        _kernel(full(result.x), form, aspect),
+        dict(zip(fitted, (float(e) for e in errors), strict=True)),
         float(np.mean(result.fun**2)),
     )
 
@@ -682,6 +686,7 @@ def fit_wing(
     n_boot: int,
     power_law_start: dict[str, float] = POWER_LAW_START,
     sim_truncation_px: int | None = None,
+    hold_core: bool = False,
 ) -> WingFit:
     """Stack stars' profiles and fit a Moffat-wing kernel and a power-law-wing kernel to them.
 
@@ -695,6 +700,8 @@ def fit_wing(
         power_law_start: The starting kernel of the power-law fit.
         sim_truncation_px: The half-width at which the simulator draws its kernel, when it
             differs from ``truncation_px``.
+        hold_core: Whether both fits hold the core's sigmas at ``center_kernel``'s (the
+            power-law fit's at ``power_law_start``'s).
 
     Returns:
         The fit.
@@ -702,7 +709,13 @@ def fit_wing(
     stack, w_ee, w_rings = stack_profiles(profiles, n_boot=n_boot)
     fits = {
         form: fit_kernel_to_stack(
-            profiles, stack, w_ee, w_rings, start=start, truncation_px=truncation_px
+            profiles,
+            stack,
+            w_ee,
+            w_rings,
+            start=start,
+            truncation_px=truncation_px,
+            hold_core=hold_core,
         )
         for form, start in (('moffat', center_kernel), ('power_law', power_law_start))
     }

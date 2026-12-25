@@ -110,6 +110,22 @@ def test_a_circular_start_gives_a_circular_kernel() -> None:
     assert kernel['sigma_v'] == kernel['sigma_u']
 
 
+def test_a_held_core_keeps_its_sigmas_and_fits_the_wing() -> None:
+    """A held core keeps the starting sigmas, omits the sigma error, and fits the wing."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {**KERNEL, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, errors, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX, hold_core=True
+    )
+    assert kernel['sigma_v'] == pytest.approx(KERNEL['sigma_v'])
+    assert kernel['sigma_u'] == pytest.approx(KERNEL['sigma_u'])
+    assert 'sigma' not in errors
+    assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
+
+
 def test_a_frame_measured_again_after_an_error_keeps_its_measurement(tmp_path: Path) -> None:
     """An error line never replaces a measurement, and a measurement replaces an error."""
     path = tmp_path / 'records.jsonl'

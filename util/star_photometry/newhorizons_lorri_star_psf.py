@@ -43,7 +43,7 @@ Usage::
     python -m util.star_photometry.newhorizons_lorri_star_psf measure OUT.jsonl
         [--per-group 100000] [--mode 1x1] [--workers 4]
     python -m util.star_photometry.newhorizons_lorri_star_psf fit RECORDS.jsonl OUT_DIR
-        [--bootstrap 400] [--min-snr N]
+        [--bootstrap 400] [--min-snr N] [--hold-core]
     python -m util.star_photometry.newhorizons_lorri_star_psf select RECORDS.jsonl OUT_DIR
         [--mode 4x4]
 """
@@ -463,6 +463,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         sim_truncation_px=sim_truncation,
         n_boot=args.bootstrap,
         power_law_start=LORRI_POWER_LAW_START,
+        hold_core=args.hold_core,
     )
     write_wing(
         out,
@@ -512,6 +513,11 @@ def main() -> None:
     f.add_argument('--min-snr', type=float, help='Replaces the least flux SNR')
     f.add_argument('--workers', type=int, default=4, help='At most 4 on the holdings share')
     f.add_argument('--bootstrap', type=int, default=400)
+    f.add_argument(
+        '--hold-core',
+        action='store_true',
+        help="Holds the core at the center kernel's sigmas and fits only the wing",
+    )
     s = sub.add_parser('select', help='Write the tables and count the stars of a mode')
     s.add_argument('records', type=Path)
     s.add_argument('out_dir', type=Path)
