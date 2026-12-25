@@ -106,12 +106,7 @@ them. The orchestrator fills those pixels with 0.0 and marks them in
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. The
 technique leaves them out of the frame's background and sky-noise estimate, where 0.0
 would pull the background below the sky, and out of the lit pixels the centroid is taken
-over. The pixels off the sensor (the extended-FOV padding, the outside of a commanded
-window, and unreliable edge columns) are left out in the same ways, so no value of an unread
-pixel enters the technique.
-
-The coarse correlation sums the signal under the matched filter at each placement, with an
-unread pixel contributing zero.
+over.
 
 Leaving them out cannot restore the light that fell on them. Lines lost across one side of
 a disc take that side's light away, and the centroid of what is left moves toward the other
@@ -198,23 +193,11 @@ Restrictions and assumptions
 - **Undetected bodies are gated out; small detected ones are not.** The ``BODY_BLOB``
   feature's reliability is driven by a *measured* detection SNR: the model computes the
   flux-weighted effective count ``N`` of its *observable* lit pixels (the Kish effective
-  sample size of the rendered brightnesses of the whole unsaturated silhouette, counted on
-  the pixels that were read -- a Lambert crescent's near-terminator tail and any off-sensor
-  overhang do not inflate it), takes the
-  median of the ``N`` brightest valid pixels in the search window (a missing pixel is not one)
+  sample size of the rendered brightnesses over on-sensor, unsaturated pixels -- a Lambert
+  crescent's near-terminator tail and any off-sensor overhang do not inflate it), takes the
+  median of the ``N`` brightest valid pixels in the search window
   (the predicted bbox expanded by the extfov margins, since the pointing error is unknown),
-  and subtracts the level that the top-``N`` order statistics of pure noise would produce.
-  Lost pixels under the predicted silhouette, and a commanded window that ends beside it,
-  need not hide the body, since the pointing error may move it off them or into the window: the uncut silhouette
-  is correlated against the pixels that were read (on the sensor and not missing; the padding
-  of the extended field of view is never read), and the lit flux is counted at every offset
-  within the margins. Each such offset has its own ``N``, the
-  count of lit pixels read at that offset, and is scored with it: the median of the
-  brightest ``N`` pixels against the median that pure noise would reach for that ``N``. The
-  detection SNR is the best of those scores, so a body whose predicted place is partly over
-  lost lines is scored with the pixels that were read there, and not with the larger count
-  of another offset. A frame read in full counts the silhouette on the sensor at its
-  predicted place. The SNR
+  and subtracts the level pure noise's top-``N`` order statistics would produce. The SNR
   sigmoid is centered at the technique's own 3-sigma lit-pixel threshold. A window with no
   body-scale signal above the noise floor therefore sits decisively below the keep
   threshold at any size, while a bright body only a little above the 5 px emission floor

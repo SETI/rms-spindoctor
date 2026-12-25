@@ -49,11 +49,7 @@ Pipeline stages
    carries the extfov image, the per-image masks (sensor / saturation / cosmic-ray), the
    per-image noise sigma, the image-quality classifier verdict, the shared image-side
    derivatives (gradient magnitude, gradient vector, edge distance transform), and the
-   per-instrument settings (data units, rotation flag, max rotation cap). The work is two
-   steps: one decides which pixels were read (a missing sensor pixel, the padding, the
-   exterior of a commanded window, and an unreliable edge column are not), and the other
-   derives every image-side product from the image and that mask, so that no product
-   depends on the value of an unread pixel.
+   per-instrument settings (data units, rotation flag, max rotation cap).
 2. **Model construction.**  Iterate the registered
    :class:`~spindoctor.nav_model.nav_model.NavModel` set, calling each model's
    :meth:`~spindoctor.nav_model.nav_model.NavModel.create_model` per the operator's

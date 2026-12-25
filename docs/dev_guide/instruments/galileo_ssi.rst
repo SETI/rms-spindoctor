@@ -145,14 +145,9 @@ this file.
 
 A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
 field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
-cutout window can leave part of its array unread. The label's ``CUT_OUT_WINDOW`` item gives
-the window as the first line, the first sample, the number of lines, and the number of
-samples, counted from 1 in the frame's own array (400 x 400 for a summed format), and
-:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.extfov_window_mask` turns it
-into the frame's sensor mask. A label without the item describes a whole frame. The image
-classifier's ``max_missing_frac_clean`` counts only the missing pixels inside the window
-and outside lines left wholly unread, so the unsent area and those lines do not count
-against it, and the techniques treat the unsent area as missing.
+cutout window can leave part of its array unread. The image classifier's
+``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
+unread, so those lines do not count against it.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
@@ -686,10 +681,6 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
   off without it. The scene takes about 20 seconds to navigate, because the search
   window reaches 350 px.
-
-**Saturated-star fit.** On the simulated field ``gossi_star_field_short_exposure``, fitting
-a star bled over 12 rows put the fused offset 0.19 px from the planted one, against 0.043 px
-with the moment over its whole core.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
 class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with

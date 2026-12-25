@@ -100,11 +100,6 @@ below).
   in 2500 frames of the movies set aside for tuning, the default of 8 passes over two: a
   hot pixel whose neighbors hold none of its light, and a star of ratio 8.4. A pixel on
   the image's edge has no complete set of neighbors and is never passed over.
-  The box's brightest pixel, its median, and the neighbors are those of the pixels that
-  were read. When some of the four neighbors are unread, the test is made on the neighbors
-  that were read, and a candidate with fewer than two read neighbors is passed over,
-  because its sharpness cannot be measured. A candidate that sits on an unread pixel is
-  never a candidate.
 - **The threshold** applies to the brightest pixel of the detection's centroid box, which
   must stand ``detection_sigma * image_noise_sigma`` above the box's median. A noise
   bump on the floor of a saturated ring or body, which the response can make a peak,
@@ -119,8 +114,7 @@ below).
   attempt at a fit to its unclipped pixels that takes each clipped pixel as a lower bound,
   described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
   of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
-  centroid. A box that holds a missing pixel but no clipped one is centered by the same
-  fit, and a box whose fit fails has no centroid and does not yield a detection.
+  centroid.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
@@ -144,8 +138,7 @@ below).
 - **The detection must be isolated**, by the test
   :class:`~spindoctor.nav_technique.nav_technique_star_field.StarFieldFromCatalogNav`
   applies to its sources (``source_isolation_inner_px``, ``source_isolation_outer_px``,
-  ``source_isolation_max_ratio``, and ``source_isolation_min_valid_fraction``, over the
-  same matched filter, which reads only the pixels that were read). A ridge of a ring or
+  and ``source_isolation_max_ratio``, over the same matched filter). A ridge of a ring or
   a cosmic-ray track is a peak of the response but runs through the surrounding annulus.
   On the black-sky Galileo library frame ``C0164958500R`` two tracks at the same offset
   from two predictions formed a pair that passed its cross-check. Without the test, 3 more
@@ -392,8 +385,7 @@ Pixels that carry the camera's missing-data marker, such as the lines a truncate
 never sent, are marked in the navigation context's ``missing_data_mask_ext``. A star that
 an offset puts within ``centroid_box_half_px + 3`` px of a missing pixel, which covers the
 box ``source_peak`` searches for its peak and the ring around that box that sets the
-background, may be there unseen (``_unread_at``). The peak a source shows, and the
-spread of the ring around it, are measured over the pixels that were read. On both paths such a star is not judged
+background, may be there unseen (``_unread_at``). On both paths such a star is not judged
 absent, and on the 2-star path a source elsewhere in its window does not vote against
 the offset. A star found there still counts as found. The rule has no threshold, because any missing
 pixel in that square can hide the star's peak or move its background. On F ring frame
@@ -565,12 +557,6 @@ are the ones in the packaged file.
 - ``source_isolation_max_ratio`` — float, packaged value ``0.5``. Largest allowed excess
   of the annulus maximum over the annulus mean, as a fraction of the detection's own
   height above that mean.
-- ``source_isolation_min_valid_fraction`` — float, packaged value ``0.5``. Least fraction
-  of the annulus that must hold a valid matched-filter response for a detection to be
-  judged isolated.
-- ``min_read_energy_fraction`` — float, packaged value ``0.75``. Least fraction of the
-  matched-filter kernel's energy that the read pixels under it must carry for the response
-  there to count; the kernel's core must also be read in full.
 - ``pair_search_stars`` — int, packaged value ``5``. The 2-star path searches this many
   brightest usable stars and pairs their candidates.
 - ``pair_search_sources`` — int, packaged value ``3``, at least 1. Number of strongest
