@@ -129,12 +129,13 @@ def _own_bleed(
     """Return the pixels of a saturated source's own bleed, else None.
 
     The core is the saturated pixels within one pixel of the peak.  The bleed is the
-    run of consecutive lines, along the axis (rows or columns) where that run is longer,
-    that hold a saturated pixel within the core's span across the axis, measured from
-    ``saturated`` itself; the pixels of the run grow by ``margin_px`` on every side,
-    the reach of the matched filter over its edge.  A saturated ridge that crosses the
-    run is left in the annulus beyond the margin, and one that does not touch it is not
-    part of it.
+    run of consecutive rows that hold a saturated pixel within the core's columns,
+    measured from ``saturated`` itself; charge past the full well moves along a column of
+    the sensor, so a bleed runs along the rows' index and a saturated row (a line of
+    saturated pixels along a line of the image) is not one.  The pixels of the run grow by
+    ``margin_px`` on every side, the reach of the matched filter over its edge.  A saturated
+    ridge that crosses the run is left in the annulus beyond the margin, and one that does
+    not touch it is not part of it.
 
     Parameters:
         saturated: ``True`` where a pixel is saturated.
@@ -159,19 +160,13 @@ def _own_bleed(
         return None
     core_rows = np.flatnonzero(core.any(axis=1))
     core_cols = np.flatnonzero(core.any(axis=0))
-    # Along the rows: the lines of columns [first, last] that hold a saturated pixel, in an
-    # unbroken run through the core.
-    in_band_v = np.zeros_like(sub)
-    in_band_v[:, core_cols[0] : core_cols[-1] + 1] = sub[:, core_cols[0] : core_cols[-1] + 1]
-    in_band_u = np.zeros_like(sub)
-    in_band_u[core_rows[0] : core_rows[-1] + 1, :] = sub[core_rows[0] : core_rows[-1] + 1, :]
-    run_v = _unbroken(in_band_v.any(axis=1), int(core_rows[0]), int(core_rows[-1]))
-    run_u = _unbroken(in_band_u.any(axis=0), int(core_cols[0]), int(core_cols[-1]))
+    # The lines (rows) of columns [first, last] that hold a saturated pixel, in an unbroken
+    # run through the core.
+    in_band = np.zeros_like(sub)
+    in_band[:, core_cols[0] : core_cols[-1] + 1] = sub[:, core_cols[0] : core_cols[-1] + 1]
+    first, last = _unbroken(in_band.any(axis=1), int(core_rows[0]), int(core_rows[-1]))
     run = np.zeros_like(sub)
-    if run_v[1] - run_v[0] >= run_u[1] - run_u[0]:
-        run[run_v[0] : run_v[1] + 1, :] = in_band_v[run_v[0] : run_v[1] + 1, :]
-    else:
-        run[:, run_u[0] : run_u[1] + 1] = in_band_u[:, run_u[0] : run_u[1] + 1]
+    run[first : last + 1, :] = in_band[first : last + 1, :]
     grown = binary_dilation(run, structure=np.ones((3, 3), dtype=bool), iterations=margin_px)
     out = np.zeros_like(saturated)
     out[v_lo:v_hi, u_lo:u_hi] = grown

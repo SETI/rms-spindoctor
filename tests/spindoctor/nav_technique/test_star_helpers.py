@@ -914,6 +914,17 @@ def test_saturated_star_beside_a_saturated_ridge_is_still_refused(
     assert not _isolated_at_star(image, image >= 2000.0)
 
 
+def test_saturated_row_through_a_peak_is_not_its_own_bleed(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A bleed runs along a column, so a saturated row through a peak is not one."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=3000.0, sigma=1.0)
+    image[60, 30:90] = 3000.0
+    image = np.minimum(image, 2000.0)
+    assert not _isolated_at_star(image, image >= 2000.0)
+
+
 def test_unsaturated_track_through_a_star_stays_refused_with_a_saturation_mask(
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
