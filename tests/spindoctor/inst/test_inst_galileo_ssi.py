@@ -157,7 +157,7 @@ def test_a_label_without_a_known_telemetry_format_is_refused() -> None:
         _star_obs(tlmfmt='XYZ').star_max_usable_vmag()
 
 
-@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.65), ('AI8', 0.40)])
+@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.40), ('AI8', 0.40)])
 def test_the_star_width_is_each_readout_modes_own(tlmfmt: str, expected: float) -> None:
     """The star PSF has the sigma of the frame's readout mode, in its own pixels."""
     assert _star_obs(tlmfmt=tlmfmt).star_psf_sigma() == pytest.approx(expected, abs=1e-12)
@@ -289,3 +289,4 @@ def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
     assert not mask[5 + 65, 5 + 111]
     assert mask[5 + 200, 5 + 319]
     assert not mask[5 + 201, 5 + 319]
+

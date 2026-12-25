@@ -5,10 +5,10 @@ instruments:
   galileo_ssi:
     data_units: raw_dn
     extfov_margin_vu: [350, 350]
-    # The simulator's copy of the star width, in the pixels of a full frame: the navigator
-    # reads its own from star_photometry.psf_sigma below, per readout mode, and this
-    # value matches its full-frame one.  On a simulated summed frame the simulator takes
-    # half this width, 0.325 px, while the navigator uses 0.40 px on a real summed frame.
+    # The simulator's own star width, in the pixels of a full frame: the navigator reads
+    # its own from star_photometry.psf_sigma below, per readout mode.  On a simulated
+    # summed frame the simulator takes half this width, 0.325 px, while the navigator uses
+    # 0.40 px on a real summed frame.
     star_psf_sigma: 0.65
     # Fraction of the offset window, per axis, inside which
     # StarUniqueMatchNav believes a lone star, in (0, 1].  Not measured on
@@ -130,11 +130,14 @@ instruments:
         IR-7560: 3.99   # no stars
         IR-8890: 5.68   # 3 stars
         IR-9680: 5.77   # 5 stars
-      # Gaussian sigma of a star, in the frame's own pixels.  FULL: the median of 520
-      # unsaturated stars on 76 full frames (p16-p84 0.41-1.09); the core is about 0.4 px
-      # across and 1.0 px along the direction of smear, and Klaasen et al. 1999's
-      # line-spread FWHM of 1.39 px is sigma 0.59.  SUMMED: the median of 21 unsaturated
-      # stars on 9 summed frames (p16-p84 0.28-0.54).
+      # Gaussian sigma of a star, in the frame's own pixels.  FULL: the static optics core
+      # measured across the lines, 0.40 px (the median of unsaturated, isolated stars on the
+      # 0.1 s full frames, whose across-line width stays 0.34-0.45 px at every exposure; the
+      # summed frames read 0.39 px from 33 stars, and Klaasen et al. 1999's line-spread FWHM
+      # of 1.39 px is sigma 0.59).  Image motion along the lines widens a star on longer
+      # exposures by an amount that differs from frame to frame (compact stars on some 0.8 s
+      # frames, streaks of 8-10 px on others), and this width does not include it.  SUMMED:
+      # the median of 21 unsaturated stars on 9 summed frames (p16-p84 0.28-0.54).
       psf_sigma:
-        FULL: 0.65
+        FULL: 0.40
         SUMMED: 0.40
