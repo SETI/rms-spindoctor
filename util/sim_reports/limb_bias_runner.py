@@ -165,8 +165,11 @@ def sweep_scenes(
             scene['sun']['phase_angle'] = value
         elif axis == 'diameter':
             radius_px = value / 2.0
+            detector = scene.get('detector', {})
             km_per_px = body['range_km'] * resolve_frame_rad_per_px(
-                scene['instrument'], scene.get('detector', {}).get('binning', 1)
+                scene['instrument'],
+                detector.get('binning', 1),
+                detector.get('sky_pixel_scale_arcsec'),
             )
             body['semi_a_km'] = body['semi_b_km'] = body['semi_c_km'] = radius_px * km_per_px
         elif axis == 'illumination':
