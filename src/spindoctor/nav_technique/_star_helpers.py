@@ -415,7 +415,7 @@ def read_region(
     """Return a region's pixels and which of them are read.
 
     Every box statistic of the star techniques (a maximum, a median, a spread) is taken
-    over the pixels this reports as read, so no unread value reaches a result.  The
+    over the pixels reported here as read, so no unread value reaches a result.  The
     values of the unread pixels are set to ``0.0``, so a statistic taken over the whole
     array by mistake still cannot carry an unread pixel's value.
 

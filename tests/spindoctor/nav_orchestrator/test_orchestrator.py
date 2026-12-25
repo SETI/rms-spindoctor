@@ -2171,7 +2171,7 @@ def test_orchestrator_context_leaves_a_frame_without_a_window_whole() -> None:
 
 
 def test_star_predicted_outside_the_window_is_not_seen_at_any_offset() -> None:
-    """A star the search window cannot reach onto the window is left out, not unmatched."""
+    """A star that no allowed offset brings into the window is left out, not unmatched."""
     obs = _FakeObs(image=_windowed_image(), extfov_margin=(4, 4), window=(0, 20, 64, 24))
     model = _FakeStarModel(obs, feature_count=3)
     orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])

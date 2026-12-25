@@ -529,11 +529,11 @@ class StarRefineNav(NavTechnique):
         the star's light is the region's light above the median of its present pixels,
         and a missing pixel takes the light at its mirror image through the centroid,
         interpolated between the present pixels.  A star is close to symmetric about its
-        center, so the model holds about the light the missing pixels lost, whatever the
-        star's width, smear, or saturation.  The shift is that of
+        center, so the model holds about the light lost by the missing pixels, whatever
+        the star's width, smear, or saturation.  The shift is that of
         :func:`missing_light_shift_px`.
 
-        This is a model of the light the missing pixels lost, not a measurement: it is
+        This is a model of the light lost by the missing pixels, not a measurement: it is
         the one place a value is estimated for a missing pixel, and the estimate decides
         only whether the star is kept.  An interpolated sample counts only when every
         pixel touched by its 2x2 stencil is present (a stencil that touches a missing

@@ -454,7 +454,7 @@ def centroid_fit_masked(
         margin - 0.5 < center_v < rows - 0.5 - margin
         and margin - 0.5 < center_u < cols - 0.5 - margin
     ):
-        # A center the box bound holds back is where the read pixels run out, not a
+        # A center held back by the box bound is where the read pixels run out, not a
         # measurement; the bounded solver stops a rounding error inside the bound.
         return None
     return center_v, center_u
