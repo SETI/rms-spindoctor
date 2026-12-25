@@ -126,7 +126,8 @@ def fit_titan_center(
 
     Parameters:
         image: 2-D image to fit.
-        valid_mask: Static per-pixel validity of ``image``.
+        valid_mask: Static per-pixel validity of ``image``.  A sample whose
+            interpolation stencil touches an excluded pixel is dropped.
         center_vu: ``(v, u)`` predicted body center.
         contaminant_mask: Undilated boolean array of the image shape marking
             pixels the fits must ignore, or None when nothing is masked.

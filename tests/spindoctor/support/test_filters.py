@@ -3,7 +3,12 @@
 import numpy as np
 import pytest
 
-from spindoctor.support.filters import NavFilterKind, NavFilterSpec, apply_filter
+from spindoctor.support.filters import (
+    NavFilterKind,
+    NavFilterSpec,
+    apply_filter,
+    apply_filter_to_read_pixels,
+)
 
 
 def _delta(shape: tuple[int, int]) -> np.ndarray:
@@ -170,3 +175,28 @@ def test_apply_filter_rejects_non_2d_input() -> None:
     spec = NavFilterSpec(kind=NavFilterKind.NONE)
     with pytest.raises(TypeError, match='2-D'):
         apply_filter(arr, spec)
+
+
+def test_dilation_to_read_pixels_is_zero_at_every_unread_pixel() -> None:
+    """A dilation never copies a read value into the unread pixel beside it."""
+    image = np.zeros((9, 9), np.float64)
+    image[4, 3] = 5.0
+    read_mask = np.ones(image.shape, bool)
+    read_mask[4, 4] = False
+    spec = NavFilterSpec(kind=NavFilterKind.MORPH_DILATE, sigma_xy=(1.0, 1.0))
+    result = apply_filter_to_read_pixels(image, spec, read_mask)
+    assert result[4, 4] == 0.0
+    expected = np.zeros(image.shape, np.float64)
+    expected[3:6, 2:5] = 5.0
+    expected[4, 4] = 0.0
+    assert np.array_equal(result, expected)
+
+
+def test_a_negligible_bandpass_to_read_pixels_leaves_the_read_pixels_as_they_are() -> None:
+    """A bandpass with both sigmas under the null threshold passes the read pixels through."""
+    image = np.arange(49.0).reshape(7, 7)
+    read_mask = np.ones(image.shape, bool)
+    read_mask[3, 3] = False
+    spec = NavFilterSpec(kind=NavFilterKind.BANDPASS_DOG, bandpass_cutoffs_px=(0.1, 0.05))
+    result = apply_filter_to_read_pixels(image, spec, read_mask)
+    assert np.array_equal(result, np.where(read_mask, image, 0.0))

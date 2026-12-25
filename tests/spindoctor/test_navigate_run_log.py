@@ -200,6 +200,14 @@ class _FakeSnapshot(OopsSeam):
         """
         return np.ones(self.data.shape, bool)
 
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
+
     def get_public_metadata(self) -> dict[str, Any]:
         """Publish no fact about the image beyond what the driver records itself.
 

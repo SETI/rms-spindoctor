@@ -29,11 +29,16 @@ from spindoctor.feature.geometry import (
 from spindoctor.nav_model import NavModel
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.nav_result import NavResult
-from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator, _agreed_rotation_rad
+from spindoctor.nav_orchestrator.orchestrator import (
+    NavOrchestrator,
+    _agreed_rotation_rad,
+    read_image,
+)
 from spindoctor.nav_orchestrator.provenance import Provenance
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
+from spindoctor.nav_technique.nav_technique_star_field import _seen_at_some_offset
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.support.cmatrix import PointingSolution
 from spindoctor.support.exceptions import NavContractError, NavPointingError
@@ -54,6 +59,7 @@ class _FakeObs:
         extfov_margin: tuple[int, int] = (0, 0),
         inst_config: CameraBlock | None = None,
         saturation_dn: float | None = None,
+        window: tuple[int, int, int, int] | None = None,
     ) -> None:
         self.inst_config = raw_camera() if inst_config is None else inst_config
         self.saturation_dn = (
@@ -73,19 +79,25 @@ class _FakeObs:
         ext = np.zeros(ext_shape, dtype=image.dtype)
         ext[margin_v : margin_v + image.shape[0], margin_u : margin_u + image.shape[1]] = image
         self.extdata = ext
-        if sensor_mask is None:
-            sensor_mask = np.zeros(ext_shape, bool)
-            sensor_mask[
-                margin_v : margin_v + image.shape[0],
-                margin_u : margin_u + image.shape[1],
-            ] = True
-        self._sensor_mask = sensor_mask
+        # The window is ``(first_v, first_u, n_v, n_u)`` of the original frame; the
+        # default is the whole frame, as a real frame without a window has.
+        first_v, first_u, n_v, n_u = (0, 0, *image.shape) if window is None else window
+        self._window_mask = np.zeros(ext_shape, bool)
+        self._window_mask[
+            margin_v + first_v : margin_v + first_v + n_v,
+            margin_u + first_u : margin_u + first_u + n_u,
+        ] = True
+        self._sensor_mask = self._window_mask.copy() if sensor_mask is None else sensor_mask
         self.midtime = midtime
         self.reset_all_calls = 0
         self.resets_seen_by_a_technique: int | None = None
 
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
+
+    def extfov_window_mask(self) -> np.ndarray:
+        """The window mask the frame was built with, True inside the window."""
+        return self._window_mask
 
     def star_catalog_names(self, config: Any) -> tuple[str, ...]:
         """The catalogs the frame queries, as a real frame names them."""
@@ -750,6 +762,55 @@ def test_an_excluded_column_does_not_change_the_gradients_of_the_read_pixels(
         assert context.image_gradient_ext is not None
         gradients.append(context.image_gradient_ext[:, 1:])
     assert np.array_equal(gradients[0], gradients[1])
+
+
+def _unread_frame() -> _FakeObs:
+    """Build a frame with padding, lost lines, and an excluded column."""
+    rng = np.random.default_rng(seed=11)
+    image = rng.standard_normal((48, 48)) * 3.0 + 100.0
+    image[:, 20:30] += 400.0
+    image[30:33, :] = 0.0
+    margin = 6
+    sensor_mask = np.zeros((48 + 2 * margin, 48 + 2 * margin), bool)
+    sensor_mask[margin:-margin, margin:-margin] = True
+    sensor_mask[:, margin] = False
+    return _FakeObs(image=image, sensor_mask=sensor_mask, extfov_margin=(margin, margin))
+
+
+def test_read_image_holds_zero_at_every_unread_pixel() -> None:
+    """The image read in is 0.0 at every unread pixel, the excluded column included."""
+    read = read_image(_unread_frame())  # type: ignore[arg-type]
+    assert np.all(read.raw_image[read.unread] == 0.0)
+
+
+@pytest.mark.parametrize('garbage', ['normal', 'high', 'low'])
+def test_no_context_product_depends_on_the_value_of_an_unread_pixel(
+    provenance: Provenance, garbage: str
+) -> None:
+    """Garbage at every unread pixel leaves each image-side product bit-identical."""
+    orchestrator = NavOrchestrator([])
+    obs = _unread_frame()
+    read = read_image(obs)  # type: ignore[arg-type]
+    assert read.unread.any()
+    values = {
+        'normal': np.random.default_rng(2).normal(0.0, 1.0e6, read.raw_image.shape),
+        'high': np.full(read.raw_image.shape, 1.0e12),
+        'low': np.full(read.raw_image.shape, -1.0e12),
+    }[garbage]
+    clean, clean_result = orchestrator._build_context(obs, read, provenance)  # type: ignore[arg-type]
+    garbled_read = replace(read, raw_image=np.where(read.unread, values, read.raw_image))
+    dirty, dirty_result = orchestrator._build_context(obs, garbled_read, provenance)  # type: ignore[arg-type]
+    assert np.array_equal(dirty.unread_mask_ext, read.unread)
+    assert dirty.image_noise_sigma == clean.image_noise_sigma
+    assert dirty_result == clean_result
+    for name in (
+        'image_gradient_ext',
+        'image_gradient_vu_ext',
+        'image_edge_dt_ext',
+        'cosmic_ray_mask_ext',
+        'saturation_mask_ext',
+    ):
+        assert np.array_equal(getattr(dirty, name), getattr(clean, name)), name
 
 
 class _RaisingModel(NavModel):
@@ -2023,3 +2084,109 @@ def test_orchestrator_pass2_receives_the_agreed_roll() -> None:
     _PassTwoTechnique.captured_rotation = None
     _navigate_fixed([_roll_solver(0.02)], extra_techniques=('_PassTwoTechnique',))
     assert _PassTwoTechnique.captured_rotation == pytest.approx(0.02)
+
+
+# --- Windowed frames (#1431) ---
+
+
+def _windowed_image(*, window_fill: float = 0.0) -> np.ndarray:
+    """Return a 64 x 64 frame whose columns 20 to 43 hold data and the rest the marker.
+
+    Parameters:
+        window_fill: The fraction of the window's columns, counted from its first, that
+            hold the marker on every row, so the window loses that fraction of its pixels.
+    """
+    image = np.zeros((64, 64), np.float64)
+    image[:, 20:44] = 100.0
+    if window_fill:
+        image[:, 20 : 20 + round(24 * window_fill)] = 0.0
+    return image
+
+
+def test_orchestrator_the_border_outside_a_window_does_not_decline_the_frame() -> None:
+    """A frame whose window is clean is not declined, though most of its array is marker."""
+    obs = _FakeObs(image=_windowed_image(), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    result = orch.navigate(obs)  # type: ignore[arg-type]
+    assert result.status == 'success'
+
+
+def test_orchestrator_a_window_that_is_mostly_missing_still_declines_the_frame() -> None:
+    """A window whose own pixels are over the limit missing declines the frame."""
+    obs = _FakeObs(image=_windowed_image(window_fill=0.5), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    result = orch.navigate(obs)  # type: ignore[arg-type]
+    assert result.status_reason == NavStatusReason.MISSING_DATA_DOMINANT
+
+
+def test_orchestrator_missing_frac_counts_only_the_window() -> None:
+    """The classifier's missing share is the window's own: here a quarter of its pixels."""
+    obs = _FakeObs(image=_windowed_image(window_fill=0.25), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert prep.image_classifier.missing_frac == pytest.approx(0.25)
+
+
+def test_orchestrator_context_marks_the_area_outside_the_window_missing() -> None:
+    """A technique reads the area outside the window as missing data."""
+    obs = _FakeObs(image=_windowed_image(), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    expected = np.ones((64, 64), bool)
+    expected[:, 20:44] = False
+    assert np.array_equal(prep.context.missing_data_mask_ext, expected)
+
+
+def test_orchestrator_zeroes_a_border_that_is_not_marker_valued() -> None:
+    """The area outside the window reads zero in the working image, whatever the product wrote."""
+    image = _windowed_image()
+    image[:, :20] = 55.0
+    obs = _FakeObs(image=image, window=(0, 20, 64, 24))
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert not prep.context.image_ext[:, :20].any()
+
+
+def test_orchestrator_source_filter_reads_the_border_outside_a_window_as_no_data() -> None:
+    """A difference of Gaussians takes a flat window to 0 right up to its edge.
+
+    Read as data, a border of 55 DN beside the window's 100 DN would be a step.
+    """
+    image = _windowed_image()
+    image[:, :20] = 55.0
+    dog = BandpassFilter(kind='BANDPASS_DOG', enabled=True, lo_sigma_px=4.0, hi_sigma_px=1.0)
+    obs = _FakeObs(
+        image=image, window=(0, 20, 64, 24), inst_config=raw_camera(source_image_filter=dog)
+    )
+    orch = NavOrchestrator([_FakeStarModel(obs, feature_count=3)])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    np.testing.assert_allclose(prep.context.image_ext[:, 20:44], 0.0, atol=1e-9)
+
+
+def test_orchestrator_context_leaves_a_frame_without_a_window_whole() -> None:
+    """A frame with no window has no pixel marked missing for lack of a window."""
+    obs = _FakeObs(image=np.full((64, 64), 100.0))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    assert not prep.context.missing_data_mask_ext.any()
+
+
+def test_star_predicted_outside_the_window_is_not_seen_at_any_offset() -> None:
+    """A star that no allowed offset brings into the window is left out, not unmatched."""
+    obs = _FakeObs(image=_windowed_image(), extfov_margin=(4, 4), window=(0, 20, 64, 24))
+    model = _FakeStarModel(obs, feature_count=3)
+    orch = NavOrchestrator([model], only_techniques=['_FakeStarTechnique'])
+    prep = orch.prepare(obs)  # type: ignore[arg-type]
+    context = prep.context
+    read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
+        context.missing_data_mask_ext, bool
+    )
+    feature = prep.features[0]
+    assert isinstance(feature.geometry, StarGeometry)
+    star = replace(feature, geometry=replace(feature.geometry, predicted_vu=(36.0, 10.0)))
+    assert not _seen_at_some_offset(star, read_mask, (4, 4))

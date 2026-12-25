@@ -22,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
 
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.flags import StarFlags
+from spindoctor.nav_technique import nav_technique_star_field as star_field_module
 from spindoctor.nav_technique.diagnostics import StarFieldDiagnostics
 from spindoctor.nav_technique.nav_technique import ROTATION_UNOBSERVABLE_VARIANCE, NavTechnique
 from spindoctor.nav_technique.nav_technique_star_field import (
@@ -118,6 +119,8 @@ def test_detect_image_sources_finds_planted_stars(
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 3
     detected_centers = sorted((s.v, s.u) for s in detected)
@@ -125,6 +128,49 @@ def test_detect_image_sources_finds_planted_stars(
     for got, want in zip(detected_centers, expected, strict=True):
         assert got[0] == pytest.approx(want[0], abs=0.01)
         assert got[1] == pytest.approx(want[1], abs=0.01)
+
+
+def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
+    draw_gaussian_star: DrawGaussianStarFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lost pixels around a star do not lower the sky its moment is measured against.
+
+    A saturated star sits where part of its box is lost and its fit fails, so the moment
+    runs.  The median of the whole box would be pulled by the lost pixels, but the
+    centroid is the one the same star has on a dark sky.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        monkeypatch: Makes the masked fit fail to return a center.
+    """
+    monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
+    center = (150.0, 150.0)
+    missing = np.zeros((300, 300), dtype=bool)
+    missing[:, 152:] = True
+    clipped = np.zeros((300, 300), dtype=bool)
+    clipped[150, 150] = True
+    centroids = []
+    for sky in (0.0, 50.0):
+        image = _star_field_image([center], draw=draw_gaussian_star)
+        image += sky
+        image[missing] = 0.0
+        detected = _detect_image_sources(
+            image,
+            image_noise_sigma=1.0,
+            sigma_px=1.2,
+            detection_sigma=4.0,
+            centroid_box_half_px=3,
+            isolation_inner_px=4,
+            isolation_outer_px=6,
+            isolation_max_ratio=10.0,
+            saturated_mask=clipped,
+            missing_mask=missing,
+            isolation_min_valid_fraction=0.5,
+            min_energy_fraction=0.75,
+        )
+        assert len(detected) == 1
+        centroids.append((detected[0].v, detected[0].u))
+    assert centroids[1] == pytest.approx(centroids[0], abs=1e-6)
 
 
 def test_matcher_cohort_is_the_brightest_without_agreement_beyond_chance() -> None:
@@ -212,6 +258,8 @@ def test_detect_image_sources_returns_empty_when_blank() -> None:
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert detected == []
 
@@ -242,6 +290,8 @@ def test_detect_image_sources_ranks_a_star_above_a_brighter_ridge(
         isolation_max_ratio=0.5,
         saturated_mask=None,
         missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(40.0, abs=0.01)
@@ -915,6 +965,27 @@ def test_psf_refine_keeps_centroid_of_saturated_star(
     saturation_mask[30, 31] = True
     context = replace(
         make_nav_context(image), obs=_PSFProviderObs(1.0), saturation_mask_ext=saturation_mask
+    )
+    retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
+    technique = StarFieldFromCatalogNav()
+    seeded = np.array([[true_center[0] + 0.4, true_center[1] - 0.3]], dtype=np.float64)
+    refined = technique._psf_refine_positions(seeded, context)
+    assert np.array_equal(refined, seeded)
+
+
+def test_psf_refine_keeps_centroid_of_star_with_lost_pixels(
+    make_nav_context: NavContextFactory,
+    retune: RetuneFactory,
+) -> None:
+    """A detection whose fit box holds a lost pixel keeps its masked centroid."""
+    true_center = (30.37, 30.62)
+    image = np.full((60, 60), 20.0, dtype=np.float64)
+    _render_eval_rect_star(image, true_center, peak_dn=150.0, sigma=1.0)
+    missing_mask = np.zeros(image.shape, dtype=bool)
+    missing_mask[31, 28:33] = True
+    image[missing_mask] = 0.0
+    context = replace(
+        make_nav_context(image), obs=_PSFProviderObs(1.0), missing_data_mask_ext=missing_mask
     )
     retune(StarFieldFromCatalogNav, psf_refine_snr_max=1.0e18)  # refine whatever the SNR
     technique = StarFieldFromCatalogNav()
@@ -1657,6 +1728,55 @@ def _wide_offset_field(
     return image, features
 
 
+def test_wide_offset_false_lock_expectation_uses_the_sensor_area(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Detections fall on the sensor, so the padded margin does not dilute their density."""
+    image, features = _wide_offset_field(
+        make_star_feature, draw_gaussian_star, offset=(55.0, -70.0), n_stars=3
+    )
+    padded = make_nav_context(image, extfov_margin_vu=(150, 150))
+    sensor_mask = np.zeros(image.shape, dtype=bool)
+    sensor_mask[:, :340] = True
+    windowed = replace(padded, sensor_mask_ext=sensor_mask)
+    technique = StarFieldFromCatalogNav()
+    diagnostics = technique.navigate(features, windowed).diagnostics
+    padded_diagnostics = technique.navigate(features, padded).diagnostics
+    assert isinstance(diagnostics, StarFieldDiagnostics)
+    assert isinstance(padded_diagnostics, StarFieldDiagnostics)
+    assert diagnostics.wide_offset_false_lock_expectation > (
+        padded_diagnostics.wide_offset_false_lock_expectation
+    )
+
+
+def test_wide_offset_false_lock_expectation_leaves_out_the_pixels_that_were_lost(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """Rows lost inside the window do not count in the area the detections' density is over."""
+    image, features = _wide_offset_field(
+        make_star_feature, draw_gaussian_star, offset=(55.0, -70.0), n_stars=3
+    )
+    context = make_nav_context(image, extfov_margin_vu=(150, 150))
+    sensor_mask = np.zeros(image.shape, dtype=bool)
+    sensor_mask[:, :340] = True
+    windowed = replace(context, sensor_mask_ext=sensor_mask)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[180:280, :] = True
+    lost = replace(windowed, missing_data_mask_ext=missing)
+    technique = StarFieldFromCatalogNav()
+    diagnostics = technique.navigate(features, windowed).diagnostics
+    lost_diagnostics = technique.navigate(features, lost).diagnostics
+    assert isinstance(diagnostics, StarFieldDiagnostics)
+    assert isinstance(lost_diagnostics, StarFieldDiagnostics)
+    assert lost_diagnostics.wide_offset_false_lock_expectation > (
+        diagnostics.wide_offset_false_lock_expectation
+    )
+
+
 def test_wide_offset_lock_recovers_sparse_three_star_field(
     make_nav_context: NavContextFactory,
     make_star_feature: NavFeatureFactory,
@@ -2057,7 +2177,192 @@ def test_detect_image_sources_leaves_a_missing_pixel_out_of_the_saturated_fit(
         isolation_max_ratio=0.5,
         saturated_mask=clipped,
         missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
     )
     assert len(detected) == 1
     assert detected[0].v == pytest.approx(center[0], abs=0.01)
     assert detected[0].u == pytest.approx(center[1], abs=0.01)
+
+
+def test_detect_image_sources_moment_gives_lost_pixels_no_weight(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A lost line beside a star whose fit fails does not pull the moment, under a negative sky.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    center = (50.4, 60.3)
+    image = np.full((100, 100), -200.0, dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=300.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[52:54, :] = True
+    image[missing] = 0.0
+    clipped = np.zeros(image.shape, dtype=bool)
+    clipped[50, 60] = True
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=0.04,  # below the fit's width floor, so the fit fails and the moment runs
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=clipped,
+        missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.3)
+
+
+def _detect_with_lost_pixels(
+    draw: DrawGaussianStarFactory, center: tuple[float, float], read: tuple[slice, slice]
+) -> list[_DetectedSource]:
+    """Return the sources detected in one star's frame where only ``read`` was read."""
+    image = _star_field_image([center], draw=draw, shape=(100, 100), sigma=1.2)
+    missing = np.ones(image.shape, dtype=bool)
+    missing[read] = False
+    image[missing] = 0.0
+    return _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+
+
+def test_detect_image_sources_centers_a_star_whose_core_row_is_lost(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A lost line through a star's core does not pull the centroid off the star.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    center = (50.4, 60.3)
+    image = _star_field_image([center], draw=draw_gaussian_star, shape=(100, 100), sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[50, :] = True
+    image[missing] = 0.0
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.05)
+    assert detected[0].u == pytest.approx(center[1], abs=0.05)
+
+
+def test_detect_image_sources_drops_a_star_whose_core_is_lost(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A star with too few pixels read to fit is left out, not measured off the zero fill.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+    """
+    detected = _detect_with_lost_pixels(
+        draw_gaussian_star, (50.4, 60.3), (slice(50, 51), slice(58, 63))
+    )
+    assert detected == []
+
+
+def test_detect_image_sources_leaves_sensor_padding_out_of_a_masked_fit(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A star two rows inside the sensor, with a row lost beside it, is centered on the rows read.
+
+    The padding above the sensor holds zeros that are not measurements, so the fit
+    leaves them out with the lost row (the context's unread mask) and recovers the planted
+    center.  The isolation test needs none of its annulus valid, so the test is of the
+    fit alone.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        make_nav_context: Builds a context around the image.
+    """
+    center = (7.0, 50.3)
+    image = np.zeros((60, 100), dtype=np.float64)
+    draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
+    sensor = np.ones(image.shape, dtype=bool)
+    sensor[:5, :] = False
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[10, :] = True
+    image[~sensor | missing] = 0.0
+    context = replace(
+        make_nav_context(image), sensor_mask_ext=sensor, missing_data_mask_ext=missing
+    )
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=context.unread_mask_ext,
+        isolation_min_valid_fraction=0.0,
+        min_energy_fraction=0.75,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(center[0], abs=0.05)
+    assert detected[0].u == pytest.approx(center[1], abs=0.05)
+
+
+def test_detect_image_sources_leaves_out_an_unsaturated_star_whose_masked_fit_fails(
+    draw_gaussian_star: DrawGaussianStarFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A star with a lost pixel in its box and a failed fit is not measured by a moment.
+
+    The core is read, so the star passes detection; the light of the lost pixel cannot be
+    recovered by a moment, so the star is left out.
+
+    Parameters:
+        draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
+        monkeypatch: Makes the masked fit fail to return a center.
+    """
+    monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
+    image = _star_field_image([(150.0, 150.0)], draw=draw_gaussian_star)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[150, 153] = True
+    image[missing] = 0.0
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.2,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=10.0,
+        saturated_mask=None,
+        missing_mask=missing,
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert detected == []

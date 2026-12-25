@@ -18,6 +18,7 @@ from tests.spindoctor.nav_technique.conftest import (
 )
 
 from spindoctor.nav_orchestrator.nav_context import NavContext
+from spindoctor.nav_technique._star_helpers import LocalDetection
 from spindoctor.nav_technique.diagnostics import StarRefineDiagnostics
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
@@ -578,3 +579,76 @@ def test_star_refine_drops_a_saturated_star_whose_core_runs_into_lost_lines(
     result = _refine_lost_pixels(make_nav_context, make_star_feature, image, missing)
     assert isinstance(result.diagnostics, StarRefineDiagnostics)
     assert result.diagnostics.n_stars_used == 2
+
+
+def test_star_refine_centers_stars_with_a_lost_pixel_beside_the_peak(
+    make_nav_context: NavContextFactory,
+    make_star_feature: NavFeatureFactory,
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A pixel lost beside each star's peak leaves the refined offset on the planted one.
+
+    The pixel is three columns out, light enough to keep the star, and a moment that leaves
+    it out misses by 0.003 to 0.004 px.
+    """
+    stars = ((60.4, 70.3), (160.4, 130.3), (110.4, 170.3))
+    image = np.zeros((220, 220), dtype=np.float64)
+    for center in stars:
+        draw_gaussian_star(image, center, peak_dn=200.0, sigma=1.2)
+    missing = np.zeros(image.shape, dtype=bool)
+    for v, u in stars:
+        missing[int(v), int(u) + 3] = True
+    image[missing] = 0.0
+    features = [
+        make_star_feature(
+            f'star:UCAC4:{i}',
+            predicted_vu=(v - _LOST_LINES_OFFSET[0], u - _LOST_LINES_OFFSET[1]),
+            predicted_snr=30.0,
+        )
+        for i, (v, u) in enumerate(stars)
+    ]
+    context = dataclasses.replace(make_nav_context(image), missing_data_mask_ext=missing)
+    context = _attach_prior(context, prior_offset_px=_LOST_LINES_OFFSET)
+    result = StarRefineNav().navigate(features, context)
+    assert result.offset_px == pytest.approx(_LOST_LINES_OFFSET, abs=0.001)
+
+
+def _shift_with_lost(
+    lost_blocks: list[tuple[slice, slice]], center: tuple[float, float] = (10.0, 10.0)
+) -> float:
+    """Return the missing-light shift of a star at ``center`` with pixel blocks lost."""
+    vs, us = np.mgrid[0:21, 0:21]
+    image = 100.0 * np.exp(-((vs - center[0]) ** 2 + (us - center[1]) ** 2) / (2.0 * 1.2**2))
+    missing = np.zeros(image.shape, dtype=bool)
+    for block in lost_blocks:
+        missing[block] = True
+    detection = LocalDetection(centroid_vu=center, peak_dn=100.0, region=(0, 21, 0, 21))
+    return StarRefineNav()._missing_shift_px(
+        detection, np.where(missing, 0.0, image), missing, core_tolerance_dn=1.0
+    )
+
+
+def test_missing_shift_estimates_the_light_of_a_lost_block_from_its_mirror() -> None:
+    """A lost block whose mirror image is read is modeled with the light there."""
+    assert _shift_with_lost([(slice(12, 14), slice(10, 12))]) > 0.0
+
+
+def test_missing_shift_drops_a_mirror_sample_whose_stencil_touches_a_lost_pixel() -> None:
+    """With the mirror image lost too, no sample is read and the model has no lost light."""
+    shift = _shift_with_lost([(slice(12, 14), slice(10, 12)), (slice(7, 9), slice(9, 11))])
+    assert shift == 0.0
+
+
+def test_missing_shift_drops_a_mirror_sample_whose_stencil_mixes_read_and_lost_pixels() -> None:
+    """A mirror point between pixels, one of them lost, leaves the lost pixel dark.
+
+    The centroid is at (10.25, 10.25), so the mirror of the lost pixel (12, 12) falls at
+    (8.5, 8.5), between pixels (8, 8), (8, 9), (9, 8) and (9, 9).  Pixel (8, 8) is lost and
+    the other three are read, so interpolating would give the lost pixel three quarters of
+    the light there; the stencil check gives it none, and the mirror of (8, 8) falls on the
+    stencil of (12, 12), so neither lost pixel is modeled and the shift is zero.
+    """
+    shift = _shift_with_lost(
+        [(slice(12, 13), slice(12, 13)), (slice(8, 9), slice(8, 9))], center=(10.25, 10.25)
+    )
+    assert shift == 0.0

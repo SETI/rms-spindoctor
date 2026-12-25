@@ -14,10 +14,12 @@ heuristics).
 
 import math
 from statistics import NormalDist
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+import numpy.typing as npt
 import scipy.ndimage as ndimage
+from scipy import signal
 
 from spindoctor.annotation import (
     TEXTINFO_BOTTOM_ARROW,
@@ -102,6 +104,14 @@ at 8 px, ~3.1 at 20 px) rather than acting as a second size gate.
 
 _BLOB_EXTENT_SCALE_PX: float = 2.0
 """Sigmoid scale (px) of the blob reliability's extent term."""
+
+
+_COUNT_SNAP_RTOL: float = 1.0e-9
+"""Relative tolerance within which an effective lit-pixel count is taken as whole.
+
+The counts come from FFT correlations, whose roundoff can leave a whole count a hair
+below its integer.
+"""
 
 
 class NavModelBodyBase(NavModel):
@@ -195,24 +205,29 @@ class NavModelBodyBase(NavModel):
         prediction (no albedo or flux calibration is available for
         bodies):
 
-        1. Compute the model's *effective* lit pixel count ``N`` -- the
-           Kish effective sample size ``(sum w)^2 / sum(w^2)`` of the
-           rendered lit-pixel brightnesses -- how many image pixels
-           carry the body's predicted flux.  For a uniform silhouette
-           this equals the plain lit count; for a high-phase Lambert
+        1. For each offset within the margins at which some of the
+           silhouette lands on read pixels, compute the model's
+           *effective* lit pixel count ``N`` over the lit pixels read
+           there -- the Kish effective sample size ``(sum w)^2 / sum(w^2)``
+           of the rendered lit-pixel brightnesses -- how many image pixels
+           carry the body's predicted flux.  Missing pixels and the
+           exterior of the commanded window are what make the counts
+           differ from one offset to the next.  For a uniform silhouette
+           a count equals the plain lit count; for a high-phase Lambert
            crescent it concentrates on the bright core, so the
            near-terminator tail of barely-lit model pixels (whose real
            counterparts are routinely darker than the render predicts)
            does not drag the estimate into the sky population.
-        2. Take the median of the ``N`` brightest valid pixels in the
-           search window, as sigmas above the frame background (the
-           shared iterative sky estimate,
+        2. For each count ``N``, take the median of the ``N`` brightest
+           valid pixels in the search window, as sigmas above the frame
+           background (the shared iterative sky estimate,
            :func:`~spindoctor.support.noise_estimate.estimate_background_and_sky_sigma`).
         3. Subtract the level pure noise would produce -- the expected
            median of the top ``N`` of ``M`` Gaussian draws, i.e. the
            normal quantile at ``1 - N / (2 M)`` -- so an empty window
            scores ~0 instead of inheriting the selection bias of taking
-           a maximum over many pixels.
+           a maximum over many pixels.  The score is the largest excess
+           over the counts.
 
         If the body is present and detectable its lit pixels dominate the
         top-``N`` population and the excess is the body's per-pixel SNR;
@@ -233,27 +248,34 @@ class NavModelBodyBase(NavModel):
 
         Returns:
             Detection SNR in sigmas, >= 0.  0.0 when the model has no
-            lit pixels or the search window has no valid pixels.
+            lit pixels, when no offset within the margins puts a lit pixel
+            on a read pixel, or when the search window has no valid pixels.
         """
         assert self._model_img is not None
         assert self._body_mask is not None
         image_ext = np.asarray(context.image_ext, np.float64)
+        sensor_mask = np.asarray(context.sensor_mask_ext, bool)
+        missing_mask = np.asarray(context.missing_data_mask_ext, bool)
         valid_mask = (
-            np.asarray(context.sensor_mask_ext, bool)
+            sensor_mask
+            & ~np.asarray(context.saturation_mask_ext, bool)
+            & ~np.asarray(context.cosmic_ray_mask_ext, bool)
+            & ~missing_mask
+        )
+        # The silhouette that could land on read pixels, whole: where the true body falls
+        # depends on the pointing error, so it is cut to the pixels that were read at each
+        # offset the margins allow (see ``_lit_pixel_counts``), not at the predicted place.
+        # Saturated and cosmic-ray pixels are cut where predicted.
+        lit_mask = (
+            self._body_mask
+            & (self._model_img > 0.0)
             & ~np.asarray(context.saturation_mask_ext, bool)
             & ~np.asarray(context.cosmic_ray_mask_ext, bool)
         )
-        # Count only *observable* lit pixels: a mostly-offscreen body's
-        # silhouette extends past the sensor, and predicted flux that can
-        # never land on a valid pixel must not inflate N (it would push
-        # the top-N median into the sky population and falsely veto the
-        # visible part of the body).
-        lit_mask = self._body_mask & (self._model_img > 0.0) & valid_mask
-        lit_weights = np.asarray(self._model_img, np.float64)[lit_mask]
-        weight_sq_sum = float((lit_weights * lit_weights).sum())
-        if weight_sq_sum <= 0.0:
+        lit_model = np.where(lit_mask, np.asarray(self._model_img, np.float64), 0.0)
+        lit_counts = self._lit_pixel_counts(lit_model, sensor_mask, missing_mask)
+        if lit_counts.size == 0:
             return 0.0
-        n_lit = max(1, int(float(lit_weights.sum()) ** 2 / weight_sq_sum))
         background, sky_sigma = estimate_background_and_sky_sigma(
             image_ext,
             valid_mask,
@@ -274,14 +296,98 @@ class NavModelBodyBase(NavModel):
         n_window = int(window_vals.size)
         if n_window == 0:
             return 0.0
-        n_top = min(n_lit, n_window)
-        top = np.partition(window_vals, n_window - n_top)[n_window - n_top :]
-        observed_sigma = (float(np.median(top)) - background) / sky_sigma
-        # Median of the top n_top of n_window standard-normal draws is
-        # (approximately) the quantile at 1 - n_top / (2 * n_window);
-        # n_top == n_window gives quantile 0.5, i.e. no correction.
-        null_sigma = NormalDist().inv_cdf(1.0 - n_top / (2.0 * n_window))
-        return max(0.0, observed_sigma - null_sigma)
+        # The body's true place is unknown within the margins, and the lit pixels that
+        # can be read differ from one place to the next.  Each place is scored with its
+        # own count, the median of the brightest that many window pixels against the
+        # median such a count would reach in pure noise, and the best place is the
+        # score.  A count taken from another place would put sky pixels into the median
+        # of a body that was wholly read at the place it is at.
+        n_top_max = min(int(lit_counts.max()), n_window)
+        top = np.partition(window_vals, n_window - n_top_max)[n_window - n_top_max :]
+        top = np.sort(top)[::-1]
+        normal = NormalDist()
+        best = 0.0
+        for n_lit in np.unique(np.minimum(lit_counts, n_window)):
+            n_top = int(n_lit)
+            # The median of the brightest n_top values, the two middle ones of the
+            # descending run when n_top is even.
+            median = 0.5 * (float(top[(n_top - 1) // 2]) + float(top[n_top // 2]))
+            observed_sigma = (median - background) / sky_sigma
+            # Median of the top n_top of n_window standard-normal draws is
+            # (approximately) the quantile at 1 - n_top / (2 * n_window);
+            # n_top == n_window gives quantile 0.5, i.e. no correction.
+            null_sigma = normal.inv_cdf(1.0 - n_top / (2.0 * n_window))
+            best = max(best, observed_sigma - null_sigma)
+        return best
+
+    def _lit_pixel_counts(
+        self,
+        lit_model: NDArrayFloatType,
+        sensor_mask: NDArrayBoolType,
+        missing_mask: NDArrayBoolType,
+    ) -> npt.NDArray[np.int64]:
+        """Return the effective counts of lit pixels that can land on read pixels.
+
+        A pixel is read where it is on the sensor (inside the commanded window) and not
+        missing.  The body's true position differs from the prediction by the pointing
+        error, up to the extended-FOV margins, so neither a window edge nor lost pixels
+        under the predicted silhouette hide the body: there is one count for each offset
+        within the margins at which some of the silhouette lands on read pixels.  A count
+        is ``(sum of the weights)**2 / (sum of their squares)`` over the lit pixels read
+        at that offset, which is the number of equally bright pixels that carry the same
+        flux.  A frame with every pixel of the field of view read, so with no window and
+        nothing lost, has the one count of the silhouette's part on the sensor at the
+        predicted position.
+
+        Parameters:
+            lit_model: The rendered brightness of the whole lit silhouette, zero elsewhere.
+            sensor_mask: ``True`` on the sensor, inside the commanded window.
+            missing_mask: ``True`` where a pixel is missing.
+
+        Returns:
+            The distinct counts, each at least 1; empty when no offset puts any lit
+            pixel on a read pixel.
+        """
+        dv, du = self._obs.data_shape_vu
+        if not missing_mask.any() and int(sensor_mask.sum()) >= dv * du:
+            on_sensor = np.where(sensor_mask, lit_model, 0.0)
+            weight_sum = float(on_sensor.sum())
+            weight_sq_sum = float((on_sensor * on_sensor).sum())
+            if weight_sq_sum <= 0.0:
+                return np.zeros(0, dtype=np.int64)
+            return np.array([max(1, int(weight_sum**2 / weight_sq_sum))], dtype=np.int64)
+        rows, cols = np.nonzero(lit_model)
+        if rows.size == 0:
+            return np.zeros(0, dtype=np.int64)
+        margin_v = int(self._obs.extfov_margin_v)
+        margin_u = int(self._obs.extfov_margin_u)
+        r0, r1 = int(rows.min()), int(rows.max()) + 1
+        c0, c1 = int(cols.min()), int(cols.max()) + 1
+        weights = lit_model[r0:r1, c0:c1]
+        # The read pixels over the silhouette's box grown by the margins; beyond the array
+        # nothing is read.
+        read = np.zeros((r1 - r0 + 2 * margin_v, c1 - c0 + 2 * margin_u), dtype=np.float64)
+        src_r0, src_r1 = max(0, r0 - margin_v), min(lit_model.shape[0], r1 + margin_v)
+        src_c0, src_c1 = max(0, c0 - margin_u), min(lit_model.shape[1], c1 + margin_u)
+        read[
+            src_r0 - (r0 - margin_v) : src_r1 - (r0 - margin_v),
+            src_c0 - (c0 - margin_u) : src_c1 - (c0 - margin_u),
+        ] = (sensor_mask & ~missing_mask)[src_r0:src_r1, src_c0:src_c1]
+        flux_read = signal.correlate(read, weights, mode='valid', method='fft')
+        sq_read = signal.correlate(read, weights * weights, mode='valid', method='fft')
+        # An offset counts where at least one lit pixel is read.  The number of such pixels is
+        # an integer, so rounding the transform's output settles it without a floor that
+        # scales with a maximum that is itself rounding noise when nothing overlaps.
+        lit = (weights > 0.0).astype(np.float64)
+        lit_read = signal.correlate(read, lit, mode='valid', method='fft')
+        counted = np.rint(lit_read) >= 1.0
+        if not counted.any():
+            return np.zeros(0, dtype=np.int64)
+        # The transform can put a whole count a hair below its integer; snap it up before
+        # the truncation that takes a fractional count down.
+        ratio = flux_read[counted] ** 2 / sq_read[counted]
+        counts = np.maximum(1, np.floor(ratio * (1.0 + _COUNT_SNAP_RTOL)).astype(np.int64))
+        return cast(npt.NDArray[np.int64], np.unique(counts))
 
     def _build_blob_feature(self, shape: BodyShape, *, context: 'NavContext') -> NavFeature:
         """Construct the BODY_BLOB feature.

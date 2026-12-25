@@ -53,12 +53,13 @@ def background_gradient_score(
 
     Parameters:
         image: 2-D float image array in any physical units.  Non-finite
-            pixels (for example calibrated-I/F ``NaN`` markers) are treated
+            pixels (for example ``NaN`` missing-data markers) are treated
             as missing and excluded from every block median.
         sensor_mask: Optional boolean mask, exactly ``image.shape``, selecting
-            true sensor pixels.  When given, non-sensor pixels (extfov padding,
-            which the orchestrator fills with zeros) are excluded from the
-            block medians, so the padded border does not bias the plane fit.
+            the pixels that hold data.  When given, the other pixels (extfov
+            padding, which the orchestrator fills with zeros, and missing pixels
+            that carry a fill) are excluded from the block medians, so neither
+            biases the plane fit.
 
     Returns:
         The gradient score, or ``None`` when the image spans fewer than four

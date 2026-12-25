@@ -32,7 +32,15 @@ ground_truth:
     was operator-verified by star/body alignment in the manual-nav
     dialog (2026-07-13).
 
-    Two-star unique-match assignment and PSF-refined multi-star refine lock this WAC cruise field: measured success/medium/StarRefineNav on truth (fused (-0.27, -2.95), confidence 0.847, offset within slack). StarFieldFromCatalogNav reports too_few_inliers on the sparse cruise field (1 inlier < 6), so the committed answer comes from the two-star StarUniqueMatchNav plus its StarRefineNav refinement, and StarRefineNav (multi-star, uncapped) is the highest-confidence contributor: a well-refined multi-star fix earns medium, and the pattern matcher does not carry this field.
+    Until the re-pin below, two-star unique-match assignment and PSF-refined multi-star refine locked this WAC cruise field: measured success/medium/StarRefineNav on truth (fused (-0.27, -2.95), confidence 0.847, offset within slack). StarFieldFromCatalogNav reports too_few_inliers on the sparse cruise field (1 inlier < 6), so the committed answer came from the two-star StarUniqueMatchNav plus its StarRefineNav refinement, and StarRefineNav (multi-star, uncapped) was the highest-confidence contributor: a well-refined multi-star fix earns medium, and the pattern matcher does not carry this field.
+
+    Re-pinned 2026-12-23 (operator decision, PR #1694): primary_technique
+    StarRefineNav -> StarUniqueMatchNav. The star fits no longer read the
+    zero padding around the frame as data, and the two-star match now
+    carries the highest confidence. The answer moves from (0.172, -2.544)
+    to (0.254, -2.478), 0.93 px from the ground truth (was 0.85 px) and
+    inside its 1.0 px uncertainty; status and tier are unchanged
+    (success, medium, confidence 0.800).
 
 expected:
   # success | failed | conflicted
@@ -40,6 +48,6 @@ expected:
   # high | medium | low | failed
   confidence_tier: medium
   # e.g. BodyLimbNav
-  primary_technique: StarRefineNav
+  primary_technique: StarUniqueMatchNav
   techniques_must_run: []
   techniques_must_skip: []

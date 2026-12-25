@@ -11,6 +11,7 @@ annotations matching the design's emission gates.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, cast
 
 import numpy as np
@@ -392,3 +393,159 @@ def test_to_annotations_returns_empty_when_state_unset(fake_obs: FakeObs) -> Non
     model = NavModelBody('body:MIMAS', cast(Any, fake_obs), 'MIMAS', inventory=inv)
     annotations = model.to_annotations(cast(Any, None))
     assert len(annotations.annotations) == 0
+
+
+def test_blob_detection_snr_is_that_of_the_pixels_that_were_read(fake_obs: FakeObs) -> None:
+    """A body half over lost lines scores as the same body on a frame with none lost.
+
+    The filled lines hold zeros.  Counted as sky, they collapse the sky estimate and send
+    the score past any real one.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=30.0)
+    rng = np.random.default_rng(seed=3)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    assert model._body_mask is not None
+    image[model._body_mask] += 20.0
+    complete = model._blob_detection_snr(bare_nav_context(fake_obs, image))
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[: image.shape[0] // 2, :] = True
+    lost = image.copy()
+    lost[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, lost), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) == pytest.approx(complete, rel=0.2)
+
+
+def test_blob_detection_snr_sees_a_body_the_pointing_error_moves_off_lost_lines(
+    fake_obs: FakeObs,
+) -> None:
+    """A body predicted wholly over lost lines is seen where the margin lets it move off them.
+
+    The true body sits five rows below its predicted place, the extended-FOV margin, so its
+    lower part falls on lines that were read.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    rng = np.random.default_rng(seed=5)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    assert model._body_mask is not None
+    image[np.roll(model._body_mask, 5, axis=0)] += 20.0
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[rows[0] : rows[-1] + 1, :] = True
+    image[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, image), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) > 5.0
+
+
+def _window_context(fake_obs: FakeObs, image: np.ndarray, *, first_row: int) -> Any:
+    """Build a context whose commanded window is every row of the array from ``first_row`` on."""
+    sensor = np.zeros(image.shape, dtype=bool)
+    sensor[first_row:, :] = True
+    return dataclasses.replace(bare_nav_context(fake_obs, image), sensor_mask_ext=sensor)
+
+
+def test_blob_detection_snr_sees_a_body_the_pointing_error_moves_into_the_window(
+    fake_obs: FakeObs,
+) -> None:
+    """A body predicted just above the window but five rows lower in the image is seen.
+
+    Five rows is the extended-FOV margin, so the true body lies wholly inside the window.
+    """
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    rng = np.random.default_rng(seed=7)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[np.roll(model._body_mask, 5, axis=0)] += 20.0
+    context = _window_context(fake_obs, image, first_row=int(rows[-1]) + 1)
+    assert model._blob_detection_snr(context) > 5.0
+
+
+def test_blob_detection_snr_is_unchanged_by_a_window_the_body_lies_wholly_inside(
+    fake_obs: FakeObs,
+) -> None:
+    """A window that holds the whole body at its predicted place gives the score of no window."""
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    rng = np.random.default_rng(seed=9)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[model._body_mask] += 20.0
+    whole = model._blob_detection_snr(bare_nav_context(fake_obs, image))
+    windowed = model._blob_detection_snr(_window_context(fake_obs, image, first_row=int(rows[0])))
+    # The window scores each offset the margin allows with its own count of read lit
+    # pixels, and the best of them can beat the whole-frame score by a fraction of a sigma.
+    assert windowed == pytest.approx(whole, rel=0.1)
+
+
+def test_blob_detection_snr_scores_a_body_with_the_count_read_where_it_is(
+    fake_obs: FakeObs,
+) -> None:
+    """A body over a missing band is scored with the pixels read at its own place.
+
+    The disc is eight pixels across, 49 lit pixels, and the lines of its predicted place
+    are lost except its middle row and the rows three above and below it, which leave 19 of
+    them.  Ten rows of margin let the silhouette move wholly onto read lines, where all 49
+    would be read, but the body is where it was predicted.  Scored with the count of the
+    place that has the most flux read, the median of the brightest 49 pixels is mostly sky
+    and no brightness the body has can lift it out of the sky.
+    """
+    fake_obs.extfov_margin_vu = (10, 10)
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._body_mask is not None
+    rng = np.random.default_rng(seed=13)
+    image = rng.normal(10.0, 1.0, size=fake_obs.extdata_shape_vu)
+    image[model._body_mask] += 400.0
+    rows = np.flatnonzero(model._body_mask.any(axis=1))
+    middle = int(rows[len(rows) // 2])
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[rows[0] : rows[-1] + 1, :] = True
+    for kept in (middle - 3, middle, middle + 3):
+        missing[kept, :] = False
+    image[missing] = 0.0
+    context = dataclasses.replace(bare_nav_context(fake_obs, image), missing_data_mask_ext=missing)
+    assert model._blob_detection_snr(context) > 20.0
+
+
+def test_the_padding_beyond_the_window_is_never_counted_as_read(fake_obs: FakeObs) -> None:
+    """A silhouette no pointing error can bring onto the sensor has no flux on read pixels."""
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[40:44, 0:3] = 1.0
+    sensor = np.zeros(lit.shape, dtype=bool)
+    sensor[:, 20:] = True
+    missing = np.zeros(lit.shape, dtype=bool)
+    missing[0, 100] = True
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).size == 0
+
+
+def test_no_lit_pixel_read_at_any_offset_gives_no_count(fake_obs: FakeObs) -> None:
+    """A radius-6 disc with only the corner of its margin box read has no overlap to count.
+
+    The margin is one pixel and only the top-left 2 x 2 pixels of the silhouette's box
+    grown by it are read, which no allowed offset brings under a lit pixel.
+    """
+    fake_obs.extfov_margin_vu = (1, 1)
+    yy, xx = np.mgrid[-6:7, -6:7]
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[20:33, 20:33] = np.where(yy**2 + xx**2 <= 36, 1.0, 0.0)
+    sensor = np.zeros(lit.shape, dtype=bool)
+    sensor[19:21, 19:21] = True
+    missing = np.zeros(lit.shape, dtype=bool)
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).size == 0
+
+
+def test_two_equal_lit_pixels_count_as_two_at_every_read_offset(fake_obs: FakeObs) -> None:
+    """Two equally bright pixels give an effective count of 2, never a rounded-down 1.
+
+    Every offset the 10 px margin allows is read; one unrelated missing pixel elsewhere
+    sends the count through the transform.
+    """
+    fake_obs.extfov_margin_vu = (10, 10)
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[50, 50:52] = 1.0
+    sensor = np.ones(lit.shape, dtype=bool)
+    missing = np.zeros(lit.shape, dtype=bool)
+    missing[0, 0] = True
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).tolist() == [2]

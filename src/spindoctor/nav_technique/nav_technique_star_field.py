@@ -63,8 +63,9 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import centroid_saturated, matched_filter_image
+from spindoctor.nav_model.stars.detection import centroid_fit_masked, masked_matched_filter_image
 from spindoctor.nav_technique._star_helpers import (
+    SAME_SOURCE_PX,
     SimilarityFit,
     brightness_margin_mag,
     gaussian_psf_kernel,
@@ -291,8 +292,8 @@ def _wide_offset_false_lock_expectation(
         n_catalog: Number of predicted catalog stars.
         n_detected: Number of detected image sources.
         tolerance_px: Inlier match radius in pixels.
-        image_area_px2: Image area in square pixels (detection density
-            denominator).
+        image_area_px2: Area in square pixels of the pixels that the sensor read, where the
+            detections fall (detection density denominator).
 
     Returns:
         Expected number of chance locks of at least ``n_inliers`` inliers;
@@ -315,6 +316,8 @@ def _detect_image_sources(
     isolation_inner_px: int,
     isolation_outer_px: int,
     isolation_max_ratio: float,
+    isolation_min_valid_fraction: float,
+    min_energy_fraction: float,
     saturated_mask: NDArrayBoolType | None,
     missing_mask: NDArrayBoolType,
 ) -> list[_DetectedSource]:
@@ -324,7 +327,11 @@ def _detect_image_sources(
 
     1. Matched-filter the image against a Gaussian kernel sized by
        ``sigma_px``; the response peak amplitude at each pixel is the
-       maximum-likelihood signal estimate at that location.
+       maximum-likelihood signal estimate at that location.  The response reads only
+       the pixels ``missing_mask`` leaves read, with the kernel re-centered over them
+       (:func:`~spindoctor.nav_model.stars.detection.masked_matched_filter_image`); it
+       is ``-inf``, so no candidate, where under ``min_energy_fraction`` of the
+       kernel's energy is read or its core is not.
     2. Find pixels that are local maxima within a
        ``(2 * centroid_box_half_px + 1)`` window AND clear
        ``detection_sigma * image_noise_sigma``.
@@ -336,17 +343,23 @@ def _detect_image_sources(
        annulus is flat; a ridge along a ring or a limb crosses the annulus and
        lifts its maximum to nearly the peak.  Without this, every pixel along a
        bright ring is a local maximum brighter than any star, and the
-       ``max_sources`` brightest detections are all ring.
+       ``max_sources`` brightest detections are all ring.  The annulus is judged over
+       its valid response pixels, and a peak with under ``isolation_min_valid_fraction``
+       of its annulus valid is not isolated.
     4. For each surviving peak, fit a brightness-weighted moment in a
        small box around the peak to pull a sub-pixel centroid.  A box that
-       holds a saturated pixel (``saturated_mask``) is centered instead by
-       the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`,
-       which fits the unclipped pixels and bounds the fit below at the clipped ones; a
-       bleed or streak as long as the box, and a peak the fit does not center, keep the
-       moment.
+       holds a saturated pixel (``saturated_mask``) or a lost pixel (``missing_mask``) is
+       centered instead by the fit of
+       :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, which fits the
+       pixels that were read and bounds the fit below at the clipped ones.  A saturated
+       box the fit does not center (a bleed or streak as long as the box, for one) keeps
+       the moment; a box with lost pixels and no saturated one is dropped, since a moment
+       over its zero-filled pixels is pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
-    u ascending)``; :func:`_matcher_cohort` chooses those the matcher takes.
+    u ascending)``, a detection within ``SAME_SOURCE_PX`` of a brighter one is that
+    source again and is dropped (a star whose core is unread is found from each side of
+    the gap); :func:`_matcher_cohort` chooses those the matcher takes.
 
     Parameters:
         image: 2-D float input.
@@ -360,10 +373,15 @@ def _detect_image_sources(
         isolation_outer_px: Outer radius of the isolation annulus (px).
         isolation_max_ratio: Largest allowed ratio of the annulus maximum's
             excess over the annulus mean to the peak's excess over it.
+        isolation_min_valid_fraction: Least fraction of the annulus that must hold a
+            valid response.
+        min_energy_fraction: Least fraction of the kernel's energy that the read pixels
+            must carry for the response to be valid.
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
-        missing_mask: ``True`` where a pixel of ``image`` is missing; the saturated-star fit
-            leaves those pixels out.
+        missing_mask: ``True`` where a pixel of ``image`` is unread; the response, the
+            isolation test, the centroid fit and the background around a source leave
+            those pixels out.
 
     Returns:
         List of ``_DetectedSource`` records, ordered by brightness
@@ -371,9 +389,11 @@ def _detect_image_sources(
     """
     kernel_size = 2 * centroid_box_half_px + 1
     kernel = gaussian_psf_kernel(sigma_px, size=kernel_size)
-    response = matched_filter_image(image, kernel=kernel)
+    response = masked_matched_filter_image(
+        image, missing_mask, kernel=kernel, min_energy_fraction=min_energy_fraction
+    )
     threshold = detection_sigma * image_noise_sigma
-    local_max = maximum_filter(response, size=kernel_size, mode='reflect')
+    local_max = maximum_filter(response, size=kernel_size, mode='constant', cval=-np.inf)
     candidate_mask = (
         (response == local_max)
         & (response > threshold)
@@ -382,6 +402,7 @@ def _detect_image_sources(
             inner_px=isolation_inner_px,
             outer_px=isolation_outer_px,
             max_ratio=isolation_max_ratio,
+            min_valid_fraction=isolation_min_valid_fraction,
         )
     )
     h, w = image.shape
@@ -393,22 +414,32 @@ def _detect_image_sources(
         u_lo = max(0, u_i - centroid_box_half_px)
         v_hi = min(h, v_i + centroid_box_half_px + 1)
         u_hi = min(w, u_i + centroid_box_half_px + 1)
-        box = image[v_lo:v_hi, u_lo:u_hi].astype(np.float64)
+        lost = missing_mask[v_lo:v_hi, u_lo:u_hi]
+        box = np.where(lost, 0.0, image[v_lo:v_hi, u_lo:u_hi].astype(np.float64))
         clipped = None if saturated_mask is None else saturated_mask[v_lo:v_hi, u_lo:u_hi]
-        if clipped is not None and clipped.any():
-            center = centroid_saturated(
+        if clipped is not None and not clipped.any():
+            clipped = None
+        if clipped is not None or lost.any():
+            center = centroid_fit_masked(
                 box,
                 clipped,
                 psf_sigma_px=sigma_px,
-                ignored=missing_mask[v_lo:v_hi, u_lo:u_hi],
+                ignored=lost,
                 max_core_px=kernel_size,
             )
             if center is not None:
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
                 continue
-        bg = float(np.median(box))
-        weights = np.clip(box - bg, 0.0, None)
+            if clipped is None:
+                # Lost light cannot be recovered by a moment; a star whose fit fails
+                # is left out rather than measured off its zero-filled pixels.
+                continue
+        # The sky around the source is that of the pixels read, and a lost pixel weighs
+        # nothing.  The response is valid only where the core is read, so the box holds
+        # read pixels.
+        bg = float(np.median(box[~lost]))
+        weights = np.where(lost, 0.0, np.clip(box - bg, 0.0, None))
         total = float(weights.sum())
         if total <= 0.0:
             continue
@@ -418,7 +449,24 @@ def _detect_image_sources(
         cu = float(np.sum(us[None, :] * weights) / total)
         out.append(_DetectedSource(v=cv, u=cu, peak_dn=float(response[v_i, u_i])))
     out.sort(key=lambda s: (-s.peak_dn, s.v, s.u))
-    return out
+    # A star whose core pixels are unread has no valid response at its own peak, but has
+    # one on each side of the gap, so two peaks can center the same star.  A centroid
+    # within SAME_SOURCE_PX of a brighter one is that source again.
+    # Walking in brightness order, a source not yet suppressed is kept and suppresses every
+    # later source strictly closer than SAME_SOURCE_PX.
+    if not out:
+        return []
+    tree = cKDTree(np.array([(source.v, source.u) for source in out], np.float64))
+    suppressed = np.zeros(len(out), bool)
+    distinct: list[_DetectedSource] = []
+    for i, source in enumerate(out):
+        if suppressed[i]:
+            continue
+        distinct.append(source)
+        for j in tree.query_ball_point((source.v, source.u), SAME_SOURCE_PX):
+            if j > i and math.hypot(source.v - out[j].v, source.u - out[j].u) < SAME_SOURCE_PX:
+                suppressed[j] = True
+    return distinct
 
 
 def _chance_agreement_floor(
@@ -995,9 +1043,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             # A star no offset in the search window puts on a read sensor pixel
             # cannot be seen, so it is left out of the catalog budget, the
             # false-lock trial count, and the catalog count of the confidence.
-            read_mask = np.asarray(context.sensor_mask_ext, bool) & ~np.asarray(
-                context.missing_data_mask_ext, bool
-            )
+            read_mask = ~context.unread_mask_ext
             margin_vu = search_window_for_obs(context)
             seeable = [f for f in usable if _seen_at_some_offset(f, read_mask, margin_vu)]
             if len(seeable) < len(usable):
@@ -1040,8 +1086,10 @@ class StarFieldFromCatalogNav(NavTechnique):
                 isolation_inner_px=isolation_inner_px,
                 isolation_outer_px=isolation_outer_px,
                 isolation_max_ratio=self.tuning.source_isolation_max_ratio,
+                isolation_min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
+                min_energy_fraction=self.tuning.min_read_energy_fraction,
                 saturated_mask=np.asarray(context.saturation_mask_ext, bool),
-                missing_mask=np.asarray(context.missing_data_mask_ext, bool),
+                missing_mask=context.unread_mask_ext,
             )
             n_all_sources = len(detected)
             brightest = detected[: self.tuning.max_sources]
@@ -1103,8 +1151,9 @@ class StarFieldFromCatalogNav(NavTechnique):
         noise already sits below that floor keeps the moment.  The brightness
         test is a per-detection integrated SNR over the fit box.  A detection whose
         fit box holds a saturated pixel also keeps its centroid, which is the fit of
-        :func:`~spindoctor.nav_model.stars.detection.centroid_saturated`: a PSF fit
-        over a clipped core is biased.
+        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`: a PSF fit
+        over a clipped core is biased.  So does one whose box holds a missing pixel,
+        whose centroid is the same masked fit: the PSF fit would read the fill as data.
 
         Detections whose fit fails (off the edge, too few good pixels, no
         convergence) silently fall back to the moment centroid.
@@ -1133,6 +1182,7 @@ class StarFieldFromCatalogNav(NavTechnique):
         )
         h, w = image.shape
         saturated = np.asarray(context.saturation_mask_ext, bool)
+        missing = context.unread_mask_ext
         refined = det_inliers.copy()
         n_refined = 0
         for i, (v, u) in enumerate(det_inliers):
@@ -1142,6 +1192,8 @@ class StarFieldFromCatalogNav(NavTechnique):
                 continue
             if saturated[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
                 continue  # clipped core: the PSF fit would model an intact one
+            if missing[v_pix - half : v_pix + half + 1, u_pix - half : u_pix + half + 1].any():
+                continue  # lost pixels: the fit would read their fill as sky
             if (
                 self._box_snr(image, v_pix, u_pix, half, noise_sigma)
                 > self.tuning.psf_refine_snr_max
@@ -1262,8 +1314,10 @@ class StarFieldFromCatalogNav(NavTechnique):
             # agreement with the catalog chose the triplet matcher's.
             det_points_arr = np.asarray([(s.v, s.u) for s in brightest], np.float64)
             det_dn = np.asarray([s.peak_dn for s in brightest], np.float64)
-            image_shape = np.asarray(context.image_ext).shape
-            image_area = float(image_shape[0] * image_shape[1])
+            # Detections fall on pixels that were read, so their density is over that
+            # area: the window of a windowed frame less the pixels lost in it, not the
+            # padded extended frame.
+            image_area = float(np.count_nonzero(~context.unread_mask_ext))
             wide = self._wide_offset_asterism_match(
                 det_points_arr=det_points_arr,
                 det_dn=det_dn,
@@ -1612,7 +1666,7 @@ class StarFieldFromCatalogNav(NavTechnique):
             ranked_catalog: The catalog features parallel to
                 ``cat_points_arr`` (supplies the ``#284`` photometry flags).
             context: Per-image NavContext (search-window bounds).
-            image_area: Image area in square pixels (detection-density
+            image_area: Sensor area in square pixels (detection-density
                 denominator for the false-lock model).
 
         Returns:

@@ -327,7 +327,7 @@ median 0.059 px. The PSF fit does worse, 0.106 px, because it models an intact c
 
 So every star technique centers a star whose box holds a pixel of
 :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` with
-:func:`~spindoctor.nav_model.stars.detection.centroid_saturated`. It fits a Gaussian,
+:func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`. It fits a Gaussian,
 integrated over each pixel and with its own width along each axis, plus a constant
 background, to the pixels of the box that did not clip, and leaves out the pixels the
 missing-data mask marks, whatever values they hold. A clipped pixel bounds the fit
