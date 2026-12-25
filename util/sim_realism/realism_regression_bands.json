@@ -3,7 +3,7 @@
     "runs": 10,
     "statistics": {
       "curve_divergences.star_profile.w1_normalized": {
-        "band": 0.00704,
+        "band": 0.00685,
         "spread": 0.0,
         "value": 0.342082
       },
@@ -23,7 +23,7 @@
         "value": 0.00108337
       },
       "divergences.artifact_spike_frac.sim_median": {
-        "band": 5.77e-05,
+        "band": 3.9e-05,
         "spread": 0.0,
         "value": 0.0019455
       },
@@ -33,9 +33,9 @@
         "value": 0.0455399
       },
       "divergences.frac_near_floor_ge_5s.sim_median": {
-        "band": 0.00195,
+        "band": 0.00191,
         "spread": 0.0,
-        "value": 0.0970612
+        "value": 0.0953522
       },
       "divergences.frac_saturated_ge_5s.real_median": {
         "band": 0.0,
@@ -73,12 +73,12 @@
         "value": 0.565389
       },
       "divergences.star_ee50.sim_median": {
-        "band": 0.00802,
+        "band": 0.00792,
         "spread": 0.0,
-        "value": 0.400963
+        "value": 0.395645
       },
       "divergences.star_ee50.w1_normalized": {
-        "band": 0.055,
+        "band": 0.0538,
         "spread": 0.0,
         "value": 2.68949
       },
@@ -93,7 +93,7 @@
         "value": 0.675733
       },
       "divergences.star_ee80.w1_normalized": {
-        "band": 0.0136,
+        "band": 0.00913,
         "spread": 0.0,
         "value": 0.456016
       }

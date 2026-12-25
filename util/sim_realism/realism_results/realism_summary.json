@@ -1,5 +1,5 @@
 {
-  "code_commit": "9eada4a46ded88abe3f28234eb0c732f31828bfc",
+  "code_commit": "72166889a2d8f285e574c855e6f267137bed26bf",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -534,11 +534,11 @@
           "n_catalog_predicted": 4,
           "n_detected_sources": 30,
           "n_inliers": 3,
-          "n_triplets_evaluated": 52,
+          "n_triplets_evaluated": 49,
           "rotation_below_separability_floor": false,
           "side": "real",
           "technique": "StarFieldFromCatalogNav",
-          "wide_offset_false_lock_expectation": 5.953090234586437e-07,
+          "wide_offset_false_lock_expectation": 1.1630565038691117e-06,
           "wide_offset_lock": true
         },
         {
@@ -574,7 +574,7 @@
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
-          "wide_offset_false_lock_expectation": 6.615679115992123e-08,
+          "wide_offset_false_lock_expectation": 1.2925948192395183e-07,
           "wide_offset_lock": true
         },
         {
@@ -632,7 +632,7 @@
         {
           "blob_count": 1,
           "body_extent_px": 765.0896007115361,
-          "body_snr_inside_predicted_bbox": 205.32435533527683,
+          "body_snr_inside_predicted_bbox": 205.3250324465073,
           "confidence": 0.4,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
@@ -701,41 +701,41 @@
           "confidence": 0.5,
           "image_id": "N1634226853_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_pos_err_px": 0.644986705955334,
+          "median_pos_err_px": 0.6449867031316096,
           "n_stars_used": 1,
           "residual_scatter_px": 0.0,
           "side": "sim",
           "technique": "StarRefineNav"
         },
         {
-          "coarse_peak_fraction": 0.5361884368308352,
-          "confidence": 0.706283965503257,
+          "coarse_peak_fraction": 0.633265513733469,
+          "confidence": 0.84,
           "edge_count": 3,
           "image_id": "N1863267861_1_CALIB",
           "instrument": "coiss_calib_nac",
           "is_rank_1": true,
-          "lm_converged": true,
-          "per_edge_dt_median_max": 50.0,
-          "per_edge_dt_rms_mean": 27.979653006894015,
-          "per_edge_dt_rms_summed": 83.93895902068205,
+          "lm_converged": false,
+          "per_edge_dt_median_max": 0.962167918826302,
+          "per_edge_dt_rms_mean": 0.8803032968736696,
+          "per_edge_dt_rms_summed": 1.7606065937473392,
           "side": "real",
-          "sigma_orbit_radial_px": 9.792221586890271,
+          "sigma_orbit_radial_px": 9.723371797487085,
           "technique": "RingEdgeNav",
           "total_edge_length_px": 2482.0
         },
         {
-          "coarse_peak_fraction": 0.7769683026584867,
-          "confidence": 0.750407439965396,
+          "coarse_peak_fraction": 0.9898891063274625,
+          "confidence": 0.84,
           "edge_count": 6,
           "image_id": "N1863267861_1_CALIB",
           "instrument": "coiss_calib_nac",
           "is_rank_1": false,
           "lm_converged": false,
-          "per_edge_dt_median_max": 0.010650037438381332,
-          "per_edge_dt_rms_mean": 24.74222487229629,
-          "per_edge_dt_rms_summed": 148.45334923377774,
+          "per_edge_dt_median_max": 0.01088434438247532,
+          "per_edge_dt_rms_mean": 0.09070528036086235,
+          "per_edge_dt_rms_summed": 0.5442316821651741,
           "side": "sim",
-          "sigma_orbit_radial_px": 0.007672576300690522,
+          "sigma_orbit_radial_px": 0.007671885898276925,
           "technique": "RingEdgeNav",
           "total_edge_length_px": 7824.0
         },
@@ -766,12 +766,12 @@
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9323771576279006,
+          "confidence": 0.9322295580798141,
           "image_id": "N1863267861_1_CALIB",
           "instrument": "coiss_calib_nac",
-          "median_pos_err_px": 0.18964002776751576,
+          "median_pos_err_px": 0.19252722061647598,
           "n_stars_used": 4,
-          "residual_scatter_px": 0.21850093782599617,
+          "residual_scatter_px": 0.21850093782599914,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -2296,7 +2296,7 @@
         {
           "blob_count": 1,
           "body_extent_px": 869.0568526758252,
-          "body_snr_inside_predicted_bbox": 261.1779407661747,
+          "body_snr_inside_predicted_bbox": 261.17751454532845,
           "confidence": 0.4,
           "image_id": "W1637520502_1_CALIB",
           "instrument": "coiss_calib_wac",
@@ -3038,11 +3038,11 @@
           "confidence": 0.95,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_residual_px": 0.3044202953528751,
+          "median_residual_px": 0.3040841310323995,
           "n_catalog_predicted": 30,
           "n_detected_sources": 30,
-          "n_inliers": 26,
-          "n_triplets_evaluated": 69706,
+          "n_inliers": 25,
+          "n_triplets_evaluated": 69326,
           "rotation_below_separability_floor": false,
           "side": "real",
           "technique": "StarFieldFromCatalogNav",
@@ -3061,12 +3061,12 @@
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9397737721212045,
+          "confidence": 0.9396332495028527,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_pos_err_px": 0.34008488659416014,
-          "n_stars_used": 78,
-          "residual_scatter_px": 0.5660615354640287,
+          "median_pos_err_px": 0.3431466986174057,
+          "n_stars_used": 75,
+          "residual_scatter_px": 0.5333353833774276,
           "side": "real",
           "technique": "StarRefineNav"
         },
@@ -3074,11 +3074,11 @@
           "confidence": 0.95,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_residual_px": 0.11253784077098364,
+          "median_residual_px": 0.11636550483893257,
           "n_catalog_predicted": 30,
           "n_detected_sources": 30,
-          "n_inliers": 25,
-          "n_triplets_evaluated": 68802,
+          "n_inliers": 28,
+          "n_triplets_evaluated": 69985,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -3086,23 +3086,23 @@
           "wide_offset_lock": false
         },
         {
-          "brightness_margin_mag": 2.420118792144209,
+          "brightness_margin_mag": -3.2401590440277843,
           "confidence": 0.8,
           "detection_peak_ratio": 0.0,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "predicted_snr": 15450.944154140543,
-          "residual_px": 0.049531612622395485,
+          "predicted_snr": 781.4323839615231,
+          "residual_px": 0.035885429779073726,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9493387378178679,
+          "confidence": 0.9491784422840873,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_pos_err_px": 0.11406899044097726,
-          "n_stars_used": 50,
-          "residual_scatter_px": 0.11681083830575269,
+          "median_pos_err_px": 0.11817755087412532,
+          "n_stars_used": 51,
+          "residual_scatter_px": 0.12125637891834969,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3573,7 +3573,7 @@
           "n_catalog_predicted": 19,
           "n_detected_sources": 30,
           "n_inliers": 7,
-          "n_triplets_evaluated": 14459,
+          "n_triplets_evaluated": 14834,
           "rotation_below_separability_floor": false,
           "side": "real",
           "technique": "StarFieldFromCatalogNav",
@@ -3609,7 +3609,7 @@
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
-          "n_triplets_evaluated": 1020,
+          "n_triplets_evaluated": 982,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -6406,5 +6406,5 @@
       }
     }
   },
-  "runtime_sec": 4683.9
+  "runtime_sec": 6047.5
 }
