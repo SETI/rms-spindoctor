@@ -459,6 +459,10 @@ class BodyPanel:
         )
         for row in self.rows().values():
             row.before_set = self._refresh
+        # A new transit takes the radius of the scene as it stands when Add is clicked.
+        self.groups['Textures'].lists['transits'].new_entry = lambda: new_transit_entry(
+            self._scene(), self.index
+        )
 
     @property
     def widget(self) -> QWidget:
@@ -533,9 +537,8 @@ class BodyPanel:
             controls.mark_refused(reasons)
 
     def _show_scene_size(self, scene: Mapping[str, Any]) -> None:
-        """Show the size the range gives, and give a new transit the radius it takes."""
+        """Show the size the range gives."""
         self.range_info.setText(body_range_info(scene, self.index))
-        self.groups['Textures'].lists['transits'].new_entry = new_transit_entry(scene, self.index)
 
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""

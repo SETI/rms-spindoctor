@@ -588,3 +588,13 @@ def test_the_editor_shows_the_law_and_exponent_saturn_is_drawn_with() -> None:
     shown = body_effective_values(scene, 0)
     assert shown['photometric_law'] == 'minnaert'
     assert shown['minnaert_k'] == pytest.approx(0.88)
+
+
+def test_an_added_transit_uses_the_range_as_edited_just_before(model: Any) -> None:
+    """A range edit made just before Add gives the new transit the radius of the new range."""
+    panel = _loaded(model, {'semi_a_km': 20.0, 'range_km': 1.0e6, 'semi_b_km': 15.0})
+    _set(panel.rows()['range_km'], 2.0e6)
+    panel.groups['Textures'].lists['transits'].add_button.click()
+    panel.save(model.sim_params)
+    transits = model.sim_params['bodies'][0]['transits']
+    assert transits == [{'shadow': {'radius_km': pytest.approx(5.0 * 2.0e6 / _ONE_KM_PIXEL)}}]
