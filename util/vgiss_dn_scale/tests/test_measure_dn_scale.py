@@ -150,7 +150,7 @@ def test_pair_noise_finds_the_line_sigma() -> None:
 
 
 def test_pair_noise_of_saturated_frames_is_empty() -> None:
-    """Frames with too few usable lines give no result."""
+    """Frames with too few usable lines give an empty result."""
     full = np.full((800, 800), 255, dtype=np.uint8)
     assert _pair_noise(full, full) == {}
 

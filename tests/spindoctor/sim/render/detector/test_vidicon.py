@@ -80,7 +80,7 @@ def test_residual_image_adds_a_displaced_ghost() -> None:
 
 
 def test_residual_image_does_not_wrap_at_the_edge() -> None:
-    """A source in the last column leaves no ghost in the first column."""
+    """A source in the last column leaves the first column free of a ghost."""
     signal = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     signal[30, _SIZE - 1] = 100.0
     add_residual_image(signal, amplitude=0.1, prior='self_offset', offset_v=0, offset_u=1)

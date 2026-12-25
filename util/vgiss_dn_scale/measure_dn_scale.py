@@ -456,7 +456,7 @@ def _frame_response(row: dict[str, Any], k_dn_per_if: float, bias_dn: float) -> 
 
 
 def _header_value(header: str, pattern: str) -> str:
-    """The first group of ``pattern`` in a VICAR header, or a ValueError naming the pattern."""
+    """The first group of ``pattern`` in a VICAR header, or a ValueError that cites the pattern."""
     found = re.search(pattern, header)
     if found is None:
         raise ValueError(f'VICAR header has no match for {pattern}')

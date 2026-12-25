@@ -6,9 +6,9 @@ Usage::
 
 The archive's processing document (``DOCUMENT/PROCESSING.TXT``, section DESPIKE) says the step
 "erases spikes from the data" by "identifying pixels that differ by too much from their
-neighbors" and replacing each with "the average of the nearest neighbors", and gives no
-threshold or neighborhood.  This tool measures both from the RAW and CLEANED products of the
-frames behind the Voyager 2 star measurements (``util/star_photometry/voyager_2_*_psf``).
+neighbors" and replacing each with "the average of the nearest neighbors", and does not state a
+threshold or a neighborhood.  This tool measures both from the RAW and CLEANED products of
+frames of each camera (see Frames below).
 
 **Candidates.**  A pixel is a candidate when it exceeds both of its horizontal neighbors (the
 pixels before and after it on its line) in the RAW product; its margin ``m`` is its DN less the
