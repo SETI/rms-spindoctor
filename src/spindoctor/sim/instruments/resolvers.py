@@ -990,7 +990,7 @@ def resolve_optics_cover_factor(instrument: str | None, filter_name: str | None)
         The rate through the combination with the cover on over its rate with the cover off.
 
     Raises:
-        FilterCatalogError: If the camera's entry states no optics cover, or the combination
+        FilterCatalogError: If the camera's entry does not state an optics cover, or the combination
             is not in its table.
         ValueError: If the instrument is not in the catalog.
     """

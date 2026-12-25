@@ -139,8 +139,8 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
 
     A camera with a passband table gives the solar-weighted mean wavelength of the
     combination's passband (:attr:`Passband.effective_wavelength_nm`).  Any other camera
-    gives the wavelength its entry states for the filter (``effective_wavelength_nm``),
-    which is the value of a published source and is not computed.  A scene that names no
+    gives the wavelength stated by its entry for the filter (``effective_wavelength_nm``),
+    which is the value of a published source and is not computed.  A scene without a
     filter takes the camera's clear combination.
 
     Parameters:

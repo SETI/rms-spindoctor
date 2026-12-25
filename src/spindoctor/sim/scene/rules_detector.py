@@ -168,7 +168,7 @@ def _check_optics_cover(
 
     Raises:
         SimSceneValidationError: If the scene closes the cover on a camera whose entry
-            states none, or renders through a chain that the cover does not scale.
+            states none, or renders through a chain that is not scaled by the cover.
     """
     if not detector.optics_cover:
         return
@@ -178,7 +178,7 @@ def _check_optics_cover(
         raise SimSceneValidationError.for_key(
             source,
             f'detector.optics_cover is refused on instrument {scene.instrument!r}, whose '
-            'entry states no optics cover',
+            'entry does not state an optics cover',
             at='detector.optics_cover',
             reads=reads,
         )

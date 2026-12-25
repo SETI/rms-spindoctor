@@ -2044,7 +2044,19 @@ The keys of an entry, all directly under the instrument's top-level key:
        wavelength-dependent body property such as Titan's haze weights by the
        solar spectrum beside it, and whose effective wavelength chooses a body's
        measured Minnaert curve; ``util/passbands/build_passbands.py`` builds the
-       tables from the camera team's calibration files).
+       tables from the camera team's calibration files), optionally
+       ``reference_sun_distance_au`` and ``default_sun_distance_body`` (the Sun
+       distance at which the table holds, and the body whose distance a scene
+       takes when it states none), and optionally ``optics_cover_factor`` (each
+       combination's rate with the camera's optics cover on over its rate with it
+       off, which a scene applies with ``detector.optics_cover``).
+   * - ``effective_wavelength_nm``
+     - no
+     - The wavelength in nm of each filter, from a published source, keyed by the
+       filter's name as the frame labels spell it, with ``CLEAR`` for the one passband
+       of a camera without a filter table. It chooses a body's measured Minnaert curve
+       for a camera whose ``filters`` has no passband table, which an entry with one
+       leaves out. A filter left out takes the default curve.
    * - ``realism_cohort``
      - no
      - The image library's ``{mission, camera}`` pairs, with an optional
@@ -3654,13 +3666,16 @@ emission. Each curve states the effective wavelength of the passband it was meas
 the cameras the frames come from.
 
 *Which curve.*  The scene's camera and filter give an effective wavelength
-(``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``, the solar-weighted
-mean wavelength of the camera's passband table; the Cassini values are in the
-:ref:`Cassini ISS chapter <coiss-effective-wavelengths>`). A scene that
+(``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
+passband table gives the solar-weighted mean wavelength of the scene's combination; the
+Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
+camera gives the wavelength that its entry states for the filter, a published value: the
+center wavelengths of the Voyager ISS filters (:ref:`Voyager ISS chapter
+<vgiss-filter-wavelengths>`) and the Galileo SSI filters (:ref:`Galileo SSI chapter
+<gossi-filter-wavelengths>`), and the pivot wavelength of LORRI's one passband. A scene that
 names no filter takes its camera's clear combination. The curve whose wavelength is nearest
 applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve. Only the Cassini ISS cameras have passband tables,
-so a scene of any other camera takes the default curve.
+which for Saturn is the CL1+CL2 curve.
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -6448,13 +6463,21 @@ for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars
 star zero point fit, at which the table's rate for a surface agrees with the stars'
 calibrated rates (see :ref:`the Cassini ISS chapter <coiss-effective-wavelengths>`). A
 scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
-that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
+that leaves out both takes the camera's default body, Saturn for Cassini. The Galileo SSI
+camera states 5.2 AU, the range of its published table, and takes Jupiter. A camera without a
 reference distance keeps the nominal scale its instrument entry declares
 (``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys does not depend on the filter, and neither do body
 photometry, star color, or the PSF.
+
+``optics_cover`` closes the camera's protective optics cover, false by default. A camera
+whose entry states ``filters.optics_cover_factor`` (the Galileo SSI camera, see :ref:`its
+chapter <gossi-optics-cover>`) takes it: the surface rate of the scene's filter and the star
+zero point are multiplied by the factor of that filter, the rate with the cover on over the
+rate with it off. A scene that sets it on another camera, or renders through the vidicon
+chain, is a validation error.
 
 ``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
 default: how many magnitudes brighter each star renders per magnitude of its B-V above

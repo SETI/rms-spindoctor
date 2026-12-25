@@ -891,6 +891,6 @@ def test_the_optics_cover_scales_the_surface_and_the_stars_by_the_report_ratio()
 def test_the_validator_refuses_the_optics_cover_where_it_has_no_effect(
     instrument: str, detector: dict[str, Any], message: str
 ) -> None:
-    """A camera whose entry states no cover, and a chain the cover does not scale, are refused."""
+    """A camera without a stated cover, and a chain that the cover leaves unscaled, are refused."""
     with pytest.raises(SimSceneValidationError, match=message):
         validate_sim_params(_scene(instrument, detector=detector))
