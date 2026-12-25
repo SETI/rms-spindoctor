@@ -1831,6 +1831,22 @@ def test_the_residual_correlation_area_counts_only_read_pairs() -> None:
     assert _residual_correlation_area(resid, read) == _residual_correlation_area(garbage, read)
 
 
+def test_the_residual_correlation_area_divides_each_lag_by_its_read_pairs() -> None:
+    """Each lag is averaged over its own read pairs, not over the zero-lag pair count.
+
+    Only the first four columns are read: ``[1, 1, -1, -1]`` on even rows and the negation
+    on odd rows.  Along u, lag 1 has three read pairs with products summing to 1, so its
+    correlation is 1/3 and the length is 1 + 2/3; lag 2 is negative and ends the lobe.
+    Along v, lag 1 is -1, so the length is 1.  The area is 5/3; dividing lag 1 by the four
+    zero-lag pairs instead would give 3/2.
+    """
+    row = np.array([1.0, 1.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0])
+    resid = np.array([row if v % 2 == 0 else -row for v in range(8)])
+    read = np.zeros((8, 8), dtype=bool)
+    read[:, :4] = True
+    assert _residual_correlation_area(resid, read) == pytest.approx(5.0 / 3.0)
+
+
 def test_covariance_of_a_model_varying_along_v_is_degenerate_over_a_rectangle() -> None:
     """A model with no u structure gives no u constraint at the sides of a read rectangle."""
     size = 64
