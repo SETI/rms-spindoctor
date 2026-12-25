@@ -84,12 +84,12 @@ _SYSTEM_KEYS = tuple(
 )
 # The feature rows whose limits depend on other rows, and the spoke rows likewise.
 _ORBIT_LIMITED = (
-    'orbit.a_px',
-    'orbit.ae_px',
-    'orbit_error.delta_a_px',
-    'orbit_error.delta_ae_px',
+    'orbit.a_km',
+    'orbit.ae_km',
+    'orbit_error.delta_a_km',
+    'orbit_error.delta_ae_km',
 )
-_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_px', 'azimuthal.spokes.r_outer_px')
+_SPOKES_LIMITED = ('azimuthal.spokes.r_inner_km', 'azimuthal.spokes.r_outer_km')
 
 
 def _effective_name(entry: Mapping[str, Any], position: int) -> str:
@@ -247,9 +247,8 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
     """The size that the ring system's range gives, in words, for the label beside its range.
 
     The text gives the km that one ring-plane pixel spans.  When the system has features, it
-    also gives the radius of the outermost one in pixels and in km: a feature given in km
-    is converted to pixels, and one given in pixels to km.  The outermost feature is the
-    one with the largest semimajor axis, counting a band's outer orbit.
+    also gives the radius of the outermost one in pixels and in km.  The outermost feature is
+    the one with the largest semimajor axis, counting a band's outer orbit.
 
     Parameters:
         scene: A scene mapping.
@@ -270,20 +269,61 @@ def ring_system_range_info(scene: Mapping[str, Any]) -> str:
     for feature in system.features or ():
         for orbit in (feature.orbit, getattr(feature, 'outer_orbit', None)):
             if orbit is not None:
-                radii_km.append(orbit.a if orbit.unit == 'km' else orbit.a * km_per_pixel)
+                radii_km.append(orbit.a)
     if radii_km:
         outer_km = max(radii_km)
         text += f'; outermost feature at {outer_km / km_per_pixel:.5g} px ({outer_km:.5g} km)'
     return text
 
 
-def _step(row: FieldRow) -> float:
-    """The step of a number row, which a strict bound keeps between two values."""
-    return float(typing.cast(Any, row.editor).singleStep())
+def _steps(row: FieldRow) -> int:
+    """How many of a number row's smallest increments make one unit."""
+    return int(10 ** int(typing.cast(Any, row.editor).decimals()))
+
+
+def _below(row: FieldRow, bound: float, *, valid: Callable[[float], bool] | None = None) -> float:
+    """The largest value a number row can show that lies strictly below ``bound``.
+
+    Parameters:
+        row: The number row.
+        bound: The value the row must stay below.
+        valid: The rule the value must pass, written with validation's own arithmetic, for
+            a bound computed by a subtraction whose rounding can land on the grid value.
+
+    Returns:
+        The row's largest allowed value.
+    """
+    steps = _steps(row)
+    index = round(bound * steps)
+    if index / steps >= bound or (valid is not None and not valid(index / steps)):
+        index -= 1
+    return index / steps
+
+
+def _above(row: FieldRow, bound: float, *, valid: Callable[[float], bool] | None = None) -> float:
+    """The smallest value a number row can show that lies strictly above ``bound``.
+
+    Parameters:
+        row: The number row.
+        bound: The value the row must stay above.
+        valid: The rule the value must pass, as for :func:`_below`.
+
+    Returns:
+        The row's smallest allowed value.
+    """
+    steps = _steps(row)
+    index = round(bound * steps)
+    if index / steps <= bound or (valid is not None and not valid(index / steps)):
+        index += 1
+    return index / steps
 
 
 def _shown(row: FieldRow) -> float:
-    """The value shown by a number row: the scene's value, or the renderer's when unset."""
+    """A number row's value: the scene's exact value when it sets the key, which may be finer
+    than the control shows, else the value the control shows (the renderer's)."""
+    value = row.value() if row.is_set() else None
+    if isinstance(value, (int, float)):
+        return float(value)
     return float(typing.cast(Any, row.editor).value())
 
 
@@ -448,22 +488,41 @@ class RingFeaturePanel:
         """Keep the drawn orbit closed, with a positive semimajor axis, as validation
         requires."""
         rows = self.rows()
-        a_row, ae_row = rows['orbit.a_px'], rows['orbit.ae_px']
+        a_row, ae_row = rows['orbit.a_km'], rows['orbit.ae_km']
         a, ae = _shown(a_row), _shown(ae_row)
-        delta_a_row, delta_ae_row = rows['orbit_error.delta_a_px'], rows['orbit_error.delta_ae_px']
+        delta_a_row, delta_ae_row = rows['orbit_error.delta_a_km'], rows['orbit_error.delta_ae_km']
         ae_set = ae if ae_row.is_set() else 0.0
         delta_a = _shown(delta_a_row) if delta_a_row.is_set() else 0.0
         delta_ae = _shown(delta_ae_row) if delta_ae_row.is_set() else 0.0
         # The drawn eccentric amplitude is clamped at zero, and the drawn semimajor axis
         # must exceed it.
+        # Each bound is a difference, so each value offered is also checked with the sums
+        # validation computes.
         drawn_ae = max(0.0, ae_set + delta_ae)
-        limit_row(ae_row, high=min(a - _step(ae_row), a + delta_a - delta_ae - _step(ae_row)))
-        low_a = drawn_ae - delta_a + _step(a_row)
+        limit_row(
+            ae_row,
+            high=_below(
+                ae_row,
+                min(a, a + delta_a - delta_ae),
+                valid=lambda value: max(0.0, value + delta_ae) < a + delta_a,
+            ),
+        )
+        low_a = drawn_ae - delta_a
         if ae_row.is_set():
-            low_a = max(low_a, ae + _step(a_row))
-        limit_row(a_row, low=low_a)
-        limit_row(delta_a_row, low=drawn_ae - a + _step(delta_a_row))
-        limit_row(delta_ae_row, high=a + delta_a - ae_set - _step(delta_ae_row))
+            low_a = max(low_a, ae)
+        limit_row(a_row, low=_above(a_row, low_a, valid=lambda value: drawn_ae < value + delta_a))
+        limit_row(
+            delta_a_row,
+            low=_above(delta_a_row, drawn_ae - a, valid=lambda value: drawn_ae < a + value),
+        )
+        limit_row(
+            delta_ae_row,
+            high=_below(
+                delta_ae_row,
+                a + delta_a - ae_set,
+                valid=lambda value: max(0.0, ae_set + value) < a + delta_a,
+            ),
+        )
 
     def _duplicate_name(self, feature: dict[str, Any]) -> str | None:
         """Why ``feature`` would share a name with another feature, or None when it would
@@ -593,6 +652,6 @@ class RingSystemPanel(BlockPanel):
     def _tie_spokes(self) -> None:
         """Keep the spokes' inner radius below their outer radius, as validation requires."""
         rows = self.controls.all_rows()
-        inner, outer = rows['azimuthal.spokes.r_inner_px'], rows['azimuthal.spokes.r_outer_px']
-        limit_row(inner, high=_shown(outer) - _step(inner))
-        limit_row(outer, low=_shown(inner) + _step(outer))
+        inner, outer = rows['azimuthal.spokes.r_inner_km'], rows['azimuthal.spokes.r_outer_km']
+        limit_row(inner, high=_below(inner, _shown(outer)))
+        limit_row(outer, low=_above(outer, _shown(inner)))

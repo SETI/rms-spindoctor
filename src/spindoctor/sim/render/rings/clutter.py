@@ -15,6 +15,7 @@ from spindoctor.sim.render.rings.profiles import FOOTPRINT_HALF_WIDTH_PX
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_ring import (
+    DEFAULT_MOONLET_RADIUS_PX,
     RingAzimuthal,
     RingMoonlet,
     RingMoonletPropeller,
@@ -39,7 +40,11 @@ _GAUSSIAN_UNDERFLOW_SIGMAS: float = 40.0
 
 
 def propeller_radial_reach(
-    moonlet: RingMoonlet, propeller: RingMoonletPropeller, *, grid: RenderGrid
+    moonlet: RingMoonlet,
+    propeller: RingMoonletPropeller,
+    *,
+    grid: RenderGrid,
+    km_per_pixel: float,
 ) -> tuple[float, float]:
     """Return a propeller's center radius and how far its lobes reach from it.
 
@@ -49,13 +54,14 @@ def propeller_radial_reach(
     Parameters:
         moonlet: The moonlet (placement).
         propeller: The moonlet's propeller.
-        grid: The render grid, which converts the scene's pixel lengths.
+        grid: The render grid, which converts ring-plane pixels to render pixels.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
         ``(center, reach)`` in render-grid ring-plane units.
     """
-    center = grid.to_render(float(moonlet.a_px))
-    width = grid.to_render(float(propeller.width_px))
+    center = grid.to_render(moonlet.a_km / km_per_pixel)
+    width = grid.to_render(propeller.width_km / km_per_pixel)
     return center, width * (1.0 + _GAUSSIAN_UNDERFLOW_SIGMAS)
 
 
@@ -70,6 +76,7 @@ def azimuthal_intensity_factor(
     r: NDArrayFloatType,
     lam: NDArrayFloatType,
     grid: RenderGrid,
+    km_per_pixel: float,
     spokes_seed: int,
 ) -> NDArrayFloatType:
     """The truth-side azimuthal brightness factor (intensity only, never tau).
@@ -78,7 +85,7 @@ def azimuthal_intensity_factor(
       the self-gravity-wake quadrant asymmetry.
     - ``spokes``: ``count`` seeded wedges, azimuthally sharp (quartic wedge
       profile) and radially broad (sin^2 envelope over
-      ``r_inner_px..r_outer_px``),
+      ``r_inner_km..r_outer_km``),
       each with a drawn contrast in ``[0.5, 1] * contrast`` (negative for
       the dark low-phase appearance) and a drawn width in ``[0.5, 1.5] *
       width_deg``.
@@ -90,7 +97,8 @@ def azimuthal_intensity_factor(
         azimuthal: The ring system's azimuthal structure.
         r: Per-pixel ring-plane radii on the render grid.
         lam: Per-pixel ring-plane longitudes (radians).
-        grid: The render grid, which converts the spoke radial band to render pixels.
+        grid: The render grid, which converts ring-plane pixels to render pixels.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         spokes_seed: The spoke field's realization seed.
 
     Returns:
@@ -107,8 +115,8 @@ def azimuthal_intensity_factor(
     if spokes is not None:
         rng = np.random.default_rng(spokes_seed)
         count = int(spokes.count)
-        r_inner = grid.to_render(float(spokes.r_inner_px))
-        r_outer = grid.to_render(float(spokes.r_outer_px))
+        r_inner = grid.to_render(spokes.r_inner_km / km_per_pixel)
+        r_outer = grid.to_render(spokes.r_outer_km / km_per_pixel)
         contrast = float(spokes.contrast)
         width_deg = float(spokes.width_deg)
         band = np.clip((r - r_inner) / max(r_outer - r_inner, 1e-12), 0.0, 1.0)
@@ -134,13 +142,14 @@ def propeller_tau_factor(
     r: NDArrayFloatType,
     lam: NDArrayFloatType,
     grid: RenderGrid,
+    km_per_pixel: float,
 ) -> NDArrayFloatType:
     """A propeller's multiplicative tau disturbance around its moonlet.
 
-    Two Gaussian lobes straddle the moonlet radially by ``width_px`` and
+    Two Gaussian lobes straddle the moonlet radially by ``width_km`` and
     azimuthally by ``length_deg / 2`` in opposite senses (the leading lobe
     outward, the trailing lobe inward -- the stylized S shape of a real
-    propeller), each with radial sigma ``width_px`` and azimuthal sigma
+    propeller), each with radial sigma ``width_km`` and azimuthal sigma
     ``length_deg / 4``.  ``contrast`` scales the disturbance: negative
     values carve the local partial gaps a physical propeller opens, positive
     values pile density up.  The factor clips at zero.
@@ -150,15 +159,16 @@ def propeller_tau_factor(
         propeller: The moonlet's propeller.
         r: Per-pixel ring-plane radii on the render grid.
         lam: Per-pixel ring-plane longitudes (radians).
-        grid: The render grid, which converts the scene's pixel lengths.
+        grid: The render grid, which converts ring-plane pixels to render pixels.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
         The per-pixel multiplicative tau factor (non-negative).
     """
-    a_m = grid.to_render(float(moonlet.a_px))
+    a_m = grid.to_render(moonlet.a_km / km_per_pixel)
     lam_m = math.radians(float(moonlet.lam_deg))
     length = math.radians(float(propeller.length_deg))
-    width = grid.to_render(float(propeller.width_px))
+    width = grid.to_render(propeller.width_km / km_per_pixel)
     contrast = float(propeller.contrast)
     sigma_lam = length / 4.0
     disturbance = np.zeros_like(r)
@@ -177,10 +187,11 @@ def moonlet_disc_coverage(
     center_u: float,
     projection: RingProjection,
     grid: RenderGrid,
+    km_per_pixel: float,
 ) -> tuple[tuple[slice, slice], NDArrayFloatType] | None:
     """A moonlet's anti-aliased disc coverage, bounded to its sky box.
 
-    The moonlet sits in the ring plane at polar placement ``(a_px, lam_deg)``,
+    The moonlet sits in the ring plane at polar placement ``(a_km, lam_deg)``,
     projected to the sky through the shared projection; the disc is drawn in
     sky coordinates (a body, not a ring-plane band, so it does not
     foreshorten with the ring).  The coverage ramps across one render-grid
@@ -198,7 +209,8 @@ def moonlet_disc_coverage(
         center_v: Ring-system center v on the render grid.
         center_u: Ring-system center u on the render grid.
         projection: The view on the render grid.
-        grid: The render grid, which converts the scene's pixel lengths.
+        grid: The render grid, which converts ring-plane pixels to render pixels.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
         ``((v_slice, u_slice), coverage)`` with the box-sized per-pixel
@@ -206,9 +218,11 @@ def moonlet_disc_coverage(
         moonlet lies at or behind a perspective camera.
     """
     size_v, size_u = shape
-    a_m = grid.to_render(float(moonlet.a_px))
+    a_m = grid.to_render(moonlet.a_km / km_per_pixel)
     lam_m = math.radians(float(moonlet.lam_deg))
-    radius = grid.to_render(float(declared_value(moonlet, 'radius_px')))
+    radius = grid.to_render(
+        DEFAULT_MOONLET_RADIUS_PX if moonlet.radius_km is None else moonlet.radius_km / km_per_pixel
+    )
     dv, du = ring_sky_from_plane(np.asarray([a_m]), np.asarray([lam_m]), projection=projection)
     if not (math.isfinite(float(dv[0])) and math.isfinite(float(du[0]))):
         # In perspective, a moonlet at or behind the camera is out of view.

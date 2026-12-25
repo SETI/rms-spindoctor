@@ -84,7 +84,6 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import (
-    DEFAULT_RING_KM_PER_PIXEL,
     IdealizedRingSystem,
     PhaseAngle,
 )
@@ -870,8 +869,7 @@ class IdealizedScene:
         'one by more than a subpixel of its drawing. A ring system with a navigable feature '
         'is drawn in perspective when the move reaches 0.01 pixel, because the navigator '
         'predicts its edges from the pinhole camera. The camera stands one focal length '
-        "(the reciprocal of the frame's plate scale) from each object's center. A ring "
-        'system without a range is drawn orthographically in ring-plane pixels.',
+        "(the reciprocal of the frame's plate scale) from each object's center.",
         default='auto',
     )
 
@@ -929,7 +927,7 @@ def body_range_km(
 ) -> float:
     """The range of the scene's body at ``index``, in km.
 
-    A body with ``range_km`` has it, and the planet that carries a ring system with a range
+    A body with ``range_km`` has it, and the planet that carries a ring system
     sits at the ring system's range.  A named body that the body-shape table lists with
     radii sits where the mean of those radii spans the mean of its pixel semi-axes (a, b,
     and c, with c at its default).  The ratio of means does not depend on which axis is
@@ -954,7 +952,6 @@ def body_range_km(
     ring = scene.ring_system
     if (
         ring is not None
-        and ring.range_km is not None
         and ring.planet is not None
         and body.name_at(index).upper() == ring.planet.upper()
     ):
@@ -998,9 +995,6 @@ def body_km_per_pixel(
 def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
     """The km one ring-plane pixel spans: the system's range times the frame's scale.
 
-    A ring system without a range is drawn orthographically in pixel units, and its
-    scale is :data:`DEFAULT_RING_KM_PER_PIXEL`.
-
     Parameters:
         scene: A scene or the navigator's view of it, with a ring system.
         readout: The frame's readout binning and plate scale override.
@@ -1010,8 +1004,6 @@ def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
     """
     ring = scene.ring_system
     assert ring is not None
-    if ring.range_km is None:
-        return DEFAULT_RING_KM_PER_PIXEL
     return float(ring.range_km) * frame_rad_per_px(scene, readout)
 
 

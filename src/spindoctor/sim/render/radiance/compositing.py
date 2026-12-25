@@ -237,16 +237,13 @@ def check_ring_system_ambiguity(
     painted_items: list[tuple[str, NDArrayBoolType, bool]],
     halo_check_items: list[tuple[str, bool, HaloScreen]],
     ring_mask: NDArrayBoolType,
-    *,
-    ring_explicit: bool,
 ) -> None:
     """Fail when the ring system overlaps bodies or halos without depths.
 
-    Per-pixel depth ordering against a body needs an explicit ``range_km`` on
-    both the ring system and the body.  A body's translucent halo takes the
+    The ring system always has a ``range_km``, so per-pixel depth ordering against a
+    body needs an explicit ``range_km`` on the body.  A body's translucent halo takes the
     same rule: the ring interleaves with a halo by the two ranges, so a ring
-    over a halo ordered only by positional defaults (or a depth-less ring
-    that would silently screen the halo) is the same ambiguity.
+    over a halo ordered only by a positional default is the same ambiguity.
 
     Parameters:
         painted_items: ``(label, painted mask, explicit range_km?)`` for
@@ -254,8 +251,6 @@ def check_ring_system_ambiguity(
         halo_check_items: ``(body label, explicit range_km?, halo screen)``
             for every atmospheric body, in render order.
         ring_mask: Pixels where the ring system carries optical depth.
-        ring_explicit: Whether the ring system carries an explicit
-            ``range_km``.
 
     Raises:
         spindoctor.sim.scene.errors.SimSceneValidationError: On any overlap
@@ -266,21 +261,20 @@ def check_ring_system_ambiguity(
     for label, mask, explicit in painted_items:
         if not np.any(mask & ring_mask):
             continue
-        if not (ring_explicit and explicit):
+        if not explicit:
             raise SimSceneValidationError(
-                f'ring_system and body {label!r} overlap but do not both carry an '
-                f'explicit range_km; set range_km on both to order them'
+                f'ring_system and body {label!r} overlap but the body carries no '
+                f'explicit range_km; set range_km on it to order them'
             )
     for halo_label, halo_explicit, screen in halo_check_items:
-        if ring_explicit and halo_explicit:
+        if halo_explicit:
             continue
         if not screen.mask.any():
             continue
         if np.any(ring_mask[screen.box_v, screen.box_u] & screen.mask):
             raise SimSceneValidationError(
-                f'ring_system and the halo of body {halo_label!r} overlap but do '
-                f'not both carry an explicit range_km; set range_km on both to '
-                f'order them'
+                f'ring_system and the halo of body {halo_label!r} overlap but the '
+                f'body carries no explicit range_km; set range_km on it to order them'
             )
 
 
@@ -377,11 +371,9 @@ class _Stack:
         self.depth_map: NDArrayFloatType | None = (
             None if maps is None else np.full(frame.signal.shape, np.inf, dtype=np.float64)
         )
-        # The ring pixels not yet composited.  A ring system with a range goes into
-        # the stack pixel by pixel at its own depth: its pixels at or beyond a
-        # body's range go in before that body, so the body covers them by its
-        # coverage.  A ring system without one stands at an unknown depth against
-        # the bodies and goes in last, over everything.
+        # The ring pixels not yet composited.  The ring system goes into the stack
+        # pixel by pixel at its own depth: its pixels at or beyond a body's range go
+        # in before that body, so the body covers them by its coverage.
         self.ring_pending: NDArrayBoolType | None = None if maps is None else maps.mask.copy()
         # Painted-so-far tracking for the depth-ambiguity check: overlapping
         # bodies must ALL carry an explicit scene range_km, or their stacking
@@ -414,7 +406,7 @@ class _Stack:
             range_km: The range of the body about to be painted.
         """
         maps = self.composite.ring_maps
-        if maps is None or maps.depth_km is None:
+        if maps is None:
             return
         assert self.ring_pending is not None
         behind = self.ring_pending & (maps.depth_km >= range_km)
@@ -474,15 +466,11 @@ class _Stack:
         check_depth_ambiguity(self.painted, name, frame_mask, placed.explicit_range)
         self.painted.append((name, frame_mask, placed.explicit_range))
 
-    def finish(self, *, ring_explicit: bool) -> None:
+    def finish(self) -> None:
         """Check the halos, then composite the ring pixels nearer than every body.
 
-        The ring pixels nearer than every body, or all of a ring system without a
-        range, composite last.  The ring-mask truth is the ring pixels in front of
-        the nearest body touching each pixel.
-
-        Parameters:
-            ring_explicit: Whether the scene states the ring system's range.
+        The ring pixels nearer than every body composite last.  The ring-mask truth is
+        the ring pixels in front of the nearest body touching each pixel.
         """
         # A halo composites against everything it covers by range_km, so its
         # overlaps demand the same explicit depths the opaque overlaps do.
@@ -495,18 +483,11 @@ class _Stack:
             self.painted,
             self.halo_checks,
             maps.mask[self.frame.frame_box],
-            ring_explicit=ring_explicit,
         )
         if self.ring_pending.any():
             self.paint_ring(self.ring_pending)
-        if maps.depth_km is None:
-            # The system stands at an unknown depth; the ambiguity check above
-            # proved that it overlaps only unpainted pixels, so it screens only the
-            # sky.
-            self.composite.ring_apply = maps.mask
-        else:
-            assert self.depth_map is not None
-            self.composite.ring_apply = maps.mask & (maps.depth_km < self.depth_map)
+        assert self.depth_map is not None
+        self.composite.ring_apply = maps.mask & (maps.depth_km < self.depth_map)
 
 
 def composite_stack(
@@ -561,8 +542,7 @@ def composite_stack(
     for step_index, placed in enumerate(composite.render_order):
         stack.paint_ring_behind(placed.range_km)
         stack.paint_body(step_index, placed)
-    ring_system = frame.scene.ring_system
-    stack.finish(ring_explicit=ring_system is not None and ring_system.range_km is not None)
+    stack.finish()
     return composite
 
 

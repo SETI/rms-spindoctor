@@ -206,10 +206,7 @@ def render_ring_mapping(
     system = typed_ring_system(ring_system)
     # The ring plane's scale is the range times the NAC's angle per pixel.
     kwargs.setdefault(
-        'km_per_pixel',
-        1.0
-        if system.range_km is None
-        else float(system.range_km) * resolve_frame_rad_per_px('coiss_nac', 1),
+        'km_per_pixel', float(system.range_km) * resolve_frame_rad_per_px('coiss_nac', 1)
     )
     node_deg = float(kwargs.pop('node_deg', 0.0))
     kwargs.setdefault(

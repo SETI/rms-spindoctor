@@ -1014,7 +1014,7 @@ def _check_ring_planet(scene: Scene) -> None:
         scene: The scene.
 
     Raises:
-        RuleError: If a ring system leaves out its planet or its range, or its planet is not
+        RuleError: If a ring system leaves out its planet, or its planet is not
             one of the scene's bodies, breaks one of these conditions, differs from
             ``closest_planet``, or, with a navigable ring feature, is not given to the
             navigator as an ellipsoid of that name.
@@ -1080,12 +1080,6 @@ def _check_ring_planet(scene: Scene) -> None:
                 f'is centered on the ring system, at {ring_center[axis]!r}; got {center!r}',
                 ('ring_system', 'geometry', key),
             )
-    if ring_system.range_km is None:
-        raise RuleError(
-            'is required when the ring system has a planet, which stands at its range',
-            at=('ring_system', 'range_km'),
-            reads=(at_planet, ('ring_system', 'range_km')),
-        )
     if body.range_km != ring_system.range_km:
         refuse(
             'range_km',

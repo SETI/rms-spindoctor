@@ -42,9 +42,9 @@ def _ring_orbit(mapping: Mapping[str, Any]) -> RingOrbit:
 _GRID = RenderGrid((1, 1))
 
 
-def _orbit(a_px: float) -> dict[str, float]:
-    """A circular orbit of radius ``a_px``."""
-    return {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+def _orbit(a_km: float) -> dict[str, float]:
+    """A circular orbit of radius ``a_km``."""
+    return {'a_km': a_km, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
 
 
 def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
@@ -59,10 +59,10 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
     grid = RingGrid(r=np.array([[100.45]]), lam=np.array([[0.0]]), radial_scale=np.array([[1.0]]))
     moonlet = typed_moonlet(
         {
-            'a_px': 100.0,
+            'a_km': 100.0,
             'lam_deg': 0.0,
             'amplitude': 0.0,
-            'propeller': {'length_deg': 10.0, 'width_px': 0.01, 'contrast': -0.5},
+            'propeller': {'length_deg': 10.0, 'width_km': 0.01, 'contrast': -0.5},
         }
     )
     split = split_sloped_pixels(
@@ -73,6 +73,7 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
         render_grid=_GRID,
+        km_per_pixel=1.0,
         curved=CurvedPixels.empty(),
     )
     assert split.curved_pixels.tolist() == [0]
@@ -81,20 +82,20 @@ def test_propeller_lobe_inside_a_footprint_curves_the_pixel() -> None:
 def _busy_system() -> RingSystem:
     """Narrow ringlets, a ramp, and a propeller over the ramp, inclined and rotated."""
     features: list[dict[str, Any]] = [
-        {'kind': 'ringlet', 'tau': 1.0, 'width_px': 0.7, 'orbit': _orbit(12.0 + 2.5 * i)}
+        {'kind': 'ringlet', 'tau': 1.0, 'width_km': 0.7, 'orbit': _orbit(12.0 + 2.5 * i)}
         for i in range(6)
     ]
     features.append(
-        {'kind': 'ramp', 'tau': 2.0, 'width_px': 5.0, 'side': 'out', 'orbit': _orbit(30.0)}
+        {'kind': 'ramp', 'tau': 2.0, 'width_km': 5.0, 'side': 'out', 'orbit': _orbit(30.0)}
     )
     system = ring_system_block(32.0, 32.0, features, opening_deg_obs=40.0, node_deg=25.0)
     system['moonlets'] = [
         {
-            'a_px': 33.0,
+            'a_km': 33.0,
             'lam_deg': 20.0,
-            'radius_px': 0.5,
+            'radius_km': 0.5,
             'amplitude': 0.0,
-            'propeller': {'length_deg': 20.0, 'width_px': 1.0, 'contrast': 2.0},
+            'propeller': {'length_deg': 20.0, 'width_km': 1.0, 'contrast': 2.0},
         }
     ]
     return typed_ring_system(system)
@@ -105,25 +106,37 @@ def test_cell_batches_change_no_pixel(monkeypatch: pytest.MonkeyPatch) -> None:
     system = _busy_system()
     view = RingProjection(40.0, 25.0)
     whole = render_ring_system(
-        (64, 64), system, center_v=32.0, center_u=32.0, projection=view, grid=RenderGrid((64, 64))
+        (64, 64),
+        system,
+        center_v=32.0,
+        center_u=32.0,
+        projection=view,
+        grid=RenderGrid((64, 64)),
+        km_per_pixel=1.0,
     )
     monkeypatch.setattr(footprint_module, '_CELL_BATCH', 1)
     batched = render_ring_system(
-        (64, 64), system, center_v=32.0, center_u=32.0, projection=view, grid=RenderGrid((64, 64))
+        (64, 64),
+        system,
+        center_v=32.0,
+        center_u=32.0,
+        projection=view,
+        grid=RenderGrid((64, 64)),
+        km_per_pixel=1.0,
     )
     np.testing.assert_array_equal(batched.intensity, whole.intensity)
     np.testing.assert_array_equal(batched.transmission, whole.transmission)
     np.testing.assert_array_equal(batched.mask, whole.mask)
 
 
-def _wave_cells(wavelength_px: float, tau: float) -> int:
+def _wave_cells(wavelength_km: float, tau: float) -> int:
     """The cells per segment a wave of this wavelength and tau gets over one sloped pixel."""
     feature = typed_ring_feature(
         {
             'kind': 'wave',
             'tau': tau,
-            'wavelength_px': wavelength_px,
-            'density_wave_damping_px': 1000.0,
+            'wavelength_km': wavelength_km,
+            'density_wave_damping_km': 1000.0,
             'orbit': _orbit(10.0),
         }
     )
@@ -146,6 +159,7 @@ def _wave_cells(wavelength_px: float, tau: float) -> int:
         grid=grid,
         unclipped_tau=np.zeros((1, 1)),
         render_grid=_GRID,
+        km_per_pixel=1.0,
         curved=CurvedPixels.empty(),
     )
     return int(split.curved_cells[0])
@@ -172,8 +186,8 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         {
             'kind': 'wave',
             'tau': 1.0,
-            'wavelength_px': 1000.0,
-            'density_wave_damping_px': 10000.0,
+            'wavelength_km': 1000.0,
+            'density_wave_damping_km': 10000.0,
             'orbit': _orbit(10.0),
         }
     )
@@ -198,6 +212,7 @@ def test_a_footprint_holding_a_wave_launch_takes_the_most_cells() -> None:
         grid=grid,
         unclipped_tau=np.zeros((1, 2)),
         render_grid=_GRID,
+        km_per_pixel=1.0,
         curved=CurvedPixels.empty(),
     )
     assert split.curved_cells[0] == CURVED_CELLS

@@ -22,13 +22,15 @@ exposure_sec: 0.06
 # edge at a different longitude, and the rings' shadow lies in a dark band across the
 # planet just south of the rings.
 #
-# The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
-# from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of
-# 74,658 km (C), 92,000 km (B), and 122,170 km (A), and outer edges of 92,000, 117,577,
-# and 136,775 km.  The C ring is a_px 74,658 / 672 = 111.1 with width (92,000 - 74,658)
-# / 672 = 25.81.  The B ring is a_px 92,000 / 672 = 136.9 with width (117,577 - 92,000)
-# / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
-# 122,170) / 672 = 21.73.
+# The rings' orbits are their inner edges, each drawn outward by its width: inner edges of
+# 74,658 km (C), 92,000 km (B), and 122,050.08 km (A), and outer edges of 92,000,
+# 117,569.41, and 136,770.41 km.  Three of those edges come from the ring catalog: the B
+# ring's outer edge is the Huygens gap's inner edge (huygens_gap), the A ring's inner edge
+# is a_ring_inner_edge, and its outer edge is the circular solution in the outer data of
+# the keeler_a_ring_oe entries.  The C ring's inner
+# edge and the B ring's inner edge (the C ring's outer edge) are approximate round
+# values that are not in the ring catalog.  The widths are the differences, 17,342,
+# 25,569.41, and 14,720.33 km, which at 672 km/px are 25.81, 38.05, and 21.91 px.
 #
 # The fused answer lands 0.221 to 0.223 px off over the 24 draws (the committed seed,
 # random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.39 of its reported
@@ -70,20 +72,20 @@ ring_system:
     - name: C_RING
       kind: ringlet
       tau: 0.1
-      width_px: 25.81
-      orbit: {a_px: 111.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 17342
+      orbit: {a_km: 74658, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
-      width_px: 38.06
+      width_km: 25569.41
       navigable: true
-      orbit: {a_px: 136.9, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 92000, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
-      width_px: 21.73
+      width_km: 14720.33
       navigable: true
-      orbit: {a_px: 181.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 122050.08, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 0.94
 offset_u: -1.38
 offset_rotation_deg: -0.0115
