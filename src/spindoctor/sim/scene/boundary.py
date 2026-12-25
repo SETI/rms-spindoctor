@@ -244,12 +244,12 @@ def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorSce
 
     A key that ``nav_override`` leaves out keeps the body's own value.  A body's semi-axes
     are resolved first, from the body's own keys or else the body-shape table of ``config``,
-    and the view states all three, so a rename leaves each axis the override omits at the
+    and the view states all three, so a rename leaves each axis that the override omits at the
     original body's value and every later reader agrees with the configuration.
 
     Parameters:
         scene: The typed scene (the renderer's input).
-        config: The configuration whose body-shape table gives the axes a body leaves out;
+        config: The configuration whose body-shape table gives the axes that a body leaves out;
             the default one when None.
 
     Returns:
@@ -331,7 +331,7 @@ def _navigator_bodies(bodies: Sequence[Body], config: Config | None) -> tuple[Id
 def _navigator_body(body: Body, config: Config | None) -> IdealizedBody:
     """A body as the navigator sees it, with its ``nav_override`` applied.
 
-    The semi-axes are resolved before the override is overlaid, so an axis the override
+    The semi-axes are resolved before the override is overlaid, so an axis that the override
     leaves out keeps the original body's effective value.
 
     Parameters:

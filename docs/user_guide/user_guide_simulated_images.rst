@@ -651,13 +651,12 @@ Every body sets ``range_km``, the distance from the observer. A nearer body is d
 front of a farther one. A body sets its three radii with ``semi_a_km``, ``semi_b_km``, and
 ``semi_c_km``: ``semi_a_km`` is half the extent along the body's pole, which points up the
 frame when the body is not turned; ``semi_b_km`` is half the extent across the frame; and
-``semi_c_km`` is the radius toward the camera. A body that leaves out a radius takes that
-radius from the table of body radii when the table lists the body's ``name``, and a body that
-sets none of the radii takes all three from the table. A body whose name is not in the table
+``semi_c_km`` is the radius toward the camera. If the table of body radii lists the body's
+``name``, each radius that the body leaves out comes from the table. A body whose name is not in the table
 and that leaves out ``semi_c_km`` takes the smaller of the other two. The table lists the
 radii of a moon along three axes, and the scene reads the table's first radius as
 ``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. A body whose name is not in the table states ``semi_a_km`` and
-``semi_b_km`` itself, and a body that states its radii keeps them whatever its name says.
+``semi_b_km`` itself, and a body that states its radii keeps them, whatever its name.
 
 To choose the range for a size you want, solve the same relation for the range:
 

@@ -348,9 +348,10 @@ applies where. The *channel* is structural:
   reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
-  The view states each body's three semi-axes, resolved before the override is overlaid
-  from the body's own keys or else the body-shape table of the configuration the
-  observation uses, so a rename leaves each axis it omits at the original body's value.
+  The view states all three semi-axes of each body. They come from the body's own keys,
+  or else from the body-shape table of the observation's configuration, and are resolved
+  before the override is applied. An override that renames a body therefore leaves each
+  axis that it does not set at the original body's value.
   A body or star set ``navigable: false`` is left out of the view entirely. A body's
   flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
   withheld body looks the same to navigator code as a body that was never planted,
@@ -5456,11 +5457,11 @@ body to span a fixed number of pixels states its radii and sets the range from t
 sweep over the apparent size sweeps ``range_km`` and leaves the radii alone.
 :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_px` is the only conversion
 of the semi-axes to pixels, and the renderer's lit body carries the km per render pixel
-(``LitBody.km_per_pixel``) for it. A body named in the body-shape table (``sky.bodies.shape``)
-that states none of its semi-axes takes the table's ``radii_km``, mapped once: the table's
+(``LitBody.km_per_pixel``) for it. If a body's name is in the body-shape table (``sky.bodies.shape``)
+and the body leaves out all of its semi-axes, it takes the table's ``radii_km``, mapped once: the table's
 first radius is ``semi_b_km``, its second is ``semi_c_km``, and its third is ``semi_a_km``.
-A body that states its semi-axes keeps them whatever its name says, so a scene that draws
-two bodies at scales that disagree with the table gives them names that are not in the table.
+A body that states its semi-axes keeps them, whatever its name. A scene that draws two moons
+at sizes that differ from the table therefore gives them names that the table does not list.
 The renderer reads the physical lengths of a body's features the same way. It divides the
 albedo texture's ``corr_km`` and a transit's ``radius_km`` for its moon and its shadow by
 the km per detector pixel, because the texture and the transit offsets are laid out in
@@ -5468,7 +5469,7 @@ detector pixels at any render-grid factor. It divides the atmosphere's ``scale_h
 ``ref_altitude_km``, ``detached_km``, and each cloud's ``sigma_km`` by the km per render
 pixel. A named haze (``haze_model: titan``) resolves to its altitudes in km. The offsets of a
 transit (``dv_px``, ``du_px``) and of a cloud (``center_vu``) are positions on the detector
-and stay in pixels. Each of the feature keys is refused in its old pixel spelling as an unknown key.
+and stay in pixels. A feature key spelled in pixels is refused as an unknown key.
 
 A body set ``navigable: false`` is drawn, and it hides the stars, bodies, and rings
 behind it, but the navigator is never told about it: the boundary filter leaves it out
@@ -7159,12 +7160,19 @@ value the renderer draws with:
   For example, a body's ``mesh_n_lat`` of 300 shows as 256, the control's maximum. An
   integer too large for a Qt spin box, such as a ``random_seed`` of ``2**31``, shows a
   blank, and the row saves the value as loaded.
-* **Bodies whose name, center, or semi-axes are unset.** An unset name shows
-  the name given by :func:`~spindoctor.sim.scene.fields.default_body_name`
-  (``SIM-BODY-1`` for the first body), an unset center the frame center, an unset
-  semi-axis of a body named in the body-shape table that table's radius, and an unset
-  ``semi_c_km`` of any other body the smaller of ``semi_a_km`` and ``semi_b_km``. Each
-  follows the keys it derives from at the next redraw. Checking a semi-axis's box writes
+* **Bodies whose name, center, or semi-axes are unset.** The editor shows a
+  value for each one:
+
+  - an unset name shows the name given by
+    :func:`~spindoctor.sim.scene.fields.default_body_name` (``SIM-BODY-1`` for the first
+    body);
+  - an unset center shows the frame center;
+  - an unset semi-axis of a body whose name is in the body-shape table shows the table's
+    radius; and
+  - an unset ``semi_c_km`` of any other body shows the smaller of ``semi_a_km`` and
+    ``semi_b_km``.
+
+  Each shown value follows the keys it derives from at the next redraw. Checking a semi-axis's box writes
   the value shown, so the author can make it explicit without changing it. A body's range
   is always stated, so the editor reads it from the scene when it picks a range for an
   added body and when it warns that two bodies share a range. An added body sets its

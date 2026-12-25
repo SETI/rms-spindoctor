@@ -40,7 +40,7 @@ def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
 
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
-#: The km one pixel spans at the simulated Titan, so a 25 px sphere has Titan's radius.
+#: The km that one pixel spans at the simulated Titan, so a 25 px sphere has Titan's radius.
 _TITAN_KM_PER_PX = 80.0
 
 

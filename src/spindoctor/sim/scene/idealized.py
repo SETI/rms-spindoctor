@@ -591,9 +591,9 @@ class IdealizedBody:
     def semi_axes_km(self, config: Config | None = None) -> tuple[float, float, float]:
         """The body's three semi-axes, in km.
 
-        A key the entry states is used.  A key it leaves out comes from the body-shape table
-        when the body's name is listed there with radii (see :func:`table_semi_axes_km`), and
-        semi-axis c otherwise defaults to the smaller of a and b.
+        A key that the entry states is used.  A key that it leaves out comes from the body-shape
+        table when the body's name is listed there with radii (see :func:`table_semi_axes_km`),
+        and semi-axis c otherwise defaults to the smaller of a and b.
 
         Parameters:
             config: The configuration whose body-shape table is read; the default one when
@@ -603,9 +603,9 @@ class IdealizedBody:
             Semi-axes a, b, and c.
 
         Raises:
-            ValueError: If semi-axis a or b is not stated and the table does not list the body.  A body entry
-                requires both unless the table gives them, so only a ``nav_override`` read on
-                its own lacks them.
+            ValueError: If semi-axis a or b is not stated and the table does not list the body.
+                A body entry requires both unless the table gives them, so only a
+                ``nav_override`` read on its own lacks them.
         """
         table = table_semi_axes_km(self.name, config)
         semi_a = self.semi_a_km if self.semi_a_km is not None or table is None else table[0]
@@ -626,7 +626,7 @@ class IdealizedBody:
         """The body's three semi-axes, in pixels, at a scale: the one km to pixel conversion.
 
         Parameters:
-            km_per_pixel: The km one pixel spans at the body.
+            km_per_pixel: The km that one pixel spans at the body.
             config: The configuration whose body-shape table is read; the default one when
                 None.
 
@@ -989,7 +989,7 @@ def table_semi_axes_km(
 
 
 def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) -> float:
-    """The km one pixel spans at the scene's body at ``index``: its range times the scale.
+    """The km that one pixel spans at the scene's body at ``index``: its range times the scale.
 
     Parameters:
         scene: A scene or the navigator's view of it.
@@ -1004,7 +1004,7 @@ def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) 
 
 
 def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
-    """The km one ring-plane pixel spans: the system's range times the frame's scale.
+    """The km that one ring-plane pixel spans: the system's range times the frame's scale.
 
     A ring system without a range is drawn orthographically in pixel units, and its
     scale is :data:`DEFAULT_RING_KM_PER_PIXEL`.

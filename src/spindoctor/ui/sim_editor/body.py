@@ -310,7 +310,7 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
 
 
 def new_transit_entry(scene: Mapping[str, Any], index: int) -> dict[str, Any] | None:
-    """The transit entry a new transit takes: a shadow 5 pixels in radius at the body.
+    """The transit entry that a new transit takes: a shadow 5 pixels in radius at the body.
 
     Parameters:
         scene: A scene mapping.
@@ -331,7 +331,7 @@ def new_transit_entry(scene: Mapping[str, Any], index: int) -> dict[str, Any] | 
 
 
 def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
-    """The semi-axes a new body takes: 50 by 40 pixels at the range.
+    """The semi-axes that a new body takes: 50 by 40 pixels at the range.
 
     Parameters:
         scene: A scene mapping, which gives the frame's plate scale when it validates.
@@ -537,7 +537,7 @@ class BodyPanel:
             controls.mark_refused(reasons)
 
     def _show_scene_size(self, scene: Mapping[str, Any]) -> None:
-        """Show the size the range gives."""
+        """Show the size that the range gives."""
         self.range_info.setText(body_range_info(scene, self.index))
 
     def _refresh(self) -> None:

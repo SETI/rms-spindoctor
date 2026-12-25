@@ -93,7 +93,7 @@ def test_ring_with_smaller_range_km_renders_in_front_of_the_body() -> None:
 def test_bodies_composite_by_their_range_whatever_their_list_order() -> None:
     """Two overlapping bodies of equal size on the frame stack by range, not list position.
 
-    Both span 12 px across, so their sizes on the frame give no hint of which is nearer.  The
+    Both span 12 px across, so their sizes on the frame do not show which is nearer.  The
     farther body is listed first in one scene and last in the other.  The two renders agree,
     and the pixels wholly inside the nearer body are the nearer body's alone.
     """

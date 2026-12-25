@@ -743,7 +743,7 @@ class LitBody(Body):
         photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
-        km_per_pixel: The km one pixel of the render grid spans at the body, which turns
+        km_per_pixel: The km that one pixel of the render grid spans at the body, which turns
             the body's km semi-axes into the pixels it is drawn in.
     """
 
@@ -770,7 +770,7 @@ class LitBody(Body):
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
             photometry: The body's resolved law, exponent, and albedo.
-            km_per_pixel: The km one pixel of the render grid spans at the body.
+            km_per_pixel: The km that one pixel of the render grid spans at the body.
 
         Returns:
             The body, with every key of ``body``, the two angles, the photometry, and the

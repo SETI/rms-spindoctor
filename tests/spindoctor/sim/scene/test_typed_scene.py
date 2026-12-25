@@ -814,7 +814,7 @@ _OLD_FEATURE_KEYS: list[tuple[str, dict[str, Any]]] = [
 def test_a_body_feature_length_in_pixels_is_refused_as_unknown(
     key: str, block: dict[str, Any]
 ) -> None:
-    """A body's feature lengths are in km, so the old pixel spelling is refused as unknown."""
+    """A body's feature lengths are in km, so a length spelled in pixels is refused as unknown."""
     raw = {'semi_a_km': 20.0, 'semi_b_km': 15.0, 'range_km': 1.0, **block}
     with pytest.raises(SimSceneValidationError, match=rf"unknown keys: \['{key}'\]"):
         parse_body(raw, source='probe')

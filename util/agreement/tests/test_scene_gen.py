@@ -36,7 +36,7 @@ _SEED = 987654
 
 
 def _semi_a_px(params: dict[str, Any], body: dict[str, Any]) -> float:
-    """The body's semi-axis a on the frame, in pixels: its km over the km one pixel spans."""
+    """The body's semi-axis a on the frame, in pixels: its km over the km that one pixel spans."""
     rad_per_px = resolve_frame_rad_per_px(params['instrument'], 1)
     return float(body['semi_a_km']) / (float(body['range_km']) * rad_per_px)
 

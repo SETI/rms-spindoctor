@@ -124,7 +124,7 @@ def predicted_reach_px(
 
     Parameters:
         nav_body: The body's entry in the navigator view.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
@@ -154,7 +154,7 @@ def predicted_canvas_px(
 
     Parameters:
         nav_body: The body's entry in the navigator view.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
@@ -209,7 +209,7 @@ def render_predicted_body(
         center_vu: The body center on the canvas, in pixel-corner coordinates.  A
             render on the frame passes the body's
             :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.center_vu`.
-        km_per_pixel: The km one pixel of the canvas spans at the body.
+        km_per_pixel: The km that one pixel of the canvas spans at the body.
         view: The camera that sees the body, in the canvas's pixels, or None for the
             orthographic view.
 
@@ -253,9 +253,9 @@ def _coverage_on_frame(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body
             without a stated center.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
@@ -305,7 +305,7 @@ def predicted_silhouette(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body that
             states no center.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.  The
             default draws the frame alone; the extended field of view passes its
             margins.
@@ -335,7 +335,7 @@ def predicted_coverage(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body
             without a stated center.
-        km_per_pixel: The km one pixel spans at the body.
+        km_per_pixel: The km that one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.  The
             default draws the frame alone; the extended field of view passes its
             margins.

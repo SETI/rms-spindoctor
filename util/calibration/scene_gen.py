@@ -123,7 +123,7 @@ _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
 
 def _km_per_px(body: dict[str, Any]) -> float:
-    """The km one pixel spans at a body that states its range, on the narrow-angle camera."""
+    """The km that one pixel spans at a body that states its range, on the narrow-angle camera."""
     return float(body['range_km']) * _NAC_RAD_PER_PX
 
 

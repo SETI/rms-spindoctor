@@ -166,8 +166,8 @@ def resolve_scene_body(
 def scaled_body(body: Body, *, center_v: float, center_u: float, preview: bool) -> Body:
     """The body as the renderer draws it: placed on the render grid, with its anti-aliasing set.
 
-    The body's size stays in km.  The lit body carries the km one render pixel spans, which
-    turns the size into the pixels the body is drawn in.
+    The body's size stays in km.  The lit body carries the km that one render pixel spans, which
+    turns the size into the pixels that the body is drawn in.
 
     Parameters:
         body: The body from :func:`resolve_scene_body`.
@@ -1193,7 +1193,7 @@ def _ellipsoid_spec(
         seeds: The body's surface seeds.
         roll_deg: The planted roll the body was turned by, in degrees.
         grid: The render grid the body is drawn on.  The texture and transit lengths are in
-            detector pixels, so each km length divides by the km one detector pixel spans,
+            detector pixels, so each km length divides by the km that one detector pixel spans,
             the km per render pixel times the grid's factor.
 
     Returns:

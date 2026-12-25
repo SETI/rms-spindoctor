@@ -76,8 +76,8 @@ binning, as a real frame's label states them. Each ellipsoid body sits at its ``
 along the ray through its pixel. Its km per pixel is then its range times the angular scale in
 radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
 converted to radians.
-Every body states its range, and the navigator's view carries it, so a body withheld from the
-navigator leaves the others at the ranges the scene gave them. The oops ellipsoid takes the body's
+Every body states its range, and the navigator's view carries it. Withholding a body from the
+navigator therefore leaves every other body at the range that the scene gave it. The oops ellipsoid takes the body's
 semi-axes in km, as the renderer draws them, so the navigator sees the radii that the scene states
 and not a size recovered from pixels. A mesh body is not in oops, so one that is nearer than an ellipsoid body
 hides that body through its predicted outline: the production model drops the pixels and
@@ -193,9 +193,9 @@ Its fields:
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
   :ref:`coordinate-systems`).
 - ``semi_a_km``, ``semi_b_km``, ``semi_c_km`` — the three semi-axes of the ellipsoid in
-  km, each half its width along that axis. A body whose name is in the body-shape table and
-  states none of them takes the table's radii, the table's first radius as ``semi_b_km``, its
-  second as ``semi_c_km``, and its third as ``semi_a_km``. Any other body states
+  km, each half its width along that axis. If a body's name is in the body-shape table and
+  the body leaves out all three, it takes the table's radii: the table's first radius as
+  ``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. Any other body states
   ``semi_a_km`` and ``semi_b_km``, and ``semi_c_km`` defaults to ``min(semi_a_km, semi_b_km)``
   (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_km`). The pixel size is
   the semi-axis over the km per pixel

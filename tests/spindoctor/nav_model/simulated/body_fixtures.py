@@ -41,7 +41,7 @@ def body_km(radius_px: float, range_km: float) -> float:
         range_km: The body's range, in km.
 
     Returns:
-        The radius times the km one pixel spans at the range.
+        The radius times the km that one pixel spans at the range.
     """
     return radius_px * range_km * NAC_RAD_PER_PX
 
@@ -110,7 +110,7 @@ def body_feature_types(obs: ObsSim, body_params: IdealizedBody) -> list[str]:
 
 
 def body_scale(body: IdealizedBody) -> float:
-    """The km one pixel of a Cassini NAC frame spans at the body's range."""
+    """The km that one pixel of a Cassini NAC frame spans at the body's range."""
     return body.required_range_km() * NAC_RAD_PER_PX
 
 
@@ -119,7 +119,7 @@ def large_body(**overrides: Any) -> IdealizedBody:
 
     Parameters:
         **overrides: Body keys that replace the sphere's.  ``radius_px`` sets the apparent
-            radius, and ``km_per_pixel`` sets the range through the scale it gives a pixel.
+            radius, and ``km_per_pixel`` sets the range through the scale that it gives a pixel.
             Without a range or a scale, a pixel spans 1 km.
     """
     if 'km_per_pixel' in overrides:

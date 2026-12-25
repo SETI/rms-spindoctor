@@ -367,7 +367,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         return None
 
     def body_km_per_pixel(self, body: IdealizedBody) -> float:
-        """The km one pixel spans at a body that oops does not hold.
+        """The km that one pixel spans at a body that oops does not hold.
 
         Parameters:
             body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.

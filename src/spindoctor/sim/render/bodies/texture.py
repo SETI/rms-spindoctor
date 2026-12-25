@@ -36,13 +36,13 @@ and the lat-lon synthesis grid's polar pinch sits at the foreshortened limb poin
 the pole axis rather than anywhere on the disc face.
 
 The commanded albedo correlation length is ``corr_km``, km on the surface: it divides by
-the km one detector pixel spans to give detector pixels on the disc, and those convert to
+the km that one detector pixel spans to give detector pixels on the disc, and those convert to
 degrees of surface arc using the body's mean projected radius, so it is exact where the
 surface is face-on (the field's equator crosses the disc center) and foreshortens toward
 the limb the way real surface texture does.
 
 Transit geometry is in pixels on the image plane for the ``dv_px`` / ``du_px`` offsets
-from the body center, and in km for ``radius_km``, which divides by the km one detector
+from the body center, and in km for ``radius_km``, which divides by the km that one detector
 pixel spans, so a transit's lengths are detector pixels.  A transiting disc renders only
 where it overlaps the parent silhouette -- a moon off the limb is a separate scene body,
 not a transit entry.
@@ -173,7 +173,7 @@ def albedo_spec_from_block(
     Parameters:
         block: One body's ``albedo_texture`` block, or None.
         seed: The body's 'albedo' stream seed.
-        km_per_pixel: The km one detector pixel spans at the body.
+        km_per_pixel: The km that one detector pixel spans at the body.
 
     Returns:
         The resolved spec, or None when the body has no albedo texture.
@@ -218,7 +218,7 @@ def transit_specs_from_block(
 
     Parameters:
         transits: One body's ``transits`` entries, or None.
-        km_per_pixel: The km one detector pixel spans at the body.
+        km_per_pixel: The km that one detector pixel spans at the body.
 
     Returns:
         One spec per entry, in scene order; empty when the body has no transits.

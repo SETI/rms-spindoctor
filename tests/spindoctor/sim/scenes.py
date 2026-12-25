@@ -472,7 +472,7 @@ def apparent_body(
         **keys: Further body keys, deep-copied into the entry.
 
     Returns:
-        A fresh body mapping whose three semi-axes are ``radius_px`` times the km one pixel
+        A fresh body mapping whose three semi-axes are ``radius_px`` times the km that one pixel
         spans at the range.
     """
     radius_km = pixels_to_km(
@@ -709,7 +709,7 @@ def lit_body(
         phase_angle: The phase angle, in degrees.
         wavelength_nm: The effective wavelength of the scene's camera and filter, or None for
             a scene whose camera or filter has none.
-        km_per_pixel: The km one pixel of the render grid spans at the body, so the
+        km_per_pixel: The km that one pixel of the render grid spans at the body, so the
             default draws the semi-axes in km as pixels.
 
     Returns:

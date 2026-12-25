@@ -248,7 +248,7 @@ def build_oops_geometry(
         size_v: Frame height, in pixels.
         size_u: Frame width, in pixels.
         config: The configuration whose body-shape table gives a named body's radii when the
-            scene states none; the default configuration when None.
+            scene does not state them; the default configuration when None.
 
     The camera frame is a fixed turn of J2000 that points the boresight at
     :data:`_CAMERA_RA_DEC_DEG`.  Every path, light, and body frame is placed in it, so the
@@ -751,7 +751,7 @@ class ObsSim(ObsSnapshotInst):
         )
 
     def body_km_per_pixel(self, body: IdealizedBody) -> float:
-        """The km one pixel spans at a body of the scene: its range times the frame's scale.
+        """The km that one pixel spans at a body of the scene: its range times the frame's scale.
 
         Parameters:
             body: One body of the navigator's view.

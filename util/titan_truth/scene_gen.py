@@ -163,7 +163,7 @@ def _cloud_blobs(rng: random.Random, r_solid_px: float, km_per_px: float) -> lis
     Parameters:
         rng: The scene's random source.
         r_solid_px: The apparent solid radius in pixels.
-        km_per_px: The km one pixel spans at the body.
+        km_per_px: The km that one pixel spans at the body.
 
     Returns:
         The ``cloud_blobs`` list, each cloud's sigma in km.
