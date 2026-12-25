@@ -55,6 +55,7 @@ __all__ = [
     'apply_shape_cuts',
     'centroid_fit_masked',
     'centroid_gaussian_fit',
+    'clipped_run_is_bleed',
     'detect_ccd_bloom_columns',
     'detect_sources',
     'masked_matched_filter_image',
@@ -408,6 +409,24 @@ def _bleed_wake(clipped: NDArrayBoolType) -> NDArrayBoolType | None:
     return None
 
 
+def clipped_run_is_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
+    """Return whether the clipped pixels run as long as a bleed or a streak.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a streak.
+
+    Returns:
+        True when the clipped pixels extend ``max_core_px`` or more along either axis.
+    """
+    rows = np.flatnonzero(clipped.any(axis=1))
+    cols = np.flatnonzero(clipped.any(axis=0))
+    return bool(
+        rows.size
+        and (rows[-1] - rows[0] + 1 >= max_core_px or cols[-1] - cols[0] + 1 >= max_core_px)
+    )
+
+
 def centroid_fit_masked(
     box: NDArrayFloatType,
     clipped: NDArrayBoolType | None,
@@ -469,12 +488,7 @@ def centroid_fit_masked(
         # pixels bound it, so the center is the PSF's, not the bleed's.
         ignored = wake if ignored is None else (ignored | wake)
         clipped = clipped & ~wake
-    rows_clipped = np.flatnonzero(clipped.any(axis=1))
-    cols_clipped = np.flatnonzero(clipped.any(axis=0))
-    if rows_clipped.size and (
-        rows_clipped[-1] - rows_clipped[0] + 1 >= max_core_px
-        or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
-    ):
+    if clipped_run_is_bleed(clipped, max_core_px):
         return None
     used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
     free = used & ~clipped

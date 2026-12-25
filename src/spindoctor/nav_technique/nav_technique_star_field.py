@@ -63,7 +63,11 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import centroid_fit_masked, masked_matched_filter_image
+from spindoctor.nav_model.stars.detection import (
+    centroid_fit_masked,
+    clipped_run_is_bleed,
+    masked_matched_filter_image,
+)
 from spindoctor.nav_technique._star_helpers import (
     SAME_SOURCE_PX,
     SimilarityFit,
@@ -356,9 +360,10 @@ def _detect_image_sources(
        centered instead by the fit of
        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, which fits the
        pixels that were read and bounds the fit below at the clipped ones.  A saturated
-       box the fit does not center (a bleed or streak as long as the box, for one) keeps
-       the moment; a box with lost pixels and no saturated one is dropped, since a moment
-       over its zero-filled pixels is pulled off the star.
+       box the fit does not center keeps the moment, except a bleed or streak as long as
+       the box, which is dropped as a moment over it is pulled along it; so is a box with
+       lost pixels and no saturated one, since a moment over its zero-filled pixels is
+       pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)``, a detection within ``SAME_SOURCE_PX`` of a brighter one is that
@@ -447,9 +452,9 @@ def _detect_image_sources(
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
                 continue
-            if clipped is None:
-                # Lost light cannot be recovered by a moment; a star whose fit fails
-                # is left out rather than measured off its zero-filled pixels.
+            if clipped is None or clipped_run_is_bleed(clipped, kernel_size):
+                # Lost light cannot be recovered by a moment, nor can a bleed's pull along
+                # it; a star whose fit fails is left out rather than measured by one.
                 continue
         # The sky around the source is that of the pixels read, and a lost pixel weighs
         # nothing.  The response is valid only where the core is read, so the box holds

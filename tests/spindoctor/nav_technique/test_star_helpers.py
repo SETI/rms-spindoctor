@@ -945,3 +945,25 @@ def test_isolation_lookup_leaves_out_a_saturated_stars_bleed(
         min_valid_fraction=0.5,
     )
     assert lookup((60.0, 60.0))
+
+
+def test_local_centroid_has_no_centroid_for_a_bleed_it_cannot_fit() -> None:
+    """A clipped column as long as the box, with no wider core, is not centered by a moment."""
+    image = np.zeros((80, 80), dtype=np.float64)
+    image[34:47, 40] = 255.0
+    image[40, 38:43] = (60.0, 120.0, 255.0, 120.0, 60.0)
+    centroid, _peak = local_centroid(
+        image,
+        (40.0, 40.0),
+        search_half_vu=(10.0, 10.0),
+        centroid_box_half_px=3,
+        psf_sigma_px=1.0,
+        max_peak_sharpness=8.0,
+        image_noise_sigma=1.0,
+        detection_sigma=4.0,
+        refuse_outshone=False,
+        missing_mask_ext=None,
+        saturated_mask_ext=image >= 255.0,
+        min_energy_fraction=0.75,
+    )
+    assert centroid is None
