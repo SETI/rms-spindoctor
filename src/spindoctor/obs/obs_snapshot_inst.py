@@ -366,6 +366,17 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """
         return None
 
+    def body_km_per_pixel(self, body: IdealizedBody) -> float:
+        """The km one pixel spans at a body that oops does not hold.
+
+        Parameters:
+            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
+
+        Returns:
+            0, which a real frame never reads: it holds every body in oops.
+        """
+        return 0.0
+
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.
 

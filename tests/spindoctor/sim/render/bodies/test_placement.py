@@ -64,9 +64,9 @@ def _render(
         **body,
         'center_v': (body['center_v'] + pad) * oversample,
         'center_u': (body['center_u'] + pad) * oversample,
-        'semi_a_px': body['semi_a_px'] * oversample,
-        'semi_b_px': body['semi_b_px'] * oversample,
-        'semi_c_px': body['semi_c_px'] * oversample,
+        'semi_a_km': body['semi_a_km'] * oversample,
+        'semi_b_km': body['semi_b_km'] * oversample,
+        'semi_c_km': body['semi_c_km'] * oversample,
     }
     _, info = render_single_body(
         img,
@@ -173,8 +173,8 @@ def test_large_relief_body_at_oversample_2_matches_the_unclipped_body() -> None:
     [
         pytest.param(
             {
-                'semi_a_px': 18.0,
-                'semi_c_px': 60.0,
+                'semi_a_km': 18.0,
+                'semi_c_km': 60.0,
                 'sub_observer_lat_deg': 60.0,
                 'rotation_z': 20.0,
             },
@@ -213,7 +213,7 @@ def test_large_halo_matches_the_unclipped_halo() -> None:
         12.4,
         -18.6,
         24.0,
-        atmosphere={'scale_height_px': 4.0, 'tau_ref': 1.5, 'g': 0.4},
+        atmosphere={'scale_height_km': 4.0, 'tau_ref': 1.5, 'g': 0.4},
         **_SHADING,
     )
     _, info = _render(body)
@@ -499,8 +499,8 @@ def test_body_is_drawn_on_the_frame_only_a_pixel_inside_its_edge(
 @pytest.mark.parametrize(
     'keys',
     [
-        pytest.param({'semi_a_px': 32.0, 'semi_b_px': 32.0, 'semi_c_px': 32.0}, id='edge'),
-        pytest.param({'semi_a_px': 31.4, 'semi_b_px': 31.4, 'semi_c_px': 31.4}, id='aa_pixel'),
+        pytest.param({'semi_a_km': 32.0, 'semi_b_km': 32.0, 'semi_c_km': 32.0}, id='edge'),
+        pytest.param({'semi_a_km': 31.4, 'semi_b_km': 31.4, 'semi_c_km': 31.4}, id='aa_pixel'),
     ],
 )
 def test_body_within_a_pixel_of_the_frame_edge_matches_the_unclipped_body(
@@ -631,9 +631,9 @@ def test_a_placed_body_cannot_write_through_to_the_cached_drawing(
             'name': 'b',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 20.0,
-            'semi_b_px': 20.0,
-            'semi_c_px': 20.0,
+            'semi_a_km': 20.0,
+            'semi_b_km': 20.0,
+            'semi_c_km': 20.0,
             'photometric_law': 'lommel_seeliger',
         }
     )

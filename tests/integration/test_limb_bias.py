@@ -184,7 +184,7 @@ _MIN_OVERLAP_FRACTION = 0.96
     'body',
     [
         {},
-        {'rotation_z': 30.0, 'sub_observer_lat_deg': 25.0, 'semi_b_px': 45.0},
+        {'rotation_z': 30.0, 'sub_observer_lat_deg': 25.0, 'semi_b_km': 450.0},
         {'center_v': 140.0, 'center_u': 110.0},
     ],
     ids=['sphere', 'tilted_ellipsoid', 'off_center'],
@@ -219,9 +219,9 @@ def test_planted_renderer_outline_error_shows_in_the_comparison() -> None:
         diameter_px=120.6, phase_deg=0.0, illumination_deg=0.0, offset_vu=(0.0, 0.0)
     )
     drawn['bodies'][0]['nav_override'] = {
-        'semi_a_px': 60.0,
-        'semi_b_px': 60.0,
-        'semi_c_px': 60.0,
+        'semi_a_km': 600.0,
+        'semi_b_km': 600.0,
+        'semi_c_km': 600.0,
     }
     honest = compare_model_to_render(published, 'RHEA')
     planted = compare_model_to_render(drawn, 'RHEA')

@@ -36,7 +36,6 @@ from spindoctor.sim.scene.idealized import (
     IdealizedScene,
     IdealizedStar,
     NavigatorScene,
-    body_range_km,
 )
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -219,7 +218,7 @@ def _assert_boundary_classification_complete() -> None:
 _assert_boundary_classification_complete()
 
 
-def build_nav_params(scene: Scene, *, config: Config | None = None) -> NavigatorScene:
+def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorScene:
     """Build the navigator view of a scene.
 
     This is the information boundary (the independence guarantee of the
@@ -243,12 +242,15 @@ def build_nav_params(scene: Scene, *, config: Config | None = None) -> Navigator
     spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
     The rest of the block stays behind.
 
-    A key that ``nav_override`` leaves out keeps the body's own value.
+    A key that ``nav_override`` leaves out keeps the body's own value.  A body's semi-axes
+    are resolved first, from the body's own keys or else the body-shape table of ``config``,
+    and the view states all three, so a rename leaves each axis the override omits at the
+    original body's value and every later reader agrees with the configuration.
 
     Parameters:
         scene: The typed scene (the renderer's input).
-        config: The configuration whose body-shape table gives an omitted range.
-            The default configuration when None.
+        config: The configuration whose body-shape table gives the axes a body leaves out;
+            the default one when None.
 
     Returns:
         The navigator view exposed as ``obs.nav_params``.
@@ -268,9 +270,9 @@ def build_nav_params(scene: Scene, *, config: Config | None = None) -> Navigator
     # canonical form, so that is what the navigator receives.
     raw_filter = None if detector is None else detector.filter
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
-    view = NavigatorScene(
+    return NavigatorScene(
         **top_level,
-        bodies=_navigator_bodies(scene.bodies or ()),
+        bodies=_navigator_bodies(scene.bodies or (), config),
         stars=tuple(
             _idealized_part(IdealizedStar, star)
             for star in scene.stars or ()
@@ -284,42 +286,6 @@ def build_nav_params(scene: Scene, *, config: Config | None = None) -> Navigator
         gain_state=gain_state,
         filter=filter_name,
     )
-    return _with_shifted_ranges(view, scene.bodies or (), config)
-
-
-def _with_shifted_ranges(
-    view: NavigatorScene, bodies: Sequence[Body], config: Config | None
-) -> NavigatorScene:
-    """The view, with each shifted body's range stated when it leaves its range out.
-
-    A body without a range sits where its position in the full ``bodies`` list puts it.
-    A body that follows a withheld one has a different position in the view, so its
-    range is stated here, from the position it has in the scene.
-
-    Parameters:
-        view: The navigator view, with each withheld body left out.
-        bodies: The typed bodies, in scene order.
-        config: The configuration whose body-shape table gives a range.
-            The default configuration when None.
-
-    Returns:
-        ``view``, or a copy with the ranges of the shifted bodies stated.
-    """
-    kept = [index for index, body in enumerate(bodies) if body.navigable is not False]
-    shifted = [
-        (position, index)
-        for position, index in enumerate(kept)
-        if position != index and (view.bodies or ())[position].range_km is None
-    ]
-    if not shifted:
-        return view
-    listed = list(view.bodies or ())
-    for position, index in shifted:
-        listed[position] = dataclasses.replace(
-            listed[position],
-            range_km=body_range_km(view, position, view.readout(), config, order=index),
-        )
-    return dataclasses.replace(view, bodies=tuple(listed))
 
 
 def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
@@ -337,7 +303,7 @@ def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
     )
 
 
-def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
+def _navigator_bodies(bodies: Sequence[Body], config: Config | None) -> tuple[IdealizedBody, ...]:
     """The navigator's view of the scene's bodies, each withheld body left out.
 
     An unnamed body takes its name from its position in the scene's list, so a body that
@@ -346,6 +312,7 @@ def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
 
     Parameters:
         bodies: The typed bodies, in scene order.
+        config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:
         The views of the bodies that are told to the navigator, in scene order.
@@ -354,35 +321,39 @@ def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
     for index, body in enumerate(bodies):
         if body.navigable is False:
             continue
-        view = _navigator_body(body)
+        view = _navigator_body(body, config)
         if view.name is None and index != len(views):
             view = dataclasses.replace(view, name=view.name_at(index))
         views.append(view)
     return tuple(views)
 
 
-def _navigator_body(body: Body) -> IdealizedBody:
+def _navigator_body(body: Body, config: Config | None) -> IdealizedBody:
     """A body as the navigator sees it, with its ``nav_override`` applied.
+
+    The semi-axes are resolved before the override is overlaid, so an axis the override
+    leaves out keeps the original body's effective value.
 
     Parameters:
         body: The typed body.
+        config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:
-        The body's idealized fields, each one that the override sets replaced by the
-        override's value.
+        The body's idealized fields, with the semi-axes stated and each key that the
+        override sets replaced by the override's value.
     """
     idealized = _idealized_part(IdealizedBody, body)
+    semi_a, semi_b, semi_c = idealized.semi_axes_km(config)
+    idealized = dataclasses.replace(idealized, semi_a_km=semi_a, semi_b_km=semi_b, semi_c_km=semi_c)
     override = body.nav_override
     if override is None:
         return idealized
-    return dataclasses.replace(
-        idealized,
-        **{
-            item.name: copy.deepcopy(getattr(override, item.name))
-            for item in dataclasses.fields(IdealizedBody)
-            if getattr(override, item.name) is not None
-        },
-    )
+    changes = {
+        item.name: copy.deepcopy(getattr(override, item.name))
+        for item in dataclasses.fields(IdealizedBody)
+        if getattr(override, item.name) is not None
+    }
+    return dataclasses.replace(idealized, **changes)
 
 
 def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:

@@ -24,8 +24,8 @@ def test_a_non_number_pose_entry_is_refused() -> None:
 
 def test_a_non_number_cloud_center_entry_is_refused() -> None:
     """An entry of a cloud's ``center_vu`` that isn't a number is refused."""
-    blob = {'center_vu': ['x', 1.0], 'sigma_px': 2.0, 'amplitude': 0.2}
-    atmosphere = {'scale_height_px': 2.0, 'tau_ref': 0.5, 'cloud_blobs': [blob]}
+    blob = {'center_vu': ['x', 1.0], 'sigma_km': 2.0, 'amplitude': 0.2}
+    atmosphere = {'scale_height_km': 2.0, 'tau_ref': 0.5, 'cloud_blobs': [blob]}
     scene = body_scene(body={'atmosphere': atmosphere})
     message = "bodies[0].atmosphere.cloud_blobs[0].center_vu[0]: expected a number, got str 'x'"
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):

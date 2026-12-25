@@ -777,18 +777,14 @@ class Scene(IdealizedScene):
     )
 
     def __post_init__(self) -> None:
-        """Refuse another format version, a missing range, an outlier draw, a stray planet.
+        """Refuse another format version, an outlier draw, a stray planet.
 
-        The parallax a planted ``spk_error`` gives an object scales as
-        ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
-        scene sets ``spk_error``.  A ring system always states its range.  The scene's own
-        draw is checked against the band that leaves its outliers out.  It cannot be one
-        of them.
+        The scene's own draw is checked against the band that leaves its outliers out.  It
+        cannot be one of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
-                the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body lacks a ``range_km``, or
+                the scene's own ``random_seed`` or the seed used by its detector noise,
                 the ring planet breaks a rule of :func:`_check_ring_planet`, a scene that forces
                 the orthographic projection has a navigable ring feature, or a body named
                 TITAN is a polyhedral mesh.
@@ -799,15 +795,6 @@ class Scene(IdealizedScene):
         _check_ring_projection(self)
         _check_titan_shape(self)
         self._check_drawn_populations()
-        if self.spk_error is None:
-            return
-        for index, body in enumerate(self.bodies or ()):
-            if body.range_km is None:
-                raise RuleError(
-                    'required when spk_error is set',
-                    at=('bodies', index, 'range_km'),
-                    reads=('spk_error', ('bodies', index, 'range_km')),
-                )
 
     def _check_drawn_populations(self) -> None:
         """Refuse a population whose drawn clumps or kinks break a rule of the feature.
@@ -1008,7 +995,7 @@ def _check_ring_planet(scene: Scene) -> None:
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
     rotation 180 degrees minus the node angle), an equator that is a circle
-    (``semi_c_px`` equal to ``semi_b_px``).
+    (``semi_c_km`` equal to ``semi_b_km``).
 
     Parameters:
         scene: The scene.
@@ -1092,12 +1079,12 @@ def _check_ring_planet(scene: Scene) -> None:
             f'stands at the ring system range_km, {ring_system.range_km!r}; got {body.range_km!r}',
             ('ring_system', 'range_km'),
         )
-    _, semi_b, semi_c = body.semi_axes_px()
+    _, semi_b, semi_c = body.semi_axes_km()
     if abs(semi_c - semi_b) > _PLANET_TOLERANCE * semi_b:
         refuse(
-            'semi_c_px',
-            f'has a circular equator, so semi_c_px equals semi_b_px ({semi_b!r}); got {semi_c!r}',
-            ('bodies', index, 'semi_b_px'),
+            'semi_c_km',
+            f'has a circular equator, so semi_c_km equals semi_b_km ({semi_b!r}); got {semi_c!r}',
+            ('bodies', index, 'semi_b_km'),
         )
     opening = float(geometry.opening_deg_obs)
     latitude = float(value_or(body.sub_observer_lat_deg, 0.0))
@@ -1113,7 +1100,7 @@ def _check_ring_planet(scene: Scene) -> None:
             'sub_observer_lon_deg',
             'has a circular equator whose frame the ring plane sets, so sub_observer_lon_deg '
             f'is 0; got {body.sub_observer_lon_deg!r}',
-            ('bodies', index, 'semi_b_px'),
+            ('bodies', index, 'semi_b_km'),
         )
     rotation = float(value_or(body.rotation_z, 0.0))
     wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0

@@ -37,7 +37,6 @@ from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_ALBEDO, DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
@@ -825,17 +824,6 @@ def test_star_clear_of_the_body_is_untouched() -> None:
     without = _point_e_after_radiance(_scene(stars=[star]))
     region = np.s_[7:15, 7:15]
     assert float(with_body[region].sum()) == pytest.approx(float(without[region].sum()), rel=1e-12)
-
-
-def test_ring_system_over_body_requires_the_body_range() -> None:
-    """Depth ordering against a body needs the body's own range_km."""
-    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0)
-    # The disc sits on the ringlet's right-hand arm and clear of the planet.  Only the
-    # ring system and the disc overlap.
-    body = disc_body(48.0, 68.0, 4.0, name='DISC')
-    scene = _scene(bodies=[body], ring_system=ring_system)
-    with pytest.raises(SimSceneValidationError, match=r"ring_system and body 'DISC' overlap"):
-        render_scene(scene)
 
 
 def test_planted_offset_translates_the_ring_system() -> None:

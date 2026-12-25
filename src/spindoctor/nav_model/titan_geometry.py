@@ -1091,7 +1091,11 @@ def _contaminant_mask(
     scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
     for mesh in obs.unregistered_bodies():
         silhouette = predicted_silhouette(
-            mesh, data_shape, margin_vu=margin_vu, view=obs.body_view(mesh)
+            mesh,
+            data_shape,
+            km_per_pixel=obs.body_km_per_pixel(mesh),
+            margin_vu=margin_vu,
+            view=obs.body_view(mesh),
         )
         if mesh.range_km is not None and mesh.range_km < scene_range_km:
             occluder_ext |= silhouette

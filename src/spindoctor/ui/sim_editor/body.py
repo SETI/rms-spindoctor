@@ -45,7 +45,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
     effective_normal_albedo,
@@ -66,14 +65,13 @@ from spindoctor.sim.scene.idealized import (
     DEFAULT_SHAPE_MODEL,
     IdealizedBody,
     body_km_per_pixel,
-    body_range_km,
+    frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
 from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
-    DEFAULT_TRANSIT_RADIUS_PX,
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
@@ -88,6 +86,8 @@ __all__ = [
     'body_range_info',
     'body_ranges_km',
     'body_unavailable',
+    'new_body_semi_axes_km',
+    'new_transit_entry',
 ]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
@@ -99,9 +99,9 @@ BODY_SUB_PANELS: tuple[tuple[str, tuple[str, ...]], ...] = (
             'shape_model',
             'center_v',
             'center_u',
-            'semi_a_px',
-            'semi_b_px',
-            'semi_c_px',
+            'semi_a_km',
+            'semi_b_km',
+            'semi_c_km',
             'rotation_z',
             'sub_observer_lat_deg',
             'sub_observer_lon_deg',
@@ -238,12 +238,14 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
     if index >= len(bodies):
         return {}
     body = bodies[index]
+    semi_a_km, semi_b_km, semi_c_km = body.semi_axes_km()
     values: dict[str, Any] = {
+        'semi_a_km': semi_a_km,
+        'semi_b_km': semi_b_km,
+        'semi_c_km': semi_c_km,
         'name': body.name_at(index),
         'center_v': typed.size_v / 2.0,
         'center_u': typed.size_u / 2.0,
-        'semi_c_px': body.semi_axes_px()[2],
-        'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
     law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
@@ -262,11 +264,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
 
 
 def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
-    """The range at which the renderer draws each of a scene's bodies.
+    """The range at which each of a scene's bodies is drawn.
 
-    A body that leaves its range out is drawn at the range resolved from the frame's scale.
-    While validation refuses the scene, the entry of such a body is NaN, since the
-    frame's scale cannot be resolved.
+    A body that has not yet been given its required range has NaN.
 
     Parameters:
         scene: A scene mapping.
@@ -274,25 +274,21 @@ def body_ranges_km(scene: Mapping[str, Any]) -> list[float]:
     Returns:
         The ranges in km, one per entry of the scene's ``bodies`` list.
     """
-    listed = scene.get('bodies') or []
-    if not listed:
-        return []
-    try:
-        typed = parse_scene(scene)
-    except SimSceneValidationError:
-        return [
-            float(body['range_km']) if body.get('range_km') is not None else math.nan
-            for body in listed
-        ]
-    readout = scene_readout(typed)
-    return [body_range_km(typed, index, readout) for index in range(len(listed))]
+    return [
+        float(body['range_km']) if body.get('range_km') is not None else math.nan
+        for body in scene.get('bodies') or []
+    ]
+
+
+#: The radius, in pixels, of the shadow that a new transit starts with.
+NEW_TRANSIT_RADIUS_PX = 5.0
 
 
 def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     """The size that a body's range gives, in words, for the label beside its range.
 
-    The text gives the km that one pixel spans at the range.  A body named in the
-    body-shape table also gets its diameter in pixels, from the mean of the table's radii.
+    The text gives the body's apparent radius in pixels, from the mean of its semi-axes, and
+    the km that one pixel spans at the range.
 
     Parameters:
         scene: A scene mapping.
@@ -309,13 +305,49 @@ def body_range_info(scene: Mapping[str, Any], index: int) -> str:
     if index >= len(bodies):
         return ''
     km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
-    text = f'{km_per_pixel:.4g} km per pixel'
-    name = bodies[index].name
-    entry = None if name is None else DEFAULT_CONFIG.sky.bodies.shape.get(name.upper())
-    if entry is not None and entry.radii_km is not None:
-        diameter_px = 2.0 * sum(entry.radii_km) / len(entry.radii_km) / km_per_pixel
-        text = f'diameter {diameter_px:.4g} px, {text}'
-    return text
+    radius_px = sum(bodies[index].semi_axes_km()) / 3.0 / km_per_pixel
+    return f'radius {radius_px:.4g} px, {km_per_pixel:.4g} km per pixel'
+
+
+def new_transit_entry(scene: Mapping[str, Any], index: int) -> dict[str, Any] | None:
+    """The transit entry a new transit takes: a shadow 5 pixels in radius at the body.
+
+    Parameters:
+        scene: A scene mapping.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        A shadow entry whose radius is 5 pixels times the body's km per pixel, or None
+        when validation refuses the scene, so that the entry's keys stay unset.
+    """
+    try:
+        typed = parse_scene(scene)
+    except SimSceneValidationError:
+        return None
+    if index >= len(typed.bodies or ()):
+        return None
+    km_per_pixel = body_km_per_pixel(typed, index, scene_readout(typed))
+    return {'shadow': {'radius_km': NEW_TRANSIT_RADIUS_PX * km_per_pixel}}
+
+
+def new_body_semi_axes_km(scene: Mapping[str, Any], range_km: float) -> tuple[float, float]:
+    """The semi-axes a new body takes: 50 by 40 pixels at the range.
+
+    Parameters:
+        scene: A scene mapping, which gives the frame's plate scale when it validates.
+        range_km: The new body's range, in km.
+
+    Returns:
+        Semi-axes a and b, in km.  A scene that validation refuses gives the plate scale of
+        one arcsecond per pixel.
+    """
+    try:
+        typed = parse_scene(scene)
+        rad_per_px = frame_rad_per_px(typed, scene_readout(typed))
+    except SimSceneValidationError:
+        rad_per_px = math.radians(1.0 / 3600.0)
+    km_per_pixel = range_km * rad_per_px
+    return 50.0 * km_per_pixel, 40.0 * km_per_pixel
 
 
 def _reasons(
@@ -355,7 +387,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')
     if isinstance(atmosphere, Mapping) and atmosphere.get('haze_model') is not None:
-        named = (*HAZE_MODEL_KEYS, 'detached_px')
+        named = (*HAZE_MODEL_KEYS, 'detached_km')
         _reasons(reasons, named, 'The named haze_model sets this key.', prefix='atmosphere.')
     if body.get('name') is None and override.get('name') is None:
         unnamed = "The navigator reads this key by the body's name. Set the name first."
@@ -427,8 +459,10 @@ class BodyPanel:
         )
         for row in self.rows().values():
             row.before_set = self._refresh
-        transits = self.groups['Textures'].lists['transits']
-        transits.new_entry = {'shadow': {'radius_px': DEFAULT_TRANSIT_RADIUS_PX}}
+        # A new transit takes the radius of the scene as it stands when Add is clicked.
+        self.groups['Textures'].lists['transits'].new_entry = lambda: new_transit_entry(
+            self._scene(), self.index
+        )
 
     @property
     def widget(self) -> QWidget:
@@ -459,7 +493,7 @@ class BodyPanel:
     def load(self, scene: Mapping[str, Any]) -> None:
         """Show the scene's body in the controls."""
         self._load_body(self._body(scene))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def block(self) -> dict[str, Any]:
         """The body the controls describe, with each loaded key that no control edits."""
@@ -475,7 +509,7 @@ class BodyPanel:
     def show_effective(self, scene: Mapping[str, Any]) -> None:
         """Show the renderer's value of each unset key, and the size that the range gives."""
         self._show_values(body_effective_values(scene, self.index))
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
 
     def _show_values(self, values: Mapping[str, Any]) -> None:
         """Show the renderer's values in the unset rows."""
@@ -502,11 +536,15 @@ class BodyPanel:
         for controls in self.groups.values():
             controls.mark_refused(reasons)
 
+    def _show_scene_size(self, scene: Mapping[str, Any]) -> None:
+        """Show the size the range gives."""
+        self.range_info.setText(body_range_info(scene, self.index))
+
     def _refresh(self) -> None:
         """Show the renderer's values for the scene as it stands, if validation accepts it."""
         scene = self._scene()
         values = body_effective_values(scene, self.index)
-        self.range_info.setText(body_range_info(scene, self.index))
+        self._show_scene_size(scene)
         if values:
             self._show_values(values)
         else:

@@ -212,8 +212,8 @@ def test_a_small_hazy_body_keeps_the_light_of_its_haze() -> None:
     The haze's scale height shrinks with the body, so the two differ only in size, and
     the light scales with the area.
     """
-    small = _light(0.5, 30.0, atmosphere={'scale_height_px': 0.1, 'tau_ref': 0.5})
-    large = _light(5.0, 30.0, atmosphere={'scale_height_px': 1.0, 'tau_ref': 0.5})
+    small = _light(0.5, 30.0, atmosphere={'scale_height_km': 0.1, 'tau_ref': 0.5})
+    large = _light(5.0, 30.0, atmosphere={'scale_height_km': 1.0, 'tau_ref': 0.5})
     assert small * 100.0 == pytest.approx(large, rel=0.01)
 
 
@@ -230,7 +230,7 @@ def test_a_clear_tall_atmosphere_does_not_unsample_a_tiny_body() -> None:
         'photometric_law': 'lambert',
         'normal_albedo': 1.0,
     }
-    clear = {'scale_height_px': 1000.0, 'tau_ref': 0.0}
+    clear = {'scale_height_km': 1000.0, 'tau_ref': 0.0}
     sun = {'illumination_angle': 30.0, 'phase_angle': 60.0}
     frames = [
         _frame(body_scene(0.05, size=size, body={**body, **extra}, sun=sun))
@@ -282,7 +282,7 @@ def _hazy_frame(size_u: int, center_u: float) -> SimFrame:
                 'center_v': _CENTER_V,
                 'center_u': center_u,
                 'photometric_law': 'lambert',
-                'atmosphere': {'scale_height_px': 2.0, 'tau_ref': 1.0},
+                'atmosphere': {'scale_height_km': 2.0, 'tau_ref': 1.0},
             },
             sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )
@@ -378,7 +378,7 @@ def test_an_ellipsoid_long_along_the_line_of_sight_is_drawn_by_its_outline() -> 
                 'center_v': size / 2.0 - 0.63,
                 'center_u': size / 2.0 + 0.81,
                 'photometric_law': 'lambert',
-                'semi_c_px': 8.0 * scale,
+                'semi_c_km': 8.0 * scale,
             },
         )
         # The large body is 3,200 px deep.  A perspective camera would foreshorten it.
@@ -424,7 +424,7 @@ def test_a_thin_small_body_covers_its_projected_area() -> None:
     """The coverage of an outline 15.8 px long and 0.1 px wide sums to its area to 2%."""
     image = np.zeros((_SIZE, _SIZE))
     entry = disc_body(_CENTER_V, _CENTER_U, 0.05)
-    entry['semi_a_px'] = 7.9
+    entry['semi_a_km'] = 7.9
     _mask, info = render_single_body(
         image,
         lit_body(entry),
@@ -502,9 +502,9 @@ def test_a_perspective_mesh_canvas_is_sized_by_its_projected_reach(
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 0.05,
-        'semi_b_px': 0.05,
-        'semi_c_px': 7.0,
+        'semi_a_km': 0.05,
+        'semi_b_km': 0.05,
+        'semi_c_km': 7.0,
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.0,
     }
@@ -539,9 +539,9 @@ def test_a_flat_perspective_ellipsoid_wider_than_the_camera_distance_has_a_finit
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 10000.0,
-        'semi_b_px': 10000.0,
-        'semi_c_px': 100.0,
+        'semi_a_km': 10000.0,
+        'semi_b_km': 10000.0,
+        'semi_c_km': 100.0,
     }
     body = replace(lit_body(raw), view=BodyView(8337.0))
     reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
@@ -560,9 +560,9 @@ def test_a_needle_ellipsoid_near_the_camera_reaches_by_its_own_cone() -> None:
         'name': 'B',
         'center_v': 64.0,
         'center_u': 64.0,
-        'semi_a_px': 2.0,
-        'semi_b_px': 2.0,
-        'semi_c_px': 999.99,
+        'semi_a_km': 2.0,
+        'semi_b_km': 2.0,
+        'semi_c_km': 999.99,
     }
     body = replace(lit_body(raw), view=BodyView(1000.0))
     reach_v, reach_u = render_module._ellipsoid_reach(body, None, relief_seed=0)
@@ -637,7 +637,7 @@ def test_a_haze_the_camera_does_not_bound_keeps_the_solid_bodys_coverage() -> No
     def coverage(focal: float) -> float:
         """The summed coverage of the hazy sphere seen from ``focal`` px."""
         image = np.zeros((_SIZE, _SIZE))
-        haze = {'scale_height_px': 2.0, 'tau_ref': 1.0}
+        haze = {'scale_height_km': 2.0, 'tau_ref': 1.0}
         body = replace(lit_body(disc_body(16.0, 16.0, 0.05, atmosphere=haze)), view=BodyView(focal))
         _mask, info = render_single_body(
             image, body, 0.0, shift_u=0.0, body_streams_seed=1, grid=RenderGrid(image.shape)
@@ -678,9 +678,9 @@ def test_a_thin_mesh_seen_face_on_spreads_its_light_over_its_outline() -> None:
         'name': 'm',
         'center_v': 16.5,
         'center_u': 16.5,
-        'semi_a_px': 3.0,
-        'semi_b_px': 3.0,
-        'semi_c_px': 0.001,
+        'semi_a_km': 3.0,
+        'semi_b_km': 3.0,
+        'semi_c_km': 0.001,
         'shape_model': 'polyhedral_mesh',
     }
     _mask, info = render_single_body(
@@ -721,7 +721,7 @@ def test_a_fine_box_at_factor_one_keeps_the_rasterizers_working_grid_within_the_
                 'center_v': 512.37,
                 'center_u': 512.81,
                 'photometric_law': 'lambert',
-                'atmosphere': {'scale_height_px': 100.0, 'tau_ref': 1.0},
+                'atmosphere': {'scale_height_km': 100.0, 'tau_ref': 1.0},
             },
             sun={'illumination_angle': 30.0, 'phase_angle': 30.0},
         )

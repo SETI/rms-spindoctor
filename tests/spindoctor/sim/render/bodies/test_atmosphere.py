@@ -24,7 +24,9 @@ import pytest
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    give_bodies_a_range,
     lit_body,
+    pixels_to_km,
     ring_view_mu,
     stage_frame,
     star_entry,
@@ -41,7 +43,6 @@ from spindoctor.sim.render.bodies.haze_columns import tangent_optical_depth
 from spindoctor.sim.render.bodies.render import perspective_view, render_single_body
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_atmosphere import DEFAULT_HAZE_ALBEDO, BodyAtmosphere
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -140,7 +141,7 @@ def _recovered_scale_height(scale_height_px: float) -> float:
     Returns:
         The scale height recovered from the rendered radial profile.
     """
-    atmosphere = {'scale_height_px': scale_height_px, 'tau_ref': 1.5, 'g': 0.6}
+    atmosphere = {'scale_height_km': scale_height_px, 'tau_ref': 1.5, 'g': 0.6}
     altitude, intensity = _sunward_radial_profile(_render_haze_body(atmosphere))
     # Optically thin band: two to four-and-a-half scale heights above the
     # reference radius (tau ~ 0.2 down to ~0.02, well under the tau ~ 1
@@ -176,7 +177,7 @@ def test_tangent_optical_depth_tracks_commanded_scale_height() -> None:
 
 def test_terminator_brightens_past_ninety_degrees() -> None:
     """Past-terminator disc pixels are brighter with the haze than without."""
-    atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
+    atmosphere = {'scale_height_km': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     without = _render_haze_body(None, phase_deg=90.0)
     with_haze = _render_haze_body(atmosphere, phase_deg=90.0)
     incidence = _incidence_deg_map()
@@ -196,7 +197,7 @@ def test_the_haze_fades_into_the_night_side() -> None:
     rendered disc-only ratio is about 0.03; without the weight it is about 1, and a
     disc-only ratio of 0.2 fails.
     """
-    atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
+    atmosphere = {'scale_height_km': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     haze = _render_haze_body(atmosphere, phase_deg=90.0) - _render_haze_body(None, phase_deg=90.0)
     incidence = _incidence_deg_map()
     disc = _sphere_outline() > 0
@@ -228,7 +229,7 @@ def _limb_halo_mean(img: NDArrayFloatType) -> float:
 
 def test_forward_scattering_brightens_the_high_phase_limb() -> None:
     """A forward-scattering haze (g > 0) brightens the limb halo at high phase."""
-    base = {'scale_height_px': 8.0, 'tau_ref': 1.5}
+    base = {'scale_height_km': 8.0, 'tau_ref': 1.5}
     isotropic = _limb_halo_mean(_render_haze_body({**base, 'g': 0.0}, phase_deg=150.0))
     forward = _limb_halo_mean(_render_haze_body({**base, 'g': 0.6}, phase_deg=150.0))
     assert forward > isotropic
@@ -241,9 +242,9 @@ def test_forward_scattering_brightens_the_high_phase_limb() -> None:
 
 def test_detached_shell_adds_a_bump_above_the_surface() -> None:
     """A detached shell brightens the radial profile at its altitude."""
-    base = {'scale_height_px': 6.0, 'tau_ref': 0.8, 'g': 0.3}
+    base = {'scale_height_km': 6.0, 'tau_ref': 0.8, 'g': 0.3}
     without = _render_haze_body(base)
-    with_shell = _render_haze_body({**base, 'detached_px': 25.0})
+    with_shell = _render_haze_body({**base, 'detached_km': 25.0})
     altitude, intensity_without = _sunward_radial_profile(without)
     _altitude, intensity_with = _sunward_radial_profile(with_shell)
     near = (altitude > 20.0) & (altitude < 30.0)
@@ -273,7 +274,7 @@ def _half_light_radius(img: NDArrayFloatType, *, threshold: float = 0.05) -> flo
 
 def test_apparent_limb_radius_grows_with_phase() -> None:
     """The forward-scattering haze pushes the apparent limb out at high phase."""
-    atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
+    atmosphere = {'scale_height_km': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     low_phase = _half_light_radius(_render_haze_body(atmosphere, phase_deg=30.0))
     high_phase = _half_light_radius(_render_haze_body(atmosphere, phase_deg=150.0))
     assert high_phase > low_phase
@@ -281,7 +282,7 @@ def test_apparent_limb_radius_grows_with_phase() -> None:
 
 def test_apparent_limb_radius_exceeds_the_geometric_radius() -> None:
     """The soft ramp places the apparent limb outside the hard geometric limb."""
-    atmosphere = {'scale_height_px': 8.0, 'tau_ref': 1.5, 'g': 0.6}
+    atmosphere = {'scale_height_km': 8.0, 'tau_ref': 1.5, 'g': 0.6}
     assert _half_light_radius(_render_haze_body(atmosphere), threshold=0.01) > _RADIUS
 
 
@@ -314,29 +315,60 @@ def test_tangent_optical_depth_shell_adds_a_bump() -> None:
 
 def test_atmosphere_spec_absent_returns_none() -> None:
     """A body without an atmosphere block yields no spec."""
-    assert atmosphere_spec_from_block(None, grid=RenderGrid((64, 64))) is None
+    assert atmosphere_spec_from_block(None, grid=RenderGrid((64, 64)), km_per_pixel=1.0) is None
 
 
-def test_atmosphere_spec_scales_pixel_lengths_by_oversample() -> None:
-    """Pixel lengths scale with the oversampling factor; dimensionless ones do not."""
-    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, ref_altitude_px=2.0, detached_px=6.0)
-    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
+def _haze_spec_at(
+    range_km: float, *, ref_altitude_km: float | None = None, detached_km: float | None = None
+) -> AtmosphereSpec:
+    """The spec of a haze block, at a range on a camera that spans 6 microradians a pixel."""
+    block = BodyAtmosphere(
+        scale_height_km=40.0,
+        tau_ref=1.2,
+        ref_altitude_km=ref_altitude_km,
+        detached_km=detached_km,
+    )
+    spec = atmosphere_spec_from_block(
+        block, grid=RenderGrid((64, 64)), km_per_pixel=range_km * 6.0e-6
+    )
     assert spec is not None
-    assert spec.scale_height_px == pytest.approx(16.0)
+    return spec
+
+
+def test_the_scale_height_in_pixels_falls_in_proportion_to_the_range() -> None:
+    """The same ``scale_height_km`` at twice the range spans half the pixels."""
+    near = _haze_spec_at(1.0e6)
+    far = _haze_spec_at(2.0e6)
+    assert far.scale_height_px == pytest.approx(near.scale_height_px / 2.0, rel=1e-12)
+
+
+def test_the_reference_altitude_in_pixels_falls_in_proportion_to_the_range() -> None:
+    """The same ``ref_altitude_km`` at twice the range spans half the pixels."""
+    near = _haze_spec_at(1.0e6, ref_altitude_km=20.0)
+    far = _haze_spec_at(2.0e6, ref_altitude_km=20.0)
+    assert far.ref_altitude_px == pytest.approx(near.ref_altitude_px / 2.0, rel=1e-12)
+
+
+def test_the_detached_altitude_in_pixels_falls_in_proportion_to_the_range() -> None:
+    """The same ``detached_km`` at twice the range spans half the pixels."""
+    near = _haze_spec_at(1.0e6, detached_km=60.0)
+    far = _haze_spec_at(2.0e6, detached_km=60.0)
+    assert near.detached_px is not None
+    assert far.detached_px == pytest.approx(near.detached_px / 2.0, rel=1e-12)
 
 
 def test_atmosphere_spec_keeps_tau_ref_dimensionless() -> None:
     """The optical depth is dimensionless and is not scaled by oversample."""
-    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2)
-    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
+    block = BodyAtmosphere(scale_height_km=4.0, tau_ref=1.2)
+    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4), km_per_pixel=1.0)
     assert spec is not None
     assert spec.tau_ref == pytest.approx(1.2)
 
 
 def test_atmosphere_spec_reads_the_haze_albedo() -> None:
     """A stated haze albedo reaches the spec unscaled by oversample."""
-    block = BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2, albedo=0.25)
-    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4))
+    block = BodyAtmosphere(scale_height_km=4.0, tau_ref=1.2, albedo=0.25)
+    spec = atmosphere_spec_from_block(block, grid=RenderGrid((64, 64), 4), km_per_pixel=1.0)
     assert spec is not None
     assert spec.albedo == 0.25
 
@@ -344,7 +376,9 @@ def test_atmosphere_spec_reads_the_haze_albedo() -> None:
 def test_atmosphere_spec_defaults_the_haze_albedo() -> None:
     """A block without an albedo takes the renderer's default."""
     spec = atmosphere_spec_from_block(
-        BodyAtmosphere(scale_height_px=4.0, tau_ref=1.2), grid=RenderGrid((64, 64))
+        BodyAtmosphere(scale_height_km=4.0, tau_ref=1.2),
+        grid=RenderGrid((64, 64)),
+        km_per_pixel=1.0,
     )
     assert spec is not None
     assert spec.albedo == DEFAULT_HAZE_ALBEDO
@@ -615,12 +649,20 @@ _C_RADIUS = 15.0
 _C_SPEC = AtmosphereSpec(scale_height_px=5.0, tau_ref=2.0, g=0.6)
 
 
-def _compose_body(*, atmosphere: bool = True, **extra: Any) -> dict[str, Any]:
-    """The compositing scenes' centered atmospheric body entry."""
-    body = disc_body(_C_CENTER, _C_CENTER, _C_RADIUS, name='TITAN')
+def _compose_body(
+    *, atmosphere: bool = True, radius_px: float = _C_RADIUS, **extra: Any
+) -> dict[str, Any]:
+    """The compositing scenes' centered atmospheric body entry.
+
+    A body that states its range spans ``radius_px`` pixels at it, and its haze states the km
+    that span the spec's scale height in pixels there.
+    """
+    ranged = {'range_km': extra.pop('range_km')} if 'range_km' in extra else {}
+    body = disc_body(_C_CENTER, _C_CENTER, radius_px, name='TITAN', **ranged)
+    km_per_pixel = pixels_to_km(1.0, ranged['range_km']) if ranged else 1.0
     if atmosphere:
         body['atmosphere'] = {
-            'scale_height_px': _C_SPEC.scale_height_px,
+            'scale_height_km': _C_SPEC.scale_height_px * km_per_pixel,
             'tau_ref': _C_SPEC.tau_ref,
             'g': _C_SPEC.g,
         }
@@ -632,6 +674,7 @@ def _compose_scene(**extra: Any) -> Any:
     """Run the radiance stage on a minimal noiseless scene; return the frame."""
     params = frame_scene(size=_C_SIZE, seed=3, exposure_sec=1.0)
     params.update(extra)
+    give_bodies_a_range(params)
     scene = validate_sim_params(with_ring_planet(params))
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
@@ -698,23 +741,6 @@ def test_star_behind_the_solid_disc_vanishes() -> None:
     assert float(with_body[_DISC_PIXEL]) == 0.0
 
 
-def test_halo_overlap_without_ranges_is_ambiguous() -> None:
-    """A halo reaching another body's disc without ranges fails validation.
-
-    Neither body carries a range_km; their solid discs are disjoint but the
-    halo reaches the second body's silhouette, so which side of it the halo
-    composites on would be a silent guess ordered by the positional default
-    ranges.  The scene fails loudly instead, naming the halo.
-    """
-    haze_body = _compose_body(center_u=30.0)
-    plain = _compose_body(
-        atmosphere=False, name='PLAIN', center_u=78.0, semi_a_px=8.0, semi_b_px=8.0, semi_c_px=8.0
-    )
-    expected = r"halo of body 'TITAN' overlaps body 'PLAIN'"
-    with pytest.raises(SimSceneValidationError, match=expected):
-        _compose_scene(bodies=[haze_body, plain])
-
-
 def test_halo_overlap_orders_by_explicit_ranges() -> None:
     """With explicit ranges a halo composites by depth, in both directions.
 
@@ -727,9 +753,7 @@ def test_halo_overlap_orders_by_explicit_ranges() -> None:
         atmosphere=False,
         name='PLAIN',
         center_u=78.0,
-        semi_a_px=8.0,
-        semi_b_px=8.0,
-        semi_c_px=8.0,
+        radius_px=8.0,
         range_km=2.0e6,
     )
     probe = (48, 72)
@@ -747,23 +771,6 @@ def test_halo_overlap_orders_by_explicit_ranges() -> None:
     far_scene = _compose_scene(bodies=[haze_far, plain]).signal
     assert float(far_scene[probe]) == pytest.approx(float(plain_only[probe]), rel=1e-9)
     assert float(near_scene[probe]) != pytest.approx(float(far_scene[probe]), rel=1e-9)
-
-
-def test_overlapping_halos_without_ranges_are_ambiguous() -> None:
-    """Two halos that overlap only each other still demand explicit ranges.
-
-    The discs sit in opposite corners, far enough apart that neither halo reaches
-    the other's silhouette, so only the halo-versus-halo glow overlaps -- and the
-    two screens' compositing order (each attenuates the other) would still be
-    ordered by the positional defaults.
-    """
-    left = _compose_body(name='TITAN1', center_v=5.0, center_u=5.0)
-    right = _compose_body(name='TITAN2', center_v=91.0, center_u=91.0)
-    # Both names are absent from the body-shape table, so each takes the positional default range.
-    # The message lists the bodies in render (far-to-near) order: the second body's default
-    # range is larger, so it renders first.
-    with pytest.raises(SimSceneValidationError, match="halos of bodies 'TITAN2' and 'TITAN1'"):
-        _compose_scene(bodies=[left, right])
 
 
 def _compose_ring_system(range_km: float) -> dict[str, Any]:
@@ -930,7 +937,7 @@ def test_a_planted_roll_does_not_change_the_projection_a_haze_chooses(roll_deg: 
             64.0,
             20.0,
             rotation_z=roll_deg,
-            atmosphere={'scale_height_px': 1.0, 'tau_ref': 1.0},
+            atmosphere={'scale_height_km': 1.0, 'tau_ref': 1.0},
         )
     )
     view = perspective_view(

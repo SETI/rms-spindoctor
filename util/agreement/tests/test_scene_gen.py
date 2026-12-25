@@ -20,10 +20,12 @@ sys.path.insert(0, str(_HERE.parent.parent.parent / 'src'))
 from scene_gen import (  # noqa: E402
     FAMILIES,
     FRAME_SIZE,
+    _body_entry,
     generate_scenes,
 )
 from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
 
+from spindoctor.config import DEFAULT_CONFIG  # noqa: E402
 from spindoctor.feature.feature_type import NavFeatureType  # noqa: E402
 from spindoctor.nav_model.nav_model import build_models_for_obs  # noqa: E402
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator  # noqa: E402
@@ -31,6 +33,12 @@ from spindoctor.obs.obs_inst_sim import ObsSim  # noqa: E402
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 _SEED = 987654
+
+
+def _semi_a_px(params: dict[str, Any], body: dict[str, Any]) -> float:
+    """The body's semi-axis a on the frame, in pixels: its km over the km one pixel spans."""
+    rad_per_px = resolve_frame_rad_per_px(params['instrument'], 1)
+    return float(body['semi_a_km']) / (float(body['range_km']) * rad_per_px)
 
 
 @pytest.mark.parametrize('family', FAMILIES)
@@ -62,11 +70,11 @@ def test_limb_disc_body_fully_in_frame() -> None:
     """The limb_disc body silhouette stays inside the frame."""
     for _, params, _ in generate_scenes('limb_disc', 25, campaign_seed=_SEED):
         body = params['bodies'][0]
-        radius = body['semi_a_px']
+        radius = _semi_a_px(params, body)
         for key, center in (('center_v', body['center_v']), ('center_u', body['center_u'])):
             assert center - radius > 0.0, key
             assert center + radius < FRAME_SIZE, key
-        assert body['semi_a_px'] >= 52.0
+        assert _semi_a_px(params, body) >= 52.0
 
 
 def test_limb_disc_psf_authors_matched_psf() -> None:
@@ -82,7 +90,7 @@ def test_limb_disc_psf_body_fully_in_frame() -> None:
     for _, params, _ in generate_scenes('limb_disc_psf', 15, campaign_seed=_SEED):
         assert len(params['bodies']) == 1
         body = params['bodies'][0]
-        radius = body['semi_a_px']
+        radius = _semi_a_px(params, body)
         assert body['center_v'] - radius > 0.0
         assert body['center_v'] + radius < FRAME_SIZE
 
@@ -144,7 +152,7 @@ def test_ring_line_clears_framed_body() -> None:
         dist = abs(
             (body['center_v'] - pv) * math.cos(phi) + (body['center_u'] - pu) * math.sin(phi)
         )
-        assert dist > body['semi_a_px'] + 8.0
+        assert dist > _semi_a_px(params, body) + 8.0
 
 
 def test_aniso_ring_line_clears_clipped_body() -> None:
@@ -160,7 +168,7 @@ def test_aniso_ring_line_clears_clipped_body() -> None:
             dist = abs(
                 (body['center_v'] - pv) * math.cos(phi) + (body['center_u'] - pu) * math.sin(phi)
             )
-            assert dist > body['semi_a_px'] + 8.0, family
+            assert dist > _semi_a_px(params, body) + 8.0, family
 
 
 def test_fixed_families_freeze_their_angles() -> None:
@@ -199,7 +207,43 @@ def test_multi_body_names_and_separation() -> None:
         assert geometry['body_names'] == ['RHEA', 'DIONE']
         b1, b2 = params['bodies']
         gap = math.hypot(b1['center_v'] - b2['center_v'], b1['center_u'] - b2['center_u'])
-        assert gap > b1['semi_a_px'] + b2['semi_a_px'] + 20.0
+        assert gap > _semi_a_px(params, b1) + _semi_a_px(params, b2) + 20.0
+
+
+@pytest.mark.parametrize('name', ['RHEA', 'DIONE'])
+def test_a_body_entry_reproduces_the_sampled_pixel_axes(name: str) -> None:
+    """A body's axes in pixels (km over range times rad per pixel) are the sampled ones."""
+    sampled = (52.0, 51.0, 50.5)
+    entry = _body_entry(
+        name=name,
+        center_v=100.0,
+        center_u=120.0,
+        semi_a_px=sampled[0],
+        semi_b_px=sampled[1],
+        semi_c_px=sampled[2],
+    )
+    rad_per_px = resolve_frame_rad_per_px('coiss_nac', 1)
+    px_per_km = 1.0 / (float(entry['range_km']) * rad_per_px)
+    assert entry['semi_a_km'] * px_per_km == pytest.approx(sampled[0], rel=1e-12)
+    assert entry['semi_b_km'] * px_per_km == pytest.approx(sampled[1], rel=1e-12)
+    assert entry['semi_c_km'] * px_per_km == pytest.approx(sampled[2], rel=1e-12)
+
+
+def test_the_second_multi_body_axes_in_pixels_match_the_first_body_scale() -> None:
+    """Each multi_body body's axes in pixels use its own range alone."""
+    radii = DEFAULT_CONFIG.sky.bodies.shape
+    for _, params, _ in generate_scenes('multi_body', 5, campaign_seed=_SEED):
+        for body in params['bodies']:
+            radii_km = radii[body['name']].radii_km
+            assert radii_km is not None
+            mean_km = sum(radii_km) / 3.0
+            mean_px = (
+                _semi_a_px(params, body)
+                + body['semi_b_km'] / body['semi_a_km'] * _semi_a_px(params, body)
+                + body['semi_c_km'] / body['semi_a_km'] * _semi_a_px(params, body)
+            ) / 3.0
+            rad_per_px = resolve_frame_rad_per_px(params['instrument'], 1)
+            assert mean_px * body['range_km'] * rad_per_px == pytest.approx(mean_km, rel=1e-12)
 
 
 @pytest.mark.parametrize('family', FAMILIES[2:6])
@@ -207,3 +251,16 @@ def test_ring_scenes_state_saturns_sun_distance_at_the_catalog_epoch(family: str
     """A ring scene pins its Sun distance, so the radiometry ignores the loaded kernels."""
     for _, params, _ in generate_scenes(family, 3, campaign_seed=_SEED):
         assert params['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
+
+
+@pytest.mark.parametrize('family', ['limb_disc', 'multi_body'])
+def test_a_generated_moon_takes_its_table_radii(family: str) -> None:
+    """A body's mean radius in km is the body-shape table's mean radius."""
+    for _, params, _ in generate_scenes(family, 5, campaign_seed=_SEED):
+        for body in params['bodies']:
+            radii_km = DEFAULT_CONFIG.sky.bodies.shape[body['name']].radii_km
+            assert radii_km is not None
+            table_mean = sum(radii_km) / 3.0
+            drawn_mean = (body['semi_a_km'] + body['semi_b_km'] + body['semi_c_km']) / 3.0
+            assert drawn_mean == pytest.approx(table_mean, rel=1e-9)
+            assert body['semi_a_km'] == pytest.approx(table_mean, rel=0.06)

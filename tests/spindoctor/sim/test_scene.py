@@ -33,8 +33,9 @@ def _sim_params() -> dict[str, Any]:
                 'name': 'RHEA',
                 'center_v': 64.0,
                 'center_u': 64.0,
-                'semi_a_px': 40.0,
-                'semi_b_px': 40.0,
+                'semi_a_km': 40.0,
+                'range_km': 166000.0,
+                'semi_b_km': 40.0,
             }
         ],
         'noise': {'poisson': True, 'read_noise_dn': 4.0},
@@ -555,9 +556,10 @@ def _mesh_body() -> dict[str, Any]:
     return {
         'name': 'LUMPY',
         'shape_model': 'polyhedral_mesh',
-        'semi_a_px': 15.0,
-        'semi_b_px': 13.0,
-        'semi_c_px': 12.0,
+        'semi_a_km': 15.0,
+        'range_km': 166000.0,
+        'semi_b_km': 13.0,
+        'semi_c_km': 12.0,
         'mesh_lumpiness': 0.4,
         'mesh_seed': 3,
     }
@@ -566,13 +568,13 @@ def _mesh_body() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ('key', 'value'),
     [
-        ('atmosphere', {'scale_height_px': 4.0, 'tau_ref': 1.0}),
+        ('atmosphere', {'scale_height_km': 4.0, 'tau_ref': 1.0}),
         ('photometric_law', 'minnaert'),
         ('minnaert_k', 0.6),
         ('opposition_surge', {'amplitude': 0.4, 'width_deg': 5.0}),
-        ('albedo_texture', {'rms': 0.05, 'corr_px': 10.0}),
+        ('albedo_texture', {'rms': 0.05, 'corr_km': 10.0}),
         ('disc_texture', {'band_amplitude': 0.1}),
-        ('transits', [{'moon': {'radius_px': 3.0}}]),
+        ('transits', [{'moon': {'radius_km': 3.0}}]),
         ('crater_fill', 0.5),
         ('crater_min_radius', 0.06),
         ('crater_max_radius', 0.2),
@@ -616,7 +618,7 @@ def test_validate_sim_params_accepts_ellipsoid_appearance_keys() -> None:
             'photometric_law': 'minnaert',
             'minnaert_k': 0.6,
             'crater_fill': 0.5,
-            'atmosphere': {'scale_height_px': 4.0, 'tau_ref': 1.0},
+            'atmosphere': {'scale_height_km': 4.0, 'tau_ref': 1.0},
         }
     )
     assert validate_sim_params(params) is params
@@ -644,14 +646,14 @@ def test_validate_sim_params_rejects_mesh_only_key_on_ellipsoid(
 def test_validate_sim_params_accepts_a_clear_atmosphere() -> None:
     """A ``tau_ref`` of 0 validates: a clear atmosphere that leaves the limb hard."""
     params = _sim_params()
-    params['bodies'][0]['atmosphere'] = {'scale_height_px': 4.0, 'tau_ref': 0.0}
+    params['bodies'][0]['atmosphere'] = {'scale_height_km': 4.0, 'tau_ref': 0.0}
     assert validate_sim_params(params) is params
 
 
 def test_validate_sim_params_rejects_a_negative_tau_ref() -> None:
     """A negative ``tau_ref`` fails: an optical depth can't be negative."""
     params = _sim_params()
-    params['bodies'][0]['atmosphere'] = {'scale_height_px': 4.0, 'tau_ref': -0.5}
+    params['bodies'][0]['atmosphere'] = {'scale_height_km': 4.0, 'tau_ref': -0.5}
     with pytest.raises(
         SimSceneValidationError, match=r'atmosphere\.tau_ref: expected a non-negative number'
     ):
@@ -696,8 +698,8 @@ def test_validate_sim_params_rejects_duplicate_body_names() -> None:
     """Two bodies with the same name fail (name-keyed truth would collide)."""
     params = _sim_params()
     params['bodies'] = [
-        {'name': 'RHEA', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
-        {'name': 'RHEA', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+        {'name': 'RHEA', 'semi_a_km': 20.0, 'range_km': 166000.0, 'semi_b_km': 20.0},
+        {'name': 'RHEA', 'semi_a_km': 10.0, 'range_km': 166000.0, 'semi_b_km': 10.0},
     ]
     with pytest.raises(SimSceneValidationError, match="share the effective name 'RHEA'"):
         validate_sim_params(params)
@@ -707,8 +709,8 @@ def test_validate_sim_params_rejects_case_colliding_body_names() -> None:
     """Body names collide case-insensitively (truth keys are upper-cased)."""
     params = _sim_params()
     params['bodies'] = [
-        {'name': 'Rhea', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
-        {'name': 'RHEA', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+        {'name': 'Rhea', 'semi_a_km': 20.0, 'range_km': 166000.0, 'semi_b_km': 20.0},
+        {'name': 'RHEA', 'semi_a_km': 10.0, 'range_km': 166000.0, 'semi_b_km': 10.0},
     ]
     with pytest.raises(SimSceneValidationError, match='share the effective name'):
         validate_sim_params(params)
@@ -718,8 +720,8 @@ def test_validate_sim_params_rejects_body_name_colliding_with_default() -> None:
     """An explicit name colliding with an unnamed body's positional default fails."""
     params = _sim_params()
     params['bodies'] = [
-        {'semi_a_px': 20.0, 'semi_b_px': 20.0},
-        {'name': 'SIM-BODY-1', 'semi_a_px': 10.0, 'semi_b_px': 10.0},
+        {'semi_a_km': 20.0, 'range_km': 166000.0, 'semi_b_km': 20.0},
+        {'name': 'SIM-BODY-1', 'semi_a_km': 10.0, 'range_km': 166000.0, 'semi_b_km': 10.0},
     ]
     with pytest.raises(SimSceneValidationError, match="share the effective name 'SIM-BODY-1'"):
         validate_sim_params(params)
@@ -729,8 +731,8 @@ def test_validate_sim_params_accepts_distinct_body_names() -> None:
     """Distinctly named (and defaulted) bodies validate."""
     params = _sim_params()
     params['bodies'] = [
-        {'name': 'RHEA', 'semi_a_px': 20.0, 'semi_b_px': 20.0},
-        {'semi_a_px': 10.0, 'semi_b_px': 10.0},
+        {'name': 'RHEA', 'semi_a_km': 20.0, 'range_km': 166000.0, 'semi_b_km': 20.0},
+        {'semi_a_km': 10.0, 'range_km': 166000.0, 'semi_b_km': 10.0},
     ]
     assert validate_sim_params(params) is params
 
@@ -990,16 +992,6 @@ def test_validate_sim_params_rejects_out_of_range_phase_g() -> None:
     params = _ring_system_params()
     params['ring_system']['features'][0]['phase_g'] = 1.0
     with pytest.raises(SimSceneValidationError, match=r'phase_g: expected a number in \(-1, 1\)'):
-        validate_sim_params(params)
-
-
-def test_spk_error_requires_every_body_range_km() -> None:
-    """A scene planting spacecraft-ephemeris error must range each of its bodies."""
-    params = _sim_params()
-    params['spk_error'] = {'dv_px': 1.0, 'du_px': 0.0, 'reference_range_km': 1.0e5}
-    with pytest.raises(
-        SimSceneValidationError, match=r'bodies\[0\]\.range_km: required when spk_error is set'
-    ):
         validate_sim_params(params)
 
 

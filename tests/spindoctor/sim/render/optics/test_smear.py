@@ -91,7 +91,7 @@ def _star_and_body_scene(*, smear: list[dict[str, Any]] | None) -> dict[str, Any
         noise=quiet_noise(),
         detector=zero_bias(),
         bodies=[
-            {'name': 'B', 'center_v': 40.0, 'center_u': 40.0, 'semi_a_px': 8.0, 'semi_b_px': 8.0}
+            {'name': 'B', 'center_v': 40.0, 'center_u': 40.0, 'semi_a_km': 8.0, 'semi_b_km': 8.0}
         ],
         # A faint star (unsaturated at the coiss_nac zero point) so its trail
         # lowers the peak rather than clipping it flat.

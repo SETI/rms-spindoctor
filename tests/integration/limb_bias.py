@@ -39,6 +39,7 @@ import numpy as np
 from spindoctor.nav_model import NavModel, NavModelBody, NavModelBodySimulated, build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
@@ -108,6 +109,10 @@ class RendererCentroidCheck:
         return math.hypot(self.centroid_error_vu[0], self.centroid_error_vu[1])
 
 
+#: The km one pixel spans at the probe sphere, Rhea in a full-resolution NAC frame.
+_KM_PER_PX = 10.0
+
+
 def build_body_scene(
     *,
     diameter_px: float,
@@ -160,9 +165,10 @@ def build_body_scene(
                 'shape_model': 'ellipsoid',
                 'center_v': center,
                 'center_u': center,
-                'semi_a_px': diameter_px / 2.0,
-                'semi_b_px': diameter_px / 2.0,
-                'semi_c_px': diameter_px / 2.0,
+                'semi_a_km': diameter_px / 2.0 * _KM_PER_PX,
+                'semi_b_km': diameter_px / 2.0 * _KM_PER_PX,
+                'semi_c_km': diameter_px / 2.0 * _KM_PER_PX,
+                'range_km': _KM_PER_PX / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
         'sun': {'illumination_angle': illumination_deg, 'phase_angle': phase_deg},

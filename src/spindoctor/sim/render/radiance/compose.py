@@ -16,19 +16,15 @@ vidicon), so the whole-scene optics PSF is the star's only convolution.  The
 background sky draws its counts from a cumulative star-count law and renders them
 through the same flux/point-mass path.
 
-Occlusion: bodies composite far to near by ``range_km`` (overlaps without
-explicit ranges are a scene error).  Each body goes over what lies behind it by
-its coverage: a pixel its solid outline covers by a fraction ``c`` becomes the
+Occlusion: bodies composite far to near by ``range_km``.  Each body goes over what lies
+behind it by its coverage: a pixel its solid outline covers by a fraction ``c`` becomes the
 body's coverage-weighted light plus ``1 - c`` times what was there, so a wholly
 covered pixel hides what lies behind it and a limb pixel lets the rest show.  An
 atmospheric body's above-limb halo is a translucent screen (emission plus
 ``exp(-tau)`` transmission) that goes over the stack just before its own body, so
-it neither erases the background nor enters the body masks or the depth map.  The
-halo does enter the overlap checks: its compositing order against whatever it
-covers is set by ``range_km``, so a halo that reaches another body's silhouette,
-another halo, or the ring system requires explicit ranges on both participants
-exactly as opaque overlaps do.  The optical-depth ``ring_system`` is a
-transmission screen too (``img = I_ring + exp(-tau/mu) * img_behind``), and it
+it does not erase the background or enter the body masks or the depth map.  Its
+compositing order against whatever it covers is set by ``range_km``.  The optical-depth
+``ring_system`` is a transmission screen too (``img = I_ring + exp(-tau/mu) * img_behind``), and it
 goes into the stack pixel by pixel at its own depth: its pixels at or beyond a
 body's range go in before that body, the rest after every body.  Point sources
 sit at infinity: every translucent screen (ring, halo) attenuates them, and each
@@ -78,7 +74,6 @@ from spindoctor.sim.scene.declare import declared_value, set_mapping
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.idealized import (
     body_km_per_pixel,
-    body_range_km,
     frame_rad_per_px,
     ring_km_per_pixel,
 )
@@ -222,11 +217,6 @@ def compose_scene_radiance(frame: SimFrame) -> None:
             supersampling.  The scene is drawn across the frame's margin as well as
             the frame; the truth describes the frame alone, its per-pixel arrays cut
             to the frame.
-
-    Raises:
-        spindoctor.sim.scene.errors.SimSceneValidationError: If two objects overlap
-            inside the frame and either lacks an explicit ``range_km``.  The frame may
-            be partly painted by then, so a caller discards it.
     """
     streams = _radiance_streams(frame.scene)
     # The planes are on the frame's render grid and extend ``margin`` pixels past
@@ -371,6 +361,7 @@ def place_scene_body(
     """
     scene_body = (scene.bodies or ())[body_number]
     readout = scene_readout(scene)
+    km_per_pixel = body_km_per_pixel(scene, body_number, readout)
     body = resolve_scene_body(
         scene_body
         if pointing.roll_deg == 0.0
@@ -378,13 +369,9 @@ def place_scene_body(
         index=body_number,
         instrument=scene.instrument,
         filter_name=_scene_filter(scene),
-        km_per_pixel=body_km_per_pixel(scene, body_number, readout),
     )
     truth_params = set_mapping(body)
-    # The range the scene states or the frame's scale gives is applied once here, so
-    # every name-keyed consumer (render order, masks, inventory) sees the same identity.
-    range_km = body_range_km(scene, body_number, readout)
-    truth_params['range_km'] = range_km
+    range_km = body.range_km
     # Whether the navigator was told about the body, so a test sees what was planted.
     truth_params['navigable'] = bool(declared_value(body, 'navigable'))
     render_cv, render_cu = pointing.place(
@@ -403,18 +390,11 @@ def place_scene_body(
     lit_illumination = sun_illumination - pointing.roll_deg
     truth_params['illumination_angle'] = lit_illumination
     truth_params['phase_angle'] = lit_phase
-    for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
-        axis_val = getattr(body, axis_key, None)
-        if axis_val is not None:
-            truth_params[axis_key] = grid.to_render(float(axis_val))
-    render_body = scaled_body(
-        body,
-        center_v=render_cv,
-        center_u=render_cu,
-        range_km=range_km,
-        grid=grid,
-        preview=preview,
-    )
+    semi_a_km, semi_b_km, semi_c_km = body.semi_axes_km()
+    truth_params['semi_a_km'] = semi_a_km
+    truth_params['semi_b_km'] = semi_b_km
+    truth_params['semi_c_km'] = semi_c_km
+    render_body = scaled_body(body, center_v=render_cv, center_u=render_cu, preview=preview)
     render_body = LitBody.lit(
         render_body,
         illumination_angle=lit_illumination,
@@ -423,6 +403,7 @@ def place_scene_body(
             render_body,
             wavelength_nm=effective_wavelength_nm(scene.instrument, _scene_filter(scene)),
         ),
+        km_per_pixel=km_per_pixel / grid.factor,
     )
     # The camera stands one focal length from the body's center, along the line of
     # sight through the stated center turned by the roll.  The planted offset and the
@@ -447,7 +428,6 @@ def place_scene_body(
         index=body_number,
         body=render_body,
         truth=truth_params,
-        explicit_range=body.range_km is not None,
     )
 
 
@@ -552,8 +532,8 @@ def _ring_planet(
     """Return the ring system's planet, in render-grid units.
 
     The scene's rules put the planet at the ring system's center, with its pole on the
-    ring pole and a circular equator, so its polar semi-axis ``semi_a_px`` and its
-    equatorial semi-axis ``semi_b_px`` give it whole.
+    ring pole and a circular equator, so its polar semi-axis ``semi_a_km`` and its
+    equatorial semi-axis ``semi_b_km`` give it whole.
 
     Parameters:
         scene: The scene.
@@ -570,7 +550,9 @@ def _ring_planet(
     name = ring_system.planet.upper()
     for index, body in enumerate(scene.bodies or ()):
         if body.name_at(index).upper() == name:
-            semi_a, semi_b, _ = body.semi_axes_px()
+            semi_a, semi_b, _ = body.semi_axes_px(
+                body_km_per_pixel(scene, index, scene_readout(scene))
+            )
             shape = Spheroid(
                 equatorial_radius=grid.to_render(semi_b), polar_radius=grid.to_render(semi_a)
             )

@@ -24,6 +24,7 @@ from tests.spindoctor.sim.fictional_camera import (
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    give_bodies_a_range,
     quiet_noise,
     settings_for,
     star_entry,
@@ -73,6 +74,7 @@ def _scene(
         detector={**zero_bias(), **(detector or {})},
     )
     scene.update(extra)
+    give_bodies_a_range(scene)
     return scene
 
 

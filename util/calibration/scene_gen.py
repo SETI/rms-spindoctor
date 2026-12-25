@@ -120,6 +120,13 @@ FAMILIES = (
 # a zero irregularity factor.
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 """The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
+
+
+def _km_per_px(body: dict[str, Any]) -> float:
+    """The km one pixel spans at a body that states its range, on the narrow-angle camera."""
+    return float(body['range_km']) * _NAC_RAD_PER_PX
+
+
 _REGULAR_BODIES = ('MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA')
 _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
@@ -275,7 +282,7 @@ def _ellipsoid_truth_axes(rng: random.Random, body: dict[str, Any]) -> None:
     if rng.random() < _BODY_ALBEDO_TEXTURE_FRAC:
         body['albedo_texture'] = {
             'rms': rng.uniform(0.05, 0.30),
-            'corr_px': rng.uniform(5.0, 30.0),
+            'corr_km': rng.uniform(5.0, 30.0) * _km_per_px(body),
         }
 
 
@@ -361,14 +368,15 @@ def _catalog_body(
     # The catalog mean radius is the arithmetic mean of the three radii, so the drawn
     # body's mean radius in pixels is taken the same way.
     mean_radius_px = radius * (1.0 + b_fraction + c_fraction) / 3.0
+    km_per_px = mean_radius_km / mean_radius_px
     body: dict[str, Any] = {
         'name': name,
         'center_v': center_v,
         'center_u': center_u,
-        'semi_a_px': radius,
-        'semi_b_px': radius * b_fraction,
-        'semi_c_px': radius * c_fraction,
-        'range_km': mean_radius_km / mean_radius_px / _NAC_RAD_PER_PX,
+        'semi_a_km': radius * km_per_px,
+        'semi_b_km': radius * b_fraction * km_per_px,
+        'semi_c_km': radius * c_fraction * km_per_px,
+        'range_km': km_per_px / _NAC_RAD_PER_PX,
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
@@ -463,6 +471,7 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
             # shadow disc sits a few pixels from the moon along a random
             # displacement (projected sun-moon-disc geometry), the sharp
             # dark circle the disc correlation can mistake for a crater.
+            km_per_px = _km_per_px(body)
             moon_radius = radius * rng.uniform(0.10, 0.25)
             dv = rng.uniform(-0.5, 0.5) * radius
             du = rng.uniform(-0.5, 0.5) * radius
@@ -473,13 +482,13 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
                     'moon': {
                         'dv_px': dv,
                         'du_px': du,
-                        'radius_px': moon_radius,
+                        'radius_km': moon_radius * km_per_px,
                         'albedo_factor': rng.uniform(0.6, 1.4),
                     },
                     'shadow': {
                         'dv_px': dv + shadow_sep * math.sin(shadow_angle),
                         'du_px': du + shadow_sep * math.cos(shadow_angle),
-                        'radius_px': moon_radius * rng.uniform(0.9, 1.1),
+                        'radius_km': moon_radius * rng.uniform(0.9, 1.1) * km_per_px,
                         'darkness': rng.uniform(0.5, 0.95),
                     },
                 }
@@ -1001,6 +1010,8 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
     # Titan's published haze, an opaque column that hides the surface; this campaign
     # does not sweep the haze column as an axis, so no explicit column keys are drawn.
     atmosphere: dict[str, Any] = {'haze_model': 'titan'}
+    range_km = _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX
+    km_per_px = _TITAN_RADIUS_KM / r_solid_px
     if rng.random() < _TITAN_CLOUD_FRAC:
         blobs = []
         for _ in range(rng.randint(1, 4)):
@@ -1009,7 +1020,7 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             blobs.append(
                 {
                     'center_vu': [radius * math.sin(angle), radius * math.cos(angle)],
-                    'sigma_px': r_solid_px * rng.uniform(0.05, 0.20),
+                    'sigma_km': r_solid_px * rng.uniform(0.05, 0.20) * km_per_px,
                     'amplitude': rng.choice((-1.0, 1.0)) * rng.uniform(0.10, 0.35),
                 }
             )
@@ -1030,9 +1041,9 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             'shape_model': 'ellipsoid',
             'center_v': center,
             'center_u': center,
-            'semi_a_px': r_solid_px,
-            'semi_b_px': r_solid_px,
-            'semi_c_px': r_solid_px,
+            'semi_a_km': _TITAN_RADIUS_KM,
+            'semi_b_km': _TITAN_RADIUS_KM,
+            'semi_c_km': _TITAN_RADIUS_KM,
             # The structure keys split hemispheres on the body-frame first
             # axis; this roll puts that split line along the sun axis, which
             # is what makes ns_asymmetry_amplitude the affine control the
@@ -1040,7 +1051,7 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             # renderer's 10 degree equatorial blend band, since a continuous
             # blend must match the two halves on the split line itself.
             'rotation_z': illumination_deg - 90.0,
-            'range_km': _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX,
+            'range_km': range_km,
             'atmosphere': atmosphere,
         }
     ]

@@ -123,9 +123,10 @@ _BODY_BASE = frame_scene(
             'name': 'B',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 20.0,
-            'semi_b_px': 16.0,
-            'semi_c_px': 14.0,
+            'semi_a_km': 20.0,
+            'range_km': 166000.0,
+            'semi_b_km': 16.0,
+            'semi_c_km': 14.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
             'crater_fill': 0.5,
@@ -141,7 +142,7 @@ _BODY_BASE = frame_scene(
             'minnaert_k': 0.8,
             'normal_albedo': 0.6,
             'opposition_surge': {'amplitude': 0.5, 'width_deg': 10.0},
-            'albedo_texture': {'rms': 0.1, 'corr_px': 8.0, 'spots': [dict(_MARK)]},
+            'albedo_texture': {'rms': 0.1, 'corr_km': 8.0, 'spots': [dict(_MARK)]},
             'disc_texture': {
                 'band_amplitude': 0.2,
                 'band_wavenumber': 5.0,
@@ -150,14 +151,14 @@ _BODY_BASE = frame_scene(
             },
             'transits': [
                 {
-                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_px': 4.0, 'albedo_factor': 0.6},
-                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_px': 3.0, 'darkness': 0.5},
+                    'moon': {'dv_px': 3.0, 'du_px': -2.0, 'radius_km': 4.0, 'albedo_factor': 0.6},
+                    'shadow': {'dv_px': -4.0, 'du_px': 5.0, 'radius_km': 3.0, 'darkness': 0.5},
                 }
             ],
             'atmosphere': {
-                'scale_height_px': 2.0,
+                'scale_height_km': 2.0,
                 'tau_ref': 1.0,
-                'ref_altitude_px': 1.0,
+                'ref_altitude_km': 1.0,
                 'g': 0.3,
                 'albedo': 0.4,
                 'interior_ramp_amplitude': 0.05,
@@ -290,9 +291,10 @@ _MESH_BODY = {
     'name': 'B',
     'center_v': 32.0,
     'center_u': 32.0,
-    'semi_a_px': 20.0,
-    'semi_b_px': 16.0,
-    'semi_c_px': 14.0,
+    'semi_a_km': 20.0,
+    'range_km': 166000.0,
+    'semi_b_km': 16.0,
+    'semi_c_km': 14.0,
     'shape_model': 'polyhedral_mesh',
 }
 # The mesh body with every mesh key set to a value other than its default.
@@ -323,10 +325,15 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     # visible part of a pixel while auto keeps the orthographic one.
     ('camera_projection',): {
         ('instrument',): 'coiss_wac',
-        ('bodies', 0, 'semi_a_px'): 22.0,
-        ('bodies', 0, 'semi_b_px'): 22.0,
-        ('bodies', 0, 'semi_c_px'): 22.0,
+        ('bodies', 0, 'semi_a_km'): 22.0,
+        ('bodies', 0, 'semi_b_km'): 22.0,
+        ('bodies', 0, 'semi_c_km'): 22.0,
         ('bodies', 0, 'center_v'): 40.0,
+        # The ring planet at 1 km, so its perspective shift stays below the auto threshold
+        # and the body alone decides the projection.
+        ('bodies', 1, 'semi_a_km'): 1.0,
+        ('bodies', 1, 'semi_b_km'): 1.0,
+        ('bodies', 1, 'semi_c_km'): 1.0,
     },
     ('detector', 'contour_step'): {
         ('detector', 'quantization'): 'contour_8bit',
@@ -519,9 +526,10 @@ _TURNED_BODY_BASE = frame_scene(
             'name': 'T',
             'center_v': 32.0,
             'center_u': 32.0,
-            'semi_a_px': 14.0,
-            'semi_b_px': 22.0,
-            'semi_c_px': 12.0,
+            'semi_a_km': 14.0,
+            'range_km': 166000.0,
+            'semi_b_km': 22.0,
+            'semi_c_km': 12.0,
             'rotation_z': 20.0,
             'sub_observer_lat_deg': 15.0,
             'sub_observer_lon_deg': 40.0,
@@ -608,7 +616,7 @@ def _left_out_matches(base: dict[str, Any], path: Path, value: Any, *, other: An
 
 def test_a_left_out_semi_axis_c_renders_as_the_smaller_of_a_and_b() -> None:
     """A body without semi-axis c draws it as the smaller of semi-axes a and b."""
-    path: Path = ('bodies', 0, 'semi_c_px')
+    path: Path = ('bodies', 0, 'semi_c_km')
     _left_out_matches(_BODY_BASE, path, 16.0, other=10.0)
 
 
@@ -628,7 +636,7 @@ def test_a_left_out_mesh_pose_renders_as_no_turn() -> None:
 
 def test_a_left_out_cloud_center_renders_at_the_body_center() -> None:
     """A cloud without a center is drawn at the body center."""
-    cloud: dict[str, Any] = {'sigma_px': 3.0, 'amplitude': 0.3}
+    cloud: dict[str, Any] = {'sigma_km': 3.0, 'amplitude': 0.3}
     base = _with(
         _BODY_BASE, ('bodies', 0, 'atmosphere', 'cloud_blobs'), [{**cloud, 'center_vu': [1.0, 1.0]}]
     )

@@ -9,7 +9,7 @@ same body differently:
 
 - a body that states no center sits at the frame center, where the image-side
   renderer puts it;
-- a body that states no ``semi_c_px`` takes the shorter of its two image-plane
+- a body that leaves out ``semi_c_km`` takes the shorter of its two image-plane
   semi-axes;
 - a ``polyhedral_mesh`` body is drawn as its mesh through
   :func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`.
@@ -108,7 +108,9 @@ def _degrees(value: float | None) -> float:
     return math.radians(float(0.0 if value is None else value))
 
 
-def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) -> float:
+def predicted_reach_px(
+    nav_body: IdealizedBody, km_per_pixel: float, view: BodyView | None = None
+) -> float:
     """Return how far a body can reach from its center in the image plane.
 
     Half again the longest semi-axis, which an ellipsoid of any pose stays inside; a
@@ -122,12 +124,13 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
 
     Parameters:
         nav_body: The body's entry in the navigator view.
+        km_per_pixel: The km one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
         The reach in pixels.
     """
-    semi_axes_px = nav_body.semi_axes_px()
+    semi_axes_px = nav_body.semi_axes_px(km_per_pixel)
     is_mesh = nav_body.effective_shape_model() == 'polyhedral_mesh'
     reach = 1.5 * max(semi_axes_px)
     if is_mesh:
@@ -144,17 +147,20 @@ def predicted_reach_px(nav_body: IdealizedBody, view: BodyView | None = None) ->
     return max(reach, perspective_reach_px(max(semi_axes_px), view))
 
 
-def predicted_canvas_px(nav_body: IdealizedBody, view: BodyView | None = None) -> int:
+def predicted_canvas_px(
+    nav_body: IdealizedBody, km_per_pixel: float, view: BodyView | None = None
+) -> int:
     """Return the side of a square canvas that holds a body's whole silhouette.
 
     Parameters:
         nav_body: The body's entry in the navigator view.
+        km_per_pixel: The km one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
         Twice the body's reach plus a fixed margin, in pixels.
     """
-    return math.ceil(2.0 * predicted_reach_px(nav_body, view)) + 16
+    return math.ceil(2.0 * predicted_reach_px(nav_body, km_per_pixel, view)) + 16
 
 
 def _with_pedestal(
@@ -187,6 +193,7 @@ def render_predicted_body(
     *,
     shape_vu: tuple[int, int],
     center_vu: tuple[float, float],
+    km_per_pixel: float,
     view: BodyView | None = None,
 ) -> PredictedBody:
     """Render a mesh body's predicted image and silhouette on a canvas.
@@ -202,6 +209,7 @@ def render_predicted_body(
         center_vu: The body center on the canvas, in pixel-corner coordinates.  A
             render on the frame passes the body's
             :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.center_vu`.
+        km_per_pixel: The km one pixel of the canvas spans at the body.
         view: The camera that sees the body, in the canvas's pixels, or None for the
             orthographic view.
 
@@ -211,7 +219,7 @@ def render_predicted_body(
     mesh_render = render_mesh_body_image(
         size=shape_vu,
         center=center_vu,
-        semi_axes_px=nav_body.semi_axes_px(),
+        semi_axes_px=nav_body.semi_axes_px(km_per_pixel),
         spec=nav_body.mesh_spec(),
         illumination_angle=illumination_angle_rad,
         phase_angle=phase_angle_rad,
@@ -233,6 +241,7 @@ def _coverage_on_frame(
     nav_body: IdealizedBody,
     data_shape_vu: tuple[int, int],
     margin_vu: tuple[int, int],
+    km_per_pixel: float,
     view: BodyView | None,
 ) -> NDArrayFloatType:
     """Draw a body's outline, front lit, on the frame extended by the margins.
@@ -244,7 +253,9 @@ def _coverage_on_frame(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body
             without a stated center.
+        km_per_pixel: The km one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.
+        km_per_pixel: The km one pixel spans at the body.
         view: The camera that sees the body, or None for the orthographic view.
 
     Returns:
@@ -255,9 +266,15 @@ def _coverage_on_frame(
     center_vu = (center_v + margin_vu[0], center_u + margin_vu[1])
     if nav_body.effective_shape_model() == 'polyhedral_mesh':
         return render_predicted_body(
-            nav_body, 0.0, 0.0, shape_vu=shape_vu, center_vu=center_vu, view=view
+            nav_body,
+            0.0,
+            0.0,
+            shape_vu=shape_vu,
+            center_vu=center_vu,
+            km_per_pixel=km_per_pixel,
+            view=view,
         ).coverage
-    semi_axes_px = nav_body.semi_axes_px()
+    semi_axes_px = nav_body.semi_axes_px(km_per_pixel)
     return ellipsoid_coverage(
         project_ellipsoid(
             shape_vu,
@@ -278,6 +295,7 @@ def predicted_silhouette(
     nav_body: IdealizedBody,
     data_shape_vu: tuple[int, int],
     *,
+    km_per_pixel: float,
     margin_vu: tuple[int, int] = (0, 0),
     view: BodyView | None = None,
 ) -> NDArrayBoolType:
@@ -287,6 +305,7 @@ def predicted_silhouette(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body that
             states no center.
+        km_per_pixel: The km one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.  The
             default draws the frame alone; the extended field of view passes its
             margins.
@@ -297,7 +316,8 @@ def predicted_silhouette(
         the body covers, rendered at its own phase.
     """
     return np.asarray(
-        _coverage_on_frame(nav_body, data_shape_vu, margin_vu, view) > 0.0, dtype=bool
+        _coverage_on_frame(nav_body, data_shape_vu, margin_vu, km_per_pixel, view) > 0.0,
+        dtype=bool,
     )
 
 
@@ -305,6 +325,7 @@ def predicted_coverage(
     nav_body: IdealizedBody,
     data_shape_vu: tuple[int, int],
     *,
+    km_per_pixel: float,
     margin_vu: tuple[int, int] = (0, 0),
     view: BodyView | None = None,
 ) -> NDArrayFloatType:
@@ -314,6 +335,7 @@ def predicted_coverage(
         nav_body: The body's entry in the navigator view.
         data_shape_vu: ``(rows, columns)`` of the frame, which places a body
             without a stated center.
+        km_per_pixel: The km one pixel spans at the body.
         margin_vu: ``(margin_v, margin_u)`` added to the frame on each side.  The
             default draws the frame alone; the extended field of view passes its
             margins.
@@ -325,4 +347,4 @@ def predicted_coverage(
         on its limb, and 0 off it.  The pixels above 0 form the body's
         :func:`predicted_silhouette`.
     """
-    return _coverage_on_frame(nav_body, data_shape_vu, margin_vu, view)
+    return _coverage_on_frame(nav_body, data_shape_vu, margin_vu, km_per_pixel, view)

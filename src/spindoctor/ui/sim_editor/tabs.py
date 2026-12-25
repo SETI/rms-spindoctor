@@ -22,7 +22,7 @@ from spindoctor.sim.scene.fields import (
     default_ring_feature_name,
     default_star_name,
 )
-from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km
+from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km, new_body_semi_axes_km
 from spindoctor.ui.sim_editor.ring import (
     RingFeaturePanel,
     RingSystemPanel,
@@ -218,15 +218,17 @@ class ObjectTabs:
         """Add a body to the scene and show its tab.
 
         A new body sets its name, a range that orders it apart from the other bodies, and
-        the required semi-axes; every other key is left out of the scene.
+        semi-axes of 50 by 40 pixels at that range; every other key is left out of the scene.
         """
         bodies = self._scene().setdefault('bodies', [])
+        range_km = self._find_unique_range()
+        semi_a_km, semi_b_km = new_body_semi_axes_km(self._scene(), range_km)
         bodies.append(
             {
                 'name': self._find_unique_name(f'Body{len(bodies) + 1}'),
-                'range_km': self._find_unique_range(),
-                'semi_a_px': 50.0,
-                'semi_b_px': 40.0,
+                'range_km': range_km,
+                'semi_a_km': semi_a_km,
+                'semi_b_km': semi_b_km,
             }
         )
         self._show_objects(selected=('body', len(bodies) - 1))
@@ -452,13 +454,13 @@ class ObjectTabs:
         return body_ranges_km(self._scene())
 
     def _find_unique_range(self) -> float:
-        """The smallest whole range, from 1 km up, that differs from each body's and the
+        """The smallest whole range, from a million km up, that differs from each body's and the
         ring system's."""
         taken = set(self._body_ranges_km())
         ring_system = self._scene().get('ring_system')
         if isinstance(ring_system, dict) and ring_system.get('range_km') is not None:
             taken.add(float(ring_system['range_km']))
-        candidate = 1.0
+        candidate = 1.0e6
         while candidate in taken:
             candidate += 1.0
         return candidate
