@@ -934,6 +934,26 @@ def test_an_edited_compact_date_stays_a_date(
     assert model.sim_params[key] == '20080616'
 
 
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_whole_seconds_typed_over_a_date_are_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Whole seconds typed into a row loaded with an ISO date are written as a number."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'whole.yaml', key, '2010-01-01T00:00:00')
+    _type_time(row, '315576066')
+    assert model.sim_params[key] == 315576066.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_edited_fractional_compact_date_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date with a fractional day, typed over a loaded date, is written as a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'frac.yaml', key, '20080615.5')
+    _type_time(row, '20080616.5')
+    assert model.sim_params[key] == '20080616.5'
+
+
 def test_a_locale_decimal_comma_reads_as_seconds() -> None:
     """Seconds typed with a decimal comma read as a number where the comma is the point."""
     assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5
