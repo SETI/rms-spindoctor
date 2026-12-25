@@ -929,3 +929,34 @@ def test_body_limb_nav_ignores_the_values_of_unread_pixels(
     assert results[0].offset_px == results[2].offset_px
     assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)
     assert np.array_equal(results[0].covariance_px2, results[2].covariance_px2)
+
+
+def test_body_limb_nav_reports_only_the_bodies_whose_arcs_count(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A body whose limb lies wholly on unread pixels is not reported as covered."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    read_vertices, read_outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    unread_vertices, unread_outward = circle_polyline((30.0, 170.0), 10.0, 40)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[10:51, 150:191] = True
+    image = np.where(unread, 0.0, image)
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image),
+        missing_data_mask_ext=unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = BodyLimbNav().navigate(
+        [
+            make_limb_feature('moonA', vertices=read_vertices, outward_normals=read_outward),
+            make_limb_feature('moonB', vertices=unread_vertices, outward_normals=unread_outward),
+        ],
+        context,
+    )
+    assert result.source_bodies == frozenset({'moonA'})
