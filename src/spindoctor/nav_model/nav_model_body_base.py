@@ -48,12 +48,6 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 
 __all__ = ['BODY_BLOB_MIN_DIAMETER_PX', 'NavModelBodyBase']
 
-# The fraction of its largest value below which a transform-computed sum of read lit
-# weights is rounding noise (the transforms leave about 1e-16 of the largest sum where
-# nothing is read) and not a read lit pixel.  This is arithmetic, not tuning, so it is a
-# module constant.
-_READ_SUM_FLOOR = 1e-6
-
 
 BODY_BLOB_MIN_DIAMETER_PX: float = 5.0
 """Minimum predicted disc diameter (px) at which BODY_BLOB is emitted.
@@ -367,11 +361,12 @@ class NavModelBodyBase(NavModel):
         ] = (sensor_mask & ~missing_mask)[src_r0:src_r1, src_c0:src_c1]
         flux_read = signal.correlate(read, weights, mode='valid', method='fft')
         sq_read = signal.correlate(read, weights * weights, mode='valid', method='fft')
-        # The transforms leave rounding noise where nothing is read; an offset counts
-        # only where both sums stand clear of it.
-        counted = (flux_read > _READ_SUM_FLOOR * float(flux_read.max())) & (
-            sq_read > _READ_SUM_FLOOR * float(sq_read.max())
-        )
+        # An offset counts where at least one lit pixel is read.  The number of such pixels is
+        # an integer, so rounding the transform's output settles it without a floor that
+        # scales with a maximum that is itself rounding noise when nothing overlaps.
+        lit = (weights > 0.0).astype(np.float64)
+        lit_read = signal.correlate(read, lit, mode='valid', method='fft')
+        counted = np.rint(lit_read) >= 1.0
         if not counted.any():
             return np.zeros(0, dtype=np.int64)
         counts = np.maximum(1, (flux_read[counted] ** 2 / sq_read[counted]).astype(np.int64))

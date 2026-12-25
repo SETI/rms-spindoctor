@@ -516,3 +516,20 @@ def test_the_padding_beyond_the_window_is_never_counted_as_read(fake_obs: FakeOb
     missing[0, 100] = True
     model = _build_body(obs=fake_obs, diameter_px=8.0)
     assert model._lit_pixel_counts(lit, sensor, missing).size == 0
+
+
+def test_no_lit_pixel_read_at_any_offset_gives_no_count(fake_obs: FakeObs) -> None:
+    """A radius-6 disc with only the corner of its margin box read has no overlap to count.
+
+    The margin is one pixel and only the top-left 2 x 2 pixels of the silhouette's box
+    grown by it are read, which no allowed offset brings under a lit pixel.
+    """
+    fake_obs.extfov_margin_vu = (1, 1)
+    yy, xx = np.mgrid[-6:7, -6:7]
+    lit = np.zeros(fake_obs.extdata_shape_vu, dtype=np.float64)
+    lit[20:33, 20:33] = np.where(yy**2 + xx**2 <= 36, 1.0, 0.0)
+    sensor = np.zeros(lit.shape, dtype=bool)
+    sensor[19:21, 19:21] = True
+    missing = np.zeros(lit.shape, dtype=bool)
+    model = _build_body(obs=fake_obs, diameter_px=8.0)
+    assert model._lit_pixel_counts(lit, sensor, missing).size == 0
