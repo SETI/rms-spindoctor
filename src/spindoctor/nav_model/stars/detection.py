@@ -439,8 +439,8 @@ def moment_follows_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
     longer axis the core is the widest rows; when the clipped run past the core on one
     side is the length of the run on the other, to within
     ``_BLEED_MAX_TAIL_IMBALANCE_ROWS``, the middle is the star.  When one side's run is
-    longer, or the run is a single pixel wide so that no core can be told from it, the
-    moment is pulled along the bleed.
+    longer, or no row of the run is narrower than its widest so that no core can be told
+    from it, the moment is pulled along the bleed.
 
     Parameters:
         clipped: ``True`` where a pixel of the box is saturated.
@@ -459,7 +459,7 @@ def moment_follows_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
     widths = grid.sum(axis=1)
     along = np.flatnonzero(widths)
     widest = int(widths.max())
-    if widest < 2:
+    if np.all(widths[along] == widest):
         return True
     core = np.flatnonzero(widths == widest)
     before = int(core[0] - along[0])

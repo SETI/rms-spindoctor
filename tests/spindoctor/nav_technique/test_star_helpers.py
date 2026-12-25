@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import DrawGaussianStarFactory, NavFeatureFactory
@@ -863,13 +865,43 @@ def test_a_peak_with_enough_of_its_annulus_valid_is_isolated_on_the_valid_part()
 def _bleeding_star(
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return a clipped star with a seven-pixel saturated column either side, and its mask."""
+    """Return a star clipped over a 3 x 3 core, a seven-pixel bleed either side, and its mask."""
     image = np.zeros((120, 120), dtype=np.float64)
-    draw_gaussian_star(image, (60.0, 60.0), peak_dn=3000.0, sigma=1.0)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=6000.0, sigma=1.0)
     image[53:68, 60] = 3000.0
     image[53:68, 59] = 2500.0
     image = np.minimum(image, 2000.0)
     return image, image >= 2000.0
+
+
+def _star_beside_a_ridge(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the bleeding star with a saturated row across its annulus, and its mask."""
+    image, _ = _bleeding_star(draw_gaussian_star)
+    image[64, 45:76] = 2000.0
+    return image, image >= 2000.0
+
+
+def _star_on_a_saturated_row(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a clipped star on a saturated row through its peak, and its mask."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=3000.0, sigma=1.0)
+    image[60, 30:90] = 3000.0
+    image = np.minimum(image, 2000.0)
+    return image, image >= 2000.0
+
+
+def _star_on_an_unsaturated_track(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a star on a bright column with nothing saturated, and the empty mask."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=100.0, sigma=1.0)
+    image[50:71, 60] = 100.0
+    return image, np.zeros(image.shape, dtype=bool)
 
 
 def _isolated_at_star(image: np.ndarray, saturated: np.ndarray | None) -> bool:
@@ -909,30 +941,35 @@ def test_saturated_star_beside_a_saturated_ridge_is_still_refused(
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
     """A saturated ridge across the annulus away from the star's column is not its bleed."""
-    image, _ = _bleeding_star(draw_gaussian_star)
-    image[64, 45:76] = 2000.0
-    assert not _isolated_at_star(image, image >= 2000.0)
+    image, saturated = _star_beside_a_ridge(draw_gaussian_star)
+    assert not _isolated_at_star(image, saturated)
+
+
+def test_compactly_saturated_star_beside_a_neighbor_is_still_refused(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A star saturated only at its core has no bleed to leave out, so a neighbor refuses it."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=300.0, sigma=1.0)
+    draw_gaussian_star(image, (63.0, 63.0), peak_dn=200.0, sigma=1.0)
+    image = np.minimum(image, 255.0)
+    assert not _isolated_at_star(image, image >= 255.0)
 
 
 def test_saturated_row_through_a_peak_is_not_its_own_bleed(
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
     """A bleed runs along a column, so a saturated row through a peak is not one."""
-    image = np.zeros((120, 120), dtype=np.float64)
-    draw_gaussian_star(image, (60.0, 60.0), peak_dn=3000.0, sigma=1.0)
-    image[60, 30:90] = 3000.0
-    image = np.minimum(image, 2000.0)
-    assert not _isolated_at_star(image, image >= 2000.0)
+    image, saturated = _star_on_a_saturated_row(draw_gaussian_star)
+    assert not _isolated_at_star(image, saturated)
 
 
 def test_unsaturated_track_through_a_star_stays_refused_with_a_saturation_mask(
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
     """A bright column no pixel of which is saturated is not a bleed, mask or no mask."""
-    image = np.zeros((120, 120), dtype=np.float64)
-    draw_gaussian_star(image, (60.0, 60.0), peak_dn=100.0, sigma=1.0)
-    image[50:71, 60] = 100.0
-    assert not _isolated_at_star(image, np.zeros(image.shape, dtype=bool))
+    image, saturated = _star_on_an_unsaturated_track(draw_gaussian_star)
+    assert not _isolated_at_star(image, saturated)
 
 
 def test_isolation_lookup_leaves_out_a_saturated_stars_bleed(
@@ -940,6 +977,23 @@ def test_isolation_lookup_leaves_out_a_saturated_stars_bleed(
 ) -> None:
     """The window-wide test agrees with the one-detection test on a bleeding star."""
     image, saturated = _bleeding_star(draw_gaussian_star)
+    assert _lookup_at_star(image, saturated)
+
+
+@pytest.mark.parametrize(
+    'scene', [_star_beside_a_ridge, _star_on_a_saturated_row, _star_on_an_unsaturated_track]
+)
+def test_isolation_lookup_refuses_light_that_is_not_the_stars_own_bleed(
+    draw_gaussian_star: DrawGaussianStarFactory,
+    scene: Callable[[DrawGaussianStarFactory], tuple[np.ndarray, np.ndarray]],
+) -> None:
+    """The window-wide test refuses what the one-detection test refuses."""
+    image, saturated = scene(draw_gaussian_star)
+    assert not _lookup_at_star(image, saturated)
+
+
+def _lookup_at_star(image: np.ndarray, saturated: np.ndarray) -> bool:
+    """Return :func:`isolation_lookup` over a window about (60, 60), at (60, 60)."""
     bounds = search_window_bounds((60.0, 60.0), (20.0, 20.0), image.shape)
     assert bounds is not None
     lookup = isolation_lookup(
@@ -955,7 +1009,7 @@ def test_isolation_lookup_leaves_out_a_saturated_stars_bleed(
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
-    assert lookup((60.0, 60.0))
+    return lookup((60.0, 60.0))
 
 
 def test_local_centroid_has_no_centroid_for_a_bleed_it_cannot_fit() -> None:

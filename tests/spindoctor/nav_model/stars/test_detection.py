@@ -581,8 +581,9 @@ def test_moment_follows_a_bleed_longer_on_one_side() -> None:
     assert moment_follows_bleed(clipped, 7) is True
 
 
-def test_moment_follows_a_clipped_run_one_pixel_wide() -> None:
-    """A clipped column with no wider core has no core to tell from the run."""
+@pytest.mark.parametrize('width', [1, 2])
+def test_moment_follows_a_clipped_run_with_no_wider_core(width: int) -> None:
+    """A clipped column of one width all along has no core to tell from the run."""
     clipped = np.zeros((13, 7), dtype=bool)
-    clipped[:, 3] = True
+    clipped[:, 3 : 3 + width] = True
     assert moment_follows_bleed(clipped, 7) is True

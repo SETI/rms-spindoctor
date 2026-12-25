@@ -360,10 +360,12 @@ def _detect_image_sources(
        centered instead by the fit of
        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, which fits the
        pixels that were read and bounds the fit below at the clipped ones.  A saturated
-       box the fit does not center keeps the moment, except a bleed or streak as long as
-       the box, which is dropped as a moment over it is pulled along it; so is a box with
-       lost pixels and no saturated one, since a moment over its zero-filled pixels is
-       pulled off the star.
+       box the fit does not center keeps the moment, which sits at the middle of a bleed
+       reaching as far past its core on each side.  A bleed or streak as long as the box
+       that reaches farther past its core on one side, or has no core wider than the run
+       (:func:`~spindoctor.nav_model.stars.detection.moment_follows_bleed`), is dropped,
+       as a moment over it is pulled along it; so is a box with lost pixels and no
+       saturated one, since a moment over its zero-filled pixels is pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)``, a detection within ``SAME_SOURCE_PX`` of a brighter one is that
