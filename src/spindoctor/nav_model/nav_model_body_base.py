@@ -205,24 +205,29 @@ class NavModelBodyBase(NavModel):
         prediction (no albedo or flux calibration is available for
         bodies):
 
-        1. Compute the model's *effective* lit pixel count ``N`` -- the
-           Kish effective sample size ``(sum w)^2 / sum(w^2)`` of the
-           rendered lit-pixel brightnesses -- how many image pixels
-           carry the body's predicted flux.  For a uniform silhouette
-           this equals the plain lit count; for a high-phase Lambert
+        1. For each offset within the margins at which some of the
+           silhouette lands on read pixels, compute the model's
+           *effective* lit pixel count ``N`` over the lit pixels read
+           there -- the Kish effective sample size ``(sum w)^2 / sum(w^2)``
+           of the rendered lit-pixel brightnesses -- how many image pixels
+           carry the body's predicted flux.  Missing pixels and the
+           exterior of the commanded window are what make the counts
+           differ from one offset to the next.  For a uniform silhouette
+           a count equals the plain lit count; for a high-phase Lambert
            crescent it concentrates on the bright core, so the
            near-terminator tail of barely-lit model pixels (whose real
            counterparts are routinely darker than the render predicts)
            does not drag the estimate into the sky population.
-        2. Take the median of the ``N`` brightest valid pixels in the
-           search window, as sigmas above the frame background (the
-           shared iterative sky estimate,
+        2. For each count ``N``, take the median of the ``N`` brightest
+           valid pixels in the search window, as sigmas above the frame
+           background (the shared iterative sky estimate,
            :func:`~spindoctor.support.noise_estimate.estimate_background_and_sky_sigma`).
         3. Subtract the level pure noise would produce -- the expected
            median of the top ``N`` of ``M`` Gaussian draws, i.e. the
            normal quantile at ``1 - N / (2 M)`` -- so an empty window
            scores ~0 instead of inheriting the selection bias of taking
-           a maximum over many pixels.
+           a maximum over many pixels.  The score is the largest excess
+           over the counts.
 
         If the body is present and detectable its lit pixels dominate the
         top-``N`` population and the excess is the body's per-pixel SNR;
@@ -243,7 +248,8 @@ class NavModelBodyBase(NavModel):
 
         Returns:
             Detection SNR in sigmas, >= 0.  0.0 when the model has no
-            lit pixels or the search window has no valid pixels.
+            lit pixels, when no offset within the margins puts a lit pixel
+            on a read pixel, or when the search window has no valid pixels.
         """
         assert self._model_img is not None
         assert self._body_mask is not None
@@ -258,7 +264,7 @@ class NavModelBodyBase(NavModel):
         )
         # The silhouette that could land on read pixels, whole: where the true body falls
         # depends on the pointing error, so it is cut to the pixels that were read at each
-        # offset the margins allow (see ``_lit_weight_sums``), not at the predicted place.
+        # offset the margins allow (see ``_lit_pixel_counts``), not at the predicted place.
         # Saturated and cosmic-ray pixels are cut where predicted.
         lit_mask = (
             self._body_mask
