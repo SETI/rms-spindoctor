@@ -371,11 +371,11 @@ def read_image(obs: ObsSnapshotInst) -> ImageRead:
     data_v, data_u = obs.data_shape_vu
     frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
     outside_window = frame & ~obs.extfov_window_mask()
-    raw_image = np.where(outside_window, 0.0, raw_image)
     sensor_missing = (missing_mask & sensor_mask) | outside_window
     # Everything that is not a read sensor pixel: the missing pixels, the padding, the
     # exterior of the window, and the unreliable edge columns of a summed frame.
     unread = sensor_missing | ~sensor_mask
+    raw_image = np.where(unread, 0.0, raw_image)
     return ImageRead(
         raw_image=raw_image,
         sensor_mask=sensor_mask,

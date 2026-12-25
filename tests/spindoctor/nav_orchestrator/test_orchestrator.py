@@ -777,6 +777,12 @@ def _unread_frame() -> _FakeObs:
     return _FakeObs(image=image, sensor_mask=sensor_mask, extfov_margin=(margin, margin))
 
 
+def test_read_image_holds_zero_at_every_unread_pixel() -> None:
+    """The image read in is 0.0 at every unread pixel, the excluded column included."""
+    read = read_image(_unread_frame())  # type: ignore[arg-type]
+    assert np.all(read.raw_image[read.unread] == 0.0)
+
+
 @pytest.mark.parametrize('garbage', ['normal', 'high', 'low'])
 def test_no_context_product_depends_on_the_value_of_an_unread_pixel(
     provenance: Provenance, garbage: str
