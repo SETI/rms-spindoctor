@@ -35,6 +35,7 @@ from spindoctor.sim.scene.idealized import (
     IdealizedScene,
     IdealizedStar,
     NavigatorScene,
+    table_semi_axes_km,
 )
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -335,14 +336,20 @@ def _navigator_body(body: Body) -> IdealizedBody:
     override = body.nav_override
     if override is None:
         return idealized
-    return dataclasses.replace(
-        idealized,
-        **{
-            item.name: copy.deepcopy(getattr(override, item.name))
-            for item in dataclasses.fields(IdealizedBody)
-            if getattr(override, item.name) is not None
-        },
-    )
+    changes = {
+        item.name: copy.deepcopy(getattr(override, item.name))
+        for item in dataclasses.fields(IdealizedBody)
+        if getattr(override, item.name) is not None
+    }
+    if override.name is not None:
+        # A semi-axis the override leaves out keeps the original body's value, so it
+        # is resolved from the original name's table entry before the rename.
+        table = table_semi_axes_km(idealized.name)
+        if table is not None:
+            for key, radius in zip(('semi_a_km', 'semi_b_km', 'semi_c_km'), table, strict=True):
+                if getattr(idealized, key) is None and key not in changes:
+                    changes[key] = radius
+    return dataclasses.replace(idealized, **changes)
 
 
 def _navigator_ring_system(ring_system: RingSystem) -> IdealizedRingSystem:

@@ -14,7 +14,7 @@ import math
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, star_entry, with_ring_planet
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
@@ -1009,3 +1009,14 @@ def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> 
         'RING-FEATURE-2',
         'RING-FEATURE-1',
     ]
+
+
+def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
+    """A rename to an uncataloged name leaves the axes the override omits at the original's."""
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'CUSTOM'}})
+    entry = scene['bodies'][0]
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        entry.pop(key, None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.name == 'CUSTOM'
+    assert body.semi_axes_km() == pytest.approx((762.4, 765.0, 763.1))
