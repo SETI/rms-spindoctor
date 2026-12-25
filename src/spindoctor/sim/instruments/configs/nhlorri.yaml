@@ -41,9 +41,9 @@ nhlorri:
     # times worse than the power law, whose parameters are well determined; the stars
     # support the power law.  Stars selected on their flux within 8 px carry rings biased
     # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
-    # estimate.  The two 4x4 star frames of the cohort give an EE80 of 1.23 binned px
-    # (#848); the adopted wing renders to an EE80 of 0.86 binned px on them.  Radii in native
-    # detector pixels.
+    # estimate.  On the two 4x4 star frames of the cohort, the realism match measures an
+    # EE80 of 0.86 binned px on the rendered stars and 1.14 on the real ones, by the same
+    # extraction on both sides.  Radii in native detector pixels.
     kernel:
       sigma_v: 1.13
       sigma_u: 0.87

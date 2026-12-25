@@ -8034,7 +8034,7 @@ from a worse simulator.
 The table stores each value to six significant digits and each spread rounded up to
 three, and each band is computed from those stored numbers.  Because the spread is
 rounded up, no band is narrower than 3 times the spread measured.  In the LORRI
-measurement of 2026-11-22, all 19 held statistics came out identical in all 10 runs.
+measurement of 2026-12-25, all 19 held statistics came out identical in all 10 runs.
 So every band is the 2% floor, and a statistic whose value is 0, such as the fraction
 of lost lines, is held to exactly 0.  A table is refused when it is empty or when an
 instrument's entry is empty.
@@ -8790,7 +8790,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-12-21 took 55 minutes (3,303 seconds), with other heavy runs
+committed record of 2026-12-25 took 50 minutes (3,017 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, which takes
 about one minute (62 seconds measured on 2026-11-15, 45 of them on

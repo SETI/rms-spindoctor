@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``1f7c530d`` on 2026-12-21. A separate tool
+The current record was made at commit ``11200d86`` on 2026-12-25. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-21 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-25 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -367,7 +367,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-21; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-25; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -492,7 +492,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-21; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-25; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -1567,19 +1567,17 @@ of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
 
 **New Horizons LORRI** (2 frames, limited).  Both frames are 4x4-binned
 star fields, and the matched frames render through the 4x4 readout mode,
-where the catalog's native kernel is rescaled to binned pixels.  Each
-matched frame holds its field's catalog stars, and the two sides give 16
-star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.46 sim vs 0.57 px real, EE80 0.86 vs 1.14 px;
-normalized W1 1.9 and 0.27), and the wing falls further short: the real
-profile carries far more energy between the two radii than the kernel's
-interim 1.2% wing allows, the signature the NAC kernel showed before its
-wing was tuned.  The frames' bright tail is short by the same mechanism
-(p99 - p50 stretch 16 vs 26.8 DN).  The 4x4 frames
-test the native kernel only through the rescaling, and say its wing is too
-weak; they say nothing separate about a 1x1 frame.  The sky statistics are
-pedestal-invariant by construction (the sci products are bias-subtracted;
-the sim raw chain is not).
+where the catalog's kernel is rescaled to binned pixels.  Each matched frame
+holds its field's catalog stars, and the two sides give 16 star cutouts each,
+from the same extraction.  The kernel's wing is the power law measured on 37
+LORRI stars, with the core held at the published widths.  Against the real
+frames, the simulated stars are narrower at both radii (EE50 0.46 sim vs 0.57
+px real, EE80 0.86 vs 1.14 px; normalized W1 1.9 and 0.27).  The spike
+fraction is 1.7e-3 simulated against 1.1e-3 real.  The p99 - p50 spread of the
+signal on frames of 5 s and longer is 16 DN simulated against 26.8 DN real.
+The 4x4 frames reach the kernel only through the rescaling, so they say little
+about a 1x1 frame.  The sky statistics are pedestal-invariant by construction
+(the sci products are bias-subtracted; the sim raw chain is not).
 
 Technique diagnostics (read-only)
 ---------------------------------
@@ -1588,7 +1586,7 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-14 pairs:
+2026-12-25 pairs:
 
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the

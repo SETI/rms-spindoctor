@@ -429,8 +429,9 @@ and fits at 0.47, six times worse. The camera's entry takes the held power-law w
 pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the schema
 refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
 8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
-the adopted level is an upper estimate. The two 4x4 star frames of the cohort give an EE80 of
-1.23 binned pixels; the adopted wing renders to an EE80 of 0.86 binned pixels on them.
+the adopted level is an upper estimate. On the two 4x4 star frames of the cohort, the realism
+match measures an EE80 of 0.86 binned pixels on the rendered stars and 1.14 on the real ones,
+by the same extraction on both sides.
 The program's ``fit`` command with its ``--hold-core`` option reproduces the fit and the committed outputs,
 in ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
 reason it was left out, and every star on an accepted frame that was used or has a
