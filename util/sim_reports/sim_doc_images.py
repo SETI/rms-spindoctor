@@ -144,7 +144,7 @@ def _ellipsoid(
         semi_a_px: Semi-axis a as drawn on the frame, in pixels.
         semi_b_px: Semi-axis b as drawn on the frame, in pixels.
         semi_c_px: Semi-axis c as drawn on the frame, in pixels.
-        range_km: The body's range, in km; a body that states none sits where a pixel spans
+        range_km: The body's range, in km; a body without one sits where a pixel spans
             ``_KM_PER_PX`` km, stepped by its list position.
         over: Further body keys, which replace the defaults.
 

@@ -78,7 +78,7 @@ radians per pixel. That scale is the plate scale in arcseconds per native pixel,
 converted to radians.
 Every body states its range, and the navigator's view carries it, so a body withheld from the
 navigator leaves the others at the ranges the scene gave them. The oops ellipsoid takes the body's
-semi-axes in km, as the renderer draws them, so the navigator sees the radii the scene states
+semi-axes in km, as the renderer draws them, so the navigator sees the radii that the scene states
 and not a size recovered from pixels. A mesh body is not in oops, so one that is nearer than an ellipsoid body
 hides that body through its predicted outline: the production model drops the pixels and
 limb vertices that the mesh covers.

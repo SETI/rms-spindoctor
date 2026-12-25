@@ -3737,8 +3737,8 @@ silhouette), so they change what disc correlation sees without moving the limb
 the navigator fits (``bodies/texture.py``):
 
 - ``albedo_texture`` (truth): a band-limited multiplicative noise field
-  (``rms``, ``corr_km`` in km on the surface, which a block must state and the renderer divides by
-  the km per pixel at the body) plus discrete circular
+  (``rms``, and ``corr_km``, a length in km on the surface that a block must state and that the
+  renderer divides by the km per pixel at the body) plus discrete circular
   ``spots`` -- the disc contrast of an icy moon. The noise reuses the relief's
   spherical-harmonic synthesis on its own seeded stream. It is single-valued
   at its poles and statistically the same everywhere on the body, and only
@@ -5460,7 +5460,7 @@ of the semi-axes to pixels, and the renderer's lit body carries the km per rende
 that states none of its semi-axes takes the table's ``radii_km``, mapped once: the table's
 first radius is ``semi_b_km``, its second is ``semi_c_km``, and its third is ``semi_a_km``.
 A body that states its semi-axes keeps them whatever its name says, so a scene that draws
-two bodies at scales the table disagrees with gives them names that are not in the table.
+two bodies at scales that disagree with the table gives them names that are not in the table.
 The renderer reads the physical lengths of a body's features the same way. It divides the
 albedo texture's ``corr_km`` and a transit's ``radius_km`` for its moon and its shadow by
 the km per detector pixel, because the texture and the transit offsets are laid out in
