@@ -7,10 +7,10 @@ Usage::
 Each Voyager frame's archive products include ``*_RESLOC.TAB`` (the 202 reseau marks
 located in the raw 800 x 800 frame: mark number, line, sample, and a repeat of the
 mark number, one-based) and ``*_GEOMA.TAB`` (the tiepoints that carry the raw frame
-onto the 1000 x 1000 GEOMED grid that the navigator reads: row number, GEOMED line and
+onto the 1000 x 1000 GEOMED grid read by the navigator: row number, GEOMED line and
 sample, raw line and sample, one-based).  Both files lack a PDS3 table label (the
-labels beside them describe the VICAR files they came from), so both are read as the
-plain comma-separated text they are.
+labels beside them describe the source VICAR files), so both are read as plain
+comma-separated text.
 
 A camera's marks sit at one place on its faceplate, so the same mark falls at the same
 place on every GEOMED frame of that camera.  For each of the four cameras this takes
@@ -39,7 +39,7 @@ from util.star_photometry.voyager_iss_star_limits import voyager_frames
 REPO = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO / 'src/spindoctor/sim/instruments/reseau'
 
-#: The spacecraft digit and the camera name that the star-field frames carry, per entry.
+#: The spacecraft digit and the camera name carried by the star-field frames, per entry.
 CAMERAS = {
     'vgiss_1_nac': ('1', 'NAC'),
     'vgiss_1_wac': ('1', 'WAC'),

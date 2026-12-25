@@ -59,7 +59,7 @@ def test_star_reasons_from_the_record(fields: dict[str, Any], reason: str) -> No
 
 
 def test_a_star_off_the_tiepoints_is_left_out() -> None:
-    """A star that the tiepoints do not carry to the raw frame has the reason off_tiepoints."""
+    """A star not carried to the raw frame by the tiepoints has the reason off_tiepoints."""
     assert _reason(_star(), raw_vu=np.array([[np.nan, np.nan]])) == 'off_tiepoints'
 
 

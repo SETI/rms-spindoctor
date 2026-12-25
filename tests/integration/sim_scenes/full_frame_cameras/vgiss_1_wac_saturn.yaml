@@ -35,7 +35,7 @@ exposure_sec: 7.68
 # takes that law.  The vidicon's DN scale follows the filter and the exposure,
 # and the scene selects the frame's filter, CH4_JS, because at the clear scale a
 # disc 0.36 I/F above the sky would read far past the 8-bit full scale
-# at 7.68 s and clip, which the real frame does not.  The planet's normal
+# at 7.68 s and clip, unlike the real frame.  The planet's normal
 # albedo of 0.357 puts the brightest 1% of its disc where the real frame's is, 0.36 I/F above the sky, measured on both
 # frames as in vgiss_1_nac_disc, and the ring albedos are scaled with it, so
 # each ring keeps its fraction of the disc.  At a normal albedo of 1, with ring

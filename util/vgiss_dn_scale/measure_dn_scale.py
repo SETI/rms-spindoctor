@@ -11,7 +11,7 @@ be read by ``pdstable`` and is skipped, and the skipped volumes are listed in th
 
 Method.  The archive's CALIB product is the CLEANED product with the dark current
 subtracted and the flat field removed, then scaled to I/F (each label's
-``REFLECTANCE_SCALING_FACTOR``, 1e-4 or 1e-5 per count, which the script reads per frame).
+``REFLECTANCE_SCALING_FACTOR``, 1e-4 or 1e-5 per count, read by the script per frame).
 Its scale folds in the exposure and the Sun distance, so the raw 8-bit DN of a pixel against
 the same pixel's I/F is the camera's response of that frame.  For each selected frame the script
 fits, pixel for pixel,
@@ -64,7 +64,7 @@ import numpy as np
 import pdsparser
 import pdstable
 
-#: The reference Sun distance, in AU, that the per-camera value is normalized to.
+#: The reference Sun distance, in AU, for normalizing the per-camera value.
 REFERENCE_SUN_DISTANCE_AU = 9.5
 
 #: Pixels at or above this raw DN are excluded: the 8-bit ADC saturates at 255 and the
@@ -88,8 +88,8 @@ ILLUMINATED_SIGMAS = 6.0
 #: The fewest illuminated pixels a frame needs for its fit to be kept.
 MIN_PIXELS = 3000
 
-#: The fits that each (camera, filter) queue takes before it stops, and the good fits that
-#: queue needs to stop early.
+#: The most fits each (camera, filter) queue tries before it stops, and the good fits it
+#: needs to stop early.
 MAX_TRIED = 60
 GOOD_WANTED = 24
 
@@ -118,7 +118,7 @@ MIN_SUN_DISTANCE_SPAN = 1.3
 #: The largest 1-sigma error of either exponent for the exponents to count as determined.
 MAX_EXPONENT_ERROR = 0.25
 
-#: The sky pedestal of a calibrated frame, in raw DN, that the simulator keeps above 0 so that
+#: The sky pedestal of a calibrated frame, in raw DN, kept above 0 by the simulator so that
 #: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
 #: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that does not state one.
 SKY_DN = 1.5
@@ -130,7 +130,7 @@ SKY_EXPOSURE_SEC = 1.0
 #: The shutter modes of a lit exposure: one camera alone, or both cameras together.
 LIT_SHUTTER_MODES = ('NAONLY', 'WAONLY', 'BOTSIM', 'BOTALT', 'BSIMAN')
 
-#: The fewest usable frames for which a camera's exponents are fitted.
+#: The fewest usable frames needed to fit a camera's exponents.
 MIN_FRAMES_FOR_EXPONENTS = 6
 
 #: The fewest kept frames a (camera, filter) group needs for its value to be stated.
@@ -295,8 +295,8 @@ def _fit_line(
 
     The loop stops when a pass keeps the same pixels (compared pixel by pixel, not by
     count) or after ``max_iterations`` passes.  The returned line, rms, and count always
-    belong to the final mask: a loop that reaches its limit refits on the mask that its last
-    pass produced.
+    belong to the final mask: a loop that reaches its limit refits on the mask produced by its last
+    pass.
     """
     keep = np.ones(x.size, dtype=bool)
     slope = intercept = rms = 0.0

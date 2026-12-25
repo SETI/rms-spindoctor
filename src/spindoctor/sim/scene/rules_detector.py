@@ -105,7 +105,7 @@ def _check_surface_scale_keys(
     scale of its vidicon chain, from that scale, the exposure, and the scene's Sun
     distance.  A scene cannot state the reference exposure or the signal fraction for
     either.  A frame without such a scale, because its camera lacks a reference distance
-    or its scene selects a chain the camera has no scale for, lacks a Sun-scaled surface.
+    or its scene selects a chain without a camera scale, lacks a Sun-scaled surface.
     A scene cannot state a Sun distance for it.
 
     Parameters:
@@ -301,7 +301,7 @@ def _check_reseau_positions(
 
     Raises:
         SimSceneValidationError: If the scene and the camera both leave the table unset, or the
-            table is not one that the package ships.
+            table is not shipped with the package.
     """
     resolved = resolve_mode_with_catalog(
         'reseau_scars',

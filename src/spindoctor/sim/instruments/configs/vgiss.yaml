@@ -107,7 +107,7 @@ vgiss_1_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
       # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
       # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
@@ -115,8 +115,8 @@ vgiss_1_nac:
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
-      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
       # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
       # one frame about the value.
       #   BLUE    24 of 24, 0.12 to 1.44 s, 5.3 to 9.5 AU, 5.4%
@@ -126,7 +126,7 @@ vgiss_1_nac:
       #   UV      23 of 24, 7.68 to 15.36 s, 5.3 to 9.5 AU, 7.3%
       #   VIOLET  22 of 24, 0.18 to 1.92 s, 5.3 to 9.5 AU, 6.7%
       # Local slopes of the archive's linearization vary by about 10% across a
-      # frame's DN range, which the one value per filter averages.
+      # frame's DN range, and the one value per filter averages over them.
       dn_per_s_per_if:
         CLEAR: 427
         BLUE: 197
@@ -141,7 +141,7 @@ vgiss_1_nac:
       # archived frames the sky's 1st percentile is positive and at most 0.03% of the
       # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F that its sky reads.
+      # into the I/F of its sky.
       calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
@@ -205,7 +205,7 @@ vgiss_1_nac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points that the tiepoints map from the band's raw edges.  It is
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
       # 515.2 pixels on the middle line and 515.4 as the median over lines, and it
       # widens to 527 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -314,7 +314,7 @@ vgiss_1_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
       # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
       # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
@@ -322,8 +322,8 @@ vgiss_1_wac:
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
-      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
       # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
       # one frame about the value.
       #   BLUE    24 of 24, 0.06 to 0.72 s, 5.3 to 9.5 AU, 2.9%
@@ -334,7 +334,7 @@ vgiss_1_wac:
       #   SODIUM   7 of 10, 15.36 to 96 s, 5.3 to 5.3 AU, 8.4%
       #   VIOLET  24 of 24, 0.09 to 0.96 s, 5.3 to 9.5 AU, 2.3%
       # Local slopes of the archive's linearization vary by about 10% across a
-      # frame's DN range, which the one value per filter averages.
+      # frame's DN range, and the one value per filter averages over them.
       dn_per_s_per_if:
         CLEAR: 2680
         BLUE: 1380
@@ -350,7 +350,7 @@ vgiss_1_wac:
       # archived frames the sky's 1st percentile is positive and at most 0.03% of the
       # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F that its sky reads.
+      # into the I/F of its sky.
       calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
@@ -414,7 +414,7 @@ vgiss_1_wac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points that the tiepoints map from the band's raw edges.  It is
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
       # 518.3 pixels on the middle line and 518.4 as the median over lines, and it
       # widens to 532 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -510,7 +510,7 @@ vgiss_2_nac:
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
-  # the GEOMED grid that the simulator renders.  The simulator's vidicon chain works in
+  # the GEOMED grid rendered by the simulator.  The simulator's vidicon chain works in
   # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
   # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
   # (VGISS_8xxx; each frame pointed by its own stars, independent of the
@@ -537,7 +537,7 @@ vgiss_2_nac:
   # util/star_photometry/voyager_iss_star_psf.py.
   # Brighter stars read low because the vidicon compresses at high signal: on
   # C1205021 (the Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and
-  # 140 DN and hold 0.64 of what the raw rate predicts.  The simulated vidicon is
+  # 140 DN and hold 0.64 of the DN predicted by the raw rate.  The simulated vidicon is
   # linear up to its full scale, so it takes the linear rate, and its bright stars
   # read brighter than real ones, up to the full scale, where they clip (#1709).
   star_flux:
@@ -571,7 +571,7 @@ vgiss_2_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
       # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
       # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
@@ -579,8 +579,8 @@ vgiss_2_nac:
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
-      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
       # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
       # one frame about the value.
       #   BLUE    23 of 24, 0.24 to 11.52 s, 5.3 to 30.2 AU, 4.3%
@@ -590,7 +590,7 @@ vgiss_2_nac:
       #   UV      23 of 24, 1.44 to 61.44 s, 5.3 to 30.2 AU, 6.1%
       #   VIOLET  22 of 24, 0.09 to 11.52 s, 5.3 to 30.2 AU, 4.5%
       # Local slopes of the archive's linearization vary by about 10% across a
-      # frame's DN range, which the one value per filter averages.
+      # frame's DN range, and the one value per filter averages over them.
       dn_per_s_per_if:
         CLEAR: 659
         BLUE: 273
@@ -605,7 +605,7 @@ vgiss_2_nac:
       # archived frames the sky's 1st percentile is positive and at most 0.03% of the
       # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F that its sky reads.
+      # into the I/F of its sky.
       calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
@@ -669,7 +669,7 @@ vgiss_2_nac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points that the tiepoints map from the band's raw edges.  It is
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
       # 514.3 pixels on the middle line and 515.3 as the median over lines, and it
       # widens to 528 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -765,7 +765,7 @@ vgiss_2_wac:
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
-  # the GEOMED grid that the simulator renders.  The simulator's vidicon chain works in
+  # the GEOMED grid rendered by the simulator.  The simulator's vidicon chain works in
   # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
   # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
   # (VGISS_8xxx; each frame pointed by its own stars, independent of the
@@ -795,7 +795,7 @@ vgiss_2_wac:
   # the catalog's own error at those magnitudes (0.5 to 0.9 mag too faint), so
   # the camera's linear rate for faint stars is not settled.  The simulated
   # vidicon is linear up to its full scale and has no compression, so it takes
-  # the rate of the V 2 to 7 stars that this camera's frames navigate on (#1709).
+  # the rate of the V 2 to 7 stars used in navigating this camera's frames (#1709).
   star_flux:
     dn_per_s_vmag0: 6.53e+3
 
@@ -827,7 +827,7 @@ vgiss_2_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
       # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
       # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
@@ -835,8 +835,8 @@ vgiss_2_wac:
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
       # util/vgiss_dn_scale/measure_dn_scale.py: raw DN against the archive's CALIB
-      # I/F, pixel for pixel on lit pixels that the ground pipeline did not edit and
-      # that are not saturated, per frame, with outlier frames clipped.  Per filter:
+      # I/F, pixel for pixel on lit pixels left unedited by the ground pipeline and
+      # not saturated, per frame, with outlier frames clipped.  Per filter:
       # frames kept of fitted, exposure range (s), Sun distance range (AU), scatter of
       # one frame about the value.
       #   BLUE    21 of 24, 0.06 to 0.96 s, 5.3 to 30.2 AU, 3.2%
@@ -847,7 +847,7 @@ vgiss_2_wac:
       #   ORANGE  22 of 24, 0.18 to 7.68 s, 5.3 to 30.2 AU, 3.4%
       #   VIOLET  24 of 24, 0.09 to 2.88 s, 5.3 to 30.2 AU, 4.4%
       # Local slopes of the archive's linearization vary by about 10% across a
-      # frame's DN range, which the one value per filter averages.
+      # frame's DN range, and the one value per filter averages over them.
       dn_per_s_per_if:
         CLEAR: 3560
         BLUE: 1850
@@ -863,7 +863,7 @@ vgiss_2_wac:
       # archived frames the sky's 1st percentile is positive and at most 0.03% of the
       # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F that its sky reads.
+      # into the I/F of its sky.
       calibrated_sky_dn: 1.5
       # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
       # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
@@ -927,7 +927,7 @@ vgiss_2_wac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points that the tiepoints map from the band's raw edges.  It is
+      # between the two points mapped by the tiepoints from the band's raw edges.  It is
       # 514.5 pixels on the middle line and 514.7 as the median over lines, and it
       # widens to 527 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median

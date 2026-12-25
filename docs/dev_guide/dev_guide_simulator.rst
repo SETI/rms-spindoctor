@@ -1276,7 +1276,7 @@ the light of the scene and its stars, the dark current, the cosmic rays and othe
 radiation hits, the hot pixels' rate charge, and the bright/dark pairs. The sky's
 faint star limit follows it too, and the frame-transfer smear's share of each column
 falls as it grows. A calibrated product divides by ``exposure_sec`` alone, the only
-exposure its label gives. The vidicon chain takes the exposure through its DN scale
+exposure given by its label. The vidicon chain takes the exposure through its DN scale
 (see :ref:`sim-detector-stage`), so a vidicon entry cannot state an extra integration
 time, and a scene that renders a CCD camera through the vidicon chain collects for
 ``exposure_sec`` alone.
@@ -1949,10 +1949,10 @@ The keys of an entry, all directly under the instrument's top-level key:
          must hold ``CLEAR``. A scene's ``detector.filter`` selects one entry, and a
          filter that is left out is refused with a message that lists the measured
          filters.
-       * ``reference_sun_distance_au``, the distance that ``dn_per_s_per_if`` is stated
-         at.
-       * ``calibrated_sky_dn``, the sky pedestal in raw DN, which a ``vidicon`` entry
-         states in place of ``calibrated_sky_if``.
+       * ``reference_sun_distance_au``, the distance at which ``dn_per_s_per_if`` is
+         stated.
+       * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
+         in place of ``calibrated_sky_if``.
 
        Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
@@ -1963,8 +1963,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        (native_frame_size_px - 1)`` (the offset lies at least 0 and below 0.1 s across
        the detector; an entry that states it also states ``native_frame_size_px``; a
        ``vidicon`` entry may not state it). Also optional are the calibrated-product terms
-       (``calibrated_sky_if``, which a CCD entry states and an entry with a ``vidicon``
-       chain refuses, ``calibration_column_residual_e``, and
+       (``calibrated_sky_if``, stated by a CCD entry and refused by an entry with a
+       ``vidicon`` chain, ``calibration_column_residual_e``, and
        ``calibration_pixel_residual_e``) and the realism match's dark-sky ceiling,
        ``dark_sky_ceiling_if``. Only an entry whose ``data_units`` is ``calibrated_if``
        may set the ceiling.
@@ -1997,8 +1997,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - yes
      - ``truncation_px``, the kernel window, and optionally ``kernel``
        (``sigma_v`` and ``sigma_u`` in native pixels, ``w`` the wing's share of the
-       light, ``wing``, and optionally ``angle_deg``), the kernel that the ``optics``
-       group applies. The angle ``angle_deg`` is that of the ``sigma_u`` axis from the
+       light, ``wing``, and optionally ``angle_deg``), the kernel applied by the ``optics``
+       group. The angle ``angle_deg`` is that of the ``sigma_u`` axis from the
        sample axis toward the line axis, in degrees; it is greater than -90 and at most
        90, and 0 when absent. ``wing`` states its ``form``:
        ``moffat`` with ``r0`` and ``n``, or ``power_law`` with ``index``,

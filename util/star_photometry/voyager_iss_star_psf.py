@@ -4,14 +4,14 @@ The simulator's PSF of each Voyager camera (``psf.kernel`` of ``vgiss_2_nac`` or
 ``vgiss_2_wac``) is a Gaussian core plus a wing.  ``fit`` measures one camera's wing on that
 camera's real stars and fits kernels with a Moffat wing and with a power-law wing to them;
 ``stretch`` measures the GEOMED resample's stretch, which carries a raw kernel and a raw
-aperture sum to the GEOMED grid that the simulator renders.
+aperture sum to the GEOMED grid rendered by the simulator.
 
 **Product.**  The stars are measured on the raw product (``*_RAW.IMG``, 800 x 800 8-bit DN),
 the vidicon's own signal before any resampling.  The archive's despike step, which makes the
-cleaned product that the calibrated and GEOMED products come from, takes the sharp core of a
-faint star for a spike, so the light within the 4 px reference radius that every profile is
-divided by would be short there; and the GEOMED resample stretches the frame by a factor that
-varies over it and blurs it with its bilinear interpolation.  A pixel that the cleaning changed
+cleaned product (the source of the calibrated and GEOMED products), takes the sharp core of a
+faint star for a spike, so the light within the 4 px reference radius, the divisor of every
+profile, would be short there; and the GEOMED resample stretches the frame by a factor that
+varies over it and blurs it with its bilinear interpolation.  A pixel changed by the cleaning
 outside :data:`REFERENCE_RADIUS_PX` held a spike, so it is left out, and so are the pixels
 within :data:`util.star_photometry.voyager_iss_star_limits.RESEAU_MASK_PX` of a reseau mark
 (``*_RESLOC.TAB``) and the pixels that read zero.  The vidicon has no electron domain, so a
@@ -328,7 +328,7 @@ def aperture_factor(
 
 
 def adopted_form(chi2: dict[str, float]) -> str:
-    """Return the wing form that a camera's stars support, by the Akaike information criterion.
+    """Return the wing form supported by a camera's stars, by the Akaike information criterion.
 
     Each form's chi-square against the stack is charged two for each free parameter (the
     core sigma, the wing fraction, and the wing's own), so the power law's extra parameter
@@ -345,13 +345,13 @@ def adopted_form(chi2: dict[str, float]) -> str:
 
 
 def kernel_form(best_form: str, *, replaced: bool) -> str:
-    """Return the wing form of the kernel that a camera adopts.
+    """Return the wing form of a camera's adopted kernel.
 
     A fitted kernel that does not replace the earlier raw kernel leaves that kernel in
     place, and the earlier raw kernel is a Moffat.
 
     Parameters:
-        best_form: The form that the stars support, from :func:`adopted_form`.
+        best_form: The form supported by the stars, from :func:`adopted_form`.
         replaced: Whether that form's fitted kernel replaces the earlier raw kernel.
 
     Returns:
@@ -613,7 +613,7 @@ def stretch_summary(stretch: FloatArray, *, step_px: float) -> dict[str, float]:
     """Return a camera's GEOMED stretch at the center, over the frame, and far from the center.
 
     The stretch of each grid point is first taken as its median over the frames, then
-    summarized over the points that the tiepoints cover.
+    summarized over the points covered by the tiepoints.
 
     Parameters:
         stretch: GEOMED pixels per raw pixel, ``(frames, n, n)`` on a square grid over the
@@ -625,14 +625,14 @@ def stretch_summary(stretch: FloatArray, *, step_px: float) -> dict[str, float]:
         ``center``, the median over every frame's points within 50 px of the frame's center
         along both axes; ``median`` and ``p90``, the median and 90th percentile of the
         per-point medians; ``outer``, their median 500 px or more from the center;
-        ``coverage``, the fraction of the points that the tiepoints cover; and ``area_factor``,
+        ``coverage``, the fraction of the points covered by the tiepoints; and ``area_factor``,
         the square of ``median``.
     """
     axis = step_px / 2.0 + step_px * np.arange(stretch.shape[1])
     gv, gu = np.meshgrid(axis, axis, indexing='ij')
     box = (np.abs(gv - 500.0) <= 50.0) & (np.abs(gu - 500.0) <= 50.0)
     with warnings.catch_warnings():
-        # A point off the tiepoints on every frame has no median, which NaN marks.
+        # A point off the tiepoints on every frame has no median and is marked NaN.
         warnings.simplefilter('ignore', RuntimeWarning)
         per_point = np.nanmedian(stretch, axis=0)
     covered = np.isfinite(per_point)
@@ -673,7 +673,7 @@ def _geomed_products(holdings: Path) -> dict[str, list[str]]:
     return out
 
 
-#: The spacing (GEOMED pixels) of the grid that the stretch is measured on.
+#: The spacing (GEOMED pixels) of the grid of the stretch measurement.
 STRETCH_STEP_PX = 10.0
 
 

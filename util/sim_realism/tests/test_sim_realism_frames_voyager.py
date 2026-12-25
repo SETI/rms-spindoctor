@@ -1,4 +1,4 @@
-"""Tests of what the realism match reads for a Voyager ISS frame from its label."""
+"""Tests of the realism match's reading of a Voyager ISS frame's label."""
 
 from __future__ import annotations
 

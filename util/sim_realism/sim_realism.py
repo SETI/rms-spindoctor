@@ -206,10 +206,10 @@ class FrameRecord:
         gain_state: The frame's gain state when its mission's label reader
             reads one, else None.
         quantization: ``'sqrt_lut'`` for a frame downlinked through a
-            companding table, which the camera's default downlink table models,
+            companding table, modeled by the camera's default downlink table,
             else None.
         sun_distance_au: The frame's distance from the Sun in AU when its mission's
-            label reader gives one, which the matched scene states; else None.
+            label reader gives one, for the matched scene to state; else None.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star

@@ -863,11 +863,11 @@ def matched_scene(
         quantization: The real frame's downlink quantization sub-mode
             (``'sqrt_lut'`` for a frame downlinked through a companding table);
             None keeps the camera's default.
-        sun_distance_au: The real frame's distance from the Sun in AU, which a camera
-            whose surface scale follows the Sun distance renders at; None keeps the
+        sun_distance_au: The real frame's distance from the Sun in AU, used by a camera
+            whose surface scale follows the Sun distance; None keeps the
             camera's default distance.
-        stars: The real frame's catalog stars as scene star entries, which a star
-            class's scene holds (see :func:`star_field_scene`).  The other classes
+        stars: The real frame's catalog stars as scene star entries, held by a star
+            class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
 
     Returns:

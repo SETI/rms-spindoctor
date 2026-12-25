@@ -146,10 +146,10 @@ class FrameSettings:
             product, in the frame's shape, or None when the reader cannot tell.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which adds block artifacts to its sky that the matched frame does not draw.
-        silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
-            real silhouettes use in place of the radii the frame's kernels give.
-        sun_distance_au: The frame's distance from the Sun in AU, which a camera whose
-            surface scale follows it renders the matched scene at, or None to take
+        silhouette_radii_km: Radii in km, longest first, keyed by body name, used by the
+            real silhouettes in place of the radii from the frame's kernels.
+        sun_distance_au: The frame's distance from the Sun in AU, used by a camera whose
+            surface scale follows it to render the matched scene, or None to take
             the instrument's default distance.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
             whose label gives a filter without a measured scale for the instrument is

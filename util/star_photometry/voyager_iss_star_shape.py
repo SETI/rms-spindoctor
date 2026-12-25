@@ -41,7 +41,7 @@ and the held wing) is carried to it by
 camera's median GEOMED stretch (``voyager_geomed_stretch.json``) and blurs it with the
 resample's bilinear interpolation, as the round kernels were carried.  That treats the
 stretch as the same along both axes; the median Jacobian of the frames' tiepoint maps at the
-stars, which the summary carries, checks it.
+stars, carried by the summary, checks it.
 
 Usage::
 
@@ -224,7 +224,7 @@ def _window_fraction(r0: float, n: float) -> float:
     The simulator normalizes the wing over its finite window, ``TRUNCATION_RAW_PX`` raw
     pixels either side of the center, sampled on the render grid
     (:data:`KERNEL_OVERSAMPLE` points per pixel).  This sums the same points, so dividing
-    the infinite-plane density by the result gives the wing the simulator draws.
+    the infinite-plane density by the result gives the wing drawn by the simulator.
     """
     reach = TRUNCATION_RAW_PX * KERNEL_OVERSAMPLE
     offsets = np.arange(-reach, reach + 1, dtype=np.float64) / KERNEL_OVERSAMPLE
@@ -345,8 +345,8 @@ def frame_fit(stars: Sequence[Star], wing: dict[str, float], start: Shape) -> di
         start: The starting core.
 
     Returns:
-        The ratio and angle with errors, and the reduced chi-square that the errors are scaled
-        by (when above one).
+        The ratio and angle with errors, and the reduced chi-square used to scale the errors
+        (when above one).
     """
     masks = [_mask(s) for s in stars]
 
@@ -758,7 +758,7 @@ def _refine_centers(
 ) -> tuple[Shape, float, int]:
     """Alternate the shared shape's fit and the stars' center fits, and return the shape.
 
-    The stars' centers are refit in place, so a caller that must keep the centers that it holds
+    The stars' centers are refit in place, so a caller that must keep its own centers
     passes copies (see :func:`_copied`).
 
     Parameters:
@@ -787,7 +787,7 @@ def _copied(stars: Sequence[Star]) -> list[Star]:
 
 
 def _in_shape_range(star: Star) -> bool:
-    """Return whether a star's peak lies in the range that the shape fit takes."""
+    """Return whether a star's peak lies in the range of the shape fit."""
     return PEAK_RANGE_DN[0] <= star.peak_dn <= PEAK_RANGE_DN[1]
 
 

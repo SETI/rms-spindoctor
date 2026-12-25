@@ -891,7 +891,7 @@ def has_surface_scale(instrument: str | None, *, detector_model: str | None = No
 
     Parameters:
         instrument: The sim instrument name.
-        detector_model: The detector model that the frame renders with, or None for the
+        detector_model: The detector model used to render the frame, or None for the
             model of the camera's entry.
 
     Returns:
@@ -1002,7 +1002,7 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
 
     Returns:
         1.0 when the scene leaves the filter unset, the camera is a vidicon (whose filter
-        sets the DN scale that its calibration divides back out), the combination lacks a
+        sets the DN scale divided back out by its calibration), the combination lacks a
         polarizer, or the camera calibrates every frame by its own combination; else the
         throughput ratio.
 

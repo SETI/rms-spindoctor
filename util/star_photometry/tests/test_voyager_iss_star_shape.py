@@ -172,7 +172,7 @@ def test_a_power_law_wing_is_refused_by_name(tmp_path: Path) -> None:
 
 
 def test_the_brightness_fit_refines_the_centers_of_stars_above_the_shape_range() -> None:
-    """A star above 100 DN, which the shape fit leaves out, has its center refit first."""
+    """A star above 100 DN, left out of the shape fit, has its center refit first."""
     rng = np.random.default_rng(7)
     stars = [_star(k, TRUE, rng, flux=500.0) for k in range(3)]
     truth = [s.center.copy() for s in stars]

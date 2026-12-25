@@ -323,8 +323,8 @@ def stage_frame(
     return new_sim_frame(settings=settings, scene=typed)
 
 
-#: The exposure, in seconds, at which a camera collects what a one second exposure
-#: collects at the nominal surface scale.  A Cassini camera's surface rate follows its filter
+#: The exposure, in seconds, at which a camera collects the light of a one second
+#: exposure at the nominal surface scale.  A Cassini camera's surface rate follows its filter
 #: table and the Sun distance, and a Voyager camera's DN scale follows its exposure and the Sun
 #: distance, so a one second exposure of a lit surface clips.  A Voyager camera's value is
 #: the exposure at which a surface of I/F 1.0 deposits 127.5 DN, half the 8-bit full scale,

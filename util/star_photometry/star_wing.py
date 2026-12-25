@@ -261,10 +261,10 @@ def _replace_outliers(
     A pixel more than :data:`REFERENCE_RADIUS_PX` from the center is an outlier when it lies
     :data:`OUTLIER_SIGMA` noise sigmas from its ring's level: the star's model plus the
     median residual of the pixels in its ring, :data:`OUTLIER_RING_PX` wide, interpolated
-    between the rings' mean radii.  A wing that the model draws too faint raises a whole
+    between the rings' mean radii.  A wing drawn too faint by the model raises a whole
     ring, so it stays.  Each outlier's four neighbors beyond the reference radius go with
     it, so a hit's skirt goes too, and each replaced pixel takes its ring's level.  The
-    light within the reference radius, which every profile is divided by, is kept.  A
+    light within the reference radius, the divisor of every profile, is kept.  A
     pixel outside ``valid`` does not hold the star's light: it does not set a ring's level and
     takes its ring's level, wherever it lies.
 
@@ -844,7 +844,7 @@ def plot_wing(
 
 
 def write_csv(path: Path, rows: Sequence[dict[str, Any]], *, fields: Sequence[str]) -> None:
-    """Write rows to CSV under a header of ``fields``, which an empty table keeps."""
+    """Write rows to CSV under a header of ``fields``, kept for an empty table."""
     with path.open('w', newline='') as fh:
         writer = csv.DictWriter(fh, fieldnames=list(fields), lineterminator='\n')
         writer.writeheader()

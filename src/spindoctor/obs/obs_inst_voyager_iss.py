@@ -218,10 +218,10 @@ class ObsVoyagerISS(ObsSnapshotInst, HostLabel):
         return new_obs
 
     def twin_frame_settings(self) -> TwinFrameSettings:
-        """The frame's filter, which a simulated twin states.
+        """The frame's filter, as a simulated twin states it.
 
-        The filter is the label's ``FILTER_NAME``, which the simulated ``vgiss_*``
-        instruments' DN-scale tables spell the same way.  The simulated vidicon has one gain
+        The filter is the label's ``FILTER_NAME``, spelled the same way in the DN-scale tables
+        of the simulated ``vgiss_*`` instruments.  The simulated vidicon has one gain
         state, so the gain state is left unset.
 
         Returns:

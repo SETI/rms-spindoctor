@@ -9,7 +9,7 @@ distance it takes, or leaves both out and takes the distance of the camera's pri
 target (``filters.default_sun_distance_body``).  A vidicon camera has no primary target,
 because each Voyager spacecraft imaged several planets.  Its entry states the reference
 Sun distance of its DN scale (``detector.vidicon.reference_sun_distance_au``), and a scene
-that does not state such a key takes that distance, at which the scale does not need a correction.
+that does not state such a key takes that distance, which leaves the DN scale uncorrected.
 
 :func:`resolve_sun_distance_au` finds a body's distance from SPICE at the scene's
 ``time`` when the scene states one and oops has the body's ephemeris loaded.  Otherwise

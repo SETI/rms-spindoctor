@@ -268,14 +268,14 @@ class VidiconChain:
     was measured, and a scene that selects any other filter is refused.
 
     Parameters:
-        dn_per_s_per_if: The raw DN that a surface of I/F 1.0 deposits per second of exposure at
+        dn_per_s_per_if: The raw DN deposited by a surface of I/F 1.0 per second of exposure at
             ``reference_sun_distance_au``, keyed by filter name as the frame labels spell it.
-            The table holds ``CLEAR``, which a scene that does not set a filter takes.
+            The table holds ``CLEAR``, the default of a scene that does not set a filter.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
         calibrated_sky_dn: The calibrated sky pedestal, in raw DN.  The frame's own DN scale
-            (filter, exposure, and Sun distance) turns it into the I/F that a calibrated
-            frame's sky reads.
+            (filter, exposure, and Sun distance) turns it into the I/F of a calibrated
+            frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
     """
@@ -292,8 +292,8 @@ class VidiconChain:
         """Refuse a scale table that lacks the clear filter."""
         if VIDICON_CLEAR_FILTER not in self.dn_per_s_per_if:
             raise RuleError(
-                f'the vidicon DN scale table needs {VIDICON_CLEAR_FILTER!r}, which a scene '
-                'that does not set a filter takes',
+                f'the vidicon DN scale table needs {VIDICON_CLEAR_FILTER!r}, the default of a '
+                'scene that does not set a filter',
                 at='dn_per_s_per_if',
                 reads=('dn_per_s_per_if',),
             )
@@ -326,7 +326,7 @@ class Detector:
         full_well_dn: The DN full scale of the vidicon chain.  A CCD entry repeats its
             ADC ceiling here, which only a scene that renders the camera through the
             vidicon chain reads.
-        signal_full_scale_frac: The fraction of the well that a signal of 1.0 fills on the
+        signal_full_scale_frac: The fraction of the well filled by a signal of 1.0 on the
             vidicon chain, whatever the exposure and the Sun distance.  The CCD chain reads
             ``signal_full_scale_e`` instead, so a CCD entry's value is read only by a
             scene that renders the camera through the vidicon chain.  An entry whose

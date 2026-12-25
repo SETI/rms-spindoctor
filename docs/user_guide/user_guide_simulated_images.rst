@@ -466,7 +466,7 @@ tooltip says why. A noise setting that the camera's detector ignores is grayed o
 as shot noise on a vidicon camera. The reference exposure is grayed out on a Voyager
 camera too, whose signal follows its exposure and the Sun distance instead. The same
 holds for a filter or downlink table on a camera that has none, and for a downlink
-table or contour step that the scene's quantization does not read.
+table or contour step not read by the scene's quantization.
 The binning menu grays each binning unavailable with the camera's detector model. A
 vidicon camera, for example, reads out only unbinned frames. The tooltip of a grayed
 binning gives the reason. If the scene sets a binning missing from the camera's list, the
