@@ -1130,6 +1130,7 @@ def test_resample_reads_a_flat_surface_beside_a_lost_row() -> None:
 
 
 def test_sample_cubic_read_drops_a_sample_whose_stencil_touches_an_unread_pixel() -> None:
+    """A sample whose 4 x 4 stencil holds one unread pixel is not valid."""
     image = np.zeros((10, 10))
     read = np.ones((10, 10), dtype=bool)
     read[5, 5] = False

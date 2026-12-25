@@ -1428,6 +1428,9 @@ def test_find_secondary_dt_minimum_reports_a_basin_when_most_of_the_polyline_is_
     # Rows 20-39 are read: 20 of 60 vertices, under the half the whole polyline would need.
     read_mask = np.ones(dt.shape, bool)
     read_mask[40:, :] = False
+    # A distance at the unread rows that would cost every shift, so the zero cost below
+    # holds only if the unread vertices are left out.
+    dt[40:, :] = 50.0
     basin = find_secondary_dt_minimum(
         dt,
         vertices,
@@ -1882,7 +1885,10 @@ def test_coarse_search_finds_the_shift_when_less_than_half_the_polyline_is_read(
     polyline = np.zeros(shape, bool)
     polyline[30, 5:56] = True
     edges = np.zeros(shape, bool)
-    edges[33, :] = True
+    edges[33, :21] = True
+    # A longer decoy edge on the unread columns, three rows the other way, wins only if the
+    # unread pixels are scored.
+    edges[27, 21:] = True
     read_mask = np.zeros(shape, bool)
     read_mask[:, :21] = True
     result = coarse_ncc_search_scored(edges, polyline, (5, 5), read_mask=read_mask)

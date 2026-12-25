@@ -951,6 +951,7 @@ def test_fit_leaves_out_the_missing_pixels(
     masks: list[NDArrayBoolType] = []
 
     def _spy(*args: Any, **kwargs: Any) -> Any:
+        """Record the fit mask, then run the real fit."""
         masks.append(args[1])
         return fit_titan_center(*args, **kwargs)
 
