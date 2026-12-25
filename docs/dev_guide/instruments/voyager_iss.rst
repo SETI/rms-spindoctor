@@ -1381,7 +1381,7 @@ for wing fractions of zero, half the held fraction, and the held fraction. With 
 times the held fraction the wing outweighs the core and a frame's fit collapses to a
 zero short axis, so the ratio is unbounded.
 
-The wide angle ratio depends on the wing held, since its core and wing share the star's
+The wide angle ratio depends on the held wing, since its core and wing share the star's
 light: 1.57 without a wing, 1.72 with half the fraction, and 2.12 held (reduced
 chi-square 2.13, the lowest of the three). It is 2.12 at the fit radii of 4 and 7 raw
 pixels. In a separate study, a single-Gaussian fit to each star, without the wing, gave
