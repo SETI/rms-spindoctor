@@ -34,6 +34,8 @@ regardless of which stage module a helper lives in:
 * :mod:`~spindoctor.nav_technique.dt_fitting.constants` -- tunable defaults.
 * :mod:`~spindoctor.nav_technique.dt_fitting.coarse` -- rasterization, the
   integer search, and the polarity classifier.
+* :mod:`~spindoctor.nav_technique.dt_fitting.coarse_rotation` -- the integer
+  search repeated over a grid of model rotations.
 * :mod:`~spindoctor.nav_technique.dt_fitting.weights` -- Tukey weighting and
   the information-matrix inversion.
 * :mod:`~spindoctor.nav_technique.dt_fitting.transforms` -- pose transforms,
@@ -57,9 +59,11 @@ from spindoctor.nav_technique.dt_fitting.coarse import (
     coarse_ncc_search,
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
-    coarse_search_over_rotation,
     edge_strength_score,
     polarity_filter,
+)
+from spindoctor.nav_technique.dt_fitting.coarse_rotation import (
+    coarse_search_over_rotation,
     rotation_seed_angles_rad,
 )
 from spindoctor.nav_technique.dt_fitting.constants import (

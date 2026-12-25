@@ -71,7 +71,8 @@ def _aggregate_limb_features(
 
     Returns:
         ``(vertices, polarity_normals, sigmas, feature_ids, vertex_bodies)``, the last
-        the body name of each vertex's feature (empty for a feature naming none).
+        the body name of each vertex's feature (an empty string when the feature has no
+        body name).
     """
     vert_chunks: list[NDArrayFloatType] = []
     normal_chunks: list[NDArrayFloatType] = []
