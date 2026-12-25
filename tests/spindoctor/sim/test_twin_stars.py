@@ -199,3 +199,20 @@ def test_the_selection_holds_the_sky_block_of_its_cutoff(monkeypatch: pytest.Mon
     obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
     selection = select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0)  # type: ignore[arg-type]
     assert selection.sky_counts == {'cutoff': 15.0}
+
+
+def test_a_selection_with_a_sky_block_keeps_catalog_stars_only_to_the_catalog_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count law draws the stars past the limit, so the catalog's copies are left out."""
+    within = _Star(v=10.0, u=20.0, vmag=TWIN_CATALOG_FAINT_LIMIT_VMAG, unique_number=1)
+    past = _Star(v=30.0, u=40.0, vmag=TWIN_CATALOG_FAINT_LIMIT_VMAG + 0.5, unique_number=2)
+    monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 18.0)
+    monkeypatch.setattr(twin_stars, 'reduce_catalogs', lambda obs, config: [within, past])
+    monkeypatch.setattr(
+        twin_stars, 'stars_behind_a_body_or_ring', lambda obs, config, listed: [False, False]
+    )
+    monkeypatch.setattr(twin_stars, 'twin_sky_counts', lambda obs, cutoff: {'cutoff': cutoff})
+    obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
+    selection = select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0)  # type: ignore[arg-type]
+    assert selection.stars == [within]

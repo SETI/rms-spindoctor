@@ -31,7 +31,10 @@ The catalogs stop short of the twin's cutoff: they are complete to
 stars between the two as well, and they raise its noise floor and widen its signal spread.  So a
 selection also holds the ``sky_counts`` block (see
 :class:`~spindoctor.sim.scene.truth_sky.SkyCounts`) that draws only those stars, at the
-frame's galactic latitude.
+frame's galactic latitude.  The two sources do not overlap: when a selection holds a
+``sky_counts`` block, its catalog stars are the ones no fainter than
+:data:`TWIN_CATALOG_FAINT_LIMIT_VMAG`, and the block draws every star fainter than that,
+down to the cutoff.  A selection with no block keeps catalog stars down to the cutoff.
 """
 
 from __future__ import annotations
@@ -103,9 +106,10 @@ class TwinStarSelection:
     """The catalog stars a twin holds, and the faintest magnitude it holds.
 
     Parameters:
-        stars: The stars, each listed once, none fainter than the cutoff, and none hidden
-            behind a body or an opaque ring.  They are at the real frame's pointing, with
-            the catalog's predicted positions.
+        stars: The stars, each listed once, none fainter than the cutoff, none hidden
+            behind a body or an opaque ring, and, when ``sky_counts`` is set, none fainter
+            than :data:`TWIN_CATALOG_FAINT_LIMIT_VMAG`, because the count law draws those.
+            They are at the real frame's pointing, with the catalog's predicted positions.
         faint_cutoff_vmag: The faintest magnitude kept.
         sky_counts: The scene's ``sky_counts`` block for the stars fainter than the
             catalog's limit and brighter than the cutoff, or None when the cutoff does not
@@ -175,7 +179,9 @@ def twin_sky_counts(obs: ObsSnapshotInst, faint_cutoff_vmag: float) -> dict[str,
 
     The block sets the count law of the frame's galactic latitude and a bright limit of
     :data:`TWIN_CATALOG_FAINT_LIMIT_VMAG`, so the renderer draws only stars fainter than the
-    catalog's limit, down to its own faint cutoff, and none of the stars listed by the twin.
+    catalog's limit, down to its own faint cutoff, and none of the stars listed by the twin:
+    the boundary is the limit itself, which :func:`select_twin_stars` keeps on the catalog
+    side, so no star is drawn by both the catalog and the law.
 
     Parameters:
         obs: The real observation, whose pointing gives the galactic latitude.
@@ -368,7 +374,10 @@ def select_twin_stars(
     :func:`twin_faint_cutoff_vmag`, without a cap on the number of stars, and
     :func:`stars_behind_a_body_or_ring` leaves out the stars hidden behind a body or a
     ring.  A star listed more than once under the same catalog and catalog number is kept
-    once, and a star fainter than the cutoff is left out.  The caller places the stars.
+    once, and a star fainter than the cutoff is left out.  When the cutoff is fainter than
+    :data:`TWIN_CATALOG_FAINT_LIMIT_VMAG`, the selection's ``sky_counts`` block draws the
+    stars fainter than that limit, so a catalog star fainter than the limit is also left
+    out, and no star is drawn twice.  The caller places the stars.
 
     Parameters:
         obs: The real observation.
@@ -386,6 +395,10 @@ def select_twin_stars(
     deep_obs = cast(ObsSnapshotInst, _DeepCatalogObs(obs, cutoff))
     stars = reduce_catalogs(deep_obs, cast(Config, _UncappedConfig(config)))
     hidden = stars_behind_a_body_or_ring(obs, config, stars)
+    sky_counts = twin_sky_counts(obs, cutoff)
+    # The count law draws every star fainter than the catalog's limit, so the catalog side
+    # stops at the limit when the block is present.
+    catalog_limit = cutoff if sky_counts is None else TWIN_CATALOG_FAINT_LIMIT_VMAG
     kept: list[CatalogStar] = []
     seen: set[tuple[str, int]] = set()
     for star, is_hidden in zip(stars, hidden, strict=True):
@@ -400,9 +413,7 @@ def select_twin_stars(
                 continue
             seen.add(key)
         # The catalog reduction drops every record that has no magnitude.
-        if float(cast(float, star.vmag)) > cutoff:
+        if float(cast(float, star.vmag)) > catalog_limit:
             continue
         kept.append(star)
-    return TwinStarSelection(
-        stars=kept, faint_cutoff_vmag=cutoff, sky_counts=twin_sky_counts(obs, cutoff)
-    )
+    return TwinStarSelection(stars=kept, faint_cutoff_vmag=cutoff, sky_counts=sky_counts)
