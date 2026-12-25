@@ -359,9 +359,20 @@ def test_to_features_measures_the_smear_the_pointing_does_not_predict() -> None:
     model, _obs = _make_model()
     model._stars = [cast(MutableStar, _FakeMutableStar())]
     ctx = _FakeContext(image_ext=_streak_image(9))
-    flags = model.to_features(cast(NavContext, ctx))[0].flags
-    assert isinstance(flags, StarFlags)
-    assert flags.smear_length_px == pytest.approx(9.0, abs=1.5)
+    feature = model.to_features(cast(NavContext, ctx))[0]
+    assert isinstance(feature.flags, StarFlags)
+    assert feature.flags.smear_length_px == pytest.approx(9.0, abs=1.5)
+    assert feature.position_cov_px is not None
+    assert feature.position_cov_px[0, 0] > feature.position_cov_px[1, 1]
+
+
+def test_to_features_drops_stars_whose_measured_smear_exceeds_max() -> None:
+    """A measured smear longer than ``sky.stars.max_smear`` drops the stars like a predicted one."""
+    model, _obs = _make_model()
+    model._stars_config = packaged_stars(max_smear=5.0)
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    assert model.to_features(cast(NavContext, ctx)) == []
 
 
 def test_to_features_keeps_a_predicted_smear_over_a_measured_one() -> None:

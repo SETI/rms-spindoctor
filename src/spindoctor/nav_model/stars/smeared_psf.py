@@ -54,8 +54,9 @@ _SMEAR_AXIS_TOLERANCE_RAD = math.radians(25.0)
 # A line artifact runs across the whole stamp, so each row's and column's level is read from
 # this many pixels at both of its ends, beyond any streak, and removed.
 _SMEAR_LINE_BORDER_PX = 4
-# A star's streak is at least this many pixels thick (second-moment standard deviation);
-# a source confined to one row or column is a line artifact.
+# A star's streak is at least this many pixels thick (second-moment standard deviation, its
+# wings below the source threshold included); a source with nothing beside its one row or
+# column is a line artifact.
 _SMEAR_MIN_CROSS_SD_PX = 0.15
 # Image motion draws every star as the same vector, so the lengths of the sources that agree
 # on the axis differ by at most this fraction of their median (median absolute deviation).
@@ -204,6 +205,38 @@ def _remove_line_artifacts(stamp: NDArrayFloatType) -> NDArrayFloatType:
     return np.asarray(cleaned - column_level[None, :], dtype=np.float64)
 
 
+def _cross_axis_sd(
+    stamp: NDArrayFloatType, member: NDArrayBoolType, axis_v: float, axis_u: float
+) -> float:
+    """Return a source's flux-weighted standard deviation across its streak.
+
+    The pixels one beyond the source count with their own excess, so a star narrower than a
+    pixel, whose streak lies in one row or column with its wings below the source
+    threshold, has the width of those wings; a readout line's neighbors hold only noise,
+    which averages to nothing.
+
+    Parameters:
+        stamp: Background-subtracted stamp around the source.
+        member: ``True`` on the source's pixels.
+        axis_v: V component of the streak's unit axis.
+        axis_u: U component of the streak's unit axis.
+
+    Returns:
+        The standard deviation in pixels, ``0.0`` when the weighted variance is not
+        positive.
+    """
+    reach = ndimage.binary_dilation(member, structure=np.ones((3, 3), bool))
+    rows, cols = np.nonzero(reach)
+    weights = stamp[reach]
+    total = float(weights.sum())
+    if total <= 0.0:
+        return 0.0
+    across = cols * axis_v - rows * axis_u
+    center = float((weights * across).sum()) / total
+    variance = float((weights * (across - center) ** 2).sum()) / total
+    return math.sqrt(variance) if variance > 0.0 else 0.0
+
+
 def _has_wings_both_sides(
     stamp: NDArrayFloatType, member: NDArrayBoolType, axis_v: float, axis_u: float
 ) -> bool:
@@ -258,9 +291,9 @@ def measure_image_smear(
     on both sides, which a readout line lacks, have second moments whose major-minus-minor
     variance is ``length**2 / 12`` for a uniform streak, which gives the streak's length
     and axis.  The frame's smear is the median length over the sources whose axes agree
-    with the median axis, and only when those lengths agree with each other: a real streak
-    is one vector for every star, while a charge tail or a stray line gives each source
-    its own length.
+    with the mean axis, along the mean axis of those sources alone, and only when those
+    lengths agree with each other: a real streak is one vector for every star, while a
+    charge tail or a stray line gives each source its own length.
 
     Parameters:
         image: Image in DN.
@@ -313,7 +346,7 @@ def measure_image_smear(
         cov = np.cov(np.vstack([rows, cols]), aweights=weights)
         eigenvalues, eigenvectors = np.linalg.eigh(cov)
         axis_v, axis_u = float(eigenvectors[0, 1]), float(eigenvectors[1, 1])
-        if math.sqrt(max(float(eigenvalues[0]), 0.0)) < _SMEAR_MIN_CROSS_SD_PX:
+        if _cross_axis_sd(stamp, member, axis_v, axis_u) < _SMEAR_MIN_CROSS_SD_PX:
             continue
         if not _has_wings_both_sides(stamp, member, axis_v, axis_u):
             continue
@@ -333,6 +366,11 @@ def measure_image_smear(
     n_agree = int(agree.sum())
     if n_agree < _SMEAR_MIN_STARS or n_agree < 0.5 * len(lengths):
         return 0.0, 0.0, len(lengths)
+    # The axis is taken again over the sources that agree, so the others do not pull it.
+    mean_axis = 0.5 * math.atan2(
+        float(np.sin(2.0 * axis_angles[agree]).mean()),
+        float(np.cos(2.0 * axis_angles[agree]).mean()),
+    )
     agreeing = np.asarray(lengths)[agree]
     length = float(np.median(agreeing))
     if float(np.median(np.abs(agreeing - length))) > _SMEAR_MAX_LENGTH_SPREAD * length:

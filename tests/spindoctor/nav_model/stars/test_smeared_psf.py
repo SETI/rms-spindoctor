@@ -251,6 +251,36 @@ def test_measure_image_smear_finds_a_horizontal_streak() -> None:
     assert abs(mx) == pytest.approx(7.0, abs=1.5)
 
 
+def test_measure_image_smear_finds_streaks_narrower_than_a_pixel() -> None:
+    """Pixel-centered streaks whose wings fall below the source threshold still measure."""
+    image = np.zeros((200, 200))
+    profile = np.array([0.0, 4.4, 100.0, 4.4, 0.0])
+    for row in range(3):
+        for col in range(4):
+            v0, u0 = 20 + 55 * row, 20 + 45 * col
+            image[v0 : v0 + 9, u0 - 2 : u0 + 3] = profile[None, :]
+    my, mx, _n = _measure(image)
+    assert my == pytest.approx(9.0, abs=1.5)
+    assert mx == pytest.approx(0.0, abs=0.5)
+
+
+def test_measure_image_smear_takes_the_axis_of_the_agreeing_sources() -> None:
+    """Three diagonal sources outvoted by four horizontal ones do not tilt the axis."""
+    image = np.zeros((200, 200))
+    profile = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
+    for index in range(7):
+        v0, u0 = 20 + 55 * (index // 4), 20 + 45 * (index % 4)
+        if index < 4:
+            image[v0 - 2 : v0 + 3, u0 : u0 + 7] = profile[:, None]
+        else:
+            for step in range(5):
+                image[v0 + step - 2 : v0 + step + 3, u0 + step] = profile
+    my, mx, n_agree = _measure(image)
+    assert n_agree == 4
+    assert my == pytest.approx(0.0, abs=0.1)
+    assert abs(mx) == pytest.approx(7.0, abs=1.5)
+
+
 def test_measure_image_smear_is_none_for_compact_stars() -> None:
     """A field of compact stars has no measured smear."""
     assert _measure(_star_field(2))[:2] == (0.0, 0.0)
