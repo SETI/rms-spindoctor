@@ -664,6 +664,7 @@ def test_source_peak_takes_its_background_from_the_read_ring_pixels() -> None:
     unread = np.zeros(image.shape, dtype=bool)
     unread[24:37, 24:37] = True
     unread[25:36, 25:36] = False
+    image[unread] = 0.0
     assert source_peak(image, (30.0, 30.0), box_half_px=3, missing_mask_ext=unread) == 100.0
 
 

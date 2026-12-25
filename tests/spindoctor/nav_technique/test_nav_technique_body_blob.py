@@ -1108,8 +1108,10 @@ def test_body_blob_does_not_depend_on_the_value_of_an_unread_pixel(
 
     clean = navigate(0.0)
     assert clean.offset_px == pytest.approx((2.0, -3.0), abs=0.5)
+    assert clean.spurious is False
     for garbage in (1.0e12, -1.0e12, None):
         dirty = navigate(garbage)
+        assert dirty.spurious == clean.spurious
         assert dirty.offset_px == clean.offset_px
         assert np.array_equal(dirty.covariance_px2, clean.covariance_px2)
         assert dirty.confidence == clean.confidence

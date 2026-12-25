@@ -1191,10 +1191,13 @@ def test_fit_titan_center_ignores_the_values_of_unread_pixels() -> None:
                 recenter_threshold_px=RECENTER_PX,
             )
         )
+    assert fits[0][2] == pytest.approx((0.0, 0.0), abs=CASE1_ALONG_PX)
     assert fits[0][2] == fits[1][2]
     assert fits[0][2] == fits[2][2]
     assert fits[0][0] == fits[1][0]
+    assert fits[0][0] == fits[2][0]
     assert fits[0][1] == fits[1][1]
+    assert fits[0][1] == fits[2][1]
 
 
 def test_resample_rotated_grid_rejects_a_mismatched_valid_mask() -> None:
