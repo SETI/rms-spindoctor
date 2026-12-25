@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
-from util.vgiss_dn_scale.measure_dn_scale import _camera_summary, _clipped_fit, _fit_line
+from util.vgiss_dn_scale.measure_dn_scale import (
+    _camera_summary,
+    _clipped_fit,
+    _fit_line,
+    _pair_noise,
+    _quantized_variance,
+    _unquantized_sigma,
+    read_light_transfer,
+)
 
 
 def _fits(exposures: list[float], sun_au: list[float]) -> list[dict[str, Any]]:
@@ -90,3 +99,84 @@ def test_the_clipped_fit_describes_the_mask_it_reports() -> None:
     assert coef == pytest.approx(refit, abs=1e-12)
     assert dof == int(keep.sum()) - 2
     assert sigma == pytest.approx(float(np.sqrt(resid @ resid / dof)), rel=1e-12)
+
+
+def _noise_pair(
+    pixel_sigma: float, line_sigma: float, *, seed: int = 5, lines: int = 800
+) -> tuple[np.ndarray, np.ndarray]:
+    """Two dark RAW frames that share a level, with Gaussian pixel and line noise, digitized."""
+    rng = np.random.default_rng(seed)
+    level = 20.0 + 0.5 * rng.random((lines, 800))
+
+    def frame() -> np.ndarray:
+        noise = rng.normal(0.0, pixel_sigma, size=level.shape)
+        line = rng.normal(0.0, line_sigma, size=(lines, 1))
+        return np.round(level + noise + line).astype(np.uint8)
+
+    return frame(), frame()
+
+
+def test_quantized_variance_of_wide_noise_adds_one_twelfth() -> None:
+    """Digitizing wide Gaussian noise adds the variance of a uniform rounding error."""
+    assert _quantized_variance(2.0) == pytest.approx(4.0 + 1.0 / 12.0, abs=0.003)
+
+
+def test_quantized_variance_of_no_noise_is_zero() -> None:
+    """Noise of zero sigma leaves nothing to digitize."""
+    assert _quantized_variance(0.0) == 0.0
+
+
+def test_unquantized_sigma_inverts_the_quantized_variance() -> None:
+    """The bisection recovers the sigma whose digitization has the given variance."""
+    assert _unquantized_sigma(_quantized_variance(0.55)) == pytest.approx(0.55, abs=1e-3)
+
+
+def test_pair_noise_recovers_the_pixel_sigma() -> None:
+    """The difference of two noisy frames gives each frame's pixel noise before digitizing."""
+    first, second = _noise_pair(0.6, 0.0)
+    assert _pair_noise(first, second)['pixel_dn'] == pytest.approx(0.6, abs=0.05)
+
+
+def test_pair_noise_finds_no_line_noise_when_the_lines_are_quiet() -> None:
+    """Pixel noise alone gives a line component near zero."""
+    first, second = _noise_pair(0.6, 0.0)
+    assert _pair_noise(first, second)['line_dn'] < 0.03
+
+
+def test_pair_noise_finds_the_line_sigma() -> None:
+    """A per-line offset, drawn separately for each frame, appears as the line component."""
+    first, second = _noise_pair(0.6, 0.4)
+    assert _pair_noise(first, second)['line_dn'] == pytest.approx(0.4, abs=0.05)
+
+
+def test_pair_noise_of_saturated_frames_is_empty() -> None:
+    """Frames with too few usable lines give no result."""
+    full = np.full((800, 800), 255, dtype=np.uint8)
+    assert _pair_noise(full, full) == {}
+
+
+def _vicar(points: int, luminance: list[float], stored: np.ndarray) -> bytes:
+    """A minimal ``FICOR77``-style file: a padded header, then the 16-bit values."""
+    header = (
+        f'BUFSIZ=2048 NUM_DATA_PTS={points} NSAMPS_REC={stored.shape[1]} '
+        f'LUM_VALUES=({",".join(str(x) for x in luminance)}) DEF_SCALE_FACTOR=1.5 '
+    )
+    return header.encode().ljust(2048, b' ') + stored.astype('<i2').tobytes()
+
+
+def test_read_light_transfer_divides_the_stored_values_by_eight(tmp_path: Path) -> None:
+    """The mean raw DN at each luminance is the stored value over the DN scale."""
+    stored = np.zeros((4, 6, 3))
+    stored[..., 1] = 80.0
+    stored[..., 2] = 160.0
+    path = tmp_path / 'FICOR77_X.CAL'
+    path.write_bytes(_vicar(3, [0.0, 1.0, 2.0], stored))
+    assert read_light_transfer(path)['mean_dn'] == [0.0, 10.0, 20.0]
+
+
+def test_read_light_transfer_refuses_luminances_that_do_not_increase(tmp_path: Path) -> None:
+    """A table whose luminances stop rising is refused, with the file named."""
+    path = tmp_path / 'FICOR77_BAD.CAL'
+    path.write_bytes(_vicar(3, [0.0, 2.0, 0.0], np.zeros((4, 6, 3))))
+    with pytest.raises(ValueError, match=r'FICOR77_BAD\.CAL'):
+        read_light_transfer(path)

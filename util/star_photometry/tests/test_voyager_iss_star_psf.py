@@ -17,6 +17,8 @@ from util.star_photometry.voyager_iss_star_psf import (
     aperture_ratio,
     kernel_form,
     replaces_current,
+    response_star,
+    response_summary,
     star_reason,
     stretch_summary,
 )
@@ -180,3 +182,84 @@ def test_a_budget_limited_record_is_excluded() -> None:
     """A catalog search that stopped at its budget can miss neighbors, so its frame is left out."""
     reason = _frame_reason(_record(budget_reached=True), 'NAC', 'CLEAR', CUTS['NAC'])
     assert reason == 'budget_reached'
+
+
+def _raw_star(peak: float, sky: float = 40.0) -> np.ndarray:
+    """A raw frame with a flat sky and one star of the given peak at (200, 200)."""
+    frame = np.full((400, 400), sky)
+    frame[200, 200] += peak
+    frame[200, 199] += 0.25 * peak
+    return frame
+
+
+def test_response_star_reads_the_peak_above_the_sky() -> None:
+    """The peak is the brightest pixel within 2.5 px, less the annulus median."""
+    star = response_star(_raw_star(100.0), 200.0, 200.0)
+    assert star is not None
+    assert star['peak_dn'] == pytest.approx(100.0)
+
+
+def test_response_star_sums_the_light_in_the_apertures() -> None:
+    """Both apertures hold the star's whole light, the peak and its neighbor."""
+    star = response_star(_raw_star(100.0), 200.0, 200.0)
+    assert star is not None
+    assert star['ap6_dn'] == pytest.approx(125.0)
+
+
+def test_response_star_reads_the_sky_from_the_annulus() -> None:
+    """The sky is the median of the surrounding annulus."""
+    star = response_star(_raw_star(100.0, sky=33.0), 200.0, 200.0)
+    assert star is not None
+    assert star['sky_dn'] == 33.0
+
+
+def test_response_star_near_the_edge_is_none() -> None:
+    """A star whose cutout reaches past the frame is not measured."""
+    assert response_star(_raw_star(100.0), 5.0, 200.0) is None
+
+
+def test_response_star_with_a_zero_pixel_in_the_aperture_is_none() -> None:
+    """A lost pixel inside the large aperture voids the star."""
+    frame = _raw_star(100.0)
+    frame[203, 200] = 0.0
+    assert response_star(frame, 200.0, 200.0) is None
+
+
+def _response_rows(compress: float) -> list[dict[str, float]]:
+    """Stars of V 4 to 9 whose peak is linear below 50 DN and times ``compress`` above it."""
+    rows = []
+    for index, vmag in enumerate(np.linspace(4.0, 9.0, 60)):
+        texp = 1.0 + 0.01 * index
+        linear = 3000.0 * texp * 10.0 ** (-0.4 * vmag)
+        peak = linear if linear < 50.0 else compress * linear
+        rows.append(
+            {
+                'vmag': float(vmag),
+                'texp': texp,
+                'peak_dn': peak,
+                'ap3_dn': 4.0 * linear,
+                'ap6_dn': 5.0 * linear,
+            }
+        )
+    return rows
+
+
+def test_response_summary_of_a_linear_camera_is_unity() -> None:
+    """Stars that follow their linear prediction have an observed over predicted peak of 1."""
+    summary = response_summary(_response_rows(1.0))
+    top = [b for b in summary['bins'] if b['stars']][-1]
+    assert top['peak_dn_over_predicted'] == pytest.approx(1.0)
+
+
+def test_response_summary_finds_a_compressed_peak() -> None:
+    """Peaks held to 0.4 of their prediction above the linear range read 0.4."""
+    summary = response_summary(_response_rows(0.4))
+    top = [b for b in summary['bins'] if b['stars']][-1]
+    assert top['peak_dn_over_predicted'] == pytest.approx(0.4, abs=0.02)
+
+
+def test_response_summary_keeps_the_aperture_light_of_a_flux_conserving_star() -> None:
+    """A peak compressed with its aperture light kept reads 1 on the aperture sums."""
+    summary = response_summary(_response_rows(0.4))
+    top = [b for b in summary['bins'] if b['stars']][-1]
+    assert top['ap6_dn_over_predicted'] == pytest.approx(1.0, abs=0.02)
