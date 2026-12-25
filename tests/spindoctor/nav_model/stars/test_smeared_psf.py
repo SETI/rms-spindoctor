@@ -252,12 +252,12 @@ def test_measure_image_smear_finds_a_horizontal_streak() -> None:
 
 
 def test_measure_image_smear_is_none_for_compact_stars() -> None:
-    """A field of compact stars measures no smear."""
+    """A field of compact stars has no measured smear."""
     assert _measure(_star_field(2))[:2] == (0.0, 0.0)
 
 
 def test_measure_image_smear_ignores_line_artifacts_beside_compact_stars() -> None:
-    """A one-pixel line through each row of compact stars, longer than a stamp, is no smear."""
+    """A one-pixel line through each row of compact stars, longer than a stamp, is not smear."""
     image = _star_field(2)
     for row in range(3):
         v0 = 20 + 55 * row

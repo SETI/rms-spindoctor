@@ -127,8 +127,8 @@ instruments:
       # stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
       # 1992 at the same settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6
       # frames against -16.82 over 265 stars), the same within a weak check in RED, so the transmission
-      # is 10**(-0.4 * 1.46).  The paper gives no transmission, and the archive does not give
-      # the date the cover came off.  The end time is the start of the Gaspra encounter's
+      # is 10**(-0.4 * 1.46).  The paper does not state a transmission, and the archive does
+      # not give the date the cover came off.  The end time is the start of the Gaspra encounter's
       # attitude kernels, 1991-10-28; no kernel gives the pointing of a frame between
       # 1990-12-17 and then, so no frame that can be navigated lies in the interval where the
       # true date falls, and the choice of date changes none.
