@@ -14,6 +14,7 @@ import math
 from typing import Any
 
 import pytest
+from tests.packaged_sections import NavConfigWith
 from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
@@ -1020,3 +1021,33 @@ def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
     body = (_nav(scene).bodies or ())[0]
     assert body.name == 'CUSTOM'
     assert body.semi_axes_km() == pytest.approx((762.4, 765.0, 763.1))
+
+
+def test_nav_override_rename_to_a_cataloged_name_keeps_the_original_axes() -> None:
+    """A body with no catalog entry keeps its own axes when renamed to a cataloged body."""
+    scene = body_scene(
+        body={
+            'name': 'MYSTERY',
+            'range_km': 500000.0,
+            'semi_a_km': 20.0,
+            'semi_b_km': 30.0,
+            'nav_override': {'name': 'RHEA'},
+        }
+    )
+    scene['bodies'][0].pop('semi_c_km', None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((20.0, 30.0, 20.0))
+
+
+def test_nav_override_rename_keeps_the_axes_of_the_active_configuration(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A rename to the same name keeps the radii the active configuration gives the body."""
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
+    )
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'RHEA'}})
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        scene['bodies'][0].pop(key, None)
+    body = (build_nav_params(parse_scene(scene, source='boundary_probe'), config).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((70.0, 90.0, 80.0))

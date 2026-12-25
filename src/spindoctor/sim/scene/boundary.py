@@ -27,6 +27,7 @@ import dataclasses
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_type_hints
 
+from spindoctor.config import Config
 from spindoctor.sim.instruments.schema import canonical_filter_elements
 from spindoctor.sim.scene.declare import Boundary, declaration_of, typed_blocks
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
@@ -35,7 +36,6 @@ from spindoctor.sim.scene.idealized import (
     IdealizedScene,
     IdealizedStar,
     NavigatorScene,
-    table_semi_axes_km,
 )
 from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingFeature,
@@ -218,7 +218,7 @@ def _assert_boundary_classification_complete() -> None:
 _assert_boundary_classification_complete()
 
 
-def build_nav_params(scene: Scene) -> NavigatorScene:
+def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorScene:
     """Build the navigator view of a scene.
 
     This is the information boundary (the independence guarantee of the
@@ -242,10 +242,15 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
     The rest of the block stays behind.
 
-    A key that ``nav_override`` leaves out keeps the body's own value.
+    A key that ``nav_override`` leaves out keeps the body's own value.  A body's semi-axes
+    are resolved first, from the body's own keys or else the body-shape table of ``config``,
+    and the view states all three, so a rename leaves each axis the override omits at the
+    original body's value and every later reader agrees with the configuration.
 
     Parameters:
         scene: The typed scene (the renderer's input).
+        config: The configuration whose body-shape table gives the axes a body leaves out;
+            the default one when None.
 
     Returns:
         The navigator view exposed as ``obs.nav_params``.
@@ -267,7 +272,7 @@ def build_nav_params(scene: Scene) -> NavigatorScene:
     filter_name = None if raw_filter is None else '+'.join(canonical_filter_elements(raw_filter))
     return NavigatorScene(
         **top_level,
-        bodies=_navigator_bodies(scene.bodies or ()),
+        bodies=_navigator_bodies(scene.bodies or (), config),
         stars=tuple(
             _idealized_part(IdealizedStar, star)
             for star in scene.stars or ()
@@ -298,7 +303,7 @@ def _idealized_part(cls: type[_Idealized], value: _Idealized) -> _Idealized:
     )
 
 
-def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
+def _navigator_bodies(bodies: Sequence[Body], config: Config | None) -> tuple[IdealizedBody, ...]:
     """The navigator's view of the scene's bodies, each withheld body left out.
 
     An unnamed body takes its name from its position in the scene's list, so a body that
@@ -307,6 +312,7 @@ def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
 
     Parameters:
         bodies: The typed bodies, in scene order.
+        config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:
         The views of the bodies that are told to the navigator, in scene order.
@@ -315,24 +321,30 @@ def _navigator_bodies(bodies: Sequence[Body]) -> tuple[IdealizedBody, ...]:
     for index, body in enumerate(bodies):
         if body.navigable is False:
             continue
-        view = _navigator_body(body)
+        view = _navigator_body(body, config)
         if view.name is None and index != len(views):
             view = dataclasses.replace(view, name=view.name_at(index))
         views.append(view)
     return tuple(views)
 
 
-def _navigator_body(body: Body) -> IdealizedBody:
+def _navigator_body(body: Body, config: Config | None) -> IdealizedBody:
     """A body as the navigator sees it, with its ``nav_override`` applied.
+
+    The semi-axes are resolved before the override is overlaid, so an axis the override
+    leaves out keeps the original body's effective value.
 
     Parameters:
         body: The typed body.
+        config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:
-        The body's idealized fields, each one that the override sets replaced by the
-        override's value.
+        The body's idealized fields, with the semi-axes stated and each key that the
+        override sets replaced by the override's value.
     """
     idealized = _idealized_part(IdealizedBody, body)
+    semi_a, semi_b, semi_c = idealized.semi_axes_km(config)
+    idealized = dataclasses.replace(idealized, semi_a_km=semi_a, semi_b_km=semi_b, semi_c_km=semi_c)
     override = body.nav_override
     if override is None:
         return idealized
@@ -341,14 +353,6 @@ def _navigator_body(body: Body) -> IdealizedBody:
         for item in dataclasses.fields(IdealizedBody)
         if getattr(override, item.name) is not None
     }
-    if override.name is not None:
-        # A semi-axis the override leaves out keeps the original body's value, so it
-        # is resolved from the original name's table entry before the rename.
-        table = table_semi_axes_km(idealized.name)
-        if table is not None:
-            for key, radius in zip(('semi_a_km', 'semi_b_km', 'semi_c_km'), table, strict=True):
-                if getattr(idealized, key) is None and key not in changes:
-                    changes[key] = radius
     return dataclasses.replace(idealized, **changes)
 
 

@@ -348,6 +348,9 @@ applies where. The *channel* is structural:
   reach. Mypy checks every read. A body's ``nav_override`` is overlaid onto its
   idealized fields (the navigator sees what it *believes*, never the true values
   underneath), and a key that ``nav_override`` leaves out keeps the body's own value.
+  The view states each body's three semi-axes, resolved before the override is overlaid
+  from the body's own keys or else the body-shape table of the configuration the
+  observation uses, so a rename leaves each axis it omits at the original body's value.
   A body or star set ``navigable: false`` is left out of the view entirely. A body's
   flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
   withheld body looks the same to navigator code as a body that was never planted,

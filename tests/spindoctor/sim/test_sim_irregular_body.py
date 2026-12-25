@@ -198,6 +198,7 @@ def test_nav_params_overlays_override() -> None:
         IdealizedBody(
             semi_a_km=20.0,
             semi_b_km=20.0,
+            semi_c_km=20.0,
             range_km=one_km_pixel_range(scene),
             mesh_lumpiness=0.0,
             pose_euler_deg=(1.0, 2.0, 3.0),
@@ -207,7 +208,7 @@ def test_nav_params_overlays_override() -> None:
 
 
 def test_nav_params_passthrough_without_override() -> None:
-    """Absent an override the predicted params equal the rendered params."""
+    """Absent an override the predicted params equal the rendered params, with c stated."""
     body: dict[str, Any] = {
         'semi_a_km': 20.0,
         'semi_b_km': 20.0,
@@ -216,7 +217,9 @@ def test_nav_params_passthrough_without_override() -> None:
     }
     scene = frame_scene(size=96, bodies=[body])
     nav = build_nav_params(parse_scene(scene))
-    assert nav.bodies == (IdealizedBody(**body, range_km=one_km_pixel_range(scene)),)
+    assert nav.bodies == (
+        IdealizedBody(**body, semi_c_km=20.0, range_km=one_km_pixel_range(scene)),
+    )
 
 
 def _body_sim_model(body: dict[str, Any]) -> NavModelBodySimulated:
