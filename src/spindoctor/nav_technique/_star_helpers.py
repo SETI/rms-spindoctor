@@ -504,7 +504,11 @@ def too_sharp(
 
 
 def _box_region(shape: tuple[int, ...], v: int, u: int, half: int) -> tuple[int, int, int, int]:
-    """Return ``(v_lo, v_hi, u_lo, u_hi)`` of the box of :func:`_box`, upper bounds exclusive."""
+    """Return ``(v_lo, v_hi, u_lo, u_hi)`` of the box centered on ``(v, u)``.
+
+    The box spans ``half`` pixels on each side and is clipped to ``shape``; the upper
+    bounds are exclusive.
+    """
     h, w = shape
     return (max(0, v - half), min(h, v + half + 1), max(0, u - half), min(w, u + half + 1))
 
