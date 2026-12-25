@@ -19,8 +19,8 @@ exposure_sec: 0.24
 # and the exposure and scales with the inverse square of the Sun distance.  The
 # scene states C1630824's, 5.266 AU, the spacecraft's distance at the frame's
 # midtime, and its CLEAR filter at 0.24 s gives 102.5 raw DN per unit I/F at the
-# 9.5 AU reference and 333.5 at that distance, so the disc's peak of 0.44 I/F
-# reads about 147 DN above the bias.  The body shades with the default
+# 9.5 AU reference and 333.5 at that distance, so the disc's peak of 0.430 I/F
+# reads 142 DN above the sky.  The body shades with the default
 # lunar-Lambert law, and its normal albedo of 0.357
 # puts the brightest 1% of the disc where the real frame's is: 0.41 I/F above
 # the sky on C1630824.  Both frames are measured the same way, from the image
@@ -31,7 +31,7 @@ exposure_sec: 0.24
 # albedo as the realism match measures it is not available, because the match
 # does not measure this frame; both frames are in I/F, so the image alone
 # gives the brightness.  At a normal albedo of 1 the disc peaked at I/F 1.56,
-# three times the real frame's 0.5; it peaks at 0.44, below the 0.71 I/F of
+# three times the real frame's 0.5; it peaks at 0.430, below the 0.709 I/F of
 # the camera's 255 DN clip at this scale (255 less the 20 DN bias, over 333.5 DN
 # per I/F, plus the 0.0045 I/F sky residual).
 #
