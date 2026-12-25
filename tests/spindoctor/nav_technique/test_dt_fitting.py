@@ -1725,7 +1725,7 @@ def test_coarse_search_over_rotation_recovers_a_planted_rotation() -> None:
         pivot,
         max_rotation_rad=math.radians(5.0),
         shape_vu=shape,
-        search=lambda v, _n: coarse_ncc_search_scored(
+        search=lambda v, _n, _floor: coarse_ncc_search_scored(
             edge_mask, build_polyline_mask(v, shape), (6, 6)
         ),
     )
@@ -1744,7 +1744,7 @@ def test_coarse_search_over_rotation_keeps_angle_zero_within_the_counting_noise(
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.52)
 
@@ -1769,7 +1769,7 @@ def test_coarse_search_over_rotation_ties_one_pixel_below_a_perfect_score() -> N
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.998 if len(calls) == 1 else 1.0)
 
@@ -1790,7 +1790,7 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.60)
 
@@ -1810,17 +1810,21 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
 def test_coarse_search_over_rotation_holds_every_angle_to_one_read_support_floor() -> None:
     """A turn that leaves few vertices read loses to angle 0, whatever its score.
 
-    Angle 0 counts 160 of 181 vertices at its answer; each turned angle counts 63, all of
-    them matched, which is under half the most any angle counts.
+    Angle 0 reads 160 of 181 vertices at its answer; each turned angle reads 63, all of
+    them matched, which is under half the largest share any angle reads.
     """
     vertices = np.stack([np.zeros(181), np.arange(-90.0, 91.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         if len(calls) == 1:
-            return CoarseSearchResult(offset_vu=(0, 0), score=0.88, support=160, max_support=181)
-        return CoarseSearchResult(offset_vu=(0, 0), score=1.0, support=63, max_support=63)
+            return CoarseSearchResult(
+                offset_vu=(0, 0), score=0.88, read_share=160 / 181, max_read_share=1.0
+            )
+        return CoarseSearchResult(
+            offset_vu=(0, 0), score=1.0, read_share=63 / 181, max_read_share=63 / 181
+        )
 
     result = coarse_search_over_rotation(
         vertices,
@@ -1835,13 +1839,70 @@ def test_coarse_search_over_rotation_holds_every_angle_to_one_read_support_floor
     assert result.rotation_rad == 0.0
 
 
+def test_coarse_search_over_rotation_searches_an_angle_again_at_the_shared_floor() -> None:
+    """An angle whose own winner reads too little keeps a shift of it that reads enough.
+
+    Angle 0's first search picks a shift reading 0.3 of the model, below the shared floor
+    of half the 1.0 a turned angle reads, while another of its shifts reads 0.5.  Searched
+    again at that floor, angle 0 offers the 0.5 shift, whose score of 0.95 beats the
+    turned angles' 0.8 by more than the counting noise.
+    """
+    vertices = np.stack([np.zeros(181), np.arange(-90.0, 91.0)], axis=-1)
+    floors: list[float] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray, floor: float) -> CoarseSearchResult:
+        floors.append(floor)
+        if len(floors) == 1:
+            return CoarseSearchResult(
+                offset_vu=(0, 0), score=1.0, read_share=0.3, max_read_share=0.5
+            )
+        if floor > 0.0:
+            return CoarseSearchResult(
+                offset_vu=(1, 0), score=0.95, read_share=0.5, max_read_share=0.5
+            )
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.8, read_share=1.0, max_read_share=1.0)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(500, 500),
+        min_support_fraction=0.5,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+    assert result.offset_vu == (1, 0)
+    assert floors[-1] == pytest.approx(0.5)
+
+
+def test_coarse_ncc_search_reports_its_read_share_over_the_model_pixels() -> None:
+    """Two vertices on one pixel count once, so the share is of the rasterized model.
+
+    The model has four vertices on three pixels; the read mask leaves two of those
+    pixels read, so the search reads two thirds of the model.
+    """
+    edge_mask = np.zeros((20, 20), dtype=bool)
+    edge_mask[10, 5:8] = True
+    vertices = np.array([[10.0, 5.0], [10.0, 5.2], [10.0, 6.0], [10.0, 7.0]])
+    read_mask = np.ones((20, 20), dtype=bool)
+    read_mask[10, 7] = False
+    result = coarse_ncc_search_scored(
+        edge_mask,
+        build_polyline_mask(vertices, edge_mask.shape),
+        (0, 0),
+        read_mask=read_mask,
+    )
+    assert result.read_share == pytest.approx(2.0 / 3.0)
+
+
 def test_coarse_search_over_rotation_searches_angle_zero_on_the_given_arrays() -> None:
     """The angle-0 search receives the caller's arrays, so it is the plain search."""
     vertices = np.array([[0.0, 100.0], [0.0, -100.0]])
     normals = np.zeros_like(vertices)
     received: list[np.ndarray] = []
 
-    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         received.append(v)
         return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
 
@@ -1868,7 +1929,7 @@ def test_coarse_search_over_rotation_rejects_a_turned_fragment_of_the_model() ->
     vertices = np.stack([np.full(20, 5.0), cols], axis=-1)
     fragments: list[int] = []
 
-    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         rows, cols_ = np.rint(v[:, 0]), np.rint(v[:, 1])
         n_in = np.count_nonzero((rows >= 0) & (rows < 100) & (cols_ >= 0) & (cols_ < 100))
         if n_in < 10:
@@ -1892,7 +1953,7 @@ def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
     """A best score a hair above 1.0 gives a zero binomial margin, not a domain error."""
     vertices = np.stack([np.zeros(400), np.arange(0.0, 400.0)], axis=-1)
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         return CoarseSearchResult(offset_vu=(0, 0), score=1.0000000000000002)
 
     result = coarse_search_over_rotation(

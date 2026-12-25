@@ -322,7 +322,7 @@ class RingEdgeNav(NavTechnique):
                 pivot_vu,
                 max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
                 shape_vu=edge_mask.shape,
-                search=lambda seed_vertices, seed_normals: self._coarse_seed(
+                search=lambda seed_vertices, seed_normals, min_share: self._coarse_seed(
                     edge_mask,
                     gradient_vu,
                     seed_vertices,
@@ -330,6 +330,7 @@ class RingEdgeNav(NavTechnique):
                     (margin_v, margin_u),
                     valid_mask=sensor_interior,
                     read_mask=read_mask,
+                    min_read_share=min_share,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
@@ -765,6 +766,7 @@ class RingEdgeNav(NavTechnique):
         *,
         valid_mask: NDArrayBoolType,
         read_mask: NDArrayBoolType | None = None,
+        min_read_share: float = 0.0,
     ) -> CoarseSearchResult:
         """Choose the integer seed the refinement starts from.
 
@@ -791,6 +793,9 @@ class RingEdgeNav(NavTechnique):
                 scores: the sensor interior.
             read_mask: Pixels where a vertex counts at a shift; ``None`` counts every vertex
                 inside the array.
+            min_read_share: The smallest share of the model that must count at a seed,
+                passed to both searches (see
+                :func:`~spindoctor.nav_technique.dt_fitting.coarse.coarse_search_over_rotation`).
 
         Returns:
             The chosen seed and its plain match fraction.
@@ -800,6 +805,7 @@ class RingEdgeNav(NavTechnique):
             build_polyline_mask(vertices, edge_mask.shape),
             search_window_vu,
             read_mask=read_mask,
+            min_read_share=min_read_share,
         )
         valid = valid_mask
         strongest = coarse_edge_strength_search_scored(
@@ -810,6 +816,7 @@ class RingEdgeNav(NavTechnique):
             search_window_vu,
             valid_mask=valid,
             read_mask=read_mask,
+            min_read_share=min_read_share,
         )
         overlap_strength = edge_strength_score(
             edge_mask,

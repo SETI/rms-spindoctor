@@ -319,13 +319,14 @@ class BodyTerminatorNav(NavTechnique):
                 pivot_vu,
                 max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
                 shape_vu=edge_mask.shape,
-                search=lambda seed_vertices, seed_normals: coarse_polarity_search_scored(
+                search=lambda seed_vertices, seed_normals, min_share: coarse_polarity_search_scored(
                     edge_mask,
                     gradient_vu,
                     seed_vertices,
                     seed_normals,
                     (margin_v, margin_u),
                     read_mask=read_mask,
+                    min_read_share=min_share,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu

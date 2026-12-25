@@ -41,6 +41,13 @@ The rotation seed's angle grid is sized against it; see
 :func:`rotation_seed_angles_rad`.
 """
 
+_READ_SHARE_ROUNDING = 1.0e-12
+"""Slack given to a read share compared against a floor taken from another share.
+
+A share is a ratio of counts, so one equal to the floor can land a rounding step
+below it; see :func:`coarse_search_over_rotation`.
+"""
+
 
 def _validate_search_window(search_window_vu: tuple[int, int]) -> tuple[int, int]:
     """Validate a ``(margin_v, margin_u)`` search window and return it as ints.
@@ -96,39 +103,49 @@ class CoarseSearchResult:
         rotation_rad: The model rotation, in radians about the search's pivot,
             at which ``offset_vu`` was found.  ``0.0`` from every plain search;
             :func:`coarse_search_over_rotation` sets it to the winning angle.
-        support: With a read mask, the number of vertices that count at ``offset_vu``;
-            ``0`` from a search without one.
-        max_support: With a read mask, the most vertices that count at any shift the
-            search scored; ``0`` from a search without one.
+        read_share: With a read mask, the share of the model that counts at
+            ``offset_vu``: the vertices that count over all the vertices or, for a
+            search over the rasterized model, the pixels that count over all its
+            pixels; ``0.0`` from a search without one.
+        max_read_share: With a read mask, the largest such share at any shift the
+            search scored; ``0.0`` from a search without one.
     """
 
     offset_vu: tuple[int, int]
     score: float
     rotation_rad: float = 0.0
-    support: int = 0
-    max_support: int = 0
+    read_share: float = 0.0
+    max_read_share: float = 0.0
 
 
 def _best_supported_shift(
-    shifts: list[tuple[int, float, int, int]], min_support_fraction: float
-) -> tuple[int, int, float, int, int]:
+    shifts: list[tuple[int, float, int, int]],
+    min_support_fraction: float,
+    n_points: int,
+    *,
+    min_read_share: float = 0.0,
+) -> tuple[int, int, float, float, float]:
     """Pick the winning shift among those with enough counted vertices.
 
     With a read mask the minimum support is a fraction of the largest number of vertices
     that count at any shift of the window, which is known only after every shift is seen,
     so a search records ``(count, score, dv, du)`` for each shift it scores and this
     picks the winner afterward.  A shift is eligible if its count is at least
-    ``min_support_fraction`` times the largest count; the highest score wins, ties going
-    to the smaller ``(|dv| + |du|, |dv|, dv, du)``.
+    ``min_support_fraction`` times the largest count and at least ``min_read_share``
+    of the model's points; the highest score wins, ties going to the smaller
+    ``(|dv| + |du|, |dv|, dv, du)``.
 
     Parameters:
         shifts: ``(count, score, dv, du)`` for every shift with a counted vertex.
         min_support_fraction: The fraction of the largest count a shift needs.
+        n_points: The number of points in the model the counts are taken over.
+        min_read_share: The smallest share of the ``n_points`` that must count at a
+            shift for it to be eligible.
 
     Returns:
-        ``(dv, du, score, count, max_count)``: the winner, the number of vertices that
-        count at it, and the largest count at any shift; ``(0, 0, -1.0, 0, 0)`` when
-        ``shifts`` is empty.
+        ``(dv, du, score, read_share, max_read_share)``: the winner, the share of the
+        model that counts at it, and the largest share at any shift;
+        ``(0, 0, -1.0, 0.0, 0.0)`` when ``shifts`` is empty.
     """
     best_dv = 0
     best_du = 0
@@ -136,9 +153,9 @@ def _best_supported_shift(
     best_count = 0
     best_key = (math.inf, math.inf, math.inf, math.inf)
     if not shifts:
-        return best_dv, best_du, best_score, 0, 0
+        return best_dv, best_du, best_score, 0.0, 0.0
     max_count = max(count for count, _, _, _ in shifts)
-    min_support = min_support_fraction * float(max_count)
+    min_support = max(min_support_fraction * float(max_count), min_read_share * float(n_points))
     for count, score, dv, du in shifts:
         if float(count) < min_support:
             continue
@@ -149,7 +166,13 @@ def _best_supported_shift(
             best_dv = dv
             best_du = du
             best_count = count
-    return best_dv, best_du, best_score, best_count, max_count
+    return (
+        best_dv,
+        best_du,
+        best_score,
+        float(best_count) / float(n_points),
+        float(max_count) / float(n_points),
+    )
 
 
 def coarse_ncc_search(
@@ -231,6 +254,7 @@ def coarse_ncc_search_scored(
     *,
     read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Run :func:`coarse_ncc_search` and also report the winning peak's score.
 
@@ -246,6 +270,10 @@ def coarse_ncc_search_scored(
         search_window_vu: See :func:`coarse_ncc_search`.
         read_mask: See :func:`coarse_ncc_search`.
         min_support_fraction: See :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the model's pixels
+            that must count at a shift for it to be eligible, on top of
+            ``min_support_fraction``; :func:`coarse_search_over_rotation` passes the
+            floor it holds every angle to.
 
     Returns:
         :class:`CoarseSearchResult` with the peak offset and its match
@@ -328,16 +356,16 @@ def coarse_ncc_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
-    support = max_support = 0
+    read_share = max_read_share = 0.0
     if read_mask is not None:
-        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
-            shifts, min_support_fraction
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, poly_vs.size, min_read_share=min_read_share
         )
     return CoarseSearchResult(
         offset_vu=(best_dv, best_du),
         score=max(best_score, 0.0),
-        support=support,
-        max_support=max_support,
+        read_share=read_share,
+        max_read_share=max_read_share,
     )
 
 
@@ -350,6 +378,7 @@ def coarse_polarity_search_scored(
     *,
     read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by polarity-weighted edge overlap.
 
@@ -423,6 +452,10 @@ def coarse_polarity_search_scored(
             candidate shift for that shift to be eligible, taken of the largest number
             that count at any shift of the window when ``read_mask`` is given.  See
             :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the vertices that must
+            count at a shift for it to be eligible, on top of ``min_support_fraction``;
+            :func:`coarse_search_over_rotation` passes the floor it holds every angle
+            to.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its
@@ -513,16 +546,16 @@ def coarse_polarity_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
-    support = max_support = 0
+    read_share = max_read_share = 0.0
     if read_mask is not None:
-        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
-            shifts, min_support_fraction
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, base_v.size, min_read_share=min_read_share
         )
     return CoarseSearchResult(
         offset_vu=(best_dv, best_du),
         score=max(best_score, 0.0),
-        support=support,
-        max_support=max_support,
+        read_share=read_share,
+        max_read_share=max_read_share,
     )
 
 
@@ -678,6 +711,7 @@ def coarse_edge_strength_search_scored(
     valid_mask: NDArrayBoolType | None = None,
     read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by the strength of the edges the model lands on.
 
@@ -740,6 +774,10 @@ def coarse_edge_strength_search_scored(
         min_support_fraction: Minimum fraction of the vertices that must count for a
             shift to be eligible, taken of the largest number that count at any shift of
             the window when ``read_mask`` is given.  See :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the vertices that must
+            count at a shift for it to be eligible, on top of ``min_support_fraction``;
+            :func:`coarse_search_over_rotation` passes the floor it holds every angle
+            to.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its plain
@@ -799,10 +837,10 @@ def coarse_edge_strength_search_scored(
                 best_key = key
                 best_dv = dv
                 best_du = du
-    support = max_support = 0
+    read_share = max_read_share = 0.0
     if read_mask is not None:
-        best_dv, best_du, best_score, support, max_support = _best_supported_shift(
-            shifts, min_support_fraction
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, base_v.size, min_read_share=min_read_share
         )
     if best_score < 0.0:
         return CoarseSearchResult(offset_vu=(0, 0), score=0.0)
@@ -816,8 +854,8 @@ def coarse_edge_strength_search_scored(
     return CoarseSearchResult(
         offset_vu=(best_dv, best_du),
         score=match_fraction,
-        support=support,
-        max_support=max_support,
+        read_share=read_share,
+        max_read_share=max_read_share,
     )
 
 
@@ -882,7 +920,7 @@ def coarse_search_over_rotation(
     max_rotation_rad: float,
     shape_vu: tuple[int, int],
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
-    search: Callable[[NDArrayFloatType, NDArrayFloatType], CoarseSearchResult],
+    search: Callable[[NDArrayFloatType, NDArrayFloatType, float], CoarseSearchResult],
 ) -> CoarseSearchResult:
     """Run a coarse search at each angle of the rotation grid and keep the best.
 
@@ -910,11 +948,16 @@ def coarse_search_over_rotation(
     the survivors can score a small fragment of the model perfectly.  A turned angle
     is therefore a candidate only if at least ``min_support_fraction`` of the
     ORIGINAL model's vertices still round to a pixel inside ``shape_vu``; angle 0
-    is always a candidate.  A search with a read mask reports how many vertices count
-    at its answer, and a turn can move most of the model off the read pixels of a
-    narrow window while the part still read matches perfectly.  Its support floor is
-    therefore one for every angle: a result is kept only if its count is at least
-    ``min_support_fraction`` of the most vertices that count at any shift of any angle.
+    is always a candidate.  A search with a read mask reports the share of the model
+    that counts at its answer, and a turn can move most of the model off the read
+    pixels of a narrow window while the part still read matches perfectly.  Its
+    support floor is therefore one for every angle: a result is kept only if its share
+    is at least ``min_support_fraction`` of the largest share that counts at any shift
+    of any angle.  Shares are compared, not counts, because a search over the
+    rasterized model counts pixels where one over the vertices counts vertices.  Each
+    search has already chosen its winner against its own angle's largest share, so an
+    angle whose winner falls below the shared floor is searched again with it, and a
+    shift of that angle that clears it can still win.
 
     Parameters:
         vertices_vu: ``(N, 2)`` model vertex positions.
@@ -926,7 +969,8 @@ def coarse_search_over_rotation(
         min_support_fraction: Smallest fraction of the original vertices a turned
             model must keep inside ``shape_vu`` to be a candidate, in ``[0, 1]``.
         search: The technique's own integer search, called with the turned
-            vertices and normals.
+            vertices, the turned normals, and the smallest read share a shift needs
+            (``0.0`` on the first search of each angle).
 
     Returns:
         The winning :class:`CoarseSearchResult`, with ``rotation_rad`` set to the
@@ -934,9 +978,10 @@ def coarse_search_over_rotation(
     """
     angles = rotation_seed_angles_rad(vertices_vu, pivot_vu, max_rotation_rad)
     # The grid starts at angle 0, searched on the arrays as given.
-    results = [search(vertices_vu, normals_vu)]
+    first = search(vertices_vu, normals_vu, 0.0)
     if len(angles) == 1:
-        return results[0]
+        return first
+    candidates = [(vertices_vu, normals_vu, 0.0, first)]
     n_vertices = float(len(vertices_vu))
     for angle in angles[1:]:
         turned = _rotate_vertices(vertices_vu, pivot_vu, angle)
@@ -947,19 +992,18 @@ def coarse_search_over_rotation(
         )
         if n_kept < min_support_fraction * n_vertices:
             continue
-        results.append(
-            replace(
-                search(turned, _rotate_directions(normals_vu, angle)),
-                rotation_rad=angle,
-            )
-        )
-    max_support = max(result.max_support for result in results)
-    # The result whose search saw the largest count clears this floor, so one is kept.
-    results = [
-        result
-        for result in results
-        if float(result.support) >= min_support_fraction * float(max_support)
-    ]
+        turned_normals = _rotate_directions(normals_vu, angle)
+        candidates.append((turned, turned_normals, angle, search(turned, turned_normals, 0.0)))
+    floor = min_support_fraction * max(result.max_read_share for *_, result in candidates)
+    floor_cut = floor - _READ_SHARE_ROUNDING
+    results: list[CoarseSearchResult] = []
+    for cand_vertices, cand_normals, angle, result in candidates:
+        if result.read_share < floor_cut <= result.max_read_share:
+            result = search(cand_vertices, cand_normals, floor_cut)
+        if result.read_share >= floor_cut:
+            results.append(replace(result, rotation_rad=angle))
+    # The angle whose search saw the largest share has a shift at the floor, so one is
+    # kept.
     best_score = max(result.score for result in results)
     n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
     # A mean of unit-bounded terms can round a hair above 1.0; the binomial needs [0, 1].
