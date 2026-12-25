@@ -20,7 +20,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import TYPE_CHECKING, Annotated, Any, Literal, cast, get_args, get_type_hints
+from typing import Annotated, Any, Literal, cast, get_args, get_type_hints
 
 from pydantic import AfterValidator
 
@@ -48,11 +48,7 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
 
-if TYPE_CHECKING:  # pragma: no cover - typing-only import
-    from _typeshed import DataclassInstance
-
 __all__ = [
-    'DEFAULT_RING_KM_PER_PIXEL',
     'RING_FEATURE_KINDS',
     'RING_KIND_SHAPE_KEYS',
     'RING_SHAPE_KEYS',
@@ -79,8 +75,6 @@ RingFeatureKind = Literal['ringlet', 'gap', 'edge', 'ramp', 'wave', 'envelope']
 RING_FEATURE_KINDS: tuple[str, ...] = get_args(RingFeatureKind)
 #: The side of its orbit a one-sided feature fills.
 RingSide = Literal['in', 'out']
-#: The km per ring-plane pixel of a ring system that leaves ``range_km`` out.
-DEFAULT_RING_KM_PER_PIXEL = 1.0
 
 #: A ring-plane opening angle, in degrees: 0 is edge-on, and 90 is face-on.
 OpeningAngle = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0, low_open=True))]
@@ -150,11 +144,8 @@ class RingSystemGeometry:
         )
 
 
-_BAND_WIDTH_RULE = 'A band sets exactly one of ``width_px``, ``width_km``, and ``outer_orbit``.'
-_BAND_WIDTH_ABSENT = (
-    'another of ``width_px``, ``width_km``, and ``outer_orbit`` gives the outer edge'
-)
-_RAMP_WIDTH_RULE = 'A ramp sets exactly one of ``width_px`` and ``width_km``.'
+_BAND_WIDTH_RULE = 'A band sets exactly one of ``width_km`` and ``outer_orbit``.'
+_BAND_WIDTH_ABSENT = '``outer_orbit`` gives the outer edge'
 
 
 def _check_band_outer(feature: Any, outer_orbit: RingFeatureOrbit | None) -> None:
@@ -165,40 +156,31 @@ def _check_band_outer(feature: Any, outer_orbit: RingFeatureOrbit | None) -> Non
         outer_orbit: The band's outer orbit, or None for a kind that takes none.
 
     Raises:
-        RuleError: If not exactly one of the width keys and the outer orbit is set, or
-            the outer orbit's semimajor axis is not larger than the orbit's, in the
-            same unit.
+        RuleError: If not exactly one of the width key and the outer orbit is set, or
+            the outer orbit's semimajor axis is not larger than the orbit's.
     """
     given = [
         key
-        for key, value in (
-            ('width_px', feature.width_px),
-            ('width_km', feature.width_km),
-            ('outer_orbit', outer_orbit),
-        )
+        for key, value in (('width_km', feature.width_km), ('outer_orbit', outer_orbit))
         if value is not None
     ]
     if len(given) != 1:
-        choices = (
-            'width_px, width_km, and outer_orbit'
-            if hasattr(feature, 'outer_orbit')
-            else ('width_px and width_km')
-        )
+        choices = 'width_km and outer_orbit' if hasattr(feature, 'outer_orbit') else 'width_km'
         raise RuleError(
             f'sets exactly one of {choices}, which place the outer edge; this feature sets '
             f'{len(given)}',
             at=(),
-            reads=tuple(given) or ('width_px',),
+            reads=tuple(given) or ('width_km',),
         )
     if outer_orbit is None:
         return
     orbit = feature.orbit
-    if outer_orbit.unit != orbit.unit or outer_orbit.a <= orbit.a:
+    if outer_orbit.a <= orbit.a:
         raise RuleError(
-            f"needs a semimajor axis larger than the orbit's a_{orbit.unit} = {orbit.a!r}, "
-            f'in the same unit; got a_{outer_orbit.unit} = {outer_orbit.a!r}',
-            at=('outer_orbit', f'a_{outer_orbit.unit}'),
-            reads=(('orbit', f'a_{orbit.unit}'), ('outer_orbit', f'a_{outer_orbit.unit}')),
+            f"needs a semimajor axis larger than the orbit's a_km = {orbit.a!r}; got "
+            f'a_km = {outer_orbit.a!r}',
+            at=('outer_orbit', 'a_km'),
+            reads=(('orbit', 'a_km'), ('outer_orbit', 'a_km')),
         )
 
 
@@ -305,16 +287,10 @@ class IdealizedRingFeatureRinglet(IdealizedRingFeature):
 
     Parameters:
         kind: ``ringlet``.
-        width_px: The band's radial width, in ring-plane pixels.
+        width_km: The band's radial width, in km.
     """
 
     kind: Literal['ringlet'] = _kind('ringlet')
-    width_px: Positive | None = optional(
-        'idealized',
-        ring_key_sentence(_FEATURES, 'width_px', more=_BAND_WIDTH_RULE),
-        when_absent=_BAND_WIDTH_ABSENT,
-        editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
-    )
     width_km: Positive | None = optional(
         'idealized',
         ring_key_sentence(_FEATURES, 'width_km', more=_BAND_WIDTH_RULE),
@@ -341,16 +317,10 @@ class IdealizedRingFeatureGap(IdealizedRingFeature):
 
     Parameters:
         kind: ``gap``.
-        width_px: The band's radial width, in ring-plane pixels.
+        width_km: The band's radial width, in km.
     """
 
     kind: Literal['gap'] = _kind('gap')
-    width_px: Positive | None = optional(
-        'idealized',
-        ring_key_sentence(_FEATURES, 'width_px', more=_BAND_WIDTH_RULE),
-        when_absent=_BAND_WIDTH_ABSENT,
-        editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
-    )
     width_km: Positive | None = optional(
         'idealized',
         ring_key_sentence(_FEATURES, 'width_km', more=_BAND_WIDTH_RULE),
@@ -395,21 +365,14 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
 
     Parameters:
         kind: ``ramp``.
-        width_px: The band's radial width, in ring-plane pixels.
+        width_km: The band's radial width, in km.
         side: The end of the band that carries ``tau``.
     """
 
     kind: Literal['ramp'] = _kind('ramp')
-    width_px: Positive | None = optional(
+    width_km: Positive = required(
         'idealized',
-        ring_key_sentence(_FEATURES, 'width_px', more=_RAMP_WIDTH_RULE),
-        when_absent='``width_km`` gives the width',
-        editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
-    )
-    width_km: Positive | None = optional(
-        'idealized',
-        ring_key_sentence(_FEATURES, 'width_km', more=_RAMP_WIDTH_RULE),
-        when_absent='``width_px`` gives the width',
+        ring_key_sentence(_FEATURES, 'width_km'),
         editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
     )
     side: RingSide | None = optional(
@@ -418,11 +381,6 @@ class IdealizedRingFeatureRamp(IdealizedRingFeature):
         '``tau`` at the outer end, and ``in`` mirrors it.',
         default=RING_SIDE_DEFAULTS['ramp'],
     )
-
-    def __post_init__(self) -> None:
-        """Refuse a ramp whose width is given twice, or not at all."""
-        super().__post_init__()
-        _check_band_outer(self, None)
 
     def has_outer_edge(self) -> bool:
         """Whether the ramp has an outer edge: only a ramp that rises outward does.
@@ -447,54 +405,41 @@ class IdealizedRingFeatureWave(IdealizedRingFeature):
 
     Parameters:
         kind: ``wave``.
-        wavelength_px: The train's radial wavelength, in ring-plane pixels.
-        density_wave_damping_px: The train's radial e-folding length, in ring-plane
-            pixels.
+        wavelength_km: The train's radial wavelength, in km.
+        density_wave_damping_km: The train's radial e-folding length, in km.
     """
 
     kind: Literal['wave'] = _kind('wave')
-    wavelength_px: Positive = required(
+    wavelength_km: Positive = required(
         'idealized',
-        ring_key_sentence(_FEATURES, 'wavelength_px'),
-        editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
+        ring_key_sentence(_FEATURES, 'wavelength_km'),
+        editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
     )
-    density_wave_damping_px: Positive = required(
+    density_wave_damping_km: Positive = required(
         'idealized',
-        ring_key_sentence(_FEATURES, 'density_wave_damping_px'),
-        editor=EditorHint(minimum=0.1, maximum=10000.0, decimals=1),
+        ring_key_sentence(_FEATURES, 'density_wave_damping_km'),
+        editor=EditorHint(minimum=0.001, maximum=1.0e5, decimals=3),
     )
 
 
 _ENVELOPE_PROFILE = 'ring_system.features.profile'
-_ENVELOPE_OFFSET_RULE = 'A sample sets exactly one of ``offset_px`` and ``offset_km``.'
-_ENVELOPE_SHAPE_RULE = 'An envelope sets exactly one of ``fwhm_px``, ``fwhm_km``, and ``profile``.'
+_ENVELOPE_SHAPE_RULE = 'An envelope sets exactly one of ``fwhm_km`` and ``profile``.'
 
 
 @dataclass(frozen=True, kw_only=True)
 class RingEnvelopePoint:
     """One sample of a tabulated envelope: its relative optical depth at a radial offset.
 
-    A sample gives its offset in ring-plane pixels or in km, and sets exactly one of the two.
-
     Parameters:
-        offset_px: The sample's radius, in ring-plane pixels outward of the orbit.
         offset_km: The sample's radius, in km outward of the orbit.
         level: The sample's relative optical depth.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
 
-    offset_px: Float | None = optional(
+    offset_km: Float = required(
         'idealized',
-        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_px', more=_ENVELOPE_OFFSET_RULE),
-        when_absent='``offset_km`` gives the offset',
-        editor=EditorHint(minimum=-1.0e5, maximum=1.0e5, decimals=2),
-        label='Offset from orbit (px)',
-    )
-    offset_km: Float | None = optional(
-        'idealized',
-        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_km', more=_ENVELOPE_OFFSET_RULE),
-        when_absent='``offset_px`` gives the offset',
+        ring_key_sentence(_ENVELOPE_PROFILE, 'offset_km'),
         editor=EditorHint(minimum=-1.0e9, maximum=1.0e9, decimals=3),
         label='Offset from orbit (km)',
     )
@@ -503,15 +448,6 @@ class RingEnvelopePoint:
         ring_key_sentence(_ENVELOPE_PROFILE, 'level'),
         editor=EditorHint(minimum=0.0, maximum=1.0e6, decimals=4),
     )
-
-    def __post_init__(self) -> None:
-        """Refuse a sample that gives its offset twice or not at all."""
-        if (self.offset_px is None) == (self.offset_km is None):
-            raise RuleError(
-                'sets exactly one of offset_px and offset_km',
-                at=(),
-                reads=('offset_px', 'offset_km'),
-            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -525,22 +461,15 @@ class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
 
     Parameters:
         kind: ``envelope``.
-        fwhm_px: A Gaussian envelope's full width at half maximum, in ring-plane pixels.
         fwhm_km: A Gaussian envelope's full width at half maximum, in km.
         profile: A tabulated envelope's samples, in order of increasing offset.
     """
 
     kind: Literal['envelope'] = _kind('envelope')
-    fwhm_px: Positive | None = optional(
-        'idealized',
-        ring_key_sentence(_FEATURES, 'fwhm_px', more=_ENVELOPE_SHAPE_RULE),
-        when_absent='``fwhm_km`` or ``profile`` gives the shape',
-        editor=EditorHint(minimum=0.1, maximum=1.0e5, decimals=1),
-    )
     fwhm_km: Positive | None = optional(
         'idealized',
         ring_key_sentence(_FEATURES, 'fwhm_km', more=_ENVELOPE_SHAPE_RULE),
-        when_absent='``fwhm_px`` or ``profile`` gives the shape',
+        when_absent='``profile`` gives the shape',
         editor=EditorHint(minimum=0.001, maximum=1.0e9, decimals=3),
     )
     profile: tuple[RingEnvelopePoint, ...] | None = optional(
@@ -550,13 +479,12 @@ class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
             'profile',
             more=(
                 f'{_ENVELOPE_SHAPE_RULE} The offsets increase from one sample to the next, '
-                'the offsets are all in pixels or all in km, and the levels are scaled so that the '
-                'largest is ``tau``. The profile is '
+                'and the levels are scaled so that the largest is ``tau``. The profile is '
                 'zero outside the listed offsets, so a table that ends above zero ends in a '
                 'sharp edge.'
             ),
         ),
-        when_absent='``fwhm_px`` or ``fwhm_km`` gives the shape',
+        when_absent='``fwhm_km`` gives the shape',
     )
 
     def __post_init__(self) -> None:
@@ -564,19 +492,15 @@ class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
         super().__post_init__()
         given = [
             key
-            for key, value in (
-                ('fwhm_px', self.fwhm_px),
-                ('fwhm_km', self.fwhm_km),
-                ('profile', self.profile),
-            )
+            for key, value in (('fwhm_km', self.fwhm_km), ('profile', self.profile))
             if value is not None
         ]
         if len(given) != 1:
             raise RuleError(
-                'sets exactly one of fwhm_px, fwhm_km, and profile, which give the shape; '
+                'sets exactly one of fwhm_km and profile, which give the shape; '
                 f'this feature sets {len(given)}',
                 at=(),
-                reads=tuple(given) or ('fwhm_px',),
+                reads=tuple(given) or ('fwhm_km',),
             )
         if self.profile is None:
             return
@@ -586,17 +510,7 @@ class IdealizedRingFeatureEnvelope(IdealizedRingFeature):
                 at=('profile',),
                 reads=('profile',),
             )
-        if len({point.offset_px is None for point in self.profile}) != 1:
-            raise RuleError(
-                'needs every sample to give its offset the same way, all in offset_px or '
-                'all in offset_km',
-                at=('profile',),
-                reads=('profile',),
-            )
-        offsets = [
-            cast(float, point.offset_px if point.offset_px is not None else point.offset_km)
-            for point in self.profile
-        ]
+        offsets = [point.offset_km for point in self.profile]
         if any(later <= earlier for earlier, later in pairwise(offsets)):
             raise RuleError(
                 f'needs offsets that increase from one sample to the next; got {offsets!r}',
@@ -684,14 +598,13 @@ class IdealizedRingSystem:
         'The radial optical-depth features, each a mapping picked by its ``kind``.',
         when_absent='no features',
     )
-    range_km: Positive | None = optional(
+    range_km: Positive = required(
         'idealized',
         "The ring system's distance from the observer, in km, which is also the range of "
-        'its planet. The system is drawn in perspective, as a pinhole camera at that range '
-        "sees it. The range times the frame's angular pixel scale is the ring plane's km per "
-        'ring-plane pixel. '
+        'its planet. The system is drawn as a pinhole camera at that range sees it, under the '
+        "scene's ``camera_projection`` setting. The range times the frame's angular pixel "
+        "scale is the ring plane's km per ring-plane pixel. "
         "A scene's ``spk_error`` moves the system in inverse proportion to the range.",
-        when_absent='the scene is refused: every ring system states its range',
         editor=EditorHint(minimum=0.01, maximum=1.0e12, decimals=1),
     )
     planet: Str | None = optional(
@@ -703,50 +616,3 @@ class IdealizedRingSystem:
         '``semi_c_px``.',
         when_absent='the scene is refused: every ring system states its planet',
     )
-
-    def __post_init__(self) -> None:
-        """Refuse a length in km in a system without a range.
-
-        A length in km is placed through the ring plane's km per pixel, which is the
-        system's range times the frame's angular pixel scale, so a system that gives one
-        sets ``range_km``.
-
-        Raises:
-            RuleError: If a feature sets a ``_km`` key and the system leaves ``range_km`` out.
-        """
-        if self.range_km is not None:
-            return
-        for index, feature in enumerate(self.features or ()):
-            at = _first_km_key(feature)
-            if at is not None:
-                raise RuleError(
-                    f'sets range_km, because feature {index} gives a length in '
-                    f'km ({".".join(map(str, at))})',
-                    at=('range_km',),
-                    reads=('range_km', ('features', index, *at)),
-                )
-
-
-def _first_km_key(block: object) -> tuple[str | int, ...] | None:
-    """The path of the first ``_km`` key a typed ring block sets, at any depth.
-
-    Parameters:
-        block: A typed ring block.
-
-    Returns:
-        The key's path within the block, or None if the block sets no ``_km`` key.
-    """
-    for item in dataclasses.fields(cast('DataclassInstance', block)):
-        value = getattr(block, item.name)
-        if value is None:
-            continue
-        if item.name.endswith('_km'):
-            return (item.name,)
-        children = value if isinstance(value, tuple) else (value,)
-        for index, child in enumerate(children):
-            if dataclasses.is_dataclass(child) and not isinstance(child, type):
-                inner = _first_km_key(child)
-                if inner is not None:
-                    prefix = (item.name, index) if isinstance(value, tuple) else (item.name,)
-                    return (*prefix, *inner)
-    return None

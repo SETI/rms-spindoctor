@@ -487,9 +487,7 @@ def _place_ring_system(
     range_km = ring_system.range_km
     stated_v = float(value_or(geometry.center_v, pointing.center_v))
     stated_u = float(value_or(geometry.center_u, pointing.center_u))
-    render_center_v, render_center_u = pointing.place(
-        stated_v, stated_u, range_km=None if range_km is None else float(range_km)
-    )
+    render_center_v, render_center_u = pointing.place(stated_v, stated_u, range_km=float(range_km))
     sun = scene.sun
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
@@ -501,13 +499,12 @@ def _place_ring_system(
     axis_du = turned_u - grid.to_render(pointing.center_u)
     focal_det = 1.0 / frame_rad_per_px(scene, readout)
     mode = declared_value(scene, 'camera_projection')
-    # A system without a range is drawn in ring-plane pixels, orthographically.  A system
-    # with a range takes the rule of the bodies.  The rule reads what the navigator's view
+    # The system takes the rule of the bodies.  The rule reads what the navigator's view
     # of the system carries, the reach of its navigable features and a fixed supersampling,
     # so the drawing and the prediction pick the same projection.  A moonlet or a feature
     # that the navigator is not told about does not change it.
     navigable = tuple(f for f in ring_system.features or () if f.navigable is True)
-    in_perspective = range_km is not None and uses_perspective(
+    in_perspective = uses_perspective(
         mode,
         reach_px=ring_system_reach_px(
             navigable,

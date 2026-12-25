@@ -2,17 +2,15 @@
 
 A real frame's rings are a ``RingPlane`` that oops holds on the planet's path, read by the
 backplanes ``ring_radius``, ``ring_longitude``, and ``distance`` under the name
-``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that sets its planet and its
-range registers the same thing, built from the navigator's view of the scene alone: the
+``'<planet>:ring'``.  A simulated frame with a ``ring_system`` that sets its planet
+registers the same thing, built from the navigator's view of the scene alone: the
 opening angle and node angle of the published ``ring_system.geometry`` set the ring
-frame's pole and ascending node, the system's range and the frame's angular scale place
-the ring center, and the scene's one Sun lights it.
+frame's pole and ascending node, the system's range (every ring system has one) and the
+frame's angular scale place the ring center, and the scene's one Sun lights it.
 
-The renderer draws a ring system with a range in perspective, as the pinhole camera of
-oops sees it, at that range and the frame's scale, so the radius oops reads at each pixel
-matches the renderer's to
-:data:`~spindoctor.sim.shared.body_view.RING_EDGE_TOLERANCE_PX`.  A system without a range is
-drawn orthographically in ring-plane pixels and is not registered in oops.
+The renderer draws the ring system in perspective, as the pinhole camera of oops sees it,
+at that range and the frame's scale, so the radius oops reads at each pixel matches the
+renderer's to :data:`~spindoctor.sim.shared.body_view.RING_EDGE_TOLERANCE_PX`.
 :func:`register_ring_system` places everything in the units of the frame's other bodies,
 which are km.
 """
@@ -68,7 +66,7 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
 
     Returns:
         The ring system when it sets its planet, that planet is one of the scene's
-        ellipsoid bodies, it sets its range, its projection is not forced to
+        ellipsoid bodies, its projection is not forced to
         orthographic, and it is not edge-on (an edge-on system has no plane to project
         onto); None otherwise.  A scene on the automatic projection registers its ring
         plane whichever projection the rule picks: a system with a navigable feature is
@@ -80,7 +78,7 @@ def ring_system_of(scene: NavigatorScene) -> IdealizedRingSystem | None:
         has navigable ring features.
     """
     ring = scene.ring_system
-    if ring is None or ring.planet is None or ring.range_km is None:
+    if ring is None or ring.planet is None:
         return None
     if ring.geometry.opening_deg_obs == 0.0 or scene.camera_projection == 'orthographic':
         return None
@@ -178,7 +176,6 @@ def register_ring_system(
         The names under which the ring system is registered.
     """
     assert ring.planet is not None
-    assert ring.range_km is not None
     distance = float(ring.range_km)
     km_per_pixel = distance * scale
     geometry = ring.geometry

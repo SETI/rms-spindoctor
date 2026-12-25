@@ -251,6 +251,13 @@ def _shadow_scene() -> dict[str, Any]:
     return load_sim_scene(_SCENES / 'mixed_content' / 'saturn_ring_shadow_wac.yaml')
 
 
+def _shadow_km(pixels: float) -> float:
+    """The length in km of ``pixels`` ring-plane pixels in the planet-shadow scene."""
+    scene = _shadow_scene()
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
+    return pixels * float(scene['ring_system']['range_km']) * rad_per_px
+
+
 def _ring_model_names(scene: dict[str, Any]) -> list[str]:
     """The names of the ring models that a scene builds."""
     models = build_models_for_obs(ObsSim.from_file('sim://rings', sim_params=scene))
@@ -515,9 +522,9 @@ def _titan_behind_one_ringlet(*, titan_u: float, navigable: bool = True) -> Any:
         'name': 'R',
         'kind': 'ringlet',
         'tau': 0.5,
-        'width_px': 40.0,
+        'width_km': _shadow_km(40.0),
         'navigable': navigable,
-        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'orbit': {'a_km': _shadow_km(200.0), 'ae_km': 0.0, 'long_peri_deg': 0.0},
     }
     return _titan_behind_features([ringlet], titan_u=titan_u)
 
@@ -530,7 +537,7 @@ def _titan_behind_one_edge(*, titan_u: float, side: str) -> Any:
         'side': side,
         'tau': 0.5,
         'navigable': True,
-        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'orbit': {'a_km': _shadow_km(200.0), 'ae_km': 0.0, 'long_peri_deg': 0.0},
     }
     return _titan_behind_features([edge], titan_u=titan_u)
 
@@ -548,11 +555,11 @@ def test_a_ring_beyond_an_off_axis_titans_scene_range_does_not_hide_it() -> None
             'name': 'R',
             'kind': 'ringlet',
             'tau': 0.5,
-            'width_px': 40.0,
+            'width_km': _shadow_km(40.0),
             'navigable': True,
             'orbit': {
-                'a_px': 200.0,
-                'ae_px': 0.0,
+                'a_km': _shadow_km(200.0),
+                'ae_km': 0.0,
                 'long_peri_deg': 0.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -581,9 +588,9 @@ def test_a_scene_gap_does_not_hide_a_simulated_titan() -> None:
         'name': 'G',
         'kind': 'gap',
         'tau': 0.5,
-        'width_px': 40.0,
+        'width_km': _shadow_km(40.0),
         'navigable': True,
-        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'orbit': {'a_km': _shadow_km(200.0), 'ae_km': 0.0, 'long_peri_deg': 0.0},
     }
     assert _titan_behind_features([gap], titan_u=450.0).occluded_fraction == 0.0
 
@@ -594,9 +601,9 @@ def test_a_scene_ringlet_of_zero_optical_depth_does_not_hide_a_simulated_titan()
         'name': 'Z',
         'kind': 'ringlet',
         'tau': 0.0,
-        'width_px': 40.0,
+        'width_km': _shadow_km(40.0),
         'navigable': True,
-        'orbit': {'a_px': 200.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'orbit': {'a_km': _shadow_km(200.0), 'ae_km': 0.0, 'long_peri_deg': 0.0},
     }
     assert _titan_behind_features([ringlet], titan_u=450.0).occluded_fraction == 0.0
 
@@ -639,8 +646,8 @@ def test_an_eccentric_edge_that_enters_the_frame_is_modeled() -> None:
             'tau': 1.0,
             'navigable': True,
             'orbit': {
-                'a_px': 100.0,
-                'ae_px': 20.0,
+                'a_km': 100.0 * 1000.0,
+                'ae_km': 20.0 * 1000.0,
                 'long_peri_deg': 120.0,
                 'rate_peri_deg_per_day': 0.0,
             },

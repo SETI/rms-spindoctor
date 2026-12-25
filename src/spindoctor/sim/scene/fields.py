@@ -272,39 +272,28 @@ def body_albedo_row(name: str | None, config: Config | None = None) -> 'BodyAlbe
 
 
 # What each ring-plane length and angle key the sim editor's tooltips describe
-# holds, per block.  Each of these keys names its unit.  A ring-plane pixel is
-# a distance in the ring plane in detector pixels: it projects to that many
-# image pixels along the line of nodes, and is foreshortened by sin(B) across
-# it.  A length given in km is that many ring-plane pixels times the ring
-# system's km per ring-plane pixel.  Block paths drop list indices ('ring_system.features'
-# covers every feature entry).
+# holds, per block.  Each of these keys names its unit, and every ring-plane length is
+# in km.  Block paths drop list indices ('ring_system.features' covers every feature
+# entry).
 RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
     'ring_system.features': {
-        'width_px': 'the radial width, in ring-plane pixels',
         'width_km': 'the radial width, in km',
-        'fwhm_px': "the 'envelope' Gaussian's full width at half maximum, in ring-plane pixels",
         'fwhm_km': "the 'envelope' Gaussian's full width at half maximum, in km",
         'profile': "the 'envelope' tabulated shape, a list of samples",
-        'wavelength_px': "the 'wave' train's radial wavelength, in ring-plane pixels",
-        'density_wave_damping_px': (
-            "the 'wave' train's radial e-folding length, in ring-plane pixels"
-        ),
+        'wavelength_km': "the 'wave' train's radial wavelength, in km",
+        'density_wave_damping_km': "the 'wave' train's radial e-folding length, in km",
     },
     'ring_system.features.profile': {
-        'offset_px': "the sample's radius, in ring-plane pixels outward of the orbit",
         'offset_km': "the sample's radius, in km outward of the orbit",
         'level': "the sample's relative optical depth",
     },
     'ring_system.features.orbit': {
-        'a_px': 'the semimajor axis, in ring-plane pixels',
         'a_km': 'the semimajor axis, in km',
-        'ae_px': 'the eccentricity times the semimajor axis, in ring-plane pixels',
         'ae_km': 'the eccentricity times the semimajor axis, in km',
         'long_peri_deg': 'the pericenter longitude, in degrees from the ascending node',
         'rate_peri_deg_per_day': 'the pericenter precession rate, in degrees per day',
     },
     'ring_system.features.orbit.modes': {
-        'amp_px': 'the radial amplitude, in ring-plane pixels',
         'amp_km': 'the radial amplitude, in km',
         'peri_deg': (
             "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
@@ -317,7 +306,6 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit.inclination_modes': {
-        'amp_px': 'the vertical amplitude, in ring-plane pixels',
         'amp_km': 'the vertical amplitude, in km',
         'node_deg': (
             "the longitude of one of the mode's m ascending nodes at the ring epoch, in "
@@ -328,17 +316,14 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit.edge_wave': {
-        'amp_px': 'the radial amplitude at the launch longitude, in ring-plane pixels',
-        'wavelength_px': (
-            'the azimuthal wavelength as an arc length along the orbit, in ring-plane pixels'
-        ),
+        'amp_km': 'the radial amplitude at the launch longitude, in km',
+        'wavelength_km': 'the azimuthal wavelength as an arc length along the orbit, in km',
         'edge_wave_damping_deg': (
             'the azimuthal e-folding length, in degrees of downstream longitude'
         ),
         'lam0_deg': 'the launch longitude, in degrees from the ascending node',
     },
     'ring_system.features.orbit_error.extra_modes': {
-        'amp_px': 'the planted radial amplitude, in ring-plane pixels',
         'amp_km': 'the planted radial amplitude, in km',
         'peri_deg': (
             "the longitude of one of the mode's abs(m) pericenters at the ring epoch, in degrees "
@@ -351,25 +336,18 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.features.orbit_error.edge_wave': {
-        'amp_px': 'the planted radial amplitude at the launch longitude, in ring-plane pixels',
-        'wavelength_px': (
-            'the azimuthal wavelength as an arc length along the orbit, in ring-plane pixels'
-        ),
+        'amp_km': 'the planted radial amplitude at the launch longitude, in km',
+        'wavelength_km': 'the azimuthal wavelength as an arc length along the orbit, in km',
         'edge_wave_damping_deg': (
             'the azimuthal e-folding length, in degrees of downstream longitude'
         ),
         'lam0_deg': 'the launch longitude, in degrees from the ascending node',
     },
     'ring_system.features.shape_error': {
-        'delta_width_px': "the error in the band's radial width, in ring-plane pixels",
         'delta_width_km': "the error in the band's radial width, in km",
-        'delta_fwhm_px': (
-            "the error in the Gaussian envelope's full width at half maximum, in ring-plane pixels"
-        ),
         'delta_fwhm_km': "the error in the Gaussian envelope's full width at half maximum, in km",
     },
     'ring_system.features.shape_error.profile_errors': {
-        'delta_offset_px': "the error in the sample's radius, in ring-plane pixels",
         'delta_offset_km': "the error in the sample's radius, in km",
     },
     'ring_system.azimuthal.modulation': {
@@ -378,11 +356,11 @@ RING_KEY_DESCRIPTIONS: dict[str, dict[str, str]] = {
         ),
     },
     'ring_system.azimuthal.spokes': {
-        'r_inner_px': 'the inner radius of the spoke band, in ring-plane pixels',
-        'r_outer_px': 'the outer radius of the spoke band, in ring-plane pixels',
+        'r_inner_km': 'the inner radius of the spoke band, in km',
+        'r_outer_km': 'the outer radius of the spoke band, in km',
     },
     'ring_system.moonlets': {
-        'a_px': "the moonlet's orbit radius, in ring-plane pixels",
+        'a_km': "the moonlet's orbit radius, in km",
     },
 }
 
@@ -393,11 +371,10 @@ def ring_key_description(block: str, key: str) -> str:
     Parameters:
         block: A block path that is a key of :data:`RING_KEY_DESCRIPTIONS`, such
             as ``'ring_system.features.orbit'``.
-        key: A key the table describes in that block, such as ``'a_px'``.
+        key: A key the table describes in that block, such as ``'a_km'``.
 
     Returns:
-        The key's description, such as ``'the semimajor axis, in ring-plane
-        pixels'``.
+        The key's description, such as ``'the semimajor axis, in km'``.
 
     Raises:
         KeyError: If the table doesn't describe ``key`` in ``block``.
@@ -421,7 +398,7 @@ def ring_key_sentence(block: str, key: str, *, more: str = '') -> str:
 
     Returns:
         The description with its first letter capitalized and a period added, such as
-        ``'The semimajor axis, in ring-plane pixels.'``, then ``more``.
+        ``'The semimajor axis, in km.'``, then ``more``.
 
     Raises:
         KeyError: If the table doesn't describe ``key`` in ``block``.

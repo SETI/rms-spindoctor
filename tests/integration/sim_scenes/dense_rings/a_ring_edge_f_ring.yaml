@@ -78,7 +78,7 @@ bodies:
   semi_c_px: 6026.799
   sub_observer_lat_deg: -18.0
   rotation_z: 186.0
-  range_km: 1666652.0
+  range_km: 1666651.634
 sun:
   illumination_angle: 88.53243
   phase_angle: 35.0
@@ -86,7 +86,7 @@ ring_system:
   planet: SATURN
   # The range of the modeled frame: its scale of 10 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
-  range_km: 1666652.0
+  range_km: 1666651.634
   geometry:
     center_v: -869.64
     center_u: -13182.117
@@ -99,25 +99,25 @@ ring_system:
       tau: 0.5
       albedo: 0.9
       navigable: true
-      orbit: {a_px: 13677.041}
+      orbit: {a_km: 136770.41}
     - name: ENCKE
       kind: gap
       tau: 0.5
-      width_px: 32.16
+      width_km: 321.6
       navigable: true
-      orbit: {a_px: 13342.324}
+      orbit: {a_km: 133423.24}
     - name: KEELER
       kind: gap
       tau: 0.5
-      width_px: 3.718
+      width_km: 37.18
       navigable: true
-      orbit: {a_px: 13648.491}
-    - {kind: ringlet, tau: 0.05, width_px: 2.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 13357.4}}
-    - {kind: ringlet, tau: 0.01, width_px: 50.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 13997.37}}
-    - {kind: ringlet, tau: 0.5, width_px: 2.0, albedo: 0.9, orbit: {a_px: 14021.37}}
-    - {kind: ringlet, tau: 0.05, width_px: 1.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14010.37}}
-    - {kind: ringlet, tau: 0.05, width_px: 1.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14028.87}}
-    - {kind: ringlet, tau: 0.05, width_px: 1.0, albedo: 0.9, phase_g: 0.6, orbit: {a_px: 14037.37}}
+      orbit: {a_km: 136484.91}
+    - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133574}}
+    - {kind: ringlet, tau: 0.01, width_km: 500, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 139973.7}}
+    - {kind: ringlet, tau: 0.5, width_km: 20, albedo: 0.9, orbit: {a_km: 140213.7}}
+    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140103.7}}
+    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140288.7}}
+    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140373.7}}
 offset_v: 27.63
 offset_u: -12.41
 offset_rotation_deg: 0.0115

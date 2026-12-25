@@ -1,7 +1,7 @@
 """Ring scene keys name their units, and the per-kind shape-key rules are one table.
 
 Each ring-plane length and each angle in the ``ring_system`` block carries its
-unit in its name (``a_px``, ``long_peri_deg``, ``rate_peri_deg_per_day``,
+unit in its name (``a_km``, ``long_peri_deg``, ``rate_peri_deg_per_day``,
 ``edge_wave_damping_deg``, and so on), and the schema's ``RING_KEY_DESCRIPTIONS`` says
 what each of the keys the sim editor describes holds.
 
@@ -69,33 +69,33 @@ _SCENE_README = _REPO / 'tests' / 'integration' / 'sim_scenes' / 'README.txt'
 # the types' keys are checked against the intended names.
 _UNIT_KEYS: dict[str, frozenset[str]] = {
     'ring_system.features': frozenset(
-        {'width_px', 'wavelength_px', 'density_wave_damping_px', 'fwhm_px'}
+        {'width_km', 'wavelength_km', 'density_wave_damping_km', 'fwhm_km'}
     ),
     'ring_system.features.orbit': frozenset(
-        {'a_px', 'ae_px', 'long_peri_deg', 'rate_peri_deg_per_day'}
+        {'a_km', 'ae_km', 'long_peri_deg', 'rate_peri_deg_per_day'}
     ),
-    'ring_system.features.orbit.modes': frozenset({'amp_px', 'peri_deg'}),
+    'ring_system.features.orbit.modes': frozenset({'amp_km', 'peri_deg'}),
     'ring_system.features.orbit.edge_wave': frozenset(
-        {'amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg'}
+        {'amp_km', 'wavelength_km', 'edge_wave_damping_deg', 'lam0_deg'}
     ),
     'ring_system.features.orbit_error': frozenset(
-        {'delta_a_px', 'delta_ae_px', 'delta_long_peri_deg'}
+        {'delta_a_km', 'delta_ae_km', 'delta_long_peri_deg'}
     ),
-    'ring_system.features.orbit_error.extra_modes': frozenset({'amp_px', 'peri_deg'}),
+    'ring_system.features.orbit_error.extra_modes': frozenset({'amp_km', 'peri_deg'}),
     'ring_system.features.orbit_error.edge_wave': frozenset(
-        {'amp_px', 'wavelength_px', 'edge_wave_damping_deg', 'lam0_deg'}
+        {'amp_km', 'wavelength_km', 'edge_wave_damping_deg', 'lam0_deg'}
     ),
-    'ring_system.features.shape_error': frozenset({'delta_width_px', 'delta_fwhm_px'}),
-    'ring_system.features.shape_error.profile_errors': frozenset({'delta_offset_px'}),
+    'ring_system.features.shape_error': frozenset({'delta_width_km', 'delta_fwhm_km'}),
+    'ring_system.features.shape_error.profile_errors': frozenset({'delta_offset_km'}),
     'ring_system.azimuthal.modulation': frozenset({'brightness_peak_longitude_deg'}),
-    'ring_system.azimuthal.spokes': frozenset({'r_inner_px', 'r_outer_px', 'width_deg'}),
-    'ring_system.moonlets': frozenset({'a_px', 'lam_deg', 'radius_px'}),
+    'ring_system.azimuthal.spokes': frozenset({'r_inner_km', 'r_outer_km', 'width_deg'}),
+    'ring_system.moonlets': frozenset({'a_km', 'lam_deg', 'radius_km'}),
     'ring_system.features.structure': frozenset({'lon_start_deg', 'lon_end_deg', 'lon_taper_deg'}),
     'ring_system.features.structure.clumps': frozenset({'lam_deg', 'fwhm_deg'}),
-    'ring_system.features.structure.kinks': frozenset({'lam_deg', 'fwhm_deg', 'amp_px'}),
+    'ring_system.features.structure.kinks': frozenset({'lam_deg', 'fwhm_deg', 'amp_km'}),
     'ring_system.features.structure.clump_population': frozenset({'fwhm_deg', 'lon_range_deg'}),
     'ring_system.features.structure.kink_population': frozenset(
-        {'fwhm_deg', 'amp_px', 'lon_range_deg'}
+        {'fwhm_deg', 'amp_km', 'lon_range_deg'}
     ),
 }
 
@@ -159,71 +159,60 @@ _BLOCK_PATHS: dict[str, tuple[str | int, ...]] = {
 # The per-kind shape-key table, written out so the types are checked against
 # the intended rules and not against the table read from them.
 # 'one-of' marks a key of a group from which the kind sets exactly one: a band's outer edge is
-# placed by its width in pixels, its width in km, or its own outer orbit.
+# placed by its width or by its own outer orbit, and an envelope's shape is a Gaussian width or
+# a profile.
 _EXPECTED_KIND_TABLE: dict[str, dict[str, str]] = {
     'ringlet': {
-        'width_px': 'one-of',
         'width_km': 'one-of',
         'outer_orbit': 'one-of',
         'side': 'rejected',
-        'wavelength_px': 'rejected',
-        'density_wave_damping_px': 'rejected',
-        'fwhm_px': 'rejected',
+        'wavelength_km': 'rejected',
+        'density_wave_damping_km': 'rejected',
         'fwhm_km': 'rejected',
         'profile': 'rejected',
     },
     'gap': {
-        'width_px': 'one-of',
         'width_km': 'one-of',
         'outer_orbit': 'one-of',
         'side': 'rejected',
-        'wavelength_px': 'rejected',
-        'density_wave_damping_px': 'rejected',
-        'fwhm_px': 'rejected',
+        'wavelength_km': 'rejected',
+        'density_wave_damping_km': 'rejected',
         'fwhm_km': 'rejected',
         'profile': 'rejected',
     },
     'edge': {
-        'width_px': 'rejected',
         'width_km': 'rejected',
         'outer_orbit': 'rejected',
         'side': 'optional',
-        'wavelength_px': 'rejected',
-        'density_wave_damping_px': 'rejected',
-        'fwhm_px': 'rejected',
+        'wavelength_km': 'rejected',
+        'density_wave_damping_km': 'rejected',
         'fwhm_km': 'rejected',
         'profile': 'rejected',
     },
     'ramp': {
-        'width_px': 'one-of',
-        'width_km': 'one-of',
+        'width_km': 'required',
         'outer_orbit': 'rejected',
         'side': 'optional',
-        'wavelength_px': 'rejected',
-        'density_wave_damping_px': 'rejected',
-        'fwhm_px': 'rejected',
+        'wavelength_km': 'rejected',
+        'density_wave_damping_km': 'rejected',
         'fwhm_km': 'rejected',
         'profile': 'rejected',
     },
     'wave': {
-        'width_px': 'rejected',
         'width_km': 'rejected',
         'outer_orbit': 'rejected',
         'side': 'rejected',
-        'wavelength_px': 'required',
-        'density_wave_damping_px': 'required',
-        'fwhm_px': 'rejected',
+        'wavelength_km': 'required',
+        'density_wave_damping_km': 'required',
         'fwhm_km': 'rejected',
         'profile': 'rejected',
     },
     'envelope': {
-        'width_px': 'rejected',
         'width_km': 'rejected',
         'outer_orbit': 'rejected',
         'side': 'rejected',
-        'wavelength_px': 'rejected',
-        'density_wave_damping_px': 'rejected',
-        'fwhm_px': 'one-of',
+        'wavelength_km': 'rejected',
+        'density_wave_damping_km': 'rejected',
         'fwhm_km': 'one-of',
         'profile': 'one-of',
     },
@@ -234,57 +223,57 @@ _EXPECTED_SIDE_DEFAULTS: dict[str, str] = {'edge': 'in', 'ramp': 'out'}
 def _feature(kind: str) -> dict[str, Any]:
     """A feature of ``kind`` carrying exactly the shape keys the kind requires."""
     values = {
-        'width_px': 8.0,
-        'wavelength_px': 6.0,
-        'density_wave_damping_px': 12.0,
-        'fwhm_px': 8.0,
+        'width_km': 8.0,
+        'wavelength_km': 6.0,
+        'density_wave_damping_km': 12.0,
+        'fwhm_km': 8.0,
     }
     feature: dict[str, Any] = {
         'name': 'F1',
         'kind': kind,
         'tau': 1.0,
-        'orbit': {'a_px': 40.0},
+        'orbit': {'a_km': 40.0},
     }
     for key, rule in _EXPECTED_KIND_TABLE[kind].items():
-        if rule == 'required' or (rule == 'one-of' and key in ('width_px', 'fwhm_px')):
+        if rule == 'required' or (rule == 'one-of' and key in ('width_km', 'fwhm_km')):
             feature[key] = values[key]
     return feature
 
 
 def _scene(ring_system: dict[str, Any]) -> dict[str, Any]:
     """A minimal scene around ``ring_system``."""
-    return ring_frame_scene(size=128, seed=7, ring_system=ring_system)
+    return ring_frame_scene(size=128, seed=7, ring_system={'range_km': 1.0e6, **ring_system})
 
 
 def _full_scene() -> dict[str, Any]:
     """A valid scene whose ring system carries every block in :data:`_BLOCK_PATHS`."""
     feature = _feature('ringlet')
     feature['orbit'] = {
-        'a_px': 40.0,
-        'ae_px': 1.0,
+        'a_km': 40.0,
+        'ae_km': 1.0,
         'long_peri_deg': 10.0,
         'rate_peri_deg_per_day': 0.5,
-        'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 30.0}],
+        'modes': [{'m': 2, 'amp_km': 1.5, 'peri_deg': 30.0}],
         'edge_wave': {
-            'amp_px': 1.0,
-            'wavelength_px': 8.0,
+            'amp_km': 1.0,
+            'wavelength_km': 8.0,
             'edge_wave_damping_deg': 30.0,
             'lam0_deg': 90.0,
         },
     }
     feature['orbit_error'] = {
-        'delta_a_px': 0.5,
-        'extra_modes': [{'m': 7, 'amp_px': 0.5, 'peri_deg': 20.0}],
-        'edge_wave': {'amp_px': 0.5, 'wavelength_px': 9.0, 'edge_wave_damping_deg': 40.0},
+        'delta_a_km': 0.5,
+        'extra_modes': [{'m': 7, 'amp_km': 0.5, 'peri_deg': 20.0}],
+        'edge_wave': {'amp_km': 0.5, 'wavelength_km': 9.0, 'edge_wave_damping_deg': 40.0},
     }
-    feature['shape_error'] = {'delta_width_px': 1.0}
+    feature['shape_error'] = {'delta_width_km': 1.0}
     envelope: dict[str, Any] = {
         'name': 'E1',
         'kind': 'envelope',
         'tau': 1.0,
-        'orbit': {'a_px': 20.0},
-        'profile': [{'offset_px': -5.0, 'level': 0.0}, {'offset_px': 5.0, 'level': 1.0}],
-        'shape_error': {'profile_errors': [{'delta_offset_px': -1.0}, {'delta_level': 0.1}]},
+        'orbit': {'a_km': 20.0},
+        'profile': [{'offset_km': -5.0, 'level': 0.0}, {'offset_km': 5.0, 'level': 1.0}],
+        'shape_error': {'profile_errors': [{'delta_offset_km': -1.0}, {'delta_level': 0.1}]},
     }
     return _scene(
         {
@@ -294,13 +283,13 @@ def _full_scene() -> dict[str, Any]:
                 'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
                 'spokes': {
                     'count': 3,
-                    'r_inner_px': 30.0,
-                    'r_outer_px': 50.0,
+                    'r_inner_km': 30.0,
+                    'r_outer_km': 50.0,
                     'contrast': -0.5,
                     'width_deg': 10.0,
                 },
             },
-            'moonlets': [{'a_px': 45.0, 'lam_deg': 10.0, 'amplitude': 0.3}],
+            'moonlets': [{'a_km': 45.0, 'lam_deg': 10.0, 'amplitude': 0.3}],
         }
     )
 
@@ -370,9 +359,9 @@ _KIND_KEY_CASES = [(kind, key) for kind, rules in _EXPECTED_KIND_TABLE.items() f
 def _shape_value(key: str) -> Any:
     """A valid value for shape key ``key``."""
     if key == 'outer_orbit':
-        return {'a_px': 50.0}
+        return {'a_km': 50.0}
     if key == 'profile':
-        return [{'offset_px': -5.0, 'level': 0.0}, {'offset_px': 5.0, 'level': 1.0}]
+        return [{'offset_km': -5.0, 'level': 0.0}, {'offset_km': 5.0, 'level': 1.0}]
     return 'out' if key == 'side' else 5.0
 
 
@@ -432,8 +421,8 @@ def test_the_validator_enforces_the_kind_shape_table(kind: str, key: str) -> Non
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene
     elif rule == 'one-of':
-        feature.pop('width_px', None)
-        feature.pop('fwhm_px', None)
+        feature.pop('width_km', None)
+        feature.pop('fwhm_km', None)
         feature[key] = _shape_value(key)
         assert validate_sim_params(scene) is scene
     else:
@@ -469,6 +458,101 @@ def test_the_documented_kind_table_is_the_expected_table(path: Path) -> None:
         assert row in lines, f'{path.name} is missing the per-kind table row {row}'
 
 
+# Each pixel-unit ring length key an earlier schema took, and the block that took it.
+_PIXEL_KEYS: list[tuple[str, str]] = [
+    ('ring_system.features', 'width_px'),
+    ('ring_system.features', 'wavelength_px'),
+    ('ring_system.features', 'density_wave_damping_px'),
+    ('ring_system.features', 'fwhm_px'),
+    ('ring_system.features.orbit', 'a_px'),
+    ('ring_system.features.orbit', 'ae_px'),
+    ('ring_system.features.orbit.modes', 'amp_px'),
+    ('ring_system.features.orbit.edge_wave', 'amp_px'),
+    ('ring_system.features.orbit.edge_wave', 'wavelength_px'),
+    ('ring_system.features.orbit_error', 'delta_a_px'),
+    ('ring_system.features.orbit_error', 'delta_ae_px'),
+    ('ring_system.features.orbit_error.extra_modes', 'amp_px'),
+    ('ring_system.features.orbit_error.edge_wave', 'amp_px'),
+    ('ring_system.features.orbit_error.edge_wave', 'wavelength_px'),
+    ('ring_system.features.shape_error', 'delta_width_px'),
+    ('ring_system.features.shape_error', 'delta_fwhm_px'),
+    ('ring_system.features.shape_error.profile_errors', 'delta_offset_px'),
+    ('ring_system.azimuthal.spokes', 'r_inner_px'),
+    ('ring_system.azimuthal.spokes', 'r_outer_px'),
+    ('ring_system.moonlets', 'a_px'),
+    ('ring_system.moonlets', 'radius_px'),
+]
+
+
+@pytest.mark.parametrize(
+    ('block', 'key'), _PIXEL_KEYS, ids=[f'{b.rsplit(".", 1)[-1]}-{k}' for b, k in _PIXEL_KEYS]
+)
+def test_a_ring_length_in_pixels_is_refused_as_an_unknown_key(block: str, key: str) -> None:
+    """A ring length key ending in _px is not a ring key: the block refuses it."""
+    scene = _full_scene()
+    _block(scene, block)[key] = 1.0
+    with pytest.raises(SimSceneValidationError, match=re.escape(f"unknown keys: ['{key}']")):
+        validate_sim_params(scene)
+
+
+_STRUCTURE_PIXEL_KEYS = [
+    ('kinks', {'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}),
+    ('kink_population', {'count': 2, 'fwhm_deg': [2.0, 6.0], 'amp_px': [-1.0, 1.0]}),
+]
+
+
+@pytest.mark.parametrize(
+    ('name', 'entry'), _STRUCTURE_PIXEL_KEYS, ids=[name for name, _ in _STRUCTURE_PIXEL_KEYS]
+)
+def test_a_kink_amplitude_in_pixels_is_refused_as_an_unknown_key(
+    name: str, entry: dict[str, Any]
+) -> None:
+    """A kink or a kink population with amp_px is refused: the key is amp_km."""
+    structure = {name: [entry] if name == 'kinks' else entry}
+    scene = _structure_scene('ringlet', structure)
+    with pytest.raises(SimSceneValidationError, match=re.escape("unknown keys: ['amp_px']")):
+        validate_sim_params(scene)
+
+
+def test_a_profile_offset_in_pixels_is_refused_as_an_unknown_key() -> None:
+    """An envelope sample with offset_px is refused: the key is offset_km."""
+    profile = [{'offset_px': -5.0, 'level': 0.0}, {'offset_px': 5.0, 'level': 1.0}]
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
+    scene['ring_system']['features'] = [
+        {'name': 'E', 'kind': 'envelope', 'tau': 1.0, 'orbit': {'a_km': 20.0}, 'profile': profile}
+    ]
+    with pytest.raises(SimSceneValidationError, match=re.escape("unknown keys: ['offset_px']")):
+        validate_sim_params(scene)
+
+
+def test_a_declared_sigma_in_pixels_is_refused_as_an_unknown_key() -> None:
+    """A declared orbit sigma with sigma_a_px is refused: the key is sigma_a_km."""
+    feature = _feature('ringlet')
+    feature['declared_orbit_sigma'] = {'sigma_a_px': 0.5}
+    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
+    scene['ring_system']['features'] = [feature]
+    with pytest.raises(SimSceneValidationError, match=re.escape("unknown keys: ['sigma_a_px']")):
+        validate_sim_params(scene)
+
+
+def test_a_propeller_width_in_pixels_is_refused_as_an_unknown_key() -> None:
+    """A moonlet propeller with width_px is refused: the key is width_km."""
+    scene = _full_scene()
+    moonlet = _block(scene, 'ring_system.moonlets')
+    moonlet['propeller'] = {'length_deg': 10.0, 'width_px': 2.0, 'contrast': 0.5}
+    with pytest.raises(SimSceneValidationError, match=re.escape("unknown keys: ['width_px']")):
+        validate_sim_params(scene)
+
+
+def test_a_ring_length_in_km_is_accepted_in_every_block() -> None:
+    """The full scene states a km key in each block, and it validates."""
+    scene = _full_scene()
+    moonlet = _block(scene, 'ring_system.moonlets')
+    moonlet['radius_km'] = 2.0
+    moonlet['propeller'] = {'length_deg': 10.0, 'width_km': 2.0, 'contrast': 0.5}
+    assert validate_sim_params(scene) is scene
+
+
 def test_an_m_mode_takes_m_of_at_most_90() -> None:
     """orbit.modes refuses m = 91: the catalog's modes above 90 are inclination modes."""
     scene = _full_scene()
@@ -478,48 +562,23 @@ def test_an_m_mode_takes_m_of_at_most_90() -> None:
 
 
 def test_a_band_without_its_outer_edge_is_refused() -> None:
-    """A ringlet that sets none of its width keys and its outer orbit is refused."""
+    """A ringlet that omits both its width and its outer orbit is refused."""
     scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     feature = _feature('ringlet')
-    del feature['width_px']
+    del feature['width_km']
     scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='sets exactly one of width_px, width_km'):
+    with pytest.raises(
+        SimSceneValidationError, match='sets exactly one of width_km and outer_orbit'
+    ):
         validate_sim_params(scene)
 
 
-def test_an_orbit_with_both_semimajor_axes_is_refused() -> None:
-    """An orbit that sets a_px and a_km is refused."""
-    scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
-    feature = _feature('ringlet')
-    feature['orbit']['a_km'] = 40.0
-    scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='sets exactly one of a_px and a_km'):
-        validate_sim_params(scene)
-
-
-def test_an_orbit_in_km_refuses_an_eccentric_amplitude_in_pixels() -> None:
-    """An orbit whose semimajor axis is in km refuses ae_px."""
-    scene = _scene(
-        {
-            'geometry': {'opening_deg_obs': 30.0},
-            'range_km': 1.0e6,
-        }
-    )
-    feature = _feature('ringlet')
-    feature['orbit'] = {'a_km': 80.0, 'ae_px': 1.0}
-    scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='ae_px is in px'):
-        validate_sim_params(scene)
-
-
-def test_a_length_in_km_needs_the_system_range() -> None:
-    """A feature with a length in km is refused when the system leaves range_km out."""
+def test_a_ring_system_without_its_range_is_refused() -> None:
+    """A ring system is refused when it leaves range_km out: its lengths are km."""
     scene = _scene({'geometry': {'opening_deg_obs': 30.0}})
     del scene['ring_system']['range_km']
-    feature = _feature('ringlet')
-    feature['orbit'] = {'a_km': 80.0}
-    scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='sets range_km, because feature 0'):
+    scene['ring_system']['features'] = [_feature('ringlet')]
+    with pytest.raises(SimSceneValidationError, match=r"missing required keys: \['range_km'\]"):
         validate_sim_params(scene)
 
 
@@ -557,8 +616,8 @@ def test_an_arc_or_clump_on_an_edge_or_a_wave_is_refused(
 def test_a_kink_and_a_brightness_modulation_are_accepted_on_an_edge_or_a_wave(kind: str) -> None:
     """Kinks and brightness variation apply to one edge, so they validate."""
     structure = {
-        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
-        'kink_population': {'count': 5, 'fwhm_deg': [2.0, 6.0], 'amp_px': [-1.0, 1.0]},
+        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_km': 1.0}],
+        'kink_population': {'count': 5, 'fwhm_deg': [2.0, 6.0], 'amp_km': [-1.0, 1.0]},
         'azimuthal': {'modulation': {'amplitude': 0.2}},
     }
     scene = _structure_scene(kind, structure)
@@ -578,7 +637,7 @@ def test_an_arc_clumps_and_kinks_are_accepted_on_a_gap() -> None:
         'lon_start_deg': 10.0,
         'lon_end_deg': 90.0,
         'clumps': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'tau_gain': 1.0}],
-        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_px': 1.0}],
+        'kinks': [{'lam_deg': 10.0, 'fwhm_deg': 5.0, 'amp_km': 1.0}],
     }
     scene = _structure_scene('gap', structure)
     assert validate_sim_params(scene) is scene
@@ -641,7 +700,7 @@ def test_a_clump_gain_below_minus_one_is_refused() -> None:
     ('key', 'item'),
     [
         ('clumps', {'lam_deg': 0.0, 'fwhm_deg': 1e-323, 'tau_gain': 1.0}),
-        ('kinks', {'lam_deg': 0.0, 'fwhm_deg': 1e-323, 'amp_px': 1.0}),
+        ('kinks', {'lam_deg': 0.0, 'fwhm_deg': 1e-323, 'amp_km': 1.0}),
     ],
 )
 def test_a_width_that_underflows_to_zero_sigma_is_refused(key: str, item: dict[str, Any]) -> None:
@@ -652,102 +711,78 @@ def test_a_width_that_underflows_to_zero_sigma_is_refused(key: str, item: dict[s
 
 
 def test_a_kink_that_moves_the_orbit_below_zero_radius_is_refused() -> None:
-    """A band from 20 to 24 px with a kink of -30 px draws the orbit at -10 px at 90 degrees."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -30.0}
-    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_px': 20.0}, width_px=4.0)
-    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+    """A band from 20 to 24 km with a kink of -30 km draws the orbit at -10 km at 90 degrees."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -30.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_km': 20.0}, width_km=4.0)
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ km at'):
         validate_sim_params(scene)
 
 
 def test_a_kink_that_keeps_the_orbit_positive_is_accepted() -> None:
-    """An inward kink of 3 px on the same band leaves it at 17 px."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
-    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_px': 20.0}, width_px=4.0)
+    """An inward kink of 3 km on the same band leaves it at 17 km."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -3.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit={'a_km': 20.0}, width_km=4.0)
     assert validate_sim_params(scene) is scene
 
 
 def _breathing_orbit(peri_deg: float) -> dict[str, Any]:
-    """A 20 px orbit with a breathing mode of 15 px, which sets the radius to 20 - 15 cos(peri)."""
-    return {'a_px': 20.0, 'modes': [{'m': 0, 'amp_px': 15.0, 'peri_deg': peri_deg}]}
+    """A 20 km orbit with a breathing mode of 15 km, which sets the radius to 20 - 15 cos(peri)."""
+    return {'a_km': 20.0, 'modes': [{'m': 0, 'amp_km': 15.0, 'peri_deg': peri_deg}]}
 
 
 def test_a_kink_that_goes_negative_on_a_breathing_mode_is_refused() -> None:
-    """A mode that draws the orbit at 5 px and a kink of -6 px leave it at -1 px."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -6.0}
+    """A mode that draws the orbit at 5 km and a kink of -6 km leave it at -1 km."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -6.0}
     scene = _structure_scene(
-        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(0.0), width_px=4.0
+        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(0.0), width_km=4.0
     )
-    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ km at'):
         validate_sim_params(scene)
 
 
 def test_a_kink_on_a_breathing_mode_at_the_opposite_phase_is_accepted() -> None:
-    """The same mode at the opposite phase draws the orbit at 35 px, and the kink leaves 29 px."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -6.0}
+    """The same mode at the opposite phase draws the orbit at 35 km, and the kink leaves 29 km."""
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -6.0}
     scene = _structure_scene(
-        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(180.0), width_px=4.0
+        'ringlet', {'kinks': [kink]}, orbit=_breathing_orbit(180.0), width_km=4.0
     )
     assert validate_sim_params(scene) is scene
 
 
 def test_two_overlapping_narrow_kinks_between_whole_degrees_are_refused() -> None:
-    """Two kinks of -6.5 px at 10.4 and 10.6 degrees leave 0.25 px at each center, -0.9 between."""
+    """Two kinks of -6.5 km at 10.4 and 10.6 degrees leave 0.25 km at each center, -0.9 between."""
     kinks = [
-        {'lam_deg': 10.4, 'fwhm_deg': 0.4, 'amp_px': -6.5},
-        {'lam_deg': 10.6, 'fwhm_deg': 0.4, 'amp_px': -6.5},
+        {'lam_deg': 10.4, 'fwhm_deg': 0.4, 'amp_km': -6.5},
+        {'lam_deg': 10.6, 'fwhm_deg': 0.4, 'amp_km': -6.5},
     ]
-    scene = _structure_scene('ringlet', {'kinks': kinks}, orbit={'a_px': 10.0}, width_px=4.0)
-    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+    scene = _structure_scene('ringlet', {'kinks': kinks}, orbit={'a_km': 10.0}, width_km=4.0)
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ km at'):
         validate_sim_params(scene)
 
 
 def _precessing_scene(time_sec: float) -> dict[str, Any]:
     """An orbit whose pericenter turns 1 degree a day, with an inward kink at 90 degrees.
 
-    The kink is -13 px.  At the ring epoch the orbit is 16.8 px at 90 degrees, and after 90
-    days its pericenter is there and it is 12 px.
+    The kink is -13 km.  At the ring epoch the orbit is 16.8 km at 90 degrees, and after 90
+    days its pericenter is there and it is 12 km.
     """
-    orbit = {'a_px': 20.0, 'ae_px': 8.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 1.0}
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -13.0}
-    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit=orbit, width_px=4.0)
+    orbit = {'a_km': 20.0, 'ae_km': 8.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 1.0}
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -13.0}
+    scene = _structure_scene('ringlet', {'kinks': [kink]}, orbit=orbit, width_km=4.0)
     scene['time'] = time_sec
     return scene
 
 
 def test_a_kink_that_goes_negative_only_at_the_scene_time_is_refused() -> None:
-    """After 90 days the precessing orbit's pericenter reaches the kink, and the radius is -1 px."""
-    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ px at'):
+    """After 90 days the precessing orbit's pericenter reaches the kink, and the radius is -1 km."""
+    with pytest.raises(SimSceneValidationError, match=r'orbit to a radius of -[0-9.]+ km at'):
         validate_sim_params(_precessing_scene(90.0 * 86400.0))
 
 
 def test_a_kink_on_a_precessing_orbit_is_accepted_at_the_ring_epoch() -> None:
-    """At the ring epoch the same orbit is 16.8 px at the kink, which leaves 3.8 px."""
+    """At the ring epoch the same orbit is 16.8 km at the kink, which leaves 3.8 km."""
     scene = _precessing_scene(0.0)
     assert validate_sim_params(scene) is scene
-
-
-def test_a_kink_in_the_other_unit_is_refused() -> None:
-    """A kink in pixels on an orbit in km is refused."""
-    structure = {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}]}
-    scene = _structure_scene('ringlet', structure, orbit={'a_km': 80.0})
-    with pytest.raises(SimSceneValidationError, match='set amp_km instead'):
-        validate_sim_params(scene)
-
-
-def test_an_orbit_error_in_the_other_unit_is_refused() -> None:
-    """A planted error in pixels on an orbit in km is refused."""
-    scene = _scene(
-        {
-            'geometry': {'opening_deg_obs': 30.0},
-            'range_km': 1.0e6,
-        }
-    )
-    feature = _feature('ringlet')
-    feature['orbit'] = {'a_km': 80.0}
-    feature['orbit_error'] = {'delta_a_px': 1.0}
-    scene['ring_system']['features'] = [feature]
-    with pytest.raises(SimSceneValidationError, match='set delta_a_km instead'):
-        validate_sim_params(scene)
 
 
 @pytest.mark.parametrize(('m', 'valid'), [(0, False), (1, True)])
@@ -767,10 +802,10 @@ def test_a_brightness_modulation_takes_m_of_at_least_1(m: int, valid: bool) -> N
 def test_a_spoke_band_needs_its_outer_radius_beyond_its_inner_one() -> None:
     """azimuthal.spokes refuses an outer radius that does not exceed the inner one."""
     scene = _full_scene()
-    _block(scene, 'ring_system.azimuthal.spokes')['r_outer_px'] = 30.0
+    _block(scene, 'ring_system.azimuthal.spokes')['r_outer_km'] = 30.0
     with pytest.raises(
         SimSceneValidationError,
-        match=r'spokes\.r_outer_px: must exceed r_inner_px; got 30\.0\.\.30\.0',
+        match=r'spokes\.r_outer_km: must exceed r_inner_km; got 30\.0\.\.30\.0',
     ):
         validate_sim_params(scene)
 
@@ -828,13 +863,13 @@ def _band_scene(
 def test_an_outer_orbit_crossing_the_inner_one_is_refused() -> None:
     """A band whose drawn outer orbit crosses its inner orbit is refused, naming the band."""
     scene = _band_scene(
-        {'a_px': 20.0, 'ae_px': 1.0},
-        {'a_px': 24.0, 'ae_px': 10.0},
-        {'delta_ae_px': 1.0},
+        {'a_km': 20.0, 'ae_km': 1.0},
+        {'a_km': 24.0, 'ae_km': 10.0},
+        {'delta_ae_km': 1.0},
     )
     with pytest.raises(
         SimSceneValidationError,
-        match=r"outer orbit inside its inner orbit: the band 'BAND' is -5 px wide",
+        match=r"outer orbit inside its inner orbit: the band 'BAND' is -5 km wide",
     ):
         validate_sim_params(scene)
 
@@ -842,9 +877,9 @@ def test_an_outer_orbit_crossing_the_inner_one_is_refused() -> None:
 def test_an_outer_orbit_clear_of_the_inner_one_validates() -> None:
     """A band whose outer orbit stays outside its inner orbit validates."""
     scene = _band_scene(
-        {'a_px': 20.0, 'ae_px': 1.0},
-        {'a_px': 24.0, 'ae_px': 2.0},
-        {'delta_ae_px': 1.0},
+        {'a_km': 20.0, 'ae_km': 1.0},
+        {'a_km': 24.0, 'ae_km': 2.0},
+        {'delta_ae_km': 1.0},
     )
     assert validate_sim_params(scene) is scene
 
@@ -852,8 +887,8 @@ def test_an_outer_orbit_clear_of_the_inner_one_validates() -> None:
 def test_a_band_that_clears_without_an_orbit_error_validates() -> None:
     """A band with opposed apsides that clears with no orbit error validates."""
     scene = _band_scene(
-        {'a_px': 20.0, 'ae_px': 0.5, 'long_peri_deg': 0.0},
-        {'a_px': 21.0, 'ae_px': 0.0, 'long_peri_deg': 180.0},
+        {'a_km': 20.0, 'ae_km': 0.5, 'long_peri_deg': 0.0},
+        {'a_km': 21.0, 'ae_km': 0.0, 'long_peri_deg': 180.0},
         None,
     )
     assert validate_sim_params(scene) is scene
@@ -862,13 +897,13 @@ def test_a_band_that_clears_without_an_orbit_error_validates() -> None:
 def test_an_orbit_error_that_makes_a_clear_band_cross_is_refused() -> None:
     """An eccentricity error that grows both orbits makes a clear band cross, so it is refused."""
     scene = _band_scene(
-        {'a_px': 20.0, 'ae_px': 0.5, 'long_peri_deg': 0.0},
-        {'a_px': 21.0, 'ae_px': 0.0, 'long_peri_deg': 180.0},
-        {'delta_ae_px': 0.5},
+        {'a_km': 20.0, 'ae_km': 0.5, 'long_peri_deg': 0.0},
+        {'a_km': 21.0, 'ae_km': 0.0, 'long_peri_deg': 180.0},
+        {'delta_ae_km': 0.5},
     )
     with pytest.raises(
         SimSceneValidationError,
-        match=r"outer orbit inside its inner orbit: the band 'BAND' is -0\.5 px wide",
+        match=r"outer orbit inside its inner orbit: the band 'BAND' is -0\.5 km wide",
     ):
         validate_sim_params(scene)
 
@@ -882,7 +917,7 @@ def test_an_outer_edge_uncertainty_on_a_one_edged_feature_is_refused(
     """A feature with no outer edge has nothing to declare an outer uncertainty for."""
     feature = _feature(kind)
     feature.update(extra)
-    feature['declared_orbit_sigma'] = {'outer_orbit': {'sigma_a_px': 0.5}}
+    feature['declared_orbit_sigma'] = {'outer_orbit': {'sigma_a_km': 0.5}}
     scene = _scene({'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]})
     with pytest.raises(
         SimSceneValidationError, match=f'outer edge, which this {kind} does not have'
