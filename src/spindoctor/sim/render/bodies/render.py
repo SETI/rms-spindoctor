@@ -47,7 +47,6 @@ from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
     SCALED_DISC_MEAN_REACH_PX,
     DiscMeanNotReproducibleError,
-    body_law,
     scale_by_normal_albedo,
 )
 from spindoctor.sim.render.bodies.placement import (
@@ -1207,7 +1206,7 @@ def _ellipsoid_spec(body: LitBody, seeds: _SurfaceSeeds, *, roll_deg: float) -> 
     """
     semi_a_px, semi_b_px, semi_c_px = body.semi_axes_px()
     surge = body.opposition_surge
-    photometric_law, minnaert_k = body_law(body)
+    photometric_law, minnaert_k = body.photometry.law, body.photometry.minnaert_k
     return EllipsoidBodySpec(
         semi_a_px=semi_a_px,
         semi_b_px=semi_b_px,

@@ -48,7 +48,6 @@ from PyQt6.QtWidgets import (
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies.photometry import (
     DiscMeanNotReproducibleError,
-    body_law,
     effective_normal_albedo,
 )
 from spindoctor.sim.render.bodies.render import ellipsoid_body_disc_mean
@@ -174,22 +173,22 @@ _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 _NAME_PATHS = ('name', 'nav_override.name')
 
 
-def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
-    """The normal albedo the render uses for a body, from the scene's Sun on the body.
+def _rendered_photometry(scene: Scene, index: int) -> tuple[str, float, float | None]:
+    """The law, exponent, and normal albedo the render uses for a body.
 
     The body is placed as the render places it: its named haze resolved, its roll and the
-    planted offset applied.
+    planted offset applied, and its photometry resolved for the scene's camera, filter, and Sun.
 
     Parameters:
         scene: The typed scene.
         index: The body's position in the scene's ``bodies`` list.
 
     Returns:
-        The body's own normal albedo, or the value the render derives from the albedo table
-        for the scene's phase and the body's disc, or None when the render derives it from
-        a drawing that the editor cannot reproduce (a mesh body, a small body, a body with limb
-        relief, or a body whose canvas follows its position), or when the body's row of the
-        albedo table has no measurement at the scene's phase (the render refuses that disc).
+        The law's name, the Minnaert exponent, and the body's normal albedo: its own, or the
+        value the render derives from the albedo table for the scene's phase and the body's
+        disc.  The albedo is None when the render derives it from a drawing that the editor
+        cannot reproduce (a mesh body, a small body, a body with limb relief, or a body whose
+        canvas follows its position).
     """
     grid = resolve_render_settings(scene, preview=False).grid
     pointing = scene_pointing(scene, grid)
@@ -207,15 +206,17 @@ def _rendered_normal_albedo(scene: Scene, index: int) -> float | None:
             interactive=True,
         )
 
+    law, minnaert_k = lit.photometry.law, lit.photometry.minnaert_k
     try:
-        return effective_normal_albedo(
+        albedo = effective_normal_albedo(
             lit,
             phase_angle=math.radians(lit.phase_angle),
             law='lambert' if lit.shape_model == 'polyhedral_mesh' else None,
             disc_mean=disc_mean,
         )
-    except (DiscMeanNotReproducibleError, SimSceneValidationError):
-        return None
+    except DiscMeanNotReproducibleError:
+        albedo = None
+    return law, minnaert_k, albedo
 
 
 def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any]:
@@ -245,9 +246,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'range_km': body_range_km(typed, index, scene_readout(typed)),
         'limb_roughness_rms': body.limb_roughness(),
     }
+    law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
     if body.effective_shape_model() != 'polyhedral_mesh':
-        values['photometric_law'], values['minnaert_k'] = body_law(body)
-    normal_albedo = _rendered_normal_albedo(typed, index)
+        values['photometric_law'], values['minnaert_k'] = law, minnaert_k
     if normal_albedo is not None:
         values['normal_albedo'] = normal_albedo
     override: dict[str, Any] = {}
@@ -349,7 +350,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         else:
             _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix=prefix)
     row = body_albedo_row(body.get('name'))
-    row_law = 'minnaert' if row is not None and row.minnaert_curve is not None else None
+    row_law = 'minnaert' if row is not None and row.minnaert_curves is not None else None
     if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':
         reasons.setdefault('minnaert_k', 'Only the minnaert law reads this key.')
     atmosphere = body.get('atmosphere')

@@ -53,6 +53,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_LIMB_RELIEF_CORR_DEG,
     DEFAULT_SHADING,
     Body,
+    LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.body_view import (
@@ -192,7 +193,7 @@ def clear_mesh_shape_caches() -> None:
 
 def render_single_mesh_body(
     img: NDArrayFloatType,
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -289,7 +290,7 @@ def render_single_mesh_body(
 
 def place_mesh_body(
     image_shape: tuple[int, int],
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,

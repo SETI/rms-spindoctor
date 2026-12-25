@@ -13,6 +13,8 @@ either side of the information boundary may import it.
 """
 
 import math
+import warnings
+from collections.abc import Sequence
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -28,11 +30,12 @@ __all__ = [
     'DEFAULT_MINNAERT_K',
     'DEFAULT_PHOTOMETRIC_LAW',
     'MINNAERT_CEILING',
-    'UnmeasuredPhaseError',
+    'MinnaertPhaseWarning',
     'derive_geometric_albedo',
     'derive_normal_albedo',
     'disc_nodes',
     'minnaert_curve_albedo',
+    'nearest_minnaert_curve',
     'phase_curve_disc_reflectance',
     'zero_phase_disc_mean',
 ]
@@ -294,40 +297,58 @@ def phase_curve_disc_reflectance(curve: 'AlbedoPhaseCurve', phase_angle: float) 
 _PHASE_ROUNDING_DEG = 1e-9
 
 
-class UnmeasuredPhaseError(ValueError):
-    """A phase at which a body's measured Minnaert curve has no measurement."""
+class MinnaertPhaseWarning(UserWarning):
+    """A scene's phase is outside the range that a measured Minnaert curve's frames cover."""
+
+
+def nearest_minnaert_curve(
+    curves: 'Sequence[AlbedoMinnaertCurve]', wavelength_nm: float | None
+) -> 'AlbedoMinnaertCurve':
+    """The measured curve whose effective wavelength is nearest a scene's.
+
+    Parameters:
+        curves: A body's measured curves, one of which is the row's default.
+        wavelength_nm: The effective wavelength of the scene's camera and filter, or None
+            for a camera or filter that has none.
+
+    Returns:
+        The curve with the nearest wavelength, the first of two that are equally near; the
+        row's default curve when ``wavelength_nm`` is None.
+    """
+    if wavelength_nm is None:
+        return next(curve for curve in curves if curve.default)
+    return min(curves, key=lambda curve: abs(curve.wavelength_nm - wavelength_nm))
 
 
 def minnaert_curve_albedo(curve: 'AlbedoMinnaertCurve', phase_angle: float, *, name: str) -> float:
     """The Minnaert coefficient a measured curve gives at a phase.
 
-    The coefficient is interpolated linearly in phase between the centers of the curve's bins.
-    Between the end of the measured range and the nearest center it is that bin's value, since
-    frames of that bin lie there.  A phase outside the measured range is refused, never held at
-    the nearest value.
+    The coefficient is interpolated linearly in phase between the centers of the curve's bins,
+    and beyond the outermost centers it is the end bin's value.  A phase outside the measured
+    range takes the value at the nearest end of that range, so the coefficient is continuous
+    there, and issues one :class:`MinnaertPhaseWarning`.
 
     Parameters:
         curve: The body's measured Minnaert curve.
         phase_angle: The scene's phase angle, in radians.
-        name: The body's name, for the message of a refusal.
+        name: The body's name, for the message of the warning.
 
     Returns:
         The coefficient ``K`` of the law ``K * mu0**k * mu**(k - 1)``, with the curve's ``k``.
-
-    Raises:
-        UnmeasuredPhaseError: If the phase is outside the range that the curve's frames cover.
     """
     g_deg = abs(math.degrees(phase_angle))
     # A phase stated in degrees comes back from radians within rounding of its value, so
     # the ends of the range are matched to within that rounding.
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
     if not low - _PHASE_ROUNDING_DEG <= g_deg <= high + _PHASE_ROUNDING_DEG:
-        raise UnmeasuredPhaseError(
+        warnings.warn(
             f'{name} has no measured disc photometry at a phase of {g_deg:g} degrees: the '
-            f'measured frames cover {curve.measured_phase_min_deg:g} to '
-            f'{curve.measured_phase_max_deg:g} degrees ({curve.band}). Give the body a '
-            'normal_albedo of its own to draw it at this phase.'
+            f'measured frames cover {low:g} to {high:g} degrees ({curve.band}). The disc takes '
+            'the value of the nearest end of that range.',
+            MinnaertPhaseWarning,
+            stacklevel=2,
         )
+        g_deg = min(max(g_deg, low), high)
     centers = [0.5 * (item.phase_min_deg + item.phase_max_deg) for item in curve.bins]
     values = [item.normal_albedo for item in curve.bins]
     return float(np.interp(g_deg, centers, values))
