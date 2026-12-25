@@ -47,6 +47,7 @@ the JSON summary in ``util/sim_realism/realism_results/``.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import time
 from collections.abc import Mapping
@@ -222,6 +223,9 @@ class FrameRecord:
         light_deg: The in-image direction the light comes from on the real body, as a
             scene's ``illumination_angle`` gives it, which the matched body is lit from;
             None when the real frame has no body in view.
+        saturation_measured: Whether the real frame's saturated fraction is measured, which
+            it is not on a calibrated product or a bias-subtracted one whose bias is
+            unrecorded; the matched frame's is then left out too.
     """
 
     image_id: str
@@ -245,6 +249,7 @@ class FrameRecord:
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
     light_deg: float | None = None
+    saturation_measured: bool = True
 
 
 @dataclass
@@ -439,6 +444,7 @@ def _frame_samples_real(
         record.stars, record.sky_counts = catalog_twin_stars(
             obs, instrument=instrument, exposure_sec=float(exposure), offset_vu=offset
         )
+    record.saturation_measured = bool(np.isfinite(saturation))
     samples, rates = extract_pixel_samples(
         data, exposure_stratum=stratum, saturation_level=saturation
     )
@@ -511,6 +517,21 @@ def _sim_obs_for_record(record: FrameRecord) -> tuple[ObsSim, dict[str, Any]]:
     return obs, scene
 
 
+def twin_saturation_level(record: FrameRecord) -> float:
+    """Return the full-scale level the matched frame's saturated fraction is read at.
+
+    Parameters:
+        record: The real frame's record.
+
+    Returns:
+        The instrument's level, or NaN when the real frame's saturated fraction is not
+        measured, so that both pools leave the same frames out.
+    """
+    if not record.saturation_measured:
+        return math.nan
+    return saturation_level(record.instrument)
+
+
 def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates] | None:
     """Extract the matched sim frame's samples (same machinery as real).
 
@@ -526,7 +547,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         production ring model emits no ring feature from it.
     """
     obs, scene = _sim_obs_for_record(record)
-    saturation = saturation_level(record.instrument)
+    saturation = twin_saturation_level(record)
     samples, rates = extract_pixel_samples(
         np.asarray(obs.data, dtype=np.float64),
         exposure_stratum=record.stratum,
