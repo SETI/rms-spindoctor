@@ -831,9 +831,9 @@ The image-quality verdict for this frame:
        lines never raise it.
    * - ``unread_line_frac``
      - number
-     - Fraction of the image's lines on which every pixel is missing, 3 decimals.
-       These are lines whose pixels are all missing, such as the end of a readout
-       that stopped early. They do not count against the limit on missing pixels, and
+     - Fraction of the lines inside the commanded window on which every pixel is
+       missing, 3 decimals. These are lines whose pixels are all missing, such as the
+       end of a readout that stopped early. They do not count against the limit on missing pixels, and
        they never refuse a frame by themselves: the frame is navigated on the lines it
        read out, if those lines hold enough to navigate on.
    * - ``noise_sigma``
