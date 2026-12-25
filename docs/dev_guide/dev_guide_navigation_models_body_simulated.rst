@@ -81,8 +81,8 @@ navigator therefore leaves every other body at the range given by the scene. The
 ellipsoid takes the body's semi-axes in km, as the renderer draws them, so the navigator
 sees the radii stated by the scene and not a size recovered from pixels. A mesh body is
 not in oops, so one that is nearer than an ellipsoid body hides that body through its
-predicted outline: the production model drops the pixels and limb vertices that the mesh
-covers.
+predicted outline: the production model drops the pixels and limb vertices covered by
+the mesh.
 
 A scene whose ``ring_system`` sets its ``planet`` and its ``range_km``, and is not
 edge-on, also has a ring plane in oops. The planet is the scene's ellipsoid body of that name,

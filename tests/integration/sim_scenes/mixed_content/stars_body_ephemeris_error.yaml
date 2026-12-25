@@ -48,9 +48,8 @@ exposure_sec: 1.2
 # and the twist is the NAC's measured 0.0115 degrees, unfit, as the camera ships.
 #
 # Dione takes the body-shape table's radii by name, and its range, 1,336,734 km, puts the
-# disc's mean radius at the 70 px spanned by a 252 km radius at the former range of
-# 600,000 km.  The spk_error displacement is stated at that range, so the body still moves
-# 1.81 px.
+# disc's mean radius at 70 px.  The spk_error displacement is stated at that range, so the
+# body moves 1.81 px.
 artifacts:
   instrument_defaults: true
 detector:
