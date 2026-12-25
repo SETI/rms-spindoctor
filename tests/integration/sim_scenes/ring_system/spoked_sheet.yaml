@@ -19,10 +19,11 @@ detector:
 # The B ring with spokes at 20 km/px (range 3,333,304 km), seen at a ring opening of 12 deg with
 # the Sun behind the camera, in a 512 px frame whose ansa view holds the B ring's outer edge
 # at 280 px and the A ring's inner edge at 504 px, across the empty Cassini Division.  The B ring
-# runs from 92,000 to 117,569.41 km and the A ring starts at 122,050.08 km.  The B ring's
+# runs from 91,980 to 117,569.41 km and the A ring starts at 122,050.08 km.  The B ring's
 # outer edge (the Huygens gap's inner edge, huygens_gap) and the A ring's inner edge
-# (a_ring_inner_edge) are from the ring catalog; the B ring's inner edge is an approximate
-# round value that is not in the ring catalog.  The B ring is the navigable ringlet.
+# (a_ring_inner_edge) are from the ring catalog; the B ring's inner edge is the C/B boundary
+# of the stars section's Saturn occlusion annuli (ring_occlusion_radii_km), an approximate
+# round value.  The B ring is the navigable ringlet.
 # Saturn is at the ring center, 3,013 px in equatorial radius (60,268 km, from the body-shape
 # table).  Its limb lies outside the frame.
 # The spokes are 120 seeded dark wedges of nominal contrast -0.5 and nominal width 1 deg in
@@ -61,9 +62,9 @@ ring_system:
     kind: ringlet
     tau: 1.5
     navigable: true
-    width_km: 25569.41
+    width_km: 25589.41
     orbit:
-      a_km: 92000.0
+      a_km: 91980.0
   - name: A_RING
     kind: ringlet
     tau: 1.0
