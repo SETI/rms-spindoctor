@@ -329,6 +329,11 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         ('bodies', 0, 'semi_b_km'): 22.0,
         ('bodies', 0, 'semi_c_km'): 22.0,
         ('bodies', 0, 'center_v'): 40.0,
+        # The ring planet at 1 km, so its perspective shift stays below the auto threshold
+        # and the body alone decides the projection.
+        ('bodies', 1, 'semi_a_km'): 1.0,
+        ('bodies', 1, 'semi_b_km'): 1.0,
+        ('bodies', 1, 'semi_c_km'): 1.0,
     },
     ('detector', 'contour_step'): {
         ('detector', 'quantization'): 'contour_8bit',
