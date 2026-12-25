@@ -25,6 +25,7 @@ from spindoctor.sim.instruments.resolvers import resolve_detector_defaults
 from spindoctor.sim.instruments.schema_detector import BiasDn, Detector, VidiconChain
 from spindoctor.sim.render.roll import roll_body
 from spindoctor.sim.scene import boundary
+from spindoctor.sim.scene import validate as validate_module
 from spindoctor.sim.scene.declare import DECLARATION, declaration_of, optional, typed_blocks
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import (
@@ -279,6 +280,29 @@ def test_an_empty_tuple_is_refused_after_the_empty_list_is_cached() -> None:
         SimSceneValidationError, match=r'probe: published_equals_truth: expected a list, got tuple'
     ):
         validate_scene(frame_scene(published_equals_truth=()), source='probe')
+
+
+def test_a_changed_configuration_checks_a_cached_scene_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scene validated under one configuration digest is validated again under another."""
+    clear_validation_cache()
+    calls: list[str] = []
+    real_parse = validate_module.parse_scene
+
+    def counting(raw: Any, *, source: str = 'sim_params') -> Any:
+        calls.append(source)
+        return real_parse(raw, source=source)
+
+    monkeypatch.setattr(validate_module, 'parse_scene', counting)
+    scene = frame_scene()
+    monkeypatch.setattr(validate_module, 'configuration_digest', lambda: 'first')
+    validate_scene(scene, source='probe')
+    validate_scene(scene, source='probe')
+    assert len(calls) == 1
+    monkeypatch.setattr(validate_module, 'configuration_digest', lambda: 'second')
+    validate_scene(scene, source='probe')
+    assert len(calls) == 2
 
 
 def test_parse_scene_returns_the_typed_scene() -> None:
