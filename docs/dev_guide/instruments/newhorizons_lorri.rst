@@ -329,6 +329,83 @@ encircled-energy radius at 50% is 0.59 pixels -- and cannot constrain an
 unbinned kernel, so a per-readout-mode kernel is future work rather than a
 refinement of this one.
 
+**PSF wing measurement.** ``util/star_photometry/newhorizons_lorri_star_psf.py`` measures
+the wing on the camera's real stars, in the full-resolution mode, whose pixels are the
+kernel's own. The binned mode is not measured: a binned pixel holds 16 native ones, so its
+rings at 2 to 32 pixels lie at 8 to 128 native pixels, past the kernel's 16 pixel window, and
+a star's core is narrower than its pixel. The program takes the frames of the
+calibrated volumes' supplemental index, 1349 in the full-resolution mode, with the frame
+measurement of the star-limit program, and leaves out a frame by the shared rules. Of the
+1349, 745 are centered within 5 degrees of the galactic plane, 420 have a refused pointing
+fix, 27 have elongated stars, 9 reached the catalog query's star budget, and 1 has a loose
+fix. Of the 147 that remain, 127 hold no star that passes the cuts, and 20 are used.
+
+The stars are the weak part of this sample. The 147 frames hold 7128 stars that are
+unblended, unsaturated, and unsmeared, but their flux signal-to-noise ratio within 8 pixels
+has a median of 0.3. Of them, 192 reach 5, 52 reach 10, 9 reach 30, and 2 reach 100, the
+cut of the Cassini narrow angle camera. A cut at 100 leaves one star, so the program's cut
+is 5. The other cuts are the Cassini narrow angle camera's (smear under 0.5 pixels, a peak
+under 60% of saturation, no catalog neighbor within 24 pixels that is not 6 magnitudes
+fainter, and none from 24 to 46 pixels that is within 1 magnitude), which the sample is too
+small to test by class. With them, 37 stars on 20 frames stack. Stacked by signal-to-noise
+class (with the isolation and peak cuts, the rings in units of 1e-6 of the light within
+4 pixels, with the bootstrap error), the rings fall with the class:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Class
+     - Stars (frames)
+     - Ring at 4.5 px
+     - Ring at 5.5 px
+     - Ring at 7 px
+   * - 5 to 10
+     - 26 (17)
+     - 950 +- 428
+     - 1445 +- 255
+     - 794 +- 231
+   * - 10 to 20
+     - 6 (4)
+     - 872 +- 270
+     - 399 +- 330
+     - 475 +- 169
+   * - 20 to 30
+     - 4 (4)
+     - 502 +- 239
+     - 416 +- 95
+     - 227 +- 106
+
+A star selected on its flux within 8 pixels is selected on noise in the same pixels that make
+up the inner rings, so a faint star's rings are biased high. The fall with class is the
+direction of that bias, though the classes are small. The wing's level therefore rests on
+stars too faint to fix it.
+
+The stack of all 37 stars holds 1.059 +- 0.014 of the light within 4 pixels between 4 and
+8 pixels, and 1.098 +- 0.102 within 24 pixels. Its rings, with their bootstrap errors, are
+8692 +- 603, 2245 +- 185, 842 +- 130, 445 +- 126, 228 +- 110, 108 +- 92, 60 +- 72, 19 +- 69,
+20 +- 64, 5 +- 58, and 7 +- 24 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
+9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
+every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.21 +- 0.46.
+Two kernels, each with the interim entry's core ratio and a half-width of 32 pixels,
+are fitted to the stack:
+
+* Moffat wing: ``{sigma_v 1.038, sigma_u 0.799, w 0.418, r0 1.482, n 3.450}``, with errors
+  of 0.023, 0.080, 0.428, and 0.257 on sigma, w, r0, and n, and a chi-square of 0.075 per
+  point.
+* Power-law wing: ``{sigma_v 1.123, sigma_u 0.864, w 0.649, index 3.070, r_inner 1.067,
+  r_outer 23.09}``, with errors of 0.026, 0.052, 0.109, 0.044, and 13.2 on sigma, w, index,
+  r_inner, and r_outer, and a chi-square of 0.080 per point.
+
+The interim entry's kernel gives a chi-square of 14.8 per point: its wing at 3.5 to 5.5
+pixels lies well under the stack. The two fitted forms differ by 0.004 in chi-square, and
+the stack's errors beyond 9 pixels are as large as the wing, so the stars do not decide
+between a Moffat and a power-law wing, and the class trend leaves the level open. The
+entry is therefore left as it is. A measurement needs stars with a signal-to-noise ratio of
+100 or more in the full-resolution mode, of which the archive holds 2. Outputs are in
+``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
+reason it was left out, and every star on an accepted frame that was used or has a
+signal-to-noise ratio of 5 or more, with its reason.
+
 **Star zero point.** ``star_flux.e_per_s_vmag0`` is 7.0e8, the electrons a star of
 V = 0 deposits each second. It was measured on sci frames from the volumes
 NHLALO_2001, NHJULO_2001, NHPCLO_2001, and NHPELO_2001, the library's two binned
@@ -557,5 +634,8 @@ Open items
   brightest of them.
 * The simulator PSF describes the unbinned readout mode and the cohort holds
   only binned frames; a per-readout-mode kernel is future work.
+* The star wing is unmeasured: the full-resolution frames hold 2 stars with a
+  signal-to-noise ratio of 100 or more, and the 37 stars of the fit cannot decide the
+  wing's form or level.
 * The camera twist is measured over one epoch cohort only. The later epochs
   fall outside the pointing-kernel coverage that was loaded and are unmeasured.
