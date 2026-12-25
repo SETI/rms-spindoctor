@@ -213,7 +213,7 @@ def test_coarse_seed_takes_the_only_search_read_over_the_floor(
 def test_coarse_seed_reports_the_larger_read_share_of_the_two_searches(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The chosen seed carries the larger of the two searches' largest read shares."""
+    """The overlap seed, chosen on equal strengths, carries the other search's larger share."""
     monkeypatch.setattr(
         nav_technique_ring_edge,
         'coarse_ncc_search_scored',
@@ -225,7 +225,7 @@ def test_coarse_seed_reports_the_larger_read_share_of_the_two_searches(
         nav_technique_ring_edge,
         'coarse_edge_strength_search_scored',
         lambda *_args, **_kwargs: CoarseSearchResult(
-            offset_vu=(1, 1), score=1.0, read_share=0.5, max_read_share=0.5
+            offset_vu=(5, 5), score=1.0, read_share=0.5, max_read_share=0.5
         ),
     )
     monkeypatch.setattr(nav_technique_ring_edge, 'edge_strength_score', lambda *_a, **_k: 1.0)
@@ -240,4 +240,5 @@ def test_coarse_seed_reports_the_larger_read_share_of_the_two_searches(
         read_mask=~empty,
         min_read_share=0.0,
     )
+    assert seed.offset_vu == (1, 1)
     assert seed.max_read_share == 0.5

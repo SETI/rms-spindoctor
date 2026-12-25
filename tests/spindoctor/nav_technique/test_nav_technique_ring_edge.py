@@ -1408,7 +1408,7 @@ def test_ring_edge_nav_rank_1_when_the_only_read_edge_is_straight(
     gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
     context = replace(
         make_nav_context(image),
-        sensor_mask_ext=~unread,
+        missing_data_mask_ext=unread,
         image_gradient_ext=gradient,
         image_edge_dt_ext=edge_dt,
         image_gradient_vu_ext=gradient_vu,

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import host_new_horizons
 import numpy as np
+import numpy.typing as npt
 import pytest
 from filecache import FCPath
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_NEWHORIZONS_LORRI_CHARON_01
@@ -194,14 +195,21 @@ def test_the_window_mask_leaves_out_the_housekeeping_header() -> None:
     assert not mask[8, 8 + 10]
 
 
+def _whole_frame_mask() -> npt.NDArray[np.bool_]:
+    """Return the window mask of a whole frame: the 1024 x 1024 sensor inside its margin."""
+    expected = np.zeros((1040, 1040), dtype=bool)
+    expected[8:1032, 8:1032] = True
+    return expected
+
+
 def test_a_header_without_windows_gives_the_whole_frame() -> None:
     """A frame whose header has no window is whole."""
     mask = _windowed_obs([]).extfov_window_mask()
-    assert int(mask.sum()) == 1024 * 1024
+    assert np.array_equal(mask, _whole_frame_mask())
 
 
 def test_a_full_frame_entry_among_partial_windows_gives_the_whole_frame() -> None:
     """A zero-height entry marks a full-frame read, so a sub-window listed beside it is moot."""
     windows = [(0, 0, 34, 1), (0, 0, 1028, 0), (287, 287, 450, 450)]
     mask = _windowed_obs(windows).extfov_window_mask()
-    assert int(mask.sum()) == 1024 * 1024
+    assert np.array_equal(mask, _whole_frame_mask())

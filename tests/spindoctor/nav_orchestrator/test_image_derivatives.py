@@ -445,7 +445,7 @@ def test_compute_all_image_derivatives_ignores_the_values_of_unread_pixels() -> 
     reference = compute_all_image_derivatives(
         np.where(unread, 0.0, img), image_noise_sigma=1.0, unread_mask=unread
     )
-    for garbage in (rng.normal(0.0, 1.0e6, img.shape), 1.0e12, -1.0e12):
+    for garbage in (rng.normal(0.0, 1.0e6, img.shape), 1.0e12, -1.0e12, np.nan, np.inf, -np.inf):
         garbled = compute_all_image_derivatives(
             np.where(unread, garbage, img), image_noise_sigma=1.0, unread_mask=unread
         )

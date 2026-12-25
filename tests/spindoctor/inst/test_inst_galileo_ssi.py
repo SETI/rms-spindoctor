@@ -263,7 +263,9 @@ def test_the_window_mask_counts_the_first_line_from_one() -> None:
 def test_a_label_without_a_window_gives_the_whole_frame() -> None:
     """A label with no ``CUT_OUT_WINDOW`` describes a whole frame."""
     mask = _cut_out_obs({}).extfov_window_mask()
-    assert int(mask.sum()) == 800 * 800
+    expected = np.zeros((810, 810), dtype=bool)
+    expected[5:805, 5:805] = True
+    assert np.array_equal(mask, expected)
 
 
 def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:

@@ -316,3 +316,5 @@ def test_edge_strength_search_reports_the_largest_read_share_when_no_shift_meets
         edge_mask, gradient, vertices, normals, (0, 0), read_mask=read_mask, min_read_share=0.5
     )
     assert result.max_read_share == pytest.approx(0.4)
+    assert result.score == 0.0
+    assert result.read_share == 0.0

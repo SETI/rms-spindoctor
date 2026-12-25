@@ -146,6 +146,7 @@ def _garbled(read_image: Any, values: str) -> Any:
 
     def read(obs: Any) -> Any:
         clean = read_image(obs)
+        assert clean.unread.any()
         rng = np.random.default_rng(3)
         garbage = {
             'normal': rng.normal(0.0, 1.0e6, clean.raw_image.shape),
