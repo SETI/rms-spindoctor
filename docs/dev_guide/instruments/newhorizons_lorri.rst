@@ -420,23 +420,19 @@ stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9359, 1
 513, 237, 83, 31, 8, 1.7, 0.4, and 0.1 at the eleven radii, so it lies within the stack's
 errors at every radius, and lies under the stack's central values beyond 14 pixels.
 
-A kernel with w 0.012, r0 2.0, and n 3.0 (the wing the entry carried) gives a chi-square of
-14.8 per point: its wing at 3.5 to 5.5 pixels lies well under the stack. With the core free,
-the two forms differ by 0.004 in chi-square, and the stack's errors beyond 9 pixels are as
-large as the wing, so the stars do not decide between a Moffat and a power-law wing. With the
-core held at the published widths, they do favor the power law: its four parameters are well
+With the core free, the two forms differ by 0.004 in chi-square, and the stack's errors
+beyond 9 pixels are as large as the wing, so the free fits leave the form open. With the core
+held at the published widths, the stars favor the power law: its four parameters are well
 determined and its chi-square is 0.080 per point, while the Moffat runs to its index bound
 and fits at 0.47, six times worse. The camera's entry takes the held power-law wing, with w
 0.648, index 3.06, r_inner 1.06, and r_outer 16 pixels. The fitted r_outer is 23 +- 19
 pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the schema
-refuses an r_outer past the truncation, so the entry states 16. The stack rejects
-the wing of w 0.012, and the cohort's 4x4 frames agree, with an EE80 of 1.23 binned pixels
-against the 0.66 that wing rendered. The level carries the bias of the selection by flux
-within 8 pixels, which raises a faint star's rings; the 20 to 30 class lies under the 5 to
-10 class, so the adopted level is an upper estimate. The adopted wing has not been rendered
-against the cohort. The fit is reproduced with the program's ``fit`` command and its
-``--hold-core`` option, which produced the committed outputs. Outputs are in
-``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
+refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
+8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
+the adopted level is an upper estimate. The two 4x4 star frames of the cohort give an EE80 of
+1.23 binned pixels; the adopted wing has not been rendered against them. The program's
+``fit`` command with its ``--hold-core`` option reproduces the fit and the committed outputs,
+in ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
 reason it was left out, and every star on an accepted frame that was used or has a
 signal-to-noise ratio of 5 or more, with its reason.
 
