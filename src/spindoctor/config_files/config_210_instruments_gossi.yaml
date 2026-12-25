@@ -4,7 +4,10 @@
 instruments:
   galileo_ssi:
     data_units: raw_dn
-    extfov_margin_vu: [350, 350]
+    # The offset search's margin by image height: a summed frame (400 x 400) has twice the
+    # field of view per pixel of a full one, so it searches half the pixels for the same
+    # angle.  On the 21 summed truth frames this gave the same results as 350 px, 20% faster.
+    extfov_margin_vu: {400: [175, 175], 800: [350, 350]}
     # The simulator's own star width, in the pixels of a full frame: the navigator reads
     # its own from star_photometry.psf_sigma below, per readout mode.  On a simulated
     # summed frame the simulator takes half this width, 0.325 px, while the navigator uses

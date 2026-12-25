@@ -290,3 +290,10 @@ def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
     assert mask[5 + 200, 5 + 319]
     assert not mask[5 + 201, 5 + 319]
 
+
+@pytest.mark.parametrize(('height', 'expected'), [(400, (175, 175)), (800, (350, 350))])
+def test_the_search_margin_of_a_summed_frame_is_half_that_of_a_full_one(
+    height: int, expected: tuple[int, int]
+) -> None:
+    """A summed frame covers twice the angle per pixel, so it searches half the pixels."""
+    assert packaged_camera('galileo_ssi').extfov_margin_for(height) == expected
