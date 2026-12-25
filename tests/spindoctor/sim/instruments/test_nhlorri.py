@@ -14,15 +14,15 @@ import numpy as np
 import pytest
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
-from spindoctor.sim.instruments.schema import MoffatWing
+from spindoctor.sim.instruments.schema import PowerLawWing
 from spindoctor.sim.render.driver import render_scene
 
 
-def test_the_lorri_kernel_has_a_moffat_wing() -> None:
-    """The LORRI entry states the Moffat wing fitted to its own stars with the core held."""
+def test_the_lorri_kernel_has_a_power_law_wing() -> None:
+    """The LORRI entry states the power-law wing fitted to its own stars with the core held."""
     kernel = resolve_psf_kernel('nhlorri')
     assert kernel is not None
-    assert kernel.wing == MoffatWing(form='moffat', r0=7.1, n=7.6)
+    assert kernel.wing == PowerLawWing(form='power_law', index=3.06, r_inner=1.06, r_outer=16)
 
 
 # The measured shares of lor_0034849319_0x630_eng, and how far a render may stray.

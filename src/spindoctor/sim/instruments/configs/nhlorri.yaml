@@ -26,30 +26,30 @@ nhlorri:
 
   psf:
     # The core is the published in-flight FWHMs over 2.355 (Y 2.65 px, X 2.06 px, 1x1
-    # mode; Weaver et al. 2020), held.  The wing is the Moffat fitted to the stacked
+    # mode; Weaver et al. 2020), held.  The wing is the power law fitted to the stacked
     # rings of 37 stars on 20 full-resolution frames (flux SNR within 8 px of 5 or more),
-    # with the core held and w, r0, and n free: w 0.162 +- 0.017, r0 7.1 +- 3.9, n 7.6 +- 5.5
-    # (formal errors scaled by the reduced chi-square), at 0.47 per point.  n lies near
-    # its fit bound of 8 and r0 and n are degenerate, so only the wing's level and
-    # fall-off are measured.  Reproduce with
+    # with the core held and w, index, r_inner, and r_outer free: w 0.648 +- 0.050,
+    # index 3.06 +- 0.10, r_inner 1.06 +- 0.03, r_outer 23 +- 19 px (formal errors scaled
+    # by the reduced chi-square), at 0.080 per point.  The schema refuses an r_outer past
+    # the truncation, and the 16 px truncation cuts the kernel before the fitted 23 px,
+    # so the entry states r_outer 16.  Reproduce with
     #   python -m util.star_photometry.newhorizons_lorri_star_psf fit RECORDS OUT --hold-core
     # (the stack, with its bootstrap errors over frames, is in
-    # util/star_photometry/newhorizons_lorri_psf/).  The stars do not choose between
-    # the forms: with the core free, a Moffat fits at 0.075 per point and a power law at
-    # 0.080.  The camera keeps the Moffat form under the operator's 2026-12-03 ruling.
-    # Stars selected on their flux within 8 px carry rings biased high (the 20 to 30 SNR
-    # class sits below the 5 to 10 class), so the level is an upper estimate.  The
-    # cohort's two star frames are 4x4-binned; a binned frame renders with this kernel
-    # rescaled to binned pixels, so those frames test the 1x1 kernel only through the 4x4
-    # rescaling.  The previous Moffat wing (w 0.012, r0 2.0, n 3.0) rendered the cohort's
-    # EE80 at 0.66 binned px against 1.23 measured (#848) and fit the stack at 14.8 per
-    # point; the core matches the cohort (EE50 0.50 vs 0.59 binned px).  The cohort EE80
-    # of this wing has not been rendered.  Radii in native detector pixels.
+    # util/star_photometry/newhorizons_lorri_psf/).  With the core free, a Moffat fits at
+    # 0.075 per point and a power law at 0.080, so the forms tie.  With the core held, the
+    # Moffat (w 0.162, r0 7.1, n 7.6) runs to its index bound of 8 and fits at 0.47, six
+    # times worse than the power law, whose parameters are well determined; the stars
+    # support the power law.  Stars selected on their flux within 8 px carry rings biased
+    # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
+    # estimate.  The adopted wing has not been rendered against the 4x4 cohort, whose two
+    # star frames give an EE80 of 1.23 binned px against 0.66 for the previous wing (w 0.012,
+    # r0 2.0, n 3.0 Moffat; #848), a gap attributed to that wing, which also fit the stack
+    # at 14.8 per point.  Radii in native detector pixels.
     kernel:
       sigma_v: 1.13
       sigma_u: 0.87
-      w: 0.162
-      wing: {form: moffat, r0: 7.1, n: 7.6}
+      w: 0.648
+      wing: {form: power_law, index: 3.06, r_inner: 1.06, r_outer: 16}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion

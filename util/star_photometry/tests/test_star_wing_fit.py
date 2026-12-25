@@ -256,7 +256,7 @@ def test_a_star_whose_center_fit_fails_is_left_out(monkeypatch: pytest.MonkeyPat
 
 def test_the_simulator_kernel_of_a_moffat_instrument_has_its_wing_keys() -> None:
     """A kernel with a Moffat wing reads as sigmas, the wing fraction, and the wing's keys."""
-    kernel, truncation = simulator_kernel('nhlorri')
+    kernel, truncation = simulator_kernel('coiss_wac')
     assert set(kernel) == {'sigma_v', 'sigma_u', 'w', 'r0', 'n'}
     assert truncation > 0
 
