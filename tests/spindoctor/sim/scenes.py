@@ -590,14 +590,21 @@ def body_scene(
         A fresh scene mapping.
     """
     scene = frame_scene(**frame)
-    entry = disc_body(
-        scene['size_v'] / 2.0,
-        scene['size_u'] / 2.0,
-        radius,
-        name='RHEA',
-    )
-    if body is not None:
-        entry.update(copy.deepcopy(body))
+    extra = copy.deepcopy(body) if body is not None else {}
+    detector = scene.get('detector') or {}
+    entry = {
+        'name': 'RHEA',
+        'center_v': scene['size_v'] / 2.0,
+        'center_u': scene['size_u'] / 2.0,
+        **apparent_body(
+            radius,
+            range_km=extra.get('range_km', one_km_pixel_range(scene)),
+            instrument=scene['instrument'],
+            binning=detector.get('binning', 1),
+            sky_pixel_scale_arcsec=detector.get('sky_pixel_scale_arcsec'),
+        ),
+    }
+    entry.update(extra)
     scene['bodies'] = [entry]
     give_bodies_a_range(scene)
     return scene

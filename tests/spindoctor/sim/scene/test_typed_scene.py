@@ -574,6 +574,9 @@ def _ring_planet_scene() -> dict[str, Any]:
     scene = body_scene(
         body={
             'range_km': 1.0e6,
+            'semi_a_km': 10.0,
+            'semi_b_km': 10.0,
+            'semi_c_km': 10.0,
             'sub_observer_lat_deg': 30.0,
             'rotation_z': 160.0,
         }
