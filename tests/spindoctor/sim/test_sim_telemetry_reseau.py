@@ -33,7 +33,7 @@ def test_reseau_scars_sit_at_the_adopted_positions() -> None:
     inside = distance <= 4
     assert changed[inside].mean() > 0.99
     assert signal[inside].std() < 0.5 * before[inside].std()
-    # The corner of the old square patch lies outside the disc.
+    # The corner of a square of the same radius lies outside the disc.
     corner = (distance > 4.5) & (np.abs(vv - round(v)) <= 4) & (np.abs(uu - round(u)) <= 4)
     assert corner.any()
     assert not changed[corner].any()

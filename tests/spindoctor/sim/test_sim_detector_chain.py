@@ -385,7 +385,7 @@ def test_a_vidicon_scene_with_no_filter_takes_the_clear_scale() -> None:
 
 
 def test_a_vidicon_filter_without_a_measured_scale_is_refused_with_the_measured_ones() -> None:
-    """A filter the camera's table lacks is refused, and the message lists the measured ones."""
+    """A filter that the camera's table lacks is refused, with the measured ones listed."""
     scene = _vgiss_disc(1.0, 9.5, 0.5, instrument='vgiss_1_nac')
     scene['detector']['filter'] = 'CH4_JS'
     with pytest.raises(SimSceneValidationError, match=r'measured filters: \[.BLUE., .CLEAR.,'):

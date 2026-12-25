@@ -107,10 +107,10 @@ vgiss_1_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
-      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
-      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
       # the inverse square of the scene's Sun distance from there.  A filter left out has
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
@@ -205,7 +205,7 @@ vgiss_1_nac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points the tiepoints carry to the band's raw edges.  It is
+      # between the two points that the tiepoints map from the band's raw edges.  It is
       # 515.2 pixels on the middle line and 515.4 as the median over lines, and it
       # widens to 527 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -259,7 +259,7 @@ vgiss_1_wac:
 
   psf:
     # An estimate, kept (#1259): the pointing fix locks on none of the 130 frames
-    # of this camera tried, so no star measures the kernel or a core's elongation
+    # of this camera tried, and no star measures the kernel or a core's elongation
     # (#1319), so the core stays round.  Radii in GEOMED pixels.
     kernel:
       sigma_v: 0.85
@@ -314,10 +314,10 @@ vgiss_1_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
-      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
-      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
       # the inverse square of the scene's Sun distance from there.  A filter left out has
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
@@ -414,7 +414,7 @@ vgiss_1_wac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points the tiepoints carry to the band's raw edges.  It is
+      # between the two points that the tiepoints map from the band's raw edges.  It is
       # 518.3 pixels on the middle line and 518.4 as the median over lines, and it
       # widens to 532 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -510,7 +510,7 @@ vgiss_2_nac:
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
-  # the GEOMED grid the simulator renders.  The simulator's vidicon chain works in
+  # the GEOMED grid that the simulator renders.  The simulator's vidicon chain works in
   # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
   # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
   # (VGISS_8xxx; each frame pointed by its own stars, independent of the
@@ -571,10 +571,10 @@ vgiss_2_nac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
-      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
-      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
       # the inverse square of the scene's Sun distance from there.  A filter left out has
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
@@ -669,7 +669,7 @@ vgiss_2_nac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points the tiepoints carry to the band's raw edges.  It is
+      # between the two points that the tiepoints map from the band's raw edges.  It is
       # 514.3 pixels on the middle line and 515.3 as the median over lines, and it
       # widens to 528 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median
@@ -719,9 +719,9 @@ vgiss_2_wac:
 
   psf:
     # FITTED 2026-12-24 (#1490): the wing is the earlier raw fit's (#1259), a Moffat with
-    # core sigma 0.643 raw pixels, wing fraction 0.604, r0 2 and n 5, which the stacked
+    # core sigma 0.643 raw pixels, wing fraction 0.604, r0 2 and n 5.  The stacked
     # profile of 82 isolated, unsaturated stars, peaks 15 to 100 DN above the sky, on 26
-    # RAW clear-filter frames of 0.48 to 15.36 s does not replace (the fit command of
+    # RAW clear-filter frames of 0.48 to 15.36 s does not replace it (the fit command of
     # util/star_photometry/voyager_iss_star_psf.py; results in
     # util/star_photometry/voyager_2_wac_psf/).  A frame whose catalog search stopped at
     # its star budget is left out; the frames whose searches stopped at 3,000 stars were
@@ -739,7 +739,7 @@ vgiss_2_wac:
     # and 0.351 +- 0.033 raw px, a ratio of 2.12 +- 0.15, with the long axis 34.7 +- 2.2
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
     # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
-    # The ratio rests on the wing held: without a wing it is 1.57, and with half the fraction
+    # The ratio depends on the held wing: without a wing it is 1.57, and with half the fraction
     # 1.72.  Carried
     # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
     # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
@@ -765,7 +765,7 @@ vgiss_2_wac:
 
   # The vidicon has no electron domain, so its zero point is the raw DN a
   # magnitude-0 star deposits per second through the clear filter, in total, on
-  # the GEOMED grid the simulator renders.  The simulator's vidicon chain works in
+  # the GEOMED grid that the simulator renders.  The simulator's vidicon chain works in
   # raw DN (its bias, 8-bit full scale, and read noise are raw values), so the zero
   # point is a raw DN rate.  Measured 2026-11-25 on this camera's star frames
   # (VGISS_8xxx; each frame pointed by its own stars, independent of the
@@ -827,10 +827,10 @@ vgiss_2_wac:
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
-      # The DN scale: the raw DN a surface of I/F 1.0 deposits per second of exposure
+      # The DN scale: the raw DN that a surface of I/F 1.0 deposits per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
-      # A scene selects one with detector.filter, and a scene that sets none takes CLEAR.
-      # A filter is keyed by the name of the frame labels.  The DN follows the exposure and
+      # A scene selects one with detector.filter, and a scene without a filter takes CLEAR.
+      # Each filter is keyed by its name in the frame labels.  The DN follows the exposure and
       # the inverse square of the scene's Sun distance from there.  A filter left out has
       # too few usable frames for a value, and a scene that selects it is refused.
       # Measured 2026-12-23 on this camera's own frames with
@@ -927,7 +927,7 @@ vgiss_2_wac:
       # outside them.  The GEOMED width of that band is measured 2026-12-23 through
       # the *_GEOMA.TAB tiepoints of 40 of this camera's frames spread through the
       # PDS3 indexes of VGISS_5xxx to VGISS_8xxx: on each GEOMED line, the distance
-      # between the two points the tiepoints carry to the band's raw edges.  It is
+      # between the two points that the tiepoints map from the band's raw edges.  It is
       # 514.5 pixels on the middle line and 514.7 as the median over lines, and it
       # widens to 527 on the top and bottom lines, where the resample stretches the
       # frame most.  The simulated band has straight edges, so it takes the median

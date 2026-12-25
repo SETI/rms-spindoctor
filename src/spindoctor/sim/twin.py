@@ -528,7 +528,7 @@ def build_twin_scene(
 
     Raises:
         ValueError: If no simulated instrument emulates the frame's camera, the frame's
-            exposure is not positive, or the frame's filter is not one the instrument
+            exposure is not positive, or the frame's filter is not one that the instrument
             catalogs.
     """
     instrument = sim_instrument_for_camera(observation_camera(obs, config))

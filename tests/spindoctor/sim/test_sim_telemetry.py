@@ -424,7 +424,7 @@ def _vgiss_calibration(*, exposure_sec: float | None = None, size_u: int = _SIZE
     The DN scale follows the exposure, so a render's map takes the render's exposure.
 
     Parameters:
-        exposure_sec: The frame's exposure, or None for a scene that states none.
+        exposure_sec: The frame's exposure, or None for a scene that does not state one.
         size_u: The frame's width in pixels.
     """
     params: dict[str, Any] = {'instrument': 'vgiss_1_nac', 'random_seed': 42}

@@ -510,6 +510,6 @@ def test_an_elliptical_kernel_carried_to_its_own_grid_keeps_its_angle() -> None:
 
 
 def test_a_round_kernel_carries_no_angle() -> None:
-    """A kernel with a round core comes back as it always did, without an angle."""
+    """A kernel with a round core comes back without an angle."""
     carried = resampled_kernel(GAUSSIAN, scale=STRETCH, bilinear=False).kernel
     assert 'angle_deg' not in carried

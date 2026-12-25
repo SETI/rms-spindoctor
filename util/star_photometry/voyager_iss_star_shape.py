@@ -345,7 +345,7 @@ def frame_fit(stars: Sequence[Star], wing: dict[str, float], start: Shape) -> di
         start: The starting core.
 
     Returns:
-        The ratio and angle with errors, and the reduced chi-square the errors are scaled
+        The ratio and angle with errors, and the reduced chi-square that the errors are scaled
         by (when above one).
     """
     masks = [_mask(s) for s in stars]
@@ -758,7 +758,7 @@ def _refine_centers(
 ) -> tuple[Shape, float, int]:
     """Alternate the shared shape's fit and the stars' center fits, and return the shape.
 
-    The stars' centers are refit in place, so a caller that must keep the centers it holds
+    The stars' centers are refit in place, so a caller that must keep the centers that it holds
     passes copies (see :func:`_copied`).
 
     Parameters:
@@ -787,7 +787,7 @@ def _copied(stars: Sequence[Star]) -> list[Star]:
 
 
 def _in_shape_range(star: Star) -> bool:
-    """Return whether a star's peak lies in the range the shape fit takes."""
+    """Return whether a star's peak lies in the range that the shape fit takes."""
     return PEAK_RANGE_DN[0] <= star.peak_dn <= PEAK_RANGE_DN[1]
 
 

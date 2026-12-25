@@ -120,7 +120,7 @@ MAX_EXPONENT_ERROR = 0.25
 
 #: The sky pedestal of a calibrated frame, in raw DN, that the simulator keeps above 0 so that
 #: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
-#: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that states none.
+#: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that does not state one.
 SKY_DN = 1.5
 
 #: The effective exposure (exposure scaled to the reference Sun distance) at which the sky
@@ -295,7 +295,7 @@ def _fit_line(
 
     The loop stops when a pass keeps the same pixels (compared pixel by pixel, not by
     count) or after ``max_iterations`` passes.  The returned line, rms, and count always
-    belong to the final mask: a loop that reaches its limit refits on the mask its last
+    belong to the final mask: a loop that reaches its limit refits on the mask that its last
     pass produced.
     """
     keep = np.ones(x.size, dtype=bool)

@@ -107,7 +107,7 @@ class DetectorParams:
         detector_model: 'ccd' (electron chain) or 'vidicon' (DN chain).
         data_units: The frame's units, 'raw_dn' or 'calibrated_if', from the
             instrument entry.
-        vidicon_dn_per_if: The DN a signal of 1.0 deposits on the vidicon path.  For a
+        vidicon_dn_per_if: The DN that a signal of 1.0 deposits on the vidicon path.  For a
             camera whose entry states a DN scale, the scale times the scene's exposure
             times ``(reference / Sun distance) ** 2``; else the well fraction a signal of
             1.0 fills times ``full_well_dn``.  Read on the vidicon path only.
@@ -187,7 +187,7 @@ class DetectorParams:
             records it.
         extra_integration_sec: The time the detector collects light beyond the
             commanded exposure, from the instrument entry (zero when it states none,
-            and for the vidicon chain, which takes none).
+            and for the vidicon chain, which has none).
         shutter_offset_coefficients: The instrument entry's ``shutter_offset_sec``:
             the time by which the shutter's exposure falls short of the commanded one,
             as polynomial coefficients across the detector.  None for a camera whose
@@ -631,7 +631,7 @@ class _Calibration(TypedDict):
 
 
 def _signal_fraction(detector_block: DetectorOverride, detector_defaults: Detector) -> float:
-    """The well fraction a signal of 1.0 fills: the scene's, else the entry's, else 0.
+    """The well fraction that a signal of 1.0 fills: the scene's, else the entry's, else 0.
 
     An entry that states the DN scale of its vidicon chain does not state a fraction, and the
     value is then 0, which no chain reads.
@@ -656,10 +656,10 @@ def _vidicon_dn_per_if(
     exposure_sec: float,
     sun_distance_au: float | None,
 ) -> float:
-    """The DN a signal of 1.0 deposits on the vidicon chain.
+    """The DN that a signal of 1.0 deposits on the vidicon chain.
 
     A camera whose entry states the DN scale of its vidicon chain deposits the scale of the
-    scene's filter (the clear filter when it sets none) per second of exposure at its
+    scene's filter (the clear filter when the scene does not set one) per second of exposure at its
     reference Sun distance, and the DN follows the inverse square of the scene's distance
     from there.  Any other camera deposits the fraction of the DN
     full scale that the scene or the entry states, whatever the exposure.

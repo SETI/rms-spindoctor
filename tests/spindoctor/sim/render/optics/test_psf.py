@@ -167,7 +167,7 @@ def test_a_turned_core_lies_at_its_angle() -> None:
 
 
 def test_a_core_turned_by_zero_is_the_axis_aligned_core_exactly() -> None:
-    """With no angle the kernel is the axis-aligned form every camera drew before."""
+    """Without an angle the kernel is axis-aligned."""
     kernel = moffat_kernel(1.3, 0.8, 0.2, r0=2.0, n=3.0)
     assert kernel.angle_deg == 0.0
     grid = _grid(2)

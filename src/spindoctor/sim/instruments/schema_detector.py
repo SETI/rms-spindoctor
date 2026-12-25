@@ -253,7 +253,7 @@ def _canonical_combination(name: str) -> str:
 
 FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
 
-#: The filter that a vidicon scene which sets none takes.
+#: The filter taken by a vidicon scene that does not set one.
 VIDICON_CLEAR_FILTER = 'CLEAR'
 
 
@@ -268,7 +268,7 @@ class VidiconChain:
     was measured, and a scene that selects any other filter is refused.
 
     Parameters:
-        dn_per_s_per_if: The raw DN a surface of I/F 1.0 deposits per second of exposure at
+        dn_per_s_per_if: The raw DN that a surface of I/F 1.0 deposits per second of exposure at
             ``reference_sun_distance_au``, keyed by filter name as the frame labels spell it.
             The table holds ``CLEAR``, which a scene that does not set a filter takes.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
@@ -303,9 +303,9 @@ class VidiconChain:
 class Detector:
     """An entry's detector block: the values of its detector chain.
 
-    Every entry states the first seven keys, and its signal scale: a CCD entry the
+    Every entry states the first seven keys, and its signal scale: a CCD entry states the
     fraction ``signal_full_scale_frac`` (read only by a scene that renders it through the
-    vidicon chain), and a vidicon entry the DN scale of its ``vidicon`` chain.  A CCD entry
+    vidicon chain), and a vidicon entry states the DN scale of its ``vidicon`` chain.  A CCD entry
     also states its electron chain: the full well, gain table, default gain state, read
     noise, and dark current.
     An entry whose filter table states a reference Sun distance leaves out
