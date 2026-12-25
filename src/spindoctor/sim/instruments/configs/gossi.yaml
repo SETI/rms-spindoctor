@@ -199,6 +199,22 @@ gossi:
       IR-8890: 0.3907
       IR-9680: 0.3084
 
+  # The center wavelength of each filter, in nm, from the instrument catalog of the
+  # calibration volume GO_0001 (CATALOG/INST.CAT, CENTER_FILTER_WAVELENGTH, in microns):
+  # CLEAR 0.611, VIOLET 0.404, GREEN 0.559, RED 0.671, METHANE7270 (IR-7270) 0.734,
+  # CONTINUUM (IR-7560) 0.756, METHANE8890 (IR-8890) 0.887, and INFRARED (IR-9680) 0.986.
+  # They are center wavelengths of the filters, not effective wavelengths (#1704).  The
+  # simulator chooses a body's measured photometry by them.
+  effective_wavelength_nm:
+    CLEAR: 611.0
+    VIOLET: 404.0
+    GREEN: 559.0
+    RED: 671.0
+    IR-7270: 734.0
+    IR-7560: 756.0
+    IR-8890: 887.0
+    IR-9680: 986.0
+
   artifact_modes:
     offered:
       - missing_lines

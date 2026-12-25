@@ -862,7 +862,7 @@ def test_a_body_named_saturn_takes_the_exponent_of_the_nearest_curve() -> None:
 
 def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_curve() -> None:
     """The resolution of a camera that has no effective wavelength is the default curve's."""
-    assert effective_wavelength_nm('vgiss_1_nac', None) is None
+    assert effective_wavelength_nm(None, None) is None
     assert _photometry(_ellipsoid(name='SATURN'), wavelength=None).curve is _saturn_curve()
 
 
@@ -992,3 +992,52 @@ def test_the_editor_shows_the_law_the_renderer_resolves() -> None:
     values = body_effective_values(raw, 0)
     assert values['minnaert_k'] == placed.body.photometry.minnaert_k
     assert values['minnaert_k'] == _saturn_curve(462.86494).minnaert_k
+
+
+def _placed_saturn_exponent(instrument: str, filter_name: str | None) -> float:
+    """The Minnaert exponent of a Saturn drawn on ``instrument`` through ``filter_name``."""
+    raw = frame_scene(size=_SIZE, bodies=[_ellipsoid(name='SATURN')])
+    raw['instrument'] = instrument
+    if filter_name is not None:
+        raw['detector'] = {'filter': filter_name}
+    raw['sun'] = {'illumination_angle': 0.0, 'phase_angle': 30.0}
+    scene = typed_scene(raw)
+    grid = resolve_render_settings(scene, preview=False).grid
+    placed = place_scene_body(
+        scene, 0, grid=grid, preview=False, pointing=scene_pointing(scene, grid)
+    )
+    return float(placed.body.photometry.minnaert_k)
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'curve_nm'),
+    [
+        ('vgiss_1_nac', 'BLUE', 462.86494),
+        ('vgiss_2_wac', 'GREEN', 568.21414),
+        ('vgiss_2_nac', 'ORANGE', 633.81717),
+    ],
+    ids=['blue', 'green', 'orange'],
+)
+def test_a_voyager_scene_in_a_filter_takes_the_curve_nearest_its_wavelength(
+    instrument: str, filter_name: str, curve_nm: float
+) -> None:
+    """The Voyager filters' center wavelengths (480, 585, and 615 nm) pick the three curves."""
+    assert _placed_saturn_exponent(instrument, filter_name) == _saturn_curve(curve_nm).minnaert_k
+
+
+@pytest.mark.parametrize(
+    ('filter_name', 'curve_nm'),
+    [('VIOLET', 462.86494), ('GREEN', 568.21414), ('RED', 633.81717)],
+    ids=['violet', 'green', 'red'],
+)
+def test_a_galileo_scene_in_a_filter_takes_the_curve_nearest_its_wavelength(
+    filter_name: str, curve_nm: float
+) -> None:
+    """The Galileo filters' center wavelengths (404, 559, and 671 nm) pick the three curves."""
+    assert _placed_saturn_exponent('gossi', filter_name) == _saturn_curve(curve_nm).minnaert_k
+
+
+def test_a_lorri_scene_takes_the_curve_nearest_the_pivot_wavelength() -> None:
+    """LORRI's pivot wavelength, 607.6 nm, lies nearest the CL1+CL2 curve at 633.8 nm."""
+    assert effective_wavelength_nm('nhlorri', None) == 607.6
+    assert _placed_saturn_exponent('nhlorri', None) == _saturn_curve(633.81717).minnaert_k

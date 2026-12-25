@@ -52,6 +52,7 @@ from spindoctor.schema import (
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
 from spindoctor.sim.instruments.schema_detector import (
+    VIDICON_CLEAR_FILTER,
     Detector,
     FilterCombination,
     ReadoutModes,
@@ -826,6 +827,12 @@ class InstrumentEntry:
         distortion_residual: The residual distortion, or None for none.
         downlink_tables: Its downlink tables, or None for none.
         filters: Its filter table, or None for none.
+        effective_wavelength_nm: The wavelength, in nm, of each filter whose published
+            wavelength the simulator chooses a body's measured photometry by, keyed by
+            the filter name of the frame labels.  The Cassini entries leave it out, because
+            their passband tables give the wavelength.  A camera without a filter table
+            has one passband, keyed ``CLEAR``.  A filter left out takes the camera's
+            default curve.  None when no filter has a published wavelength.
         realism_cohort: The real cameras whose products it emulates.
     """
 
@@ -845,6 +852,7 @@ class InstrumentEntry:
     distortion_residual: DistortionResidual | None = None
     downlink_tables: DownlinkTables | None = None
     filters: Filters | None = None
+    effective_wavelength_nm: dict[Str, Positive] | None = None
     realism_cohort: list[CohortCamera] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -874,6 +882,7 @@ class InstrumentEntry:
                 reads=('filters', _MODEL_PATH),
             )
         self._check_surface_scale_keys(model)
+        self._check_effective_wavelengths()
         offset = ('detector', 'shutter_offset_sec')
         if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
             raise RuleError(
@@ -884,6 +893,33 @@ class InstrumentEntry:
             )
         self._check_filter_psf()
         self._check_mode_chains()
+
+    def _check_effective_wavelengths(self) -> None:
+        """Check that each wavelength belongs to a filter the entry catalogs."""
+        stated = self.effective_wavelength_nm
+        if stated is None:
+            return
+        at = 'effective_wavelength_nm'
+        if self.filters is not None and self.filters.passbands is not None:
+            raise RuleError(
+                'a passband table gives the effective wavelength, so the entry states no '
+                'effective_wavelength_nm',
+                at=at,
+                reads=(at, ('filters', 'passbands')),
+            )
+        if self.filters is not None:
+            table = set(self.filters.throughput_e_per_s_per_if)
+        elif self.detector.vidicon is not None:
+            table = set(self.detector.vidicon.dn_per_s_per_if)
+        else:
+            table = {VIDICON_CLEAR_FILTER}
+        for name in stated:
+            if name not in table:
+                raise RuleError(
+                    f'{name!r} is not a filter of the camera: {sorted(table)}',
+                    at=(at, name),
+                    reads=((at, name), 'filters', ('detector', 'vidicon')),
+                )
 
     def _check_surface_scale_keys(self, model: str) -> None:
         """Check the detector and readout modes for the surface-scale keys the table sets.
