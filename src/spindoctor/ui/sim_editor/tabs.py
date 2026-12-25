@@ -419,12 +419,19 @@ class ObjectTabs:
         return [(self.body_panels[i].widget, _body_title(bodies, i)) for i in self._body_order()]
 
     def _body_order(self) -> list[int]:
-        """The indices of the bodies, nearest first, then by name."""
+        """The indices of the bodies, nearest first, then by name.
+
+        A body whose range is unset follows every body with a range.
+        """
         bodies = self._scene_list('bodies')
         ranges = self._body_ranges_km()
         return sorted(
             range(len(bodies)),
-            key=lambda i: (ranges[i], _body_title(bodies, i).lower()),
+            key=lambda i: (
+                math.isnan(ranges[i]),
+                0.0 if math.isnan(ranges[i]) else ranges[i],
+                _body_title(bodies, i).lower(),
+            ),
         )
 
     def _star_order(self) -> list[int]:

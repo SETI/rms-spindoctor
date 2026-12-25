@@ -199,6 +199,19 @@ def test_a_range_edit_moves_the_body_tab_to_its_place(model: Any) -> None:
     assert tabs.tab_widget.indexOf(tabs.body_panels[1].widget) == 3
 
 
+def test_a_body_with_an_unset_range_follows_the_bodies_with_ranges(model: Any) -> None:
+    """A body without a range sorts after the others, which stay nearest first."""
+    for _ in range(3):
+        model.object_tabs.add_body()
+    tabs = model.object_tabs
+    model.sim_params['bodies'][0].update(name='A', range_km=2.0e6)
+    model.sim_params['bodies'][1].update(name='B')
+    model.sim_params['bodies'][1].pop('range_km', None)
+    model.sim_params['bodies'][2].update(name='C', range_km=1.0e6)
+    tabs.rebuild()
+    assert _body_tab_order(tabs) == [2, 0, 1]
+
+
 def _body_tab_order(tabs: Any) -> list[int]:
     """The data indices of the body tabs, in tab order."""
     return [
