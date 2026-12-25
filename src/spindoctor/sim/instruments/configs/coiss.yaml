@@ -39,9 +39,12 @@ coiss_nac:
     # of util/star_photometry/cassini_iss_star_psf.py; results in
     # util/star_photometry/cassini_nac_psf/): sigma 0.754 +- 0.032, w 0.705 +- 0.045,
     # index 2.67 +- 0.05, r_inner 0.43 +- 0.05, and r_outer 18.5 +- 1.8 px (formal
-    # errors), at a chi-square of 4.1 per point against the stars.  The best kernel
-    # with a Moffat wing, {sigma 0.74, w 0.68, r0 0.32, n 2.69}, gives 4.5, and the
-    # cohort-fitted kernel, below, gives 253.  The rings of the real stars fall to zero
+    # errors), at a chi-square of 3.9 per point against the 299 stars the program
+    # lists, one of the 300 being left out because its fitted center lies at the center
+    # search's bound (the fit to the 299 gives sigma 0.764, w 0.720, index 2.66, r_inner
+    # 0.41, and r_outer 18.4, each within the formal errors).  The best kernel with a
+    # Moffat wing, {sigma 0.75, w 0.70, r0 0.31, n 2.68}, gives 4.3, and the
+    # cohort-fitted kernel, below, gives 254.  The rings of the real stars fall to zero
     # beyond about 18 px (0 +- 6e-6 and 0 +- 5e-6 of the light within 4 px at 22 and
     # 28 px), where a wing that ran on to the 32 px window would still give 1e-5 and
     # 5e-6; the fitted r_outer lies inside that window and inside the sky annulus at 36
