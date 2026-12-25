@@ -486,7 +486,7 @@ The appearance keys are truth, which the navigator never sees:
 A body that is not in the body-shape table states semi_a_km and semi_b_km.  A body
 that is in the table and states none of its semi-axes takes the table's radii.  A
 scene that draws two bodies at scales that disagree with the table, such as two_moons
-and unknown_moon_beside_body, names them with names that the table does not list.
+and unknown_moon_beside_body, gives them names that the table does not list.
 
 A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,

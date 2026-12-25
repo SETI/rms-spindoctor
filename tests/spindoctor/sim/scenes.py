@@ -409,7 +409,7 @@ def one_km_pixel_range(scene: dict[str, Any]) -> float:
 def give_bodies_a_range(scene: dict[str, Any]) -> None:
     """Give each body that leaves out its range the range of :func:`one_km_pixel_range`.
 
-    A body entry requires its range.  A test that names only a body's size writes it in km,
+    A body entry requires its range.  A test that gives only a body's size writes it in km,
     so that a pixel spans 1 km at the body and the size reads as pixels.  The planet of a
     ring system sits at the ring system's range.
 

@@ -1024,7 +1024,7 @@ def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
 
 
 def test_nav_override_rename_to_a_cataloged_name_keeps_the_original_axes() -> None:
-    """A body with no catalog entry keeps its own axes when renamed to a cataloged body."""
+    """An uncataloged body keeps its own axes when renamed to a cataloged body."""
     scene = body_scene(
         body={
             'name': 'MYSTERY',
