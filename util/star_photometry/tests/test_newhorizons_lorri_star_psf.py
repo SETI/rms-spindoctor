@@ -181,7 +181,7 @@ def test_a_frame_that_failed_is_left_out() -> None:
 
 
 def test_a_frame_without_a_fix_is_left_out() -> None:
-    """A frame with no star measurements, its fix refused, is left out."""
+    """A frame lacking star measurements, its fix refused, is left out."""
     record = _record()
     del record['stars']
     _, frame_rows, _ = select_stars([record])
@@ -254,7 +254,7 @@ def test_an_unreadable_frame_gives_no_cutouts(tmp_path: Path) -> None:
 
 
 def test_a_failed_fit_removes_the_earlier_summary_and_plot(tmp_path: Path) -> None:
-    """A run with no usable star keeps its new tables and drops the old summary and plot."""
+    """A run whose stars all fail the cuts keeps its new tables and drops the old plots."""
     records = tmp_path / 'records.jsonl'
     record = _record(stars=[_star(500.0, 300.0, blended=True)])
     records.write_text(json.dumps(record) + '\n')

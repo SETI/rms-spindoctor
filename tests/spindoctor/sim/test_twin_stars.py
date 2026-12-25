@@ -191,7 +191,7 @@ def test_a_cutoff_at_the_catalog_limit_adds_no_sky_stars() -> None:
 
 
 def test_the_selection_holds_the_sky_block_of_its_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The selection carries the block that the sky function gives for its own cutoff."""
+    """The selection carries the block given by the sky function for its own cutoff."""
     monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 15.0)
     monkeypatch.setattr(twin_stars, 'reduce_catalogs', lambda obs, config: [])
     monkeypatch.setattr(twin_stars, 'stars_behind_a_body_or_ring', lambda obs, config, listed: [])

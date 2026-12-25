@@ -122,13 +122,13 @@ LOSSY = 'LOSSY'
 #: The star cuts, chosen on LORRI's own stars.  Of the 147 frames with a usable pointing fix,
 #: 7128 stars are clean (unblended, unsaturated, unsmeared), but their flux SNR within 8 px
 #: has a median of 0.3: 192 reach 5, 52 reach 10, 9 reach 30, and 2 reach 100, the cut of the
-#: Cassini NAC, of which one clears the isolation cuts.  A cut at 100 leaves no stack, so the
-#: SNR cut is the lowest that leaves a stack with an uncertainty, and the inverse-variance
-#: weights of the stack give a faint star little say.  The other cuts are the Cassini NAC's,
-#: which no class of LORRI stars can test: the stars are too few to stack by peak fraction,
-#: neighbor margin, or exposure.  They are a smear under half a pixel, a peak under 0.6 of
-#: saturation, no star within 24 px that is not 6 magnitudes fainter, and none from 24 px to
-#: the outer radius within 1 magnitude.
+#: Cassini NAC, of which one clears the isolation cuts.  A cut at 100 leaves one star, too
+#: few to stack, so the SNR cut is the lowest that leaves a stack with an uncertainty, and
+#: the inverse-variance weights of the stack give a faint star little say.  The other cuts
+#: are the Cassini NAC's, and no class of LORRI stars can test them: the stars are too few
+#: to stack by peak fraction, neighbor margin, or exposure.  They are a smear under half a
+#: pixel, a peak under 0.6 of saturation, no star within 24 px that is not 6 magnitudes
+#: fainter, and none from 24 px to the outer radius within 1 magnitude.
 CUTS = WingCuts(
     min_snr=5.0,
     max_smear_px=0.5,
@@ -153,12 +153,12 @@ LORRI_POWER_LAW_START = {
     'r_outer': 20.0,
 }
 
-#: The columns of ``frames.csv``, which an empty selection keeps.
+#: The columns of ``frames.csv``, kept by an empty selection.
 FRAME_FIELDS = ('image_id', 'target', 'mode', 'texp', 'n_used', 'reason')
 
 
 def edge_margin_px(mode: str = MODE) -> int:
-    """Return the margin (pixels) from the frame's edges that a star needs.
+    """Return the margin (pixels) from the frame's edges needed by a star.
 
     The frame measurement records stars only outside a border, so a star needs that border
     plus :data:`OUTER_ISOLATION_PX` for every catalog star near it to lie in the record,
@@ -499,7 +499,7 @@ def _main_select(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """Measure LORRI's star fields, fit its PSF wing, or count the stars a mode offers."""
+    """Measure LORRI's star fields, fit its PSF wing, or count the stars offered by a mode."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
     sub = parser.add_subparsers(dest='command', required=True)
     m = sub.add_parser('measure', help='Measure frames into a JSON-lines file (resumes)')

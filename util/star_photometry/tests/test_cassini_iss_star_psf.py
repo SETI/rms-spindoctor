@@ -247,7 +247,7 @@ def test_a_star_within_the_unrecorded_border_of_the_isolation_circle_is_left_out
 def test_a_failed_fit_removes_the_earlier_summary_and_plot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run with no usable star keeps its new tables and drops the old summary and plot."""
+    """A run whose stars all fail the cuts keeps its new tables and drops the old plots."""
     records = tmp_path / 'records.jsonl'
     records.write_text(json.dumps({'frame': {'image_id': 'N1'}}) + '\n')
     out = tmp_path / 'out'

@@ -180,7 +180,7 @@ def edge_margin_px(camera: str) -> int:
     return max(HALF_PX, PARAMS[camera, 1].edge_px + int(OUTER_ISOLATION_PX))
 
 
-#: The columns of ``frames.csv``, which an empty selection keeps.
+#: The columns of ``frames.csv``, kept by an empty selection.
 FRAME_FIELDS = ('image_id', 'gain', 'texp', 'n_used', 'reason')
 
 

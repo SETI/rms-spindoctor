@@ -88,7 +88,7 @@ class WingCuts:
     """One camera's star cuts, each chosen on that camera's own stars.
 
     Attributes:
-        min_snr: The least flux SNR within 8 px that a star needs to be used.
+        min_snr: The least flux SNR within 8 px for a star to be used.
         max_smear_px: The largest predicted smear (pixels) that a used star may have.
         max_peak_fraction: A star's brightest pixel, less the sky, stays under this
             fraction of saturation.
@@ -757,7 +757,7 @@ def fit_wing(
     return WingFit(stack=stack, summary=finite_or_none(summary), models=models)
 
 
-#: The columns of ``stars.csv``, which an empty selection keeps.
+#: The columns of ``stars.csv``, kept by an empty selection.
 STAR_FIELDS = (
     'image_id',
     'index',
@@ -844,7 +844,7 @@ def write_wing(
         out: The output directory, which exists.
         title: The camera's name, for the plot's title.
         fit: The fit.
-        curves: The kernels the plot draws, as ``(label, color)``; the tuned and the
+        curves: The kernels drawn by the plot, as ``(label, color)``; the tuned and the
             simulator kernel when None.
     """
     (out / 'summary.json').write_text(json.dumps(fit.summary, indent=1, allow_nan=False) + '\n')

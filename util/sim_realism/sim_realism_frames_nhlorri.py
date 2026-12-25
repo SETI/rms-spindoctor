@@ -36,8 +36,8 @@ def lorri_frame_settings(
     """Read the bias a LORRI science frame had subtracted.
 
     Parameters:
-        obs: The real observation, which this reader does not read.
-        image_id: The frame's image ID, which this reader does not read.
+        obs: The real observation, unused by this reader.
+        image_id: The frame's image ID, unused by this reader.
         instrument: The sim instrument the frame is matched against, which this reader
             does not read.
         image_path: The product's resolved path, as an :class:`~filecache.FCPath` or a

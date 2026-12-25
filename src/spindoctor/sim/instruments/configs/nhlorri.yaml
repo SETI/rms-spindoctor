@@ -38,7 +38,7 @@ nhlorri:
     # util/star_photometry/newhorizons_lorri_psf/).  With the core free, a Moffat fits at
     # 0.075 per point and a power law at 0.080, so the forms tie.  With the core held, the
     # Moffat (w 0.162, r0 7.1, n 7.6) runs to its index bound of 8 and fits at 0.47, six
-    # times worse than the power law, whose parameters are well determined; the stars
+    # times worse than the power law, whose w, index, and r_inner are well determined; the stars
     # support the power law.  Stars selected on their flux within 8 px carry rings biased
     # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
     # estimate.  On the two 4x4 star frames of the cohort, the realism match measures an

@@ -230,7 +230,7 @@ def test_a_star_on_a_readable_frame_is_profiled() -> None:
 
 
 def test_a_cutout_with_a_missing_pixel_fails_as_missing_data() -> None:
-    """A cutout the caller calls bad is left out as missing_data."""
+    """A cutout marked bad by the caller is left out as missing_data."""
     cutout = _cutout(float(HALF_PX), float(HALF_PX))
     profiles, failed, _ = _profile_chosen([[cutout]], bad=True)
     assert not profiles

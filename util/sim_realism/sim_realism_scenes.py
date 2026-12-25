@@ -868,11 +868,11 @@ def matched_scene(
         quantization: The real frame's downlink quantization sub-mode
             (``'sqrt_lut'`` for a frame downlinked through a companding table);
             None keeps the camera's default.
-        stars: The real frame's catalog stars as scene star entries, which a star
-            class's scene holds (see :func:`star_field_scene`).  The other classes
+        stars: The real frame's catalog stars as scene star entries, held by a
+            star class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
-        sky_counts: The real frame's twin's ``sky_counts`` block, which a star class's
-            scene holds (see :func:`star_field_scene`).  The other classes don't read it.
+        sky_counts: The real frame's twin's ``sky_counts`` block, held by a star
+            class's scene (see :func:`star_field_scene`).  The other classes don't read it.
 
     Returns:
         A validated scene mapping.

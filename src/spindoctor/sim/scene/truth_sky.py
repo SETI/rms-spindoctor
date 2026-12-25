@@ -172,7 +172,7 @@ class SkyCounts:
         "law's stars fainter than it, and none brighter. A frame that lists its catalog "
         "stars sets it to the catalog's faint limit, so the law adds only the stars missing "
         'from the catalog.',
-        when_absent='the law draws its stars from the bright end, with no limit',
+        when_absent='the law draws every star from the bright end',
         editor=EditorHint(minimum=-2.0, maximum=30.0, decimals=2),
         label='Bright limit (V mag)',
     )

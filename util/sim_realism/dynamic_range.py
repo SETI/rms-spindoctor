@@ -58,7 +58,7 @@ def frame_dynamic_range(
             frame's calibration transform).
         noise_sigma: Per-pixel noise sigma in the frame's units (from the
             FOM 1 paired-difference estimator); defines the near-floor band.  NaN,
-            which is what a frame with no sky patch has, takes the frame's robust
+            the value for a frame lacking a sky patch, takes the frame's robust
             sigma instead: 1.4826 times the median absolute deviation of its pixels
             about their median.  Real and simulated frames alike take this rule.
 

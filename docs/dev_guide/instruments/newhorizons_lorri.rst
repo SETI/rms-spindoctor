@@ -321,13 +321,13 @@ Simulator model
 block. The ``nhlorri`` entry in
 ``src/spindoctor/sim/instruments/configs/nhlorri.yaml`` holds the values below.
 
-**PSF kernel.** ``{sigma_v: 1.13, sigma_u: 0.87, w: 1.2e-2, r0: 2.0, n: 3.0}``,
-**retained interim elliptical values** from the published references for
-unbinned frames. The kernel is elliptical. The cohort's two star frames for
-this instrument are binned four by four -- their measured binned-pixel
-encircled-energy radius at 50% is 0.59 pixels -- and cannot constrain an
-unbinned kernel, so a per-readout-mode kernel is future work rather than a
-refinement of this one.
+**PSF kernel.** ``{sigma_v: 1.13, sigma_u: 0.87, w: 0.648, wing: {form: power_law,
+index: 3.06, r_inner: 1.06, r_outer: 16}}``, truncated at 16 pixels. The core is
+elliptical, at the published in-flight widths for unbinned frames, and the wing is the
+power law measured on the camera's stars (below). The cohort's two star frames for this
+instrument are binned four by four -- their measured binned-pixel encircled-energy radius
+at 50% is 0.54 pixels -- and cannot constrain an unbinned kernel, so a per-readout-mode
+kernel is future work rather than a refinement of this one.
 
 **PSF wing measurement.** ``util/star_photometry/newhorizons_lorri_star_psf.py`` measures
 the wing on the camera's real stars, in the full-resolution mode, whose pixels are the
@@ -338,7 +338,7 @@ calibrated volumes' supplemental index, 1349 in the full-resolution mode, with t
 measurement of the star-limit program, and leaves out a frame by the shared rules. Of the
 1349, 745 are centered within 5 degrees of the galactic plane, 420 have a refused pointing
 fix, 27 have elongated stars, 9 reached the catalog query's star budget, and 1 has a loose
-fix. Of the 147 that remain, 127 hold no star that passes the cuts, and 20 are used.
+fix. Of the 147 that remain, 20 hold a star passing the cuts and are used.
 
 The stars are the weak part of this sample. The 147 frames hold 7128 stars that are
 unblended, unsaturated, and unsmeared, but their flux signal-to-noise ratio within 8 pixels
@@ -346,8 +346,8 @@ has a median of 0.3. Of them, 192 reach 5, 52 reach 10, 9 reach 30, and 2 reach 
 cut of the Cassini narrow angle camera. A cut at 100 leaves one star, so the program's cut
 is 5. The other cuts are the Cassini narrow angle camera's (smear under 0.5 pixels, a peak
 under 60% of saturation, no catalog neighbor within 24 pixels that is not 6 magnitudes
-fainter, and none from 24 to 46 pixels that is within 1 magnitude), which the sample is too
-small to test by class. With them, 37 stars on 20 frames stack. Stacked by signal-to-noise
+fainter, and none from 24 to 46 pixels that is within 1 magnitude), and the sample is too
+small to test them by class. With them, 37 stars on 20 frames stack. Stacked by signal-to-noise
 class (with the isolation and peak cuts, the rings in units of 1e-6 of the light within
 4 pixels, with the bootstrap error), the rings fall with the class:
 
@@ -386,8 +386,8 @@ The stack of all 37 stars holds 1.059 +- 0.014 of the light within 4 pixels betw
 20 +- 64, 5 +- 58, and 7 +- 24 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
 9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
 every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.21 +- 0.46.
-Two kernels, each with a half-width of 32 pixels, are fitted to the stack, first with the
-core free (at the entry's ratio of sigma_v to sigma_u) and then with the core held at
+Two kernel forms, a Moffat and a power law, each with a half-width of 32 pixels, are fitted
+to the stack, first with the core free (at the entry's ratio of sigma_v to sigma_u) and then with the core held at
 the published in-flight widths, sigma_v 1.13 and sigma_u 0.87 (Weaver et al. 2020), which
 rest on far more and brighter stars than these 37:
 
@@ -417,13 +417,13 @@ core held, the power-law errors are 0.050, 0.102, 0.028, and 19.0 on w, index, r
 and r_outer. The Moffat's n lies near its fit bound of 8, and its r0 and n are degenerate,
 so the fit fixes the wing's level and fall-off and not the two separately. Against the
 stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9359, 1990, 856,
-513, 237, 83, 31, 8, 1.7, 0.4, and 0.1 at the eleven radii, so it lies within the stack's
-errors at every radius, and lies under the stack's central values beyond 14 pixels.
+513, 237, 83, 31, 8, 1.7, 0.4, and 0.1 at the eleven radii. These lie within the stack's
+errors at every radius, and under the stack's central values beyond 14 pixels.
 
 With the core free, the two forms differ by 0.004 in chi-square, and the stack's errors
 beyond 9 pixels are as large as the wing, so the free fits leave the form open. With the core
-held at the published widths, the stars favor the power law: its four parameters are well
-determined and its chi-square is 0.080 per point, while the Moffat runs to its index bound
+held at the published widths, the stars favor the power law: its w, index, and r_inner are
+well determined, and its chi-square is 0.080 per point, while the Moffat runs to its index bound
 and fits at 0.47, six times worse. The camera's entry takes the held power-law wing, with w
 0.648, index 3.06, r_inner 1.06, and r_outer 16 pixels. The fitted r_outer is 23 +- 19
 pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the schema
@@ -431,9 +431,9 @@ refuses an r_outer past the truncation, so the entry states 16. The selection by
 8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
 the adopted level is an upper estimate. On the two 4x4 star frames of the cohort, the realism
 match measures an EE80 of 1.16 binned pixels on the rendered stars and 1.05 on the real ones,
-by the same extraction on both sides.
-The program's ``fit`` command with its ``--hold-core`` option reproduces the fit and the committed outputs,
-in ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
+by the same extraction on both sides. The program's ``fit`` command with its
+``--hold-core`` option reproduces the fit and the committed outputs, in
+``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
 reason it was left out, and every star on an accepted frame that was used or has a
 signal-to-noise ratio of 5 or more, with its reason.
 
