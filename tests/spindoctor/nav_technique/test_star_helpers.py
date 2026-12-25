@@ -539,6 +539,7 @@ def _sources(image: np.ndarray, *, max_sources: int = 5) -> list[tuple[float, fl
             outer_px=6,
             max_ratio=0.5,
             missing_mask_ext=None,
+            saturated_mask_ext=None,
             min_energy_fraction=0.75,
             min_valid_fraction=0.5,
         ),
@@ -671,6 +672,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
         outer_px=outer,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
@@ -688,6 +690,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
             outer_px=outer,
             max_ratio=0.5,
             missing_mask_ext=None,
+            saturated_mask_ext=None,
             min_energy_fraction=0.75,
             min_valid_fraction=0.5,
         )
@@ -737,6 +740,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test_at_the_image_corn
         outer_px=6,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
@@ -752,6 +756,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test_at_the_image_corn
                 outer_px=6,
                 max_ratio=0.5,
                 missing_mask_ext=None,
+                saturated_mask_ext=None,
                 min_energy_fraction=0.75,
                 min_valid_fraction=0.5,
             ),
@@ -853,3 +858,90 @@ def test_a_peak_with_enough_of_its_annulus_valid_is_isolated_on_the_valid_part()
         _half_invalid_response(), inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.3
     )
     assert isolated[20, 20]
+
+
+def _bleeding_star(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return a clipped star with a seven-pixel saturated column either side, and its mask."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=3000.0, sigma=1.0)
+    image[53:68, 60] = 3000.0
+    image[53:68, 59] = 2500.0
+    image = np.minimum(image, 2000.0)
+    return image, image >= 2000.0
+
+
+def _isolated_at_star(image: np.ndarray, saturated: np.ndarray | None) -> bool:
+    """Return :func:`is_isolated_point_source` for the star of :func:`_bleeding_star`."""
+    return is_isolated_point_source(
+        image,
+        (60.0, 60.0),
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=4,
+        outer_px=6,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        saturated_mask_ext=saturated,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
+    )
+
+
+def test_saturated_star_with_a_bleed_is_refused_without_the_saturation_mask(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The bleed's light crosses the annulus, so a star that is not known saturated fails."""
+    image, _saturated = _bleeding_star(draw_gaussian_star)
+    assert not _isolated_at_star(image, None)
+
+
+def test_saturated_star_is_isolated_once_its_own_bleed_is_left_out(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The saturated column through the core is the star's own light, not another source."""
+    image, saturated = _bleeding_star(draw_gaussian_star)
+    assert _isolated_at_star(image, saturated)
+
+
+def test_saturated_star_beside_a_saturated_ridge_is_still_refused(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A saturated ridge across the annulus away from the star's column is not its bleed."""
+    image, _ = _bleeding_star(draw_gaussian_star)
+    image[64, 45:76] = 2000.0
+    assert not _isolated_at_star(image, image >= 2000.0)
+
+
+def test_unsaturated_track_through_a_star_stays_refused_with_a_saturation_mask(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """A bright column no pixel of which is saturated is not a bleed, mask or no mask."""
+    image = np.zeros((120, 120), dtype=np.float64)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=100.0, sigma=1.0)
+    image[50:71, 60] = 100.0
+    assert not _isolated_at_star(image, np.zeros(image.shape, dtype=bool))
+
+
+def test_isolation_lookup_leaves_out_a_saturated_stars_bleed(
+    draw_gaussian_star: DrawGaussianStarFactory,
+) -> None:
+    """The window-wide test agrees with the one-detection test on a bleeding star."""
+    image, saturated = _bleeding_star(draw_gaussian_star)
+    bounds = search_window_bounds((60.0, 60.0), (20.0, 20.0), image.shape)
+    assert bounds is not None
+    lookup = isolation_lookup(
+        image,
+        bounds,
+        sigma_px=1.0,
+        kernel_half_px=3,
+        inner_px=4,
+        outer_px=6,
+        max_ratio=0.5,
+        missing_mask_ext=None,
+        saturated_mask_ext=saturated,
+        min_energy_fraction=0.75,
+        min_valid_fraction=0.5,
+    )
+    assert lookup((60.0, 60.0))

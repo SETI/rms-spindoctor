@@ -76,6 +76,7 @@ from spindoctor.nav_technique._star_helpers import (
     usable_stars,
 )
 from spindoctor.nav_technique._star_isolation import (
+    isolated_beside_bleed,
     isolated_response,
     isolation_radii,
 )
@@ -345,7 +346,10 @@ def _detect_image_sources(
        bright ring is a local maximum brighter than any star, and the
        ``max_sources`` brightest detections are all ring.  The annulus is judged over
        its valid response pixels, and a peak with under ``isolation_min_valid_fraction``
-       of its annulus valid is not isolated.
+       of its annulus valid is not isolated.  A saturated peak that fails is judged again
+       with the pixels of its own bleed (the saturated run through its core, grown by
+       ``centroid_box_half_px``) left out of the annulus
+       (:func:`~spindoctor.nav_technique._star_isolation.isolated_beside_bleed`).
     4. For each surviving peak, fit a brightness-weighted moment in a
        small box around the peak to pull a sub-pixel centroid.  A box that
        holds a saturated pixel (``saturated_mask``) or a lost pixel (``missing_mask``) is
@@ -394,17 +398,29 @@ def _detect_image_sources(
     )
     threshold = detection_sigma * image_noise_sigma
     local_max = maximum_filter(response, size=kernel_size, mode='constant', cval=-np.inf)
-    candidate_mask = (
-        (response == local_max)
-        & (response > threshold)
-        & isolated_response(
-            response,
-            inner_px=isolation_inner_px,
-            outer_px=isolation_outer_px,
-            max_ratio=isolation_max_ratio,
-            min_valid_fraction=isolation_min_valid_fraction,
-        )
+    peaks = (response == local_max) & (response > threshold)
+    isolated = isolated_response(
+        response,
+        inner_px=isolation_inner_px,
+        outer_px=isolation_outer_px,
+        max_ratio=isolation_max_ratio,
+        min_valid_fraction=isolation_min_valid_fraction,
     )
+    candidate_mask = peaks & isolated
+    if saturated_mask is not None:
+        # A saturated peak that fails is tested again without its own bleed.
+        for v_idx, u_idx in np.argwhere(peaks & ~isolated):
+            if saturated_mask[max(0, v_idx - 1) : v_idx + 2, max(0, u_idx - 1) : u_idx + 2].any():
+                candidate_mask[v_idx, u_idx] = isolated_beside_bleed(
+                    response,
+                    saturated_mask,
+                    (int(v_idx), int(u_idx)),
+                    inner_px=isolation_inner_px,
+                    outer_px=isolation_outer_px,
+                    max_ratio=isolation_max_ratio,
+                    min_valid_fraction=isolation_min_valid_fraction,
+                    margin_px=centroid_box_half_px,
+                )
     h, w = image.shape
     out: list[_DetectedSource] = []
     for v_idx, u_idx in np.argwhere(candidate_mask):
