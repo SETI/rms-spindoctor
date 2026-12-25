@@ -595,7 +595,9 @@ def _center_at_search_bound(profile: StarProfile) -> bool:
     Returns:
         True when the center is at the bound on either axis.
     """
-    limit = CENTER_SEARCH_PX - 1e-6
+    # The bounded fit stops a little short of its bound (1.99994 on a LORRI star), so the
+    # test allows the 0.001 px at which the tables round a center.
+    limit = CENTER_SEARCH_PX - 1e-3
     return (
         abs(profile.center_v - profile.fix_v) >= limit
         or abs(profile.center_u - profile.fix_u) >= limit
