@@ -14,6 +14,7 @@ from util.star_photometry.star_wing import HALF_PX, StarProfile
 from util.star_photometry.star_wing_fit import (
     MIN_BOOTSTRAP,
     STAR_FIELDS,
+    Stack,
     add_center_columns,
     finite_or_none,
     fit_kernel_to_stack,
@@ -23,6 +24,7 @@ from util.star_photometry.star_wing_fit import (
     registration_widening,
     simulator_kernel,
     stack_profiles,
+    wing_floor,
     write_tables,
 )
 from util.star_photometry.tests.test_star_wing import KERNEL, TRUNCATION_PX, _cutout, _profile
@@ -32,6 +34,24 @@ def test_an_undefined_diagnostic_serializes_as_null() -> None:
     """A NaN inside a summary becomes None, and a finite value is kept."""
     summary = finite_or_none({'slope': float('nan'), 'level': [1.5, float('inf')]})
     assert summary == {'slope': None, 'level': [1.5, None]}
+
+
+def test_the_wing_plot_floor_follows_the_measured_rings() -> None:
+    """The floor is half the faintest positive measured ring, whatever a kernel's rings reach."""
+    zeros = np.zeros(3)
+    stack = Stack(
+        ee=zeros,
+        ee_err=zeros,
+        rings=np.array([0.4, 0.02, 0.1, np.nan, 0.0]),
+        rings_err=zeros,
+        level=0.0,
+        level_err=0.0,
+        slope=0.0,
+        slope_err=0.0,
+        n_stars=1,
+        n_frames=1,
+    )
+    assert wing_floor(stack) == 0.01
 
 
 def test_registration_error_widens_kernel_stars() -> None:

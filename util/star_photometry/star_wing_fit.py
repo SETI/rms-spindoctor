@@ -75,6 +75,7 @@ __all__ = [
     'simulator_kernel',
     'stack_profiles',
     'star_fields',
+    'wing_floor',
     'write_csv',
     'write_tables',
     'write_wing',
@@ -485,6 +486,22 @@ def kernel_report(
     }
 
 
+def wing_floor(stack: Stack) -> float:
+    """Return the lower limit of the wing plot's log axis, half the faintest measured ring.
+
+    A kernel's outer rings can reach zero past its truncation, which would stretch the axis
+    down to values no measurement reaches, so only the stars' own positive rings set it.
+
+    Parameters:
+        stack: The stars' stack.
+
+    Returns:
+        Half the smallest positive, finite ring of the stack.
+    """
+    rings = np.asarray(stack.rings, dtype=np.float64)
+    return 0.5 * float(np.min(rings[np.isfinite(rings) & (rings > 0.0)]))
+
+
 def plot_wing(
     path: Path,
     title: str,
@@ -523,8 +540,7 @@ def plot_wing(
         axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
         axis.grid(True, which='both', alpha=0.3)
         axis.legend()
-    # Outer rings near zero would stretch the log axis down to the noise.
-    axes[0].set_ylim(bottom=0.5 * min(min(report['rings']) for report in models.values()))
+    axes[0].set_ylim(bottom=wing_floor(stack))
     axes[0].set_title(f'{title} wing: {stack.n_stars} stars on {stack.n_frames} frames')
     axes[1].set_title('Encircled light')
     fig.tight_layout()
