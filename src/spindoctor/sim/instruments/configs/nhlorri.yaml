@@ -123,14 +123,23 @@ nhlorri:
     # 10.5 ms at 1, 2, 3, and 6 ms) show the same effect; the fit predicts 7.16,
     # 8.87, 9.64, and 10.55 ms.
     extra_integration_sec: 6.3e-4
-    # Kept at zero 2026-07-17: the realism match measured a 3.36e-4 per-frame
-    # transient spike fraction (two 5 s frames), but both cohort frames are
-    # 4x4-binned star fields and a binned faint star is indistinguishable from a
-    # transient to the single-pixel spike detector -- the cohort has no
-    # star-free frame to bound that contamination, so the measured rate is not
-    # adoptable.  Unblocked by any non-star LORRI frame entering the library;
-    # scenes can still plant the radiation_transients mode explicitly.
-    cosmic_ray_events_per_pixel_per_sec: 0.0
+    # Measured on the cohort's two 4x4 star frames (5 s, taken 6 s apart), as the
+    # events that leave a residual above 200 DN over a 3x3 median, lie more than
+    # 2.5 binned px from every catalog star, and do not recur within 2 px in the
+    # other frame at half their residual.  A persistent source, whether a catalog star or one of the
+    # roughly 170 to 210 faint off-catalog stars of each frame, recurs there, so
+    # only transients remain: 4 in one frame and 9 in the other, 13 in all.  This
+    # is a lower bound from two frames, since events fainter than 200 DN and
+    # events on a star are not counted, and its Poisson uncertainty is
+    # 13 +/- 3.6 (28%).  The rate is 13 / (2 frames x 256 x 256 binned px x
+    # 16 native px each x 5 s) = 1.24e-6 events per native pixel per second.  The
+    # smallest deposit is 200 DN at the 4x4 gain of 19.4 e/DN, 3880 e, so every
+    # event is at least 200 DN; the model's lognormal tail then puts 4.5 of the 13
+    # above 500 DN and 1.1 above 1000 DN, against 4 and 1 measured.  The deposit
+    # stays in its pixel, and a frame-transfer camera does not sit exposed during
+    # readout, so the spread and dwell keys are left out.
+    cosmic_ray_events_per_pixel_per_sec: 1.24e-6
+    cosmic_ray_amplitude_e: 3880.0
     quantization: exact
 
   # The 4x4 binned mode reads about 19.4 e-/DN (published; 21 at 1x1).

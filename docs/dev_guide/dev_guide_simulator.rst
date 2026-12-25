@@ -1661,9 +1661,9 @@ mode. An unknown group name, an empty list, and a group named twice fail validat
 
 The render settings
 (:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
-renderer reads the switch. The Cassini cameras and Galileo SSI
-carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
-Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
+renderer reads the switch. The Cassini cameras, Galileo SSI, and LORRI
+carry cosmic-ray terms measured on their cohorts' transient events; Voyager
+keeps a zero rate, with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
 off under the ``noise`` group -- and so does a key of a mode:
 ``banding: {probability: 0.0}`` turns the banding off, and

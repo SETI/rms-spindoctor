@@ -530,10 +530,13 @@ are recorded as reasons rather than as absences from the list. A
 scene that asks for one of these modes on this instrument is refused with the reason
 quoted back.
 
-**Cosmic rays.** The catalog rate is a retained zero. The cohort's measured
-3.36e-4 transient fraction comes from two 4x4-binned star frames, where a binned
-faint star can't be told from a single-pixel transient, so it can't be adopted
-as a rate until a non-star frame joins the library.
+**Cosmic rays.** The catalog rate, 1.24e-6 events per native pixel per second with
+a smallest deposit of 3880 electrons (200 DN at the 4x4 gain), is a lower bound from
+the cohort's two 4x4-binned star frames. Each frame holds events above 200 DN that
+lie away from the catalog stars and do not recur in the other frame 6 s later: 4 in
+one and 9 in the other. The Poisson uncertainty of the 13 is 3.6 events (28%), and
+events fainter than 200 DN are not counted. A star-free frame would let the count
+reach below the 200 DN threshold.
 
 **Realism-match status.** Unverified for the unbinned readout mode, which is
 what the kernel describes. The binned frames the cohort holds are measured but

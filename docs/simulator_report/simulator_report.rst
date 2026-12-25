@@ -351,13 +351,12 @@ instrument's value and where it comes from.
        published low-gain range against this cohort.)
    * - ``nhlorri``
      - 0.0
-     - 0.0
+     - 1.24e-6
      - Hot pixels are disabled: the instrument's PDS hot-pixel maps are zeroes.
-       Cosmic-ray rate is a retained zero: the measured 3.36e-4 transient
-       fraction comes from two 4x4-binned star frames, where a binned faint
-       star is indistinguishable from a single-pixel transient, so the rate is
-       not adoptable.  Unblocked by any non-star LORRI frame entering the
-       library.
+       The cosmic-ray rate is a lower bound from the two 4x4-binned star frames:
+       13 transient events above 200 DN away from the catalog stars in two 5 s
+       frames, with a Poisson uncertainty of 3.6 events (28%).  The rate is per
+       native pixel.
 
 Cassini match quality
 ---------------------
