@@ -102,8 +102,10 @@ class LMRefineResult:
             all-``inf``; consumers treat it as a spurious fit.
         polarity_rejected_count: Number of vertices the polarity filter
             rejected at the seed offset (``0`` when ``use_polarity`` was
-            False).  ``polarity_rejected_count / N`` is the
-            polarity-rejection fraction the fit-quality gates consume.  Only the
+            False).  A vertex on unread pixels at the seed has no gradient to classify
+            there; it is left out of the fit but is not tallied as rejected.
+            ``polarity_rejected_count / N`` is the polarity-rejection fraction the
+            fit-quality gates consume.  Only the
             vertices that count at the final pose are tallied, and the fraction is taken
             over their number.
     """
@@ -256,9 +258,10 @@ def lm_subpixel_refine(
         read_mask: Optional ``(H, W)`` mask of valid pixels (see
             :func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask`).  A vertex
             counts at a pose only if it lands on a valid pixel there; one that lands
-            elsewhere has no weight and no residual statistic at that pose, and a step
-            that moves vertices on or off the valid pixels is compared by its weighted
-            cost per unit of weight.  ``None`` counts every vertex.
+            elsewhere has no weight and no residual statistic at that pose.  A trial step
+            is judged by the weighted costs of the two poses, each summed over the
+            vertices counted at both, and a trial pose sharing no counted vertex with
+            the current pose is rejected.  ``None`` counts every vertex.
     Returns:
         :class:`LMRefineResult`.
 
@@ -293,6 +296,14 @@ def lm_subpixel_refine(
         (float(verts[:, 0].mean()), float(verts[:, 1].mean()))
         if pivot_vu is None
         else (float(pivot_vu[0]), float(pivot_vu[1]))
+    )
+    # A vertex on unread pixels at the seed has no measured polarity.
+    seed_counted = (
+        np.ones(verts.shape[0], dtype=bool)
+        if read_mask is None or not use_polarity
+        else counted_vertices_at_pose(
+            verts, pivot, initial_offset_vu, float(initial_rotation_rad), read_mask
+        )
     )
     if use_polarity:
         if image_gradient_vu is None:
@@ -634,5 +645,7 @@ def lm_subpixel_refine(
         converged=state.converged,
         inlier_count=inlier_count,
         degenerate=degenerate,
-        polarity_rejected_count=int(np.count_nonzero(counted & ~state.polarity_mask)),
+        polarity_rejected_count=int(
+            np.count_nonzero(counted & seed_counted & ~state.polarity_mask)
+        ),
     )

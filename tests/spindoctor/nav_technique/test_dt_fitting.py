@@ -1608,6 +1608,32 @@ def test_lm_subpixel_refine_does_not_walk_onto_unread_pixels_to_drop_vertices() 
     assert result.offset_vu[1] == pytest.approx(-0.5, abs=0.01)
 
 
+def test_lm_subpixel_refine_does_not_tally_a_vertex_unread_at_the_seed_as_rejected() -> None:
+    """A vertex on unread pixels at the seed is not counted as a polarity rejection.
+
+    The model lies 2 px short of an edge bright to its right; the lower half of it starts
+    on unread pixels, so the seed has no gradient to classify it by, and the fit carries
+    it onto the read edge.
+    """
+    edge = np.zeros((80, 80), dtype=bool)
+    edge[:, 30] = True
+    read_mask = np.ones(edge.shape, dtype=bool)
+    read_mask[40:60, 26:30] = False
+    gradient = np.zeros((80, 80, 2), dtype=np.float64)
+    gradient[:, 26:34, 1] = 1.0
+    gradient[~read_mask] = 0.0
+    result = lm_subpixel_refine(
+        vertices_vu=np.stack([np.arange(20.0, 60.0), np.full(40, 28.0)], axis=-1),
+        normals_vu=np.tile(np.array([0.0, 1.0]), (40, 1)),
+        sigma_normal_per_vertex_px=np.ones(40),
+        image_edge_dt=distance_transform_edt(~edge),
+        image_gradient_vu=gradient,
+        use_polarity=True,
+        read_mask=read_mask,
+    )
+    assert result.polarity_rejected_count == 0
+
+
 def test_lm_subpixel_refine_reports_polarity_rejected_count() -> None:
     """The rejected-vertex count from the seed polarity filter is surfaced."""
     shape = (96, 96)
