@@ -1417,3 +1417,34 @@ def test_ring_edge_nav_rank_1_when_the_only_read_edge_is_straight(
     assert isinstance(result.diagnostics, RingEdgeDiagnostics)
     assert result.diagnostics.is_rank_1 is True
     assert result.spurious is False
+
+
+def test_ring_edge_nav_reports_a_degenerate_fit_of_a_read_straight_edge_as_spurious(
+    flat_polyline: FlatPolylineFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A straight read edge with no image edge under it gives a spurious result, not an error."""
+    shape = (200, 200)
+    unread = np.zeros(shape, dtype=bool)
+    unread[:70, :] = True
+    image = np.zeros(shape, dtype=np.float64)
+    flat_vertices, flat_outward = flat_polyline(101.5, 60.0, 140.0, 80)
+    flat = make_ring_feature(
+        'flat', vertices=flat_vertices, outward_normals=flat_outward, is_straight_line=True
+    )
+    arc_vertices, arc_outward = circle_polyline((40.0, 100.0), 25.0, 160)
+    arc = make_ring_feature(
+        'arc', vertices=arc_vertices, outward_normals=arc_outward, is_straight_line=False
+    )
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image),
+        missing_data_mask_ext=unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = RingEdgeNav().navigate([flat, arc], context)
+    assert result.spurious is True

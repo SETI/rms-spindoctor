@@ -624,7 +624,9 @@ class RingEdgeNav(NavTechnique):
                     pivot_vu=pivot_vu,
                     context=context,
                 )
-            if is_rank_1:
+            if is_rank_1 and not result.degenerate:
+                # A degenerate fit's covariance is infinite on every axis and has no
+                # observable axis to project onto, so it is reported as it stands.
                 # Enforce the rank-1 contract on the reported covariance.
                 # On an all-straight scene the along-edge (tangent) offset
                 # component is physically unobservable, but the LM
