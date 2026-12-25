@@ -1,5 +1,5 @@
 {
-  "code_commit": "3376da81e8dca8f2bed8c013af22dda34f4923e7",
+  "code_commit": "11200d862099fb54dfb2e178fbfda5b04cfca249",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -610,7 +610,9 @@
           "peak_to_runner_up_ratio": 1.8132593120587654,
           "side": "real",
           "technique": "BodyDiscCorrelateNav",
-          "used_gradient": true
+          "used_gradient": true,
+          "window_stopped_u": false,
+          "window_stopped_v": false
         },
         {
           "coarse_peak_fraction": 0.36446114095324034,
@@ -652,7 +654,9 @@
           "peak_to_runner_up_ratio": 2.0761281525347353,
           "side": "sim",
           "technique": "BodyDiscCorrelateNav",
-          "used_gradient": true
+          "used_gradient": true,
+          "window_stopped_u": false,
+          "window_stopped_v": false
         },
         {
           "coarse_peak_fraction": 0.6400564619345608,
@@ -2270,7 +2274,9 @@
           "peak_to_runner_up_ratio": 2.755889827110804,
           "side": "real",
           "technique": "BodyDiscCorrelateNav",
-          "used_gradient": true
+          "used_gradient": true,
+          "window_stopped_u": false,
+          "window_stopped_v": false
         },
         {
           "coarse_peak_fraction": 0.6000085169659974,
@@ -2312,7 +2318,9 @@
           "peak_to_runner_up_ratio": 2.622400974785217,
           "side": "sim",
           "technique": "BodyDiscCorrelateNav",
-          "used_gradient": true
+          "used_gradient": true,
+          "window_stopped_u": false,
+          "window_stopped_v": false
         },
         {
           "coarse_peak_fraction": 0.6904642492723004,
@@ -6398,5 +6406,5 @@
       }
     }
   },
-  "runtime_sec": 5286.5
+  "runtime_sec": 3016.6
 }
