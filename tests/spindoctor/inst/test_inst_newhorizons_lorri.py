@@ -195,7 +195,7 @@ def test_the_window_mask_leaves_out_the_housekeeping_header() -> None:
 
 
 def test_a_header_without_windows_gives_the_whole_frame() -> None:
-    """A frame whose header lists no window is whole."""
+    """A frame whose header has no window is whole."""
     mask = _windowed_obs([]).extfov_window_mask()
     assert int(mask.sum()) == 1024 * 1024
 

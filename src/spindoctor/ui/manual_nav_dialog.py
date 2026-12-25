@@ -339,7 +339,7 @@ class ManualNavDialog(QDialog):
 
         # Image and model arrays
         self._img_fov = obs.data  # V x U, float64
-        # The correlation reads the pixels the orchestrator reads: a missing pixel, the
+        # The correlation reads the same pixels as the orchestrator: a missing pixel, the
         # padding, and the exterior of the window are unread, not zeros.
         read = read_image(obs)
         self._img_ext = read.raw_image

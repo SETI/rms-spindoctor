@@ -65,8 +65,8 @@ off the array. A window of zero height is the encoding of a full-frame read: a f
 lists one holds data in every pixel, whatever partial windows are listed beside it, and
 its label says it is not windowed.
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.extfov_window_mask`
-gives such a frame a sensor mask of the whole array, and so it does a frame that lists no
-numbered window keyword or one whose science windows all lie outside the array. Otherwise it unites
+gives a sensor mask of the whole array to such a frame, to a frame that has no numbered window
+keyword, and to one whose science windows all lie outside the array. Otherwise it unites
 the windows on the array and leaves out the housekeeping header. The union is the frame's
 sensor mask. The image classifier counts missing data only inside that mask, and the
 techniques treat the pixels outside it as missing. The single ``WINDOWX``, ``WINDOWY``,

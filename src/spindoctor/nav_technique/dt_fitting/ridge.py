@@ -98,8 +98,8 @@ def _ridge_normal_distances(
         t_samples: ``(K,)`` monotone normal offsets to sample.
         sample_step_px: spacing of ``t_samples`` (pixels).
         read_mask: Optional ``(H, W)`` mask of valid pixels; a vertex that does not land
-            on one carries no residual.  A sample along a normal counts only if every pixel
-            its bilinear interpolation reads is valid; an uncounted sample cannot be the
+            on one has no residual.  A sample along a normal counts only if every pixel
+            read by its bilinear interpolation is valid; an uncounted sample cannot be the
             peak or one of its two neighbors, so an unread pixel's zero gradient never
             makes a false peak at the read boundary.
 
@@ -112,7 +112,7 @@ def _ridge_normal_distances(
         - ``valid`` ``(N,)`` boolean: True where the sampled maximum is a
           strict interior peak (a usable sub-pixel residual).  A maximum at
           either sampling boundary means the true ridge lies outside the
-          search window, so that vertex carries no usable ridge residual.  A vertex
+          search window, so that vertex has no usable ridge residual.  A vertex
           that does not count (``read_mask``), or whose peak or either neighboring
           sample does not count, is not valid either.
     """

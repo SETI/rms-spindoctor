@@ -251,8 +251,8 @@ class StarTuning:
         centroid_box_half_px: The half-width in pixels of the centroid box around a
             detection's peak, and of the matched-filter kernel.
         min_read_energy_fraction: The least fraction of the matched-filter kernel's
-            energy the read pixels under it must carry for the response there to count;
-            the kernel's core must be read in full as well.
+            energy that the read pixels under it must carry for the response there to
+            count; the kernel's core must be read in full as well.
         detection_sigma: A detection whose brightest pixel stands less than this many
             noise sigmas above the median of its centroid box is noise.
         at_edge_tolerance_px: Pixels of slack around the search-window bounds for the

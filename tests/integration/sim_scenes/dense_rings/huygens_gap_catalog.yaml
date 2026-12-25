@@ -52,7 +52,7 @@ ring_epoch: 252460865.184
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The fused
 # error is held to a band and its measure in sigmas to a band, each with a margin of
 # max(0.05 px, a fifth of its spread) for the error and max(0.1, a fifth of its spread) for
-# the sigmas.  The scene names no outlier draws, so the tests navigate the committed draw
+# the sigmas.  The scene has no outlier draws, so the tests navigate the committed draw
 # alone and enforce both bands on it.
 expected:
   status: success

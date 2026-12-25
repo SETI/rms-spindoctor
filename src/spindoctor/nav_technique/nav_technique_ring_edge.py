@@ -303,7 +303,7 @@ class RingEdgeNav(NavTechnique):
                 margin_u,
             )
             # Edges near an unread pixel are left out of every edge-strength measure:
-            # the margin of the sensor and the lines it never read hold no measurement,
+            # the margin of the sensor and the lines never read by it were not measured,
             # and the edge a read pixel makes against them says nothing about the rings.
             read_interior = ~context.unread_mask_ext
             sensor_interior = (

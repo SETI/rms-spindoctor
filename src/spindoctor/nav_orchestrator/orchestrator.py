@@ -363,7 +363,7 @@ def read_image(obs: ObsSnapshotInst) -> ImageRead:
     missing_mask = missing_data_mask(raw_image, settings.marker_value)
     if missing_mask.any():
         raw_image = np.where(missing_mask, 0.0, raw_image)
-    # The area outside the frame's commanded window holds no data, so the techniques
+    # The area outside the frame's commanded window has no data, so the techniques
     # see it as missing, whatever the product wrote there.  The classifier counts
     # missing data over the window alone.
     frame = np.zeros(sensor_mask.shape, dtype=bool)
@@ -1530,7 +1530,7 @@ class NavOrchestrator(NavBase):
         a dilation uses only valid or read pixels (see
         :func:`~spindoctor.support.filters.apply_filter_to_read_pixels`).  The filtered
         image is 0.0 wherever it is not valid, which includes every unread pixel; the
-        unread mask tells a technique that the pixel holds no measurement.
+        unread mask tells a technique that the pixel was not measured.
 
         Parameters:
             image: The image to filter.

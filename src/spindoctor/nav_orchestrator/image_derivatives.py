@@ -36,10 +36,10 @@ because :func:`build_image_edge_dt` falls back to a pure-saturation array
 when no pixel exceeds the threshold.
 
 An unread pixel (a missing sensor pixel, or one off the sensor: the extended-FOV padding,
-the exterior of a commanded window, an unreliable edge column) holds no measurement,
-and no value it holds enters any product.  The smoothing is a normalized convolution
-over the read pixels (:func:`~spindoctor.support.filters.normalized_gaussian`), the Sobel
-gradient is valid only where all nine pixels of its stencil are, and the non-maximum
+the exterior of a commanded window, an unreliable edge column) was not measured, and
+whatever value is stored there does not enter any product.  The smoothing is a normalized
+convolution over the read pixels (:func:`~spindoctor.support.filters.normalized_gaussian`),
+the Sobel gradient is valid only where all nine pixels of its stencil are, and the non-maximum
 suppression is a maximum only among valid neighbors.  The gradient is 0.0 at every pixel
 where it is not valid, and no edge lies on one.  Two runs that differ only at the unread
 pixels give identical products.

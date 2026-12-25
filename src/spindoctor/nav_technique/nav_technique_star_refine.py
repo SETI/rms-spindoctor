@@ -536,9 +536,9 @@ class StarRefineNav(NavTechnique):
         This is a model of the light the missing pixels lost, not a measurement: it is
         the one place a value is estimated for a missing pixel, and the estimate decides
         only whether the star is kept.  An interpolated sample counts only when every
-        pixel its 2x2 stencil touches is present (a stencil that touches a missing pixel,
-        or the edge of the region, is dropped, and the missing pixel there takes no
-        light), so no missing pixel's value enters it.
+        pixel touched by its 2x2 stencil is present (a stencil that touches a missing
+        pixel, or the edge of the region, is dropped, and the missing pixel there stays
+        dark), so no missing pixel's value enters it.
 
         The mirror cannot see light the star's core lost.  When the core falls on missing
         pixels, the centroid of what is left moves away from them, and the mirror of a

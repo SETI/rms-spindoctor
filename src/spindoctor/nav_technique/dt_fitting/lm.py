@@ -255,8 +255,8 @@ def lm_subpixel_refine(
             DT-LM optimum unchanged.
         read_mask: Optional ``(H, W)`` mask of valid pixels (see
             :func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask`).  A vertex
-            counts at a pose only if it lands on a valid pixel there: a vertex that does
-            not carries no weight and no residual statistic at that pose, and a step
+            counts at a pose only if it lands on a valid pixel there; one that lands
+            elsewhere has no weight and no residual statistic at that pose, and a step
             that moves vertices on or off the valid pixels is compared by its weighted
             cost per unit of weight.  ``None`` counts every vertex.
     Returns:

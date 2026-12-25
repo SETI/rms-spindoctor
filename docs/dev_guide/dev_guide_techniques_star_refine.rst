@@ -84,9 +84,9 @@ models the star from its own light over the pixels the centroid was measured on:
 centroid box, or for a saturated star the clipped core padded by the box's half-width. The
 model is the light above the median there, with each missing pixel given the light at its
 mirror image through the centroid, interpolated between the present pixels. A mirror
-sample counts only when every pixel its interpolation touches is present; a sample that
+sample counts only when every pixel touched by its interpolation is present; a sample that
 touches a missing pixel, or the edge of the measured region, is dropped, and the missing
-pixel there is given no light. This model estimates the light the missing pixels lost; it
+pixel there is left dark. This model estimates the light lost by the missing pixels; it
 decides only whether the star is kept, and no missing pixel's value enters it. A star is close to symmetric about its center, so the
 model holds about the light the missing pixels lost, whatever the star's width, smear, or
 saturation. The technique then measures how far leaving the missing pixels out moves the
@@ -222,7 +222,7 @@ are the ones in the packaged file.
 - ``psf_sigma_px`` — float, packaged value ``1.0`` px. Gaussian sigma of the
   matched-filter kernel that chooses the detection in each refinement window.
 - ``min_read_energy_fraction`` — float, packaged value ``0.75``. Least fraction of the
-  matched-filter kernel's energy the present pixels under it must carry for the response
+  matched-filter kernel's energy that the present pixels under it must carry for the response
   there to count; the kernel's core must also be present in full.
 - ``max_peak_sharpness`` — float, packaged value ``8.0``, at least 1. Largest ratio of a
   detection's brightest-pixel excess to the mean excess of its four edge neighbors; see

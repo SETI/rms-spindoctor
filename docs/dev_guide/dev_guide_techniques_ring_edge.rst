@@ -88,8 +88,8 @@ the magnitude lets one strong step outweigh any number of faint texture edges.
 shift that maximizes it. The overlap seed is kept when its own edge-strength score is at
 least ``coarse_strength_keep_ratio`` of that maximum, and the strongest alignment seeds
 the fit otherwise. Edges within ``coarse_sensor_margin_px`` of an unread pixel are left
-out of both scores: the margin of the extended frame and the lines the sensor never read
-hold no measurement, and a ring edge running near them would otherwise lock onto the strong
+out of both scores: the margin of the extended frame and the lines never read by the sensor
+were not measured, and a ring edge running near them would otherwise lock onto the strong
 edge a read pixel makes against them. A fit is marked spurious when the plain match fraction at
 the chosen shift is below ``spurious_min_coarse_peak_fraction``. When rotation is fit, the
 whole choice is made at each angle of a grid within the rotation limit, with the model

@@ -246,7 +246,7 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
         height, counted from 0).  A window of zero height is the encoding of a full-frame
         read, and a frame that lists one is whole however many partial windows it also
         lists.  Otherwise the housekeeping header window and a window that lies off the
-        array are left out, and a frame that lists no other window is whole.
+        array are left out, and a frame that has no other window is whole.
 
         Returns:
             Boolean array with the shape of ``extdata``; True inside a science window.

@@ -135,8 +135,8 @@ Restrictions and assumptions
   the read pixels alone, each coarse pixel taking the mean of the read pixels under its
   Gaussian, and count a coarse pixel as read where at least half of the Gaussian's weight
   fell on read pixels. Its NCC sums run over read pixels, its sub-pixel refinement and
-  covariance use only read pixels. Changing the value of any unread pixel changes no
-  part of the result.
+  covariance use only read pixels. Changing the value of any unread pixel leaves the
+  result unchanged.
 - The composite template must have non-empty support in the search window. An empty
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.

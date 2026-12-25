@@ -1616,5 +1616,5 @@ def test_star_unique_match_has_no_isolated_detection_where_the_core_row_is_lost(
     make_star_feature: NavFeatureFactory,
     draw_gaussian_star: DrawGaussianStarFactory,
 ) -> None:
-    """A line lost through a star's core leaves no valid response at the star to judge."""
+    """A line lost through a star's core leaves nothing valid to judge at the star."""
     assert _lost_line_detection(make_star_feature, draw_gaussian_star, 50) is None

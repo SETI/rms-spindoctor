@@ -379,7 +379,7 @@ def _window_peaks(
         bounds: ``(v_lo, v_hi, u_lo, u_hi)`` from :func:`search_window_bounds`.
         kernel: Matched-filter kernel from :func:`gaussian_psf_kernel`.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
-        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+        min_energy_fraction: Least fraction of the kernel's energy on the read pixels
             for the response to be valid.
 
     Returns:

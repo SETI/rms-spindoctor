@@ -170,8 +170,8 @@ def is_isolated_point_source(
     of the image around the detection, at the brightest response within a pixel
     of the detection's centroid.  This is the test the star field's source
     detection applies to every source, applied to one detection.  The response is the
-    masked one, which reads no unread pixel; a detection near the array edge gets a patch
-    completed with unread pixels.
+    masked one, which skips every unread pixel; a detection near the array edge gets a
+    patch completed with unread pixels.
 
     Parameters:
         image_ext: 2-D extfov image array the detection was made in.
@@ -183,7 +183,7 @@ def is_isolated_point_source(
         max_ratio: Largest allowed ratio of the annulus maximum's excess over
             the annulus mean to the peak's excess over it.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
-        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+        min_energy_fraction: Least fraction of the kernel's energy on the read pixels
             for the response to be valid.
         min_valid_fraction: Least fraction of the annulus that must hold a valid
             response.
@@ -251,7 +251,7 @@ def isolation_lookup(
         max_ratio: Largest allowed ratio of the annulus maximum's excess over the annulus
             mean to the peak's excess over it.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
-        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry
+        min_energy_fraction: Least fraction of the kernel's energy on the read pixels
             for the response to be valid.
         min_valid_fraction: Least fraction of the annulus that must hold a valid
             response.

@@ -264,8 +264,8 @@ and the raw and gradient results by quality. In each of these
 comparisons, a peak whose PSR cannot be computed ranks below every peak whose PSR can.
 
 Unread pixels, which are the missing pixels and everything off the sensor (the
-extended-FOV padding, the outside of a commanded window, and unreliable edge columns), carry
-no information, and no value of one reaches the result. The coarse levels blur the image as
+extended-FOV padding, the outside of a commanded window, and unreliable edge columns), were not
+measured, and no value of one reaches the result. The coarse levels blur the image as
 a normalized convolution: a coarse pixel is the Gaussian-weighted mean of the read pixels
 around it, and it is read where at least half of the Gaussian's weight fell on read pixels.
 The sub-pixel refinement's low-pass and high-pass are normalized the same way, and a pixel

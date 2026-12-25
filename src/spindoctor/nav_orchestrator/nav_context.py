@@ -109,7 +109,7 @@ class NavContext:
 
     @cached_property
     def unread_mask_ext(self) -> NDArrayBoolType:
-        """Return ``True`` where a pixel holds no measurement.
+        """Return ``True`` where a pixel was not measured.
 
         That is a missing sensor pixel (``missing_data_mask_ext``) or a pixel that is not on
         the sensor at all (outside ``sensor_mask_ext``: the extended-FOV padding or the

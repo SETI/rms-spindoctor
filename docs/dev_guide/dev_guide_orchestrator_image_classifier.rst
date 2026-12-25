@@ -25,8 +25,8 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
 - ``missing_frac`` — fraction of pixels matching the per-instrument missing-data marker:
   pixels exactly equal to the marker, or, when a camera
   block sets the marker to ``NaN``, pixels for which ``np.isnan`` holds. It counts every
-  missing sensor pixel, those on unread lines included, and is the value the classifier
-  publishes; the refusal uses ``scattered_missing_frac`` below, which leaves the unread
+  missing sensor pixel, those on unread lines included, and is the value published by the
+  classifier; the refusal uses ``scattered_missing_frac`` below, which leaves the unread
   lines out.
 - ``unread_line_frac`` — fraction of the sensor's lines (rows) on which every sensor
   pixel is missing. A readout that stopped early leaves its last lines unread, and a

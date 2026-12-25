@@ -84,7 +84,7 @@ def read_gradient_mask(unread_mask: NDArrayBoolType) -> NDArrayBoolType:
     """Return the pixels where an image gradient is a property of the scene.
 
     A pixel is valid when it and its eight neighbors were read, so the gradient stencil at
-    it touched no unread pixel; the array's own border is not valid.
+    it touched only read pixels; the array's own border is not valid.
 
     Parameters:
         unread_mask: ``True`` where a pixel is unread, shaped like the image.

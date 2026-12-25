@@ -375,8 +375,8 @@ def _detect_image_sources(
             excess over the annulus mean to the peak's excess over it.
         isolation_min_valid_fraction: Least fraction of the annulus that must hold a
             valid response.
-        min_energy_fraction: Least fraction of the kernel's energy the read pixels must
-            carry for the response to be valid.
+        min_energy_fraction: Least fraction of the kernel's energy that the read pixels
+            must carry for the response to be valid.
         saturated_mask: ``True`` where a pixel of ``image`` is saturated; ``None`` when
             none is.
         missing_mask: ``True`` where a pixel of ``image`` is unread; the response, the

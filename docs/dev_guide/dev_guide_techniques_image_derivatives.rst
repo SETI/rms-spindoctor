@@ -93,10 +93,10 @@ the input image carries no signal above noise.
 Unread pixels
 -------------
 
-An unread pixel holds no measurement: a sensor pixel on a line the sensor never read out or
+An unread pixel was not measured: a sensor pixel on a line that the sensor never read out or
 in a dropped packet, and every pixel off the sensor (the extended-FOV padding, the exterior
 of a commanded window, an unreliable edge column). Each entry point takes the mask of unread
-pixels, and no value an unread pixel holds enters any product. Two runs that differ only at
+pixels, and no value of an unread pixel enters any product. Two runs that differ only at
 the unread pixels give identical derivatives.
 
 - The smoothing is a normalized convolution: the Gaussian of the read pixels' values, with

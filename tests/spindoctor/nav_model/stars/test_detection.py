@@ -496,7 +496,7 @@ def test_masked_matched_filter_rejects_a_mask_of_another_shape() -> None:
 
 
 def test_centroid_fit_masked_refuses_a_center_pinned_at_the_box_bound() -> None:
-    """A star centered outside the rows read is held at the box edge, which is no center.
+    """A star centered outside the rows read is held at the box edge, which is not a center.
 
     A sigma 2 px star at row 45 with only rows 50 onward read: a 7 px box whose first
     row is 47 sees the star's wing, and the fit's best center is above the box.

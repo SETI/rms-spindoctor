@@ -197,7 +197,7 @@ the same three inliers become statistically decisive. The guard quantifies this 
 chance-alignment significance under a uniform-detection null. A single catalog star coincides
 with some detection within ``inlier_tolerance_px`` of a fixed offset with probability
 :math:`p = N_{\text{det}}\,\pi\,\tau^{2} / A`, where :math:`\tau` is the inlier tolerance and
-:math:`A` the area of the pixels the sensor read (the window of a windowed frame less the
+:math:`A` the area of the pixels read by the sensor (the window of a windowed frame less the
 pixels lost in it, not the padded extended frame), so a seed reaches :math:`k` inliers
 with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 1,\, p) \ge k - 1)`. Multiplying by the number of
 distinct seed offsets evaluated gives the expected number of chance locks
@@ -361,7 +361,7 @@ fitted centroid in place.
 
 The same fit centers an unsaturated star whose box holds a lost pixel. No pixel of such a
 box is clipped, so the fit bounds none from below. The detector drops that star when the
-fit returns no center, and ``StarUniqueMatchNav`` and ``StarRefineNav`` drop the star of a
+fit does not return a center, and ``StarUniqueMatchNav`` and ``StarRefineNav`` drop the star of a
 box whose fit fails in the same way.
 
 Six kinds of box keep the moment. A box without a saturated or lost pixel does, so an

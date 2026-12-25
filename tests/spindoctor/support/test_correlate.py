@@ -1848,7 +1848,7 @@ def test_the_residual_correlation_area_divides_each_lag_by_its_read_pairs() -> N
 
 
 def test_covariance_of_a_model_varying_along_v_is_degenerate_over_a_rectangle() -> None:
-    """A model with no u structure gives no u constraint at the sides of a read rectangle."""
+    """A model with no u structure does not constrain u at the sides of a read rectangle."""
     size = 64
     v = np.arange(size, dtype=np.float64)[:, None]
     model = np.broadcast_to(np.sin(2.0 * np.pi * 3.0 * v / size), (size, size)).copy()

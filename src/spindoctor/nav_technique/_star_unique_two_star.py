@@ -453,7 +453,7 @@ def source_peak(
 
     Returns:
         The background-subtracted peak, at least ``0.0``; ``0.0`` when the box and its
-        ring do not fit inside the image or either holds no read pixel.
+        ring do not fit inside the image or either has no read pixel.
     """
     box_and_ring = _box_and_ring(
         image_ext, center_vu, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
@@ -499,7 +499,7 @@ def on_even_background(
 
     Returns:
         Whether the background is even; ``True`` when the box and its ring do not fit
-        inside the image or either holds no read pixel.
+        inside the image or either has no read pixel.
     """
     box_and_ring = _box_and_ring(
         image_ext, center_vu, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
@@ -530,7 +530,7 @@ def _box_and_ring(
     Returns:
         ``(box, ring)`` as flat arrays of the pixels read: the ``(2 * box_half_px + 1)``
         box, and the pixels 2 to 3 px outside it.  ``None`` when they do not fit inside
-        the image, or when the box or the ring holds no read pixel.
+        the image, or when the box or the ring has no read pixel.
     """
     outer = box_half_px + _BACKGROUND_RING_PX
     v_c, u_c = round(center_vu[0]), round(center_vu[1])

@@ -634,13 +634,13 @@ def test_missing_shift_estimates_the_light_of_a_lost_block_from_its_mirror() -> 
 
 
 def test_missing_shift_drops_a_mirror_sample_whose_stencil_touches_a_lost_pixel() -> None:
-    """With the mirror image lost too, no sample is read and the model holds no lost light."""
+    """With the mirror image lost too, no sample is read and the model has no lost light."""
     shift = _shift_with_lost([(slice(12, 14), slice(10, 12)), (slice(7, 9), slice(9, 11))])
     assert shift == 0.0
 
 
 def test_missing_shift_drops_a_mirror_sample_whose_stencil_mixes_read_and_lost_pixels() -> None:
-    """A mirror point between pixels, one of them lost, gives no light to the lost pixel.
+    """A mirror point between pixels, one of them lost, leaves the lost pixel dark.
 
     The centroid is at (10.25, 10.25), so the mirror of the lost pixel (12, 12) falls at
     (8.5, 8.5), between pixels (8, 8), (8, 9), (9, 8) and (9, 9).  Pixel (8, 8) is lost and

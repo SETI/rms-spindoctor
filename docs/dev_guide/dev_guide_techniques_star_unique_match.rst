@@ -120,7 +120,7 @@ below).
   described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
   of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
   centroid. A box that holds a missing pixel but no clipped one is centered by the same
-  fit, and a box whose fit fails has no centroid and yields no detection.
+  fit, and a box whose fit fails has no centroid and does not yield a detection.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On
@@ -569,7 +569,7 @@ are the ones in the packaged file.
   of the annulus that must hold a valid matched-filter response for a detection to be
   judged isolated.
 - ``min_read_energy_fraction`` — float, packaged value ``0.75``. Least fraction of the
-  matched-filter kernel's energy the read pixels under it must carry for the response
+  matched-filter kernel's energy that the read pixels under it must carry for the response
   there to count; the kernel's core must also be read in full.
 - ``pair_search_stars`` — int, packaged value ``5``. The 2-star path searches this many
   brightest usable stars and pairs their candidates.

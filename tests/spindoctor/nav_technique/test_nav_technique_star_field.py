@@ -141,7 +141,7 @@ def test_detect_image_sources_measures_the_sky_from_the_pixels_read(
 
     Parameters:
         draw_gaussian_star: Stamps a Gaussian source onto a frame in place.
-        monkeypatch: Makes the masked fit return no center.
+        monkeypatch: Makes the masked fit fail to return a center.
     """
     monkeypatch.setattr(star_field_module, 'centroid_fit_masked', lambda *a, **k: None)
     center = (150.0, 150.0)

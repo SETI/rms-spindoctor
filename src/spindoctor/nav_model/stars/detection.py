@@ -179,7 +179,7 @@ def masked_matched_filter_image(
         image: 2-D float input array.
         unread: ``True`` where a pixel of ``image`` is unread; same shape as ``image``.
         kernel: PSF stamp, odd on both sides.
-        min_energy_fraction: Least fraction of the kernel's energy the read pixels carry.
+        min_energy_fraction: Least fraction of the kernel's energy on the read pixels.
 
     Returns:
         Response array of the shape of ``image``, ``-inf`` where it is not valid.
