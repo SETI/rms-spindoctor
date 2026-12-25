@@ -7653,8 +7653,10 @@ matched scene's ``sky_counts`` block draws the stars from V 16 to the cutoff, so
 is drawn both from the list and from the count law.  The navigator keeps only the
 100 brightest stars in and around the frame (``sky.stars.max_stars``), which is plenty
 to navigate on.  A dense field holds far more stars than that down to the cutoff: the
-26-second wide-angle frame W1580760393 has 15,269 not hidden by a body or ring down to
-its cutoff of V 18.2, and its list keeps the 9,105 no fainter than V 16.  The catalog
+26-second wide-angle frame W1580760393 has 15,269 catalog stars in and around it down to
+its cutoff of V 18.2 (14,727 of them inside the frame at the catalog's predicted pointing),
+and a body or ring hides none of them.  Its list keeps the 9,105 no fainter than V 16, of
+which 8,777 lie inside the frame at that pointing.  The catalog
 reduction can list a star twice, and the matched scene keeps one copy, since two would
 draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
@@ -7666,10 +7668,10 @@ is also hidden if an opaque ring covers at least a quarter of the points that li
 on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
-star, since in a dense field most stars overlap another: 8,600 of the 9,393 stars
+star, since in a dense field most stars overlap another: 14,265 of the 15,269 stars
 in and around W1580760393 do.  It tests up to 2,000 stars at a time in one
-geometry pass, which takes about half a minute for the five passes on
-W1580760393.  A field that has no catalog star inside the frame gives a matched
+geometry pass, which takes about a minute for the eight passes on W1580760393 (67
+seconds measured on 2026-12-25, with other heavy runs sharing the machine).  A field that has no catalog star inside the frame gives a matched
 frame without stars.  The catalogs and the SPICE kernels are deterministic, so
 the matched star scene is reproducible from the real frame.
 

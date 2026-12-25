@@ -644,20 +644,21 @@ coiss_wac:
   psf:
     # REFIT 2026-12-13 (#1489): the clear combination's kernel, a Gaussian core with a
     # Moffat wing, fitted by util/star_photometry/cassini_iss_star_psf.py (the fit command) to
-    # the stacked profile of 418 isolated, unsaturated, unsmeared stars with a flux SNR of 60
-    # or more, on 206 of the 344 full-resolution CL1+CL2 sky frames of the Saturn tour, each
+    # the stacked profile of 417 isolated, unsaturated, unsmeared stars with a flux SNR of 60
+    # or more, on 205 of the 344 full-resolution CL1+CL2 sky frames of the Saturn tour, each
     # star cut out of the raw frame in DN with its center fitted anew and the hits and fainter
-    # neighbors in its wing replaced: sigma 0.882 +- 0.038, w 0.602 +- 0.076, r0 1.211 +-
-    # 0.136, n 3.998 +- 0.095 (formal errors, from a stack with 400 bootstrap resamples of
-    # whole frames), at a chi-square of 10.06 per point.  The kernel it replaces, fitted to 120
-    # of these stars on 39 frames, gives 16.6 on the 418.  The stars at the camera's own cut,
+    # neighbors in its wing replaced: sigma 0.880 +- 0.038, w 0.605 +- 0.077, r0 1.216 +-
+    # 0.136, n 4.011 +- 0.094 (formal errors, from a stack with 400 bootstrap resamples of
+    # whole frames), at a chi-square of 10.12 per point.  The kernel below lies within those
+    # errors and scores 10.14.  The kernel it replaces, fitted to 120
+    # of these stars on 39 frames, gives 16.6 on the 417.  The stars at the camera's own cut,
     # an SNR of 200 or more (270 stars on 188 frames), give sigma 0.883, w 0.606, r0 1.206,
     # n 4.009.
     #
     # The wing form follows the stars.  A power-law wing (flat inside r_inner, falling as
     # r^-index out to r_outer) fitted to the same stack, from eight starting kernels, ends
     # on the fit's bounds each time: w 0.9, r_outer 32 px, index 3.71, r_inner 1.09, sigma
-    # 1.11.  It scores 11.24 per point, against 10.06 for the Moffat.  The slope of the
+    # 1.11.  It scores 11.78 per point, against 10.12 for the Moffat.  The slope of the
     # stacked rings alone from 4 to 16 px is 3.59 +- 0.06, and the Moffat's wing over the
     # profile falls as r^-3.90.
     #

@@ -969,11 +969,12 @@ estimate from noisy pixels. The wing is stronger than the cohort-fitted kernel's
 too weak beyond 4 pixels.
 
 ``coiss_wac`` is ``{sigma_v: 0.882, sigma_u: 0.882, w: 0.602, wing: {form: moffat, r0: 1.211,
-n: 3.998}}``, fitted by the same program (``fit --camera WAC --min-snr 60``) to the stacked
-profile of 418 stars on 206 full-resolution ``CL1+CL2`` sky frames. The formal errors are
-0.038, 0.076, 0.136, and 0.095, and the fit's chi-square is 10.1 per point. The kernel fitted
-to the first 120 of these stars, ``{sigma 0.842, w 0.563, r0 1.369, n 4.196}``, gives 16.6 on
-the 418. Measured about their own centers, the stars give encircled-energy radii of
+n: 3.998}}``. The same program (``fit --camera WAC --min-snr 60``) fits the stacked
+profile of 417 stars on 205 full-resolution ``CL1+CL2`` sky frames to ``{sigma 0.880,
+w 0.605, r0 1.216, n 4.011}``, and the entry lies within its formal errors of 0.038, 0.077,
+0.136, and 0.094. The fit's chi-square is 10.1 per point, and the entry's is 10.14. The
+kernel fitted to the first 120 of these stars, ``{sigma 0.842, w 0.563, r0 1.369,
+n 4.196}``, gives 16.6 on the 417. Measured about their own centers, the stars give encircled-energy radii of
 1.042 +- 0.005 and 1.835 pixels at 50% and 80%, and the kernel 1.014 and 1.806. The stars
 at the camera's own cut, a signal-to-noise ratio of 200 or more (270 stars on 188 frames),
 fit to ``{sigma 0.883, w 0.606, r0 1.206, n 4.009}``. The stars hold 1.0389 +- 0.0004
@@ -983,8 +984,8 @@ The wing form is the one that follows the stars. A power-law wing, flat inside
 ``r_inner`` and falling as r^-index out to ``r_outer``, was fitted to the same stack from
 eight starting kernels. Each start ends on the bounds of the fit, at ``w`` 0.9 and an
 ``r_outer`` of 32 pixels, with ``sigma`` 1.11, index 3.71, and ``r_inner`` 1.09. Its
-chi-square is 11.24 per point, against 10.06 for the Moffat wing. The stars do not
-constrain its ``r_outer`` (the fit's error is 50 pixels). The power law therefore does not describe
+chi-square is 11.78 per point, against 10.12 for the Moffat wing. The stars do not
+constrain its ``r_outer`` (the fit's error is 49 pixels). The power law therefore does not describe
 these stars better than the Moffat wing. The slope of the stacked rings alone from 4 to
 16 pixels is 3.59 +- 0.06, where the Moffat wing falls as r^-3.90 over the whole profile.
 
@@ -996,8 +997,8 @@ other 8 the two forms are within 0.5 per point of each other, except at ``IR2+CL
 they are 1.3 apart. Every wide angle filter
 uses the Moffat wing, because the wing form is chosen from the camera's clear-filter
 stars, where the power law has no interior best fit (``w`` and ``r_outer`` sit on their
-bounds) and the Moffat wing scores 10.06 per point against 11.24 on 418 stars. The
-``CL1+CL2`` row is the 418 star fit; the other rows are the fits of the filter table
+bounds) and the Moffat wing scores 10.12 per point against 11.78 on 417 stars. The
+``CL1+CL2`` row is the 417 star fit; the other rows are the fits of the filter table
 below.
 
 .. list-table::
@@ -1016,9 +1017,9 @@ below.
      - 1.92
      - 1.83
    * - ``CL1+CL2``
-     - 418
-     - 10.06
-     - 11.24
+     - 417
+     - 10.12
+     - 11.78
    * - ``CL1+RED``
      - 78
      - 1.31
@@ -1342,10 +1343,10 @@ Each filter therefore takes its own measured kernel, and no kernel is interpolat
      - fit, r0 at its lower limit
    * - ``CL1+CL2``
      - 634
-     - 418, 206
+     - 417, 205
      - 1.042 +- 0.005
-     - 0.882, 0.602, 1.211, 3.998
-     - fit; the camera's kernel
+     - 0.880, 0.605, 1.216, 4.011
+     - fit; the camera's kernel lies within its formal errors
    * - ``CL1+RED``
      - 647
      - 78, 34
