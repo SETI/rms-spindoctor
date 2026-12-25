@@ -190,3 +190,13 @@ def test_dilation_to_read_pixels_is_zero_at_every_unread_pixel() -> None:
     expected[3:6, 2:5] = 5.0
     expected[4, 4] = 0.0
     assert np.array_equal(result, expected)
+
+
+def test_a_negligible_bandpass_to_read_pixels_leaves_the_read_pixels_as_they_are() -> None:
+    """A bandpass with both sigmas under the null threshold passes the read pixels through."""
+    image = np.arange(49.0).reshape(7, 7)
+    read_mask = np.ones(image.shape, bool)
+    read_mask[3, 3] = False
+    spec = NavFilterSpec(kind=NavFilterKind.BANDPASS_DOG, bandpass_cutoffs_px=(0.1, 0.05))
+    result = apply_filter_to_read_pixels(image, spec, read_mask)
+    assert np.array_equal(result, np.where(read_mask, image, 0.0))

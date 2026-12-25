@@ -347,6 +347,8 @@ def apply_filter_to_read_pixels(
     of the 3x3 Sobel stencil is valid, and a dilation at a read pixel with a read pixel
     under its element (a dilation never copies a read value into an unread pixel).  The
     result is 0.0 wherever it is not valid, and no value of an unread pixel enters it.
+    A Gaussian or bandpass whose largest sigma is below ``spec.null_filter_threshold_sigma``
+    leaves the read pixels as they are, as :func:`apply_filter` does.
 
     Parameters:
         image: 2-D image array; its values at unread pixels are never used.
@@ -360,6 +362,11 @@ def apply_filter_to_read_pixels(
     Raises:
         ValueError: if ``spec.kind`` is not one of those four.
     """
+    if (
+        spec.kind in (NavFilterKind.ISOTROPIC_GAUSSIAN, NavFilterKind.BANDPASS_DOG)
+        and _largest_sigma(spec) < spec.null_filter_threshold_sigma
+    ):
+        return cast(NDArrayFloatType, np.where(read_mask, image, 0.0).astype(np.float64))
     if spec.kind is NavFilterKind.BANDPASS_DOG:
         lo, hi = spec.bandpass_cutoffs_px
         light, light_valid = normalized_gaussian(image, read_mask, hi)
