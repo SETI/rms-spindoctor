@@ -23,6 +23,7 @@ from util.star_photometry.newhorizons_lorri_star_psf import (
     edge_margin_px,
     has_unusable_pixel,
     select_stars,
+    snr_column,
 )
 from util.star_photometry.star_wing import HALF_PX
 from util.star_photometry.star_wing_fit import MIN_BOOTSTRAP, OUTER_ISOLATION_PX
@@ -285,3 +286,30 @@ def test_the_selection_counts_the_stars_of_a_mode(
     counts = json.loads(capsys.readouterr().out)
     assert counts == {'mode': '1x1', 'frames_in_mode': 1, 'frames_used': 1, 'stars_used': 1}
     assert (tmp_path / 'out' / 'frames.csv').exists()
+
+
+def test_the_selection_does_not_count_a_failed_frame_of_another_mode(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A 4x4 frame that failed is not counted as a frame of the 1x1 mode."""
+    records = tmp_path / 'records.jsonl'
+    lines = [_record(), _record(mode='4x4', image_id='L2', error='boom')]
+    records.write_text(''.join(json.dumps(r) + '\n' for r in lines))
+    args = argparse.Namespace(records=records, out_dir=tmp_path / 'out', mode='1x1', min_snr=None)
+    _main_select(args)
+    assert json.loads(capsys.readouterr().out)['frames_in_mode'] == 1
+
+
+def test_the_full_resolution_snr_column_is_named_for_8_px() -> None:
+    """The 1x1 mode's big aperture is 8 px."""
+    assert snr_column('1x1') == 'snr_8px'
+
+
+def test_the_binned_snr_column_is_named_for_4_px(tmp_path: Path) -> None:
+    """The 4x4 selection writes its SNR column under the name of its 4 px aperture."""
+    records = tmp_path / 'records.jsonl'
+    records.write_text(json.dumps(_record(mode='4x4')) + '\n')
+    args = argparse.Namespace(records=records, out_dir=tmp_path / 'out', mode='4x4', min_snr=None)
+    _main_select(args)
+    header = (tmp_path / 'out' / 'stars.csv').read_text().splitlines()[0]
+    assert 'snr_4px' in header.split(',')

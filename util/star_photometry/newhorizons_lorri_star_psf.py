@@ -99,6 +99,7 @@ __all__ = [
     'main',
     'measure_profiles',
     'select_stars',
+    'snr_column',
 ]
 
 FloatArray = NDArray[np.float64]
@@ -157,6 +158,18 @@ LORRI_POWER_LAW_START = {
 FRAME_FIELDS = ('image_id', 'target', 'mode', 'texp', 'n_used', 'reason')
 
 
+def snr_column(mode: str = MODE) -> str:
+    """Return the name of the SNR column of ``stars.csv``, from the mode's big aperture.
+
+    Parameters:
+        mode: ``'1x1'`` or ``'4x4'``.
+
+    Returns:
+        ``snr_8px`` for ``'1x1'`` and ``snr_4px`` for ``'4x4'``.
+    """
+    return f'snr_{PARAMS_BY_BINNING[mode].big_aperture_px:g}px'
+
+
 def edge_margin_px(mode: str = MODE) -> int:
     """Return the margin (pixels) from the frame's edges needed by a star.
 
@@ -195,7 +208,7 @@ def _frame_stars(record: dict[str, Any]) -> list[dict[str, Any]]:
         record: The frame's record.
 
     Returns:
-        The stars, each a copy with ``_snr2r``, the flux SNR within 8 px.
+        The stars, each a copy with ``_snr2r``, the flux SNR within the mode's big aperture.
     """
     stars = []
     for s in record.get('stars', []):
@@ -340,7 +353,7 @@ def select_stars(
                                 'vmag': star['vmag'],
                                 'v': star['v'],
                                 'u': star['u'],
-                                'snr_8px': star['_snr2r'],
+                                snr_column(mode): star['_snr2r'],
                                 'smear_px': star['smear_px'],
                                 'reason': reason,
                             }
@@ -450,7 +463,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         latest_records(args.records), workers=args.workers, mode=MODE, cuts=_cuts(args)
     )
     add_center_columns(star_rows, profiles)
-    write_tables(out, frame_rows, star_rows, frame_fields=FRAME_FIELDS)
+    write_tables(out, frame_rows, star_rows, frame_fields=FRAME_FIELDS, snr_field=snr_column(MODE))
     if not profiles:
         raise ValueError(
             'no star qualifies for the wing measurement; see the tables in ' + str(out)
@@ -489,10 +502,12 @@ def _main_select(args: argparse.Namespace) -> None:
     chosen, frame_rows, star_rows = select_stars(
         latest_records(args.records), mode=args.mode, cuts=_cuts(args)
     )
-    write_tables(out, frame_rows, star_rows, frame_fields=FRAME_FIELDS)
+    write_tables(
+        out, frame_rows, star_rows, frame_fields=FRAME_FIELDS, snr_field=snr_column(args.mode)
+    )
     counts = {
         'mode': args.mode,
-        'frames_in_mode': sum(1 for r in frame_rows if r['reason'] != 'frame_not_mode'),
+        'frames_in_mode': sum(1 for r in frame_rows if r['mode'] == args.mode),
         'frames_used': sum(1 for r in frame_rows if r['n_used'] > 0),
         'stars_used': len(chosen),
     }

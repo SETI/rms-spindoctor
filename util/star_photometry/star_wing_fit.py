@@ -74,6 +74,7 @@ __all__ = [
     'registration_widening',
     'simulator_kernel',
     'stack_profiles',
+    'star_fields',
     'write_csv',
     'write_tables',
     'write_wing',
@@ -785,20 +786,32 @@ def fit_wing(
     return WingFit(stack=stack, summary=finite_or_none(summary), models=models)
 
 
-#: The columns of ``stars.csv``, kept by an empty selection.
-STAR_FIELDS = (
-    'image_id',
-    'index',
-    'vmag',
-    'v',
-    'u',
-    'snr_8px',
-    'smear_px',
-    'reason',
-    'center_v',
-    'center_u',
-    'n_replaced',
-)
+def star_fields(snr_field: str = 'snr_8px') -> tuple[str, ...]:
+    """Return the columns of ``stars.csv``, kept by an empty selection.
+
+    Parameters:
+        snr_field: The name of the SNR column, which carries the aperture it is measured in.
+
+    Returns:
+        The column names.
+    """
+    return (
+        'image_id',
+        'index',
+        'vmag',
+        'v',
+        'u',
+        snr_field,
+        'smear_px',
+        'reason',
+        'center_v',
+        'center_u',
+        'n_replaced',
+    )
+
+
+#: The columns of ``stars.csv`` with the 8 px SNR column.
+STAR_FIELDS = star_fields()
 
 
 def latest_records(path: Path) -> list[dict[str, Any]]:
@@ -842,6 +855,7 @@ def write_tables(
     star_rows: Sequence[dict[str, Any]],
     *,
     frame_fields: Sequence[str],
+    snr_field: str = 'snr_8px',
 ) -> None:
     """Write ``frames.csv`` and ``stars.csv``, first removing an earlier run's summary and plot.
 
@@ -852,11 +866,12 @@ def write_tables(
         frame_rows: One row per frame.
         star_rows: One row per listed star.
         frame_fields: The columns of ``frames.csv``.
+        snr_field: The name of the SNR column of ``stars.csv``.
     """
     for stale in ('summary.json', 'wing.png'):
         (out / stale).unlink(missing_ok=True)
     write_csv(out / 'frames.csv', frame_rows, fields=frame_fields)
-    write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
+    write_csv(out / 'stars.csv', star_rows, fields=star_fields(snr_field))
 
 
 def write_wing(
