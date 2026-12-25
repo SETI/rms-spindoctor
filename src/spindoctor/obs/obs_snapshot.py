@@ -214,7 +214,7 @@ class ObsSnapshot(Obs, Snapshot):
         Returns:
             Boolean array with the same shape as ``extdata``.  This default is True over
             the whole original field of view; an instrument whose products record a
-            window overrides it, building the mask with :meth:`_window_mask_from_rects`.
+            window overrides it, building the mask with ``_window_mask_from_rects``.
         """
         return self._window_mask_from_rects([(0, 0, *self._data_shape_vu)])
 

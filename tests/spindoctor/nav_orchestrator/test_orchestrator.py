@@ -96,6 +96,7 @@ class _FakeObs:
         return self._sensor_mask
 
     def extfov_window_mask(self) -> np.ndarray:
+        """The window mask the frame was built with, True inside the window."""
         return self._window_mask
 
     def star_catalog_names(self, config: Any) -> tuple[str, ...]:

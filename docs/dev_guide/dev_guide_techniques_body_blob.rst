@@ -207,8 +207,8 @@ Restrictions and assumptions
   under the predicted silhouette, and a commanded window that ends beside it, need not hide the
   body, since the pointing error may move it off them or into the window: the uncut silhouette
   is correlated against the pixels that were read (on the sensor and not missing; the padding
-  of the extended field of view is never read), and the lit flux is counted at the offset
-  within the margins that puts most of it on them. Each such offset has its own ``N``, the
+  of the extended field of view is never read), and the lit flux is counted at every offset
+  within the margins. Each such offset has its own ``N``, the
   count of lit pixels read at that offset, and is scored with it: the median of the
   brightest ``N`` pixels against the median pure noise would reach for that ``N``. The
   detection SNR is the best of those scores, so a body whose predicted place is partly over
