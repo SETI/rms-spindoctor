@@ -30,7 +30,7 @@ A camera whose table states a reference Sun distance
 and the value times the inverse square of the ratio at another (:func:`resolve_surface_rate`).
 A scene that sets no filter takes the camera's clear combination there.  A camera without
 a reference distance keeps the nominal scale its detector entry declares
-(``signal_full_scale_e / exposure_ref_sec``) when a scene sets no filter.  A camera whose
+(``signal_full_scale_e / exposure_ref_sec``) when a scene leaves out a filter.  A camera whose
 protective optics cover was closed on some frames states each combination's rate with the
 cover on over the rate with it off (``filters.optics_cover_factor``), and a scene that sets
 ``detector.optics_cover`` multiplies both the surface rate and the stars' zero point by
@@ -1093,7 +1093,7 @@ def filter_star_flux_scale(
             which dims the stars by :func:`resolve_optics_cover_factor` as well.
 
     Returns:
-        1.0 when the scene sets no filter and no cover, else the throughput ratio times
+        1.0 when the scene sets neither a filter nor the cover, else the throughput ratio times
         the cover's factor.
 
     Raises:

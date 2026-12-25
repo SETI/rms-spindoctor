@@ -164,7 +164,7 @@ gossi:
   # entries keep the published values.  The sky beside each body reads 2 to 8 DN in every
   # filter, the bias and dark level.
   #
-  # A scene that sets no filter takes the CLEAR entry, and the rate follows the inverse
+  # A scene without a filter takes the CLEAR entry, and the rate follows the inverse
   # square of the scene's Sun distance from the table's 5.2 AU, as the Cassini entries'
   # rates do (#1701).  A scene takes Jupiter's distance unless it states one.
   #
@@ -173,7 +173,7 @@ gossi:
   # Optics Cover On (gain state 2)", gives DN per ms of a surface of unit reflectivity at
   # 5.2 AU: CLEAR 12.46, GREEN 2.063, RED 2.336, VIOLET 0.2002, IR-7560 0.3259, IR-9680
   # 0.03466, IR-7270 0.1913, and IR-8890 0.04817.  optics_cover_factor is each value over
-  # Table 3-8's, to four figures, which a scene applies with detector.optics_cover.
+  # Table 3-8's, to four figures, applied by a scene with detector.optics_cover.
   filters:
     throughput_e_per_s_per_if:
       CLEAR: 12100000.0
@@ -186,7 +186,7 @@ gossi:
       IR-9680: 42400.0
     clear: CLEAR
     # The Sun distance at which Table 3-8 holds ("for solar illumination at a range of
-    # 5.2 A.U."), and the body whose distance a scene that states none takes.
+    # 5.2 A.U."), and the body whose distance is taken by a scene that states none.
     reference_sun_distance_au: 5.2
     default_sun_distance_body: JUPITER
     optics_cover_factor:

@@ -895,7 +895,7 @@ class InstrumentEntry:
         self._check_mode_chains()
 
     def _check_effective_wavelengths(self) -> None:
-        """Check that each wavelength belongs to a filter the entry catalogs."""
+        """Check that each wavelength belongs to a filter of the entry."""
         stated = self.effective_wavelength_nm
         if stated is None:
             return

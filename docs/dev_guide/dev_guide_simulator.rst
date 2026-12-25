@@ -2046,10 +2046,10 @@ The keys of an entry, all directly under the instrument's top-level key:
        measured Minnaert curve; ``util/passbands/build_passbands.py`` builds the
        tables from the camera team's calibration files), optionally
        ``reference_sun_distance_au`` and ``default_sun_distance_body`` (the Sun
-       distance at which the table holds, and the body whose distance a scene
-       takes when it states none), and optionally ``optics_cover_factor`` (each
+       distance at which the table holds, and the body whose distance is
+       taken by a scene that states none), and optionally ``optics_cover_factor`` (each
        combination's rate with the camera's optics cover on over its rate with it
-       off, which a scene applies with ``detector.optics_cover``).
+       off, applied by a scene with ``detector.optics_cover``).
    * - ``effective_wavelength_nm``
      - no
      - The wavelength in nm of each filter, from a published source, keyed by the

@@ -677,8 +677,8 @@ the entry's names are the label's ``FILTER_NAME`` spellings, matched here by wav
      - 0.96 to 1.0
      - 986
 
-The values are center wavelengths of the filters, not effective wavelengths, and the
-catalog gives no effective wavelength. The catalog prints the lower limit of
+The catalog lists only the center wavelength of each filter, not an effective
+wavelength. The catalog prints the lower limit of
 ``METHANE8890`` as 0.779, which is far below its center. Every filter of the table has a
 value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lies
 nearest the 633.8 nm curve of Saturn's row in the albedo table.
