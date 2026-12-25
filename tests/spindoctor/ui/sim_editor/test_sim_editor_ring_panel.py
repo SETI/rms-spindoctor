@@ -20,6 +20,7 @@ except (ImportError, OSError) as exc:
 
 from tests.spindoctor.ui.sim_editor.sim_editor_rows import set_row
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
@@ -36,26 +37,26 @@ _FULL_RING_SYSTEM: dict[str, Any] = {
     'azimuthal': {
         'spokes': {
             'count': 3,
-            'r_inner_px': 30.0,
-            'r_outer_px': 45.0,
+            'r_inner_km': 30.0,
+            'r_outer_km': 45.0,
             'contrast': 0.2,
             'width_deg': 5.0,
         }
     },
-    'moonlets': [{'a_px': 40.0, 'lam_deg': 10.0, 'amplitude': 1.0}],
+    'moonlets': [{'a_km': 40.0, 'lam_deg': 10.0, 'amplitude': 1.0}],
     'features': [
         {
             'name': 'Inner',
             'kind': 'ramp',
             'tau': 1.0,
-            'width_px': 6.0,
+            'width_km': 6.0,
             'side': 'in',
             'albedo': 0.4,
-            'orbit': {'a_px': 30.0, 'ae_px': 2.0, 'modes': [{'m': 2, 'amp_px': 1.0}]},
-            'orbit_error': {'delta_a_px': 1.0},
-            'declared_orbit_sigma': {'sigma_a_px': 0.5},
+            'orbit': {'a_km': 30.0, 'ae_km': 2.0, 'modes': [{'m': 2, 'amp_km': 1.0}]},
+            'orbit_error': {'delta_a_km': 1.0},
+            'declared_orbit_sigma': {'sigma_a_km': 0.5},
         },
-        {'name': 'Outer', 'kind': 'edge', 'tau': 0.5, 'orbit': {'a_px': 50.0}},
+        {'name': 'Outer', 'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 50.0}},
     ],
 }
 
@@ -148,18 +149,23 @@ def test_the_ring_system_page_is_on_the_first_feature_only(model: Any) -> None:
 
 
 def test_an_added_ring_sets_only_its_required_keys(model: Any) -> None:
-    """A ring added with the add button sets its name and the keys that a ringlet needs."""
+    """A ring added with the add button sets its name, its range, and the keys a ringlet needs.
+
+    The range puts one ring-plane pixel at about 1 km, rounded to 0.1 km so that the range
+    controls show it exactly.
+    """
     model.apply_scene(dict(_FRAME))
     model.object_tabs.add_ring()
     assert model.sim_params['ring_system'] == {
         'geometry': {'opening_deg_obs': 90.0},
+        'range_km': round(1.0 / resolve_frame_rad_per_px('generic', 1), 1),
         'features': [
             {
                 'name': 'Ring1',
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 20.0,
-                'orbit': {'a_px': 100.0},
+                'width_km': 20.0,
+                'orbit': {'a_km': 100.0},
             }
         ],
     }
@@ -209,7 +215,7 @@ def test_an_unset_feature_row_shows_the_renderers_value(
 def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
     """The ring system's unset center shows the frame center, even on a refused scene."""
     refused = copy.deepcopy(_FULL_RING_SYSTEM)
-    refused['features'][1]['width_px'] = 3.0
+    refused['features'][1]['width_km'] = 3.0
     _loaded(model, refused)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_u']
     assert row.editor.value() == pytest.approx(70.0)
@@ -218,7 +224,7 @@ def test_an_unset_center_shows_the_frame_center(model: Any) -> None:
 def test_a_shape_key_the_kind_does_not_take_is_grayed_out(model: Any) -> None:
     """An edge feature's width row is grayed out, with the kinds that take it."""
     _loaded(model, _FULL_RING_SYSTEM)
-    row = model.object_tabs.ring_panels[1].rows()['width_px']
+    row = model.object_tabs.ring_panels[1].rows()['width_km']
     assert row.unavailable == (
         'The edge kind does not take this key. Kinds that take it: ringlet, gap, ramp.'
     )
@@ -229,27 +235,58 @@ def test_a_kind_switch_keeps_a_set_shape_key(model: Any) -> None:
     panel = _loaded(model, _FULL_RING_SYSTEM)
     panel.rows()['kind'].editor.setCurrentText('edge')
     model.display.update_image()
-    assert 'width_px' in panel.refusal.text()
+    assert 'width_km' in panel.refusal.text()
 
 
 def test_a_set_key_the_kind_does_not_take_can_be_cleared(model: Any) -> None:
     """A required shape key that the new kind does not take keeps its check box enabled."""
     panel = _loaded(model, _FULL_RING_SYSTEM)
     panel.rows()['kind'].editor.setCurrentText('edge')
-    assert panel.rows()['width_px'].set_check.isEnabled()
+    assert panel.rows()['width_km'].set_check.isEnabled()
 
 
 def test_a_kind_switch_writes_only_the_kind(model: Any) -> None:
     """Switching a kind leaves the new kind's required keys for the operator to set."""
     _loaded(model, _FULL_RING_SYSTEM)
     model.object_tabs.ring_panels[1].rows()['kind'].editor.setCurrentText('wave')
-    assert 'wavelength_px' not in model.sim_params['ring_system']['features'][1]
+    assert 'wavelength_km' not in model.sim_params['ring_system']['features'][1]
 
 
 def test_the_eccentric_amplitude_stays_below_the_semimajor_axis(model: Any) -> None:
     """The largest eccentric amplitude offered gives a closed orbit."""
     panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
-    row = panel.rows()['orbit.ae_px']
+    row = panel.rows()['orbit.ae_km']
+    row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_eccentric_amplitude_bound_is_the_row_precision(model: Any) -> None:
+    """The amplitude may come within the row's smallest increment of the semimajor axis."""
+    panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
+    rows = panel.rows()
+    a = rows['orbit.a_km'].editor.value()
+    precision = 10.0 ** -rows['orbit.ae_km'].editor.decimals()
+    assert rows['orbit.ae_km'].editor.maximum() == pytest.approx(a - precision)
+
+
+def test_the_eccentric_amplitude_bound_follows_a_finer_loaded_axis(model: Any) -> None:
+    """A loaded semimajor axis finer than its control shows bounds the amplitude below it."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    system['features'][0]['orbit']['a_km'] = 29.996
+    panel = _loaded_with_planet(model, system)
+    row = panel.rows()['orbit.ae_km']
+    row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_amplitude_error_bound_follows_the_drawn_sum(model: Any) -> None:
+    """The largest amplitude error offered keeps the drawn amplitude below the axis when the
+    difference that bounds it rounds onto the control's grid."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    system['features'][0]['orbit'] = {'a_km': 30.0, 'ae_km': 25.4}
+    system['features'][0]['orbit_error'] = {'delta_ae_km': 0.0}
+    panel = _loaded_with_planet(model, system)
+    row = panel.rows()['orbit_error.delta_ae_km']
     row.editor.setValue(row.editor.maximum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -257,7 +294,7 @@ def test_the_eccentric_amplitude_stays_below_the_semimajor_axis(model: Any) -> N
 def test_the_semimajor_axis_stays_above_the_eccentric_amplitude(model: Any) -> None:
     """The smallest semimajor axis offered gives a closed orbit."""
     panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
-    row = panel.rows()['orbit.a_px']
+    row = panel.rows()['orbit.a_km']
     row.editor.setValue(row.editor.minimum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -265,7 +302,7 @@ def test_the_semimajor_axis_stays_above_the_eccentric_amplitude(model: Any) -> N
 def test_the_orbit_error_keeps_the_semimajor_axis_positive(model: Any) -> None:
     """The most negative semimajor-axis error offered keeps the drawn orbit valid."""
     panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
-    row = panel.rows()['orbit_error.delta_a_px']
+    row = panel.rows()['orbit_error.delta_a_km']
     row.editor.setValue(row.editor.minimum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -273,50 +310,61 @@ def test_the_orbit_error_keeps_the_semimajor_axis_positive(model: Any) -> None:
 def test_the_orbit_error_keeps_the_eccentric_amplitude_below_the_axis(model: Any) -> None:
     """The largest eccentric-amplitude error offered keeps the drawn orbit closed."""
     panel = _loaded_with_planet(model, _FULL_RING_SYSTEM)
-    _set(panel.rows()['orbit_error.delta_ae_px'], 1.0e6)
+    _set(panel.rows()['orbit_error.delta_ae_km'], 1.0e6)
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
 def test_the_spoke_radii_cannot_cross(model: Any) -> None:
     """The spokes' inner radius stops below their outer radius."""
     _loaded_with_planet(model, _FULL_RING_SYSTEM)
-    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_inner_px']
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_inner_km']
     row.editor.setValue(row.editor.maximum())
+    validate_sim_params(copy.deepcopy(model.sim_params))
+
+
+def test_the_outer_spoke_radius_stays_above_a_large_inner_radius(model: Any) -> None:
+    """At a radius of tens of thousands of km the outer spoke radius stops above the
+    inner one, where a fixed rounding tolerance is finer than the arithmetic."""
+    system = copy.deepcopy(_FULL_RING_SYSTEM)
+    system['azimuthal']['spokes'].update({'r_inner_km': 70000.0002, 'r_outer_km': 80000.0})
+    _loaded_with_planet(model, system)
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_km']
+    row.editor.setValue(row.editor.minimum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
 
 def test_a_loaded_orbit_is_not_clipped_by_the_previous_scene(model: Any) -> None:
     """A feature loaded after a large orbit shows its own semimajor axis."""
     big = copy.deepcopy(_FULL_RING_SYSTEM)
-    big['features'][0]['orbit'] = {'a_px': 100.0, 'ae_px': 80.0}
+    big['features'][0]['orbit'] = {'a_km': 100.0, 'ae_km': 80.0}
     _loaded(model, big)
     small = copy.deepcopy(_FULL_RING_SYSTEM)
-    small['features'][0]['orbit'] = {'a_px': 10.0, 'ae_px': 1.0}
+    small['features'][0]['orbit'] = {'a_km': 10.0, 'ae_km': 1.0}
     panel = _loaded(model, big)
     panel.load({**_FRAME, 'ring_system': small})
-    assert panel.rows()['orbit.a_px'].editor.value() == 10.0
-    assert panel.block()['orbit']['a_px'] == 10.0
+    assert panel.rows()['orbit.a_km'].editor.value() == 10.0
+    assert panel.block()['orbit']['a_km'] == 10.0
 
 
 def test_loaded_spoke_radii_are_not_clipped_by_the_previous_scene(model: Any) -> None:
     """A ring system loaded after wide spokes shows its own outer radius."""
     wide = copy.deepcopy(_FULL_RING_SYSTEM)
-    wide['azimuthal']['spokes'].update({'r_inner_px': 80.0, 'r_outer_px': 90.0})
+    wide['azimuthal']['spokes'].update({'r_inner_km': 80.0, 'r_outer_km': 90.0})
     _loaded(model, wide)
     narrow = copy.deepcopy(_FULL_RING_SYSTEM)
-    narrow['azimuthal']['spokes'].update({'r_inner_px': 5.0, 'r_outer_px': 9.0})
+    narrow['azimuthal']['spokes'].update({'r_inner_km': 5.0, 'r_outer_km': 9.0})
     model.object_tabs.ring_system_panel.load({**_FRAME, 'ring_system': narrow})
-    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_px']
+    row = model.object_tabs.ring_system_panel.controls.all_rows()['azimuthal.spokes.r_outer_km']
     assert row.editor.value() == 9.0
 
 
 def test_the_semimajor_axis_limit_includes_the_planted_error(model: Any) -> None:
     """The smallest semimajor axis offered keeps the drawn axis positive."""
     ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
-    ring_system['features'][0]['orbit'] = {'a_px': 100.0}
-    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -50.0}
+    ring_system['features'][0]['orbit'] = {'a_km': 100.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_km': -50.0}
     panel = _loaded_with_planet(model, ring_system)
-    row = panel.rows()['orbit.a_px']
+    row = panel.rows()['orbit.a_km']
     row.editor.setValue(row.editor.minimum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -324,10 +372,10 @@ def test_the_semimajor_axis_limit_includes_the_planted_error(model: Any) -> None
 def test_the_eccentric_amplitude_limit_includes_the_planted_error(model: Any) -> None:
     """The largest eccentric amplitude offered keeps the drawn orbit closed."""
     ring_system = copy.deepcopy(_FULL_RING_SYSTEM)
-    ring_system['features'][0]['orbit'] = {'a_px': 30.0, 'ae_px': 2.0}
-    ring_system['features'][0]['orbit_error'] = {'delta_a_px': -10.0, 'delta_ae_px': 3.0}
+    ring_system['features'][0]['orbit'] = {'a_km': 30.0, 'ae_km': 2.0}
+    ring_system['features'][0]['orbit_error'] = {'delta_a_km': -10.0, 'delta_ae_km': 3.0}
     panel = _loaded_with_planet(model, ring_system)
-    row = panel.rows()['orbit.ae_px']
+    row = panel.rows()['orbit.ae_km']
     row.editor.setValue(row.editor.maximum())
     validate_sim_params(copy.deepcopy(model.sim_params))
 
@@ -352,29 +400,29 @@ def _hidden_shape_ring_system() -> dict[str, Any]:
                 'name': 'Band',
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 6.0,
-                'orbit': {'a_px': 30.0},
+                'width_km': 6.0,
+                'orbit': {'a_km': 30.0},
                 'orbit_error': {
-                    'extra_modes': [{'m': 7, 'amp_px': 1.5, 'peri_deg': 20.0}],
+                    'extra_modes': [{'m': 7, 'amp_km': 1.5, 'peri_deg': 20.0}],
                     'edge_wave': {
-                        'amp_px': 0.5,
-                        'wavelength_px': 9.0,
+                        'amp_km': 0.5,
+                        'wavelength_km': 9.0,
                         'edge_wave_damping_deg': 40.0,
                     },
                 },
-                'shape_error': {'delta_tau': 0.2, 'delta_width_px': 1.0},
+                'shape_error': {'delta_tau': 0.2, 'delta_width_km': 1.0},
             },
             {
                 'name': 'Haze',
                 'kind': 'envelope',
                 'tau': 0.5,
-                'orbit': {'a_px': 60.0},
+                'orbit': {'a_km': 60.0},
                 'profile': [
-                    {'offset_px': -4.0, 'level': 0.0},
-                    {'offset_px': 0.0, 'level': 1.0},
+                    {'offset_km': -4.0, 'level': 0.0},
+                    {'offset_km': 0.0, 'level': 1.0},
                 ],
                 'shape_error': {
-                    'profile_errors': [{'delta_offset_px': -0.5}, {'delta_level': 0.1}]
+                    'profile_errors': [{'delta_offset_km': -0.5}, {'delta_level': 0.1}]
                 },
             },
         ],
@@ -401,7 +449,7 @@ def test_the_width_error_row_is_on_the_errors_page(model: Any) -> None:
     """The width error has a row among the feature's rows."""
     panel = _loaded(model, _hidden_shape_ring_system())
     errors = next(group for keys, group in panel.groups if 'shape_error' in keys)
-    assert 'shape_error.delta_width_px' in errors.all_rows()
+    assert 'shape_error.delta_width_km' in errors.all_rows()
 
 
 def test_profile_errors_are_added_and_edited_per_sample(model: Any) -> None:
@@ -415,10 +463,10 @@ def test_profile_errors_are_added_and_edited_per_sample(model: Any) -> None:
     entries.add_button.click()
     entries.add_button.click()
     for entry, value in zip(entries.entry_controls, (-0.5, 0.25), strict=True):
-        _set(entry.rows['delta_offset_px'], value)
+        _set(entry.rows['delta_offset_km'], value)
     panel.save(model.sim_params)
     saved = model.sim_params['ring_system']['features'][1]['shape_error']
-    assert saved == {'profile_errors': [{'delta_offset_px': -0.5}, {'delta_offset_px': 0.25}]}
+    assert saved == {'profile_errors': [{'delta_offset_km': -0.5}, {'delta_offset_km': 0.25}]}
 
 
 def _populated_ring_system() -> dict[str, Any]:
@@ -431,7 +479,7 @@ def _populated_ring_system() -> dict[str, Any]:
             'tau_gain': [-0.5, 2.0],
             'lon_range_deg': [10.0, 200.0],
         },
-        'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_px': [-1.0, 1.0]},
+        'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_km': [-1.0, 1.0]},
     }
     return ring_system
 
@@ -452,7 +500,7 @@ def test_a_population_can_be_removed(model: Any) -> None:
     population = controls['structure'].nested['structure'].nested['clump_population']
     population.parentWidget().findChild(QPushButton).click()
     saved = model.sim_params['ring_system']['features'][0]['structure']
-    assert saved == {'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_px': [-1.0, 1.0]}}
+    assert saved == {'kink_population': {'count': 5, 'fwhm_deg': [3.0, 9.0], 'amp_km': [-1.0, 1.0]}}
 
 
 def _rename(panel: Any, text: str) -> None:
@@ -517,14 +565,6 @@ def test_spk_error_shows_a_missing_ring_range_on_the_system_page(model: Any) -> 
     _loaded_with_planet(model, no_range, spk_error={'dv_px': 1.0})
     model.display.update_image()
     assert 'range_km' in model.object_tabs.ring_system_panel.refusal.text()
-
-
-def test_spk_error_leaves_a_missing_ring_range_unset(model: Any) -> None:
-    """Turning on the ephemeris error leaves the ring system's range for the operator."""
-    model.apply_scene(dict(_FRAME))
-    model.object_tabs.add_ring()
-    model._spk_error_panel.controls.rows['dv_px'].set_check.setChecked(True)
-    assert 'range_km' not in model.sim_params['ring_system']
 
 
 def test_deleting_the_last_feature_is_refused_while_moonlets_exist(model: Any) -> None:
@@ -642,7 +682,7 @@ def test_a_refusal_blanks_an_unset_feature_row(model: Any) -> None:
 
 
 def test_the_ring_systems_range_shows_the_scale_and_outermost_radius(model: Any) -> None:
-    """A feature given in pixels shows its radius in km at the range's scale."""
+    """The outermost feature shows its radius in pixels at the range's scale."""
     _loaded_with_planet(
         model,
         {
@@ -652,15 +692,15 @@ def test_the_ring_systems_range_shows_the_scale_and_outermost_radius(model: Any)
         },
     )
     # The generic frame spans 1 arcsec per pixel, so 1e6 km gives 4.848 km per pixel, and
-    # the outermost feature at 50 pixels is 242.4 km out.
+    # the outermost feature at 50 km is 10.31 pixels out.
     assert model.object_tabs.ring_system_panel.range_info.text() == (
-        '4.848 km per pixel; outermost feature at 50 px (242.41 km)'
+        '4.848 km per pixel; outermost feature at 10.313 px (50 km)'
     )
 
 
 def test_a_refusal_clears_the_ring_systems_range_info(model: Any) -> None:
     """The scale and radius beside the range are cleared while the scene is refused."""
-    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_px': 50.0}}
+    feature = {'kind': 'edge', 'tau': 0.5, 'orbit': {'a_km': 50.0}}
     _loaded_with_planet(
         model, {'range_km': 1e6, 'geometry': {'opening_deg_obs': 30.0}, 'features': [feature]}
     )

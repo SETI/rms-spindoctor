@@ -107,14 +107,13 @@ scene's. The planet that carries a ring system sits at the
 ring system's ``range_km``, so its center and the ring center coincide; every other body sits
 at its own range.
 
-A ring system with a ``range_km`` is drawn in perspective by a pinhole camera in the renderer,
+A ring system is drawn in perspective by a pinhole camera at its ``range_km`` in the renderer,
 and oops models the same camera. Its focal length is the reciprocal of the frame's angular
 scale in pixels, which is the ring's range over its km per pixel. The two drawings agree to
 rounding, so the radius oops reads at a pixel is the radius the renderer drew there. That
 agreement matters because the navigator predicts the rings from oops: a difference between
 the two radii would be a prediction error before the navigator measures anything, and the
-simulator would count it against the navigator. A ring system without a ``range_km`` is drawn
-orthographically in ring-plane pixels and is not in oops.
+simulator would count it against the navigator.
 
 The planet that carries the ring system sits at its distance from the camera along the line of
 sight through its pixel. The ring center sits on that same line,

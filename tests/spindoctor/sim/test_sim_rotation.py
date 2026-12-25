@@ -116,10 +116,10 @@ _CHIRAL_RING_SYSTEM = ring_system_block(
         {
             'kind': 'ringlet',
             'tau': 1.0,
-            'width_px': 6.0,
+            'width_km': 6.0,
             'orbit': {
-                'a_px': 25.0,
-                'ae_px': 1.0,
+                'a_km': 25.0,
+                'ae_km': 1.0,
                 'long_peri_deg': 15.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -221,7 +221,7 @@ def test_offset_moves_a_perspective_ring_pattern_as_a_whole() -> None:
 
 def _ring_system_at(center_v: float, center_u: float) -> dict[str, object]:
     """A face-on circular ringlet centered on ``(center_v, center_u)``."""
-    feature = {'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 20.0}}
+    feature = {'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 20.0}}
     return ring_system_block(center_v, center_u, [feature])
 
 

@@ -792,14 +792,12 @@ class RenderDisplay:
                     range_val = inv.get(body_name, {}).get('range', float('inf'))
                     objects.append((range_val, 'body', idx, body_masks[idx]))
 
-        # Add the ring system.  range_km is the only depth key; a system
-        # without one has no depth relation to bodies, so it hit-tests as
-        # farthest here.  A hit selects the first feature's tab (the one
-        # carrying the shared system controls).
+        # Add the ring system.  range_km is the only depth key.  A hit selects the first
+        # feature's tab (the one carrying the shared system controls).
         ring_masks = self.last_meta.get('ring_masks', [])
         ring_system = shown.get('ring_system')
         if ring_masks and isinstance(ring_system, dict) and scene_ring_features(self._scene()):
-            range_val = float(ring_system.get('range_km') or float('inf'))
+            range_val = float(ring_system['range_km'])
             objects.append((range_val, 'ring', 0, ring_masks[0]))
 
         # Sort by range (near to far = ascending range)

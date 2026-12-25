@@ -288,8 +288,8 @@ def _band_caster(
     feature = {
         'kind': 'ringlet',
         'tau': band['tau'],
-        'width_px': band['outer'] - band['inner'],
-        'orbit': {'a_px': band['inner']},
+        'width_km': band['outer'] - band['inner'],
+        'orbit': {'a_km': band['inner']},
     }
     maps = render_ring_mapping(
         (128, 128),
@@ -326,8 +326,8 @@ def _perspective_band(
     feature = {
         'kind': 'ringlet',
         'tau': band['tau'],
-        'width_px': band['outer'] - band['inner'],
-        'orbit': {'a_px': band['inner']},
+        'width_km': band['outer'] - band['inner'],
+        'orbit': {'a_km': band['inner']},
     }
     maps = render_ring_mapping(
         (128, 128),
@@ -528,8 +528,8 @@ def test_planet_shadow_on_the_rings_in_perspective_leaves_every_pixel_finite() -
     feature = {
         'kind': 'ringlet',
         'tau': band['tau'],
-        'width_px': band['outer'] - band['inner'],
-        'orbit': {'a_px': band['inner']},
+        'width_km': band['outer'] - band['inner'],
+        'orbit': {'a_km': band['inner']},
     }
     maps = render_ring_mapping(
         (96, 96),
@@ -563,10 +563,10 @@ def test_band_shadow_takes_the_propeller_optical_depth() -> None:
     depth of 0.5; the other lobe adds a disturbance of 5e-5 there.
     """
     moonlet = {
-        'a_px': 32.0,
+        'a_km': 32.0,
         'lam_deg': 40.0,
         'amplitude': 0.0,
-        'propeller': {'length_deg': 10.0, 'width_px': 0.5, 'contrast': -0.8},
+        'propeller': {'length_deg': 10.0, 'width_km': 0.5, 'contrast': -0.8},
     }
     caster, _ = _band_caster(
         opening_deg_obs=30.0, illumination=180.0, phase=60.0, moonlets=[moonlet]

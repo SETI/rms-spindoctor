@@ -39,7 +39,7 @@ _CENTER = 48.5
 
 def _sheet(tau: float = 1.0) -> dict[str, Any]:
     """A broad face-on sheet covering radii 5..40."""
-    return {'kind': 'ringlet', 'tau': tau, 'width_px': 35.0, 'orbit': {'a_px': 5.0}}
+    return {'kind': 'ringlet', 'tau': tau, 'width_km': 35.0, 'orbit': {'a_km': 5.0}}
 
 
 def _render(system_extra: dict[str, Any], *, spokes_seed: int = 0) -> RingSystemMaps:
@@ -86,8 +86,8 @@ def _spoked(seed: int) -> RingSystemMaps:
             'azimuthal': {
                 'spokes': {
                     'count': 5,
-                    'r_inner_px': 10.0,
-                    'r_outer_px': 35.0,
+                    'r_inner_km': 10.0,
+                    'r_outer_km': 35.0,
                     'contrast': -0.6,
                     'width_deg': 15.0,
                 }
@@ -116,15 +116,15 @@ def test_spokes_reseed_with_the_stream_seed() -> None:
 
 
 def test_spoke_field_respects_its_radial_band() -> None:
-    """Outside r_inner_px..r_outer_px the sheet is untouched."""
+    """Outside r_inner_km..r_outer_km the sheet is untouched."""
     base = _render({})
     spoked = _render(
         {
             'azimuthal': {
                 'spokes': {
                     'count': 8,
-                    'r_inner_px': 20.0,
-                    'r_outer_px': 30.0,
+                    'r_inner_km': 20.0,
+                    'r_outer_km': 30.0,
                     'contrast': -0.9,
                     'width_deg': 30.0,
                 }
@@ -132,13 +132,13 @@ def test_spoke_field_respects_its_radial_band() -> None:
         },
         spokes_seed=3,
     )
-    # 8 px along +u sits at ring radius 8, well inside r_inner_px.
+    # 8 px along +u sits at ring radius 8, well inside r_inner_km.
     assert spoked.intensity[48, 56] == pytest.approx(base.intensity[48, 56], rel=1e-12)
 
 
 def test_moonlet_disc_emits_and_occults() -> None:
     """The disc replaces ring emission with its own and zeroes the screen."""
-    moonlet = {'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 2.0, 'amplitude': 0.9}
+    moonlet = {'a_km': 20.0, 'lam_deg': 0.0, 'radius_km': 2.0, 'amplitude': 0.9}
     maps = _render({'moonlets': [moonlet]})
     assert maps.intensity[_PIXEL_LAM_0] == pytest.approx(0.9, rel=1e-12)
     assert maps.transmission[_PIXEL_LAM_0] == 0.0
@@ -147,7 +147,7 @@ def test_moonlet_disc_emits_and_occults() -> None:
 
 def test_moonlet_in_an_empty_gap_still_composites() -> None:
     """A moonlet with no tau under it joins the mask (it must composite)."""
-    moonlet = {'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 2.0, 'amplitude': 0.9}
+    moonlet = {'a_km': 20.0, 'lam_deg': 0.0, 'radius_km': 2.0, 'amplitude': 0.9}
     maps = _render({'features': [], 'moonlets': [moonlet]})
     assert bool(maps.mask[_PIXEL_LAM_0])
     assert maps.intensity[_PIXEL_LAM_0] == pytest.approx(0.9, rel=1e-12)
@@ -173,7 +173,7 @@ def test_moonlet_extinguishes_a_background_star() -> None:
                     _CENTER,
                     _CENTER,
                     [],
-                    moonlets=[{'a_px': 20.0, 'lam_deg': 0.0, 'radius_px': 3.0, 'amplitude': 0.0}],
+                    moonlets=[{'a_km': 20.0, 'lam_deg': 0.0, 'radius_km': 3.0, 'amplitude': 0.0}],
                 ),
             )
         )
@@ -186,11 +186,11 @@ def test_moonlet_extinguishes_a_background_star() -> None:
 def test_propeller_carves_local_tau_dips() -> None:
     """Negative contrast opens partial gaps straddling the moonlet."""
     moonlet = {
-        'a_px': 20.0,
+        'a_km': 20.0,
         'lam_deg': 90.0,
-        'radius_px': 1.0,
+        'radius_km': 1.0,
         'amplitude': 0.2,
-        'propeller': {'length_deg': 30.0, 'width_px': 3.0, 'contrast': -0.9},
+        'propeller': {'length_deg': 30.0, 'width_km': 3.0, 'contrast': -0.9},
     }
     base = _render({})
     with_prop = _render({'moonlets': [moonlet]})
@@ -217,8 +217,8 @@ def test_full_scene_with_spokes_renders_deterministically() -> None:
                 azimuthal={
                     'spokes': {
                         'count': 4,
-                        'r_inner_px': 10.0,
-                        'r_outer_px': 35.0,
+                        'r_inner_km': 10.0,
+                        'r_outer_km': 35.0,
                         'contrast': -0.5,
                         'width_deg': 12.0,
                     }
@@ -249,8 +249,8 @@ def _feature(kind: str = 'ringlet', **extra: Any) -> dict[str, Any]:
     feature: dict[str, Any] = {
         'kind': kind,
         'tau': 1.0,
-        'orbit': {'a_px': 15.0},
-        'width_px': 10.0,
+        'orbit': {'a_km': 15.0},
+        'width_km': 10.0,
     }
     feature.update(extra)
     return feature
@@ -324,7 +324,7 @@ def test_an_arc_taper_leaves_the_middle_at_full_depth() -> None:
 
 def test_a_gap_with_an_arc_cuts_the_sheet_only_inside_the_arc() -> None:
     """A gap on a sheet empties the arc and leaves the rest of the sheet."""
-    sheet = _feature(width_px=30.0, orbit={'a_px': 8.0})
+    sheet = _feature(width_km=30.0, orbit={'a_km': 8.0})
     gap = _feature('gap', structure=_ARC)
     maps = _render_features([sheet, gap])
     assert bool(maps.mask[_probe(250.0)])
@@ -332,15 +332,15 @@ def test_a_gap_with_an_arc_cuts_the_sheet_only_inside_the_arc() -> None:
 
 def test_a_gap_with_an_arc_empties_the_sheet_inside_the_arc() -> None:
     """A gap on a sheet with a gap arc has full transmission in the arc."""
-    sheet = _feature(width_px=30.0, orbit={'a_px': 8.0})
+    sheet = _feature(width_km=30.0, orbit={'a_km': 8.0})
     gap = _feature('gap', structure=_ARC)
     assert _render_features([sheet, gap]).transmission[_probe(60.0)] == 1.0
 
 
 def test_an_envelope_with_an_arc_draws_nothing_outside_the_arc() -> None:
     """A smooth envelope with an arc has zero optical depth outside it."""
-    envelope = _feature('envelope', fwhm_px=8.0, orbit={'a_px': 20.0}, structure=_ARC)
-    del envelope['width_px']
+    envelope = _feature('envelope', fwhm_km=8.0, orbit={'a_km': 20.0}, structure=_ARC)
+    del envelope['width_km']
     assert not bool(_render_features([envelope]).mask[_probe(250.0)])
 
 
@@ -403,35 +403,35 @@ def test_a_kink_moves_the_radius_nowhere_far_from_it() -> None:
 
 def _narrow_pair(kink: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
     """A band from 20 to 24 drawn without structure and with ``kink``."""
-    band = _feature(width_px=4.0, orbit={'a_px': 20.0})
+    band = _feature(width_km=4.0, orbit={'a_km': 20.0})
     kinked = {**band, 'structure': {'kinks': [kink]}}
     return _render_features([band]), _render_features([kinked])
 
 
 def test_a_kink_moves_the_drawn_band_at_its_longitude() -> None:
     """A kink of 3 px at 90 degrees empties the pixel at radius 21 there."""
-    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3.0})
     assert bool(plain.mask[_probe(90.0, 21.0)])
     assert not bool(kinked.mask[_probe(90.0, 21.0)])
 
 
 def test_a_kink_moves_the_band_outer_edge_too() -> None:
     """The same kink fills the pixel at radius 26, outside the plain band."""
-    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3.0})
     assert not bool(plain.mask[_probe(90.0, 26.0)])
     assert bool(kinked.mask[_probe(90.0, 26.0)])
 
 
 def test_a_kink_leaves_the_band_unchanged_far_from_it() -> None:
     """Opposite the kink the intensity is bit for bit the plain band's."""
-    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0})
+    plain, kinked = _narrow_pair({'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3.0})
     assert kinked.intensity[_probe(270.0, 21.0)] == plain.intensity[_probe(270.0, 21.0)]
 
 
 def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
-    """A kink of 3000 km at 1000 km per pixel draws the same frame as a kink of 3 px."""
+    """A kink of 3000 km at 1000 km per pixel draws the same frame as a kink of 3 km at 1 km."""
     kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0}
-    band = _feature(width_px=4.0, orbit={'a_km': 20000.0})
+    band = _feature(width_km=4000.0, orbit={'a_km': 20000.0})
     system = ring_system_block(
         _CENTER,
         _CENTER,
@@ -446,7 +446,7 @@ def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
         node_deg=0.0,
         km_per_pixel=1000.0,
     )
-    _, in_pixels = _narrow_pair({**kink, 'amp_px': 3.0})
+    _, in_pixels = _narrow_pair({**kink, 'amp_km': 3.0})
     assert not bool(maps.mask[_probe(90.0, 21.0)])
     assert bool(maps.mask[_probe(90.0, 26.0)])
     np.testing.assert_allclose(maps.intensity, in_pixels.intensity, rtol=1e-12, atol=0.0)
@@ -454,8 +454,8 @@ def test_a_kink_in_km_is_scaled_by_the_ring_system() -> None:
 
 def _two_bands(structure: dict[str, Any]) -> tuple[RingSystemMaps, RingSystemMaps]:
     """Two bands, 12 to 18 and 24 to 30, with ``structure`` on the first only."""
-    inner = _feature(width_px=6.0, orbit={'a_px': 12.0})
-    outer = _feature(width_px=6.0, orbit={'a_px': 24.0})
+    inner = _feature(width_km=6.0, orbit={'a_km': 12.0})
+    outer = _feature(width_km=6.0, orbit={'a_km': 24.0})
     return (
         _render_features([inner, outer]),
         _render_features([{**inner, 'structure': structure}, outer]),
@@ -469,8 +469,8 @@ _FEATURE_SPOKES = {
     'azimuthal': {
         'spokes': {
             'count': 6,
-            'r_inner_px': 10.0,
-            'r_outer_px': 32.0,
+            'r_inner_km': 10.0,
+            'r_outer_km': 32.0,
             'contrast': -0.8,
             'width_deg': 40.0,
         }
@@ -523,8 +523,8 @@ def test_feature_spokes_leave_the_transmission_unchanged() -> None:
 
 def test_two_features_draw_their_spokes_at_different_longitudes() -> None:
     """Each feature's spokes come from its own stream; swapping the two bands changes both."""
-    inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
-    outer = _feature(width_px=6.0, orbit={'a_px': 24.0}, structure=_FEATURE_SPOKES)
+    inner = _feature(width_km=6.0, orbit={'a_km': 12.0}, structure=_FEATURE_SPOKES)
+    outer = _feature(width_km=6.0, orbit={'a_km': 24.0}, structure=_FEATURE_SPOKES)
     first = _render_features([inner, outer])
     swapped = _render_features([outer, inner])
     row, col = np.indices(first.intensity.shape)
@@ -546,21 +546,21 @@ def test_a_feature_without_spokes_renders_with_a_negative_spokes_seed() -> None:
 def test_a_zero_tau_neighbor_leaves_a_features_spoke_brightness_unchanged() -> None:
     """A zero-tau ringlet whose edge cuts a pixel leaves the spokes' radial envelope in place."""
     spoked = _feature(
-        width_px=6.0,
-        orbit={'a_px': 20.0},
+        width_km=6.0,
+        orbit={'a_km': 20.0},
         structure={
             'azimuthal': {
                 'spokes': {
                     'count': 3,
-                    'r_inner_px': 22.0,
-                    'r_outer_px': 23.0,
+                    'r_inner_km': 22.0,
+                    'r_outer_km': 23.0,
                     'contrast': -0.8,
                     'width_deg': 120.0,
                 }
             }
         },
     )
-    neighbor = _feature(tau=0.0, width_px=1.0, orbit={'a_px': 22.3})
+    neighbor = _feature(tau=0.0, width_km=1.0, orbit={'a_km': 22.3})
     alone = _render_features([spoked])
     with_neighbor = _render_features([spoked, neighbor])
     np.testing.assert_allclose(with_neighbor.intensity, alone.intensity, rtol=1e-12, atol=0.0)
@@ -568,8 +568,8 @@ def test_a_zero_tau_neighbor_leaves_a_features_spoke_brightness_unchanged() -> N
 
 def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> None:
     """A spoked band draws the same pixels when a second band is appended after it."""
-    inner = _feature(width_px=6.0, orbit={'a_px': 12.0}, structure=_FEATURE_SPOKES)
-    outer = _feature(width_px=6.0, orbit={'a_px': 24.0})
+    inner = _feature(width_km=6.0, orbit={'a_km': 12.0}, structure=_FEATURE_SPOKES)
+    outer = _feature(width_km=6.0, orbit={'a_km': 24.0})
     alone = _render_features([inner])
     appended = _render_features([inner, outer])
     row, col = np.indices(alone.intensity.shape)
@@ -579,8 +579,8 @@ def test_appending_a_feature_keeps_the_spokes_of_the_features_before_it() -> Non
 
 def test_a_feature_modulation_works_on_an_edge() -> None:
     """An edge takes a brightness modulation, which scales its light."""
-    edge = _feature('edge', side='in', orbit={'a_px': 30.0})
-    del edge['width_px']
+    edge = _feature('edge', side='in', orbit={'a_km': 30.0})
+    del edge['width_km']
     plain = _render_features([edge])
     modulated = _render_features([{**edge, 'structure': _FEATURE_MODULATION}])
     assert modulated.intensity[_probe(0.0, 20.0)] == pytest.approx(
@@ -590,16 +590,16 @@ def test_a_feature_modulation_works_on_an_edge() -> None:
 
 def test_a_kink_works_on_an_edge() -> None:
     """A kink moves an edge's radius at its longitude."""
-    edge = _feature('edge', side='in', orbit={'a_px': 20.0})
-    del edge['width_px']
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 3.0}
+    edge = _feature('edge', side='in', orbit={'a_km': 20.0})
+    del edge['width_km']
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 3.0}
     kinked = _render_features([{**edge, 'structure': {'kinks': [kink]}}])
     assert bool(kinked.mask[_probe(90.0, 22.0)])
 
 
 def _ramp(**extra: Any) -> dict[str, Any]:
     """An outward ramp whose optical depth rises from radius 15 to 25 and ends at 25."""
-    ramp = _feature('ramp', side='out', width_px=10.0, **extra)
+    ramp = _feature('ramp', side='out', width_km=10.0, **extra)
     return ramp
 
 
@@ -695,7 +695,7 @@ _CLUMP_POPULATION: dict[str, Any] = {
 _KINK_POPULATION: dict[str, Any] = {
     'count': 12,
     'fwhm_deg': [3.0, 9.0],
-    'amp_px': [-2.0, 2.0],
+    'amp_km': [-2.0, 2.0],
 }
 
 
@@ -742,7 +742,7 @@ def test_drawn_kinks_fall_in_their_ranges() -> None:
     kinks = _drawn_features([_populated()])[0].structure.kinks
     assert len(kinks) == 12
     assert all(3.0 <= k.fwhm_deg <= 9.0 for k in kinks)
-    assert all(-2.0 <= k.amp_px <= 2.0 for k in kinks)
+    assert all(-2.0 <= k.amp_km <= 2.0 for k in kinks)
 
 
 def test_drawn_entries_follow_the_listed_ones() -> None:
@@ -773,8 +773,8 @@ def test_adding_spokes_leaves_the_draws_as_they_are() -> None:
         'azimuthal': {
             'spokes': {
                 'count': 2,
-                'r_inner_px': 15.0,
-                'r_outer_px': 25.0,
+                'r_inner_km': 15.0,
+                'r_outer_km': 25.0,
                 'contrast': 0.4,
                 'width_deg': 10.0,
             }
@@ -837,16 +837,11 @@ def test_the_frame_truth_lists_every_drawn_entry() -> None:
         ('clump_population', {**_CLUMP_POPULATION, 'fwhm_deg': [6.0, 2.0]}, 'smaller value first'),
         ('clump_population', {**_CLUMP_POPULATION, 'fwhm_deg': [0.0, 2.0]}, 'a positive number'),
         ('clump_population', {**_CLUMP_POPULATION, 'tau_gain': [-1.5, 2.0]}, 'tau_gain'),
-        ('kink_population', {**_KINK_POPULATION, 'amp_px': [2.0, -2.0]}, 'smaller value first'),
+        ('kink_population', {**_KINK_POPULATION, 'amp_km': [2.0, -2.0]}, 'smaller value first'),
         (
             'kink_population',
-            {**_KINK_POPULATION, 'amp_km': [1.0, 2.0]},
-            'exactly one of amp_px and amp_km',
-        ),
-        (
-            'kink_population',
-            {**_KINK_POPULATION, 'amp_px': [-1.0e308, 1.0e308]},
-            'amp_px: gives the range .* too large to draw from',
+            {**_KINK_POPULATION, 'amp_km': [-1.0e308, 1.0e308]},
+            'amp_km: gives the range .* too large to draw from',
         ),
         (
             'kink_population',
@@ -871,23 +866,9 @@ def test_a_bad_population_is_refused(key: str, bad: dict[str, Any], message: str
         validate_sim_params(scene)
 
 
-def test_a_kink_population_in_the_other_unit_is_refused() -> None:
-    """A kink population in km on an orbit in pixels is refused."""
-    population = {'count': 3, 'fwhm_deg': [3.0, 9.0], 'amp_km': [-1.0, 1.0]}
-    scene = ring_frame_scene(
-        size=_SIZE,
-        seed=3,
-        ring_system=ring_system_block(
-            _CENTER, _CENTER, [_feature(structure={'kink_population': population})]
-        ),
-    )
-    with pytest.raises(SimSceneValidationError, match='set amp_px instead'):
-        validate_sim_params(scene)
-
-
 def test_drawn_kinks_that_reach_a_zero_radius_are_refused() -> None:
     """Forty kinks of -30 to -29 px across the ring put the orbit at a radius below 0."""
-    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_px': [-30.0, -29.0]}
+    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_km': [-30.0, -29.0]}
     scene = ring_frame_scene(
         size=_SIZE,
         seed=3,
@@ -918,7 +899,7 @@ def test_a_clump_longitude_is_reduced_before_it_becomes_radians() -> None:
 
 def test_a_kink_longitude_is_reduced_before_it_becomes_radians() -> None:
     """A kink at -1e308 degrees is centered at 64 degrees, in radians."""
-    kink = {'lam_deg': -1.0e308, 'fwhm_deg': 1.0, 'amp_px': 1.0}
+    kink = {'lam_deg': -1.0e308, 'fwhm_deg': 1.0, 'amp_km': 1.0}
     feature = typed_ring_feature(_feature(structure={'kinks': [kink]}))
     orbit = drawn_orbit(ring_orbit(feature.orbit, km_per_pixel=1.0), feature, km_per_pixel=1.0)
     assert orbit.kinks[0].lam == math.radians(64.0)
@@ -926,16 +907,16 @@ def test_a_kink_longitude_is_reduced_before_it_becomes_radians() -> None:
 
 def test_an_edge_wave_whose_radius_is_not_finite_is_refused() -> None:
     """A wavelength of 1e-308 px with a kink gives a radius that is not finite: refused."""
-    wave = {'amp_px': 1.0, 'wavelength_px': 1.0e-308, 'edge_wave_damping_deg': 30.0}
-    kink = {'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 1.0}
-    feature = _feature(orbit={'a_px': 20.0, 'edge_wave': wave}, structure={'kinks': [kink]})
+    wave = {'amp_km': 1.0, 'wavelength_km': 1.0e-308, 'edge_wave_damping_deg': 30.0}
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_km': 1.0}
+    feature = _feature(orbit={'a_km': 20.0, 'edge_wave': wave}, structure={'kinks': [kink]})
     with pytest.raises(SimSceneValidationError, match='not a finite number'):
         _validate_features([feature])
 
 
 def test_a_kink_width_whose_spacing_underflows_is_accepted() -> None:
     """A kink of 1e-321 degrees validates: its sample count uses dimensionless spacing."""
-    kink = {'lam_deg': 0.0, 'fwhm_deg': 1.0e-321, 'amp_px': 1.0}
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 1.0e-321, 'amp_km': 1.0}
     assert _validate_features([_feature(structure={'kinks': [kink]})])['random_seed'] == 3
 
 
@@ -944,23 +925,23 @@ def test_a_band_outer_orbit_that_reaches_a_zero_radius_is_refused() -> None:
     feature = {
         'kind': 'ringlet',
         'tau': 1.0,
-        'orbit': {'a_px': 20.0},
-        'outer_orbit': {'a_px': 24.0, 'modes': [{'m': 1, 'amp_px': 30.0, 'peri_deg': 0.0}]},
-        'structure': {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_px': 0.0}]},
+        'orbit': {'a_km': 20.0},
+        'outer_orbit': {'a_km': 24.0, 'modes': [{'m': 1, 'amp_km': 30.0, 'peri_deg': 0.0}]},
+        'structure': {'kinks': [{'lam_deg': 0.0, 'fwhm_deg': 10.0, 'amp_km': 0.0}]},
     }
-    with pytest.raises(SimSceneValidationError, match='radius of -6 px'):
+    with pytest.raises(SimSceneValidationError, match='radius of -6 km'):
         _validate_features([feature])
 
 
 def test_a_zero_radius_from_a_population_alone_is_placed_on_the_population() -> None:
     """A radius error from only a kink population points at kink_population."""
-    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_px': [-30.0, -29.0]}
+    population = {'count': 40, 'fwhm_deg': [30.0, 40.0], 'amp_km': [-30.0, -29.0]}
     with pytest.raises(SimSceneValidationError, match=r'structure\.kink_population: moves'):
         _validate_features([_feature(structure={'kink_population': population})])
 
 
 def test_a_zero_radius_from_a_listed_kink_alone_is_placed_on_the_kinks() -> None:
     """A radius error from only a listed kink points at kinks."""
-    kink = {'lam_deg': 0.0, 'fwhm_deg': 30.0, 'amp_px': -30.0}
+    kink = {'lam_deg': 0.0, 'fwhm_deg': 30.0, 'amp_km': -30.0}
     with pytest.raises(SimSceneValidationError, match=r'structure\.kinks: moves'):
         _validate_features([_feature(structure={'kinks': [kink]})])

@@ -28,6 +28,7 @@ from tests.spindoctor.sim.scenes import (
     with_ring_planet,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.rings import placement as placement_module
@@ -124,11 +125,34 @@ def _ringlet(a: float, width: float, tau: float, **extra: Any) -> dict[str, Any]
     feature: dict[str, Any] = {
         'kind': 'ringlet',
         'tau': tau,
-        'width_px': width,
-        'orbit': {'a_px': a, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': width,
+        'orbit': {'a_km': a, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
     }
     feature.update(extra)
     return feature
+
+
+def _km_per_px(range_km: float, sky_pixel_scale_arcsec: float | None = None) -> float:
+    """The km a ring-plane pixel spans at a range, for the NAC and an optional plate scale."""
+    return range_km * resolve_frame_rad_per_px('coiss_nac', 1, sky_pixel_scale_arcsec)
+
+
+def _ringlet_px(
+    a: float,
+    width: float,
+    tau: float,
+    *,
+    range_km: float,
+    sky_pixel_scale_arcsec: float | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    """A ringlet at ``a`` pixels from the ring center and ``width`` pixels wide, in km.
+
+    The ring system at ``range_km`` seen through the NAC, or through a plate scale of
+    ``sky_pixel_scale_arcsec`` per pixel, has ``_km_per_px`` km in a ring-plane pixel.
+    """
+    scale = _km_per_px(range_km, sky_pixel_scale_arcsec)
+    return _ringlet(a * scale, width * scale, tau, **extra)
 
 
 @pytest.mark.parametrize('distance', [None, 120.0], ids=['orthographic', 'perspective'])
@@ -152,14 +176,14 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
     center_v, center_u = 40.0, 58.0
     feature = _ringlet(22.0, 6.0, 1.3)
     feature['orbit'] = {
-        'a_px': 22.0,
-        'ae_px': 1.5,
+        'a_km': 22.0,
+        'ae_km': 1.5,
         'long_peri_deg': 40.0,
         'rate_peri_deg_per_day': 0.0,
-        'modes': [{'m': 3, 'amp_px': 0.8, 'peri_deg': 10.0}],
+        'modes': [{'m': 3, 'amp_km': 0.8, 'peri_deg': 10.0}],
         'edge_wave': {
-            'amp_px': 0.6,
-            'wavelength_px': 9.0,
+            'amp_km': 0.6,
+            'wavelength_km': 9.0,
             'edge_wave_damping_deg': 30.0,
             'lam0_deg': 45.0,
         },
@@ -377,7 +401,7 @@ def test_edge_on_line_width_follows_the_planted_orbit_error() -> None:
     maps = render_ring_mapping(
         (96, 96),
         _system(
-            [_ringlet(30.0, 12.0, 1.0, orbit_error={'delta_a_px': -20.0})],
+            [_ringlet(30.0, 12.0, 1.0, orbit_error={'delta_a_km': -20.0})],
             b_obs=0.0,
             thickness_km=6.0,
         ),
@@ -469,7 +493,7 @@ def test_edge_on_system_that_leaves_thickness_out_is_a_thin_plane() -> None:
 
 def test_moonlet_only_system_lit_edge_on_stays_finite() -> None:
     """A system with only moonlets, with the Sun in the ring plane, emits no ring light."""
-    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    moonlet = {'a_km': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
     maps = render_ring_mapping(
         (96, 96),
         _system([], b_obs=30.0, moonlets=[moonlet]),
@@ -514,7 +538,7 @@ def _thickness_limit(structure: dict[str, Any] | None) -> float:
 
 def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -> None:
     """A 10 px outward kink reaches 34 px, so the limit is the plain one times 24 / 34."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': 10.0}
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 10.0}
     plain = _thickness_limit(None)
     kinked = _thickness_limit({'kinks': [kink]})
     assert kinked == pytest.approx(plain * 24.0 / 34.0, rel=1e-12)
@@ -522,15 +546,15 @@ def test_an_outward_kink_raises_the_edge_on_radius_the_thickness_limit_reads() -
 
 def test_an_inward_kink_leaves_the_edge_on_thickness_limit_unchanged() -> None:
     """A kink that moves the edges inward leaves the outermost reach at 24 px."""
-    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_px': -3.0}
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': -3.0}
     assert _thickness_limit({'kinks': [kink]}) == _thickness_limit(None)
 
 
 def test_two_narrow_kinks_at_opposite_longitudes_read_the_largest_radius_not_the_sum() -> None:
     """Kinks of 10 px at 0 and 180 degrees reach 34 px, not the sum of 44 px."""
     kinks = [
-        {'lam_deg': 0.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
-        {'lam_deg': 180.0, 'fwhm_deg': 5.0, 'amp_px': 10.0},
+        {'lam_deg': 0.0, 'fwhm_deg': 5.0, 'amp_km': 10.0},
+        {'lam_deg': 180.0, 'fwhm_deg': 5.0, 'amp_km': 10.0},
     ]
     plain = _thickness_limit(None)
     kinked = _thickness_limit({'kinks': kinks})
@@ -677,7 +701,7 @@ def test_the_planet_shadow_leaves_the_transmission_alone() -> None:
 
 def _moonlet_maps(planet: RingPlanet | None) -> render_module.RingSystemMaps:
     """A moonlet and no ring features, on the anti-Sun line of :func:`_shadow_maps`."""
-    moonlet = {'a_px': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
+    moonlet = {'a_km': 28.0, 'lam_deg': 153.4, 'amplitude': 1.0}
     return render_ring_mapping(
         (96, 96),
         _system([], b_obs=30.0, moonlets=[moonlet]),
@@ -731,7 +755,9 @@ def test_near_arm_composites_in_front_far_arm_behind() -> None:
     B = 30, node = 0: the near arm (positive dv) crosses in front of a body
     at the ring center's range, the far arm (negative dv) passes behind it.
     """
-    ring_system = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=30.0, range_km=1.0e6)
+    ring_system = _system(
+        [_ringlet_px(18.0, 10.0, 1.0, range_km=1.0e6)], b_obs=30.0, range_km=1.0e6
+    )
     img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)], ring_system=ring_system))
     body_img = _signal_after_radiance(_scene(bodies=[_body_at_center(1.0e6)]))
     # At du ~ 0 the band spans ring-plane radii 18-28, which project to
@@ -794,7 +820,10 @@ def test_gap_reveals_the_background_star() -> None:
 def test_gap_reveals_the_body_behind_the_sheet() -> None:
     """The signal path too: a gap over a body shows the body through it."""
     ring_system = _system(
-        [_ringlet(5.0, 35.0, 2.0), dict(_ringlet(18.0, 10.0, 2.0), kind='gap')],
+        [
+            _ringlet_px(5.0, 35.0, 2.0, range_km=9.0e5),
+            dict(_ringlet_px(18.0, 10.0, 2.0, range_km=9.0e5), kind='gap'),
+        ],
         b_obs=30.0,
         range_km=9.0e5,
     )
@@ -854,7 +883,12 @@ def test_a_ranged_ring_system_forced_orthographic_is_drawn_unlike_perspective() 
     two views differ.
     """
     near = {'sky_pixel_scale_arcsec': 2000.0}
-    ranged = _system([_ringlet(18.0, 10.0, 1.0)], b_obs=35.0, node=10.0, range_km=1.0e6)
+    ranged = _system(
+        [_ringlet_px(18.0, 10.0, 1.0, range_km=1.0e6, sky_pixel_scale_arcsec=2000.0)],
+        b_obs=35.0,
+        node=10.0,
+        range_km=1.0e6,
+    )
     orthographic, _ = render_scene(
         _scene(ring_system=ranged, detector=near, camera_projection='orthographic')
     )
@@ -883,9 +917,15 @@ def test_a_moonlet_and_an_unnavigable_feature_do_not_move_the_auto_projection() 
     could not see, so they leave the choice alone.
     """
     near = {'sky_pixel_scale_arcsec': 400.0}
-    moonlet = {'a_px': 40.0, 'lam_deg': 90.0, 'amplitude': 1.0}
+    scale = _km_per_px(1.0e6, 400.0)
+    moonlet = {'a_km': 40.0 * scale, 'lam_deg': 90.0, 'amplitude': 1.0}
     system = _system(
-        [_ringlet(1.0, 1.0, 1.0, navigable=True), _ringlet(36.0, 2.0, 1.0)],
+        [
+            _ringlet_px(
+                1.0, 1.0, 1.0, range_km=1.0e6, sky_pixel_scale_arcsec=400.0, navigable=True
+            ),
+            _ringlet_px(36.0, 2.0, 1.0, range_km=1.0e6, sky_pixel_scale_arcsec=400.0),
+        ],
         b_obs=30.0,
         moonlets=[moonlet],
         range_km=1.0e6,
@@ -912,7 +952,14 @@ def test_the_auto_projection_of_a_navigable_ring_follows_the_navigator_not_the_r
     """
     near = {'sky_pixel_scale_arcsec': 20.6265}
     system = _system(
-        [_ringlet(30.0, 4.0, 1.0, navigable=True)], b_obs=35.0, node=10.0, range_km=1.0e6
+        [
+            _ringlet_px(
+                30.0, 4.0, 1.0, range_km=1.0e6, sky_pixel_scale_arcsec=20.6265, navigable=True
+            )
+        ],
+        b_obs=35.0,
+        node=10.0,
+        range_km=1.0e6,
     )
 
     def drawn(mode: str, oversample: int) -> NDArrayFloatType:
@@ -942,7 +989,9 @@ def test_oversampled_interior_matches_detector_grid_render() -> None:
 
 def test_differential_smear_layers_recompose_the_ring_system_exactly() -> None:
     """Zero-vector per-class smear reproduces the composite (exact layers)."""
-    ring_system = _system([_ringlet(20.0, 4.0, 1.0)], b_obs=30.0, range_km=1.666639e08)
+    ring_system = _system(
+        [_ringlet_px(20.0, 4.0, 1.0, range_km=1.666639e08)], b_obs=30.0, range_km=1.666639e08
+    )
     common: dict[str, Any] = {
         'bodies': [_body_at_center(1.0e6)],
         'stars': [star_entry(10.5, 80.5, 6.0)],
@@ -973,7 +1022,7 @@ def _ring_planet_scene(*, smear: bool) -> dict[str, Any]:
     scene: dict[str, Any] = {
         'sun': {'illumination_angle': illumination, 'phase_angle': phase},
         'bodies': [body],
-        'ring_system': _system([_ringlet(20.0, 6.0, 1.0)], b_obs=30.0, **keys),
+        'ring_system': _system([_ringlet_px(20.0, 6.0, 1.0, range_km=1.0e6)], b_obs=30.0, **keys),
     }
     if smear:
         scene['optics'] = {'smear': [{'dv_px': 0.0, 'du_px': 0.0, 'object_class': 'rings'}]}
@@ -1061,9 +1110,9 @@ _SLANT_SHAPE = (96, 96)
 _SLANT_RAMP: dict[str, Any] = {
     'kind': 'ramp',
     'tau': 2.0,
-    'width_px': 30.0,
+    'width_km': 30.0,
     'side': 'out',
-    'orbit': {'a_px': 10.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+    'orbit': {'a_km': 10.0, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
 }
 
 
@@ -1204,7 +1253,7 @@ def test_a_perspective_ramp_step_pixel_transmits_along_its_own_slant_path() -> N
     np.testing.assert_allclose(maps.transmission[cut], expected, rtol=1e-6, atol=0.0)
 
 
-_PERSPECTIVE_ORBIT = {'a_px': 0.5, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+_PERSPECTIVE_ORBIT = {'a_km': 0.5, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
 
 
 def test_a_perspective_pixel_whose_square_holds_the_ring_center_edge_keeps_the_crossing() -> None:
@@ -1244,7 +1293,7 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
     view = RingProjection(30.0, 60.0, distance=4.0)
     center = 1.5
     r, _lam, scale, _xy = render_module._ring_plane_grid(
-        (5, 5), center_v=center, center_u=center, projection=view, with_xy=False
+        (5, 5), center_v=center, center_u=center, projection=view
     )
     curved = find_curved_pixels(
         r,

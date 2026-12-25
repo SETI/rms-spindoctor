@@ -17,14 +17,12 @@ increasing counterclockwise viewed from the north, and every orbital angle (peri
 longitudes and the like) lives in this frame.
 
 Radial lengths are unit-agnostic: every function works in whatever radial
-unit its caller uses, consistently.  Scene values are ring-plane pixels (the
-``_px`` keys: a distance in the ring plane in detector pixels, radial or along
-the orbit, which projects to that many image pixels along the line of nodes
-and is foreshortened by ``sin(B)`` across it).  The one ``_px`` exception, a
-moonlet's ``radius_px``, is a radius on the sky in image pixels, and nothing
-here reads it.  A length that the scene gives in km (a ``_km`` key) is divided by the
-ring system's ``km_per_pixel`` as the orbit is built (:func:`ring_orbit`), so it
-reaches the functions here in ring-plane pixels too.  The renderer scales the
+unit its caller uses, consistently.  Scene values are in km (the ``_km`` keys).  A length
+the scene gives is divided by the ring system's ``km_per_pixel``, its range times the
+frame's radians per pixel, where it is drawn (:func:`ring_orbit` does so for the orbit), so
+it reaches the functions here in ring-plane pixels: a distance in the ring plane in
+detector pixels, radial or along the orbit, which projects to that many image pixels along
+the line of nodes and is foreshortened by ``sin(B)`` across it.  The renderer scales the
 ring-plane values by its oversampling factor onto the render grid
 (:meth:`RingOrbit.scaled`) and the navigator-side model uses them unscaled.
 Angles are degrees, except the radian longitudes ``lam`` and the edge wave's
@@ -66,7 +64,6 @@ __all__ = [
     'compute_orbit_radii',
     'longitude_sigma',
     'orbit_radial_bounds',
-    'ring_length_px',
     'ring_orbit',
 ]
 
@@ -247,7 +244,7 @@ class RingOrbitMode:
     is in the same radial units as the semimajor axis; ``peri`` is the
     longitude of one of the mode's ``abs(m)`` pericenters in degrees, in the
     ring-plane frame (the sky node angle never enters the orbit model).  The
-    scene keys are ``amp_px`` or ``amp_km``, ``peri_deg``, and
+    scene keys are ``amp_km``, ``peri_deg``, and
     ``pattern_speed_deg_per_day``.
 
     Parameters:
@@ -269,7 +266,7 @@ class RingInclinationMode:
 
     The edge's height above the ring plane is ``amp * sin(m * (lam - node(t)))``
     with ``node(t) = node + speed * days``; at ``m = 1`` the edge is tilted as a
-    whole.  The scene keys are ``amp_px`` or ``amp_km``, ``node_deg``, and
+    whole.  The scene keys are ``amp_km``, ``node_deg``, and
     ``pattern_speed_deg_per_day``.
 
     Parameters:
@@ -299,7 +296,7 @@ class RingEdgeWave:
     form is chosen because rings are periodic and the wave physically wraps
     the full turn: immediately upstream of ``lam0`` it carries a wrap-seam
     residual of ``amp * exp(-2*pi/damp)`` of its launch amplitude.  The
-    scene keys are ``amp_px``, ``wavelength_px``, ``edge_wave_damping_deg``,
+    scene keys are ``amp_km``, ``wavelength_km``, ``edge_wave_damping_deg``,
     and ``lam0_deg``; the scene gives the damping in degrees, the renderer
     holds it in radians, and the validator caps ``edge_wave_damping_deg`` at
     ``360 / pi`` (about 114.59 degrees, 2 radians), bounding that residual at
@@ -351,7 +348,7 @@ class RingOrbit:
     radial and inclination modes of the same block but not its ``edge_wave``.  Both sides
     place an edge at the same position except for an edge wave. Only the renderer
     draws it.  The radial fields hold the scene's
-    ring-plane pixels (``a_px``, ``ae_px``), or render-grid pixels after
+    ring-plane pixels (``a_km`` and ``ae_km`` over the scale), or render-grid pixels after
     :meth:`scaled`.
 
     Parameters:
@@ -436,28 +433,6 @@ class RingOrbit:
         )
 
 
-def ring_length_px(px: float | None, km: float | None, *, km_per_pixel: float) -> float | None:
-    """A ring-plane length in ring-plane pixels, from whichever of its two keys is set.
-
-    A ring-plane length key has a pixel form and, for the keys that a catalog supplies, a km
-    form; a block sets at most one of the two.  A km value is turned into ring-plane
-    pixels by the ring system's scale.
-
-    Parameters:
-        px: The length's ``_px`` key, or None.
-        km: The length's ``_km`` key, or None.
-        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
-
-    Returns:
-        ``px`` when it is set, else ``km / km_per_pixel`` when ``km`` is set, else None.
-    """
-    if px is not None:
-        return float(px)
-    if km is not None:
-        return float(km) / km_per_pixel
-    return None
-
-
 def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
     """Build a RingOrbit from a feature's typed ``orbit`` block.
 
@@ -465,7 +440,7 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
     the image-side renderer and the scene's catalog writer so both sides apply
     the same defaults to the same catalog values.  The catalog writer publishes the
     orbit and its modes and leaves out the block's ``edge_wave``.  An optional key that the block
-    leaves out takes its default, and a length given in km is turned into
+    leaves out takes its default, and a length in km is turned into
     ring-plane pixels by the ring system's scale.
 
     Parameters:
@@ -476,14 +451,14 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
         The orbit, its radial fields in ring-plane pixels.
     """
 
-    def length(px: float | None, km: float | None) -> float:
-        """A length of the block in ring-plane pixels; 0 when both keys are unset."""
-        return value_or(ring_length_px(px, km, km_per_pixel=km_per_pixel), 0.0)
+    def length(km: float | None) -> float:
+        """A length of the block in ring-plane pixels; 0 when the key is unset."""
+        return 0.0 if km is None else km / km_per_pixel
 
     modes = tuple(
         RingOrbitMode(
             m=int(mode.m),
-            amp=length(mode.amp_px, mode.amp_km),
+            amp=length(mode.amp_km),
             peri=float(value_or(mode.peri_deg, 0.0)),
             speed=float(value_or(mode.pattern_speed_deg_per_day, 0.0)),
         )
@@ -492,7 +467,7 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
     inclination_modes = tuple(
         RingInclinationMode(
             m=int(value_or(mode.m, 1)),
-            amp=length(mode.amp_px, mode.amp_km),
+            amp=length(mode.amp_km),
             node=float(value_or(mode.node_deg, 0.0)),
             speed=float(value_or(mode.pattern_speed_deg_per_day, 0.0)),
         )
@@ -503,15 +478,15 @@ def ring_orbit(orbit: RingFeatureOrbit, *, km_per_pixel: float) -> RingOrbit:
         None
         if wave is None
         else RingEdgeWave(
-            amp=float(value_or(wave.amp_px, 0.0)),
-            wavelength=float(wave.wavelength_px),
+            amp=length(wave.amp_km),
+            wavelength=length(wave.wavelength_km),
             damp=math.radians(float(wave.edge_wave_damping_deg)),
             lam0=float(value_or(wave.lam0_deg, 0.0)),
         )
     )
     return RingOrbit(
-        a=length(orbit.a_px, orbit.a_km),
-        ae=length(orbit.ae_px, orbit.ae_km),
+        a=length(orbit.a_km),
+        ae=length(orbit.ae_km),
         long_peri=float(value_or(orbit.long_peri_deg, 0.0)),
         rate_peri=float(value_or(orbit.rate_peri_deg_per_day, 0.0)),
         modes=modes,
