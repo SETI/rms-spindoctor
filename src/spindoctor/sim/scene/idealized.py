@@ -75,6 +75,7 @@ from spindoctor.schema.errors import RangeError
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.declare import (
     EditorHint,
+    EditorTextHint,
     FloatWithin,
     IntWithin,
     NonEmptyStr,
@@ -848,7 +849,7 @@ class IdealizedScene:
         '``2008-01-01T12:00:00``. A ring edge precesses over the time since ``ring_epoch``, '
         'and SPICE gives the Sun distance at it.',
         when_absent='no time, and a ring edge reads 0 TDB seconds',
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Time',
     )
     ring_epoch: ObservationTime | None = optional(
@@ -856,7 +857,7 @@ class IdealizedScene:
         'The epoch of the ring orbits, as TDB seconds or a UTC ISO date-time string: catalog '
         'knowledge both sides read.',
         default=0.0,
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Ring epoch',
     )
     fit_camera_rotation: Bool | None = optional(

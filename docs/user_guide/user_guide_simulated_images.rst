@@ -491,7 +491,10 @@ oversampling.
 The General tab works the same way. Its frame group has a row for each setting of the
 whole frame: the camera, the frame size, the exposure, the planted pointing offset and
 roll, the seeds, the star catalog scatter, the star smear, the camera-rotation fit, the
-midtime, the closest planet, and the two times used by the rings. A scene must set the camera, the
+midtime, the closest planet, and the two times used by the rings. The time and the ring epoch
+are text boxes that take TDB seconds or an ISO date such as ``2008-06-15T12:00:00``. The scene
+keeps each as typed, so a date stays a date and seconds stay seconds, and a date that the scene
+refuses is marked with the reason. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the

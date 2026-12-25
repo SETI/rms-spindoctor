@@ -33,7 +33,6 @@ from PyQt6.QtWidgets import (
 )
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.support.time import utc_to_et
 from spindoctor.ui.sim_editor.field_control import FieldControl, ListBox, NanBox, NumberBox
 
 __all__ = [
@@ -128,6 +127,24 @@ def _same_number(shown: float, displayed: float | None) -> bool:
     if displayed is None:
         return False
     return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
+
+
+def _number_or_text(text: str) -> float | str:
+    """A typed value as the number it reads as, else as the text typed.
+
+    Parameters:
+        text: The text in a number-or-text control.
+
+    Returns:
+        The number when the text reads as one, else the text without its surrounding
+        blanks; the scene's own check of the key refuses text that is neither a number
+        nor a form the key accepts, and gives the reason.
+    """
+    typed = text.strip()
+    try:
+        return float(typed)
+    except ValueError:
+        return typed
 
 
 ValueEditor = QCheckBox | QComboBox | QDoubleSpinBox | QSpinBox | QLineEdit | ListBox
@@ -257,7 +274,7 @@ class FieldRow(QWidget):
             editor = QComboBox()
             editor.addItems([str(choice) for choice in self._choices])
             editor.currentIndexChanged.connect(self._on_value_edited)
-        elif control.kind == 'text':
+        elif control.kind in ('text', 'number_or_text'):
             editor = QLineEdit()
             editor.editingFinished.connect(self._on_value_edited)
         elif control.kind == 'list':
@@ -333,6 +350,8 @@ class FieldRow(QWidget):
             index = editor.currentIndex()
             return None if index < 0 else self._choices[index]
         if isinstance(editor, QLineEdit):
+            if self.control.kind == 'number_or_text':
+                return _number_or_text(editor.text())
             return editor.text()
         if isinstance(editor, ListBox):
             return editor.value()
@@ -376,10 +395,8 @@ class FieldRow(QWidget):
             else:
                 editor.clear()
         else:
-            # A time authored as an ISO date-time string shows as TDB seconds, and a
-            # marker authored as the string NaN shows as NaN.
-            is_time = isinstance(value, str) and not self.control.allows_nan
-            editor.setValue(utc_to_et(value) if is_time else float(value))
+            # A marker authored as the string NaN shows as NaN.
+            editor.setValue(float(value))
             # The control rounds and clamps in its own way.  Its value is the one to
             # compare an edit with.
             self._displayed = editor.value()
@@ -713,6 +730,15 @@ class FieldRow(QWidget):
         ):
             # Return pressed without a change re-emits the value, which must not
             # replace the loaded digits that the control rounds or clamps.
+            return
+        if (
+            isinstance(editor, QLineEdit)
+            and self._loaded is not None
+            and self.control.kind == 'number_or_text'
+            and editor.text() == str(self._loaded)
+        ):
+            # Return pressed without a change keeps the loaded value, whichever form
+            # the author gave it.
             return
         self._loaded = None
         self.edited.emit()
