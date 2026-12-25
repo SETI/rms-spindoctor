@@ -70,6 +70,7 @@ def _predicted_mask(obs: ObsSim, body_params: dict[str, Any]) -> np.ndarray:
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     assert model._body_mask is not None
@@ -127,6 +128,7 @@ def test_the_label_anchors_on_the_pixel_the_body_center_falls_in(
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     model.to_annotations(bare_nav_context(obs))
@@ -250,6 +252,7 @@ def test_disc_lit_fraction_floor_matches_the_spice_backed_body_model(phase_angle
         large_body(km_per_pixel=1000.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1000.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
@@ -277,6 +280,7 @@ def test_disc_is_present_at_a_high_lit_fraction_and_absent_at_a_low_one(
         large_body(km_per_pixel=1000.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1000.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     features = model.to_features(bare_nav_context(obs))
@@ -293,6 +297,7 @@ def test_visible_lit_fraction_is_the_lit_share_of_the_disc() -> None:
         large_body(km_per_pixel=1.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(0.5, abs=0.03)
@@ -315,6 +320,7 @@ def test_visible_lit_fraction_counts_the_whole_silhouette() -> None:
         large_body(km_per_pixel=1.0, center_u=inset),
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     assert model._visible_lit_fraction == pytest.approx(expected, abs=0.01)
@@ -330,6 +336,7 @@ def test_metadata_records_predicted_diameter() -> None:
         large_body(km_per_pixel=1.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     assert model.metadata['predicted_diameter_px'] == pytest.approx(130.0, abs=3.0)
@@ -350,6 +357,7 @@ def _blob_feature(obs: ObsSim, body_params: dict[str, Any], context: NavContext)
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     features = model.to_features(context)
@@ -448,6 +456,7 @@ def test_blob_snr_ignores_off_sensor_flux() -> None:
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     blob = model._build_blob_feature(load_body_shape(params['name']), context=context)

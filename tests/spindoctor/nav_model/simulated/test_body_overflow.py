@@ -49,6 +49,7 @@ def _overflow_model(body_params: dict[str, Any]) -> NavModelBodySimulated:
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     return model

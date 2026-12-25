@@ -144,6 +144,7 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
                 'BODY',
                 obs.nav_params.bodies[0],
                 km_per_pixel=1.0,
+                rad_per_px=obs.nav_params.rad_per_px(),
             )
         ]
     if kind == 'titan':

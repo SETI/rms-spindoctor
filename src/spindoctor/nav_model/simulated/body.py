@@ -141,7 +141,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
         sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
-        rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
+        rad_per_px: The angle one frame pixel spans, in radians; positive.
         km_per_pixel: The km one pixel spans at the body.
         camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which the body is predicted, and the
@@ -166,7 +166,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         config: Config | None = None,
         sibling_bodies: list[IdealizedBody] | None = None,
         sun: SceneSun | None = None,
-        rad_per_px: float = 0.0,
+        rad_per_px: float,
         km_per_pixel: float,
         camera_projection: CameraProjection | None = None,
     ) -> None:

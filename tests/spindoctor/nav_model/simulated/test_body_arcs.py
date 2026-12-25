@@ -126,6 +126,7 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
         large_body(km_per_pixel=1.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     limb = next(
@@ -147,6 +148,7 @@ def _ungated_limb_model(body_params: IdealizedBody, obs: ObsSim) -> NavModelBody
         body_params,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.apply_limb_emission_gates = False
     model.create_model()
@@ -239,6 +241,7 @@ def test_navigation_limb_keeps_only_lit_vertices() -> None:
         body,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     limb = next(
@@ -273,6 +276,7 @@ def _terminator_feature(obs: ObsSim, body_params: IdealizedBody) -> Any:
         body_params,
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):
@@ -448,6 +452,7 @@ def test_each_arc_carries_its_own_family_choices(
         large_body(km_per_pixel=1.0),
         sun=obs.nav_params.sun,
         km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     feature = next(
