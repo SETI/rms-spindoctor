@@ -2886,8 +2886,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.5,
           "support": "limited",
-          "w1": 0.171041,
-          "w1_normalized": 0.342082
+          "w1": 0.142174,
+          "w1_normalized": 0.284348
         }
       },
       "disc_profiles": {},
@@ -2911,7 +2911,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.00108337,
-          "sim_median": 0.0019455,
+          "sim_median": 0.00170898,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2923,7 +2923,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0455399,
-          "sim_median": 0.0953522,
+          "sim_median": 0.092247,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2935,7 +2935,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0,
-          "sim_median": 5.34058e-05,
+          "sim_median": 4.57764e-05,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2959,7 +2959,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 26.7749,
-          "sim_median": 13.0,
+          "sim_median": 16.0,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -2967,11 +2967,11 @@
         "signal_sigma": {
           "n_real": 1,
           "n_real_frames": 1,
-          "n_sim": 5,
+          "n_sim": 6,
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 1.13353,
-          "sim_median": 1.3899,
+          "sim_median": 1.37811,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2983,7 +2983,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 3.19122,
-          "sim_median": 2.72266,
+          "sim_median": 2.71973,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -2995,7 +2995,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.08829,
-          "sim_median": 1.37784,
+          "sim_median": 1.38638,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3007,10 +3007,10 @@
           "n_sim_frames": 2,
           "real_iqr": 0.078514,
           "real_median": 0.565389,
-          "sim_median": 0.395645,
+          "sim_median": 0.46336,
           "support": "limited",
-          "w1": 0.211163,
-          "w1_normalized": 2.68949
+          "w1": 0.149708,
+          "w1_normalized": 1.90676
         },
         "star_ee80": {
           "n_real": 16,
@@ -3019,10 +3019,10 @@
           "n_sim_frames": 2,
           "real_iqr": 1.01292,
           "real_median": 1.14077,
-          "sim_median": 0.675733,
+          "sim_median": 0.855384,
           "support": "limited",
-          "w1": 0.461908,
-          "w1_normalized": 0.456016
+          "w1": 0.278119,
+          "w1_normalized": 0.274571
         }
       },
       "fom7_rows": [
@@ -3066,11 +3066,11 @@
           "confidence": 0.95,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_residual_px": 0.11253784077098364,
+          "median_residual_px": 0.10707669709817079,
           "n_catalog_predicted": 30,
           "n_detected_sources": 30,
           "n_inliers": 25,
-          "n_triplets_evaluated": 68802,
+          "n_triplets_evaluated": 68502,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -3084,17 +3084,17 @@
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
           "predicted_snr": 15450.944154140543,
-          "residual_px": 0.049531612622395485,
+          "residual_px": 0.06257858943507491,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9493387378178679,
+          "confidence": 0.9499383140832696,
           "image_id": "lor_0030713591_0x633_sci",
           "instrument": "nhlorri",
-          "median_pos_err_px": 0.11406899044097726,
-          "n_stars_used": 50,
-          "residual_scatter_px": 0.11681083830575269,
+          "median_pos_err_px": 0.09859125112986564,
+          "n_stars_used": 54,
+          "residual_scatter_px": 0.11550758341391307,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3162,7 +3162,7 @@
             "real_level": 2.17966,
             "real_step_dn": null,
             "sigma_ratio": 1.27,
-            "sim_level": 544.723,
+            "sim_level": 544.72,
             "sim_step_dn": null,
             "status": "not_judged"
           },
@@ -3178,7 +3178,7 @@
             "real_level": null,
             "real_step_dn": null,
             "sigma_ratio": null,
-            "sim_level": 544.221,
+            "sim_level": 544.225,
             "sim_step_dn": null,
             "status": "no_real_sky"
           }
@@ -3189,8 +3189,8 @@
         0.000900269
       ],
       "spike_split_sim": [
-        0.000610352,
-        0.00133514
+        0.000473022,
+        0.00123596
       ],
       "twins_without_rings": []
     },
