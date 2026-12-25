@@ -34,6 +34,7 @@ from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
     'apply_compression_dct',
+    'apply_despike',
     'apply_resample_texture',
     'apply_reseau_scars',
     'reseau_positions',
@@ -173,6 +174,52 @@ def apply_reseau_scars(
         window = signal[v0:v1, u0:u1]
         window[disc] = smoothed[v0:v1, u0:u1][disc]
     return {'active': True, 'marks': scarred, 'positions': str(cfg['positions'])}
+
+
+def apply_despike(
+    signal: NDArrayFloatType,
+    cfg: dict[str, Any],
+    rng: np.random.Generator,
+    ctx: TelemetryContext,
+) -> dict[str, Any]:
+    """Replace pixels sharply brighter than both line neighbors, as the archive's DESPIKE does.
+
+    The archive's DESPIKE step erases a pixel that differs too much from its neighbors by
+    the average of the nearest ones.  Measured on RAW against CLEANED products, it acts along
+    the line: a pixel above both its neighbors on the line by a margin ``m`` over the larger
+    of the two is replaced by the mean of the two with probability
+    ``p_max / (1 + exp(-(m - m50_dn) / width_dn))``, and a pixel at or above ``max_margin_dn``
+    or not above both neighbors is left alone.  The core of a faint star is such a pixel, so it
+    loses light.  Every replacement reads the unreplaced neighbors.  The step acts on the DN
+    the spacecraft transmitted, so a calibrated frame is mapped to DN and back.  A mode that
+    does not fire is a no-op.
+
+    Parameters:
+        signal: The image, modified in place: DN, or I/F when the context carries a
+            calibration.
+        cfg: The resolved mode config (``probability``, ``p_max``, ``m50_dn``, ``width_dn``,
+            ``max_margin_dn``).
+        rng: The mode's seeded generator (for the activation draw and the replacements).
+        ctx: The stage's shared context, whose calibration, on a calibrated frame, maps the
+            frame to the DN the step acts on.
+
+    Returns:
+        The realized replacement summary for the truth record.
+    """
+    probability = float(cfg['probability'])
+    if not mode_activated(rng, probability):
+        return {'active': False, 'replaced': 0}
+    dn = signal if ctx.calibration is None else ctx.calibration.to_dn(signal)
+    padded = np.pad(dn, ((0, 0), (1, 1)), mode='edge')
+    before, after = padded[:, :-2], padded[:, 2:]
+    margin = dn - np.maximum(before, after)
+    rise = np.clip((margin - float(cfg['m50_dn'])) / float(cfg['width_dn']), -50.0, 50.0)
+    chance = float(cfg['p_max']) / (1.0 + np.exp(-rise))
+    chance[(margin <= 0.0) | (margin >= float(cfg['max_margin_dn']))] = 0.0
+    hit = rng.random(dn.shape) < chance
+    dn = np.where(hit, 0.5 * (before + after), dn)
+    signal[:] = dn if ctx.calibration is None else ctx.calibration.to_if(dn)
+    return {'active': True, 'replaced': int(hit.sum())}
 
 
 def apply_resample_texture(

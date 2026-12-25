@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from spindoctor.schema import Bool, NonNeg, NonNegInt, PositiveInt, Str, Unit
+from spindoctor.schema import Bool, NonNeg, NonNegInt, Positive, PositiveInt, Str, Unit
 from spindoctor.sim.artifact_modes.params import (
     AT_LEAST_ONE,
     COUNT_PARAM,
@@ -571,6 +571,52 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
         activation_semantics='per-frame probability the reseau-removal scars are applied',
     ),
     telemetry_mode(
+        'despike',
+        # The archive's DESPIKE step changes a pixel that exceeds both its neighbors on the
+        # line with a probability that rises with its margin over the larger of the two, to a
+        # plateau; a camera states its own measured values as shape defaults.
+        ModeParam(
+            'p_max',
+            Unit,
+            0.5,
+            description=(
+                'The plateau of the probability that a pixel is replaced, reached once its '
+                'margin over its brighter line neighbor is well above ``m50_dn``.'
+            ),
+        ),
+        ModeParam(
+            'm50_dn',
+            NonNeg,
+            5.0,
+            description=(
+                'The margin, in DN, over the brighter of the two neighbors on the line at which '
+                'the probability of replacement is half its plateau.'
+            ),
+        ),
+        ModeParam(
+            'width_dn',
+            Positive,
+            0.5,
+            description='The width, in DN, of the rise of the probability of replacement.',
+        ),
+        ModeParam(
+            'max_margin_dn',
+            NonNeg,
+            40.0,
+            description=(
+                'The margin, in DN, at and above which a pixel is left alone: the measured '
+                'rule does not reach it.'
+            ),
+        ),
+        slot=17,
+        summary=(
+            'Pixels sharply brighter than both neighbors on their line replaced by the mean '
+            'of the two, as the archive does to the cores of faint stars.'
+        ),
+        activation=PROBABILITY,
+        activation_semantics='per-frame probability the archive despike is applied',
+    ),
+    telemetry_mode(
         'resample_texture',
         ModeParam(
             'warp_amp_px',
@@ -594,7 +640,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
                 'Whether every second line is replaced by the mean of the lines above and below it.'
             ),
         ),
-        slot=17,
+        slot=18,
         summary=(
             'A smooth subpixel warp, with an optional blanked border and '
             'interpolated alternate lines.'

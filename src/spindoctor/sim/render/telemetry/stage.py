@@ -20,8 +20,9 @@ of transmission:
 4. Archive-processing scars, applied after the losses.  A ground
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
-   at the camera's reseau marks) then ``resample_texture`` (the resample warp, blank border, and
-   missing-line interpolation banding).
+   at the camera's reseau marks), then ``despike`` (pixels sharply brighter than both line
+   neighbors replaced by their mean), then ``resample_texture`` (the resample warp, blank
+   border, and missing-line interpolation banding).
 
 After the loop come the missing-data markers: the generic per-pixel
 ``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an
@@ -50,6 +51,7 @@ from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.artifacts import (
     apply_compression_dct,
+    apply_despike,
     apply_resample_texture,
     apply_reseau_scars,
 )
@@ -220,5 +222,6 @@ TELEMETRY_APPLIERS: dict[str, TelemetryApplier] = {
     'dead_pixels': apply_dead_pixels,
     'embedded_header': apply_embedded_header,
     'reseau_scars': apply_reseau_scars,
+    'despike': apply_despike,
     'resample_texture': apply_resample_texture,
 }
