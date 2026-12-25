@@ -350,7 +350,7 @@ The zero point lies within 0.03 mag of both rates. Redder stars read brighter, b
 and the simulator draws every star at the one zero point.
 
 **Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.6``, for
-the camera's one passband, which the simulator uses to choose a body's measured Minnaert
+the camera's one passband, used by the simulator to choose a body's measured Minnaert
 curve by the nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
 It is the LORRI pivot wavelength, 607.6 nm, at which Cheng et al. 2008 (Space Sci. Rev.
 140, 189) report spectral radiance. Equation 3 on page 27 of

@@ -2055,8 +2055,8 @@ The keys of an entry, all directly under the instrument's top-level key:
      - The wavelength in nm of each filter, from a published source, keyed by the
        filter's name as the frame labels spell it, with ``CLEAR`` for the one passband
        of a camera without a filter table. It chooses a body's measured Minnaert curve
-       for a camera whose ``filters`` has no passband table, which an entry with one
-       leaves out. A filter left out takes the default curve.
+       for a camera whose ``filters`` has no passband table, and an entry with one
+       leaves it out. A filter left out takes the default curve.
    * - ``realism_cohort``
      - no
      - The image library's ``{mission, camera}`` pairs, with an optional
@@ -3669,7 +3669,7 @@ the cameras the frames come from.
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
 passband table gives the solar-weighted mean wavelength of the scene's combination; the
 Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
-camera gives the wavelength that its entry states for the filter, a published value: the
+camera gives the wavelength stated by its entry for the filter, a published value: the
 center wavelengths of the Voyager ISS filters (:ref:`Voyager ISS chapter
 <vgiss-filter-wavelengths>`) and the Galileo SSI filters (:ref:`Galileo SSI chapter
 <gossi-filter-wavelengths>`), and the pivot wavelength of LORRI's one passband. A scene that

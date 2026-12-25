@@ -620,8 +620,8 @@ The entry's ``filters.optics_cover_factor`` holds the last column. A scene sets
 of the scene's filter (the ``CLEAR`` entry when the scene sets none) by its factor, and
 the star zero point by the same factor, since the cover dims every source. A scene that
 leaves the key out, or sets it to false, renders with the cover off. A camera whose entry
-states no ``filters.optics_cover_factor`` refuses the key, and so does a scene that
-renders this camera through the vidicon chain, which the cover does not scale. The
+leaves out ``filters.optics_cover_factor`` refuses the key, and so does a scene that
+renders this camera through the vidicon chain. The
 entry does not say which frames of the mission were taken with the cover closed, so a
 scene for such a frame sets the key. A closed cover dims a ``CLEAR`` star by 1.03 mag,
 and whether the 1990 cruise frames, which read 1.3 mag fainter than the 1992 frames, were
@@ -630,7 +630,7 @@ taken with the cover closed is not established.
 .. _gossi-filter-wavelengths:
 
 **Filter wavelengths.** ``effective_wavelength_nm`` states each filter's center
-wavelength, which the simulator uses to choose a body's measured Minnaert curve by the
+wavelength, used by the simulator to choose a body's measured Minnaert curve by the
 nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
 the instrument catalog of the volume GO_0001, ``CATALOG/INST.CAT``, whose "Filters"
 section gives each filter's ``MINIMUM_WAVELENGTH``, ``CENTER_FILTER_WAVELENGTH``, and

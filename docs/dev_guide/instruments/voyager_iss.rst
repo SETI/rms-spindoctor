@@ -960,16 +960,16 @@ scales are not interchangeable.
 .. _vgiss-filter-wavelengths:
 
 **Filter wavelengths.** Each camera's entry states ``effective_wavelength_nm`` for each
-filter of its DN scale table, which the simulator uses to choose a body's measured
+filter of its DN scale table, used by the simulator to choose a body's measured
 Minnaert curve by the nearest wavelength (see :ref:`the simulator guide
 <sim-minnaert-curves>`). The values are the center wavelengths of the filter
-descriptions that the four re-calibrated volumes carry: VGISS_5101, VGISS_6101,
+descriptions carried by the four re-calibrated volumes: VGISS_5101, VGISS_6101,
 VGISS_7201, and VGISS_8201, in ``DOCUMENT/FILTERS/VG1_NA_<filter>.HTM``,
 ``VG1_WA_<filter>.HTM``, ``VG2_NA_<filter>.HTM``, and ``VG2_WA_<filter>.HTM``. Each page
 lists a filter's "Minimum Wavelength", "Maximum Wavelength", and "Center Filter
 Wavelength", in microns, from Danielson et al. 1981 (J. Geophys. Res. 86, 8683). The
 four volumes give the same values, and the two spacecraft give the same value for each
-filter of a camera type. The value is the center of the limits the page gives, not an
+filter of a camera type. The value is the center of the page's limits, not an
 effective wavelength, and no file of the volumes gives an effective wavelength. The
 transmission tables of Danielson et al. 1981 (``DOCUMENT/REPORTS/DANIELSON_1981_TABLE4_VG1_NA.TAB``
 and its three siblings) are not weighted into one, so the simulator does not compute
@@ -1019,8 +1019,7 @@ one.
      - 0.588 to 0.59
      - ``vgiss_1_wac``
 
-The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter, which
-the vidicon and the optics shape further. A scene without a filter takes it, 460 nm,
+The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
 which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every filter
 of each camera's DN scale table has a published value. A filter that has none keeps the
 curve of a scene without a wavelength, which is the clear one.
