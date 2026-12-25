@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from oops.host import HostError
 from util.star_photometry.newhorizons_lorri_star_limits import SATURATION_DN
 from util.star_photometry.newhorizons_lorri_star_psf import (
     CUTS,
@@ -27,6 +28,8 @@ from util.star_photometry.newhorizons_lorri_star_psf import (
 )
 from util.star_photometry.star_wing import HALF_PX
 from util.star_photometry.star_wing_fit import MIN_BOOTSTRAP, OUTER_ISOLATION_PX
+
+from spindoctor.obs import ObsNewHorizonsLORRI
 
 EDGE_MARGIN_PX = edge_margin_px('1x1')
 
@@ -252,6 +255,19 @@ def test_the_gain_follows_the_frames_readout_mode() -> None:
 def test_an_unreadable_frame_gives_no_cutouts(tmp_path: Path) -> None:
     """A product that cannot be opened returns None instead of stopping the pool."""
     assert _frame_cutouts((str(tmp_path / 'missing.fit'), [(100.0, 100.0)])) is None
+
+
+@pytest.mark.parametrize('error', [RuntimeError('SPICE(NOFRAMECONNECT)'), HostError('no label')])
+def test_a_load_failure_of_the_navigator_gives_no_cutouts(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A SPICE or host failure while loading a frame returns None instead of stopping the pool."""
+
+    def fail(path: str) -> None:
+        raise error
+
+    monkeypatch.setattr(ObsNewHorizonsLORRI, 'from_file', fail)
+    assert _frame_cutouts(('frame.fit', [(100.0, 100.0)])) is None
 
 
 def test_a_failed_fit_removes_the_earlier_summary_and_plot(tmp_path: Path) -> None:

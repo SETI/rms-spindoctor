@@ -85,6 +85,7 @@ from util.star_photometry.star_wing_fit import (
 )
 
 from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.navigate_image_files import _IMAGE_LOAD_ERRORS
 from spindoctor.obs import ObsNewHorizonsLORRI
 
 __all__ = [
@@ -377,7 +378,7 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
     path, places = job
     try:
         data = np.asarray(ObsNewHorizonsLORRI.from_file(path).data, dtype=np.float64)
-    except (OSError, ValueError, KeyError):
+    except (*_IMAGE_LOAD_ERRORS, ValueError, KeyError):
         return None
     if data.ndim != 2:
         return None
