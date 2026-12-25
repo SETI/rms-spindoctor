@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``85ff3368`` on 2026-12-25. A separate tool
+The current record was made at commit ``2d9cccc9`` on 2026-12-25. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -1522,8 +1522,8 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - CL1+CL2
      - 12-bit
      - 79 of 79
-     - 118 of 118
-     - 1.65
+     - 119 of 119
+     - 1.64
      - compared
    * - W1637520502
      - 5 ms
@@ -1534,7 +1534,7 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - --
      - not compared
 
-The two 12-bit frames run 1.65 and 2.01 times noisier in the simulation.  The two
+The two 12-bit frames run 1.64 and 2.01 times noisier in the simulation.  The two
 TABLE frames are not compared, because the table's code step is large against the
 noise of their sky patches, as on the NAC.  W1637520502 is a full-frame view of
 Rhea.  The remaining WAC statistics rest on 1-2
@@ -1568,14 +1568,14 @@ of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
 star fields, and the matched frames render through the 4x4 readout mode,
 where the catalog's kernel is rescaled to binned pixels.  Each matched frame
 holds its field's catalog stars, and the two sides give 16 star cutouts each,
-from the same extraction.  The kernel's wing is the power law measured on 37
+from the same extraction.  The kernel's wing is the power law measured on 35
 LORRI stars, with the core held at the published widths.  Against the real
 frames, the simulated stars are narrower at EE50 (0.49 px simulated against
-0.54 px real; normalized W1 4.9) and wider at EE80 (1.16 px against 1.05 px;
-normalized W1 0.26).  The spike fraction is 1.1e-3 simulated against 1.1e-3 real.
-On frames of 5 s and longer, the p95 - p50 spread of the signal is 4.5 DN
-simulated against 4.5 DN real, and the p99 - p50 spread is 23.5 DN against 26.8 DN.
-The near-floor fraction on those frames is 0.12 simulated against 0.089 real, and
+0.54 px real; normalized W1 4.9) and at EE80 (0.91 px against 1.05 px;
+normalized W1 0.31).  The spike fraction is 1.3e-3 simulated against 1.1e-3 real.
+On frames of 5 s and longer, the p95 - p50 spread of the signal is 4.0 DN
+simulated against 4.5 DN real, and the p99 - p50 spread is 20.5 DN against 26.8 DN.
+The near-floor fraction on those frames is 0.13 simulated against 0.089 real, and
 the saturated fraction is 4.6e-5 against 8.4e-5.  The 4x4 frames reach the kernel
 only through the rescaling, so they say little about a 1x1 frame.  The sky
 statistics of FOM 1 are unsupported: the real frames hold one sky patch between

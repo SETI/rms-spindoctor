@@ -7617,12 +7617,16 @@ camera's own units.  Finding a star takes several times that signal, so the list
 holds every star the simulated camera could show through the clear filter, and no
 filter shows a star the clear filter can't.
 
-The list holds every catalog star inside the frame down to the cutoff.  The
-navigator keeps only the 100 brightest stars in and around the frame
-(``sky.stars.max_stars``), which is plenty to navigate on.  A dense field holds far
-more stars than that down to the cutoff: the 26-second wide-angle frame W1580760393
-holds 9,081.  The catalog reduction can list a star twice, and the matched scene
-keeps one copy, since two would draw the star at twice its brightness.  A star
+The list holds every catalog star inside the frame down to the cutoff or to V 16, the
+catalog's limit, whichever is brighter.  When the cutoff is fainter than V 16, the
+matched scene's ``sky_counts`` block draws the stars from V 16 to the cutoff, so no star
+is drawn both from the list and from the count law.  The navigator keeps only the
+100 brightest stars in and around the frame (``sky.stars.max_stars``), which is plenty
+to navigate on.  A dense field holds far more stars than that down to the cutoff: the
+26-second wide-angle frame W1580760393 has 15,269 not hidden by a body or ring down to
+its cutoff of V 18.2, and its list keeps the 9,105 no fainter than V 16.  The catalog
+reduction can list a star twice, and the matched scene keeps one copy, since two would
+draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
 the real frame can't show it and the matched star scene has no body or ring to
 hide it.  The test is the navigator's own.  It looks at a grid of points around

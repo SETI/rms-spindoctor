@@ -430,7 +430,7 @@ pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the 
 refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
 8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
 the adopted level is an upper estimate. On the two 4x4 star frames of the cohort, the realism
-match measures an EE80 of 1.16 binned pixels on the rendered stars and 1.05 on the real ones,
+match measures an EE80 of 0.91 binned pixels on the rendered stars and 1.05 on the real ones,
 by the same extraction on both sides. The program's ``fit`` command with its
 ``--hold-core`` option reproduces the fit and the committed outputs, in
 ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
