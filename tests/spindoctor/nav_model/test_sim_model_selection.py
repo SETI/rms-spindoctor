@@ -189,30 +189,35 @@ def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
     assert siblings == [('DIONE', 3.0e6)]
 
 
-def _occluder_pixels(mesh_range_km: float) -> int:
-    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides."""
+def _occluded_pixels(mesh_range_km: float) -> tuple[int, int]:
+    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides.
+
+    The mesh is a 25 px sphere that overlaps the ellipsoid's 25 px disc in part.
+
+    Returns:
+        The count of hidden pixels and the count of the ellipsoid's own pixels.
+    """
     ellipsoid = _body('RHEA', 40.0, range_km=1000.0)
-    mesh = {
-        **_body('MESH', 56.0),
-        'shape_model': 'polyhedral_mesh',
-        'range_km': mesh_range_km,
-    }
+    mesh = {**_body('MESH', 56.0, range_km=mesh_range_km), 'shape_model': 'polyhedral_mesh'}
     models = build_models_for_obs(_sim_obs([ellipsoid, mesh]))
     (model,) = [m for m in models if isinstance(m, NavModelBody)]
     model.create_model()
     occluder = model._occluder_mask
     assert occluder is not None
-    return int(occluder.sum())
+    assert model._body_mask is not None
+    return int(occluder.sum()), int(model._body_mask.sum())
 
 
 def test_a_nearer_mesh_hides_part_of_an_ellipsoid() -> None:
-    """A mesh at 500 km in front of an ellipsoid at 1000 km removes its pixels."""
-    assert _occluder_pixels(500.0) > 0
+    """A mesh at 500 km in front of an ellipsoid at 1000 km removes only part of it."""
+    hidden, own = _occluded_pixels(500.0)
+    assert hidden > 0
+    assert hidden < own
 
 
 def test_a_farther_mesh_hides_nothing_of_an_ellipsoid() -> None:
     """A mesh at 2000 km behind an ellipsoid at 1000 km removes none of its pixels."""
-    assert _occluder_pixels(2000.0) == 0
+    assert _occluded_pixels(2000.0)[0] == 0
 
 
 def test_two_observations_with_one_filename_keep_their_own_geometry() -> None:
