@@ -68,6 +68,7 @@ from util.ring_frame import (  # noqa: E402
     pin_ring_epoch,
 )
 
+from spindoctor.config import DEFAULT_CONFIG  # noqa: E402
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
 
 FAMILIES = (
@@ -111,9 +112,9 @@ _RING_DRAWS = 20
 # Bodies drawn for the single-body cohorts (regular, near-spherical).
 _BODY_NAMES = ('RHEA', 'DIONE', 'TETHYS')
 
-# The scale at a body (km/px).  Each later body of the scene sits a fraction farther, so
-# that the list order is the order of distance.
-_BODY_KM_PER_PX = 10.0
+# Each later body of the scene sits a fraction farther, so that the list order is the order
+# of distance.  The body's scale (km/px) comes from the body-shape table: the table's mean
+# radius over the drawn mean radius in pixels.
 _BODY_ORDER_STEP = 1.0e-3
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
@@ -130,6 +131,10 @@ def _body_entry(
 ) -> dict[str, Any]:
     """A body entry stating the sizes it is drawn at, in km, with its range.
 
+    The scale is the body-shape table's mean radius over the mean of the three drawn
+    semi-axes in pixels, so the body keeps its table size and its pixel size.  The range
+    of each later body is a fraction farther.
+
     Parameters:
         index: The body's position in the scene's ``bodies`` list.
         name: The body's name.
@@ -142,7 +147,10 @@ def _body_entry(
     Returns:
         The entry, whose semi-axes are the pixel sizes times the body's km per pixel.
     """
-    km_per_px = _BODY_KM_PER_PX * (1.0 + _BODY_ORDER_STEP * index)
+    radii_km = DEFAULT_CONFIG.sky.bodies.shape[name].radii_km
+    assert radii_km is not None, f'bodies.shape.{name} does not set radii_km'
+    mean_radius_px = (semi_a_px + semi_b_px + semi_c_px) / 3.0
+    km_per_px = sum(radii_km) / len(radii_km) / mean_radius_px
     return {
         'name': name,
         'center_v': center_v,
@@ -150,7 +158,7 @@ def _body_entry(
         'semi_a_km': semi_a_px * km_per_px,
         'semi_b_km': semi_b_px * km_per_px,
         'semi_c_km': semi_c_px * km_per_px,
-        'range_km': km_per_px / _NAC_RAD_PER_PX,
+        'range_km': km_per_px * (1.0 + _BODY_ORDER_STEP * index) / _NAC_RAD_PER_PX,
     }
 
 

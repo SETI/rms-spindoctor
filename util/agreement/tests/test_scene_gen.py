@@ -24,6 +24,7 @@ from scene_gen import (  # noqa: E402
 )
 from util.ring_frame import RING_EPOCH_SUN_DISTANCE_AU, edge_scale_limit_km_per_px  # noqa: E402
 
+from spindoctor.config import DEFAULT_CONFIG  # noqa: E402
 from spindoctor.feature.feature_type import NavFeatureType  # noqa: E402
 from spindoctor.nav_model.nav_model import build_models_for_obs  # noqa: E402
 from spindoctor.nav_orchestrator.orchestrator import NavOrchestrator  # noqa: E402
@@ -213,3 +214,16 @@ def test_ring_scenes_state_saturns_sun_distance_at_the_catalog_epoch(family: str
     """A ring scene pins its Sun distance, so the radiometry ignores the loaded kernels."""
     for _, params, _ in generate_scenes(family, 3, campaign_seed=_SEED):
         assert params['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
+
+
+@pytest.mark.parametrize('family', ['limb_disc', 'multi_body'])
+def test_a_generated_moon_takes_its_table_radii(family: str) -> None:
+    """A body's mean radius in km is the body-shape table's mean radius."""
+    for _, params, _ in generate_scenes(family, 5, campaign_seed=_SEED):
+        for body in params['bodies']:
+            radii_km = DEFAULT_CONFIG.sky.bodies.shape[body['name']].radii_km
+            assert radii_km is not None
+            table_mean = sum(radii_km) / 3.0
+            drawn_mean = (body['semi_a_km'] + body['semi_b_km'] + body['semi_c_km']) / 3.0
+            assert drawn_mean == pytest.approx(table_mean, rel=1e-9)
+            assert body['semi_a_km'] == pytest.approx(table_mean, rel=0.06)
