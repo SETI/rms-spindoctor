@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import pytest
 from scipy import ndimage
-from tests.spindoctor.sim.scenes import frame_scene, quiet_noise, zero_bias
+from tests.spindoctor.sim.scenes import frame_scene, one_km_pixel_range, quiet_noise, zero_bias
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_model.simulated.body import NavModelBodySimulated
@@ -145,9 +145,9 @@ def _mesh_scene(**body: Any) -> dict[str, Any]:
         'name': 'B',
         'center_v': 48.0,
         'center_u': 48.0,
-        'semi_a_px': 30.0,
-        'semi_b_px': 23.0,
-        'semi_c_px': 23.0,
+        'semi_a_km': 30.0,
+        'semi_b_km': 23.0,
+        'semi_c_km': 23.0,
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.4,
         'mesh_seed': 2,
@@ -186,17 +186,20 @@ def test_scene_render_mesh_is_deterministic() -> None:
 def test_nav_params_overlays_override() -> None:
     """nav_override keys win over the body params and the key itself is dropped."""
     body = {
-        'semi_a_px': 20.0,
-        'semi_b_px': 20.0,
+        'semi_a_km': 20.0,
+        'semi_b_km': 20.0,
         'mesh_lumpiness': 0.4,
         'pose_euler_deg': [1.0, 2.0, 3.0],
         'nav_override': {'mesh_lumpiness': 0.0, 'shape_model': 'ellipsoid'},
     }
-    nav = build_nav_params(parse_scene(frame_scene(size=96, bodies=[body])))
+    scene = frame_scene(size=96, bodies=[body])
+    nav = build_nav_params(parse_scene(scene))
     assert nav.bodies == (
         IdealizedBody(
-            semi_a_px=20.0,
-            semi_b_px=20.0,
+            semi_a_km=20.0,
+            semi_b_km=20.0,
+            semi_c_km=20.0,
+            range_km=one_km_pixel_range(scene),
             mesh_lumpiness=0.0,
             pose_euler_deg=(1.0, 2.0, 3.0),
             shape_model='ellipsoid',
@@ -205,15 +208,18 @@ def test_nav_params_overlays_override() -> None:
 
 
 def test_nav_params_passthrough_without_override() -> None:
-    """Absent an override the predicted params equal the rendered params."""
+    """Absent an override the predicted params equal the rendered params, with c stated."""
     body: dict[str, Any] = {
-        'semi_a_px': 20.0,
-        'semi_b_px': 20.0,
+        'semi_a_km': 20.0,
+        'semi_b_km': 20.0,
         'mesh_lumpiness': 0.4,
         'mesh_seed': 2,
     }
-    nav = build_nav_params(parse_scene(frame_scene(size=96, bodies=[body])))
-    assert nav.bodies == (IdealizedBody(**body),)
+    scene = frame_scene(size=96, bodies=[body])
+    nav = build_nav_params(parse_scene(scene))
+    assert nav.bodies == (
+        IdealizedBody(**body, semi_c_km=20.0, range_km=one_km_pixel_range(scene)),
+    )
 
 
 def _body_sim_model(body: dict[str, Any]) -> NavModelBodySimulated:

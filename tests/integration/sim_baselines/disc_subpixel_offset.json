@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": 2.162217408339936,
-  "offset_dv_px": 2.6689575075231433,
+  "offset_du_px": 2.170493711447752,
+  "offset_dv_px": 2.6921651303397702,
   "scene_name": "disc_subpixel_offset",
   "status": "success"
 }

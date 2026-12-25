@@ -15,7 +15,6 @@ SPICE-backed ``NavModelBody``.
 
 from __future__ import annotations
 
-import dataclasses
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -142,8 +141,8 @@ class NavModelBodySimulated(NavModelBodyBase):
             Anti-aliasing is always maximal here.
         config: Optional ``Config`` override.
         sun: The scene's Sun, from ``nav_params.sun``, which lights the body.
-        rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
-        km_per_pixel: The km one pixel spans at the body, or 0 when unknown.
+        rad_per_px: The angle one frame pixel spans, in radians; positive.
+        km_per_pixel: The km spanned by one pixel at the body.
         camera_projection: The scene's ``camera_projection``, or None for ``auto``.  Together
             with the plate scale it gives the view in which the body is predicted, and the
             view of each sibling that hides it.
@@ -167,8 +166,8 @@ class NavModelBodySimulated(NavModelBodyBase):
         config: Config | None = None,
         sibling_bodies: list[IdealizedBody] | None = None,
         sun: SceneSun | None = None,
-        rad_per_px: float = 0.0,
-        km_per_pixel: float = 0.0,
+        rad_per_px: float,
+        km_per_pixel: float,
         camera_projection: CameraProjection | None = None,
     ) -> None:
         super().__init__(name, obs, config=config)
@@ -253,7 +252,7 @@ class NavModelBodySimulated(NavModelBodyBase):
                     sibling_bodies=siblings,
                     sun=nav_params.sun,
                     rad_per_px=nav_params.rad_per_px(),
-                    km_per_pixel=nav_params.body_km_per_pixel(index, config),
+                    km_per_pixel=nav_params.body_km_per_pixel(index),
                     camera_projection=nav_params.camera_projection,
                 )
             )
@@ -297,7 +296,6 @@ class NavModelBodySimulated(NavModelBodyBase):
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
-        params: IdealizedBody | None = None,
         view_scale: float = 1.0,
     ) -> PredictedBody:
         """Render a body's data-coordinate image and silhouette at the given phase angle.
@@ -319,18 +317,16 @@ class NavModelBodySimulated(NavModelBodyBase):
                 puts a body that states no center at the center of the
                 observation's data shape whatever canvas is given.  Every
                 caller that passes a canvas passes its center too.
-            params: Optional body to render instead of this model's own
-                ``nav_body``.  The overflow fraction renders a
-                downscaled copy of the body through this.
             view_scale: How many of the canvas's pixels make one frame pixel.  The
                 downscaled render passes its factor.  The factor carries the camera's
-                focal length and the body's offset onto the coarser grid.
+                focal length and the body's offset onto the coarser grid, and the km one
+                canvas pixel spans at the body.
 
         Returns:
             The predicted image and silhouette on the requested canvas.
         """
-        p = self._nav_body if params is None else params
-        view = self._view_of(self._nav_body)
+        p = self._nav_body
+        view = self._view_of(p)
         data_shape_vu = (int(self.obs.data_shape_v), int(self.obs.data_shape_u))
         illumination_deg, _ = p.light_angles(self._sun, data_shape_vu, self._rad_per_px)
         return render_predicted_body(
@@ -339,6 +335,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             phase_angle_rad,
             shape_vu=data_shape_vu if size is None else size,
             center_vu=p.center_vu(data_shape_vu) if center is None else center,
+            km_per_pixel=self._km_per_pixel / view_scale,
             view=None if view is None else view.scaled(view_scale),
         )
 
@@ -471,7 +468,7 @@ class NavModelBodySimulated(NavModelBodyBase):
         """
         p = self._nav_body
         view = self._view_of(p)
-        reach = predicted_reach_px(p, view)
+        reach = predicted_reach_px(p, self._km_per_pixel, view)
         if reach >= WHOLE_GRID_PX:
             # A silhouette that reaches the horizon has an unbounded area.  The share of it
             # outside the frame is 1.
@@ -483,7 +480,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             and center_u + reach <= float(self.obs.data_shape_u)
         ):
             return 0.0
-        canvas = predicted_canvas_px(p, view)
+        canvas = predicted_canvas_px(p, self._km_per_pixel, view)
         factor = max(1, math.ceil(canvas / _OVERFLOW_CANVAS_MAX_PX))
         if factor == 1:
             half = canvas // 2
@@ -498,17 +495,10 @@ class NavModelBodySimulated(NavModelBodyBase):
             total = float(np.count_nonzero(full.silhouette))
         else:
             small = math.ceil(canvas / factor)
-            scaled = dataclasses.replace(
-                p,
-                semi_a_px=None if p.semi_a_px is None else float(p.semi_a_px) / factor,
-                semi_b_px=None if p.semi_b_px is None else float(p.semi_b_px) / factor,
-                semi_c_px=None if p.semi_c_px is None else float(p.semi_c_px) / factor,
-            )
             small_render = self._render_prediction(
                 phase_angle_rad,
                 size=(small, small),
                 center=(small / 2.0, small / 2.0),
-                params=scaled,
                 view_scale=1.0 / factor,
             )
             total = float(np.count_nonzero(small_render.silhouette)) * factor * factor
@@ -673,6 +663,7 @@ class NavModelBodySimulated(NavModelBodyBase):
             coverage = predicted_coverage(
                 sibling,
                 (data_size_v, data_size_u),
+                km_per_pixel=sibling.required_range_km() * self._rad_per_px,
                 margin_vu=(ext_margin_v, ext_margin_u),
                 view=self._view_of(sibling),
             )

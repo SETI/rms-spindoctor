@@ -60,6 +60,7 @@ from typing import Any
 
 import numpy as np
 import scipy.ndimage
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism.albedo import disc_normal_albedo
 from util.sim_realism.disc_profile import (
     LunarLambertFit,
@@ -733,13 +734,13 @@ def _render_twin(
         sun_distance_au=frame.sun_distance_au,
     )
     body = scene['bodies'][0]
-    radius = disc.diameter_px / 2.0
+    radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
     body.update(
         center_v=disc.center_vu[0],
         center_u=disc.center_vu[1],
-        semi_a_px=radius,
-        semi_b_px=radius,
-        semi_c_px=radius,
+        semi_a_km=radius_km,
+        semi_b_km=radius_km,
+        semi_c_km=radius_km,
         photometric_law=law,
     )
     scene['sun']['illumination_angle'] = disc.illumination_deg

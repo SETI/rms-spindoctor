@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from tests.packaged_sections import NavConfigWith
-from tests.spindoctor.sim.scenes import frame_scene, star_entry
+from tests.spindoctor.sim.scenes import frame_scene, pixels_to_km, star_entry
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim.render.bodies import mesh as body_mesh
@@ -46,10 +46,10 @@ def _scene_filling_every_cache() -> dict[str, Any]:
         'name': 'E',
         'center_v': 20.0,
         'center_u': 20.0,
-        'semi_a_px': 12.0,
-        'semi_b_px': 12.0,
+        'semi_a_km': pixels_to_km(12.0, 1.0e6),
+        'semi_b_km': pixels_to_km(12.0, 1.0e6),
         'limb_relief_rms': 0.02,
-        'albedo_texture': {'rms': 0.2, 'corr_px': 4.0},
+        'albedo_texture': {'rms': 0.2, 'corr_km': 4.0},
         'range_km': 1.0e6,
     }
     mesh = {
@@ -57,9 +57,9 @@ def _scene_filling_every_cache() -> dict[str, Any]:
         'shape_model': 'polyhedral_mesh',
         'center_v': 44.0,
         'center_u': 44.0,
-        'semi_a_px': 10.0,
-        'semi_b_px': 9.0,
-        'semi_c_px': 8.0,
+        'semi_a_km': pixels_to_km(10.0, 2.0e6),
+        'semi_b_km': pixels_to_km(9.0, 2.0e6),
+        'semi_c_km': pixels_to_km(8.0, 2.0e6),
         'range_km': 2.0e6,
     }
     return frame_scene(
@@ -117,9 +117,9 @@ def test_a_configuration_installed_between_renders_changes_the_render(
                 'name': 'PHOEBE',
                 'center_v': 32.0,
                 'center_u': 32.0,
-                'semi_a_px': 20.0,
-                'semi_b_px': 20.0,
-                'semi_c_px': 20.0,
+                'semi_a_km': 20.0,
+                'semi_b_km': 20.0,
+                'semi_c_km': 20.0,
             }
         ],
     )

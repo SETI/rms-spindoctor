@@ -81,9 +81,7 @@ bodies:
   - name: IO
     center_v: 600.0
     center_u: 260.0
-    semi_a_px: 200.0
-    semi_b_px: 200.0
-    semi_c_px: 200.0
+    range_km: 897028.3272349489
 sun:
   illumination_angle: 120.0
   phase_angle: 47.0

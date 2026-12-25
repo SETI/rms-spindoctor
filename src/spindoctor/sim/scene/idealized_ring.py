@@ -612,7 +612,7 @@ class IdealizedRingSystem:
         'The name of the body the rings circle. The planet casts its shadow on the '
         "rings, and the rings cast theirs on the planet, both from the scene's ``sun``. "
         'The planet is an ellipsoid body centered on the ring system at its range, with '
-        'its equator in the ring plane and equal semi-axes ``semi_b_px`` and '
-        '``semi_c_px``.',
+        'its equator in the ring plane and equal semi-axes ``semi_b_km`` and '
+        '``semi_c_km``.',
         when_absent='the scene is refused: every ring system states its planet',
     )
