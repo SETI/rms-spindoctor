@@ -528,7 +528,7 @@ def plot_wing(
 
 
 def write_csv(path: Path, rows: Sequence[dict[str, Any]], *, fields: Sequence[str]) -> None:
-    """Write rows to CSV under a header of ``fields``, which an empty table keeps."""
+    """Write rows to CSV under a header of ``fields``, kept by an empty table."""
     with path.open('w', newline='') as fh:
         writer = csv.DictWriter(fh, fieldnames=list(fields), lineterminator='\n')
         writer.writeheader()
