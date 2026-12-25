@@ -51,6 +51,15 @@ _SMEAR_MAX_STARS = 30
 _SMEAR_MIN_WING_RATIO = 0.02
 _SMEAR_MIN_STARS = 4
 _SMEAR_AXIS_TOLERANCE_RAD = math.radians(25.0)
+# A line artifact runs across the whole stamp, so each row's and column's level is read from
+# this many pixels at both of its ends, beyond any streak, and removed.
+_SMEAR_LINE_BORDER_PX = 4
+# A star's streak is at least this many pixels thick (second-moment standard deviation);
+# a source confined to one row or column is a line artifact.
+_SMEAR_MIN_CROSS_SD_PX = 0.15
+# Image motion draws every star as the same vector, so the lengths of the sources that agree
+# on the axis differ by at most this fraction of their median (median absolute deviation).
+_SMEAR_MAX_LENGTH_SPREAD = 0.12
 
 
 def smear_length_px(move_v: float, move_u: float) -> float:
@@ -175,6 +184,26 @@ def compute_smear_vector_px(obs: ObsSnapshot) -> tuple[float, float]:
     return float(v1.vals) - float(v0.vals), float(u1.vals) - float(u0.vals)
 
 
+def _remove_line_artifacts(stamp: NDArrayFloatType) -> NDArrayFloatType:
+    """Return a stamp with the rows' and columns' own levels removed.
+
+    A readout line raises a whole row or column across the stamp, far beyond the width of
+    a star or its streak, so the level of a row (column) read from the pixels at its two
+    ends is the line's, not the source's.
+
+    Parameters:
+        stamp: Background-subtracted stamp around a source.
+
+    Returns:
+        The stamp less the median of each row's end pixels, then of each column's.
+    """
+    k = _SMEAR_LINE_BORDER_PX
+    row_level = np.median(np.concatenate([stamp[:, :k], stamp[:, -k:]], axis=1), axis=1)
+    cleaned = stamp - row_level[:, None]
+    column_level = np.median(np.concatenate([cleaned[:k], cleaned[-k:]], axis=0), axis=0)
+    return np.asarray(cleaned - column_level[None, :], dtype=np.float64)
+
+
 def _has_wings_both_sides(
     stamp: NDArrayFloatType, member: NDArrayBoolType, axis_v: float, axis_u: float
 ) -> bool:
@@ -223,12 +252,15 @@ def measure_image_smear(
     """Measure the smear vector ``(my, mx)`` of the stars in an image.
 
     Image motion during an exposure that the pointing does not predict draws every star
-    as the same streak.  Each bright, unsaturated source's stamp (the pixels connected to
-    its peak above a fraction of that peak, and with wings around it, which a readout line
-    lacks) has second moments whose major-minus-minor
+    as the same streak.  Each bright, unsaturated source's stamp has its readout lines
+    removed (a row or column raised across the whole stamp is not starlight).  The pixels
+    connected to the peak above a fraction of it, with a width across the axis and wings
+    on both sides, which a readout line lacks, have second moments whose major-minus-minor
     variance is ``length**2 / 12`` for a uniform streak, which gives the streak's length
     and axis.  The frame's smear is the median length over the sources whose axes agree
-    with the median axis.
+    with the median axis, and only when those lengths agree with each other: a real streak
+    is one vector for every star, while a charge tail or a stray line gives each source
+    its own length.
 
     Parameters:
         image: Image in DN.
@@ -265,7 +297,7 @@ def measure_image_smear(
         box = (slice(v - half, v + half + 1), slice(u - half, u + half + 1))
         if saturated_mask[box].any() or missing_mask[box].any():
             continue
-        stamp = excess[box]
+        stamp = _remove_line_artifacts(excess[box])
         edge = max(_SMEAR_EDGE_FRACTION * stamp[half, half], _SMEAR_EDGE_SIGMA * noise_sigma)
         labels, _ = ndimage.label(stamp > edge)
         member = labels == labels[half, half]
@@ -281,6 +313,8 @@ def measure_image_smear(
         cov = np.cov(np.vstack([rows, cols]), aweights=weights)
         eigenvalues, eigenvectors = np.linalg.eigh(cov)
         axis_v, axis_u = float(eigenvectors[0, 1]), float(eigenvectors[1, 1])
+        if math.sqrt(max(float(eigenvalues[0]), 0.0)) < _SMEAR_MIN_CROSS_SD_PX:
+            continue
         if not _has_wings_both_sides(stamp, member, axis_v, axis_u):
             continue
         lengths.append(math.sqrt(12.0 * max(float(eigenvalues[1] - eigenvalues[0]), 0.0)))
@@ -299,7 +333,10 @@ def measure_image_smear(
     n_agree = int(agree.sum())
     if n_agree < _SMEAR_MIN_STARS or n_agree < 0.5 * len(lengths):
         return 0.0, 0.0, len(lengths)
-    length = float(np.median(np.asarray(lengths)[agree]))
+    agreeing = np.asarray(lengths)[agree]
+    length = float(np.median(agreeing))
+    if float(np.median(np.abs(agreeing - length))) > _SMEAR_MAX_LENGTH_SPREAD * length:
+        return 0.0, 0.0, n_agree
     if length < MIN_MEASURED_SMEAR_PX:
         return 0.0, 0.0, n_agree
     my, mx = length * math.sin(mean_axis), length * math.cos(mean_axis)

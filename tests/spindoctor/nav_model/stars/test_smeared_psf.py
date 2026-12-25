@@ -256,6 +256,26 @@ def test_measure_image_smear_is_none_for_compact_stars() -> None:
     assert _measure(_star_field(2))[:2] == (0.0, 0.0)
 
 
+def test_measure_image_smear_ignores_line_artifacts_beside_compact_stars() -> None:
+    """A one-pixel line through each row of compact stars, longer than a stamp, is no smear."""
+    image = _star_field(2)
+    for row in range(3):
+        v0 = 20 + 55 * row
+        image[v0 + 2, :] += 60.0
+    assert _measure(image)[:2] == (0.0, 0.0)
+
+
+def test_measure_image_smear_is_none_when_the_tails_differ_in_length() -> None:
+    """Sources trailing a different length each are not one image motion."""
+    image = np.zeros((200, 200))
+    profile = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
+    for index in range(12):
+        v0, u0 = 20 + 55 * (index // 4), 20 + 45 * (index % 4)
+        length = 4 + (index * 5) % 7
+        image[v0 - 2 : v0 + 3, u0 : u0 + length] = profile[:, None]
+    assert _measure(image)[:2] == (0.0, 0.0)
+
+
 def test_measure_image_smear_ignores_a_saturated_source() -> None:
     """A source with a saturated pixel in its stamp is not measured."""
     image = _star_field(9)
