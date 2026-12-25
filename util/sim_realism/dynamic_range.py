@@ -21,6 +21,10 @@ __all__ = [
     'stratify_by_exposure',
 ]
 
+# The factor from the median absolute deviation to the standard deviation of a normal
+# distribution.
+_MAD_TO_SIGMA = 1.4826
+
 # Percentiles reported for the signal distribution of each frame.
 SIGNAL_PERCENTILES: tuple[float, ...] = (1.0, 5.0, 25.0, 50.0, 75.0, 95.0, 99.0)
 
@@ -32,7 +36,8 @@ class DynamicRangeStats:
     Parameters:
         frac_saturated: Fraction of pixels at or above the saturation level.
         frac_near_floor: Fraction of pixels within one noise sigma of the
-            frame's floor (1st percentile) -- the bias-hugging fraction.
+            frame's floor (1st percentile) -- the bias-hugging fraction.  A frame
+            without a noise sigma takes the sigma of its own pixels.
         percentiles: Signal values at :data:`SIGNAL_PERCENTILES`.
     """
 
@@ -52,7 +57,10 @@ def frame_dynamic_range(
             calibrated frames, the DN full scale propagated through the
             frame's calibration transform).
         noise_sigma: Per-pixel noise sigma in the frame's units (from the
-            FOM 1 paired-difference estimator); defines the near-floor band.
+            FOM 1 paired-difference estimator); defines the near-floor band.  NaN,
+            which is what a frame with no sky patch has, takes the frame's robust
+            sigma instead: 1.4826 times the median absolute deviation of its pixels
+            about their median.  Real and simulated frames alike take this rule.
 
     Returns:
         The per-frame statistics.
@@ -67,7 +75,10 @@ def frame_dynamic_range(
             percentiles=nan_percentiles,
         )
     floor = float(np.percentile(arr, 1.0))
-    band = noise_sigma if np.isfinite(noise_sigma) and noise_sigma > 0.0 else 0.0
+    if np.isfinite(noise_sigma):
+        band = max(float(noise_sigma), 0.0)
+    else:
+        band = _MAD_TO_SIGMA * float(np.median(np.abs(arr - np.median(arr))))
     frac_saturated = float(np.count_nonzero(arr >= saturation_level)) / arr.size
     frac_near_floor = float(np.count_nonzero(arr <= floor + band)) / arr.size
     percentiles = tuple(float(np.percentile(arr, p)) for p in SIGNAL_PERCENTILES)

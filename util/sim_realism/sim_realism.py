@@ -409,6 +409,9 @@ def _frame_samples_real(
         record.quantization = settings.quantization
         record.lossy_compression = settings.lossy_compression
         silhouette_radii_km = settings.silhouette_radii_km
+        # A bias-subtracted product clips at the camera's full scale less that bias.
+        saturation = saturation_level(instrument, bias_subtracted_dn=settings.bias_subtracted_dn)
+        clipped = data >= saturation if np.isfinite(saturation) else None
         if clipped is None:
             clipped = settings.clipped
     calibrated = resolve_data_units(instrument) == 'calibrated_if'
