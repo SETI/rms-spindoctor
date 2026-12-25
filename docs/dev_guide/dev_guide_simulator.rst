@@ -351,7 +351,7 @@ applies where. The *channel* is structural:
   The view states all three semi-axes of each body. They come from the body's own keys,
   or else from the body-shape table of the observation's configuration, and are resolved
   before the override is applied. An override that renames a body therefore leaves each
-  axis that it does not set at the original body's value.
+  axis it omits at the original body's value.
   A body or star set ``navigable: false`` is left out of the view entirely. A body's
   flag is a truth field, so the view's body type lacks a ``navigable`` field, and a
   withheld body looks the same to navigator code as a body that was never planted,
@@ -376,8 +376,8 @@ applies where. The *channel* is structural:
   Nothing reachable *through the navigator view* carries truth.
 - The navigator-side models read **only** ``obs.nav_params``, and they take only the
   idealized types. The defaults that both sides apply, such as a body center at the
-  frame center and a semi-axis that the body-shape table gives (semi-axis c at the smaller of a
-  and b when the table does not list the body), are methods of those types.
+  frame center and a semi-axis given by the body-shape table (semi-axis c at the smaller
+  of a and b when the table does not list the body), are methods of those types.
   None of the
   renderer's output -- rendered star records, body masks, z-order maps, all
   accumulated on the frame's ``truth`` metadata -- ever crosses.
@@ -3738,8 +3738,8 @@ silhouette), so they change what disc correlation sees without moving the limb
 the navigator fits (``bodies/texture.py``):
 
 - ``albedo_texture`` (truth): a band-limited multiplicative noise field
-  (``rms``, and ``corr_km``, a length in km on the surface that a block must state and that the
-  renderer divides by the km per pixel at the body) plus discrete circular
+  (``rms``, and ``corr_km``, a length in km on the surface, stated by the block and
+  divided in the renderer by the km per pixel at the body) plus discrete circular
   ``spots`` -- the disc contrast of an icy moon. The noise reuses the relief's
   spherical-harmonic synthesis on its own seeded stream. It is single-valued
   at its poles and statistically the same everywhere on the body, and only
@@ -3754,8 +3754,8 @@ the navigator fits (``bodies/texture.py``):
 - ``transits`` (truth): a list of entries, each a transiting moon disc
   (``moon``: ``dv_px``, ``du_px``, ``radius_km``, ``albedo_factor``) and/or its
   cast shadow (``shadow``: ``dv_px``, ``du_px``, ``radius_km``, ``darkness``),
-  with the offsets in detector pixels from the body center and the radius in km, which each
-  moon and shadow must state. Every shadow multiplies the textured
+  with the offsets in detector pixels from the body center and the radius in km, both stated
+  by each moon and shadow. Every shadow multiplies the textured
   shading first, then every moon disc overwrites on top, and a transiting disc
   renders only where it overlaps the parent silhouette.
 
@@ -5430,8 +5430,8 @@ Body parameters
 
 Each entry of ``bodies`` is a mapping. The :doc:`dev_guide_simulator_scene_schema` page
 lists every key of a body entry and of the blocks inside it, with its type, range,
-default, side, and meaning. Every body sets ``range_km``, and a body that the body-shape
-table does not list sets ``semi_a_km`` and ``semi_b_km``; every other key may be left out.
+default, side, and meaning. Every body sets ``range_km``, and a body missing from the
+body-shape table sets ``semi_a_km`` and ``semi_b_km``; every other key may be left out.
 The geometry, pose, lighting, and physical scale are idealized (the
 published shape model of a body is catalog knowledge, so a scene plants shape error
 through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
@@ -5458,7 +5458,7 @@ of the semi-axes to pixels, and the renderer's lit body carries the km per rende
 and the body leaves out all of its semi-axes, it takes the table's ``radii_km``, mapped once: the table's
 first radius is ``semi_b_km``, its second is ``semi_c_km``, and its third is ``semi_a_km``.
 A body that states its semi-axes keeps them, whatever its name. A scene that draws two moons
-at sizes that differ from the table therefore gives them names that the table does not list.
+at sizes that differ from the table therefore gives them names absent from the table.
 The renderer reads the physical lengths of a body's features the same way. It divides the
 albedo texture's ``corr_km`` and a transit's ``radius_km`` for its moon and its shadow by
 the km per detector pixel, because the texture and the transit offsets are laid out in
@@ -7165,10 +7165,10 @@ value the renderer draws with:
   - an unset ``semi_c_km`` of any other body shows the smaller of ``semi_a_km`` and
     ``semi_b_km``.
 
-  Each shown value follows the keys it derives from at the next redraw. Checking a semi-axis's box writes
-  the value shown, so the author can make it explicit without changing it. A body's range
-  is always stated, so the editor reads it from the scene when it picks a range for an
-  added body and when it warns that two bodies share a range. An added body sets its
+  Each shown value follows its source keys at the next redraw. Checking a semi-axis's box
+  writes the value shown, so the author can make it explicit without changing it. A body's
+  range is always stated, so the editor reads it from the scene when it picks a range for
+  an added body and when it warns that two bodies share a range. An added body sets its
   name, a range apart from the other objects, and the two semi-axes, which give it 50 by
   40 pixels at that range, and leaves every other key out.
 * **The frame's scale and the sizes that ranges give.** The Frame panel has a field of

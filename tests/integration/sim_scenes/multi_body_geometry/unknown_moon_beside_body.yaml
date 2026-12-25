@@ -15,10 +15,10 @@ detector:
   filter: CL1+CL2
 # A predicted moon with a bright moon beside it that the navigator does not know
 # about: UNKNOWN, 14 px across and set navigable: false, sits 13 px past
-# PREDICTED-MOON's limb.  The predicted moon is fictional, with the 84 km radius the scene
-# draws it at, which is not the body-shape table's radius for Dione, and it takes the
-# albedo that the albedo table's phase curve gives Dione at this scene's 30 degrees of
-# phase, 0.552552, as UNKNOWN does.  Over the 24 draws that sim_truth.py describes the unknown moon
+# PREDICTED-MOON's limb.  The predicted moon is fictional, drawn with an 84 km radius,
+# which is not the body-shape table's radius for Dione, and it takes Dione's albedo from
+# the albedo table's phase curve at this scene's 30 degrees of phase, 0.552552, as UNKNOWN
+# does.  Over the 24 draws described by sim_truth.py the unknown moon
 # does not move the disc correlation, the limb fit, or the blob: each
 # technique's answer on the committed draw is the same to 0.0002 px with the
 # moon removed.  The fused error is the pull toward the Sun that the navigator's

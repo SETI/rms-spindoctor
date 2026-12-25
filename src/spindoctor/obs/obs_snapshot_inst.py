@@ -367,13 +367,13 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         return None
 
     def body_km_per_pixel(self, body: IdealizedBody) -> float:
-        """The km that one pixel spans at a body that oops does not hold.
+        """The km spanned by one pixel at a body not held by oops.
 
         Parameters:
             body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
 
         Returns:
-            0, which a real frame never reads: it holds every body in oops.
+            0, a value never read for a real frame, whose oops holds every body.
         """
         return 0.0
 

@@ -37,7 +37,7 @@ exposure_sec: 0.68
 # degrees, unfit, as the camera ships.
 #
 # Tethys takes the body-shape table's radii by name, and its range, 737,493 km, puts the
-# disc's mean radius at the 60 px (summed pixels) that a 504 km radius spanned at the
+# disc's mean radius at the 60 px (summed pixels) spanned by a 504 km radius at the
 # former range of 700,000 km.
 artifacts:
   instrument_defaults: true

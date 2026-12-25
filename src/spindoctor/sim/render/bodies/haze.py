@@ -274,14 +274,14 @@ def haze_structure_from_block(
     Returns None when the block leaves out every key of
     :data:`~spindoctor.sim.scene.truth_atmosphere.HAZE_STRUCTURE_KEYS`, so a plain haze
     renders as an unstructured haze.  A key that the block leaves out takes its
-    default.  The cloud sigmas in km divide by the km that one render pixel spans, as the
+    default.  The cloud sigmas in km divide by the km spanned by one render pixel, as the
     body's axes do, and the center offsets convert through ``grid``; the amplitudes,
     ratios, and angles are dimensionless and do not convert.
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block.
         grid: The render grid the structure is drawn on.
-        km_per_pixel: The km that one render pixel spans at the body.
+        km_per_pixel: The km spanned by one render pixel at the body.
 
     Returns:
         The structure on the render grid, or None when the block sets none of the structure keys.

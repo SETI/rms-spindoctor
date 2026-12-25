@@ -1013,7 +1013,7 @@ def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> 
 
 
 def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
-    """A rename to an uncataloged name leaves the axes that the override omits at the original's."""
+    """A rename to an uncataloged name leaves the axes omitted by the override at the original's."""
     scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'CUSTOM'}})
     entry = scene['bodies'][0]
     for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
@@ -1042,7 +1042,7 @@ def test_nav_override_rename_to_a_cataloged_name_keeps_the_original_axes() -> No
 def test_nav_override_rename_keeps_the_axes_of_the_active_configuration(
     nav_config_with: NavConfigWith,
 ) -> None:
-    """A rename to the same name keeps the radii that the active configuration gives the body."""
+    """A rename to the same name keeps the radii given to the body by the active configuration."""
     config = nav_config_with(
         {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
     )

@@ -77,11 +77,12 @@ along the ray through its pixel. Its km per pixel is then its range times the an
 radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
 converted to radians.
 Every body states its range, and the navigator's view carries it. Withholding a body from the
-navigator therefore leaves every other body at the range that the scene gave it. The oops ellipsoid takes the body's
-semi-axes in km, as the renderer draws them, so the navigator sees the radii that the scene states
-and not a size recovered from pixels. A mesh body is not in oops, so one that is nearer than an ellipsoid body
-hides that body through its predicted outline: the production model drops the pixels and
-limb vertices that the mesh covers.
+navigator therefore leaves every other body at the range given by the scene. The oops
+ellipsoid takes the body's semi-axes in km, as the renderer draws them, so the navigator
+sees the radii stated by the scene and not a size recovered from pixels. A mesh body is
+not in oops, so one that is nearer than an ellipsoid body hides that body through its
+predicted outline: the production model drops the pixels and limb vertices that the mesh
+covers.
 
 A scene whose ``ring_system`` sets its ``planet`` and its ``range_km``, and is not
 edge-on, also has a ring plane in oops. The planet is the scene's ellipsoid body of that name,
@@ -208,7 +209,7 @@ Its fields:
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
-- ``range_km`` — the body's distance, which every body states. Its km per pixel is the range
+- ``range_km`` — the body's distance, stated by every body. Its km per pixel is the range
   times the frame's angular scale, so the body's apparent radius in pixels is its radius in
   km over that. The km per pixel feeds the limb emission rule and the blob's
   phase-irregularity factor.

@@ -217,9 +217,9 @@ field of view.
 Each control shows the value used by the simulator to draw the frame. If the scene does not
 set a body's name, the editor shows the name given to it by the simulator, such as
 ``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
-center, the editor shows the center of the frame. A semi-axis that the scene leaves out
-shows the table radius of the body's name, and semi-axis c of a body that the table does
-not list shows the smaller of the other two. If the
+center, the editor shows the center of the frame. A semi-axis left out of the scene
+shows the table radius of the body's name, and semi-axis c of a body missing from the
+table shows the smaller of the other two. If the
 scene does not set a body's limb roughness, the editor shows the roughness given by that
 body's name. On the Navigator page, each setting left out of the
 navigator's override shows the body's own value, which the navigator uses in its place.
@@ -636,8 +636,8 @@ The size of a body
 ==================
 
 A body states its size in kilometers and its distance in kilometers, and the frame's
-pixel scale turns them into the size it has in the picture. The body's apparent radius
-in pixels is its radius over the kilometers that one pixel spans at the body:
+pixel scale turns them into the body's size in the picture. The body's apparent radius
+in pixels is its radius over the kilometers spanned by one pixel at the body:
 
 .. code-block:: text
 
@@ -653,11 +653,12 @@ front of a farther one. A body sets its three radii with ``semi_a_km``, ``semi_b
 ``semi_c_km``: ``semi_a_km`` is half the extent along the body's pole, which points up the
 frame when the body is not turned; ``semi_b_km`` is half the extent across the frame; and
 ``semi_c_km`` is the radius toward the camera. If the table of body radii lists the body's
-``name``, each radius that the body leaves out comes from the table. A body whose name is not in the table
-and that leaves out ``semi_c_km`` takes the smaller of the other two. The table lists the
-radii of a moon along three axes, and the scene reads the table's first radius as
-``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. A body whose name is not in the table states ``semi_a_km`` and
-``semi_b_km`` itself, and a body that states its radii keeps them, whatever its name.
+``name``, each radius left out by the body comes from the table. A body whose name is not
+in the table and that leaves out ``semi_c_km`` takes the smaller of the other two. The
+table lists the radii of a moon along three axes, and the scene reads the table's first
+radius as ``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. A
+body whose name is not in the table states ``semi_a_km`` and ``semi_b_km`` itself, and a
+body that states its radii keeps them, whatever its name.
 
 To choose the range for a size you want, solve the same relation for the range:
 

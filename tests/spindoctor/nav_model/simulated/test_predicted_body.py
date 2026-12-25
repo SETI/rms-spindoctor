@@ -218,7 +218,7 @@ def _perspective_scene(shape_model: str, **keys: Any) -> tuple[Any, NavigatorSce
 
 
 def _scale(nav: NavigatorScene) -> float:
-    """The km that one pixel spans at the navigator's first body."""
+    """The km spanned by one pixel at the navigator's first body."""
     assert nav.bodies is not None
     return nav.bodies[0].required_range_km() * nav.rad_per_px()
 

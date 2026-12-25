@@ -212,8 +212,8 @@ def _shadow_mark(factor: int) -> tuple[float, float, float]:
     """The detector-grid area and center (v, u) of a transit shadow drawn at ``factor``.
 
     The body is a 40 km sphere centered in a 96 by 96 detector frame whose pixels span 1 km,
-    drawn on a render grid ``factor`` times finer.  The mark is the light that the shadow
-    takes away, averaged back to detector pixels.
+    drawn on a render grid ``factor`` times finer.  The mark is the light taken away by the
+    shadow, averaged back to detector pixels.
 
     Parameters:
         factor: The render grid's factor.

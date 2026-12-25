@@ -109,7 +109,7 @@ class RendererCentroidCheck:
         return math.hypot(self.centroid_error_vu[0], self.centroid_error_vu[1])
 
 
-#: The km that one pixel spans at the probe sphere, Rhea in a full-resolution NAC frame.
+#: The km spanned by one pixel at the probe sphere, Rhea in a full-resolution NAC frame.
 _KM_PER_PX = 10.0
 
 

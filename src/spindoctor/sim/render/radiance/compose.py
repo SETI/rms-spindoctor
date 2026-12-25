@@ -17,7 +17,7 @@ background sky draws its counts from a cumulative star-count law and renders the
 through the same flux/point-mass path.
 
 Occlusion: bodies composite far to near by ``range_km``.  Each body goes over what lies
-behind it by its coverage: a pixel its solid outline covers by a fraction ``c`` becomes the
+behind it by its coverage: a pixel covered by a fraction ``c`` of its solid outline becomes the
 body's coverage-weighted light plus ``1 - c`` times what was there, so a wholly
 covered pixel hides what lies behind it and a limb pixel lets the rest show.  An
 atmospheric body's above-limb halo is a translucent screen (emission plus

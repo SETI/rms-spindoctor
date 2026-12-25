@@ -236,7 +236,8 @@ def build_oops_geometry(
     :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.rad_per_px` gives, and each body
     sits at the range that
     :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.body_range_km` gives, with the
-    radii in km that the view states or the body-shape table gives.  A scene with a ring system that
+    radii in km stated by the view or given by the body-shape table.  A scene with a ring
+    system that
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its
@@ -751,7 +752,7 @@ class ObsSim(ObsSnapshotInst):
         )
 
     def body_km_per_pixel(self, body: IdealizedBody) -> float:
-        """The km that one pixel spans at a body of the scene: its range times the frame's scale.
+        """The km spanned by one pixel at a body of the scene: its range times the frame's scale.
 
         Parameters:
             body: One body of the navigator's view.

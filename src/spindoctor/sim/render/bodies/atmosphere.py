@@ -281,16 +281,16 @@ def atmosphere_spec_from_block(
     """Build an :class:`AtmosphereSpec` from a body's ``atmosphere`` block.
 
     Returns None when the body carries no atmosphere, so a body without the
-    block never enters the haze path.  The block's km lengths divide by the km that one render
-    pixel spans, as the body's axes do.  An optional key that
-    the block leaves out takes its default.  A block that sets a haze model is
+    block never enters the haze path.  The block's km lengths divide by the km spanned by one
+    render pixel, as the body's axes do.  An optional key left out of
+    the block takes its default.  A block that sets a haze model is
     resolved into the column's keys first (see
     :func:`~spindoctor.sim.render.bodies.titan_haze.resolve_model_atmosphere`).
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block, or None.
         grid: The render grid the haze is drawn on.
-        km_per_pixel: The km that one render pixel spans at the body.
+        km_per_pixel: The km spanned by one render pixel at the body.
 
     Returns:
         The spec on the render grid, or None for a body without an atmosphere.

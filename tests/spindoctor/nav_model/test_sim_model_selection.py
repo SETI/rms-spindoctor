@@ -40,7 +40,7 @@ def _sim_obs(bodies: list[dict[str, Any]]) -> ObsSim:
 
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 
-#: The km that one pixel spans at the simulated Titan, so a 25 px sphere has Titan's radius.
+#: The km spanned by one pixel at the simulated Titan, so a 25 px sphere has Titan's radius.
 _TITAN_KM_PER_PX = 80.0
 
 
@@ -190,7 +190,7 @@ def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
 
 
 def _occluded_pixels(mesh_range_km: float) -> tuple[int, int]:
-    """Pixels of a Rhea ellipsoid at 1000 km that a mesh at the given range hides.
+    """Pixels of a Rhea ellipsoid at 1000 km hidden by a mesh at the given range.
 
     The mesh is a 25 px sphere that overlaps the ellipsoid's 25 px disc in part.
 

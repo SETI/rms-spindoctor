@@ -126,7 +126,7 @@ def _body_entry(
     semi_b_px: float,
     semi_c_px: float,
 ) -> dict[str, Any]:
-    """A body entry stating the sizes that it is drawn at, in km, with its range.
+    """A body entry stating its drawn sizes, in km, with its range.
 
     The scale is the body-shape table's mean radius over the mean of the three drawn
     semi-axes in pixels, so the body keeps its table size and its pixel size.  The range

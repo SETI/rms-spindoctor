@@ -2342,7 +2342,9 @@ planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets alo
 Body-size (range) sweep
 -----------------------
 
-Moving the body away by raising ``bodies.0.range_km``, which shrinks its apparent size from well-resolved to unnavigable while its radii stay at the lengths in km that the scene states.
+Moving the body away by raising ``bodies.0.range_km``, which shrinks its apparent size
+from well-resolved to unnavigable while its radii stay at the lengths in km stated by the
+scene.
 This is the technique ladder the range regime is meant to exercise:
 
 .. list-table:: Body-size response

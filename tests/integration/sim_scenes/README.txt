@@ -385,8 +385,8 @@ editor's status bar shows each render's units, range, and marker share, counted
 on the frame the navigator reads (planted offset applied), and the navigator's
 verdict when it is blank, overexposed, or mostly missing data.
 
-Every body key but range_km is optional, and a body that the body-shape table does not
-list also states semi_a_km and semi_b_km.  The geometry keys are what the navigator knows:
+Every body key but range_km is optional, and a body missing from the body-shape
+table also states semi_a_km and semi_b_km.  The geometry keys are what the navigator knows:
 
   name                 the body's label (default SIM-BODY-1 for the first
                        body, SIM-BODY-2 for the second, and so on)
@@ -488,7 +488,7 @@ The appearance keys are truth, which the navigator never sees:
 A body that is not in the body-shape table states semi_a_km and semi_b_km.  A body
 that is in the table and states none of its semi-axes takes the table's radii.  A
 scene that draws two bodies at scales that disagree with the table, such as two_moons
-and unknown_moon_beside_body, gives them names that the table does not list.
+and unknown_moon_beside_body, gives each moon a name absent from the table.
 
 A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,

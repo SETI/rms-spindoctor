@@ -56,7 +56,7 @@ __all__ = [
 # dropped out of the cache costs little to check again.
 @lru_cache(maxsize=8)
 def _validate_scene_json(scene_json: str, source: str, config_digest: str) -> Scene:
-    """Validate the scene that ``scene_json`` encodes, once per scene, source, and configuration.
+    """Validate the scene encoded by ``scene_json``, once per scene, source, and configuration.
 
     The mapping checked is decoded from the scene's JSON, as the renderer's input
     is, so validation sees the values the pipeline reads.  A refused scene raises

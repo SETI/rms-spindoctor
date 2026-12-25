@@ -590,7 +590,7 @@ class IdealizedBody:
     def semi_axes_km(self, config: Config | None = None) -> tuple[float, float, float]:
         """The body's three semi-axes, in km.
 
-        A key that the entry states is used.  A key that it leaves out comes from the body-shape
+        A key stated by the entry is used.  A key left out of it comes from the body-shape
         table when the body's name is listed there with radii (see :func:`table_semi_axes_km`),
         and semi-axis c otherwise defaults to the smaller of a and b.
 
@@ -625,7 +625,7 @@ class IdealizedBody:
         """The body's three semi-axes, in pixels, at a scale: the one km to pixel conversion.
 
         Parameters:
-            km_per_pixel: The km that one pixel spans at the body.
+            km_per_pixel: The km spanned by one pixel at the body.
             config: The configuration whose body-shape table is read; the default one when
                 None.
 
@@ -963,7 +963,7 @@ def frame_rad_per_px(scene: IdealizedScene, readout: FrameReadout) -> float:
 def table_semi_axes_km(
     name: str | None, config: Config | None = None
 ) -> tuple[float, float, float] | None:
-    """The scene's semi-axes of a body that the body-shape table lists with radii, in km.
+    """The scene's semi-axes, in km, of a body listed with radii in the body-shape table.
 
     The table's radii are ``[a, b, c]`` along its own axes, with c the pole.  The scene's
     semi-axis a is the pole, b is the half extent along u, and c is the depth, so table a
@@ -987,7 +987,7 @@ def table_semi_axes_km(
 
 
 def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) -> float:
-    """The km that one pixel spans at the scene's body at ``index``: its range times the scale.
+    """The km spanned by one pixel at the scene's body at ``index``: its range times the scale.
 
     Parameters:
         scene: A scene or the navigator's view of it.
@@ -1002,7 +1002,7 @@ def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) 
 
 
 def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
-    """The km that one ring-plane pixel spans: the system's range times the frame's scale.
+    """The km spanned by one ring-plane pixel: the system's range times the frame's scale.
 
     Parameters:
         scene: A scene or the navigator's view of it, with a ring system.

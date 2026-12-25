@@ -130,8 +130,8 @@ def _body_psf_detector_scene(size: int) -> dict[str, Any]:
             'semi_a_km': size * 0.35,
             'semi_b_km': size * 0.35,
             'semi_c_km': size * 0.35,
-            # One km per pixel at the body, so the lengths in km are the pixel lengths that the
-            # budget was set for.
+            # One km per pixel at the body, so the lengths in km are the pixel lengths for which the
+            # budget was set.
             'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             'limb_relief_rms': 0.01,
             'limb_relief_corr_deg': 15.0,

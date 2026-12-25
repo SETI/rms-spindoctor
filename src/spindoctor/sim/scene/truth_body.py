@@ -651,10 +651,10 @@ class Body(IdealizedBody):
         """Refuse keys the body's shape ignores, a body of unknown size, and an empty crater band.
 
         Raises:
-            RuleError: If the body sets a key its shape model does not draw, a key that a
-                body turned about its pole does not draw, a body that the body-shape table
-                does not list leaves out ``semi_a_km`` or ``semi_b_km``, or the crater
-                radius band is empty.
+            RuleError: If the body sets a key not drawn by its shape model, sets a key
+                not drawn for a body turned about its pole, leaves out ``semi_a_km`` or
+                ``semi_b_km`` while missing from the body-shape table, or has an empty
+                crater radius band.
         """
         if table_semi_axes_km(self.name) is None:
             for key in ('semi_a_km', 'semi_b_km'):
@@ -743,8 +743,8 @@ class LitBody(Body):
         photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
-        km_per_pixel: The km that one pixel of the render grid spans at the body, which turns
-            the body's km semi-axes into the pixels it is drawn in.
+        km_per_pixel: The km spanned by one pixel of the render grid at the body, which turns
+            the body's km semi-axes into its drawn size in pixels.
     """
 
     illumination_angle: float = 0.0
@@ -770,7 +770,7 @@ class LitBody(Body):
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
             photometry: The body's resolved law, exponent, and albedo.
-            km_per_pixel: The km that one pixel of the render grid spans at the body.
+            km_per_pixel: The km spanned by one pixel of the render grid at the body.
 
         Returns:
             The body, with every key of ``body``, the two angles, the photometry, and the

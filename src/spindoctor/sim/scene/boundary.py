@@ -242,14 +242,14 @@ def build_nav_params(scene: Scene, config: Config | None = None) -> NavigatorSce
     spelling of a label, its elements upper-cased and joined by ``+`` without spaces.
     The rest of the block stays behind.
 
-    A key that ``nav_override`` leaves out keeps the body's own value.  A body's semi-axes
+    A key left out of ``nav_override`` keeps the body's own value.  A body's semi-axes
     are resolved first, from the body's own keys or else the body-shape table of ``config``,
-    and the view states all three, so a rename leaves each axis that the override omits at the
+    and the view states all three, so a rename leaves each axis omitted by the override at the
     original body's value and every later reader agrees with the configuration.
 
     Parameters:
         scene: The typed scene (the renderer's input).
-        config: The configuration whose body-shape table gives the axes that a body leaves out;
+        config: The configuration whose body-shape table gives the axes left out by a body;
             the default one when None.
 
     Returns:
@@ -331,16 +331,16 @@ def _navigator_bodies(bodies: Sequence[Body], config: Config | None) -> tuple[Id
 def _navigator_body(body: Body, config: Config | None) -> IdealizedBody:
     """A body as the navigator sees it, with its ``nav_override`` applied.
 
-    The semi-axes are resolved before the override is overlaid, so an axis that the override
-    leaves out keeps the original body's effective value.
+    The semi-axes are resolved before the override is overlaid, so an axis left out by the override
+    keeps the original body's effective value.
 
     Parameters:
         body: The typed body.
         config: The configuration whose body-shape table gives omitted semi-axes.
 
     Returns:
-        The body's idealized fields, with the semi-axes stated and each key that the
-        override sets replaced by the override's value.
+        The body's idealized fields, with the semi-axes stated and each key set by the
+        override replaced by the override's value.
     """
     idealized = _idealized_part(IdealizedBody, body)
     semi_a, semi_b, semi_c = idealized.semi_axes_km(config)

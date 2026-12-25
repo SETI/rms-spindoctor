@@ -578,7 +578,7 @@ class EntryList(QWidget):
         self.remove_buttons: list[QPushButton] = []
         # Whether the scene carries the list while it is empty.
         self._kept_empty = False
-        #: Returns the values of an entry that the add button appends, read when the button
+        #: Returns the values of the entry appended by the add button, read when the button
         #: is clicked, or None for an entry with every key unset; a panel sets it for an
         #: entry that needs a key to be valid.
         self.new_entry: Callable[[], Mapping[str, Any] | None] | None = None
