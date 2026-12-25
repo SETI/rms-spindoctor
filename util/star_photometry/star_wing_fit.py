@@ -170,7 +170,7 @@ def profile_chosen(
         cutouts: Each frame's cutouts in ``by_frame``'s order and each pair's order, or None
             for a frame whose product could not be read.
         gain_of: Returns a frame record's electrons per DN.
-        bad_cutout: Whether a cutout holds a pixel the product does not (a star with one is
+        bad_cutout: Whether a cutout holds a pixel that is unusable (a star with one is
             left out).
         kernel: The kernel that fits each star's center.
         truncation_px: The kernel's half-width in pixels.
@@ -439,7 +439,7 @@ def write_wing(
         out: The output directory, which exists.
         title: The camera's name, for the plot's title.
         fit: The fit.
-        drawn: The labels of the kernels the plot draws, at most four.
+        drawn: The labels of the kernels drawn by the plot, at most four.
     """
     (out / 'summary.json').write_text(json.dumps(fit.summary, indent=1, allow_nan=False) + '\n')
     plot_wing(out / 'wing.png', title, fit.stack, fit.models, drawn=drawn)
