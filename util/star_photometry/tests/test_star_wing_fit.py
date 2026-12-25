@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+from util.star_photometry.star_field import CENTER_SEARCH_PX
 from util.star_photometry.star_wing import HALF_PX, StarProfile
 from util.star_photometry.star_wing_fit import (
     MIN_BOOTSTRAP,
@@ -265,3 +267,16 @@ def test_the_simulator_kernel_of_a_power_law_instrument_has_its_wing_keys() -> N
     """A kernel with a power-law wing reads with the index and the two radii."""
     kernel, _ = simulator_kernel('coiss_nac')
     assert set(kernel) == {'sigma_v', 'sigma_u', 'w', 'index', 'r_inner', 'r_outer'}
+
+
+def test_a_star_whose_center_reaches_the_search_bound_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A star whose fitted center is at the search bound fails as center_at_bound."""
+    cutout = _cutout(float(HALF_PX), float(HALF_PX))
+    (clean,), _, _ = _profile_chosen([[cutout]])
+    pinned = dataclasses.replace(clean, center_v=clean.fix_v + CENTER_SEARCH_PX)
+    monkeypatch.setattr('util.star_photometry.star_wing_fit.star_profile', lambda *a, **k: pinned)
+    profiles, failed, _ = _profile_chosen([[cutout]])
+    assert not profiles
+    assert failed == {('N1', 3): 'center_at_bound'}

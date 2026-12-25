@@ -28,7 +28,11 @@ from typing import Any
 import numpy as np
 import scipy.optimize
 from numpy.typing import NDArray
-from util.star_photometry.star_field import encircled_energy_radii, kernel_star_image
+from util.star_photometry.star_field import (
+    CENTER_SEARCH_PX,
+    encircled_energy_radii,
+    kernel_star_image,
+)
 from util.star_photometry.star_wing import (
     EE_RADII_PX,
     HALF_PX,
@@ -576,6 +580,27 @@ def neighbor_reason(
     return outer
 
 
+def _center_at_search_bound(profile: StarProfile) -> bool:
+    """Whether a profile's fitted center sits at the edge of the center fit's search range.
+
+    The center fit may move the center up to :data:`CENTER_SEARCH_PX` from the pointing
+    fix on each axis.  A center on that edge is a fit that wanted to go farther: the star
+    is blended with another or the pointing fix missed it, and its profile is not the
+    profile of one star at its own center.
+
+    Parameters:
+        profile: The star's profile.
+
+    Returns:
+        True when the center is at the bound on either axis.
+    """
+    limit = CENTER_SEARCH_PX - 1e-6
+    return (
+        abs(profile.center_v - profile.fix_v) >= limit
+        or abs(profile.center_u - profile.fix_u) >= limit
+    )
+
+
 def profile_chosen(
     by_frame: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]],
     cutouts: Sequence[Sequence[FloatArray] | None],
@@ -599,8 +624,9 @@ def profile_chosen(
 
     Returns:
         ``(profiles, failed, unreadable)``: the profiles, the reason each star left out is
-        left out by ``(image_id, index)`` (``missing_data``, ``center_fit_failed``, or
-        ``frame_unreadable``), and the frames whose product could not be read.
+        left out by ``(image_id, index)`` (``missing_data``, ``center_fit_failed``,
+        ``center_at_bound``, or ``frame_unreadable``), and the frames whose product could not
+        be read.
     """
     failed: dict[tuple[str, int], str] = {}
     profiles: list[StarProfile] = []
@@ -626,6 +652,8 @@ def profile_chosen(
             )
             if profile is None:
                 failed[key] = 'center_fit_failed'
+            elif _center_at_search_bound(profile):
+                failed[key] = 'center_at_bound'
             else:
                 profiles.append(profile)
     return profiles, failed, unreadable

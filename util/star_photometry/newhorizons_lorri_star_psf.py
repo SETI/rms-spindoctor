@@ -405,7 +405,8 @@ def measure_profiles(
     Returns:
         ``(profiles, frame_rows, star_rows)``, a star whose cutout holds a pixel that is not
         finite marked ``missing_data`` in its row, one whose center fit fails marked
-        ``center_fit_failed``, and each star of a frame whose product cannot be read marked
+        ``center_fit_failed``, one whose fitted center reaches the center search's bound marked
+        ``center_at_bound``, and each star of a frame whose product cannot be read marked
         ``frame_unreadable``, each left out of its frame's count.
     """
     chosen, frame_rows, star_rows = select_stars(records, mode=mode, cuts=cuts)
