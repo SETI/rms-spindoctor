@@ -169,10 +169,10 @@ ring edge produces no DT cost change *in the interior*; the finite polyline's en
 do respond to tangential motion (they track wherever the detected edge enters and leaves
 the frame), so the raw LM covariance of an all-straight scene often comes back numerically
 tight along the tangent — a false constraint. The technique therefore enforces the rank-1
-contract explicitly: when every consumed edge is straight (or the raw covariance already
+contract explicitly: when every consumed edge that has a read vertex at the fitted pose is straight (or the raw covariance already
 fails the relative-eigenvalue rank test), the translation covariance is rebuilt as the
 exactly singular ``sigma_n^2 n n^T``, where ``n`` is the dominant eigenvector of the
-per-vertex normals' outer-product sum (polarity-sign-independent) and ``sigma_n^2`` the raw
+per-vertex normals' outer-product sum over those read vertices (polarity-sign-independent) and ``sigma_n^2`` the raw
 covariance's marginal variance along it.
 
 The per-vertex normals of a straight edge are replaced by the line's own normal before

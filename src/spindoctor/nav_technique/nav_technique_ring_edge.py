@@ -58,6 +58,7 @@ from spindoctor.nav_technique.ring_edge_geometry import (
 )
 from spindoctor.nav_technique.ring_edge_stats import (
     _counted_edge_count,
+    _counted_edges_all_straight,
     _EdgeFitStat,
     _matched_edge_strength_fraction,
     _per_edge_fit_stats,
@@ -361,6 +362,20 @@ class RingEdgeNav(NavTechnique):
                 read_mask=read_mask,
             )
             dv_final, du_final = result.offset_vu
+            counted = counted_vertices_at_pose(
+                vertices,
+                pivot_vu,
+                (dv_final, du_final),
+                float(result.rotation_rad),
+                read_mask,
+            )
+            # The rank-1 axis, the gating normal, and whether the scene is straight are taken
+            # over the edges read at the fitted pose: an edge lying wholly on unread pixels
+            # constrains nothing and must not turn the axis or hide a straight scene.
+            counted_normals = polarity_normals[counted] if counted.any() else polarity_normals
+            counted_straight = (
+                _counted_edges_all_straight(features, counted) if counted.any() else every_straight
+            )
             max_rotation_rad = math.radians(context.max_rotation_deg)
             rotation_at_edge = fit_rotation and (
                 abs(result.rotation_rad) >= self.tuning.rotation_at_edge_fraction * max_rotation_rad
@@ -368,7 +383,7 @@ class RingEdgeNav(NavTechnique):
             # See BodyLimbNav: ``>=`` covers both at-edge and over-edge cases
             # so an LM that walked past the coarse-NCC search window does
             # not silently report an offset outside the extfov margin.
-            if every_straight:
+            if counted_straight:
                 # Rank-1 scene: the along-edge (tangent) offset component is
                 # unobservable and nothing constrains it, so the LM may
                 # slide to the search-window boundary along it (Tikhonov is
@@ -376,7 +391,7 @@ class RingEdgeNav(NavTechnique):
                 # perfectly valid normal-component fix; gate on the
                 # observable component instead -- at-edge along the normal
                 # means the *measurement* is pinned at the window limit.
-                n_hat = _aggregate_normal_orientation(polarity_normals)
+                n_hat = _aggregate_normal_orientation(counted_normals)
                 offset_along_normal = abs(dv_final * n_hat[0] + du_final * n_hat[1])
                 # Maximum reach of the search box along the normal.
                 bound_along_normal = abs(n_hat[0]) * margin_v + abs(n_hat[1]) * margin_u
@@ -393,16 +408,6 @@ class RingEdgeNav(NavTechnique):
             sigma_min_px = float(sigmas.min()) if sigmas.size else 1.0
             covariance = result.covariance
             total_edge_length_px = float(vertices.shape[0])
-            counted = counted_vertices_at_pose(
-                vertices,
-                pivot_vu,
-                (dv_final, du_final),
-                float(result.rotation_rad),
-                read_mask,
-            )
-            # The rank-1 axis is taken over the edges read at the fitted pose: an edge lying
-            # wholly on unread pixels constrains nothing and must not turn the axis.
-            counted_normals = polarity_normals[counted] if counted.any() else polarity_normals
             per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px, counted)
             per_edge_median_max = _per_edge_median_max(features, result.residuals_px, counted)
             edge_count = len(feature_ids)
@@ -484,7 +489,7 @@ class RingEdgeNav(NavTechnique):
                 len(edge_stats),
             )
             translation_full_rank = not result.degenerate and not (
-                every_straight or _is_rank_1(np.asarray(covariance, np.float64))
+                counted_straight or _is_rank_1(np.asarray(covariance, np.float64))
             )
             veto_waived = (
                 len(edge_stats) >= 2
@@ -508,11 +513,11 @@ class RingEdgeNav(NavTechnique):
                     len(edge_stats),
                     self.tuning.spurious_waiver_absent_median_px,
                 )
-            if every_straight:
+            if counted_straight:
                 # As with at_edge above: the tangent component of the
                 # LM-vs-coarse displacement is unconstrained slide along the
                 # unobservable axis, not evidence of a runaway fit.
-                n_hat = _aggregate_normal_orientation(polarity_normals)
+                n_hat = _aggregate_normal_orientation(counted_normals)
                 lm_displacement_px = abs(
                     (dv_final - float(coarse_dv)) * n_hat[0]
                     + (du_final - float(coarse_du)) * n_hat[1]
@@ -606,7 +611,7 @@ class RingEdgeNav(NavTechnique):
             covariance = np.asarray(covariance, np.float64)
             # Rank deficiency is a property of the fit, so it is judged before the
             # angle's uncertainty is carried into the shift.
-            is_rank_1 = _is_rank_1(covariance) or every_straight
+            is_rank_1 = _is_rank_1(covariance) or counted_straight
             offset_px = (float(dv_final), float(du_final))
             if rotation_rad is not None:
                 # The offset about the boresight is a shift of the model before the

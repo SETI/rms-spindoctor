@@ -101,6 +101,34 @@ def _counted_edge_count(features: list[NavFeature], counted: NDArrayBoolType) ->
     return total
 
 
+def _counted_edges_all_straight(features: list[NavFeature], counted: NDArrayBoolType) -> bool:
+    """Say whether every consumed edge with a counted vertex is a straight line.
+
+    Parameters:
+        features: The consumed features, in the order their vertices were
+            concatenated for the LM fit.
+        counted: Per-vertex flags, in the same order, of the vertices that count at the
+            fitted pose.
+
+    Returns:
+        True when at least one edge has a counted vertex and each such edge is straight.
+    """
+    seen = False
+    cursor = 0
+    for feat in features:
+        if not isinstance(feat.geometry, RingEdgePolyline):
+            continue
+        n = feat.geometry.vertices_vu.shape[0]
+        if n == 0:
+            continue
+        if np.any(counted[cursor : cursor + n]):
+            if not feat.geometry.is_straight_line:
+                return False
+            seen = True
+        cursor += n
+    return seen
+
+
 @dataclass(frozen=True)
 class _EdgeFitStat:
     """Per-edge fit statistics for the spurious-veto waiver.

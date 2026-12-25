@@ -1380,3 +1380,38 @@ def test_ring_edge_nav_counts_a_vertex_where_it_lands_at_the_trial_offset(
     result = RingEdgeNav().navigate([feature], context)
     assert result.offset_px[0] == pytest.approx(52.0, abs=0.5)
     assert result.offset_px[1] == pytest.approx(0.0, abs=0.5)
+
+
+def test_ring_edge_nav_rank_1_when_the_only_read_edge_is_straight(
+    flat_polyline: FlatPolylineFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_ring_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A curved edge wholly on unread pixels does not turn a straight read edge full rank."""
+    shape = (200, 200)
+    unread = np.zeros(shape, dtype=bool)
+    unread[:70, :] = True
+    # A bright block rather than a full-width step, so the edge ends inside the frame.
+    block = np.zeros(shape, dtype=np.float64)
+    block[50:101, 60:140] = 100.0
+    image = np.where(unread, 0.0, block)
+    flat_vertices, flat_outward = flat_polyline(101.5, 60.0, 140.0, 80)
+    flat = make_ring_feature(
+        'flat', vertices=flat_vertices, outward_normals=flat_outward, is_straight_line=True
+    )
+    arc_vertices, arc_outward = circle_polyline((40.0, 100.0), 25.0, 160)
+    arc = make_ring_feature(
+        'arc', vertices=arc_vertices, outward_normals=arc_outward, is_straight_line=False
+    )
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image),
+        sensor_mask_ext=~unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = RingEdgeNav().navigate([flat, arc], context)
+    assert isinstance(result.diagnostics, RingEdgeDiagnostics)
+    assert result.diagnostics.is_rank_1 is True
