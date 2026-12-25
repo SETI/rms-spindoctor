@@ -136,27 +136,27 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'ring_system.features.thickness_km': 0.3,
     'ring_system.thickness_km': 0.2,
     'ring_system.features.orbit_error': {
-        'delta_a_px': 1.5,
-        'delta_ae_px': 0.4,
+        'delta_a_km': 1.5,
+        'delta_ae_km': 0.4,
         'delta_long_peri_deg': 10.0,
-        'extra_modes': [{'m': 7, 'amp_px': 0.2, 'peri_deg': 10.0}],
-        'edge_wave': {'amp_px': 0.1, 'wavelength_px': 2.0, 'edge_wave_damping_deg': 30.0},
+        'extra_modes': [{'m': 7, 'amp_km': 0.2, 'peri_deg': 10.0}],
+        'edge_wave': {'amp_km': 0.1, 'wavelength_km': 2.0, 'edge_wave_damping_deg': 30.0},
     },
-    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_px': 0.5},
+    'ring_system.features.shape_error': {'delta_tau': 0.3, 'delta_width_km': 0.5},
     'ring_system.features.structure': {
         'lon_start_deg': 20.0,
         'lon_end_deg': 200.0,
         'lon_taper_deg': 15.0,
         'clumps': [{'lam_deg': 90.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
-        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+        'kinks': [{'lam_deg': 120.0, 'fwhm_deg': 30.0, 'amp_km': 0.4}],
         'clump_population': {'count': 4, 'fwhm_deg': [5.0, 9.0], 'tau_gain': [0.1, 0.6]},
-        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_px': [-0.3, 0.3]},
+        'kink_population': {'count': 3, 'fwhm_deg': [6.0, 12.0], 'amp_km': [-0.3, 0.3]},
         'azimuthal': {
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 10.0},
             'spokes': {
                 'count': 2,
-                'r_inner_px': 3.0,
-                'r_outer_px': 6.0,
+                'r_inner_km': 3.0,
+                'r_outer_km': 6.0,
                 'contrast': 0.4,
                 'width_deg': 10.0,
             },
@@ -166,19 +166,19 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
         'spokes': {
             'count': 3,
-            'r_inner_px': 3.0,
-            'r_outer_px': 6.0,
+            'r_inner_km': 3.0,
+            'r_outer_km': 6.0,
             'contrast': -0.4,
             'width_deg': 12.0,
         },
     },
     'ring_system.moonlets': [
         {
-            'a_px': 6.0,
+            'a_km': 6.0,
             'lam_deg': 45.0,
-            'radius_px': 1.0,
+            'radius_km': 1.0,
             'amplitude': 0.4,
-            'propeller': {'length_deg': 20.0, 'width_px': 1.0, 'contrast': -0.6},
+            'propeller': {'length_deg': 20.0, 'width_km': 1.0, 'contrast': -0.6},
         }
     ],
 }
@@ -292,17 +292,17 @@ def _truth_exercising_scene() -> dict[str, Any]:
                     'name': 'F1',
                     'kind': 'ringlet',
                     'tau': 1.2,
-                    'width_px': 3.0,
+                    'width_km': 3.0,
                     'navigable': True,
                     'orbit': {
-                        'a_px': 4.0,
-                        'ae_px': 0.0,
+                        'a_km': 4.0,
+                        'ae_km': 0.0,
                         'long_peri_deg': 0.0,
                         'rate_peri_deg_per_day': 0.0,
                     },
                     'declared_orbit_sigma': {
-                        'sigma_a_px': 0.5,
-                        'sigma_ae_px': 0.25,
+                        'sigma_a_km': 0.5,
+                        'sigma_ae_km': 0.25,
                         'sigma_long_peri_deg': 2.0,
                     },
                     'albedo': _TRUTH_SAMPLES['ring_system.features.albedo'],
@@ -478,7 +478,7 @@ def test_idealized_keys_survive_the_filter() -> None:
     star = (nav.stars or ())[0]
     assert star.vmag == 4.0
     assert nav.ring_system is not None
-    assert (nav.ring_system.features or ())[0].orbit.a_px == 4.0
+    assert (nav.ring_system.features or ())[0].orbit.a_km == 4.0
 
 
 def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
@@ -500,10 +500,10 @@ def test_ring_system_geometry_crosses_with_the_navigable_feature() -> None:
     assert features[0].name == 'F1'
     assert features[0].kind == 'ringlet'
     assert features[0].orbit == RingFeatureOrbit(
-        a_px=4.0, ae_px=0.0, long_peri_deg=0.0, rate_peri_deg_per_day=0.0
+        a_km=4.0, ae_km=0.0, long_peri_deg=0.0, rate_peri_deg_per_day=0.0
     )
     assert features[0].declared_orbit_sigma == RingFeatureOrbitSigma(
-        sigma_a_px=0.5, sigma_ae_px=0.25, sigma_long_peri_deg=2.0
+        sigma_a_km=0.5, sigma_ae_km=0.25, sigma_long_peri_deg=2.0
     )
     assert features[0].navigable is True
 
@@ -521,8 +521,8 @@ def test_non_navigable_ring_feature_is_dropped_but_still_renders() -> None:
         'name': 'CONFOUNDER',
         'kind': 'ringlet',
         'tau': 2.0,
-        'width_px': 2.0,
-        'orbit': {'a_px': 8.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 2.0,
+        'orbit': {'a_km': 8.0, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
     }
     with_confounder = _truth_exercising_scene()
     with_confounder['ring_system']['features'] = [
@@ -548,8 +548,8 @@ def test_non_navigable_envelope_is_clutter_only() -> None:
         'name': 'HALO',
         'kind': 'envelope',
         'tau': 1.0,
-        'fwhm_px': 6.0,
-        'orbit': {'a_px': 8.0},
+        'fwhm_km': 6.0,
+        'orbit': {'a_km': 8.0},
     }
     with_halo['ring_system']['features'] = [*with_halo['ring_system']['features'], halo]
     validate_sim_params(with_halo, source='boundary_probe')
@@ -978,8 +978,8 @@ def _ringlet(**keys: Any) -> dict[str, Any]:
     return {
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 3.0,
-        'orbit': {'a_px': 4.0, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
+        'width_km': 3.0,
+        'orbit': {'a_km': 4.0, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0},
         **keys,
     }
 

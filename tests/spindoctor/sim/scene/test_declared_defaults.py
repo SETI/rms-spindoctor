@@ -31,6 +31,7 @@ from tests.spindoctor.sim.scenes import (
     star_entry,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.declare import declaration_of, declared_value, typed_blocks
 from spindoctor.sim.scene.truth import Scene
@@ -42,12 +43,19 @@ from spindoctor.support.types import NDArrayFloatType
 # A key path into a scene: mapping keys, and 0 for the first entry of a list.
 Path = tuple[str | int, ...]
 
+# The range at which one ring-plane pixel spans 1 km, so a ring length in km is a length in
+# pixels.  The base scene reads out at binning 2, and the wide-angle camera case below changes
+# the camera, so each has its own.
+_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+_BASE_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_nac', 2)
+_WAC_RING_RANGE_KM = 1.0 / resolve_frame_rad_per_px('coiss_wac', 2)
+
 _RINGLET = {
     'name': 'P',
     'kind': 'ringlet',
     'tau': 2.0,
-    'width_px': 4.0,
-    'orbit': {'a_px': 20.0, 'ae_px': 3.0, 'long_peri_deg': 20.0, 'rate_peri_deg_per_day': 15.0},
+    'width_km': 4.0,
+    'orbit': {'a_km': 20.0, 'ae_km': 3.0, 'long_peri_deg': 20.0, 'rate_peri_deg_per_day': 15.0},
 }
 
 # Every key with a declared default is set here to another value, and every key that
@@ -79,7 +87,7 @@ _BASE = ring_frame_scene(
         ),
         star_entry(40.0, 40.0, 8.0),
     ],
-    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=2.0e6),
+    ring_system=ring_system_block(24.0, 24.0, [_RINGLET], range_km=_BASE_RING_RANGE_KM),
     spk_error={'dv_px': 0.8, 'du_px': -0.6, 'reference_range_km': 1.0e6},
     optics={
         'psf': {
@@ -198,21 +206,21 @@ _RING_BASE = ring_frame_scene(
                 'name': 'R',
                 'kind': 'ringlet',
                 'tau': 0.5,
-                'width_px': 3.0,
+                'width_km': 3.0,
                 'orbit': {
-                    'a_px': 9.0,
-                    'ae_px': 1.0,
+                    'a_km': 9.0,
+                    'ae_km': 1.0,
                     'long_peri_deg': 20.0,
                     'rate_peri_deg_per_day': 15.0,
                     'modes': [
-                        {'m': 3, 'amp_px': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
+                        {'m': 3, 'amp_km': 0.8, 'peri_deg': 40.0, 'pattern_speed_deg_per_day': 30.0}
                     ],
                     'inclination_modes': [
-                        {'m': 2, 'amp_px': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
+                        {'m': 2, 'amp_km': 0.6, 'node_deg': 50.0, 'pattern_speed_deg_per_day': 20.0}
                     ],
                     'edge_wave': {
-                        'amp_px': 0.8,
-                        'wavelength_px': 6.0,
+                        'amp_km': 0.8,
+                        'wavelength_km': 6.0,
                         'edge_wave_damping_deg': 60.0,
                         'lam0_deg': 30.0,
                     },
@@ -220,11 +228,11 @@ _RING_BASE = ring_frame_scene(
                 'albedo': 0.8,
                 'phase_g': 0.3,
                 'orbit_error': {
-                    'delta_a_px': 0.5,
-                    'delta_ae_px': 0.3,
+                    'delta_a_km': 0.5,
+                    'delta_ae_km': 0.3,
                     'delta_long_peri_deg': 10.0,
                     'extra_modes': [
-                        {'m': 7, 'amp_px': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
+                        {'m': 7, 'amp_km': 0.7, 'peri_deg': 25.0, 'pattern_speed_deg_per_day': 12.0}
                     ],
                 },
                 'shape_error': {'delta_tau': 0.2},
@@ -233,7 +241,7 @@ _RING_BASE = ring_frame_scene(
                     'lon_end_deg': 250.0,
                     'lon_taper_deg': 10.0,
                     'clumps': [{'lam_deg': 100.0, 'fwhm_deg': 20.0, 'tau_gain': 0.5}],
-                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_px': 0.4}],
+                    'kinks': [{'lam_deg': 150.0, 'fwhm_deg': 30.0, 'amp_km': 0.4}],
                     'azimuthal': {
                         'modulation': {
                             'amplitude': 0.3,
@@ -242,47 +250,47 @@ _RING_BASE = ring_frame_scene(
                         },
                         'spokes': {
                             'count': 2,
-                            'r_inner_px': 6.0,
-                            'r_outer_px': 12.0,
+                            'r_inner_km': 6.0,
+                            'r_outer_km': 12.0,
                             'contrast': 0.4,
                             'width_deg': 10.0,
                         },
                     },
                 },
             },
-            {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_px': 24.0}},
+            {'name': 'E', 'kind': 'edge', 'tau': 0.2, 'side': 'out', 'orbit': {'a_km': 24.0}},
             {
                 'name': 'P',
                 'kind': 'ramp',
                 'tau': 0.4,
-                'width_px': 4.0,
+                'width_km': 4.0,
                 'side': 'in',
-                'orbit': {'a_px': 16.0},
+                'orbit': {'a_km': 16.0},
             },
-            {'name': 'G', 'kind': 'gap', 'tau': 0.1, 'width_px': 1.0, 'orbit': {'a_px': 20.0}},
+            {'name': 'G', 'kind': 'gap', 'tau': 0.1, 'width_km': 1.0, 'orbit': {'a_km': 20.0}},
             {
                 'name': 'W',
                 'kind': 'wave',
                 'tau': 0.1,
-                'wavelength_px': 2.0,
-                'density_wave_damping_px': 4.0,
-                'orbit': {'a_px': 5.0},
+                'wavelength_km': 2.0,
+                'density_wave_damping_km': 4.0,
+                'orbit': {'a_km': 5.0},
             },
             {
                 'name': 'H',
                 'kind': 'envelope',
                 'tau': 0.1,
-                'fwhm_px': 6.0,
-                'orbit': {'a_px': 9.0},
+                'fwhm_km': 6.0,
+                'orbit': {'a_km': 9.0},
             },
         ],
         opening_deg_obs=40.0,
         node_deg=20.0,
-        range_km=1.0e6,
+        range_km=_RING_RANGE_KM,
         azimuthal={
             'modulation': {'amplitude': 0.3, 'm': 2, 'brightness_peak_longitude_deg': 40.0},
         },
-        moonlets=[{'a_px': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_px': 2.0}],
+        moonlets=[{'a_km': 12.5, 'lam_deg': 100.0, 'amplitude': 0.6, 'radius_km': 2.0}],
     ),
 )
 
@@ -330,6 +338,8 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     # visible part of a pixel while auto keeps the orthographic one.
     ('camera_projection',): {
         ('instrument',): 'coiss_wac',
+        ('ring_system', 'range_km'): _WAC_RING_RANGE_KM,
+        ('bodies', 1, 'range_km'): _WAC_RING_RANGE_KM,
         ('bodies', 0, 'semi_a_km'): _WAC_BODY_KM,
         ('bodies', 0, 'semi_b_km'): _WAC_BODY_KM,
         ('bodies', 0, 'semi_c_km'): _WAC_BODY_KM,
@@ -485,7 +495,7 @@ def _with_outer_orbit(scene: dict[str, Any], position: int) -> dict[str, Any]:
     features = scene['ring_system']['features']
     band = copy.deepcopy(features[position])
     outer = copy.deepcopy(features[0]['orbit'])
-    outer['a_px'] = band['orbit']['a_px'] + band.pop('width_px')
+    outer['a_km'] = band['orbit']['a_km'] + band.pop('width_km')
     band['outer_orbit'] = outer
     return _with(scene, ('ring_system', 'features', position), band)
 
@@ -495,8 +505,8 @@ def _with_hidden_edge_wave(scene: dict[str, Any]) -> dict[str, Any]:
     features = copy.deepcopy(scene['ring_system']['features'])
     del features[0]['orbit']['edge_wave']
     features[0]['orbit_error']['edge_wave'] = {
-        'amp_px': 0.9,
-        'wavelength_px': 5.0,
+        'amp_km': 0.9,
+        'wavelength_km': 5.0,
         'edge_wave_damping_deg': 50.0,
         'lam0_deg': 40.0,
     }
@@ -509,13 +519,13 @@ def _with_profile_errors(scene: dict[str, Any]) -> dict[str, Any]:
         'name': 'T',
         'kind': 'envelope',
         'tau': 0.5,
-        'orbit': {'a_px': 9.0},
+        'orbit': {'a_km': 9.0},
         'profile': [
-            {'offset_px': -3.0, 'level': 0.0},
-            {'offset_px': 0.0, 'level': 1.0},
-            {'offset_px': 3.0, 'level': 0.0},
+            {'offset_km': -3.0, 'level': 0.0},
+            {'offset_km': 0.0, 'level': 1.0},
+            {'offset_km': 3.0, 'level': 0.0},
         ],
-        'shape_error': {'profile_errors': [{'delta_offset_px': 0.4, 'delta_level': 0.3}, {}, {}]},
+        'shape_error': {'profile_errors': [{'delta_offset_km': 0.4, 'delta_level': 0.3}, {}, {}]},
     }
     return _with(scene, ('ring_system', 'features', 0), envelope)
 

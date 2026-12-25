@@ -84,7 +84,6 @@ from spindoctor.sim.scene.declare import (
 from spindoctor.sim.scene.fields import default_body_name, default_star_name, value_or
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig
 from spindoctor.sim.scene.idealized_ring import (
-    DEFAULT_RING_KM_PER_PIXEL,
     IdealizedRingSystem,
     PhaseAngle,
 )
@@ -913,8 +912,7 @@ class IdealizedScene:
         'one by more than a subpixel of its drawing. A ring system with a navigable feature '
         'is drawn in perspective when the move reaches 0.01 pixel, because the navigator '
         'predicts its edges from the pinhole camera. The camera stands one focal length '
-        "(the reciprocal of the frame's plate scale) from each object's center. A ring "
-        'system without a range is drawn orthographically in ring-plane pixels.',
+        "(the reciprocal of the frame's plate scale) from each object's center.",
         default='auto',
     )
 
@@ -1006,9 +1004,6 @@ def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) 
 def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
     """The km that one ring-plane pixel spans: the system's range times the frame's scale.
 
-    A ring system without a range is drawn orthographically in pixel units, and its
-    scale is :data:`DEFAULT_RING_KM_PER_PIXEL`.
-
     Parameters:
         scene: A scene or the navigator's view of it, with a ring system.
         readout: The frame's readout binning and plate scale override.
@@ -1018,8 +1013,6 @@ def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
     """
     ring = scene.ring_system
     assert ring is not None
-    if ring.range_km is None:
-        return DEFAULT_RING_KM_PER_PIXEL
     return float(ring.range_km) * frame_rad_per_px(scene, readout)
 
 

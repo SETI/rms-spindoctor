@@ -33,6 +33,7 @@ from tests.spindoctor.sim.scenes import (
     with_ring_planet,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.atmosphere import (
     AtmosphereSpec,
     apply_atmosphere,
@@ -775,6 +776,8 @@ def test_halo_overlap_orders_by_explicit_ranges() -> None:
 
 def _compose_ring_system(range_km: float) -> dict[str, Any]:
     """A tau = 1 ringlet (radii 22-26) around the centered test body."""
+    # One ring-plane pixel spans km_per_px km at this range.
+    km_per_px = range_km * resolve_frame_rad_per_px('coiss_nac', 1)
     system: dict[str, Any] = {
         'geometry': {'opening_deg_obs': 30.0},
         'range_km': range_km,
@@ -783,8 +786,8 @@ def _compose_ring_system(range_km: float) -> dict[str, Any]:
                 'name': 'BAND',
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 4.0,
-                'orbit': {'a_px': 22.0},
+                'width_km': 4.0 * km_per_px,
+                'orbit': {'a_km': 22.0 * km_per_px},
             }
         ],
     }

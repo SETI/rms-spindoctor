@@ -212,20 +212,20 @@ def _ring_psf_detector_scene(size: int) -> dict[str, Any]:
             'kind': kind,
             'tau': 0.8,
             'orbit': {
-                'a_px': a * scale,
-                'ae_px': 1.0 * scale,
+                'a_km': a * scale,
+                'ae_km': 1.0 * scale,
                 'long_peri_deg': 10.0 * index,
                 'rate_peri_deg_per_day': 0.0,
-                'modes': [{'m': 3, 'amp_px': 1.5 * scale, 'peri_deg': 20.0}],
+                'modes': [{'m': 3, 'amp_km': 1.5 * scale, 'peri_deg': 20.0}],
             },
         }
         if kind in ('ringlet', 'gap'):
-            feature['width_px'] = width * scale
+            feature['width_km'] = width * scale
         if kind == 'edge':
             feature['side'] = 'in'
         if kind == 'wave':
-            feature['wavelength_px'] = 12.0 * scale
-            feature['density_wave_damping_px'] = 30.0 * scale
+            feature['wavelength_km'] = 12.0 * scale
+            feature['density_wave_damping_km'] = 30.0 * scale
         features.append(feature)
     scene['ring_system'] = {
         'geometry': {

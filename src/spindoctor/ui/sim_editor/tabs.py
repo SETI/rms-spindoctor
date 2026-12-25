@@ -17,7 +17,9 @@ from typing import Any
 
 from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.fields import (
+    DEFAULT_BINNING,
     default_body_name,
     default_ring_feature_name,
     default_star_name,
@@ -47,6 +49,25 @@ def _ring_title(features: list[dict[str, Any]], index: int) -> str:
 def _star_title(stars: list[dict[str, Any]], index: int) -> str:
     """A star's tab title: its name, or the positional name given by the renderer."""
     return str(stars[index].get('name', default_star_name(index)))
+
+
+def _frame_rad_per_px(scene: dict[str, Any]) -> float:
+    """The angle one pixel of the scene's frame spans, in radians, from the scene as it stands.
+
+    Parameters:
+        scene: The scene mapping, whose ``instrument`` and ``detector`` blocks may be partial.
+
+    Returns:
+        The plate scale times the binning, with the instrument's plate scale when the
+        detector block leaves it out.
+    """
+    detector = scene.get('detector')
+    detector = detector if isinstance(detector, dict) else {}
+    return resolve_frame_rad_per_px(
+        scene.get('instrument'),
+        int(detector.get('binning') or DEFAULT_BINNING),
+        detector.get('sky_pixel_scale_arcsec'),
+    )
 
 
 class ObjectTabs:
@@ -236,12 +257,20 @@ class ObjectTabs:
     def add_ring(self) -> None:
         """Add a ring feature to the scene, with a ring system if it has none, and show it.
 
-        A new ring system sets only the opening angle toward the observer, which it
-        requires.  A new feature
-        sets its name and the keys required by a ringlet.
+        A new ring system sets the opening angle toward the observer and a range, both of
+        which it requires.  The range puts one ring-plane pixel at about 1 km, rounded to
+        0.1 km so that the ring and body range controls both show it exactly and a planet
+        can be given the same range.  A new feature sets its name and the keys required by
+        a ringlet, a width of 20 km and a semimajor axis of 100 km: about 20 and 100
+        ring-plane pixels at that range.
         """
-        ring_system = self._scene().setdefault(
-            'ring_system', {'geometry': {'opening_deg_obs': 90.0}}
+        scene = self._scene()
+        ring_system = scene.setdefault(
+            'ring_system',
+            {
+                'geometry': {'opening_deg_obs': 90.0},
+                'range_km': round(1.0 / _frame_rad_per_px(scene), 1),
+            },
         )
         features = ring_system.setdefault('features', [])
         features.append(
@@ -249,8 +278,8 @@ class ObjectTabs:
                 'name': self._find_unique_name(f'Ring{len(features) + 1}'),
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 20.0,
-                'orbit': {'a_px': 100.0},
+                'width_km': 20.0,
+                'orbit': {'a_km': 100.0},
             }
         )
         self._show_objects(selected=('ring', len(features) - 1))

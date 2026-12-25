@@ -195,11 +195,9 @@ class _Stack:
         self.depth_map: NDArrayFloatType | None = (
             None if maps is None else np.full(frame.signal.shape, np.inf, dtype=np.float64)
         )
-        # The ring pixels not yet composited.  A ring system with a range goes into
-        # the stack pixel by pixel at its own depth: its pixels at or beyond a
-        # body's range go in before that body, so the body covers them by its
-        # coverage.  A ring system without one stands at an unknown depth against
-        # the bodies and goes in last, over everything.
+        # The ring pixels not yet composited.  The ring system goes into the stack
+        # pixel by pixel at its own depth: its pixels at or beyond a body's range go
+        # in before that body, so the body covers them by its coverage.
         self.ring_pending: NDArrayBoolType | None = None if maps is None else maps.mask.copy()
 
     def paint_ring(self, pixels: NDArrayBoolType) -> None:
@@ -222,7 +220,7 @@ class _Stack:
             range_km: The range of the body about to be painted.
         """
         maps = self.composite.ring_maps
-        if maps is None or maps.depth_km is None:
+        if maps is None:
             return
         assert self.ring_pending is not None
         behind = self.ring_pending & (maps.depth_km >= range_km)
@@ -287,12 +285,8 @@ class _Stack:
         assert self.ring_pending is not None
         if self.ring_pending.any():
             self.paint_ring(self.ring_pending)
-        if maps.depth_km is None:
-            # The system stands at an unknown depth, so it screens only the sky.
-            self.composite.ring_apply = maps.mask
-        else:
-            assert self.depth_map is not None
-            self.composite.ring_apply = maps.mask & (maps.depth_km < self.depth_map)
+        assert self.depth_map is not None
+        self.composite.ring_apply = maps.mask & (maps.depth_km < self.depth_map)
 
 
 def composite_stack(
@@ -307,9 +301,8 @@ def composite_stack(
     """Paint the placed bodies and the ring system into the signal plane, far to near.
 
     The bodies go far to near by range.  Bodies at equal ranges paint in reverse scene
-    order, so the earlier-listed body is the nearer one, as in the near-to-far order.  A
-    ring system with a range goes into the stack pixel by pixel at its own depth, and one
-    without goes in last.
+    order, so the earlier-listed body is the nearer one, as in the near-to-far order.  The
+    ring system goes into the stack pixel by pixel at its own depth.
 
     Parameters:
         frame: The frame whose signal plane is painted in place.

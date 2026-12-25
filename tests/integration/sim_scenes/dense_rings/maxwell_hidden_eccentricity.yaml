@@ -82,7 +82,7 @@ bodies:
   center_u: -42729.71
   sub_observer_lat_deg: 14.0
   rotation_z: 171.0
-  range_km: 333330.0
+  range_km: 333330.327
 sun:
   illumination_angle: 66.449068
   phase_angle: 40.0
@@ -90,38 +90,38 @@ ring_system:
   planet: SATURN
   # The range of the modeled frame: its scale of 2 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
-  range_km: 333330.0
+  range_km: 333330.327
   geometry:
     center_v: 7354.162
     center_u: -42729.71
     opening_deg_obs: 14.0
     node_deg: 9.0
   features:
-    - {name: C_RING, kind: ringlet, tau: 0.1, width_px: 1600.0, albedo: 0.9, orbit: {a_px: 43000.0}}
+    - {name: C_RING, kind: ringlet, tau: 0.1, width_km: 3200, albedo: 0.9, orbit: {a_km: 86000}}
     - name: MAXWELL_GAP
       kind: gap
       tau: 0.1
-      width_px: 133.675
+      width_km: 267.35
       navigable: true
-      orbit: {a_px: 43671.385}
+      orbit: {a_km: 87342.77}
     - name: MAXWELL_RINGLET
       kind: ringlet
       tau: 1.5
-      width_px: 29.535
+      width_km: 59.07
       albedo: 0.9
       navigable: true
-      orbit: {a_px: 43740.145}
-      orbit_error: {delta_ae_px: 19.2375, delta_long_peri_deg: 75.0}
+      orbit: {a_km: 87480.29}
+      orbit_error: {delta_ae_km: 38.475, delta_long_peri_deg: 75.0}
     - name: PLATEAU_OUTER_EDGE
       kind: ramp
       side: out
       tau: 0.3
-      width_px: 75.0
+      width_km: 150
       albedo: 0.9
       navigable: true
-      orbit: {a_px: 44221.368}
-    - {kind: gap, tau: 0.1, width_px: 18.515, orbit: {a_px: 44343.005}}
-    - {kind: ringlet, tau: 0.3, width_px: 8.675, albedo: 0.9, orbit: {a_px: 44350.945}}
+      orbit: {a_km: 88442.736}
+    - {kind: gap, tau: 0.1, width_km: 37.03, orbit: {a_km: 88686.01}}
+    - {kind: ringlet, tau: 0.3, width_km: 17.35, albedo: 0.9, orbit: {a_km: 88701.89}}
 offset_v: -21.37
 offset_u: -16.83
 offset_rotation_deg: 0.0115

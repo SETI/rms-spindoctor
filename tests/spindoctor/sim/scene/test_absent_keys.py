@@ -8,7 +8,7 @@ fixed-length list, and the names the navigator's view and the renderer give the 
 import re
 
 import pytest
-from tests.spindoctor.sim.scenes import body_scene, frame_scene, ring_system_block
+from tests.spindoctor.sim.scenes import body_scene, ring_frame_scene, ring_system_block
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -33,17 +33,17 @@ def test_a_non_number_cloud_center_entry_is_refused() -> None:
 
 
 def test_the_orbit_error_bound_reads_an_absent_ae_as_zero() -> None:
-    """With ``ae_px`` left out of the orbit, the bound counts it as 0 px."""
+    """With ``ae_km`` left out of the orbit, the bound counts it as 0 km."""
     feature = {
         'name': 'F1',
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 10.0,
-        'orbit': {'a_px': 40.0},
-        'orbit_error': {'delta_ae_px': 61.0},
+        'width_km': 10.0,
+        'orbit': {'a_km': 40.0},
+        'orbit_error': {'delta_ae_km': 61.0},
     }
-    scene = frame_scene(ring_system=ring_system_block(32.0, 32.0, [feature]))
-    with pytest.raises(SimSceneValidationError, match=r'effective eccentric amplitude to 61\.0 px'):
+    scene = ring_frame_scene(ring_system=ring_system_block(32.0, 32.0, [feature]))
+    with pytest.raises(SimSceneValidationError, match=r'effective eccentric amplitude to 61\.0 km'):
         validate_sim_params(scene, source='probe')
 
 

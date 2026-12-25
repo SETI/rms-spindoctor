@@ -700,20 +700,24 @@ def _ring_scene(name: str, **ring_keys: Any) -> dict[str, Any]:
     return scene
 
 
+def _scene_km(scene: dict[str, Any], pixels: float) -> float:
+    """The length in km of ``pixels`` ring-plane pixels at the scene's ring system range."""
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
+    return pixels * float(scene['ring_system']['range_km']) * rad_per_px
+
+
 def _nominal_edges_px(ring_system: dict[str, Any], km_per_pixel: float) -> list[float]:
     """Each feature's circular edge radii, in ring-plane pixels."""
     edges: list[float] = []
     for feature in ring_system['features']:
         orbit = feature['orbit']
-        a_px = orbit['a_px'] if 'a_px' in orbit else orbit['a_km'] / km_per_pixel
-        if 'width_px' in feature:
-            width = float(feature['width_px'])
-        elif 'width_km' in feature:
+        a_km = float(orbit['a_km']) / km_per_pixel
+        if 'width_km' in feature:
             width = float(feature['width_km']) / km_per_pixel
         else:
-            edges.append(float(a_px))
+            edges.append(float(a_km))
             continue
-        edges += [a_px - width / 2.0, a_px + width / 2.0]
+        edges += [a_km - width / 2.0, a_km + width / 2.0]
     return edges
 
 
@@ -994,10 +998,10 @@ def _centered_face_on_scene() -> dict[str, Any]:
             'name': 'R',
             'kind': 'ringlet',
             'tau': 1.0,
-            'width_px': 10.0,
+            'width_km': 10.0 * 1000.0,
             'orbit': {
-                'a_px': 150.0,
-                'ae_px': 0.0,
+                'a_km': 150.0 * 1000.0,
+                'ae_km': 0.0,
                 'long_peri_deg': 0.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -1089,10 +1093,10 @@ def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
             'name': 'R',
             'kind': 'ringlet',
             'tau': 1.0,
-            'width_px': 1.0,
+            'width_km': _scene_km(scene, 1.0),
             'orbit': {
-                'a_px': 5000.0,
-                'ae_px': 0.0,
+                'a_km': _scene_km(scene, 5000.0),
+                'ae_km': 0.0,
                 'long_peri_deg': 0.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -1324,7 +1328,11 @@ def _wave_scene() -> dict[str, Any]:
     feature = next(f for f in scene['ring_system']['features'] if f.get('navigable'))
     feature['orbit'] = {
         **feature['orbit'],
-        'edge_wave': {'amp_px': 1.0, 'wavelength_px': 6.0, 'edge_wave_damping_deg': 30.0},
+        'edge_wave': {
+            'amp_km': _scene_km(scene, 1.0),
+            'wavelength_km': _scene_km(scene, 6.0),
+            'edge_wave_damping_deg': 30.0,
+        },
     }
     return scene
 
@@ -1379,7 +1387,7 @@ def test_a_ring_with_a_large_eccentricity_gets_an_annulus_of_its_true_extent() -
     features = [dict(f) for f in scene['ring_system']['features']]
     for feature in features:
         if feature['name'] == 'B_RING':
-            feature['orbit'] = {**feature['orbit'], 'ae_px': 120.0}
+            feature['orbit'] = {**feature['orbit'], 'ae_km': _scene_km(scene, 120.0)}
     scene['ring_system'] = {**scene['ring_system'], 'features': features}
     obs = ObsSim.from_file('sim://eccentric', sim_params=scene)
     inner_km, outer_km = obs.config.sky.titan.navigation.ring_occlusion_radii_km
@@ -1420,14 +1428,19 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
         if feature.get('navigable'):
             feature['orbit'] = {
                 **feature['orbit'],
-                'ae_px': 10.0,
+                'ae_km': _scene_km(scene, 10.0),
                 'long_peri_deg': 30.0,
                 'rate_peri_deg_per_day': 0.8,
                 'modes': [
-                    {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0},
+                    {
+                        'm': 3,
+                        'amp_km': _scene_km(scene, 0.7),
+                        'peri_deg': 20.0,
+                        'pattern_speed_deg_per_day': 2.0,
+                    },
                     {
                         'm': 60,
-                        'amp_px': 12.0,
+                        'amp_km': _scene_km(scene, 12.0),
                         'peri_deg': 20.0,
                         'pattern_speed_deg_per_day': 2000.0,
                     },

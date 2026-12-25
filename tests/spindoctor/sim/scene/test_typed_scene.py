@@ -582,7 +582,7 @@ def _ring_planet_scene() -> dict[str, Any]:
         }
     )
     scene['sun'] = {'illumination_angle': 70.0, 'phase_angle': 40.0}
-    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 20.0}}
+    ringlet = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 20.0}}
     scene['ring_system'] = ring_system_block(
         32.0,
         32.0,
@@ -619,11 +619,6 @@ def test_a_ring_planet_that_meets_every_rule_is_accepted() -> None:
             ('bodies', 0, 'center_u'),
             30.0,
             'bodies[0].center_u: the ring planet is centered on the ring system, at 32.0; got 30.0',
-        ),
-        (
-            ('ring_system', 'range_km'),
-            None,
-            'ring_system.range_km: is required when the ring system has a planet',
         ),
         (
             ('bodies', 0, 'range_km'),
@@ -1079,7 +1074,7 @@ def test_a_body_definition_key_the_scene_never_passes_is_refused(key: str) -> No
 )
 def test_a_removed_scale_or_projection_key_is_refused(block: str, message: str) -> None:
     """A body or ring system takes its km per pixel from its range, so the key is unknown."""
-    feature = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 9.0}}
+    feature = {'name': 'R', 'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 9.0}}
     if block == 'body':
         scene = body_scene(body={'km_per_pixel': 10.0})
     else:

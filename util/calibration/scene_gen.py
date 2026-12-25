@@ -675,8 +675,8 @@ def _ring_feature(
                 orbit['modes'] = [*orbit.get('modes', []), mode]
     if rng.random() < _RING_EDGE_WAVE_FRAC:
         edge_wave = {
-            'amp_px': rng.uniform(0.5, 2.5),
-            'wavelength_px': rng.uniform(6.0, 20.0),
+            'amp_km': rng.uniform(0.5, 2.5) * km_per_px,
+            'wavelength_km': rng.uniform(6.0, 20.0) * km_per_px,
             'edge_wave_damping_deg': math.degrees(rng.uniform(0.3, 1.5)),
             'lam0_deg': rng.uniform(0.0, 360.0),
         }

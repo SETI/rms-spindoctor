@@ -71,8 +71,8 @@ ring_system:
       long_peri_deg: 0.0
       rate_peri_deg_per_day: 0.0
       edge_wave:
-        amp_px: 2.0
-        wavelength_px: 10.0
+        amp_km: 4
+        wavelength_km: 20
         edge_wave_damping_deg: 34.37746770784939
         lam0_deg: 45.0
 artifacts:

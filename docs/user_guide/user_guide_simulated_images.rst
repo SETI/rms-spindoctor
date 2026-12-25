@@ -291,7 +291,8 @@ and the tooltip lists the kinds that take them. A setting stays set when you cha
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
 setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
 too until you set it. A new feature is a ringlet with its name, optical depth, width,
-and semimajor axis, and a new ring system sets only its observer opening angle. The last
+and semimajor axis, and a new ring system sets its observer opening angle and a range at
+which one ring-plane pixel spans about 1 km. The last
 feature cannot be deleted while the ring system has azimuthal structure or moonlets,
 because their page is on that feature's tab.
 
@@ -307,9 +308,9 @@ semimajor axis and an eccentricity term below it. The spokes' inner radius alway
 below their outer radius. A feature's name is checked against
 the other features when you finish typing it, as a body's is.
 
-With a spacecraft ephemeris error in the scene, the ring system needs a range. The
-editor leaves the range for you to set: until you check its box on the Ring system page,
-that page and the ephemeris error group show why the scene is refused.
+A ring system needs a range. A loaded scene whose ring system leaves it out keeps it
+unset for you to set: until you check its box on the Ring system page, that page shows why
+the scene is refused.
 
 Each star has a tab of its own. If the scene does not set a star's name, the editor
 shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
@@ -760,11 +761,13 @@ orbit. Each length and angle in the section carries its unit in its name, apart 
 the ring center ``center_v`` and ``center_u``, which are positions on the image in
 pixels.
 
-* A name ending in ``_px`` is a distance in the ring plane, measured in detector pixels.
-  On a face-on ring it is the distance measured on the image. On a tilted ring it
-  shrinks across the line of nodes, as the ring does. A moonlet's ``radius_px`` is the
-  exception: the moonlet is drawn as a disc on the image, so its radius is in image
-  pixels and doesn't shrink.
+* A name ending in ``_km`` is a distance in the ring plane, in kilometers. The scene's
+  ``range_km`` and the camera turn it into pixels, so the same scene seen from another
+  range draws the same ring at another size. On a face-on ring the distance measured on the
+  image is the length divided by the kilometers one pixel spans. On a tilted ring it
+  shrinks across the line of nodes, as the ring does. A moonlet's ``radius_km`` is the
+  exception: the moonlet is drawn as a disc on the image, so its radius doesn't
+  shrink. A moonlet that leaves it out is drawn as a disc one image pixel in radius.
 * Every angle is in degrees, and its name carries ``_deg``. Every longitude is measured
   in the ring plane from the ascending node. An edge wave's damping length
   ``edge_wave_damping_deg`` is in degrees of longitude, at most ``360 / pi``, about
@@ -773,7 +776,8 @@ pixels.
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
 line of nodes (``node_deg``). Every ring system states its planet and its ``range_km``, and a
-scene that leaves either out is refused. The system is drawn as a camera at that range sees
+scene that leaves either out is refused. A ring length has no size on the image without the
+range. The system is drawn as a camera at that range sees
 it: the near side of the rings looks larger than the far side, and circular orbits of
 different radii are drawn as ellipses with different centers when the view is inclined and
 the whole orbit lies in front of the camera. Points of an orbit at or behind the camera's
@@ -807,43 +811,42 @@ than the simulator draws them.
        normal_albedo: 0.5
    ring_system:
      planet: SATURN
+     # On a Cassini narrow-angle frame this range gives 10 km per pixel.
      range_km: 1666650.0
      geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
          kind: edge
          tau: 1.2
-         orbit: {a_px: 95.0}
+         orbit: {a_km: 950.0}
        - name: WAVYGAP
          kind: gap
          tau: 1.2
-         width_px: 6.0
+         width_km: 60.0
          navigable: true
          orbit:
-           a_px: 60.0
+           a_km: 600.0
            edge_wave:
-             amp_px: 2.0
-             wavelength_px: 10.0
+             amp_km: 20.0
+             wavelength_km: 100.0
              edge_wave_damping_deg: 34.4
              lam0_deg: 45.0
 
 Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its radius
-``a_px``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
-radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
+``a_km``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
+radial width ``width_km``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
-``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
-a smooth halo drawn about the orbit: it needs exactly one of three keys. A Gaussian
-takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
+``wavelength_km`` and a radial damping length ``density_wave_damping_km``. An envelope is
+a smooth halo drawn about the orbit: it needs exactly one of two keys. A Gaussian
+takes ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
 and is centered on the orbit. A tabulated envelope takes a ``profile`` list of at least two
-samples, each with a ``level`` and an offset from the orbit in ``offset_px`` or ``offset_km``
-(every sample in the same unit). The offsets increase from one sample to the next, no level is
+samples, each with a ``level`` and an offset from the orbit in ``offset_km``. The offsets increase from one sample to the next, no level is
 negative, and at least one level is above 0. The largest level in a profile is scaled to
 ``tau``, and the orbit is the zero of the offsets, so a table may peak anywhere relative to it. An
-envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
+envelope that states both keys or omits both is refused, as is a key on a kind
 that doesn't take it, because it would draw a different feature than the one intended.
 
-A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` is a length in kilometers, so
-it is placed through the ring system's ``range_km``, even for an orbit given in pixels. This example draws a dusty halo
+This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
@@ -870,14 +873,14 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
        - name: HALO
          kind: envelope
          tau: 0.03
-         orbit: {a_px: 140.0}
+         orbit: {a_km: 1400.0}
          profile:
            - {offset_km: -400.0, level: 0.0}
            - {offset_km: 0.0, level: 1.0}
            - {offset_km: 400.0, level: 0.0}
 
 An edge fills every radius on one side of its orbit, by default everything inward of
-``a_px``. Two edges therefore can't bound a band. They overlap, and the band shows up only
+``a_km``. Two edges therefore can't bound a band. They overlap, and the band shows up only
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 

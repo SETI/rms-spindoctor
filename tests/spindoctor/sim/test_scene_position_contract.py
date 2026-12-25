@@ -94,9 +94,9 @@ def _ring_system() -> dict[str, Any]:
         'name': 'RINGLET',
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 4.0,
+        'width_km': 4.0 * _RING_KM_PER_PX,
         'navigable': True,
-        'orbit': {'a_px': 30.0},
+        'orbit': {'a_km': 30.0 * _RING_KM_PER_PX},
     }
     return ring_system_block(
         _STATED, _STATED, [feature], planet='SATURN', range_km=_ring_range_km()

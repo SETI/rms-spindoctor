@@ -38,6 +38,7 @@ from tests.spindoctor.sim.scenes import (
     zero_bias,
 )
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.support.types import NDArrayFloatType
@@ -321,6 +322,8 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
     minus the node angle.
     """
     sun = {'illumination_angle': 80.0, 'phase_angle': 50.0}
+    # The ringlet spans radii 26 to 34 px at the planet's range.
+    km_per_px = 5.6e6 * resolve_frame_rad_per_px('coiss_nac', 1)
     planet = disc_body(
         _CENTER,
         _CENTER,
@@ -337,10 +340,10 @@ def _ringed_planet_in_the_sun() -> dict[str, Any]:
             {
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 8.0,
+                'width_km': 8.0 * km_per_px,
                 'orbit': {
-                    'a_px': 26.0,
-                    'ae_px': 0.0,
+                    'a_km': 26.0 * km_per_px,
+                    'ae_km': 0.0,
                     'long_peri_deg': 0.0,
                     'rate_peri_deg_per_day': 0.0,
                 },

@@ -753,10 +753,10 @@ def _ring_system_params() -> dict[str, Any]:
                 'name': 'F1',
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 10.0,
+                'width_km': 10.0,
                 'orbit': {
-                    'a_px': 40.0,
-                    'ae_px': 0.0,
+                    'a_km': 40.0,
+                    'ae_km': 0.0,
                     'long_peri_deg': 0.0,
                     'rate_peri_deg_per_day': 0.0,
                 },
@@ -800,7 +800,9 @@ def test_a_ring_system_with_a_planet_but_no_range_is_refused() -> None:
     """A scene whose ring system states a planet but no range fails."""
     params = _ring_system_params()
     del params['ring_system']['range_km']
-    with pytest.raises(SimSceneValidationError, match=r'ring_system\.range_km: is required'):
+    with pytest.raises(
+        SimSceneValidationError, match=r'ring_system: missing required keys.*range_km'
+    ):
         validate_sim_params(params)
 
 
@@ -844,33 +846,33 @@ def test_validate_sim_params_accepts_distinct_ring_feature_names() -> None:
 
 
 def test_validate_sim_params_rejects_ring_orbit_ae_at_a() -> None:
-    """orbit.ae_px >= orbit.a_px fails at validation, not deep in the edge math."""
+    """orbit.ae_km >= orbit.a_km fails at validation, not deep in the edge math."""
     params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['ae_px'] = 40.0
-    with pytest.raises(SimSceneValidationError, match=r'orbit\.ae_px: must be less than a_px'):
+    params['ring_system']['features'][0]['orbit']['ae_km'] = 40.0
+    with pytest.raises(SimSceneValidationError, match=r'orbit\.ae_km: must be less than a_km'):
         validate_sim_params(params)
 
 
 def test_validate_sim_params_accepts_subcritical_ring_orbit_ae() -> None:
-    """orbit.ae_px below orbit.a_px validates."""
+    """orbit.ae_km below orbit.a_km validates."""
     params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['ae_px'] = 5.0
+    params['ring_system']['features'][0]['orbit']['ae_km'] = 5.0
     assert validate_sim_params(params) is params
 
 
 def test_validate_sim_params_rejects_orbit_error_negating_a() -> None:
-    """A delta_a_px that drives the effective semimajor axis <= 0 fails."""
+    """A delta_a_km that drives the effective semimajor axis <= 0 fails."""
     params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit_error'] = {'delta_a_px': -40.0}
+    params['ring_system']['features'][0]['orbit_error'] = {'delta_a_km': -40.0}
     with pytest.raises(SimSceneValidationError, match='positive semimajor axis'):
         validate_sim_params(params)
 
 
 def test_validate_sim_params_rejects_orbit_error_driving_ae_past_a() -> None:
-    """A delta_ae_px that pushes the effective eccentricity to 1 fails."""
+    """A delta_ae_km that pushes the effective eccentricity to 1 fails."""
     params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['ae_px'] = 5.0
-    params['ring_system']['features'][0]['orbit_error'] = {'delta_ae_px': 35.0}
+    params['ring_system']['features'][0]['orbit']['ae_km'] = 5.0
+    params['ring_system']['features'][0]['orbit_error'] = {'delta_ae_km': 35.0}
     with pytest.raises(SimSceneValidationError, match='effective eccentric'):
         validate_sim_params(params)
 
@@ -878,10 +880,10 @@ def test_validate_sim_params_rejects_orbit_error_driving_ae_past_a() -> None:
 def test_validate_sim_params_accepts_bounded_orbit_error() -> None:
     """Orbit-error deltas that keep the effective orbit physical validate."""
     params = _ring_system_params()
-    params['ring_system']['features'][0]['orbit']['ae_px'] = 5.0
+    params['ring_system']['features'][0]['orbit']['ae_km'] = 5.0
     params['ring_system']['features'][0]['orbit_error'] = {
-        'delta_a_px': -2.0,
-        'delta_ae_px': 1.0,
+        'delta_a_km': -2.0,
+        'delta_ae_km': 1.0,
         'delta_long_peri_deg': 15.0,
     }
     assert validate_sim_params(params) is params
@@ -907,7 +909,7 @@ def test_validate_sim_params_rejects_unknown_ring_feature_kind() -> None:
 
 def _edge_feature() -> dict[str, Any]:
     """A minimal one-sided edge feature."""
-    return {'name': 'E1', 'kind': 'edge', 'tau': 1.0, 'orbit': {'a_px': 40.0}}
+    return {'name': 'E1', 'kind': 'edge', 'tau': 1.0, 'orbit': {'a_km': 40.0}}
 
 
 def _wave_feature() -> dict[str, Any]:
@@ -916,9 +918,9 @@ def _wave_feature() -> dict[str, Any]:
         'name': 'W1',
         'kind': 'wave',
         'tau': 0.4,
-        'wavelength_px': 6.0,
-        'density_wave_damping_px': 12.0,
-        'orbit': {'a_px': 40.0},
+        'wavelength_km': 6.0,
+        'density_wave_damping_km': 12.0,
+        'orbit': {'a_km': 40.0},
     }
 
 
@@ -931,9 +933,9 @@ def test_validate_sim_params_accepts_edge_ramp_wave_kinds() -> None:
             'name': 'R1',
             'kind': 'ramp',
             'tau': 0.8,
-            'width_px': 12.0,
+            'width_km': 12.0,
             'side': 'in',
-            'orbit': {'a_px': 60.0},
+            'orbit': {'a_km': 60.0},
         },
         _wave_feature(),
     ]
@@ -944,14 +946,14 @@ def test_validate_sim_params_accepts_orbit_modes_and_edge_wave() -> None:
     """An orbit with m-modes and an edge wave validates."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['orbit'] = {
-        'a_px': 40.0,
-        'ae_px': 1.0,
+        'a_km': 40.0,
+        'ae_km': 1.0,
         'long_peri_deg': 10.0,
         'rate_peri_deg_per_day': 0.5,
-        'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 30.0}],
+        'modes': [{'m': 2, 'amp_km': 1.5, 'peri_deg': 30.0}],
         'edge_wave': {
-            'amp_px': 1.0,
-            'wavelength_px': 8.0,
+            'amp_km': 1.0,
+            'wavelength_km': 8.0,
             'edge_wave_damping_deg': 30.0,
             'lam0_deg': 90.0,
         },
@@ -963,8 +965,8 @@ def test_validate_sim_params_accepts_edge_wave_damp_at_the_cap() -> None:
     """An edge-wave damping of exactly 360/pi degrees (2 radians, the cap) validates."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['orbit']['edge_wave'] = {
-        'amp_px': 1.0,
-        'wavelength_px': 8.0,
+        'amp_km': 1.0,
+        'wavelength_km': 8.0,
         'edge_wave_damping_deg': 360.0 / math.pi,
         'lam0_deg': 90.0,
     }
@@ -975,8 +977,8 @@ def test_validate_sim_params_rejects_edge_wave_damp_above_the_cap() -> None:
     """A damping just above 360/pi degrees fails: the wrap seam would exceed exp(-pi)."""
     params = _ring_system_params()
     params['ring_system']['features'][0]['orbit']['edge_wave'] = {
-        'amp_px': 1.0,
-        'wavelength_px': 8.0,
+        'amp_km': 1.0,
+        'wavelength_km': 8.0,
         'edge_wave_damping_deg': math.nextafter(360.0 / math.pi, math.inf),
         'lam0_deg': 90.0,
     }

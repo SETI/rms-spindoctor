@@ -30,7 +30,7 @@ Each function here reads a feature's radial layout
 oversampling factor, which tells the kinds apart and scales their shape keys to the
 render grid.  Profiles by kind, in render-grid ring-plane units (``r_e`` is the
 feature's orbit radius at the pixel's longitude, ``r_o`` the orbit radius widened by
-``width_px``):
+``width_km``):
 
 - ``ringlet`` and ``gap``: ``tau`` for ``r_e <= r <= r_o``; both ends are sharp.  The
   caller subtracts a gap's profile from the features under it.
