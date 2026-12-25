@@ -37,10 +37,11 @@ exposure_sec: 7.68
 # axis fit a Minnaert disc of k 0.75 best taken together (rms 0.05 and 0.11,
 # against 0.07 and 0.19 for Lambert; k 0.8 fits the equator a little better
 # and the polar axis worse, and k 0.7 fits both a little worse), so the planet
-# takes that law.  A Voyager frame renders in I/F, and the simulator's vidicon DN
-# scale has no exposure term (#907), so the exposure does not change the
-# planet.  The planet's normal albedo of 0.357 puts the brightest 1% of its
-# disc where the real frame's is, 0.36 I/F above the sky, measured on both
+# takes that law.  The vidicon's DN scale follows the filter and the exposure,
+# and the scene selects the frame's filter, CH4_JS, because at the clear scale a
+# disc 0.36 I/F above the sky would read far past the 8-bit full scale
+# at 7.68 s and clip, unlike the real frame.  The planet's normal
+# albedo of 0.357 puts the brightest 1% of its disc where the real frame's is, 0.36 I/F above the sky, measured on both
 # frames as in vgiss_1_nac_disc, and the ring albedos are scaled with it, so
 # each ring keeps its fraction of the disc.  At a normal albedo of 1, with ring
 # albedos of 0.8, 2.0, and 1.8, the disc peaked near I/F 1.0, almost three
@@ -69,6 +70,8 @@ exposure_sec: 7.68
 # navigator's predicted disc is a Lambert disc, since the photometric law is a
 # truth key, so the correlation of a Minnaert disc lands farther off than the
 # 0.2 px of a Lambert one.
+detector:
+  filter: CH4_JS
 artifacts:
   instrument_defaults: true
 bodies:

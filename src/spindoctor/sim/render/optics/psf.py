@@ -12,8 +12,8 @@ Each camera's entry states the wing's form.  A Moffat wing is
 Each term is separately normalized to unit sum over the truncation window, so
 ``w`` is exactly the fraction of the kernel's energy in the wing and the whole
 kernel conserves flux.  The Gaussian core is elliptical (``sigma_v`` may differ
-from ``sigma_u``); the wing is isotropic.  All radii are in detector
-pixels; the kernel is sampled on the render grid, and the whole
+from ``sigma_u``, and its axes turn by ``angle_deg``); the wing is isotropic.  All radii
+are in detector pixels; the kernel is sampled on the render grid, and the whole
 convolution runs there before the box downsample.
 
 A scene's pointing jitter is a second kernel, the track the pointing traced during the
@@ -37,6 +37,7 @@ area widened the same way, the plane is blurred in one piece.
 """
 
 import dataclasses
+import math
 from functools import lru_cache
 
 import numpy as np
@@ -188,7 +189,12 @@ def psf_kernel(
     dv_det = grid.to_detector(dv_render)
     du_det = grid.to_detector(du_render)
 
-    gaussian = np.exp(-0.5 * ((dv_det / sigma_v) ** 2 + (du_det / sigma_u) ** 2))
+    # The core's first principal axis lies ``angle_deg`` from u toward v; at 0 the axes are
+    # u and v themselves.
+    angle = math.radians(float(kernel.angle_deg))
+    along_u = du_det * math.cos(angle) + dv_det * math.sin(angle)
+    along_v = dv_det * math.cos(angle) - du_det * math.sin(angle)
+    gaussian = np.exp(-0.5 * ((along_v / sigma_v) ** 2 + (along_u / sigma_u) ** 2))
     gaussian /= gaussian.sum()
 
     r_det = np.sqrt(dv_det**2 + du_det**2)

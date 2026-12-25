@@ -843,6 +843,7 @@ def matched_scene(
     filter_name: str | None = None,
     gain_state: int | None = None,
     quantization: str | None = None,
+    sun_distance_au: float | None = None,
     stars: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The matched sim scene for one real cohort frame.
@@ -878,8 +879,11 @@ def matched_scene(
         quantization: The real frame's downlink quantization sub-mode
             (``'sqrt_lut'`` for a frame downlinked through a companding table);
             None keeps the camera's default.
-        stars: The real frame's catalog stars as scene star entries, which a star
-            class's scene holds (see :func:`star_field_scene`).  The other classes
+        sun_distance_au: The real frame's distance from the Sun in AU, used by a camera
+            whose surface scale follows the Sun distance; None keeps the
+            camera's default distance.
+        stars: The real frame's catalog stars as scene star entries, held by a star
+            class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
 
     Returns:
@@ -932,5 +936,7 @@ def matched_scene(
         scene.setdefault('detector', {})['gain_state'] = gain_state
     if quantization is not None:
         scene.setdefault('detector', {})['quantization'] = quantization
+    if sun_distance_au is not None:
+        scene.setdefault('sun', {})['distance_au'] = sun_distance_au
     validate_sim_params(scene)
     return scene

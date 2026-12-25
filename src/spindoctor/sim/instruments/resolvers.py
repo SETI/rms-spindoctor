@@ -38,6 +38,7 @@ star color, and the PSF render the same for every filter.
 import copy
 import math
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -53,10 +54,14 @@ from spindoctor.sim.instruments.schema import (
     DownlinkTable,
     Filters,
     PsfKernel,
-    canonical_filter_elements,
     mode_table_maps,
 )
-from spindoctor.sim.instruments.schema_detector import Detector, ReadoutMode
+from spindoctor.sim.instruments.schema_detector import (
+    VIDICON_CLEAR_FILTER,
+    Detector,
+    ReadoutMode,
+    canonical_filter_elements,
+)
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.support.types import NDArrayFloatType
 
@@ -71,6 +76,7 @@ __all__ = [
     'cataloged_filters',
     'default_downlink_table_name',
     'default_sun_distance_body',
+    'default_sun_distance_body_or_none',
     'downlink_table_names',
     'filter_star_flux_scale',
     'has_surface_scale',
@@ -99,6 +105,7 @@ __all__ = [
     'resolve_sky_pixel_scale_arcsec',
     'resolve_star_flux_zero_point',
     'resolve_surface_rate',
+    'resolve_vidicon_dn_scale',
     'shutter_offset_profile',
 ]
 
@@ -318,6 +325,19 @@ def resolve_dark_sky_ceiling_if(instrument: str | None) -> float | None:
         ValueError: If the instrument is not in the catalog.
     """
     return instrument_entry(instrument).detector.dark_sky_ceiling_if
+
+
+#: The directory of the per-camera reseau position tables.
+RESEAU_DIR = Path(__file__).resolve().parent / 'reseau'
+
+
+def reseau_table_names() -> tuple[str, ...]:
+    """The reseau position tables the package ships, sorted.
+
+    Returns:
+        The name of each ``<name>.csv`` in :data:`RESEAU_DIR`.
+    """
+    return tuple(sorted(path.stem for path in RESEAU_DIR.glob('*.csv')))
 
 
 def downlink_table_names(instrument: str | None) -> tuple[str, ...]:
@@ -580,8 +600,8 @@ def resolve_integration_sec(scene: 'Scene') -> float:
     one a frame's label gives.  A camera with a shutter offset
     (:func:`resolve_shutter_offset_sec`) takes it off each column's light and off
     the exposure its calibration divides by.  A scene rendered through the vidicon
-    chain collects for its exposure alone, since that chain's signal does not scale
-    with the exposure.
+    chain collects for its exposure alone, since that chain has no extra
+    integration time and no shutter offset.
 
     Parameters:
         scene: The typed scene, whose ``instrument``, ``exposure_sec`` (1 s when absent),
@@ -790,8 +810,11 @@ def cataloged_filters(instrument: str | None) -> tuple[str, ...]:
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
-    filters = instrument_entry(instrument).filters
-    return () if filters is None else tuple(sorted(filters.throughput_e_per_s_per_if))
+    entry = instrument_entry(instrument)
+    if entry.filters is not None:
+        return tuple(sorted(entry.filters.throughput_e_per_s_per_if))
+    chain = entry.detector.vidicon
+    return () if chain is None else tuple(sorted(chain.dn_per_s_per_if))
 
 
 def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float:
@@ -820,31 +843,100 @@ def resolve_filter_throughput(instrument: str | None, filter_name: str) -> float
     return table[canonical]
 
 
-def has_surface_scale(instrument: str | None, *, detector_model: str | None = None) -> bool:
-    """Whether a frame's surface scale follows its filter table and the Sun distance.
+def resolve_vidicon_dn_scale(instrument: str | None, filter_name: str | None) -> float:
+    """Return a filter's raw DN per second per unit I/F on a vidicon camera.
+
+    The value holds at the reference Sun distance of the camera's vidicon chain.  A filter
+    that was not measured has no value, and a scene that selects it is refused.
 
     Parameters:
         instrument: The sim instrument name.
-        detector_model: The detector model that the frame renders with, or None for a
-            frame that renders with a CCD chain.  Only the CCD chain reads the surface
-            rate.
+        filter_name: The filter name in any spelling :func:`canonical_filter` folds onto a
+            table key, or None for the clear filter.
 
     Returns:
-        True when the camera's filter table states a reference Sun distance and the frame
-        renders with the CCD chain.  False for a camera whose surface scale is its
-        detector's unitless pair or a frame that overrides the chain with another.
+        The DN per second per unit I/F of the filter.
+
+    Raises:
+        FilterCatalogError: If the instrument has no vidicon DN scale table, or the filter
+            is not in it.
+        ValueError: If the instrument is not in the catalog.
+    """
+    chain = instrument_entry(instrument).detector.vidicon
+    if chain is None:
+        raise FilterCatalogError(
+            f'sim instrument {instrument!r} has no vidicon DN scale table to select a filter in'
+        )
+    table = chain.dn_per_s_per_if
+    canonical = (
+        VIDICON_CLEAR_FILTER if filter_name is None else canonical_filter(instrument, filter_name)
+    )
+    if canonical not in table:
+        raise FilterCatalogError(
+            f'filter {filter_name!r} has no measured DN scale for sim instrument '
+            f'{instrument!r}; measured filters: {sorted(table)}'
+        )
+    return table[canonical]
+
+
+def has_surface_scale(instrument: str | None, *, detector_model: str | None = None) -> bool:
+    """Whether a frame's surface scale follows the Sun distance.
+
+    Two kinds of frame do.  A CCD frame of a camera whose filter table states a reference
+    Sun distance collects light in proportion to its filter's rate and the inverse square
+    of the distance.  A vidicon frame of a camera whose ``vidicon`` chain states a DN scale
+    deposits DN in proportion to the exposure and the inverse square of the distance.  Both
+    take the scene's ``sun.distance_au`` or ``sun.distance_body`` (see
+    :mod:`spindoctor.sim.instruments.sun_distance`).
+
+    Parameters:
+        instrument: The sim instrument name.
+        detector_model: The detector model used to render the frame, or None for the
+            model of the camera's entry.
+
+    Returns:
+        True when the frame renders with the CCD chain and the camera's filter table states
+        a reference Sun distance, or renders with the vidicon chain and the camera's entry
+        states the DN scale of its vidicon chain.  False for a camera whose surface scale
+        is its detector's unitless pair, or a frame that overrides the chain with one the
+        camera has no scale for.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    entry = instrument_entry(instrument)
+    model = detector_model or entry.detector.detector_model
+    if model == 'vidicon':
+        return entry.detector.vidicon is not None
+    filters = entry.filters
+    if filters is None or filters.reference_sun_distance_au is None:
+        return False
+    return model == 'ccd'
+
+
+def default_sun_distance_body_or_none(instrument: str | None) -> str | None:
+    """Return the body whose Sun distance the camera uses by default, or None.
+
+    A camera whose filter table states a default body takes that body's distance.  A camera
+    without one, such as a vidicon, takes the reference Sun distance of its scale
+    instead.
+
+    Parameters:
+        instrument: The sim instrument name.
+
+    Returns:
+        The body's SPICE name, or None when the camera has no filter table or its table
+        does not state a default body.
 
     Raises:
         ValueError: If the instrument is not in the catalog.
     """
     filters = instrument_entry(instrument).filters
-    if filters is None or filters.reference_sun_distance_au is None:
-        return False
-    return detector_model in (None, 'ccd')
+    return None if filters is None else filters.default_sun_distance_body
 
 
 def default_sun_distance_body(instrument: str | None) -> str:
-    """Return the body whose Sun distance a scene takes when it states none.
+    """Return the body whose Sun distance a scene takes when it does not state one.
 
     Parameters:
         instrument: The sim instrument name.
@@ -909,13 +1001,15 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
         filter_name: The scene's ``detector.filter``, or ``None``.
 
     Returns:
-        1.0 when the scene leaves the filter unset, the combination lacks a polarizer, or the
-        camera calibrates every frame by its own combination; else the throughput ratio.
+        1.0 when the scene leaves the filter unset, the camera is a vidicon (whose filter
+        sets the DN scale divided back out by its calibration), the combination lacks a
+        polarizer, or the camera calibrates every frame by its own combination; else the
+        throughput ratio.
 
     Raises:
         FilterCatalogError: As :func:`resolve_filter_throughput`.
     """
-    if filter_name is None:
+    if filter_name is None or instrument_entry(instrument).detector.vidicon is not None:
         return 1.0
     filters = _require_filters(instrument)
     throughput = resolve_filter_throughput(instrument, filter_name)
@@ -926,9 +1020,10 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
 def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> float:
     """Return the factor a filter applies to the camera's star zero point.
 
-    The zero point refers to the camera's clear combination (``filters.clear``),
-    so a scene's filter scales it by that filter's throughput over the clear
-    throughput.
+    The zero point refers to the camera's clear filter, so a scene's filter scales it by
+    that filter's surface throughput over the clear one: the ``filters`` table of a CCD
+    camera, or the DN scale table of a vidicon camera.  Every camera dims its stars this
+    way; the ratio is exact for a star of the Sun's color.
 
     Parameters:
         instrument: The sim instrument name.
@@ -938,10 +1033,15 @@ def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> f
         1.0 when the scene sets no filter, else the throughput ratio.
 
     Raises:
-        FilterCatalogError: As :func:`resolve_filter_throughput`.
+        FilterCatalogError: As :func:`resolve_filter_throughput`, or as
+            :func:`resolve_vidicon_dn_scale` on a vidicon camera.
     """
     if filter_name is None:
         return 1.0
+    if instrument_entry(instrument).detector.vidicon is not None:
+        return resolve_vidicon_dn_scale(instrument, filter_name) / resolve_vidicon_dn_scale(
+            instrument, None
+        )
     throughput = resolve_filter_throughput(instrument, filter_name)
     clear = _require_filters(instrument).clear
     return throughput / resolve_filter_throughput(instrument, clear)

@@ -11,9 +11,10 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['add_residual_image', 'apply_beam_bend']
+__all__ = ['BEAM_BEND_GRADIENT_FLOOR', 'add_residual_image', 'apply_beam_bend']
 
 
 def add_residual_image(
@@ -54,6 +55,12 @@ def add_residual_image(
     return {'active': True, 'prior': 'self_offset', 'offset': [offset_v, offset_u]}
 
 
+#: The brightness gradient, per pixel, below which the beam does not bend.  A full-brightness
+#: edge smoothed at sigma 2 peaks at 0.2 per pixel, so this is a tenth of such an edge's
+#: steepest slope; the smoothed noise of a flat scene stays well under it.
+BEAM_BEND_GRADIENT_FLOOR = 0.02
+
+
 def apply_beam_bend(
     signal: NDArrayFloatType,
     *,
@@ -64,10 +71,14 @@ def apply_beam_bend(
 
     A vidicon readout beam deflects toward stored charge, so a bright disc's
     limb position shifts by up to a pixel or two, the shift growing with local
-    brightness.  This plants that residual geometric error: a smooth vertical
-    displacement field whose amplitude scales with the locally-smoothed
-    brightness and whose direction follows the brightness gradient (toward the
-    brighter side).  It is a deliberately simple, tunable model of a real
+    brightness.  This plants that residual geometric error: a smooth displacement
+    field along both axes whose amplitude scales with the locally-smoothed
+    brightness and whose direction is that of the brightness gradient (toward the
+    brighter side).  Each pixel is resampled from the point displaced that way, so a
+    bright disc's limb moves outward by the same rule on all four sides.  Where the
+    gradient is below :data:`BEAM_BEND_GRADIENT_FLOOR` the displacement is zero, so
+    the noise in the interior of a uniform disc or of the sky does not set a direction and
+    leaves the image as it is.  It is a deliberately simple, tunable model of a real
     navigation-error source -- the amplitude and sign are knobs a later
     calibration pass fits, not a first-principles beam-physics solution.  A zero
     amplitude is a no-op.
@@ -91,11 +102,21 @@ def apply_beam_bend(
     size_v, size_u = signal.shape
     smooth = ndimage.gaussian_filter(signal, sigma=2.0)
     brightness = np.clip(smooth / full_brightness_dn, 0.0, 1.0)
-    grad_v = np.gradient(brightness, axis=0)
-    # Displace toward the brighter side, scaled by local brightness; the beam
-    # bends most where the disc is brightest and the gradient steepest.
-    disp_v = amplitude_px * brightness * np.sign(grad_v)
+    grad_v, grad_u = np.gradient(brightness)
+    slope = stable_hypot(grad_v, grad_u)
+    # Displace toward the brighter side, scaled by local brightness, only where
+    # there is an edge for the beam to bend toward.
+    scale = np.where(
+        slope >= BEAM_BEND_GRADIENT_FLOOR,
+        amplitude_px * brightness / np.where(slope > 0.0, slope, 1.0),
+        0.0,
+    )
+    disp_v = scale * grad_v
+    disp_u = scale * grad_u
     vv, uu = np.mgrid[0:size_v, 0:size_u].astype(np.float64)
-    warped = ndimage.map_coordinates(signal, [vv + disp_v, uu], order=1, mode='nearest')
+    warped = ndimage.map_coordinates(signal, [vv + disp_v, uu + disp_u], order=1, mode='nearest')
     signal[:] = warped
-    return {'active': True, 'max_displacement_px': float(np.abs(disp_v).max())}
+    return {
+        'active': True,
+        'max_displacement_px': float(stable_hypot(disp_v, disp_u).max()),
+    }

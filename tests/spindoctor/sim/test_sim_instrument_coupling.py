@@ -22,7 +22,6 @@ from spindoctor.sim.instruments.navigator_link import (
     resolve_extfov_margin,
     resolve_sim_inst_config,
 )
-from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.idealized_camera import InstrumentConfig, InstrumentConfigNoise
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
@@ -127,8 +126,9 @@ def test_gossi_scales_to_8bit_well() -> None:
 
 def test_calibrated_if_render_stays_in_if_range() -> None:
     """A calibrated_if render stays in I/F: at most 1 above the calibrated sky residual."""
-    img, _ = render_scene(_lit_body_scene('vgiss_1_nac'))
-    residual = resolve_detector_defaults_native('vgiss_1_nac').calibrated_sky_if or 0.0
+    scene = _lit_body_scene('vgiss_1_nac')
+    img, _ = render_scene(scene)
+    residual = settings_for(scene).detector.calibrated_sky_if
     assert float(img.max()) <= 1.0 + residual
 
 

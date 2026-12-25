@@ -347,8 +347,10 @@ instrument's value and where it comes from.
        is a retained zero: the 3-frame GEOMED cohort measures a 3.5e-5
        transient fraction, mostly interpolated away by reseau-anchored
        resampling, so it cannot say how many hits the target took.  Unblocked
-       by more Voyager frames.  (The vidicon read noise itself is tuned to the
-       published low-gain range against this cohort.)
+       by more Voyager frames.  (The vidicon read noise is set by the realism match
+       against this cohort, and that match is tuned in-sample.)
+
+       .. The read noise match is tracked as issue #1700; the in-sample tuning as issue #903.
    * - ``nhlorri``
      - 0.0
      - 0.0
@@ -1596,10 +1598,9 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   one (0.11 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
   sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
   against 0.26 px real on the WAC and 0.05 px against 0.12 px on LORRI --
-  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too, at
-  0.95 on 7 of 18 predicted stars real and 9 of 14 simulated, but there the
-  simulated inliers sit farther from their predictions (0.83 px against
-  0.39 px).
+  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
+  at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
+  simulated inliers sit farther from their predictions (0.56 px against 0.40 px).
 - The Cassini ring pair agrees on residual size.  ``RingEdgeNav`` reports 0.71
   on the real frame and 0.75 on its matched render.  Both fits leave a large
   mean per-edge DT residual, ~28 px real and ~25 px simulated, so the render
@@ -2924,9 +2925,11 @@ calibrated cohorts.
 
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
 and Voyager GEOMED products do, and the calibration inverse adds a calibrated sky
-residual so a dark sky never reads as missing data: 0.0118 I/F on the four ``vgiss``
-cameras, above 0 as the GEOMED sky is, and 4.0e-5 I/F on the calibrated Cassini cameras,
-whose real sky scatters around 0. The disc scene with a planted (3, -2) px offset
+residual so a dark sky never reads as missing data. On the four ``vgiss`` cameras the
+residual is 1.5 DN on each frame's own DN scale. For a ``vgiss_1_nac`` frame through
+CLEAR at 1 s at the 9.5 AU reference distance, that is 0.0035 I/F (1.5 over 427). It is
+above 0, as the GEOMED sky is. On the calibrated Cassini cameras the residual is 4.0e-5
+I/F, and their real sky scatters around 0. The disc scene with a planted (3, -2) px offset
 recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
 the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
 :doc:`/dev_guide/instruments/voyager_iss`).

@@ -403,8 +403,11 @@ reads 0, as it does in the real products.
   raw counts (DN). The dark sky sits a little above 0.
 * ``coiss_calib_nac``, ``coiss_calib_wac``, and the four ``vgiss`` cameras' frames
   are in I/F, like the calibrated Cassini products and the geometrically corrected
-  Voyager products. The dark sky never reads exactly 0: it sits at about 0.012 on a
-  Voyager frame, and at about 0.00004 on a calibrated Cassini frame.
+  Voyager products. The dark sky never reads exactly 0. On a Voyager frame it sits 1.5 DN
+  above 0 on the frame's own DN scale. That scale follows the filter, the exposure, and
+  the Sun's distance. For a Voyager 1 narrow angle frame through the clear filter,
+  exposed 1 second at the Saturn distance, the dark sky is about 0.0035 in I/F. On a
+  calibrated Cassini frame it sits at about 0.00004.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.
@@ -460,10 +463,10 @@ The gain state, binning, downlink table, and filter rows list the camera's own c
 its gain states in the chosen readout mode, its readout modes, its downlink tables, and
 its filters. A row whose setting the scene's camera does not use is grayed out, and its
 tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
-as shot noise on a vidicon camera, and so is the reference exposure on a vidicon camera,
-whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
-camera that has none, and for a downlink table or contour step that the scene's
-quantization does not read.
+as shot noise on a vidicon camera. The reference exposure is grayed out on a Voyager
+camera too, whose signal follows its exposure and the Sun distance instead. The same
+holds for a filter or downlink table on a camera that has none, and for a downlink
+table or contour step not read by the scene's quantization.
 The binning menu grays each binning unavailable with the camera's detector model. A
 vidicon camera, for example, reads out only unbinned frames. The tooltip of a grayed
 binning gives the reason. If the scene sets a binning missing from the camera's list, the

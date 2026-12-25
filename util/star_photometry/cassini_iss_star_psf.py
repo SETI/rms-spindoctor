@@ -59,7 +59,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import csv
 import dataclasses
 import json
 import math
@@ -72,7 +71,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import scipy.optimize
 from filecache import FCPath
 from numpy.typing import NDArray
 from util.star_photometry.cassini_iss_star_zero_points import (
@@ -86,19 +84,19 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     measure,
 )
 from util.star_photometry.frame_measure import run_frames
-from util.star_photometry.star_field import encircled_energy_radii, kernel_star_image
 from util.star_photometry.star_wing import (
     EE_RADII_PX,
     HALF_PX,
-    REALISM_N_BINS,
-    REALISM_R_MAX_PX,
-    REFERENCE_RADIUS_PX,
     RING_RADII_PX,
     SKY_OUTER_PX,
     StarProfile,
-    model_curves,
+    finite_or_none,
+    fit_kernel_to_stack,
+    kernel_report,
+    plot_wing,
+    stack_profiles,
     star_profile,
-    wing_level_and_slope,
+    write_csv,
 )
 from vicar import VicarImage
 from vicar.vicarlabel import VicarError
@@ -109,22 +107,14 @@ __all__ = [
     'CAMERAS',
     'CENTER_KERNELS',
     'CUTS',
-    'MIN_BOOTSTRAP',
-    'MIN_EE_VAR',
-    'MIN_RING_VAR',
     'OUTER_ISOLATION_PX',
     'POWER_LAW_START',
-    'REGISTRATION_SIGMAS_PX',
     'TABLE_MIN_SNR',
-    'Stack',
     'WingCuts',
     'camera_frames',
     'edge_margin_px',
-    'fit_kernel_to_stack',
     'main',
-    'registration_widening',
     'select_stars',
-    'stack_profiles',
 ]
 
 FloatArray = NDArray[np.float64]
@@ -241,17 +231,6 @@ STAR_FIELDS = (
     'n_replaced',
 )
 
-#: The fewest bootstrap resamples whose scatter is taken as an uncertainty.
-MIN_BOOTSTRAP = 20
-
-#: The smallest variances (squared units) of a star's encircled light and of its rings
-#: that set a stacking weight, so a star with a zero variance cannot take an unbounded weight.
-MIN_EE_VAR = 1e-12
-MIN_RING_VAR = 1e-18
-
-#: The per-axis registration errors (pixels) whose widening is measured.
-REGISTRATION_SIGMAS_PX = (0.25, 0.5, 1.0)
-
 #: The kernel that fits each star's center, by camera: each camera's cohort-fitted kernel,
 #: fitted by the realism match to the library cohort's encircled-energy radii.
 CENTER_KERNELS = {
@@ -270,46 +249,6 @@ POWER_LAW_START = {
     'r_inner': 0.3,
     'r_outer': 20.0,
 }
-
-#: The fitted wing parameters of each form, after the core sigma and the wing fraction.
-_WING_PARAMS = {'moffat': ('r0', 'n'), 'power_law': ('index', 'r_inner', 'r_outer')}
-
-#: The lower and upper bounds of the fitted ``(sigma, w, *wing)`` of each form; a
-#: power-law wing's outer radius is bounded above by the kernel's half-width.
-_FIT_BOUNDS = {
-    'moffat': ((0.3, 0.0, 0.2, 2.2), (1.5, 0.9, 20.0, 8.0)),
-    'power_law': ((0.3, 0.0, 1.0, 0.1, 4.0), (1.5, 0.9, 5.0, 4.0, math.inf)),
-}
-
-
-@dataclass
-class Stack:
-    """Stacked profiles with bootstrap uncertainties over frames.
-
-    Attributes:
-        ee: The weighted mean of ``L(r) / L(4)``.
-        ee_err: Its bootstrap standard deviation.
-        rings: The weighted mean ring values.
-        rings_err: Their bootstrap standard deviations.
-        level: The wing's level (the ring at :data:`util.star_photometry.star_wing.LEVEL_RING_PX`).
-        level_err: Its bootstrap standard deviation.
-        slope: The wing's power-law index over
-            :data:`util.star_photometry.star_wing.SLOPE_RANGE_PX`.
-        slope_err: Its bootstrap standard deviation.
-        n_stars: Stars stacked.
-        n_frames: Frames they lie on.
-    """
-
-    ee: FloatArray
-    ee_err: FloatArray
-    rings: FloatArray
-    rings_err: FloatArray
-    level: float
-    level_err: float
-    slope: float
-    slope_err: float
-    n_stars: int
-    n_frames: int
 
 
 def camera_frames(
@@ -478,245 +417,6 @@ def has_missing_pixel(cutout: FloatArray) -> bool:
     return bool(np.any(cutout == MISSING_DN))
 
 
-def _weighted(values: FloatArray, weights: FloatArray) -> FloatArray:
-    """Return the weighted mean over the first axis."""
-    mean: FloatArray = np.sum(values * weights, axis=0) / np.sum(weights, axis=0)
-    return mean
-
-
-def stack_profiles(
-    profiles: Sequence[StarProfile], *, n_boot: int, seed: int = 1306
-) -> tuple[Stack, FloatArray, FloatArray]:
-    """Stack stars' profiles, weighting each value by its inverse variance.
-
-    The variances set only the weights, and they treat the sky and the pixels shared with
-    the 4 px aperture as independent; the uncertainties come from the bootstrap.
-
-    Parameters:
-        profiles: The stars.
-        n_boot: Bootstrap resamples of whole frames.
-        seed: The bootstrap's seed.
-
-    Returns:
-        ``(stack, ee_weights, ring_weights)``, the weights per star and radius, for
-        stacking the stars' models the same way.
-
-    Raises:
-        ValueError: If the stars lie on fewer than 2 frames or ``n_boot`` is under
-            :data:`MIN_BOOTSTRAP`, so the bootstrap cannot give an uncertainty.
-    """
-    ee = np.array([p.ee for p in profiles])
-    rings = np.array([p.rings for p in profiles])
-    w_ee = 1.0 / np.maximum(np.array([p.ee_var for p in profiles]), MIN_EE_VAR)
-    w_rings = 1.0 / np.maximum(np.array([p.rings_var for p in profiles]), MIN_RING_VAR)
-    frames: dict[str, list[int]] = defaultdict(list)
-    for k, p in enumerate(profiles):
-        frames[p.image_id].append(k)
-    groups = list(frames.values())
-    if len(groups) < 2 or n_boot < MIN_BOOTSTRAP:
-        raise ValueError(
-            f'a bootstrap needs 2 frames and {MIN_BOOTSTRAP} draws: {len(groups)}, {n_boot}'
-        )
-    rng = np.random.default_rng(seed)
-    boots_ee, boots_rings, boots_ls = [], [], []
-    for _ in range(n_boot):
-        pick = rng.integers(0, len(groups), len(groups))
-        idx = np.concatenate([groups[g] for g in pick])
-        boots_ee.append(_weighted(ee[idx], w_ee[idx]))
-        boots_rings.append(_weighted(rings[idx], w_rings[idx]))
-        boots_ls.append(wing_level_and_slope(boots_rings[-1]))
-    ls = np.array(boots_ls)
-    mean_rings = _weighted(rings, w_rings)
-    level, slope = wing_level_and_slope(mean_rings)
-    stack = Stack(
-        ee=_weighted(ee, w_ee),
-        ee_err=np.std(boots_ee, axis=0),
-        rings=mean_rings,
-        rings_err=np.std(boots_rings, axis=0),
-        level=level,
-        level_err=float(np.std(ls[:, 0])),
-        slope=slope,
-        slope_err=float(np.nanstd(ls[:, 1])),
-        n_stars=len(profiles),
-        n_frames=len(groups),
-    )
-    return stack, w_ee, w_rings
-
-
-def model_stack(
-    kernel: dict[str, float],
-    profiles: Sequence[StarProfile],
-    w_ee: FloatArray,
-    w_rings: FloatArray,
-    *,
-    truncation_px: int,
-) -> tuple[FloatArray, FloatArray]:
-    """Return a kernel's ``ee`` and ``rings``, stacked over the stars' centers and weights.
-
-    Parameters:
-        kernel: The kernel.
-        profiles: The stars, at whose centers the kernel is drawn.
-        w_ee: The stars' ``ee`` weights from :func:`stack_profiles`.
-        w_rings: Their ring weights.
-        truncation_px: The kernel's half-width in pixels.
-
-    Returns:
-        ``(ee, rings)``.
-    """
-    curves = [
-        model_curves(kernel, p.center_v, p.center_u, truncation_px=truncation_px) for p in profiles
-    ]
-    ee = np.array([c[0] for c in curves])
-    rings = np.array([c[1] for c in curves])
-    return _weighted(ee, w_ee), _weighted(rings, w_rings)
-
-
-def _residuals(ee: FloatArray, rings: FloatArray, stack: Stack) -> FloatArray:
-    """Return a model's ``ee`` and rings less the stack's, over the stack's errors.
-
-    The reference radius, where every ``ee`` is 1, is left out.
-    """
-    keep = np.array([r != REFERENCE_RADIUS_PX for r in EE_RADII_PX])
-    return np.concatenate(
-        [(ee[keep] - stack.ee[keep]) / stack.ee_err[keep], (rings - stack.rings) / stack.rings_err]
-    )
-
-
-def _form(kernel: dict[str, float]) -> str:
-    """Return the wing form of a kernel mapping: ``power_law`` or ``moffat``."""
-    return 'power_law' if all(k in kernel for k in _WING_PARAMS['power_law']) else 'moffat'
-
-
-def _kernel(p: Sequence[float] | FloatArray, form: str) -> dict[str, float]:
-    """Return the circular kernel of fitted parameters ``(sigma, w, *wing)``."""
-    sigma, w, *wing = (float(x) for x in p)
-    return {
-        'sigma_v': sigma,
-        'sigma_u': sigma,
-        'w': w,
-        **dict(zip(_WING_PARAMS[form], wing, strict=True)),
-    }
-
-
-def fit_kernel_to_stack(
-    profiles: Sequence[StarProfile],
-    stack: Stack,
-    w_ee: FloatArray,
-    w_rings: FloatArray,
-    *,
-    start: dict[str, float],
-    truncation_px: int,
-) -> tuple[dict[str, float], dict[str, float], float]:
-    """Fit a kernel's core sigma, wing fraction, and wing to a stack.
-
-    The wing's form is the starting kernel's: a Moffat wing fits its radius and index, and a
-    power-law wing its index and inner and outer radii, the outer at most
-    ``truncation_px``.
-
-    The residuals are the stacked stars' ``ee`` (less the reference radius, where it is 1)
-    and rings, less the kernel's stacked over the same stars, over the bootstrap
-    uncertainties.
-
-    Parameters:
-        profiles: The stars.
-        stack: Their stack.
-        w_ee: Their ``ee`` weights.
-        w_rings: Their ring weights.
-        start: The starting kernel of the fit, which sets the wing's form.
-        truncation_px: The kernel's half-width in pixels.
-
-    Returns:
-        ``(kernel, errors, chi2_per_point)``, ``errors`` the formal one-sigma errors of
-        ``sigma``, ``w``, and the wing's parameters scaled by the reduced chi-square.  The ``ee``
-        values are cumulative and share pixels with the rings, so the formal errors
-        understate the true ones.
-
-    Raises:
-        ValueError: If an uncertainty of the stack, other than ``ee`` at the reference
-            radius, is not finite and positive.
-        RuntimeError: If the fit does not converge.
-    """
-    keep = np.array([r != REFERENCE_RADIUS_PX for r in EE_RADII_PX])
-    errors_in = np.concatenate([stack.ee_err[keep], stack.rings_err])
-    if not np.all(np.isfinite(errors_in) & (errors_in > 0.0)):
-        raise ValueError('the stack needs finite, positive uncertainties to be fitted')
-
-    form = _form(start)
-    names = ('sigma', 'w', *_WING_PARAMS[form])
-    lower, upper = (np.array(b, dtype=np.float64) for b in _FIT_BOUNDS[form])
-    if form == 'power_law':
-        upper[-1] = float(truncation_px)
-
-    def residuals(p: FloatArray) -> FloatArray:
-        """Return the model-minus-data vector of the stack for ``(sigma, w, *wing)``."""
-        ee, rings = model_stack(
-            _kernel(p, form), profiles, w_ee, w_rings, truncation_px=truncation_px
-        )
-        return _residuals(ee, rings, stack)
-
-    p0 = np.array([start['sigma_v'], start['w'], *(start[k] for k in _WING_PARAMS[form])])
-    p0 = np.clip(p0, lower, upper)
-    result = scipy.optimize.least_squares(
-        residuals, p0, bounds=(lower, upper), diff_step=1e-3, x_scale='jac'
-    )
-    if not result.success:
-        raise RuntimeError(f'the kernel fit did not converge: {result.message}')
-    dof = max(result.fun.size - result.x.size, 1)
-    reduced = float(np.sum(result.fun**2)) / dof
-    covariance = np.linalg.pinv(result.jac.T @ result.jac) * reduced
-    errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
-    return (
-        _kernel(result.x, form),
-        dict(zip(names, (float(e) for e in errors), strict=True)),
-        float(np.mean(result.fun**2)),
-    )
-
-
-def registration_widening(
-    kernel: dict[str, float],
-    profiles: Sequence[StarProfile],
-    sigma_px: float,
-    *,
-    truncation_px: int,
-    draws: int = 8,
-    seed: int = 343,
-) -> tuple[float, float]:
-    """Return the median EE50 and EE80 of kernel stars measured about a displaced center.
-
-    Each star is drawn noise-free at a real star's fitted center and measured with the
-    realism comparison's estimator about a center moved by a Gaussian error of
-    ``sigma_px`` on each axis.
-
-    Parameters:
-        kernel: The kernel.
-        profiles: The stars, at whose centers the kernel is drawn.
-        sigma_px: The per-axis registration error (pixels); 0 measures at the true center.
-        truncation_px: The kernel's half-width in pixels.
-        draws: Displaced centers per star.
-        seed: The seed of the displacements.
-
-    Returns:
-        ``(ee50, ee80)``, the medians over every star and draw.
-    """
-    rng = np.random.default_rng(seed)
-    size = 2 * HALF_PX + 1
-    ee50, ee80 = [], []
-    for p in profiles:
-        image = kernel_star_image(kernel, size, p.center_v, p.center_u, truncation_px=truncation_px)
-        for _ in range(draws if sigma_px > 0.0 else 1):
-            dv, du = rng.normal(0.0, sigma_px, 2) if sigma_px > 0.0 else (0.0, 0.0)
-            a, b = encircled_energy_radii(
-                image,
-                p.center_v + dv,
-                p.center_u + du,
-                r_max=REALISM_R_MAX_PX,
-                n_bins=REALISM_N_BINS,
-            )
-            ee50.append(a)
-            ee80.append(b)
-    return float(np.nanmedian(ee50)), float(np.nanmedian(ee80))
-
-
 def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
     """Return the simulator's kernel of a camera (``'NAC'`` or ``'WAC'``) and its half-width."""
     name = SIM_INSTRUMENT[camera]
@@ -804,105 +504,6 @@ def measure_profiles(
     return profiles, frame_rows, star_rows
 
 
-def _kernel_report(
-    kernel: dict[str, float],
-    profiles: Sequence[StarProfile],
-    stack: Stack,
-    w_ee: FloatArray,
-    w_rings: FloatArray,
-    *,
-    truncation_px: int,
-) -> dict[str, Any]:
-    """Return a kernel's stacked curves, ratios, wing, and realism radii beside the stars'.
-
-    Parameters:
-        kernel: The kernel.
-        profiles: The stars.
-        stack: Their stack.
-        w_ee: Their ``ee`` weights.
-        w_rings: Their ring weights.
-        truncation_px: The kernel's half-width in pixels.
-
-    Returns:
-        The report, JSON-serializable.
-    """
-    ee, rings = model_stack(kernel, profiles, w_ee, w_rings, truncation_px=truncation_px)
-    level, slope = wing_level_and_slope(rings)
-    i8, i12 = EE_RADII_PX.index(8.0), EE_RADII_PX.index(12.0)
-    widening = {
-        str(s): registration_widening(kernel, profiles, s, truncation_px=truncation_px)
-        for s in (0.0, *REGISTRATION_SIGMAS_PX)
-    }
-    return {
-        'kernel': kernel,
-        'ee': ee.tolist(),
-        'rings': rings.tolist(),
-        'ratio_8_4': float(ee[i8]),
-        'ratio_12_8': float(ee[i12] / ee[i8]),
-        'wing_level': level,
-        'wing_slope': slope,
-        'chi2_per_point': float(np.mean(_residuals(ee, rings, stack) ** 2)),
-        'realism_ee50_ee80_by_registration_sigma': widening,
-    }
-
-
-def _plot(path: Path, camera: str, stack: Stack, models: dict[str, dict[str, Any]]) -> None:
-    """Write the stars' stacked wing and encircled light against each kernel's.
-
-    Parameters:
-        path: The PNG to write.
-        camera: ``'NAC'`` or ``'WAC'``, for the title.
-        stack: The stars' stack.
-        models: Each kernel's report by label.
-    """
-    import matplotlib
-
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    panels = (
-        ('rings', RING_RADII_PX, 'mean pixel / light within 4 px', 'log'),
-        ('ee', np.array(EE_RADII_PX), 'light within r / light within 4 px', 'linear'),
-    )
-    for axis, (key, radii, ylabel, yscale) in zip(axes, panels, strict=True):
-        error = getattr(stack, f'{key}_err')
-        axis.errorbar(radii, getattr(stack, key), yerr=error, fmt='ko', label='real stars')
-        # The fitted kernels lie on the simulator kernel at this scale, so the figure draws
-        # the cohort-fitted kernel and the simulator kernel only.
-        for label, color in (('tuned kernel', 'tab:blue'), ('simulator kernel', 'tab:red')):
-            axis.plot(radii, models[label][key], '-', color=color, label=label)
-        axis.set(xscale='log', yscale=yscale, xlabel='radius (px)', ylabel=ylabel)
-        axis.grid(True, which='both', alpha=0.3)
-        axis.legend()
-    # Outer rings near zero would stretch the log axis down to the noise.
-    axes[0].set_ylim(bottom=0.5 * min(min(report['rings']) for report in models.values()))
-    axes[0].set_title(f'{camera} wing: {stack.n_stars} stars on {stack.n_frames} frames')
-    axes[1].set_title('Encircled light')
-    fig.tight_layout()
-    fig.savefig(path, dpi=110)
-    plt.close(fig)
-
-
-def _write_csv(path: Path, rows: Sequence[dict[str, Any]], *, fields: Sequence[str]) -> None:
-    """Write rows to CSV under a header of ``fields``, which an empty table keeps."""
-    with path.open('w', newline='') as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(fields), lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def _finite_or_none(value: Any) -> Any:
-    """Return a summary with every non-finite float replaced by None, for strict JSON."""
-    if isinstance(value, float):
-        return value if math.isfinite(value) else None
-    if isinstance(value, dict):
-        return {k: _finite_or_none(v) for k, v in value.items()}
-    if isinstance(value, list | tuple):
-        return [_finite_or_none(v) for v in value]
-    return value
-
-
 def _main_fit(args: argparse.Namespace) -> None:
     """Run the ``fit`` subcommand: write the tables, the summary, and the plot.
 
@@ -935,8 +536,8 @@ def _main_fit(args: argparse.Namespace) -> None:
     # A failed fit must not leave an earlier run's summary and plot beside the new tables.
     for stale in ('summary.json', 'wing.png'):
         (out / stale).unlink(missing_ok=True)
-    _write_csv(out / 'frames.csv', frame_rows, fields=FRAME_FIELDS)
-    _write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
+    write_csv(out / 'frames.csv', frame_rows, fields=FRAME_FIELDS)
+    write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
     if not profiles:
         raise ValueError(
             'no star qualifies for the wing measurement; see the tables in ' + str(out)
@@ -951,7 +552,7 @@ def _main_fit(args: argparse.Namespace) -> None:
         for form, start in (('moffat', center), ('power_law', POWER_LAW_START))
     }
     models = {
-        label: _kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation)
+        label: kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation)
         for label, kernel in (
             ('tuned kernel', center),
             ('simulator kernel', current),
@@ -984,9 +585,13 @@ def _main_fit(args: argparse.Namespace) -> None:
         'fitted_kernel_errors': fits['moffat'][1],
         'fitted_power_law_kernel_errors': fits['power_law'][1],
     }
-    safe = _finite_or_none(summary)
+    safe = finite_or_none(summary)
     (out / 'summary.json').write_text(json.dumps(safe, indent=1, allow_nan=False) + '\n')
-    _plot(out / 'wing.png', args.camera, stack, models)
+    # The fitted kernels lie on the simulator kernel at this scale, so the figure draws the
+    # cohort-fitted kernel and the simulator kernel only.
+    plot_wing(
+        out / 'wing.png', args.camera, stack, models, drawn=('tuned kernel', 'simulator kernel')
+    )
     print(json.dumps({k: v for k, v in safe.items() if k != 'kernels'}, indent=1, allow_nan=False))
     for label, report in safe['kernels'].items():
         shown = {k: v for k, v in report.items() if k not in ('ee', 'rings')}

@@ -160,6 +160,7 @@ class StudyFrame:
         filter_name: Its filter combination, or None.
         gain_state: Its gain state, or None.
         quantization: Its downlink quantization, or None.
+        sun_distance_au: Its distance from the Sun in AU, or None.
     """
 
     image_id: str
@@ -170,6 +171,7 @@ class StudyFrame:
     filter_name: str | None = None
     gain_state: int | None = None
     quantization: str | None = None
+    sun_distance_au: float | None = None
 
 
 @dataclass
@@ -729,6 +731,7 @@ def _render_twin(
         filter_name=frame.filter_name,
         gain_state=frame.gain_state,
         quantization=frame.quantization,
+        sun_distance_au=frame.sun_distance_au,
     )
     body = scene['bodies'][0]
     radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
