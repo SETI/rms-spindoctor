@@ -2368,7 +2368,6 @@ def test_detect_image_sources_leaves_out_an_unsaturated_star_whose_masked_fit_fa
     assert detected == []
 
 
-
 def _symmetric_bleeding_star() -> tuple[np.ndarray, np.ndarray]:
     """Return a frame with one clipped star and a one-pixel column bleed 6 px either side."""
     image = np.zeros((80, 80), dtype=np.float64)
