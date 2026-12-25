@@ -430,8 +430,8 @@ pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the 
 refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
 8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
 the adopted level is an upper estimate. The two 4x4 star frames of the cohort give an EE80 of
-1.23 binned pixels; the adopted wing has not been rendered against them. The program's
-``fit`` command with its ``--hold-core`` option reproduces the fit and the committed outputs,
+1.23 binned pixels; the adopted wing renders to an EE80 of 0.86 binned pixels on them.
+The program's ``fit`` command with its ``--hold-core`` option reproduces the fit and the committed outputs,
 in ``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
 reason it was left out, and every star on an accepted frame that was used or has a
 signal-to-noise ratio of 5 or more, with its reason.

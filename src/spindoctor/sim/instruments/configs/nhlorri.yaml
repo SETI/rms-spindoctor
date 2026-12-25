@@ -42,7 +42,7 @@ nhlorri:
     # support the power law.  Stars selected on their flux within 8 px carry rings biased
     # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
     # estimate.  The two 4x4 star frames of the cohort give an EE80 of 1.23 binned px
-    # (#848); the adopted wing has not been rendered against them.  Radii in native
+    # (#848); the adopted wing renders to an EE80 of 0.86 binned px on them.  Radii in native
     # detector pixels.
     kernel:
       sigma_v: 1.13

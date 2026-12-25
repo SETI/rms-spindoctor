@@ -1570,12 +1570,12 @@ star fields, and the matched frames render through the 4x4 readout mode,
 where the catalog's native kernel is rescaled to binned pixels.  Each
 matched frame holds its field's catalog stars, and the two sides give 16
 star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.68 vs 1.14 px;
-normalized W1 2.7 and 0.46), and the wing falls further short: the real
+at both radii (EE50 0.46 sim vs 0.57 px real, EE80 0.86 vs 1.14 px;
+normalized W1 1.9 and 0.27), and the wing falls further short: the real
 profile carries far more energy between the two radii than the kernel's
 interim 1.2% wing allows, the signature the NAC kernel showed before its
 wing was tuned.  The frames' bright tail is short by the same mechanism
-(p99 - p50 stretch 13 vs 26.8 DN).  The 4x4 frames
+(p99 - p50 stretch 16 vs 26.8 DN).  The 4x4 frames
 test the native kernel only through the rescaling, and say its wing is too
 weak; they say nothing separate about a 1x1 frame.  The sky statistics are
 pedestal-invariant by construction (the sci products are bias-subtracted;
@@ -1595,7 +1595,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   LORRI star pair, with the simulated inlier residual tighter than the real
   one (0.11 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
   sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
-  against 0.26 px real on the WAC and 0.05 px against 0.12 px on LORRI --
+  against 0.26 px real on the WAC and 0.06 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too, at
   0.95 on 7 of 18 predicted stars real and 9 of 14 simulated, but there the
   simulated inliers sit farther from their predictions (0.83 px against
