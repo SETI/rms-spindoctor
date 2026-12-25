@@ -144,6 +144,7 @@ def test_star_technique_result_does_not_depend_on_the_unread_pixels(
         results.append(technique_cls().navigate(features, context))
     assert results[0].spurious is False
     for result in results[1:]:
+        assert result.spurious == results[0].spurious
         assert result.offset_px == results[0].offset_px
         assert np.array_equal(result.covariance_px2, results[0].covariance_px2)
         assert result.confidence == results[0].confidence

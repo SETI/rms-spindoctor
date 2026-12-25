@@ -190,6 +190,7 @@ def test_no_navigation_result_depends_on_the_value_of_an_unread_pixel(
             'excluded_from_consensus',
             'consensus_techniques',
             'feature_inventory',
+            'image_classifier',
         ):
             assert _same(getattr(clean, name), getattr(garbled, name)), (scene_name, values, name)
         assert len(clean.per_technique) == len(garbled.per_technique)
