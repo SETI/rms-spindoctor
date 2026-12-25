@@ -272,8 +272,8 @@ def coarse_ncc_search_scored(
         min_support_fraction: See :func:`coarse_ncc_search`.
         min_read_share: With ``read_mask``, the smallest share of the model's pixels
             that must count at a shift for it to be eligible, on top of
-            ``min_support_fraction``; :func:`coarse_search_over_rotation` passes the
-            floor it holds every angle to.
+            ``min_support_fraction``; :func:`coarse_search_over_rotation` passes its
+            floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak offset and its match
@@ -454,8 +454,7 @@ def coarse_polarity_search_scored(
             :func:`coarse_ncc_search`.
         min_read_share: With ``read_mask``, the smallest share of the vertices that must
             count at a shift for it to be eligible, on top of ``min_support_fraction``;
-            :func:`coarse_search_over_rotation` passes the floor it holds every angle
-            to.
+            :func:`coarse_search_over_rotation` passes its floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its
@@ -776,8 +775,7 @@ def coarse_edge_strength_search_scored(
             the window when ``read_mask`` is given.  See :func:`coarse_ncc_search`.
         min_read_share: With ``read_mask``, the smallest share of the vertices that must
             count at a shift for it to be eligible, on top of ``min_support_fraction``;
-            :func:`coarse_search_over_rotation` passes the floor it holds every angle
-            to.
+            :func:`coarse_search_over_rotation` passes its floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its plain

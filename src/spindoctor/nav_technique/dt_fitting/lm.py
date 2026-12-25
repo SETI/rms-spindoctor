@@ -434,7 +434,7 @@ def lm_subpixel_refine(
         if read_mask is not None:
             # A vertex that counts at only one of the two poses would change the cost by
             # its presence alone, so both costs are taken over the vertices counted at
-            # both; a trial pose sharing none of them is no improvement.
+            # both; a trial pose sharing none of them is rejected.
             reference_cost = _weighted_cost(common_weights, residuals) + anchor_before
             if not np.any(common_weights > 0):
                 trial_cost = math.inf

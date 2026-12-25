@@ -346,7 +346,7 @@ def gradient_ridge_refine(
                 read_mask=read_mask,
             )
             # A vertex counts only where both turned samples are valid too: a turned
-            # stencil that falls on unread pixels gives no ridge distance to difference.
+            # stencil that falls on unread pixels does not give a ridge distance to difference.
             weights = weights * valid_plus * valid_minus
             if not np.any(weights > 0):
                 break

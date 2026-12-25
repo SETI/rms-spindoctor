@@ -1564,7 +1564,7 @@ def test_lm_subpixel_refine_does_not_walk_onto_unread_pixels_to_drop_vertices() 
 
     Half the model lies 1 px off the edge, beside unread pixels; the least-squares
     pose splits the difference at du = -0.5.  A step past it leaves those vertices
-    unread, and is no improvement over the vertices still counted.
+    unread, and does not improve on the vertices still counted.
     """
     edge = np.zeros((80, 80), dtype=bool)
     edge[:, 30] = True
