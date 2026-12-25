@@ -170,7 +170,11 @@ def _star_zero_point(scene: Scene) -> tuple[float, str]:
     """
     instrument = scene.instrument
     zero_point, domain = resolve_star_flux_zero_point(instrument)
-    scale = filter_star_flux_scale(instrument, _scene_filter(scene))
+    scale = filter_star_flux_scale(
+        instrument,
+        _scene_filter(scene),
+        optics_cover=scene.detector is not None and bool(scene.detector.optics_cover),
+    )
     return zero_point * scale, domain
 
 

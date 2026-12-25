@@ -76,8 +76,8 @@ def test_a_scene_full_well_replaces_the_ccd_well_through_the_gain() -> None:
 
 def test_a_ccd_frame_takes_the_nominal_surface_scale_of_its_entry() -> None:
     """Without a scene override, a signal of 1.0 deposits the entry's declared charge."""
-    dp = settings_for(disc_scene('gossi')).detector
-    assert dp.signal_full_scale_e == 54.0e3
+    dp = settings_for(disc_scene('nhlorri')).detector
+    assert dp.signal_full_scale_e == 43.0e3
 
 
 def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
@@ -89,7 +89,7 @@ def test_a_scene_full_well_leaves_an_unclipped_surface_unchanged() -> None:
 
 def test_a_scene_signal_fraction_takes_that_fraction_of_the_well() -> None:
     """A scene's signal_full_scale_frac takes its fraction of the well on a CCD camera."""
-    scene = disc_scene('gossi', detector={'signal_full_scale_frac': 0.4})
+    scene = disc_scene('nhlorri', detector={'signal_full_scale_frac': 0.4})
     dp = settings_for(scene).detector
     assert dp.signal_full_scale_e == pytest.approx(0.4 * dp.full_well_e)
 

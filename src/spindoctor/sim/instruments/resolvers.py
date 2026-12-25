@@ -30,7 +30,11 @@ A camera whose table states a reference Sun distance
 and the value times the inverse square of the ratio at another (:func:`resolve_surface_rate`).
 A scene that sets no filter takes the camera's clear combination there.  A camera without
 a reference distance keeps the nominal scale its detector entry declares
-(``signal_full_scale_e / exposure_ref_sec``) when a scene sets no filter.  The throughput is
+(``signal_full_scale_e / exposure_ref_sec``) when a scene sets no filter.  A camera whose
+protective optics cover was closed on some frames states each combination's rate with the
+cover on over the rate with it off (``filters.optics_cover_factor``), and a scene that sets
+``detector.optics_cover`` multiplies both the surface rate and the stars' zero point by
+it.  The throughput is
 the only filter-dependent quantity the simulator models: haze, body photometry,
 star color, and the PSF render the same for every filter.
 """
@@ -79,6 +83,7 @@ __all__ = [
     'default_sun_distance_body_or_none',
     'downlink_table_names',
     'filter_star_flux_scale',
+    'has_optics_cover',
     'has_surface_scale',
     'instrument_default_modes',
     'mode_available',
@@ -98,6 +103,7 @@ __all__ = [
     'resolve_integration_sec',
     'resolve_mode_with_catalog',
     'resolve_native_frame_size_px',
+    'resolve_optics_cover_factor',
     'resolve_psf_kernel',
     'resolve_psf_truncation_px',
     'resolve_readout_mode',
@@ -957,8 +963,55 @@ def default_sun_distance_body(instrument: str | None) -> str:
     return body
 
 
+def has_optics_cover(instrument: str | None) -> bool:
+    """Whether the camera's entry states the effect of its protective optics cover.
+
+    Parameters:
+        instrument: The sim instrument name.
+
+    Returns:
+        True when the entry's ``filters.optics_cover_factor`` is set.
+
+    Raises:
+        ValueError: If the instrument is not in the catalog.
+    """
+    filters = instrument_entry(instrument).filters
+    return filters is not None and filters.optics_cover_factor is not None
+
+
+def resolve_optics_cover_factor(instrument: str | None, filter_name: str | None) -> float:
+    """Return the factor the closed optics cover applies to a filter's rate.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The filter combination, or None for the camera's clear combination.
+
+    Returns:
+        The rate through the combination with the cover on over its rate with the cover off.
+
+    Raises:
+        FilterCatalogError: If the camera's entry states no optics cover, or the combination
+            is not in its table.
+        ValueError: If the instrument is not in the catalog.
+    """
+    filters = _require_filters(instrument)
+    if filters.optics_cover_factor is None:
+        raise FilterCatalogError(f'sim instrument {instrument!r} has no optics cover')
+    name = canonical_filter(instrument, filters.clear if filter_name is None else filter_name)
+    if name not in filters.optics_cover_factor:
+        raise FilterCatalogError(
+            f'filter {filter_name!r} is not cataloged for sim instrument {instrument!r}; '
+            f'available filters: {sorted(filters.optics_cover_factor)}'
+        )
+    return filters.optics_cover_factor[name]
+
+
 def resolve_surface_rate(
-    instrument: str | None, filter_name: str | None, *, sun_distance_au: float
+    instrument: str | None,
+    filter_name: str | None,
+    *,
+    sun_distance_au: float,
+    optics_cover: bool = False,
 ) -> float:
     """Return the electrons per second a native pixel collects from an I/F 1.0 surface.
 
@@ -969,12 +1022,15 @@ def resolve_surface_rate(
         instrument: The sim instrument name.
         filter_name: The filter combination, or None for the camera's clear combination.
         sun_distance_au: The surface's distance from the Sun, in AU.
+        optics_cover: Whether the frame was taken with the camera's optics cover closed,
+            which multiplies the rate by :func:`resolve_optics_cover_factor`.
 
     Returns:
         The rate, in electrons per second.
 
     Raises:
-        FilterCatalogError: As :func:`resolve_filter_throughput`.
+        FilterCatalogError: As :func:`resolve_filter_throughput`, or as
+            :func:`resolve_optics_cover_factor` for a frame with the cover closed.
         ValueError: If the camera's filter table lacks a reference Sun distance, or the
             instrument is not in the catalog.
     """
@@ -985,7 +1041,10 @@ def resolve_surface_rate(
             f'the filter table of sim instrument {instrument!r} does not state a Sun distance'
         )
     name = filters.clear if filter_name is None else filter_name
-    return resolve_filter_throughput(instrument, name) * (reference / sun_distance_au) ** 2
+    rate = resolve_filter_throughput(instrument, name) * (reference / sun_distance_au) ** 2
+    if optics_cover:
+        rate *= resolve_optics_cover_factor(instrument, name)
+    return rate
 
 
 def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: str | None) -> float:
@@ -1017,7 +1076,9 @@ def resolve_calibration_polarizer_factor(instrument: str | None, filter_name: st
     return throughput / resolve_filter_throughput(instrument, clear)
 
 
-def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> float:
+def filter_star_flux_scale(
+    instrument: str | None, filter_name: str | None, *, optics_cover: bool = False
+) -> float:
     """Return the factor a filter applies to the camera's star zero point.
 
     The zero point refers to the camera's clear filter, so a scene's filter scales it by
@@ -1028,20 +1089,25 @@ def filter_star_flux_scale(instrument: str | None, filter_name: str | None) -> f
     Parameters:
         instrument: The sim instrument name.
         filter_name: The scene's ``detector.filter``, or ``None``.
+        optics_cover: Whether the frame was taken with the camera's optics cover closed,
+            which dims the stars by :func:`resolve_optics_cover_factor` as well.
 
     Returns:
-        1.0 when the scene sets no filter, else the throughput ratio.
+        1.0 when the scene sets no filter and no cover, else the throughput ratio times
+        the cover's factor.
 
     Raises:
-        FilterCatalogError: As :func:`resolve_filter_throughput`, or as
-            :func:`resolve_vidicon_dn_scale` on a vidicon camera.
+        FilterCatalogError: As :func:`resolve_filter_throughput`, as
+            :func:`resolve_vidicon_dn_scale` on a vidicon camera, or as
+            :func:`resolve_optics_cover_factor` for a frame with the cover closed.
     """
+    cover = resolve_optics_cover_factor(instrument, filter_name) if optics_cover else 1.0
     if filter_name is None:
-        return 1.0
+        return cover
     if instrument_entry(instrument).detector.vidicon is not None:
         return resolve_vidicon_dn_scale(instrument, filter_name) / resolve_vidicon_dn_scale(
             instrument, None
         )
     throughput = resolve_filter_throughput(instrument, filter_name)
     clear = _require_filters(instrument).clear
-    return throughput / resolve_filter_throughput(instrument, clear)
+    return cover * throughput / resolve_filter_throughput(instrument, clear)

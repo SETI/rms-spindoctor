@@ -550,6 +550,11 @@ class Filters:
         default_sun_distance_body: The body whose heliocentric distance a scene that
             does not state a Sun distance takes, the camera's primary target, in its SPICE
             name.  None for a camera without one.
+        optics_cover_factor: For a camera whose protective optics cover was closed on
+            some frames, each combination's rate with the cover on over its rate with the
+            cover off, keyed as ``throughput_e_per_s_per_if`` is.  A scene that sets
+            ``detector.optics_cover`` multiplies the surface rate by it.  None for a
+            camera without a cover.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -560,6 +565,7 @@ class Filters:
     polarizer_clear: dict[Str, Str] | None = None
     reference_sun_distance_au: Positive | None = None
     default_sun_distance_body: Str | None = None
+    optics_cover_factor: dict[FilterCombination, Positive] | None = None
 
     def __post_init__(self) -> None:
         """Refuse a table without a default Sun-distance body, a clear or polarizer error."""
@@ -583,6 +589,14 @@ class Filters:
                     at='polarizer_clear',
                     reads=('polarizer_clear',),
                 )
+        if self.optics_cover_factor is not None and set(self.optics_cover_factor) != set(
+            self.throughput_e_per_s_per_if
+        ):
+            raise RuleError(
+                f'optics_cover_factor states every combination of {table}, and no other',
+                at='optics_cover_factor',
+                reads=('optics_cover_factor', table),
+            )
         for combination in self.throughput_e_per_s_per_if:
             counterpart = self.clear_counterpart(combination)
             if counterpart not in self.throughput_e_per_s_per_if:
