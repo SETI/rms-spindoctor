@@ -42,6 +42,7 @@ __all__ = [
     'BLOCKED_PEAK_FRACTION',
     'PASSBAND_DIR',
     'Passband',
+    'effective_wavelength_nm',
     'filter_psf_kernel',
     'has_passbands',
     'is_blocked_pair',
@@ -130,6 +131,26 @@ def solar_weighted_passband(instrument: str | None, filter_name: str | None) -> 
         wavelength_nm=table['wavelength_nm'].copy(),
         weight=weight / weight.sum(),
     )
+
+
+def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> float | None:
+    """The effective wavelength of the filter combination a scene's frame is taken through.
+
+    It is the solar-weighted mean wavelength of the combination's passband
+    (:attr:`Passband.effective_wavelength_nm`).  A scene that names no filter takes the
+    camera's clear combination.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        The wavelength in nm, or None for a camera without a passband table or a blocked
+        combination (:func:`is_blocked_pair`), whose leakage has no meaningful wavelength.
+    """
+    if not has_passbands(instrument) or is_blocked_pair(instrument, filter_name):
+        return None
+    return solar_weighted_passband(instrument, filter_name).effective_wavelength_nm
 
 
 def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:

@@ -12,15 +12,16 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, lit_body, typed_scene
 
+import spindoctor.sim.render.radiance.compose as compose_module
 from spindoctor.config.sections_models import AlbedoMinnaertCurve, AlbedoPhaseCurve
+from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.render.bodies import render as render_module
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec
 from spindoctor.sim.render.bodies.mesh import _mesh_disc_mean
 from spindoctor.sim.render.bodies.photometry import (
     SCALED_DISC_MEAN_ANTI_ALIASING,
-    body_law,
     effective_normal_albedo,
     shade_surface,
     table_normal_albedo,
@@ -33,6 +34,9 @@ from spindoctor.sim.render.bodies.render import (
     render_single_body,
 )
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
+from spindoctor.sim.render.radiance.compose import place_scene_body
+from spindoctor.sim.render.roll import scene_pointing
+from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import body_albedo_row
@@ -40,19 +44,22 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_MINNAERT_K,
     DEFAULT_PHOTOMETRIC_LAW,
     PHOTOMETRIC_LAWS,
+    BodyPhotometry,
 )
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared import albedo
 from spindoctor.sim.shared.albedo import (
-    UnmeasuredPhaseError,
+    MinnaertPhaseWarning,
     derive_geometric_albedo,
     derive_normal_albedo,
     minnaert_curve_albedo,
+    nearest_minnaert_curve,
     phase_curve_disc_reflectance,
     zero_phase_disc_mean,
 )
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support.types import NDArrayFloatType
+from spindoctor.ui.sim_editor.body import body_effective_values
 
 _SIZE = 64
 
@@ -276,7 +283,7 @@ def test_a_small_moon_row_has_one_albedo_at_every_phase(name: str) -> None:
     row = body_albedo_row(name)
     assert row is not None
     assert row.phase_curve is None
-    assert row.minnaert_curve is None
+    assert row.minnaert_curves is None
 
 
 @pytest.mark.parametrize('name', list(_SMALL_MOON_ROWS))
@@ -636,6 +643,19 @@ def test_a_large_sphere_is_normalized_from_a_smaller_drawing() -> None:
     )
 
 
+@pytest.mark.parametrize('wavelength', [None, 462.86], ids=['clear', 'blue'])
+def test_a_curve_is_not_applied_under_another_law(wavelength: float | None) -> None:
+    """A Saturn shaded by Lambert takes the albedo its row gives under Lambert in any filter."""
+    lit = lit_body(
+        disc_body(320.0, 320.0, 100.0, name='SATURN'), phase_angle=60.0, wavelength_nm=wavelength
+    )
+    row = body_albedo_row('SATURN')
+    assert row is not None
+    lambert = derive_normal_albedo(row.quantity, row.value, law='lambert', minnaert_k=1.0)
+    albedo = effective_normal_albedo(lit, phase_angle=float(np.radians(60.0)), law='lambert')
+    assert albedo == pytest.approx(lambert)
+
+
 def test_an_interactive_disc_mean_matches_the_full_drawing() -> None:
     """An interactive caller gets the full drawing's mean of a 180 px RHEA."""
     lit = lit_body(
@@ -692,56 +712,112 @@ def test_the_disc_mean_is_that_of_a_distant_observer() -> None:
     assert ellipsoid_disc_mean(replace(spec, view=BodyView(160.0))) == ellipsoid_disc_mean(spec)
 
 
-def _saturn_curve() -> AlbedoMinnaertCurve:
-    """The albedo table's measured Minnaert curve for SATURN."""
+def _saturn_curves() -> tuple[AlbedoMinnaertCurve, ...]:
+    """The albedo table's measured Minnaert curves for SATURN."""
     row = body_albedo_row('SATURN')
     assert row is not None
-    assert row.minnaert_curve is not None
-    return row.minnaert_curve
+    assert row.minnaert_curves is not None
+    return row.minnaert_curves
 
 
-def _curve_albedo(phase: float) -> float:
-    """Saturn's curve coefficient at a phase in degrees."""
-    return minnaert_curve_albedo(_saturn_curve(), np.radians(phase), name='SATURN')
+def _saturn_curve(wavelength_nm: float | None = None) -> AlbedoMinnaertCurve:
+    """The curve of SATURN's row that a scene of an effective wavelength takes."""
+    return nearest_minnaert_curve(_saturn_curves(), wavelength_nm)
+
+
+#: The effective wavelength of CL1+GRN, whose curve covers the widest range of phase.
+_GREEN_NM = 568.21414
+
+
+def _curve_albedo(phase: float, wavelength_nm: float | None = None) -> float:
+    """The curve's coefficient at a phase in degrees, for a scene of an effective wavelength."""
+    return minnaert_curve_albedo(_saturn_curve(wavelength_nm), np.radians(phase), name='SATURN')
+
+
+def test_the_curves_of_saturn_are_the_three_cassini_passbands() -> None:
+    """Saturn's row has a curve at each of the effective wavelengths of CL1+BL1, GRN, and CL2."""
+    wavelengths = sorted(curve.wavelength_nm for curve in _saturn_curves())
+    assert wavelengths == [462.86494, 568.21414, 633.81717]
+
+
+def test_the_default_curve_is_the_clear_one() -> None:
+    """A scene with no wavelength takes the CL1+CL2 curve."""
+    assert _saturn_curve(None).wavelength_nm == 633.81717
+
+
+@pytest.mark.parametrize(
+    ('wavelength', 'expected'),
+    [
+        (400.0, 462.86494),
+        (480.0, 462.86494),
+        (520.0, 568.21414),
+        (600.0, 568.21414),
+        (610.0, 633.81717),
+        (917.0, 633.81717),
+    ],
+)
+def test_a_scene_takes_the_curve_of_the_nearest_wavelength(
+    wavelength: float, expected: float
+) -> None:
+    """The curve whose wavelength is nearest the scene's applies, on either side."""
+    assert _saturn_curve(wavelength).wavelength_nm == expected
 
 
 def test_a_curve_gives_a_bin_value_at_the_bin_center() -> None:
     """Each bin's coefficient is the curve's value at the bin's center."""
-    for item in _saturn_curve().bins:
+    for item in _saturn_curve(_GREEN_NM).bins:
         center = 0.5 * (item.phase_min_deg + item.phase_max_deg)
-        assert _curve_albedo(center) == pytest.approx(item.normal_albedo, rel=1e-12)
+        assert _curve_albedo(center, _GREEN_NM) == pytest.approx(item.normal_albedo, rel=1e-12)
 
 
 def test_a_curve_interpolates_linearly_between_bin_centers() -> None:
     """Midway between two centers the coefficient is the mean of the two bins' values."""
-    first, second = _saturn_curve().bins[3:5]
+    first, second = _saturn_curve(_GREEN_NM).bins[3:5]
     centers = [0.5 * (item.phase_min_deg + item.phase_max_deg) for item in (first, second)]
     midway = 0.5 * sum(centers)
     expected = 0.5 * (first.normal_albedo + second.normal_albedo)
-    assert _curve_albedo(midway) == pytest.approx(expected, rel=1e-12)
+    assert _curve_albedo(midway, _GREEN_NM) == pytest.approx(expected, rel=1e-12)
 
 
 def test_a_curve_holds_the_first_bin_value_between_the_measured_start_and_its_center() -> None:
     """The frames of the first bin begin at its measured minimum, so its value holds there."""
-    curve = _saturn_curve()
-    assert _curve_albedo(curve.measured_phase_min_deg) == curve.bins[0].normal_albedo
+    curve = _saturn_curve(_GREEN_NM)
+    assert _curve_albedo(curve.measured_phase_min_deg, _GREEN_NM) == curve.bins[0].normal_albedo
 
 
 def test_a_curve_holds_the_last_bin_value_between_its_center_and_the_measured_end() -> None:
     """The frames of the last bin end at the measured maximum, so its value holds there."""
-    curve = _saturn_curve()
-    assert _curve_albedo(curve.measured_phase_max_deg) == curve.bins[-1].normal_albedo
+    curve = _saturn_curve(_GREEN_NM)
+    assert _curve_albedo(curve.measured_phase_max_deg, _GREEN_NM) == curve.bins[-1].normal_albedo
 
 
-@pytest.mark.parametrize('phase', [0.0, 2.0, 170.0, 180.0], ids=['zero', 'two', 'high', 'back'])
-def test_a_phase_outside_the_measured_range_is_refused_with_the_range(phase: float) -> None:
-    """The refusal names the phase and the measured range, and no value is held."""
-    curve = _saturn_curve()
+_BL1_NM = 462.86
+
+
+@pytest.mark.parametrize(
+    ('phase', 'wavelength_nm'),
+    [(0.0, None), (12.44, None), (12.2, _BL1_NM), (170.0, None), (180.0, None)],
+    ids=['zero', 'just-below-clear', 'just-below-bl1', 'high', 'back'],
+)
+def test_a_phase_outside_the_measured_range_holds_the_end_value_and_warns(
+    phase: float, wavelength_nm: float | None
+) -> None:
+    """The value at the nearest end of the range is held, so the curve is continuous there."""
+    curve = _saturn_curve(wavelength_nm)
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
-    with pytest.raises(UnmeasuredPhaseError) as caught:
-        _curve_albedo(phase)
-    assert f'phase of {phase:g} degrees' in str(caught.value)
-    assert f'cover {low:g} to {high:g} degrees' in str(caught.value)
+    with pytest.warns(MinnaertPhaseWarning) as caught:
+        value = _curve_albedo(phase, wavelength_nm)
+    end = low if phase < low else high
+    assert value == pytest.approx(_curve_albedo(end, wavelength_nm), rel=1e-12)
+    assert len(caught) == 1
+    assert f'phase of {phase:g} degrees' in str(caught[0].message)
+    assert f'cover {low:g} to {high:g} degrees' in str(caught[0].message)
+
+
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
+def test_a_phase_inside_the_measured_range_does_not_warn() -> None:
+    """The warning is an error here, so a call that warned would fail."""
+    assert _curve_albedo(60.0) > 0.0
 
 
 def test_a_measured_end_is_inside_the_range_after_the_trip_through_radians() -> None:
@@ -749,6 +825,11 @@ def test_a_measured_end_is_inside_the_range_after_the_trip_through_radians() -> 
     curve = replace(_saturn_curve(), measured_phase_min_deg=7.5)
     albedo = minnaert_curve_albedo(curve, float(np.radians(7.5)), name='SATURN')
     assert albedo == pytest.approx(curve.bins[0].normal_albedo)
+
+
+def _photometry(raw: dict[str, Any], *, wavelength: float | None = None) -> Any:
+    """The photometry a body of ``raw`` resolves to for a scene of an effective wavelength."""
+    return lit_body(raw, wavelength_nm=wavelength).photometry
 
 
 def test_a_body_named_saturn_draws_the_measured_minnaert_law() -> None:
@@ -766,16 +847,61 @@ def test_a_body_named_saturn_draws_the_measured_minnaert_law() -> None:
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
 
 
-def test_a_body_named_saturn_is_refused_at_an_unmeasured_phase() -> None:
-    """The render of a Saturn disc at 175 degrees names the phase and the measured range."""
-    with pytest.raises(SimSceneValidationError, match=r'phase of 175 degrees'):
-        _drawn(_ellipsoid(name='SATURN'), phase=175.0)
+def test_a_body_named_saturn_takes_the_exponent_of_the_nearest_curve() -> None:
+    """A scene near 463 nm gives the BL1 curve's exponent, and the clear one gives 0.88."""
+    assert (
+        _photometry(_ellipsoid(name='SATURN'), wavelength=470.0).minnaert_k
+        == _saturn_curve(470.0).minnaert_k
+    )
+    assert (
+        _photometry(_ellipsoid(name='SATURN'), wavelength=None).minnaert_k
+        == _saturn_curve().minnaert_k
+    )
+    assert _saturn_curve(470.0).minnaert_k != _saturn_curve().minnaert_k
 
 
-def test_a_stated_normal_albedo_is_not_refused_at_an_unmeasured_phase() -> None:
-    """A Saturn disc that states its albedo draws at any phase."""
+def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_curve() -> None:
+    """The resolution of a camera that has no effective wavelength is the default curve's."""
+    assert effective_wavelength_nm('vgiss_1_nac', None) is None
+    assert _photometry(_ellipsoid(name='SATURN'), wavelength=None).curve is _saturn_curve()
+
+
+def test_a_saturn_at_an_unmeasured_phase_is_drawn_with_the_end_value_and_a_warning() -> None:
+    """The render of a Saturn disc at 175 degrees holds the last bin's value and warns once."""
+    stated, _ = _drawn(
+        _ellipsoid(
+            photometric_law='minnaert',
+            minnaert_k=_saturn_curve().minnaert_k,
+            normal_albedo=_saturn_curve().bins[-1].normal_albedo,
+        ),
+        phase=175.0,
+    )
+    with pytest.warns(MinnaertPhaseWarning, match=r'phase of 175 degrees'):
+        named, _ = _drawn(_ellipsoid(name='SATURN'), phase=175.0)
+    np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
+def test_a_stated_normal_albedo_does_not_warn_at_an_unmeasured_phase() -> None:
+    """A Saturn disc that states its albedo draws at any phase without a warning."""
     image, _ = _drawn(_ellipsoid(name='SATURN', normal_albedo=0.5), phase=175.0)
     assert np.isfinite(image).all()
+
+
+@pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
+def test_a_saturn_far_outside_the_frame_at_zero_phase_is_placed_without_a_warning() -> None:
+    """The warning is issued where the albedo is read, so a body that is not drawn is silent."""
+    far = disc_body(32.0, -5000.0, 2700.0, name='SATURN')
+    raw = {
+        **frame_scene(size=_SIZE, bodies=[far]),
+        'sun': {'illumination_angle': 0.0, 'phase_angle': 0.0},
+    }
+    scene = typed_scene(raw)
+    grid = resolve_render_settings(scene, preview=False).grid
+    placed = place_scene_body(
+        scene, 0, grid=grid, preview=False, pointing=scene_pointing(scene, grid)
+    )
+    assert placed.body.photometry.curve is not None
 
 
 def test_saturn_drawn_with_another_law_takes_the_published_albedo() -> None:
@@ -789,18 +915,37 @@ def test_saturn_drawn_with_another_law_takes_the_published_albedo() -> None:
 
 def test_a_row_without_a_curve_gives_the_default_law() -> None:
     """A body named RHEA, whose row has a phase curve and no Minnaert curve, keeps the default."""
-    body = lit_body(_ellipsoid(name='RHEA'), illumination_angle=0.0, phase_angle=30.0)
-    assert body_law(body) == (DEFAULT_PHOTOMETRIC_LAW, DEFAULT_MINNAERT_K)
+    photometry = _photometry({**_ellipsoid(name='RHEA')})
+    assert (photometry.law, photometry.minnaert_k) == (DEFAULT_PHOTOMETRIC_LAW, DEFAULT_MINNAERT_K)
+    assert photometry.curve is None
 
 
 def test_a_stated_law_and_exponent_override_the_row_of_the_curve() -> None:
-    """A Saturn that states its law and exponent keeps them."""
-    body = lit_body(
-        _ellipsoid(name='SATURN', photometric_law='minnaert', minnaert_k=0.5),
-        illumination_angle=0.0,
-        phase_angle=30.0,
-    )
-    assert body_law(body) == ('minnaert', 0.5)
+    """A Saturn that states its law and exponent keeps them, and takes no curve coefficient."""
+    photometry = _photometry(_ellipsoid(name='SATURN', photometric_law='minnaert', minnaert_k=0.5))
+    assert (photometry.law, photometry.minnaert_k) == ('minnaert', 0.5)
+    assert photometry.curve is None
+
+
+def test_a_stated_law_alone_takes_the_exponent_of_the_curve() -> None:
+    """A Saturn that states only the Minnaert law takes the curve's exponent and coefficient."""
+    photometry = _photometry(_ellipsoid(name='SATURN', photometric_law='minnaert'))
+    assert photometry.minnaert_k == _saturn_curve().minnaert_k
+    assert photometry.curve is _saturn_curve()
+
+
+def test_a_mesh_body_takes_no_curve_coefficient() -> None:
+    """A mesh is shaded with the Lambert law, so a Saturn mesh takes the derived albedo."""
+    mesh = {
+        'name': 'SATURN',
+        'shape_model': 'polyhedral_mesh',
+        'semi_a_px': 12.0,
+        'semi_b_px': 10.0,
+        'semi_c_px': 9.0,
+        'mesh_lumpiness': 0.3,
+        'mesh_seed': 5,
+    }
+    assert _photometry(mesh).curve is None
 
 
 def test_a_saturn_with_another_exponent_takes_the_published_albedo() -> None:
@@ -817,3 +962,33 @@ def test_a_saturn_with_another_exponent_takes_the_published_albedo() -> None:
         phase=30.0,
     )
     np.testing.assert_allclose(named, stated, rtol=1e-12, atol=0.0)
+
+
+def test_the_resolution_is_the_one_function_that_places_every_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A placed body carries the photometry that the one resolver returned for it."""
+    sentinel = BodyPhotometry(law='lambert', minnaert_k=0.25, normal_albedo=0.3, curve=None)
+    monkeypatch.setattr(compose_module, 'resolve_body_photometry', lambda *_a, **_k: sentinel)
+    scene = typed_scene(frame_scene(size=_SIZE, bodies=[_ellipsoid(name='SATURN')]))
+    grid = resolve_render_settings(scene, preview=False).grid
+    placed = place_scene_body(
+        scene, 0, grid=grid, preview=False, pointing=scene_pointing(scene, grid)
+    )
+    assert placed.body.photometry is sentinel
+
+
+def test_the_editor_shows_the_law_the_renderer_resolves() -> None:
+    """The editor's value of a Saturn's exponent is the placed body's resolved exponent."""
+    raw = frame_scene(size=_SIZE, bodies=[_ellipsoid(name='SATURN')])
+    raw['instrument'] = 'coiss_wac'
+    raw['detector'] = {'filter': 'CL1+BL1'}
+    raw['sun'] = {'illumination_angle': 0.0, 'phase_angle': 30.0}
+    scene = typed_scene(raw)
+    grid = resolve_render_settings(scene, preview=False).grid
+    placed = place_scene_body(
+        scene, 0, grid=grid, preview=False, pointing=scene_pointing(scene, grid)
+    )
+    values = body_effective_values(raw, 0)
+    assert values['minnaert_k'] == placed.body.photometry.minnaert_k
+    assert values['minnaert_k'] == _saturn_curve(462.86494).minnaert_k

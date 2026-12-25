@@ -313,13 +313,13 @@ artifacts:
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
-# Measured outcome: conflicted on every one of 24 draws (confidence 0.208 to 0.259), with
+# Measured outcome: conflicted on every one of 24 draws (confidence 0.209 to 0.256), with
 # the status reason body_shape_lock_suspect on the committed draw.  The draws are the
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808.  The ring
 # model emits zero features at 250 km/px (the 25 km/px limit is questioned in #1655).  The
-# answers come from Saturn's disc (482 px across).  BodyDiscCorrelateNav lands 1.961 px from
-# the planted offset on every draw, BodyLimbNav 2.349 to 3.032 px away (flagged spurious on
-# 10 of the 24 draws), and BodyBlobNav 161.519 to 161.523 px away.  The block holds the
+# answers come from Saturn's disc (482 px across).  BodyDiscCorrelateNav lands 1.890 to 1.897
+# px from the planted offset, BodyLimbNav 2.561 to 3.222 px away (flagged spurious on 19 of
+# the 24 draws), and BodyBlobNav 162.020 to 162.024 px away.  The block holds the
 # status, the status reason, and the two answers that do not move with the noise, each to
 # max(0.05 px, a fifth of the spread) outside its measured range.
 expected:
@@ -328,6 +328,6 @@ expected:
   status_reason: body_shape_lock_suspect
   techniques:
     BodyDiscCorrelateNav:
-      known_error: {smallest: 1.961, largest: 1.961, margin: 0.05, low: 1.911, high: 2.011}
+      known_error: {smallest: 1.890, largest: 1.897, margin: 0.05, low: 1.839, high: 1.948}
     BodyBlobNav:
-      known_error: {smallest: 161.519, largest: 161.523, margin: 0.05, low: 161.469, high: 161.573}
+      known_error: {smallest: 162.020, largest: 162.024, margin: 0.05, low: 161.969, high: 162.074}

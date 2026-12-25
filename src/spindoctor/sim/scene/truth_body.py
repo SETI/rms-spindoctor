@@ -23,7 +23,7 @@ too, so each is written once.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import Annotated, Literal, Self, get_args
+from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
@@ -41,6 +41,9 @@ from spindoctor.sim.scene.fields import (
 from spindoctor.sim.scene.idealized import IdealizedBody
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.body_view import BodyView
+
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
     'DEFAULT_ALBEDO_CORR_PX',
@@ -71,6 +74,7 @@ __all__ = [
     'BodyAlbedoTexture',
     'BodyDiscTexture',
     'BodyOppositionSurge',
+    'BodyPhotometry',
     'BodyPoseScatter',
     'BodySurfaceSpot',
     'BodyTransit',
@@ -713,6 +717,25 @@ class Body(IdealizedBody):
         return value_or(self.limb_roughness_rms, default_limb_roughness_rms(self.name))
 
 
+@dataclass(frozen=True)
+class BodyPhotometry:
+    """How a body is shaded and how bright it is, as the scene's renderer resolves it.
+
+    Parameters:
+        law: The photometric law, one of :data:`PHOTOMETRIC_LAWS`.
+        minnaert_k: The Minnaert exponent, which only the Minnaert law reads.
+        normal_albedo: The normal albedo the body states, or None when it states none.
+        curve: The measured Minnaert curve of the body's row that gives its normal albedo at
+            the scene's phase, or None when the body states a normal albedo or is not drawn
+            with the curve's law and exponent.
+    """
+
+    law: str
+    minnaert_k: float
+    normal_albedo: float | None
+    curve: AlbedoMinnaertCurve | None
+
+
 @dataclass(frozen=True, kw_only=True)
 class LitBody(Body):
     """A scene body with the light of the scene's Sun on it, as the renderer draws it.
@@ -724,25 +747,41 @@ class LitBody(Body):
     Parameters:
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    photometry: BodyPhotometry
     view: BodyView | None = None
 
     @classmethod
-    def lit(cls, body: Body, *, illumination_angle: float, phase_angle: float) -> Self:
+    def lit(
+        cls,
+        body: Body,
+        *,
+        illumination_angle: float,
+        phase_angle: float,
+        photometry: BodyPhotometry,
+    ) -> Self:
         """The body with the light on it.
 
         Parameters:
             body: The scene body.
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
+            photometry: The body's resolved law, exponent, and albedo.
 
         Returns:
-            The body, with every key of ``body`` and the two angles, and with the view left out.
+            The body, with every key of ``body``, the two angles, and the photometry, and
+            with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
-        return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)
+        return cls(
+            **keys,
+            illumination_angle=illumination_angle,
+            phase_angle=phase_angle,
+            photometry=photometry,
+        )

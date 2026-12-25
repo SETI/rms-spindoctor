@@ -28,13 +28,13 @@ exposure_sec: 0.06
 # The widths are the differences, 17,342, 25,577, and 14,605 km, which at 672 km/px are
 # 25.81, 38.06, and 21.73 px.
 #
-# The fused answer lands 0.313 to 0.315 px off over the 24 draws (the committed seed,
-# random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.52 of its reported
+# The fused answer lands 0.221 to 0.223 px off over the 24 draws (the committed seed,
+# random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.39 of its reported
 # sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
 # template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav
-# lands 0.295 to 0.301 px off, BodyLimbNav 0.349 to 0.364 px, and RingAnnulusNav 0.312 to
-# 0.315 px.  BodyBlobNav lands 4.386 to 4.473 px off at confidence 0 and does not flag it
-# (#975).  The frame is a success at medium tier on every draw (confidence 0.911).
+# lands 0.313 px off, BodyLimbNav 0.335 to 0.371 px, and RingAnnulusNav 0.211 to
+# 0.213 px.  BodyBlobNav lands 3.079 to 3.155 px off at confidence 0 and does not flag it
+# (#975).  The frame is a success at medium tier on every draw (confidence 0.914).
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -89,9 +89,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.314, worst_px: 0.315, spread_px: 0.002, margin_px: 0.07}
-      sigma_band: {smallest: 0.518, largest: 0.522, margin: 0.1, low: 0.418, high: 0.622}
+      tolerance: {error_px: 0.222, worst_px: 0.223, spread_px: 0.002, margin_px: 0.05}
+      sigma_band: {smallest: 0.390, largest: 0.394, margin: 0.1, low: 0.290, high: 0.494}
     RingAnnulusNav:
-      known_error: {smallest: 0.312, largest: 0.315, margin: 0.05, low: 0.262, high: 0.365}
+      known_error: {smallest: 0.210, largest: 0.214, margin: 0.05, low: 0.160, high: 0.264}
     BodyBlobNav:
-      known_error: {smallest: 4.386, largest: 4.473, margin: 0.05, low: 4.336, high: 4.523}
+      known_error: {smallest: 3.078, largest: 3.156, margin: 0.05, low: 3.028, high: 3.206}
