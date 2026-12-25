@@ -9,6 +9,7 @@ pixels, the instrument PSF kernel shrinks by ``b``, and an uncataloged mode is a
 validation error.
 """
 
+import copy
 from typing import Any
 
 import numpy as np
@@ -40,7 +41,7 @@ from spindoctor.sim.scene.validate import validate_sim_params
 def _scene(instrument: str, binning: int | None = None, **extra: Any) -> dict[str, Any]:
     """A minimal scene on ``instrument``, binned by ``binning`` when given."""
     scene = frame_scene(instrument=instrument, exposure_sec=1.0)
-    scene.update(extra)
+    scene.update(copy.deepcopy(extra))
     if binning is not None:
         scene['detector'] = {'binning': binning}
     give_bodies_a_range(scene)
