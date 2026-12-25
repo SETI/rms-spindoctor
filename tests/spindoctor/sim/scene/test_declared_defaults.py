@@ -25,6 +25,7 @@ import pytest
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    pixels_to_km,
     ring_frame_scene,
     ring_system_block,
     star_entry,
@@ -317,6 +318,10 @@ _JITTER_STEPS = {
     ]
 }
 
+# The semi-axes, in km, of a body that spans 22 px at the base's 1.0e6 km range, seen by the
+# wide-angle camera in the base's binning of 2.
+_WAC_BODY_KM = pixels_to_km(22.0, 1.0e6, instrument='coiss_wac', binning=2)
+
 # The keys a key needs set before the render reads it, where the base cannot set them
 # for every key at once.  The contour step is read only by the contour quantization, and
 # the ramp direction only by the linear stray-light model.
@@ -325,9 +330,9 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
     # visible part of a pixel while auto keeps the orthographic one.
     ('camera_projection',): {
         ('instrument',): 'coiss_wac',
-        ('bodies', 0, 'semi_a_km'): 22.0,
-        ('bodies', 0, 'semi_b_km'): 22.0,
-        ('bodies', 0, 'semi_c_km'): 22.0,
+        ('bodies', 0, 'semi_a_km'): _WAC_BODY_KM,
+        ('bodies', 0, 'semi_b_km'): _WAC_BODY_KM,
+        ('bodies', 0, 'semi_c_km'): _WAC_BODY_KM,
         ('bodies', 0, 'center_v'): 40.0,
         # The ring planet at 1 km, so its perspective shift stays below the auto threshold
         # and the body alone decides the projection.
