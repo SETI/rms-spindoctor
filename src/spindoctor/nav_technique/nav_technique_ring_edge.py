@@ -13,7 +13,7 @@ body blob) before declaring a final answer.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
@@ -795,10 +795,11 @@ class RingEdgeNav(NavTechnique):
                 inside the array.
             min_read_share: The smallest share of the model that must count at a seed,
                 passed to both searches (see
-                :func:`~spindoctor.nav_technique.dt_fitting.coarse.coarse_search_over_rotation`).
+                :func:`~spindoctor.nav_technique.dt_fitting.coarse_rotation.coarse_search_over_rotation`).
 
         Returns:
-            The chosen seed and its plain match fraction.
+            The chosen seed and its plain match fraction, with the larger of the two
+            searches' largest read shares.
         """
         overlap = coarse_ncc_search_scored(
             edge_mask,
@@ -818,6 +819,10 @@ class RingEdgeNav(NavTechnique):
             read_mask=read_mask,
             min_read_share=min_read_share,
         )
+        # The floor shared by every angle comes from the larger share either search reads.
+        max_read_share = max(overlap.max_read_share, strongest.max_read_share)
+        overlap = replace(overlap, max_read_share=max_read_share)
+        strongest = replace(strongest, max_read_share=max_read_share)
         # The two searches count support differently (pixels against vertices), so one
         # can find a shift read over the floor where the other finds none; that one is
         # the seed.

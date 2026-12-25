@@ -208,3 +208,36 @@ def test_coarse_seed_takes_the_only_search_read_over_the_floor(
         min_read_share=0.5,
     )
     assert seed.offset_vu == offset
+
+
+def test_coarse_seed_reports_the_larger_read_share_of_the_two_searches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The chosen seed carries the larger of the two searches' largest read shares."""
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_ncc_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(1, 1), score=1.0, read_share=0.2, max_read_share=0.2
+        ),
+    )
+    monkeypatch.setattr(
+        nav_technique_ring_edge,
+        'coarse_edge_strength_search_scored',
+        lambda *_args, **_kwargs: CoarseSearchResult(
+            offset_vu=(1, 1), score=1.0, read_share=0.5, max_read_share=0.5
+        ),
+    )
+    monkeypatch.setattr(nav_technique_ring_edge, 'edge_strength_score', lambda *_a, **_k: 1.0)
+    empty = np.zeros((4, 4), dtype=bool)
+    seed = RingEdgeNav()._coarse_seed(
+        empty,
+        np.zeros((4, 4, 2)),
+        np.zeros((1, 2)),
+        np.zeros((1, 2)),
+        (1, 1),
+        valid_mask=empty,
+        read_mask=~empty,
+        min_read_share=0.0,
+    )
+    assert seed.max_read_share == 0.5
