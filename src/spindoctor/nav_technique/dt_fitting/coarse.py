@@ -843,7 +843,7 @@ def coarse_edge_strength_search_scored(
             shifts, min_support_fraction, base_v.size, min_read_share=min_read_share
         )
     if best_score < 0.0:
-        return CoarseSearchResult(offset_vu=(0, 0), score=0.0)
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.0, max_read_share=max_read_share)
     win_v = base_v + best_dv
     win_u = base_u + best_du
     in_bounds = (win_v >= 0) & (win_v < height) & (win_u >= 0) & (win_u < width)
@@ -934,7 +934,8 @@ def coarse_search_over_rotation(
 
     The scores are comparable across angles because each is a match fraction over
     the same model vertices.  A match fraction ``s`` counted over the ``n``
-    distinct pixels the model covers carries a binomial counting noise of
+    distinct pixels the model covers (with a read mask, the winner's read share of
+    them, since only the part read is counted) carries a binomial counting noise of
     ``sqrt(s (1 - s) / n)``: turning the model changes which pixels the rounding
     hits, and that alone moves the score by about this much.  A score within one
     such standard error of the best is therefore a tie.  The margin is never less
@@ -1004,11 +1005,15 @@ def coarse_search_over_rotation(
             results.append(replace(result, rotation_rad=angle))
     # The angle whose search saw the largest share has a shift at the floor, so one is
     # kept.
-    best_score = max(result.score for result in results)
+    best = max(results, key=lambda result: result.score)
+    best_score = best.score
     n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
+    # The score is a fraction of the part of the model that was read, so the counting
+    # noise is that of the read part: the winner's read share of the model's pixels.
+    n_counted = max(n_pixels * best.read_share, 1.0) if best.read_share > 0.0 else n_pixels
     # A mean of unit-bounded terms can round a hair above 1.0; the binomial needs [0, 1].
     margin_score = min(best_score, 1.0)
-    tie_margin = max(math.sqrt(margin_score * (1.0 - margin_score) / n_pixels), 1.0 / n_pixels)
+    tie_margin = max(math.sqrt(margin_score * (1.0 - margin_score) / n_counted), 1.0 / n_counted)
     # The grid is ordered by angle size, so the first tie is the smallest angle.
     return next(result for result in results if result.score >= best_score - tie_margin)
 

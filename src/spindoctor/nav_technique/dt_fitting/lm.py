@@ -349,6 +349,7 @@ def lm_subpixel_refine(
         # The explicit mask makes rejection independent of sigma.
         weights = inv_sigma_sq * tukey_w * accepted_now
         cost_before = _weighted_cost(weights, residuals)
+        anchor_before = 0.0
         state.raw_residuals = residuals
         state.weights = weights
         state.jacobian = jacobian
@@ -371,9 +372,10 @@ def lm_subpixel_refine(
             hessian[1, 1] += tikhonov_lambda
             rhs[0] += tikhonov_lambda * displacement_v
             rhs[1] += tikhonov_lambda * displacement_u
-            cost_before = cost_before + tikhonov_lambda * (
+            anchor_before = tikhonov_lambda * (
                 displacement_v * displacement_v + displacement_u * displacement_u
             )
+            cost_before = cost_before + anchor_before
         # LM dampening: H_lm = H + lambda * diag(H).
         diag = np.diag(np.diag(hessian))
         hessian_lm = hessian + lambda_ * diag
@@ -426,21 +428,23 @@ def lm_subpixel_refine(
         # loop.  Without this, the LM can drift onto unrelated DT
         # minima (crater rims, terminator edges) on textured bodies
         # where multiple basins are reachable from the seed.
-        trial_cost = _weighted_cost(weights * trial_accepted, trial_residuals)
+        common_weights = weights * trial_accepted
+        trial_cost = _weighted_cost(common_weights, trial_residuals)
+        reference_cost = cost_before
         if read_mask is not None:
-            # Vertices that count at the trial pose but not here, or here but not there,
-            # change the cost by their number alone, so compare the cost per unit weight.
-            trial_weight = float(np.sum(weights * trial_accepted))
-            trial_cost = (
-                trial_cost * float(weights.sum()) / trial_weight if trial_weight else math.inf
-            )
+            # A vertex that counts at only one of the two poses would change the cost by
+            # its presence alone, so both costs are taken over the vertices counted at
+            # both; a trial pose sharing none of them is no improvement.
+            reference_cost = _weighted_cost(common_weights, residuals) + anchor_before
+            if not np.any(common_weights > 0):
+                trial_cost = math.inf
         if tikhonov_alpha > 0.0:
             trial_disp_v = trial_dv - float(initial_offset_vu[0])
             trial_disp_u = trial_du - float(initial_offset_vu[1])
             trial_cost = trial_cost + tikhonov_lambda * (
                 trial_disp_v * trial_disp_v + trial_disp_u * trial_disp_u
             )
-        if trial_cost < cost_before:
+        if trial_cost < reference_cost:
             state.dv = trial_dv
             state.du = trial_du
             state.dtheta = trial_dtheta

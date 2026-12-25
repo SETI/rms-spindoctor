@@ -321,7 +321,7 @@ def gradient_ridge_refine(
             # No usable ridge evidence; keep whatever pose we have.
             break
         if fit_rotation:
-            t_plus, _, _ = _ridge_normal_distances(
+            t_plus, _, valid_plus = _ridge_normal_distances(
                 vertices_vu=verts,
                 normals_vu=norms,
                 pivot_vu=pivot,
@@ -333,7 +333,7 @@ def gradient_ridge_refine(
                 sample_step_px=step,
                 read_mask=read_mask,
             )
-            t_minus, _, _ = _ridge_normal_distances(
+            t_minus, _, valid_minus = _ridge_normal_distances(
                 vertices_vu=verts,
                 normals_vu=norms,
                 pivot_vu=pivot,
@@ -345,6 +345,11 @@ def gradient_ridge_refine(
                 sample_step_px=step,
                 read_mask=read_mask,
             )
+            # A vertex counts only where both turned samples are valid too: a turned
+            # stencil that falls on unread pixels gives no ridge distance to difference.
+            weights = weights * valid_plus * valid_minus
+            if not np.any(weights > 0):
+                break
             drdth = (t_plus - t_minus) / (2.0 * eps_t)
             jacobian = np.stack([-norms_current[:, 0], -norms_current[:, 1], drdth], axis=-1)
         else:

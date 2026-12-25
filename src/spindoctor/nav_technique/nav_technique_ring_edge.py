@@ -818,6 +818,13 @@ class RingEdgeNav(NavTechnique):
             read_mask=read_mask,
             min_read_share=min_read_share,
         )
+        # The two searches count support differently (pixels against vertices), so one
+        # can find a shift read over the floor where the other finds none; that one is
+        # the seed.
+        if overlap.read_share < min_read_share <= strongest.read_share:
+            return strongest
+        if strongest.read_share < min_read_share <= overlap.read_share:
+            return overlap
         overlap_strength = edge_strength_score(
             edge_mask,
             gradient_vu,

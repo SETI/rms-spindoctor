@@ -297,3 +297,22 @@ def test_edge_strength_score_of_an_empty_polyline_is_zero() -> None:
     gradient = np.ones((4, 4, 2), np.float64)
     vertices = np.empty((0, 2), np.float64)
     assert edge_strength_score(edge_mask, gradient, vertices, vertices, (0, 0)) == 0.0
+
+
+def test_edge_strength_search_reports_the_largest_read_share_when_no_shift_meets_the_floor() -> (
+    None
+):
+    """With no shift read over the floor, the largest share read is still reported."""
+    h, w = 40, 40
+    rows = np.arange(10, 30)
+    vertices, normals = _vertical_segment(20.0, rows)
+    edge_mask = np.zeros((h, w), dtype=bool)
+    edge_mask[10:30, 20] = True
+    gradient = np.zeros((h, w, 2), np.float64)
+    gradient[10:30, 20, 1] = 5.0
+    read_mask = np.ones((h, w), dtype=bool)
+    read_mask[18:, :] = False
+    result = coarse_edge_strength_search_scored(
+        edge_mask, gradient, vertices, normals, (0, 0), read_mask=read_mask, min_read_share=0.5
+    )
+    assert result.max_read_share == pytest.approx(0.4)
