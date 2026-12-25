@@ -366,3 +366,16 @@ def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     """A matched ring scene pins its Sun distance, so the radiometry ignores the kernels."""
     scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
     assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
+
+
+@pytest.mark.parametrize('mode', ['despike', 'resample_texture'])
+def test_a_matched_voyager_scene_carries_the_archive_processing(mode: str) -> None:
+    """A Voyager GEOMED twin is despiked and resampled as the archive product is."""
+    scene = matched_scene('C1', 'sky', 'vgiss_2_nac', 0.48, size_vu=(1000, 1000))
+    assert scene['artifacts'][mode] == {'probability': 1.0}
+
+
+def test_a_matched_cassini_scene_carries_no_voyager_archive_processing() -> None:
+    """The archive processing is the Voyager product's, so another camera's twin lacks it."""
+    scene = matched_scene('N1', 'sky', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    assert 'despike' not in scene['artifacts']

@@ -812,6 +812,13 @@ def _ring_scene_draw(
     return at_floor[0], geometric
 
 
+# The modes of the archive's processing that a Voyager GEOMED frame carries.
+_ARCHIVE_PROCESSING_MODES: dict[str, dict[str, float]] = {
+    'despike': {'probability': 1.0},
+    'resample_texture': {'probability': 1.0},
+}
+
+
 def matched_scene(
     image_id: str,
     scene_class: str,
@@ -922,5 +929,9 @@ def matched_scene(
         scene.setdefault('detector', {})['quantization'] = quantization
     if sun_distance_au is not None:
         scene.setdefault('sun', {})['distance_au'] = sun_distance_au
+    if instrument.startswith('vgiss_'):
+        # Every Voyager frame of the cohort is a GEOMED product, which the archive despiked and
+        # resampled.
+        scene['artifacts'].update(_ARCHIVE_PROCESSING_MODES)
     validate_sim_params(scene)
     return scene
