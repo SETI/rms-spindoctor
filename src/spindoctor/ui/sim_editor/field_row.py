@@ -130,15 +130,15 @@ def _same_number(shown: float, displayed: float | None) -> bool:
 
 
 def _number_or_text(text: str) -> float | str:
-    """A typed value as the number it reads as, else as the text typed.
+    """A typed value as a number when the text reads as one, else as the text typed.
 
     Parameters:
         text: The text in a number-or-text control.
 
     Returns:
         The number when the text reads as one, else the text without its surrounding
-        blanks; the scene's own check of the key refuses text that is neither a number
-        nor a form the key accepts, and gives the reason.
+        blanks; the scene's own check of the key judges the text and gives the reason
+        for a refusal.
     """
     typed = text.strip()
     try:
