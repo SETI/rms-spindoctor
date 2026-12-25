@@ -2379,8 +2379,8 @@ def _symmetric_bleeding_star() -> tuple[np.ndarray, np.ndarray]:
     return image, image >= 255.0
 
 
-def test_detect_image_sources_leaves_out_a_bleed_it_cannot_fit() -> None:
-    """A bleed as long as the box, whose core cannot be told from it, is not measured."""
+def test_detect_image_sources_centers_a_two_sided_bleed_at_its_middle() -> None:
+    """A bleed as long as the box on both sides of the core is measured at its middle."""
     image, saturated = _symmetric_bleeding_star()
     detected = _detect_image_sources(
         image,
@@ -2396,4 +2396,7 @@ def test_detect_image_sources_leaves_out_a_bleed_it_cannot_fit() -> None:
         isolation_min_valid_fraction=0.5,
         min_energy_fraction=0.75,
     )
-    assert [s for s in detected if abs(s.v - 40.0) < 1.5 and abs(s.u - 40.0) < 1.5] == []
+    near = [s for s in detected if abs(s.v - 40.0) < 1.5 and abs(s.u - 40.0) < 1.5]
+    assert len(near) == 1
+    assert near[0].v == pytest.approx(40.0, abs=0.1)
+    assert near[0].u == pytest.approx(40.0, abs=0.1)

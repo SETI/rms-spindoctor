@@ -27,6 +27,7 @@ from spindoctor.nav_model.stars.detection import (
     detect_sources,
     masked_matched_filter_image,
     matched_filter_image,
+    moment_follows_bleed,
 )
 
 
@@ -558,3 +559,30 @@ def test_bleed_wake_is_none_for_a_round_clipped_core() -> None:
     """A compact clipped core is not a bleed."""
     _box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
     assert _bleed_wake(clipped) is None
+
+
+def test_moment_follows_a_one_sided_bleed() -> None:
+    """A bleed down one side of the core pulls its moment along it."""
+    _box, clipped = _bleeding_star(mirrored=False)
+    assert moment_follows_bleed(clipped, 5) is True
+
+
+def test_moment_does_not_follow_a_two_sided_bleed() -> None:
+    """A bleed the same length on both sides of the core has its moment at the star."""
+    _box, clipped = _bleeding_star(mirrored=True)
+    assert moment_follows_bleed(clipped, 5) is False
+
+
+def test_moment_follows_a_bleed_longer_on_one_side() -> None:
+    """A bleed two rows past the core on one side and six on the other pulls its moment."""
+    clipped = np.zeros((13, 7), dtype=bool)
+    clipped[2:13, 3] = True
+    clipped[4:7, 2:5] = True
+    assert moment_follows_bleed(clipped, 7) is True
+
+
+def test_moment_follows_a_clipped_run_one_pixel_wide() -> None:
+    """A clipped column with no wider core has no core to tell from the run."""
+    clipped = np.zeros((13, 7), dtype=bool)
+    clipped[:, 3] = True
+    assert moment_follows_bleed(clipped, 7) is True

@@ -32,8 +32,8 @@ from spindoctor.feature.flags import StarFlags
 from spindoctor.feature.geometry import StarGeometry
 from spindoctor.nav_model.stars.detection import (
     centroid_fit_masked,
-    clipped_run_is_bleed,
     masked_matched_filter_image,
+    moment_follows_bleed,
 )
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -540,8 +540,11 @@ def _region_centroid(
     then the fit of :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`,
     started at ``psf_sigma_px``, which leaves the clipped and the missing pixels out.
     Clipped pixels as long as the centroid box (``2 * box_half_px + 1``) whose fit fails are
-    a bleed or a streak, whose moment is pulled along it, so the region has no centroid; a
-    clipped star the fit does not center otherwise keeps the moment.  A region with a
+    a bleed or a streak.  When the bleed runs farther past the core on one side than the
+    other, or no core is wider than the run, its moment is pulled along it
+    (:func:`~spindoctor.nav_model.stars.detection.moment_follows_bleed`), so the region has
+    no centroid; a bleed even on both sides, or a clipped star the fit does not center
+    otherwise, keeps the moment, which is its middle.  A region with a
     missing pixel and no clipped one whose fit fails has no centroid.
     """
     v_lo, v_hi, u_lo, u_hi = region
@@ -569,7 +572,7 @@ def _region_centroid(
         )
         if center is not None:
             return v_lo + center[0], u_lo + center[1]
-        if not clipped.any() or clipped_run_is_bleed(clipped, 2 * box_half_px + 1):
+        if not clipped.any() or moment_follows_bleed(clipped, 2 * box_half_px + 1):
             return None
     weights = np.where(present, np.clip(box - float(np.median(box[present])), 0.0, None), 0.0)
     total = float(weights.sum())

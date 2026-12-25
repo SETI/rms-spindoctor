@@ -60,6 +60,7 @@ __all__ = [
     'detect_sources',
     'masked_matched_filter_image',
     'matched_filter_image',
+    'moment_follows_bleed',
 ]
 
 
@@ -330,6 +331,10 @@ _BLEED_MIN_LENGTH_PX = 4
 
 #: Rows of clipped pixels past the widest rows that make a bleed rather than the core's taper.
 _BLEED_MIN_TAIL_ROWS = 2
+
+#: Most rows by which a bleed's clipped run past the core on one side may outrun the other
+#: for the run's middle to stay the star's center.
+_BLEED_MAX_TAIL_IMBALANCE_ROWS = 1
 """How near a bound of the box a fitted center may lie and still count as at the bound.
 
 The bounded solver keeps its solution strictly inside the bound, by a rounding error, so a
@@ -425,6 +430,41 @@ def clipped_run_is_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
         rows.size
         and (rows[-1] - rows[0] + 1 >= max_core_px or cols[-1] - cols[0] + 1 >= max_core_px)
     )
+
+
+def moment_follows_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
+    """Return whether a bleed pulls a brightness moment off the star.
+
+    The moment of a bleed is near the middle of its clipped pixels.  Along the bleed's
+    longer axis the core is the widest rows; when the clipped run past the core on one
+    side is the length of the run on the other, to within
+    ``_BLEED_MAX_TAIL_IMBALANCE_ROWS``, the middle is the star.  When one side's run is
+    longer, or the run is a single pixel wide so that no core can be told from it, the
+    moment is pulled along the bleed.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a streak.
+
+    Returns:
+        True when the clipped pixels are a bleed or a streak (:func:`clipped_run_is_bleed`)
+        whose runs past the core differ by more than ``_BLEED_MAX_TAIL_IMBALANCE_ROWS``, or
+        that has no core wider than the run.
+    """
+    if not clipped_run_is_bleed(clipped, max_core_px):
+        return False
+    rows = np.flatnonzero(clipped.any(axis=1))
+    cols = np.flatnonzero(clipped.any(axis=0))
+    grid = clipped if rows[-1] - rows[0] >= cols[-1] - cols[0] else clipped.T
+    widths = grid.sum(axis=1)
+    along = np.flatnonzero(widths)
+    widest = int(widths.max())
+    if widest < 2:
+        return True
+    core = np.flatnonzero(widths == widest)
+    before = int(core[0] - along[0])
+    after = int(along[-1] - core[-1])
+    return abs(before - after) > _BLEED_MAX_TAIL_IMBALANCE_ROWS
 
 
 def centroid_fit_masked(

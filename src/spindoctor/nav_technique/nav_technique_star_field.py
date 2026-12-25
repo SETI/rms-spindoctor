@@ -65,8 +65,8 @@ from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
 from spindoctor.nav_model.stars.detection import (
     centroid_fit_masked,
-    clipped_run_is_bleed,
     masked_matched_filter_image,
+    moment_follows_bleed,
 )
 from spindoctor.nav_technique._star_helpers import (
     SAME_SOURCE_PX,
@@ -452,9 +452,11 @@ def _detect_image_sources(
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
                 continue
-            if clipped is None or clipped_run_is_bleed(clipped, kernel_size):
-                # Lost light cannot be recovered by a moment, nor can a bleed's pull along
-                # it; a star whose fit fails is left out rather than measured by one.
+            if clipped is None or moment_follows_bleed(clipped, kernel_size):
+                # Lost light cannot be recovered by a moment, nor can the pull of a bleed
+                # that runs farther on one side of its core; a star whose fit fails is left
+                # out rather than measured by one.  A bleed even on both sides has its
+                # moment at its middle, the star.
                 continue
         # The sky around the source is that of the pixels read, and a lost pixel weighs
         # nothing.  The response is valid only where the core is read, so the box holds
