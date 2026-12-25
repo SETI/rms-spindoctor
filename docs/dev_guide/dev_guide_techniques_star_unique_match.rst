@@ -120,7 +120,7 @@ below).
   described in the :ref:`Saturated stars <dev_guide_star_field_saturated_stars>` section
   of the star field chapter. Where the fit cannot run or fails, the box keeps its moment
   centroid. A box that holds a missing pixel but no clipped one is centered by the same
-  fit, and a box whose fit fails has no centroid, so its candidate is no detection.
+  fit, and a box whose fit fails has no centroid and yields no detection.
 - **A clipped core as long as the box** is measured whole. A clipped core and its
   column bleed are flat. A box lying wholly on them is centered on its own centroid
   wherever it lies, so re-centering stops a half-width in from the end it started at. On

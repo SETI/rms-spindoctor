@@ -110,7 +110,7 @@ Three call sites use the system:
     applies the described filter to the whole source image. The spec that
     ran is recorded on
     :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.pre_filter_applied`
-    (``None`` when nothing ran). The filter reads the read pixels alone: each Gaussian is a
+    (``None`` when nothing ran). The filter uses only the read pixels: each Gaussian is a
     normalized convolution over them, and the filtered image holds 0.0 wherever the result is
     not valid, which includes every unread pixel. Every shipped instrument configuration
     declares a ``BANDPASS_DOG`` pre-filter with ``lo_sigma_px: 5.0`` and

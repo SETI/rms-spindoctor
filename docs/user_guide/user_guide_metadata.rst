@@ -825,8 +825,8 @@ The image-quality verdict for this frame:
      - number
      - Fraction of the pixels inside the commanded window that are missing, 3 decimals.
        Pixels outside the window are left out of the count. Lines on which every pixel is
-       missing are counted, so a window with half its lines unread and no other loss
-       reports 0.5. The limit that refuses a frame as mostly missing data uses a
+       missing are counted, so a window whose only loss is half its lines unread reports
+       0.5. The limit that refuses a frame as mostly missing data uses a
        narrower share: only the missing pixels on lines that were partly read, so unread
        lines never raise it.
    * - ``unread_line_frac``

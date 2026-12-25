@@ -213,8 +213,8 @@ Restrictions and assumptions
   brightest ``N`` pixels against the median pure noise would reach for that ``N``. The
   detection SNR is the best of those scores, so a body whose predicted place is partly over
   lost lines is scored with the pixels that were read there, and not with the larger count
-  of another offset. A frame with no window and no lost pixel
-  counts the silhouette on the sensor at its predicted place. The SNR
+  of another offset. A frame read in full counts the silhouette on the sensor at its
+  predicted place. The SNR
   sigmoid is centered at the technique's own 3-sigma lit-pixel threshold. A window with no
   body-scale signal above the noise floor therefore sits decisively below the keep
   threshold at any size, while a bright body only a little above the 5 px emission floor
