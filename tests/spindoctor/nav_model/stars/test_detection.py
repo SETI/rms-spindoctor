@@ -418,6 +418,24 @@ def test_masked_matched_filter_equals_the_unmasked_one_where_all_is_read() -> No
     assert masked[5:-5, 5:-5] == pytest.approx(unmasked[5:-5, 5:-5], abs=1e-9)
 
 
+def test_masked_matched_filter_accepts_a_full_footprint_at_an_energy_fraction_of_one() -> None:
+    """A kernel read in full passes a fraction of 1.0 despite roundoff in the energies.
+
+    The unit-sum 9 px kernel of sigma 1.0 sums its read energy a hair below its whole
+    energy.
+    """
+    image = _planted_star_image()
+    v, u = np.mgrid[-4:5, -4:5]
+    kernel = np.exp(-(v**2 + u**2) / 2.0)
+    masked = masked_matched_filter_image(
+        image,
+        np.zeros(image.shape, dtype=bool),
+        kernel=kernel / kernel.sum(),
+        min_energy_fraction=1.0,
+    )
+    assert np.isfinite(masked[4:-4, 4:-4]).all()
+
+
 def test_masked_matched_filter_is_invalid_where_the_core_is_unread() -> None:
     """A pixel whose core holds an unread pixel has no response."""
     image = _planted_star_image()

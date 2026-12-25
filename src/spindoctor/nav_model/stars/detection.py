@@ -218,8 +218,11 @@ def masked_matched_filter_image(
     mean_k = sum_k / safe_count
     centered_ki = sum_ki - mean_k * sum_i
     centered_kk = sum_kk - sum_k * mean_k
+    # A footprint read in full passes whatever the fraction; the two energies are summed
+    # in different orders, so the comparison alone can fail on roundoff at a fraction of 1.
+    fully_read = count >= float(k.size) - 0.5
     valid = (
-        (read_energy >= min_energy_fraction * centered_energy)
+        ((read_energy >= min_energy_fraction * centered_energy) | fully_read)
         & (core_read >= float(core.sum()) - 0.5)
         & (centered_kk > 0.0)
     )
