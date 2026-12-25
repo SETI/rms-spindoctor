@@ -177,7 +177,7 @@ def _pointing_at_the_south_galactic_pole() -> Any:
 
 def test_a_cutoff_past_the_catalog_limit_adds_the_sky_stars_past_it() -> None:
     """The block sets the frame's absolute galactic latitude and the catalog's limit."""
-    block = twin_sky_counts(_pointing_at_the_south_galactic_pole(), 20.0)  # type: ignore[arg-type]
+    block = twin_sky_counts(_pointing_at_the_south_galactic_pole(), 20.0)
     assert block == {
         'galactic_latitude_deg': 90.0,
         'bright_limit_vmag': TWIN_CATALOG_FAINT_LIMIT_VMAG,
@@ -187,7 +187,7 @@ def test_a_cutoff_past_the_catalog_limit_adds_the_sky_stars_past_it() -> None:
 def test_a_cutoff_at_the_catalog_limit_adds_no_sky_stars() -> None:
     """A cutoff at the limit leaves every star to the catalog, so no block is made."""
     obs = _pointing_at_the_south_galactic_pole()
-    assert twin_sky_counts(obs, TWIN_CATALOG_FAINT_LIMIT_VMAG) is None  # type: ignore[arg-type]
+    assert twin_sky_counts(obs, TWIN_CATALOG_FAINT_LIMIT_VMAG) is None
 
 
 def test_the_selection_holds_the_sky_block_of_its_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
