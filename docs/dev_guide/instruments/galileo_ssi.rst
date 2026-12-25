@@ -803,10 +803,12 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   105 DN, because the real Europa brightens toward its limb more than the law does.
   On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
   off without it. The scene takes about 20 seconds to navigate, because the search
-  window reaches 350 px.
+  window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
+  at 5.2 AU saturates a disc of that brightness at 0.1 s.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
-class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with
+class (see :ref:`sim-mixed-defects`) is a full frame, exposed for 3.4245 ms, of a moon
+400 px across with
 the camera's chain and its fitted cosmic rays on, lossy compression, and a band of
 lost 8-line compression slices. In the metadata indexes of GO_0017, GO_0019, and
 GO_0023, 1,318 of 1,865 frames use the camera's lossy codec, at a median
