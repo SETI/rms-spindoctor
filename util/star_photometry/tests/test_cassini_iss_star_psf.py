@@ -8,25 +8,19 @@ import json
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 from util.star_photometry.cassini_iss_star_psf import (
     CUTS,
-    MIN_BOOTSTRAP,
-    OUTER_ISOLATION_PX,
-    _finite_or_none,
     _frame_cutouts,
     _main_fit,
     _star_reason,
     edge_margin_px,
-    fit_kernel_to_stack,
     has_missing_pixel,
-    registration_widening,
     select_stars,
-    stack_profiles,
 )
-from util.star_photometry.star_wing import HALF_PX, StarProfile, star_profile
-from util.star_photometry.tests.test_star_wing import GAIN, KERNEL, TRUNCATION_PX, _cutout
+from util.star_photometry.star_wing import HALF_PX
+from util.star_photometry.star_wing_fit import MIN_BOOTSTRAP, OUTER_ISOLATION_PX
+from util.star_photometry.tests.test_star_wing import _cutout
 
 #: The cuts that the selection tests exercise.
 NAC = CUTS['NAC']
@@ -55,17 +49,6 @@ def _star(v: float, u: float, **fields: Any) -> dict[str, Any]:
     }
     star.update(fields)
     return star
-
-
-def _profile(dv: float, du: float) -> StarProfile:
-    """Measure a noise-free star at 500 + (dv, du)."""
-    star = _star(500.0 + dv, 500.0 + du)
-    cutout = _cutout(dv + HALF_PX, du + HALF_PX)
-    profile = star_profile(
-        cutout, star, image_id='N1', gain_e_per_dn=GAIN, kernel=KERNEL, truncation_px=TRUNCATION_PX
-    )
-    assert profile is not None
-    return profile
 
 
 @pytest.mark.parametrize(
@@ -255,68 +238,10 @@ def test_a_cutout_with_unread_rows_has_a_missing_pixel() -> None:
     assert has_missing_pixel(cutout)
 
 
-def test_an_undefined_diagnostic_serializes_as_null() -> None:
-    """A NaN inside a summary becomes None, and a finite value is kept."""
-    summary = _finite_or_none({'slope': float('nan'), 'level': [1.5, float('inf')]})
-    assert summary == {'slope': None, 'level': [1.5, None]}
-
-
 def test_a_star_within_the_unrecorded_border_of_the_isolation_circle_is_left_out() -> None:
     """A star closer to an edge than the border plus the outer isolation reads near_edge."""
     star = _star(500.0, float(NAC_EDGE_MARGIN_PX) - 0.5)
     assert _star_reason(star, [star], 1024, 'NAC', NAC) == 'near_edge'
-
-
-def test_registration_error_widens_kernel_stars() -> None:
-    """Measuring about centers displaced by 1 px raises a kernel star's EE80."""
-    profiles = [_profile(0.3, -0.2)]
-    _, at_center = registration_widening(KERNEL, profiles, 0.0, truncation_px=TRUNCATION_PX)
-    _, displaced = registration_widening(KERNEL, profiles, 1.0, truncation_px=TRUNCATION_PX)
-    assert displaced > at_center + 0.1
-
-
-def test_the_stack_fit_recovers_a_planted_kernel() -> None:
-    """Stars drawn with a kernel fit back to that kernel's wing fraction."""
-    profiles = _three_frames()
-    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
-    stack.ee_err = np.full_like(stack.ee, 1e-4)
-    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
-    start = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
-    kernel, _, _ = fit_kernel_to_stack(
-        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
-    )
-    assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
-
-
-def _three_frames() -> list[StarProfile]:
-    """Return three noise-free stars, each on its own frame."""
-    profiles = [_profile(dv, du) for dv, du in ((0.3, -0.2), (-0.1, 0.4), (0.0, 0.1))]
-    return [StarProfile(**{**p.__dict__, 'image_id': f'N{k}'}) for k, p in enumerate(profiles)]
-
-
-def test_one_frame_gives_no_bootstrap_error() -> None:
-    """Stars of a single frame cannot give a frame-bootstrap uncertainty."""
-    profiles = [_profile(0.3, -0.2), _profile(-0.1, 0.4)]
-    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 1, 20'):
-        stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
-
-
-def test_too_few_draws_give_no_bootstrap_error() -> None:
-    """Fewer resamples than the least number refuse the bootstrap."""
-    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 3, 19'):
-        stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP - 1)
-
-
-def test_a_stack_with_a_zero_error_is_not_fitted() -> None:
-    """A ring uncertainty of zero refuses the kernel fit."""
-    profiles = _three_frames()
-    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
-    stack.ee_err = np.full_like(stack.ee, 1e-4)
-    stack.rings_err = np.zeros_like(stack.rings)
-    with pytest.raises(ValueError, match='the stack needs finite, positive uncertainties'):
-        fit_kernel_to_stack(
-            profiles, stack, w_ee, w_rings, start=KERNEL, truncation_px=TRUNCATION_PX
-        )
 
 
 def test_a_failed_fit_removes_the_earlier_summary_and_plot(
