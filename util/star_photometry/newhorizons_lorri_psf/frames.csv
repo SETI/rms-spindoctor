@@ -83,7 +83,7 @@ lor_0019683264_0x630_sci,CALIBRATION,1x1,0.1,0,frame_fix_refused
 lor_0019683265_0x630_sci,CALIBRATION,1x1,0.1,0,frame_fix_refused
 lor_0019683266_0x630_sci,CALIBRATION,1x1,0.1,0,frame_fix_refused
 lor_0019683267_0x630_sci,CALIBRATION,1x1,0.1,0,frame_fix_refused
-lor_0019683268_0x630_sci,CALIBRATION,1x1,0.1,2,
+lor_0019683268_0x630_sci,CALIBRATION,1x1,0.1,1,
 lor_0019683344_0x630_sci,CALIBRATION,1x1,0.006,0,frame_fix_refused
 lor_0019683345_0x630_sci,CALIBRATION,1x1,0.006,0,frame_fix_refused
 lor_0019683346_0x630_sci,CALIBRATION,1x1,0.006,0,frame_fix_refused
@@ -1206,7 +1206,7 @@ lor_0299136954_0x630_sci,STYX,1x1,0.1,0,frame_elongated
 lor_0299136955_0x630_sci,STYX,1x1,0.1,2,
 lor_0299137014_0x630_sci,STYX,1x1,0.1,0,frame_elongated
 lor_0299137015_0x630_sci,STYX,1x1,0.1,2,
-lor_0299137074_0x630_sci,STYX,1x1,0.1,2,
+lor_0299137074_0x630_sci,STYX,1x1,0.1,1,
 lor_0299137075_0x630_sci,STYX,1x1,0.1,1,
 lor_0299153745_0x630_sci,KERBEROS,1x1,0.1,0,frame_fix_refused
 lor_0299153765_0x630_sci,KERBEROS,1x1,0.1,0,frame_fix_refused

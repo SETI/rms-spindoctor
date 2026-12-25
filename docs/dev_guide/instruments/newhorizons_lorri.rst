@@ -347,7 +347,7 @@ cut of the Cassini narrow angle camera. A cut at 100 leaves one star, so the pro
 is 5. The other cuts are the Cassini narrow angle camera's (smear under 0.5 pixels, a peak
 under 60% of saturation, no catalog neighbor within 24 pixels that is not 6 magnitudes
 fainter, and none from 24 to 46 pixels that is within 1 magnitude), and the sample is too
-small to test them by class. With them, 37 stars on 20 frames stack. Stacked by signal-to-noise
+small to test them by class. With them, 35 stars on 20 frames stack. Stacked by signal-to-noise
 class (with the isolation and peak cuts, the rings in units of 1e-6 of the light within
 4 pixels, with the bootstrap error), the rings fall with the class:
 
@@ -360,36 +360,36 @@ class (with the isolation and peak cuts, the rings in units of 1e-6 of the light
      - Ring at 5.5 px
      - Ring at 7 px
    * - 5 to 10
-     - 26 (17)
-     - 950 +- 428
-     - 1445 +- 255
-     - 794 +- 231
+     - 24 (17)
+     - 900 +- 436
+     - 1426 +- 303
+     - 771 +- 217
    * - 10 to 20
      - 6 (4)
-     - 872 +- 270
-     - 399 +- 330
-     - 475 +- 169
+     - 872 +- 337
+     - 399 +- 384
+     - 475 +- 195
    * - 20 to 30
      - 4 (4)
-     - 502 +- 239
-     - 416 +- 95
-     - 227 +- 106
+     - 502 +- 256
+     - 416 +- 102
+     - 227 +- 120
 
 A star selected on its flux within 8 pixels is selected on noise in the same pixels that make
 up the inner rings, so a faint star's rings are biased high. The fall with class is the
 direction of that bias, though the classes are small. The wing's level therefore rests on
 stars too faint to fix it.
 
-The stack of all 37 stars holds 1.059 +- 0.014 of the light within 4 pixels between 4 and
-8 pixels, and 1.098 +- 0.102 within 24 pixels. Its rings, with their bootstrap errors, are
-8692 +- 603, 2245 +- 185, 842 +- 130, 445 +- 126, 228 +- 110, 108 +- 92, 60 +- 72, 19 +- 69,
-20 +- 64, 5 +- 58, and 7 +- 24 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
+The stack of all 35 stars holds 1.059 +- 0.014 of the light within 4 pixels between 4 and
+8 pixels, and 1.098 +- 0.104 within 24 pixels. Its rings, with their bootstrap errors, are
+8690 +- 598, 2243 +- 176, 842 +- 132, 445 +- 125, 228 +- 107, 108 +- 91, 60 +- 73, 19 +- 69,
+20 +- 65, 5 +- 59, and 6 +- 25 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
 9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
-every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.21 +- 0.46.
+every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.22 +- 0.47.
 Two kernel forms, a Moffat and a power law, each with a half-width of 32 pixels, are fitted
 to the stack, first with the core free (at the entry's ratio of sigma_v to sigma_u) and then with the core held at
 the published in-flight widths, sigma_v 1.13 and sigma_u 0.87 (Weaver et al. 2020), which
-rest on far more and brighter stars than these 37:
+rest on far more and brighter stars than these 35:
 
 .. list-table::
    :header-rows: 1
@@ -398,34 +398,34 @@ rest on far more and brighter stars than these 37:
      - Parameters
      - Chi-square per point
    * - Moffat, core free
-     - sigma_v 1.038, sigma_u 0.799, w 0.418, r0 1.482, n 3.450
-     - 0.075
+     - sigma_v 1.031, sigma_u 0.794, w 0.399, r0 1.598, n 3.516
+     - 0.086
    * - Moffat, core held
-     - w 0.162 +- 0.017, r0 7.1 +- 3.9, n 7.6 +- 5.5
-     - 0.47
+     - w 0.161 +- 0.018, r0 7.4 +- 4.4, n 8.0 +- 6.6
+     - 0.55
    * - Power law, core free
-     - sigma_v 1.123, sigma_u 0.864, w 0.649, index 3.070, r_inner 1.067, r_outer 23.09
-     - 0.080
+     - sigma_v 1.115, sigma_u 0.859, w 0.652, index 3.079, r_inner 1.074, r_outer 22.98
+     - 0.093
    * - Power law, core held
-     - w 0.648, index 3.061, r_inner 1.058, r_outer 23.05
-     - 0.080
+     - w 0.648, index 3.061, r_inner 1.056, r_outer 22.90
+     - 0.094
 
 The errors are formal, scaled by the reduced chi-square. With the core free, the Moffat
-errors are 0.023, 0.080, 0.428, and 0.257 on sigma, w, r0, and n, and the power-law errors
-are 0.026, 0.052, 0.109, 0.044, and 13.2 on sigma, w, index, r_inner, and r_outer. With the
-core held, the power-law errors are 0.050, 0.102, 0.028, and 19.0 on w, index, r_inner,
+errors are 0.019, 0.094, 0.551, and 0.318 on sigma, w, r0, and n, and the power-law errors
+are 0.028, 0.055, 0.115, 0.045, and 8.7 on sigma, w, index, r_inner, and r_outer. With the
+core held, the power-law errors are 0.052, 0.109, 0.029, and 16.5 on w, index, r_inner,
 and r_outer. The Moffat's n lies near its fit bound of 8, and its r0 and n are degenerate,
 so the fit fixes the wing's level and fall-off and not the two separately. Against the
-stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9359, 1990, 856,
-513, 237, 83, 31, 8, 1.7, 0.4, and 0.1 at the eleven radii. These lie within the stack's
-errors at every radius, and under the stack's central values beyond 14 pixels.
+stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9350, 1988, 859,
+515, 237, 82, 29, 8, 1.4, 0.3, and 0.1 at the eleven radii. These lie within 1.5 times the
+stack's errors at every radius, and under the stack's central values beyond 14 pixels.
 
-With the core free, the two forms differ by 0.004 in chi-square, and the stack's errors
+With the core free, the two forms differ by 0.007 in chi-square, and the stack's errors
 beyond 9 pixels are as large as the wing, so the free fits leave the form open. With the core
 held at the published widths, the stars favor the power law: its w, index, and r_inner are
-well determined, and its chi-square is 0.080 per point, while the Moffat runs to its index bound
-and fits at 0.47, six times worse. The camera's entry takes the held power-law wing, with w
-0.648, index 3.06, r_inner 1.06, and r_outer 16 pixels. The fitted r_outer is 23 +- 19
+well determined, and its chi-square is 0.094 per point, while the Moffat runs to its index bound
+and fits at 0.55, six times worse. The camera's entry takes the held power-law wing, with w
+0.648, index 3.06, r_inner 1.06, and r_outer 16 pixels. The fitted r_outer is 23 +- 16
 pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the schema
 refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
 8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so

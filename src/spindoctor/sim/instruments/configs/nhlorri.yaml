@@ -27,17 +27,17 @@ nhlorri:
   psf:
     # The core is the published in-flight FWHMs over 2.355 (Y 2.65 px, X 2.06 px, 1x1
     # mode; Weaver et al. 2020), held.  The wing is the power law fitted to the stacked
-    # rings of 37 stars on 20 full-resolution frames (flux SNR within 8 px of 5 or more),
-    # with the core held and w, index, r_inner, and r_outer free: w 0.648 +- 0.050,
-    # index 3.06 +- 0.10, r_inner 1.06 +- 0.03, r_outer 23 +- 19 px (formal errors scaled
-    # by the reduced chi-square), at 0.080 per point.  The schema refuses an r_outer past
+    # rings of 35 stars on 20 full-resolution frames (flux SNR within 8 px of 5 or more),
+    # with the core held and w, index, r_inner, and r_outer free: w 0.648 +- 0.052,
+    # index 3.06 +- 0.11, r_inner 1.06 +- 0.03, r_outer 23 +- 16 px (formal errors scaled
+    # by the reduced chi-square), at 0.094 per point.  The schema refuses an r_outer past
     # the truncation, and the 16 px truncation cuts the kernel before the fitted 23 px,
     # so the entry states r_outer 16.  Reproduce with
     #   python -m util.star_photometry.newhorizons_lorri_star_psf fit RECORDS OUT --hold-core
     # (the stack, with its bootstrap errors over frames, is in
     # util/star_photometry/newhorizons_lorri_psf/).  With the core free, a Moffat fits at
-    # 0.075 per point and a power law at 0.080, so the forms tie.  With the core held, the
-    # Moffat (w 0.162, r0 7.1, n 7.6) runs to its index bound of 8 and fits at 0.47, six
+    # 0.086 per point and a power law at 0.093, so the forms tie.  With the core held, the
+    # Moffat (w 0.161, r0 7.4, n 8.0) runs to its index bound of 8 and fits at 0.55, six
     # times worse than the power law, whose w, index, and r_inner are well determined; the stars
     # support the power law.  Stars selected on their flux within 8 px carry rings biased
     # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
