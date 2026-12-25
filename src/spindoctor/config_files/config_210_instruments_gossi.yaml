@@ -79,8 +79,8 @@ instruments:
       # Fit: 6.16e6 DN/s for V = 0 and B - V = 0 through CLEAR at 10K (+-0.14 mag, 75 stars
       # with a measured color), times the 38.7 e-/DN of 10K; a star of the default class
       # (G0, B - V 0.59) gives 7.7e6 DN/s.  Klaasen et al. 1999's absolute response (Table
-      # 2) gives 5.9e6 DN/s.  The scale is the 1992 frames': the 1990 frames read 0.4-1.7 mag
-      # fainter at the same settings, unexplained (#1211).
+      # 2) gives 5.9e6 DN/s.  The scale is the 1992 frames' (no cover); the frames taken
+      # through the front aperture cover read fainter, and aperture_cover below accounts for it.
       flux_unit: electrons
       flux_per_s_vmag0: 2.385e+08
       # Klaasen 1993 (JPL D-5880, Tables 3-1 and 3-2): 38.7 e-/DN at 10K and the published
@@ -121,6 +121,20 @@ instruments:
       # filters are too few to measure a color term of their own, so every filter takes
       # this one.
       color_term: -0.41
+      # The camera flew with a front aperture cover, a transparent annulus, through the Venus
+      # and Earth-1 encounters, to keep the optics clean during launch and early cruise; it was
+      # to be removed before the Gaspra encounter (Belton et al. 1992, Space Sci. Rev.).  The
+      # stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
+      # 1992 at the same settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6
+      # frames against -16.82 over 265 stars), the same within a weak check in RED, so the transmission
+      # is 10**(-0.4 * 1.46).  The paper gives no transmission, and the archive does not give
+      # the date the cover came off.  The end time is the start of the Gaspra encounter's
+      # attitude kernels, 1991-10-28; no kernel gives the pointing of a frame between
+      # 1990-12-17 and then, so no frame that can be navigated lies in the interval where the
+      # true date falls, and the choice of date changes none.
+      aperture_cover:
+        end_time: '1991-10-28'
+        transmission: 0.2606
       # Klaasen et al. 1999 (Table 3): 2.5 log10 of each filter's solar filter factor.  The
       # stars through filters (count beside each) are too few to measure an offset, and are
       # mostly hot Pleiades members, far bluer than the Sun.
