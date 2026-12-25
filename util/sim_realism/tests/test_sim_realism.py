@@ -177,6 +177,31 @@ def test_a_binned_wide_angle_ring_frame_keeps_its_camera_outside_saturn(image_id
     assert scene['ring_system']['range_km'] >= 1.5 * max(radii_km)
 
 
+def test_a_star_twin_holds_the_background_stars_of_its_sky_block() -> None:
+    """The twin's scene carries the sky block, as a valid scene, and a copy of it."""
+    block = {'galactic_latitude_deg': 40.0, 'bright_limit_vmag': 16.0}
+    scene = matched_scene(
+        'N123',
+        'star_dominated',
+        'coiss_calib_nac',
+        1.2,
+        size_vu=_NAC_FULL,
+        stars=_STARS,
+        sky_counts=block,
+    )
+    validate_sim_params(scene)
+    assert scene['sky_counts'] == block
+    assert scene['sky_counts'] is not block
+
+
+def test_a_star_twin_without_a_sky_block_holds_no_background_stars() -> None:
+    """A twin whose cutoff does not pass the catalog's limit leaves the block out."""
+    scene = matched_scene(
+        'N123', 'star_dominated', 'coiss_calib_nac', 1.2, size_vu=_NAC_FULL, stars=_STARS
+    )
+    assert 'sky_counts' not in scene
+
+
 def test_matched_scene_is_deterministic() -> None:
     """The same image_id yields byte-identical scene dicts."""
     a = matched_scene(

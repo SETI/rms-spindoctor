@@ -31,12 +31,15 @@ _SKY: dict[str, float] = {
 }
 
 
-def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
+def _sky_plane(
+    margin: int, *, rotation_deg: float = 0.0, bright_limit_mag: float | None = None
+) -> np.ndarray:
     """The sky field on a frame with a margin, at oversample 1.
 
     Parameters:
         margin: How many pixels the plane extends past the frame on each side.
         rotation_deg: The camera roll in degrees.
+        bright_limit_mag: The brightest magnitude drawn, or None for no limit.
 
     Returns:
         The point-source plane, the frame and its margin.
@@ -49,6 +52,7 @@ def _sky_plane(margin: int, *, rotation_deg: float = 0.0) -> np.ndarray:
         seed=7,
         grid=RenderGrid((_SIZE, _SIZE)),
         psf_sigma=0.0,
+        bright_limit_mag=bright_limit_mag,
         rotation_deg=rotation_deg,
         margin=margin,
         **sky,
@@ -114,3 +118,23 @@ def test_rolled_sky_is_the_unrolled_sky_turned_margin_included() -> None:
     rolled = _sky_plane(8, rotation_deg=90.0)
     difference = np.abs(rolled - np.rot90(unrolled, 1)).max()
     assert difference / unrolled.max() < 1e-9
+
+
+def test_the_sampler_draws_between_the_bright_limit_and_the_faint_cutoff() -> None:
+    """Every sampled magnitude lies in the range of the bright limit and the faint cutoff."""
+    rng = np.random.default_rng(3)
+    mags, _, _ = sky_module._draw_sky_stars(
+        rng, 5000, (0.0, 10.0), (0.0, 10.0), b=0.34, bright_mag=8.0, faint_cutoff_mag=10.0
+    )
+    assert mags.min() >= 8.0
+    assert mags.max() <= 10.0
+
+
+def test_a_bright_limit_at_the_faint_cutoff_draws_no_star() -> None:
+    """With no magnitude range left between the limit and the cutoff, the sky is empty."""
+    assert float(_sky_plane(0, bright_limit_mag=_SKY['faint_cutoff_mag']).sum()) == 0.0
+
+
+def test_a_bright_limit_removes_the_bright_stars_from_the_field() -> None:
+    """The stars brighter than the limit carry most of the flux, so the field's total falls."""
+    assert _sky_plane(0, bright_limit_mag=9.5).sum() < 0.5 * _sky_plane(0).sum()

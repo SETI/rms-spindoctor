@@ -11,9 +11,11 @@ from oops.fov import FlatFOV
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim import twin_stars
 from spindoctor.sim.twin_stars import (
+    TWIN_CATALOG_FAINT_LIMIT_VMAG,
     select_twin_stars,
     stars_behind_a_body_or_ring,
     twin_faint_cutoff_vmag,
+    twin_sky_counts,
     twin_star_name,
 )
 
@@ -164,3 +166,36 @@ def test_the_selection_uses_the_supplied_config(monkeypatch: pytest.MonkeyPatch)
     select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0, config=mine)  # type: ignore[arg-type]
     assert seen['hidden'] is mine
     assert seen['reduce']._config is mine
+
+
+def _pointing_at_the_south_galactic_pole() -> Any:
+    """A fake observation whose frame center is the south galactic pole, in radians."""
+    return SimpleNamespace(
+        center_ra_dec=lambda apparent: (np.radians(12.85948), np.radians(-27.12825))
+    )
+
+
+def test_a_cutoff_past_the_catalog_limit_adds_the_sky_stars_past_it() -> None:
+    """The block sets the frame's absolute galactic latitude and the catalog's limit."""
+    block = twin_sky_counts(_pointing_at_the_south_galactic_pole(), 20.0)  # type: ignore[arg-type]
+    assert block == {
+        'galactic_latitude_deg': 90.0,
+        'bright_limit_vmag': TWIN_CATALOG_FAINT_LIMIT_VMAG,
+    }
+
+
+def test_a_cutoff_at_the_catalog_limit_adds_no_sky_stars() -> None:
+    """A cutoff at the limit leaves every star to the catalog, so no block is made."""
+    obs = _pointing_at_the_south_galactic_pole()
+    assert twin_sky_counts(obs, TWIN_CATALOG_FAINT_LIMIT_VMAG) is None  # type: ignore[arg-type]
+
+
+def test_the_selection_holds_the_sky_block_of_its_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The selection carries the block that the sky function gives for its own cutoff."""
+    monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 15.0)
+    monkeypatch.setattr(twin_stars, 'reduce_catalogs', lambda obs, config: [])
+    monkeypatch.setattr(twin_stars, 'stars_behind_a_body_or_ring', lambda obs, config, listed: [])
+    monkeypatch.setattr(twin_stars, 'twin_sky_counts', lambda obs, cutoff: {'cutoff': cutoff})
+    obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
+    selection = select_twin_stars(obs, instrument='coiss_nac', exposure_sec=1.0)  # type: ignore[arg-type]
+    assert selection.sky_counts == {'cutoff': 15.0}

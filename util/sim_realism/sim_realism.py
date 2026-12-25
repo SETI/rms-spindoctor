@@ -211,6 +211,8 @@ class FrameRecord:
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
             entries, at the frame's verified offset; else None.
+        sky_counts: For a star frame, the twin's ``sky_counts`` block of the stars fainter
+            than the catalog's limit; None when the twin has none.
         limb_directions_deg: When the real frame's limb gave a gradient peak, the
             directions of the vertices its fit kept, which the matched frame's limb is
             measured over; else None.
@@ -239,6 +241,7 @@ class FrameRecord:
     quantization: str | None = None
     lossy_compression: bool = False
     stars: list[dict[str, Any]] | None = None
+    sky_counts: dict[str, Any] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
     light_deg: float | None = None
@@ -430,7 +433,7 @@ def _frame_samples_real(
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
-        record.stars = catalog_twin_stars(
+        record.stars, record.sky_counts = catalog_twin_stars(
             obs, instrument=instrument, exposure_sec=float(exposure), offset_vu=offset
         )
     samples, rates = extract_pixel_samples(
@@ -494,6 +497,7 @@ def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
         gain_state=record.gain_state,
         quantization=record.quantization,
         stars=record.stars,
+        sky_counts=record.sky_counts,
     )
 
 

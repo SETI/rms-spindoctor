@@ -114,7 +114,8 @@ class SkyCounts:
     The cumulative count of stars brighter than magnitude m, per square degree, is
     ``10 ** (a + b * m)``, scaled by ``density_factor``.  A scene sets ``a`` and ``b``
     itself, or sets ``galactic_latitude_deg`` and gets the pair of
-    :func:`sky_counts_law` at that latitude.
+    :func:`sky_counts_law` at that latitude.  The law draws every star fainter than
+    ``bright_limit_vmag``, or the stars of every brightness when the scene leaves it out.
 
     Parameters:
         a: The count law's intercept.
@@ -122,6 +123,8 @@ class SkyCounts:
         galactic_latitude_deg: The absolute galactic latitude of the field, in degrees.
         density_factor: The factor that scales the counts for the local star density.
         diffuse_e_per_px: The flat diffuse-sky floor per detector pixel.
+        bright_limit_vmag: The magnitude of the brightest star drawn, or None to draw the
+            law's stars from the bright end.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -161,6 +164,17 @@ class SkyCounts:
             editor=EditorHint(minimum=0.0, maximum=90.0, decimals=1),
             label='Galactic latitude (deg)',
         )
+    )
+
+    bright_limit_vmag: Float | None = optional(
+        'truth',
+        'The magnitude of the brightest star drawn by the count law: the field holds the '
+        "law's stars fainter than it, and none brighter. A frame that lists its catalog "
+        "stars sets it to the catalog's faint limit, so the law adds only the stars missing "
+        'from the catalog.',
+        when_absent='the law draws its stars from the bright end, with no limit',
+        editor=EditorHint(minimum=-2.0, maximum=30.0, decimals=2),
+        label='Bright limit (V mag)',
     )
 
     def __post_init__(self) -> None:

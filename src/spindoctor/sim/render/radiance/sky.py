@@ -78,6 +78,7 @@ def _render_sky_counts_cached(
     density_factor: float,
     fov_deg2: float,
     faint_cutoff_mag: float,
+    bright_limit_mag: float | None,
     zero_point: float,
     exposure_sec: float,
     grid: RenderGrid,
@@ -94,9 +95,16 @@ def _render_sky_counts_cached(
     """
     size_v, size_u = grid.shape
     plane = np.zeros((size_v + 2 * margin, size_u + 2 * margin), dtype=np.float64)
-    # Cumulative count per square degree down to the faint cutoff, scaled to the
-    # frame's field of view and the local-density multiplier.
-    n_expected = 10.0 ** (a + b * faint_cutoff_mag) * density_factor * fov_deg2
+    # Cumulative count per square degree down to the faint cutoff, less the count to the
+    # bright limit when the scene sets one, scaled to the frame's field of view and the
+    # local-density multiplier.
+    counted = 10.0 ** (a + b * faint_cutoff_mag)
+    if bright_limit_mag is None:
+        bright_mag = _SKY_BRIGHT_CUTOFF_MAG
+    else:
+        bright_mag = bright_limit_mag
+        counted -= 10.0 ** (a + b * bright_limit_mag)
+    n_expected = counted * density_factor * fov_deg2
     if n_expected <= 0.0:
         return plane
     rng = np.random.default_rng(seed)
@@ -115,6 +123,7 @@ def _render_sky_counts_cached(
         (0.0, float(size_v)),
         (0.0, float(size_u)),
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
     )
     vs -= PIXEL_CENTER_TO_CORNER_PX
@@ -129,6 +138,7 @@ def _render_sky_counts_cached(
         seed=seed,
         star_density=n_expected / (grid.to_detector(size_v) * grid.to_detector(size_u)),
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
         rotation_deg=rotation_deg,
         grid=grid,
@@ -150,6 +160,7 @@ def _draw_sky_stars(
     u_range: tuple[float, float],
     *,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Draw sky stars' magnitudes and their uniform positions over a box.
@@ -165,12 +176,13 @@ def _draw_sky_stars(
         v_range: The box's ``(low, high)`` v bounds, in pixel corner coordinates.
         u_range: The box's ``(low, high)`` u bounds.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
 
     Returns:
         The magnitudes and the v and u positions, in pixel corner coordinates.
     """
-    lo = 10.0 ** (b * _SKY_BRIGHT_CUTOFF_MAG)
+    lo = 10.0 ** (b * bright_mag)
     hi = 10.0 ** (b * faint_cutoff_mag)
     u_draw = rng.uniform(lo, hi, size=n_stars)
     mags = np.log10(u_draw) / b if b != 0.0 else np.full(n_stars, faint_cutoff_mag)
@@ -191,6 +203,7 @@ def _sky_beyond_the_frame(
     seed: int,
     star_density: float,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
     rotation_deg: float,
     grid: RenderGrid,
@@ -230,6 +243,7 @@ def _sky_beyond_the_frame(
         seed: The sky realization's seed.
         star_density: The expected number of stars per square detector pixel.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
         rotation_deg: The roll in degrees, from ``+v`` toward ``+u``.
         grid: The render grid of the plane.
@@ -260,6 +274,7 @@ def _sky_beyond_the_frame(
         seed=seed,
         n_tile=star_density * _SKY_TILE_DETECTOR_PX**2,
         b=b,
+        bright_mag=bright_mag,
         faint_cutoff_mag=faint_cutoff_mag,
     )
     all_mags = np.concatenate([frame_stars[0], tile_stars[0]])
@@ -335,6 +350,7 @@ def _tile_stars(
     seed: int,
     n_tile: float,
     b: float,
+    bright_mag: float,
     faint_cutoff_mag: float,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
     """Draw the sky's stars beyond the frame, tile by tile, over a range.
@@ -350,6 +366,7 @@ def _tile_stars(
         seed: The sky realization's seed.
         n_tile: The expected number of stars per tile.
         b: Cumulative-count law slope per magnitude.
+        bright_mag: The bright magnitude the count integral starts at.
         faint_cutoff_mag: The faint magnitude the count integral is truncated at.
 
     Returns:
@@ -372,6 +389,7 @@ def _tile_stars(
                 (float(row * tile), float((row + 1) * tile)),
                 (float(col * tile), float((col + 1) * tile)),
                 b=b,
+                bright_mag=bright_mag,
                 faint_cutoff_mag=faint_cutoff_mag,
             )
             outside = (vs < 0.0) | (vs >= size_v) | (us < 0.0) | (us >= size_u)
@@ -425,6 +443,7 @@ def render_sky_counts(
     diffuse_flux_per_px: float,
     grid: RenderGrid,
     psf_sigma: float,
+    bright_limit_mag: float | None = None,
     rotation_deg: float = 0.0,
     margin: int = 0,
     shift_v: float = 0.0,
@@ -435,12 +454,12 @@ def render_sky_counts(
     The star count is drawn from ``log10 N(<m) = a + b*m`` per square degree,
     scaled by the frame's field of view (the detector pixel count times the
     angular pixel scale squared) and the ``density_factor`` multiplier, down to
-    the faint cutoff.  Every star renders through the same flux/point-mass path
-    as a catalog star, so the scene PSF shapes it.  A non-zero diffuse floor adds
-    a flat pedestal (the box-mean downsample leaves a constant unchanged, so it
-    is a per-detector-pixel level).  A camera roll turns the field about the frame
-    center, filling the corners the turn brings into view from beyond the unrolled
-    frame, and the shift then moves every star.
+    the faint cutoff, and from the bright limit when the scene sets one.  Every star
+    renders through the same flux/point-mass path as a catalog star, so the scene PSF
+    shapes it.  A non-zero diffuse floor adds a flat pedestal (the box-mean downsample
+    leaves a constant unchanged, so it is a per-detector-pixel level).  A camera roll
+    turns the field about the frame center, filling the corners the turn brings into
+    view from beyond the unrolled frame, and the shift then moves every star.
 
     A plane with a margin past the frame gets sky there too, at the same density
     and with the same floor.  The stars beyond the frame come from fixed tiles, each
@@ -461,6 +480,9 @@ def render_sky_counts(
             disables it).
         grid: The render grid of ``point_plane``.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+        bright_limit_mag: The magnitude of the brightest star drawn, so that the count
+            integral runs from there to the faint cutoff; None starts it at the
+            sampler's own bright bound, which leaves the law's bright stars in.
         rotation_deg: Camera-roll angle in degrees, from ``+v`` toward ``+u``.
         margin: How many pixels the plane extends past the frame on each side.
         shift_v: V shift (render-grid units) applied to every star after the roll.
@@ -480,6 +502,7 @@ def render_sky_counts(
         density_factor=float(density_factor),
         fov_deg2=fov_deg2,
         faint_cutoff_mag=float(faint_cutoff_mag),
+        bright_limit_mag=None if bright_limit_mag is None else float(bright_limit_mag),
         zero_point=float(zero_point),
         exposure_sec=float(exposure_sec),
         grid=grid,

@@ -857,6 +857,7 @@ def _render_sky(
         diffuse_flux_per_px=float(declared_value(sky, 'diffuse_e_per_px')),
         grid=grid,
         psf_sigma=psf_sigma,
+        bright_limit_mag=sky.bright_limit_vmag,
         rotation_deg=float(declared_value(scene, 'offset_rotation_deg')),
         margin=margin,
         shift_v=shift[0],

@@ -5370,7 +5370,9 @@ at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
 ``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
-per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
+per pixel on a CCD, DN per pixel on the Voyager vidicon). ``bright_limit_vmag`` draws only
+the stars fainter than that magnitude; a twin of a real frame sets it to the catalog's
+faint limit, so the law adds the stars missing from the catalog. The sky stars are
 contaminants: the navigator receives no catalog for them, and they render through the
 same flux and point-mass path as catalog stars.
 
