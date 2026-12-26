@@ -2186,9 +2186,10 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   ring is the core, two strands, and three-Gaussian dust envelope of
   ``f_ring_dusty_halo``, drawn on the image alone: none of it is in the ring catalog or
   the navigator's view. Its brightness at this lit-face phase of 35 degrees rests on
-  the g chosen for that scene, which was fitted at 156 degrees. Neither the F ring nor
-  the ringlet pulls the fit.
-- ``a_ring_low_opening`` draws the same rings at a ring opening of 2.5 degrees.
+  the g chosen for that scene, whose optical depths were fitted at a phase of 156
+  degrees. The fit is the same with and without the F ring and the ringlet.
+- ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
+  and Encke ringlet of its own, at a ring opening of 2.5 degrees.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
