@@ -619,7 +619,7 @@ class DiscPixels:
         n_disc: The pixels the backplane puts on the planet.
         n_valid: The pixels that pass every mask.
         n_saturated: The planet pixels that are saturated.
-        phase_deg: The mean phase angle, in degrees, over the pixels the fit uses.
+        phase_deg: The mean phase angle, in degrees, over the fit's pixels.
         inc: The incidence angle, in degrees, of every ``_DECIMATION``-th valid pixel
             in each direction.
         em: Their emission angles, in degrees.

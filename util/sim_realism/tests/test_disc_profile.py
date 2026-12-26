@@ -508,7 +508,7 @@ def _centered_discs(image_radius: float) -> tuple[np.ndarray, np.ndarray]:
 
 
 def test_a_limb_fit_that_loses_its_points_in_the_rejection_fails() -> None:
-    """A disc 6 px larger than the backplane's is no translation, so the clipping empties."""
+    """A disc 6 px larger than the backplane's cannot be a translation, so the clipping empties."""
     iof, disc = _centered_discs(116.0)
     found = limb_shift(
         iof, disc, np.zeros_like(disc), half_window=64.0, sides=(0.8, 1.0), edge_skip=40
