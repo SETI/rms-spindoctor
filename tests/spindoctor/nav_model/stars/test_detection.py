@@ -17,6 +17,7 @@ from spindoctor.nav_model.stars.detection import (
     DAOPHOT_DEFAULT_SHARPNESS_MAX,
     DAOPHOT_DEFAULT_SHARPNESS_MIN,
     DetectedSource,
+    _bleed_wake,
     _marginal_variance,
     _sharpness_roundness,
     apply_shape_cuts,
@@ -26,6 +27,7 @@ from spindoctor.nav_model.stars.detection import (
     detect_sources,
     masked_matched_filter_image,
     matched_filter_image,
+    moment_follows_bleed,
 )
 
 
@@ -507,3 +509,91 @@ def test_centroid_fit_masked_refuses_a_center_pinned_at_the_box_bound() -> None:
     ignored = np.zeros(box.shape, dtype=bool)
     ignored[:3] = True
     assert centroid_fit_masked(box, None, psf_sigma_px=2.0, ignored=ignored, max_core_px=7) is None
+
+
+def _bleeding_star(*, mirrored: bool, last: int = 10) -> tuple[np.ndarray, np.ndarray]:
+    """Return an 11x7 box holding a clipped star at (3.3, 3.2) and a column bleed, and its clip.
+
+    The bleed is a one-pixel clipped column running five rows below the core, with the
+    unclipped skirt of 60 DN beside it; ``mirrored`` also runs it above the core, so the
+    bleed is symmetric about the core and the star's center is the middle of the run.
+    ``last`` is the bleed's last row.
+    """
+    rows = np.arange(12, dtype=np.float64) - 0.5
+    cols = np.arange(8, dtype=np.float64) - 0.5
+    center_v = 5.3 if mirrored else 3.3
+    share_v = np.diff(erf((rows - center_v) / (np.sqrt(2.0) * 0.5))) / 2.0
+    share_u = np.diff(erf((cols - 3.2) / (np.sqrt(2.0) * 0.5))) / 2.0
+    box = 3.0e5 * share_v[:, None] * share_u[None, :] + 20.0
+    first = 1 if mirrored else 5
+    box[first : last + 1, 3] = 3687.0
+    for skirt in (2, 4):
+        box[first : last + 1, skirt] = np.maximum(box[first : last + 1, skirt], 800.0)
+    box = np.minimum(box, 3687.0)
+    return box, box >= 3687.0
+
+
+def test_centroid_fit_masked_centers_a_star_with_a_one_sided_bleed() -> None:
+    """The clipped column past the core is the bleed's wake, and it does not pull the center."""
+    box, clipped = _bleeding_star(mirrored=False)
+    center = centroid_fit_masked(box, clipped, psf_sigma_px=0.5, ignored=None, max_core_px=12)
+    assert center is not None
+    assert abs(center[0] - 3.3) < 0.15
+    assert abs(center[1] - 3.2) < 0.15
+
+
+def test_bleed_wake_is_the_narrow_run_past_the_core_and_its_skirt_row() -> None:
+    """The wake is the rows of the narrow run on one side of the widest rows, and one more."""
+    _box, clipped = _bleeding_star(mirrored=False)
+    wake = _bleed_wake(clipped)
+    assert wake is not None
+    assert np.flatnonzero(wake.any(axis=1)).tolist() == [5, 6, 7, 8, 9, 10]
+
+
+def test_bleed_wake_takes_the_unclipped_skirt_row_after_the_run() -> None:
+    """A run that ends inside the box has the unclipped row after it in its wake."""
+    _box, clipped = _bleeding_star(mirrored=False, last=9)
+    wake = _bleed_wake(clipped)
+    assert wake is not None
+    assert not clipped[10].any()
+    assert np.flatnonzero(wake.any(axis=1)).tolist() == [5, 6, 7, 8, 9, 10]
+
+
+def test_bleed_wake_is_none_for_a_symmetric_bleed() -> None:
+    """A bleed on both sides of the core has its center in the middle; nothing is left out."""
+    _box, clipped = _bleeding_star(mirrored=True)
+    assert _bleed_wake(clipped) is None
+
+
+def test_bleed_wake_is_none_for_a_round_clipped_core() -> None:
+    """A compact clipped core is not a bleed."""
+    _box, clipped = _clipped_star((3.31, 3.13), sigma_vu=(0.54, 0.54))
+    assert _bleed_wake(clipped) is None
+
+
+def test_moment_follows_a_one_sided_bleed() -> None:
+    """A bleed down one side of the core pulls its moment along it."""
+    _box, clipped = _bleeding_star(mirrored=False)
+    assert moment_follows_bleed(clipped, 5) is True
+
+
+def test_moment_does_not_follow_a_two_sided_bleed() -> None:
+    """A bleed the same length on both sides of the core has its moment at the star."""
+    _box, clipped = _bleeding_star(mirrored=True)
+    assert moment_follows_bleed(clipped, 5) is False
+
+
+def test_moment_follows_a_bleed_longer_on_one_side() -> None:
+    """A bleed two rows past the core on one side and six on the other pulls its moment."""
+    clipped = np.zeros((13, 7), dtype=bool)
+    clipped[2:13, 3] = True
+    clipped[4:7, 2:5] = True
+    assert moment_follows_bleed(clipped, 7) is True
+
+
+@pytest.mark.parametrize('width', [1, 2])
+def test_moment_follows_a_clipped_run_with_no_wider_core(width: int) -> None:
+    """A clipped column of one width all along has no core to tell from the run."""
+    clipped = np.zeros((13, 7), dtype=bool)
+    clipped[:, 3 : 3 + width] = True
+    assert moment_follows_bleed(clipped, 7) is True

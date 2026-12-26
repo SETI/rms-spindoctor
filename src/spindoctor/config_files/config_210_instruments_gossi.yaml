@@ -4,11 +4,14 @@
 instruments:
   galileo_ssi:
     data_units: raw_dn
-    extfov_margin_vu: [350, 350]
-    # The simulator's copy of the star width, in the pixels of a full frame: the navigator
-    # reads its own from star_photometry.psf_sigma below, per readout mode, and this
-    # value matches its full-frame one.  On a simulated summed frame the simulator takes
-    # half this width, 0.325 px, while the navigator uses 0.40 px on a real summed frame.
+    # The offset search's margin by image height: a summed frame (400 x 400) has twice the
+    # field of view per pixel of a full one, so it searches half the pixels for the same
+    # angle.  On the 21 summed truth frames this gave the same results as 350 px, 20% faster.
+    extfov_margin_vu: {400: [175, 175], 800: [350, 350]}
+    # The simulator's own star width, in the pixels of a full frame: the navigator reads
+    # its own from star_photometry.psf_sigma below, per readout mode.  On a simulated
+    # summed frame the simulator takes half this width, 0.325 px, while the navigator uses
+    # 0.40 px on a real summed frame.
     star_psf_sigma: 0.65
     # Fraction of the offset window, per axis, inside which
     # StarUniqueMatchNav believes a lone star, in (0, 1].  Not measured on
@@ -76,8 +79,8 @@ instruments:
       # Fit: 6.16e6 DN/s for V = 0 and B - V = 0 through CLEAR at 10K (+-0.14 mag, 75 stars
       # with a measured color), times the 38.7 e-/DN of 10K; a star of the default class
       # (G0, B - V 0.59) gives 7.7e6 DN/s.  Klaasen et al. 1999's absolute response (Table
-      # 2) gives 5.9e6 DN/s.  The scale is the 1992 frames': the 1990 frames read 0.4-1.7 mag
-      # fainter at the same settings, unexplained (#1211).
+      # 2) gives 5.9e6 DN/s.  The scale is the 1992 frames' (no cover); the frames taken
+      # through the front aperture cover read fainter, and aperture_cover below accounts for it.
       flux_unit: electrons
       flux_per_s_vmag0: 2.385e+08
       # Klaasen 1993 (JPL D-5880, Tables 3-1 and 3-2): 38.7 e-/DN at 10K and the published
@@ -118,6 +121,23 @@ instruments:
       # filters are too few to measure a color term of their own, so every filter takes
       # this one.
       color_term: -0.41
+      # The camera flew with a deployable quartz dust cover over its front aperture, to protect
+      # the exterior optics from contamination early in the mission, and the cover was kept in
+      # place until just before the Gaspra encounter (NSSDCA experiment 1989-084B-10, after
+      # Belton et al. 1992, Space Sci. Rev. 60, 413).  The Earth-1 frames were corrected for the
+      # cover's transmission, aperture, and ghost images (Helfenstein et al. 1993, LPSC XXIV,
+      # 635, whose transmission functions are those of JPL D-5880).  The stars of the 1990
+      # frames, taken with the cover on, read 1.46 mag fainter than those of 1992 at the same
+      # settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6 frames against
+      # -16.82 over 265 stars), the same within a weak check in RED, so the transmission is
+      # 10**(-0.4 * 1.46).  None of these sources states a transmission, and none gives the
+      # date the cover came off.  The end time is the start of the Gaspra encounter's
+      # attitude kernels, 1991-10-28; no kernel gives the pointing of a frame between
+      # 1990-12-17 and then, so no frame that can be navigated lies in the interval where the
+      # true date falls, and the choice of date changes none.
+      aperture_cover:
+        end_time: '1991-10-28'
+        transmission: 0.2606
       # Klaasen et al. 1999 (Table 3): 2.5 log10 of each filter's solar filter factor.  The
       # stars through filters (count beside each) are too few to measure an offset, and are
       # mostly hot Pleiades members, far bluer than the Sun.
@@ -130,11 +150,14 @@ instruments:
         IR-7560: 3.99   # no stars
         IR-8890: 5.68   # 3 stars
         IR-9680: 5.77   # 5 stars
-      # Gaussian sigma of a star, in the frame's own pixels.  FULL: the median of 520
-      # unsaturated stars on 76 full frames (p16-p84 0.41-1.09); the core is about 0.4 px
-      # across and 1.0 px along the direction of smear, and Klaasen et al. 1999's
-      # line-spread FWHM of 1.39 px is sigma 0.59.  SUMMED: the median of 21 unsaturated
-      # stars on 9 summed frames (p16-p84 0.28-0.54).
+      # Gaussian sigma of a star, in the frame's own pixels.  FULL: the static optics core
+      # measured across the lines, 0.40 px (the median of unsaturated, isolated stars on the
+      # 0.1 s full frames, whose across-line width stays 0.34-0.45 px at every exposure; the
+      # summed frames read 0.39 px from 33 stars, and Klaasen et al. 1999's line-spread FWHM
+      # of 1.39 px is sigma 0.59).  Image motion along the lines widens a star on longer
+      # exposures by an amount that differs from frame to frame (compact stars on some 0.8 s
+      # frames, streaks of 8-10 px on others), and this width does not include it.  SUMMED:
+      # the median of 21 unsaturated stars on 9 summed frames (p16-p84 0.28-0.54).
       psf_sigma:
-        FULL: 0.65
+        FULL: 0.40
         SUMMED: 0.40
