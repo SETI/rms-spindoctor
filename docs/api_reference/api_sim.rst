@@ -433,6 +433,16 @@ spindoctor.sim.render.rings
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.render.rings.plane
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.rings.optical_depth
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 .. automodule:: spindoctor.sim.render.rings.profiles
    :members:
    :undoc-members:

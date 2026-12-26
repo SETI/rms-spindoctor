@@ -35,6 +35,7 @@ from spindoctor.sim.render.rings import placement as placement_module
 from spindoctor.sim.render.rings import render as render_module
 from spindoctor.sim.render.rings.curved import CURVATURE_TOLERANCE, find_curved_pixels
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.plane import RadialReach, RingDrawing, exact_radius_of, ring_plane
 from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid, sun_for_ring_elevation
 from spindoctor.sim.render.stages import RenderGrid
@@ -201,7 +202,7 @@ def test_feature_annulus_bounding_matches_full_grid_evaluation(
         placement_module, 'feature_radial_bounds', lambda *_a, **_k: (0.0, math.inf)
     )
     monkeypatch.setattr(
-        render_module._RadialReach,
+        RadialReach,
         'box',
         lambda _reach, _r_outer: (slice(0, shape[0]), slice(0, shape[1])),
     )
@@ -1280,14 +1281,22 @@ def test_a_perspective_pixel_whose_model_reaches_past_its_candidates_is_straight
     """
     view = RingProjection(30.0, 60.0, distance=4.0)
     center = 1.5
-    r, _lam, scale, _xy = render_module._ring_plane_grid(
-        (5, 5), center_v=center, center_u=center, projection=view
+    drawing = RingDrawing(
+        shape=(5, 5),
+        center_v=center,
+        center_u=center,
+        projection=view,
+        grid=RenderGrid((5, 5)),
+        km_per_pixel=1.0,
+        epoch=0.0,
+        time=0.0,
     )
+    plane = ring_plane(drawing)
     curved = find_curved_pixels(
-        r,
-        scale,
+        plane.r,
+        plane.radial_scale,
         np.array([12]),
         np.array([np.inf]),
-        exact_radius=render_module._exact_radius_of(center, center, view),
+        exact_radius=exact_radius_of(drawing),
     )
     assert 12 not in curved.pixels
