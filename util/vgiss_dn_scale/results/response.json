@@ -995,7 +995,7 @@
           "median_predicted_dn": 239.7797702606834,
           "median_ratio": 0.9415123203355572,
           "pixels": 121042,
-          "saturated_fraction": 0.12019622757524306
+          "saturated_fraction": 0.2588853455825251
         },
         {
           "frames": 17,
@@ -1004,7 +1004,7 @@
           "median_predicted_dn": 271.2167480062655,
           "median_ratio": 0.9090130053736066,
           "pixels": 943328,
-          "saturated_fraction": 0.6952614779164374
+          "saturated_fraction": 0.7913959937582686
         },
         {
           "frames": 0,
@@ -1095,7 +1095,7 @@
           "median_predicted_dn": 236.6108046821001,
           "median_ratio": 0.9418291391815967,
           "pixels": 190289,
-          "saturated_fraction": 0.002758014253715528
+          "saturated_fraction": 0.0024226308404584605
         },
         {
           "frames": 38,
@@ -1104,7 +1104,7 @@
           "median_predicted_dn": 267.94210115309363,
           "median_ratio": 0.9249665695856815,
           "pixels": 254262,
-          "saturated_fraction": 0.4801718401658229
+          "saturated_fraction": 0.5864423311387467
         },
         {
           "frames": 4,
@@ -1113,7 +1113,7 @@
           "median_predicted_dn": 314.15404419259005,
           "median_ratio": 0.7922643555094431,
           "pixels": 12890,
-          "saturated_fraction": 0.7299040798539835
+          "saturated_fraction": 0.8993793638479441
         }
       ],
       "frames": 154
@@ -1172,7 +1172,7 @@
           "median_predicted_dn": 163.48894306038753,
           "median_ratio": 0.9990387105537988,
           "pixels": 1096652,
-          "saturated_fraction": 2.278013071443277e-05
+          "saturated_fraction": 3.191532044805462e-05
         },
         {
           "frames": 58,
@@ -1181,7 +1181,7 @@
           "median_predicted_dn": 187.71732882411987,
           "median_ratio": 0.9894973640772841,
           "pixels": 1169814,
-          "saturated_fraction": 5.8259836961699313e-05
+          "saturated_fraction": 0.00020345114693446994
         },
         {
           "frames": 47,
@@ -1190,7 +1190,7 @@
           "median_predicted_dn": 212.5203437956923,
           "median_ratio": 0.9784658050309566,
           "pixels": 765340,
-          "saturated_fraction": 0.0051068147158194405
+          "saturated_fraction": 0.005445945592808425
         },
         {
           "frames": 37,
@@ -1199,7 +1199,7 @@
           "median_predicted_dn": 233.89797649865835,
           "median_ratio": 0.9688571452701427,
           "pixels": 541189,
-          "saturated_fraction": 0.08441690768347145
+          "saturated_fraction": 0.10029398232410489
         },
         {
           "frames": 22,
@@ -1208,7 +1208,7 @@
           "median_predicted_dn": 262.0170059802697,
           "median_ratio": 0.9468609634201537,
           "pixels": 1124228,
-          "saturated_fraction": 0.4148841096596431
+          "saturated_fraction": 0.7823128404558506
         },
         {
           "frames": 3,
@@ -1217,7 +1217,7 @@
           "median_predicted_dn": 304.1834906878217,
           "median_ratio": 0.8209153675191716,
           "pixels": 1734,
-          "saturated_fraction": 0.627669452181987
+          "saturated_fraction": 0.8350634371395617
         }
       ],
       "frames": 144
@@ -1303,7 +1303,7 @@
           "median_predicted_dn": 237.61288037370417,
           "median_ratio": 0.9610225989561507,
           "pixels": 189527,
-          "saturated_fraction": 0.054009786348363495
+          "saturated_fraction": 0.03037034301181362
         },
         {
           "frames": 31,
@@ -1312,7 +1312,7 @@
           "median_predicted_dn": 266.20607326190975,
           "median_ratio": 0.9492031981835408,
           "pixels": 626335,
-          "saturated_fraction": 0.8602280213950624
+          "saturated_fraction": 0.9007719511124238
         },
         {
           "frames": 0,
