@@ -3670,10 +3670,8 @@ the cameras the frames come from.
 (``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
 passband table gives the solar-weighted mean wavelength of the scene's combination; the
 Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
-camera gives the wavelength stated by its entry for the filter, a published value: the
-center wavelengths of the Voyager ISS filters (:ref:`Voyager ISS chapter
-<vgiss-filter-wavelengths>`) and the Galileo SSI filters (:ref:`Galileo SSI chapter
-<gossi-filter-wavelengths>`), and the pivot wavelength of LORRI's one passband. A scene that
+camera gives the wavelength stated by its entry for the filter, a published value given
+with its source in the camera's instrument chapter. A scene that
 names no filter takes its camera's clear combination. The curve whose wavelength is nearest
 applies. A camera or filter that has no effective wavelength takes the row's default curve,
 which for Saturn is the CL1+CL2 curve.
@@ -6464,18 +6462,20 @@ for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars
 star zero point fit, at which the table's rate for a surface agrees with the stars'
 calibrated rates (see :ref:`the Cassini ISS chapter <coiss-effective-wavelengths>`). A
 scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
-that leaves out both takes the camera's default body, Saturn for Cassini. The Galileo SSI
-camera states 5.2 AU, the range of its published table, and takes Jupiter. A camera without a
+that leaves out both takes the camera's default body, ``filters.default_sun_distance_body``.
+A camera without a
 reference distance keeps the nominal scale its instrument entry declares
 (``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
-haze whose block sets its own keys does not depend on the filter, and neither do body
-photometry, star color, or the PSF.
+haze whose block sets its own keys does not depend on the filter, and neither do star
+color or the PSF. A filter changes a body's photometry only by choosing, for a body whose
+albedo-table row holds measured Minnaert curves at several wavelengths, the curve nearest
+the filter's wavelength (see :ref:`the Minnaert curves <sim-minnaert-curves>`).
 
 ``optics_cover`` closes the camera's protective optics cover, false by default. A camera
-whose entry states ``filters.optics_cover_factor`` (the Galileo SSI camera, see :ref:`its
-chapter <gossi-optics-cover>`) takes it: the surface rate of the scene's filter and the star
+whose entry states ``filters.optics_cover_factor`` takes it, with the factor's source in
+the camera's instrument chapter: the surface rate of the scene's filter and the star
 zero point are multiplied by the factor of that filter, the rate with the cover on over the
 rate with it off. A scene that sets it on another camera, or renders through the vidicon
 chain, is a validation error.

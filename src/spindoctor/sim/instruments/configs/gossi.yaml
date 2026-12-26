@@ -168,8 +168,8 @@ gossi:
   # square of the scene's Sun distance from the table's 5.2 AU, as the Cassini entries'
   # rates do (#1701).  A scene takes Jupiter's distance unless it states one.
   #
-  # The Venus and Earth frames of 1990 were taken through the optics cover.  The
-  # report's Table 3-9 on report page 28, "SSI Sensitivity in Radiometric Units with
+  # The report states that early flight data may be taken with the cover still in place
+  # (report page 27).  Its Table 3-9 on report page 28, "SSI Sensitivity in Radiometric Units with
   # Optics Cover On (gain state 2)", gives DN per ms of a surface of unit reflectivity at
   # 5.2 AU: CLEAR 12.46, GREEN 2.063, RED 2.336, VIOLET 0.2002, IR-7560 0.3259, IR-9680
   # 0.03466, IR-7270 0.1913, and IR-8890 0.04817.  optics_cover_factor is each value over

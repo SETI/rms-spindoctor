@@ -312,8 +312,8 @@ class DetectorOverride:
     )
     optics_cover: Bool | None = optional(
         'truth',
-        "Whether the camera's protective optics cover was closed, as on the Galileo SSI "
-        "frames of 1990. The cover dims the surfaces and the stars by the camera's "
+        "Whether the camera's protective optics cover was closed. The cover dims the "
+        "surfaces and the stars by the camera's "
         "published factor for the scene's filter. Only a camera whose instrument entry "
         'states the cover takes it.',
         default=False,
