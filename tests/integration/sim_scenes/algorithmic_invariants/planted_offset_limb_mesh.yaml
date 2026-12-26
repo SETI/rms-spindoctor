@@ -12,24 +12,30 @@ exposure_sec: 0.18
 # broadband combination and 0.18 s is its median exposure.
 detector:
   filter: CL1+CL2
-# The matched-mesh fixture: mesh vs mesh, same pose.  A well-resolved irregular
-# (mesh) body at low phase whose render and navigation geometry are the same mesh + pose, so
-# the resolved-mesh limb path is exact by construction.  NavModelBodySimulated
-# emits a LIMB_ARC from the rendered silhouette boundary; with the predicted mesh
-# identical to the rendered one, BodyLimbNav's distance-transform fit aligns the
-# two silhouettes and recovers the planted offset to a few tenths of a pixel.
-# The body is large (134 px across its long axis), and the phase is 30 deg so
-# most of the boundary is the sunward lit limb (a sharp image edge) rather than
-# terminator.  The full ensemble also recovers via the disc correlation, so this
-# doubles as a disc scene; the dedicated test pins BodyLimbNav to prove the mesh-limb
-# path.
+# A well-resolved irregular (mesh) body at low phase, drawn as a lumpy mesh at a
+# three-axis pose.  The body is large (134 px across its long axis), and the phase is
+# 30 deg so most of the boundary is the sunward lit limb (a sharp image edge) rather than
+# terminator.  The navigator has no shape model: it predicts Janus as an ellipsoid of the
+# semi-axes the scene states, with those axes along the mesh's, as a real frame takes a
+# body's orientation from the kernels, so the mesh's relief is the shape mismatch the
+# scene measures.
+#
+# The production body model withholds the limb and the disc of this frame (#1604).  It
+# divides Janus's 3.5 km ellipsoid residual by the km-per-pixel scale at the limb, and
+# that scale reads 0.98 km/px where the frame's is 1.52 km/px, because it counts the
+# off-silhouette samples of each limb pixel as zero.  The limb uncertainty comes out at
+# 3.57 px, over the navigator's 3 px limit, so the model emits only the blob and a
+# terminator arc that the reliability gate drops.  An ellipsoid Janus of the same size
+# draws the same gate.  BodyLimbNav and BodyDiscCorrelateNav do not return a result on any
+# of the 24 draws sim_truth describes, so the scene does not exercise the mesh limb fit.
+# The blob carries the frame, a low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22
+# times its reported sigma.
 #
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
 # semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled
 # to a mean of 59.2 px.  At the stated range of 253,500 km and the Cassini NAC plate scale
 # of 6.0 urad (1.2376 arcsec) the scale is 1.52 km/px along every axis.  Its catalog limb
-# uncertainty is then 2.30 px, under the navigator's 3 px limit, and the navigator emits
-# a limb and a disc for it, as it would for a real Janus frame at that scale.  Without a
+# uncertainty at that scale is 2.30 px, under the navigator's 3 px limit.  Without a
 # range, the body-shape rule would place the polar radius (76.3 km) across the 66.7 px
 # semi-axis a, 1.14 km/px, which puts the limb uncertainty at 3.06 px and withholds the
 # limb and disc.  Hyperion at this size would be 4.27 px, and the navigator withholds the
@@ -57,18 +63,12 @@ artifacts:
 offset_v: 1.43
 offset_u: -0.61
 offset_rotation_deg: 0.0
-# Measured outcome over 24 draws: success at medium tier.  The fused answer lands 0.108 to
-# 0.117 px from the planted offset at 0.11 to 0.12 times the reported sigma.  The disc
-# correlation lands 0.069 to 0.076 px off, the limb fit 0.359 to 0.392 px, and the blob
-# 0.669 to 0.673 px.
+# Measured outcome over 24 draws: success at low tier.  The blob is the only technique
+# that returns a result, and the fused answer is its.  It lands 0.679 to 0.749 px from
+# the planted offset, at 0.20 to 0.22 times the reported sigma.
 expected:
   status: success
   techniques:
+    # The blob of the mesh, against the ellipsoid the navigator predicts.
     fused:
-      tolerance: {error_px: 0.116, worst_px: 0.117, spread_px: 0.008, margin_px: 0.05}
-    # algorithmic_invariants, one technique navigated alone.  StarRefineNav is read from
-    # the fused run, because it needs the pass-1 prior.  The ellipsoid full-disc blob and
-    # limb scenes, and the 120 deg crescents, carry a known error instead (see
-    # KNOWN_ERRORS).
-    BodyLimbNav:
-      tolerance: {error_px: 0.366, worst_px: 0.392, spread_px: 0.033, margin_px: 0.08}
+      known_error: {smallest: 0.679, largest: 0.749, margin: 0.05, low: 0.629, high: 0.799}
