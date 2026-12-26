@@ -536,39 +536,36 @@ can tell the four cameras apart. The entry states ``data_units: calibrated_if``,
 of the GEOMED product and of each camera's block, so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-11-26 record in ``util/sim_realism/realism_results/``). The two
+(the 2026-12-26 record in ``util/sim_realism/realism_results/``). The two
 entries without a library frame have no row.
 
-* ``vgiss_1_wac``, two Saturn frames. The simulated sky noise is 1.8e-3 I/F
-  against 1.7e-3 real (W1/IQR 0.60, over 478 simulated and 409 real sky patches),
-  the sky level above the floor is 6.8e-3 against 5.7e-3 I/F (W1/IQR 1.03), and
-  the noise at signal is 1.9e-3 against 2.1e-3 I/F (W1/IQR 0.59). One of the two
+* ``vgiss_1_wac``, two Saturn frames. The simulated sky noise is 1.4e-3 I/F
+  against 1.7e-3 real (W1/IQR 0.88, over 422 simulated and 409 real sky patches),
+  the sky level above the floor is 6.8e-3 against 5.7e-3 I/F (W1/IQR 1.05), and
+  the noise at signal is 1.3e-3 against 2.1e-3 I/F (W1/IQR 2.1). One of the two
   frames is filled by Saturn's cloud deck, so its darkest quarter of tiles is
   cloud.
 * ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets
   the frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky
-  noise is 1.5e-2 I/F against 6.9e-3 real (W1/IQR 6.3, over 239 simulated and 203 real
-  sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 3.9),
-  and the noise at signal is 1.5e-2 against 9.0e-3 I/F (W1/IQR 4.9). The simulated sky
-  is about 2.2 times as noisy as the real one (sigma ratio 2.19 on the frame). The
+  noise is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 206 simulated and 203 real
+  sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 4.0),
+  and the noise at signal is 1.1e-2 against 9.0e-3 I/F (W1/IQR 1.2). The simulated sky
+  is about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The
   realism match's star cutouts are its own, separate from the kernel fit's under PSF
   kernel below: the real frame gives 6 (EE50 median 1.25 px), and its matched frame,
-  which holds the field's catalog stars, gives 5 (1.08 px). One frame pair leaves the
+  which holds the field's catalog stars, gives 6 (1.13 px). One frame pair leaves the
   PSF unconstrained. On the real frame the star-field fit locks at 0.95 on 7 of 19
   predicted stars, and on the matched frame at 0.94 on 8 of 8.
 
-The simulated sky noise is 1.8e-3 I/F on the wide angle camera and 1.5e-2 on the narrow
+The simulated sky noise is 1.4e-3 I/F on the wide angle camera and 1.1e-2 on the narrow
 angle camera, against 1.7e-3 and 6.9e-3 real: the real narrow angle frame's sky is about
 four times as noisy as the wide angle frames'. The read noise of each simulated camera is
 measured on that camera's raw dark frames (see Read noise below), and the realism match does
-not set it. The sky comparisons of both cameras are not like for like. The real frames are
-resampled from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
-neighboring pixels, so the paired-difference estimate reads their noise about a third low.
-The matched scenes turn on the simulator's resample texture, a subpixel warp of 0.3 pixel
-that does not interpolate the raw grid, and they draw the read noise on the GEOMED grid, so
-the simulated sky noise carries the raw read noise with little smoothing: it is 2.2 times
-the real narrow angle frame's, and the wide angle frames agree within 7%. A model that draws
-the noise on the raw grid and resamples it would correlate it as the product does.
+not set it. The real frames are resampled from the 800 by 800 raw grid onto the 1000 by 1000
+GEOMED grid, which correlates neighboring pixels. The matched scenes are full frames that
+the simulator draws on the raw grid and resamples the same way (see Raw grid), so the paired-difference
+estimate of the sky noise reads the correlated noise on both sides. The simulated sky noise is
+0.80 times the real wide angle frames' and 1.5 times the real narrow angle frame's.
 
 .. The read noise match is tracked as issue #1700.
 

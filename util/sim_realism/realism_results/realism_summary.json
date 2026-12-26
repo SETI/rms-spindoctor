@@ -1,6 +1,6 @@
 {
-  "code_commit": "40d1acc061171c1c9fbfb435c47332cdf6b49b94",
-  "code_dirty": true,
+  "code_commit": "b8d5055194321e09675abcb2b51d99964b16547a",
+  "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
       "catalog_defaults": {
@@ -3216,8 +3216,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.125,
           "support": "limited",
-          "w1": 0.0840819,
-          "w1_normalized": 0.672655
+          "w1": 0.0636595,
+          "w1_normalized": 0.509276
         }
       },
       "disc_profiles": {},
@@ -3229,7 +3229,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0140281,
-          "sim_median": 0.00200401,
+          "sim_median": 0.0390782,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3253,7 +3253,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.124945,
-          "sim_median": 0.0120785,
+          "sim_median": 0.0908175,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3265,7 +3265,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.00752625,
-          "sim_median": 0.00411405,
+          "sim_median": 0.00355375,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3277,7 +3277,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.042816,
-          "sim_median": 0.00462391,
+          "sim_median": 0.00455802,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3285,38 +3285,38 @@
         "signal_sigma": {
           "n_real": 1224,
           "n_real_frames": 2,
-          "n_sim": 1432,
+          "n_sim": 1260,
           "n_sim_frames": 2,
           "real_iqr": 0.00036768,
           "real_median": 0.0021327,
-          "sim_median": 0.00184654,
+          "sim_median": 0.00134604,
           "support": "limited",
-          "w1": 0.000217431,
-          "w1_normalized": 0.59136
+          "w1": 0.000776338,
+          "w1_normalized": 2.11145
         },
         "sky_mean_minus_floor": {
           "n_real": 409,
           "n_real_frames": 2,
-          "n_sim": 478,
+          "n_sim": 422,
           "n_sim_frames": 2,
           "real_iqr": 0.00130403,
           "real_median": 0.00574759,
-          "sim_median": 0.00682611,
+          "sim_median": 0.00681176,
           "support": "limited",
-          "w1": 0.00133924,
-          "w1_normalized": 1.02701
+          "w1": 0.00136935,
+          "w1_normalized": 1.0501
         },
         "sky_sigma": {
           "n_real": 409,
           "n_real_frames": 2,
-          "n_sim": 478,
+          "n_sim": 422,
           "n_sim_frames": 2,
           "real_iqr": 0.0003711,
           "real_median": 0.00168972,
-          "sim_median": 0.00181454,
+          "sim_median": 0.00135049,
           "support": "limited",
-          "w1": 0.000223658,
-          "w1_normalized": 0.60269
+          "w1": 0.00032585,
+          "w1_normalized": 0.878064
         }
       },
       "fom7_rows": [],
@@ -3375,13 +3375,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 205,
             "n_real_patches": 205,
-            "n_sim_kept": 239,
-            "n_sim_patches": 239,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00471763,
             "real_step_dn": null,
-            "sigma_ratio": 1.09,
-            "sim_level": 0.00681662,
+            "sigma_ratio": 0.795,
+            "sim_level": 0.00680943,
             "sim_step_dn": null,
             "status": "not_judged"
           },
@@ -3391,13 +3391,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 204,
             "n_real_patches": 204,
-            "n_sim_kept": 239,
-            "n_sim_patches": 239,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00476189,
             "real_step_dn": null,
-            "sigma_ratio": 1.05,
-            "sim_level": 0.00683461,
+            "sigma_ratio": 0.796,
+            "sim_level": 0.00681411,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -3427,8 +3427,8 @@
           "n_sim_frames": 1,
           "real_iqr": 1.0,
           "support": "unsupported",
-          "w1": 0.161413,
-          "w1_normalized": 0.161413
+          "w1": 0.150911,
+          "w1_normalized": 0.150911
         }
       },
       "disc_profiles": {},
@@ -3440,7 +3440,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0160321,
-          "sim_median": 0.00200401,
+          "sim_median": 0.0390782,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3452,7 +3452,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.8e-05,
-          "sim_median": 2.5e-05,
+          "sim_median": 2.9e-05,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3464,7 +3464,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.144568,
-          "sim_median": 0.018233,
+          "sim_median": 0.114104,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3476,7 +3476,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0302,
-          "sim_median": 0.0294761,
+          "sim_median": 0.02629,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3488,7 +3488,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0447,
-          "sim_median": 0.0341545,
+          "sim_median": 0.0325132,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3496,47 +3496,47 @@
         "signal_sigma": {
           "n_real": 606,
           "n_real_frames": 1,
-          "n_sim": 717,
+          "n_sim": 618,
           "n_sim_frames": 1,
           "real_iqr": 0.00135819,
           "real_median": 0.0090158,
-          "sim_median": 0.0153292,
+          "sim_median": 0.0106204,
           "support": "unsupported",
-          "w1": 0.0066963,
-          "w1_normalized": 4.9303
+          "w1": 0.00161432,
+          "w1_normalized": 1.18858
         },
         "sky_mean_minus_floor": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 239,
+          "n_sim": 206,
           "n_sim_frames": 1,
           "real_iqr": 0.00685806,
           "real_median": 0.0208794,
-          "sim_median": 0.0473958,
+          "sim_median": 0.0471772,
           "support": "unsupported",
-          "w1": 0.0269269,
-          "w1_normalized": 3.92631
+          "w1": 0.0271145,
+          "w1_normalized": 3.95367
         },
         "sky_sigma": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 239,
+          "n_sim": 206,
           "n_sim_frames": 1,
           "real_iqr": 0.00134157,
           "real_median": 0.00687247,
-          "sim_median": 0.0150237,
+          "sim_median": 0.0105415,
           "support": "unsupported",
-          "w1": 0.00847909,
-          "w1_normalized": 6.32028
+          "w1": 0.00383987,
+          "w1_normalized": 2.86222
         },
         "star_ee50": {
           "n_real": 6,
           "n_real_frames": 1,
-          "n_sim": 5,
+          "n_sim": 6,
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.2523,
-          "sim_median": 1.07844,
+          "sim_median": 1.1296,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3544,11 +3544,11 @@
         "star_ee80": {
           "n_real": 6,
           "n_real_frames": 1,
-          "n_sim": 5,
+          "n_sim": 6,
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 2.20438,
-          "sim_median": 1.77577,
+          "sim_median": 1.89158,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3595,11 +3595,11 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.8926587798243595,
+          "median_residual_px": 0.49983904675139174,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
-          "n_triplets_evaluated": 1036,
+          "n_triplets_evaluated": 1074,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -3608,22 +3608,22 @@
         },
         {
           "brightness_margin_mag": -1.9000932665595034,
-          "confidence": 0.7681765262638511,
+          "confidence": 0.7682838473988447,
           "detection_peak_ratio": 0.0,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
           "predicted_snr": 131.24002680845524,
-          "residual_px": 0.13659573366625694,
+          "residual_px": 0.12583234564068435,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9099318034952688,
+          "confidence": 0.9269749782755439,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.8767869961035044,
+          "median_pos_err_px": 0.5949081144655857,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.6293389991350165,
+          "residual_scatter_px": 0.561021763160812,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3684,13 +3684,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
-            "n_sim_kept": 239,
-            "n_sim_patches": 239,
+            "n_sim_kept": 206,
+            "n_sim_patches": 206,
             "noise_dn": null,
             "real_level": 0.0204794,
             "real_step_dn": null,
-            "sigma_ratio": 2.19,
-            "sim_level": 0.0473958,
+            "sigma_ratio": 1.53,
+            "sim_level": 0.0471772,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -6396,5 +6396,5 @@
       }
     }
   },
-  "runtime_sec": 6063.7
+  "runtime_sec": 4164.2
 }
