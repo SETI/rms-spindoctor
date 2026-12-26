@@ -76,6 +76,84 @@ def test_a_raw_pixel_maps_to_its_marks_geomed_place(rmap: RawGridMap) -> None:
     assert np.hypot(*(rmap.raw_to_geo[:, iv, iu] - mark[1:3])) < 3.0
 
 
+CAMERAS = ('vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac')
+
+
+def _orientations(rmap: RawGridMap) -> tuple[np.ndarray, np.ndarray]:
+    """The signed area of each mesh triangle on the GEOMED grid and on the raw grid."""
+
+    def area(nodes: np.ndarray) -> np.ndarray:
+        a, b, c = (nodes[rmap.triangles[:, k]] for k in range(3))
+        signed: np.ndarray = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (
+            c[:, 0] - a[:, 0]
+        )
+        return signed
+
+    return area(rmap.nodes_geo), area(rmap.nodes_raw)
+
+
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_no_triangle_of_the_mesh_folds(camera: str) -> None:
+    """Every triangle keeps its orientation from the GEOMED grid to the raw grid."""
+    geo, raw = _orientations(raw_grid_map(camera, 800, 1000))
+    assert int(np.count_nonzero(np.sign(geo) != np.sign(raw))) == 0
+
+
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_the_mesh_spans_the_whole_raw_grid(camera: str) -> None:
+    """No raw pixel center lies beyond the mesh, so every raw pixel has a GEOMED place."""
+    assert bool(np.isfinite(raw_grid_map(camera, 800, 1000).raw_to_geo).all())
+
+
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_a_point_returns_to_its_place_through_the_raw_grid(camera: str) -> None:
+    """A GEOMED point carried to the raw grid and back moves under a millionth of a pixel.
+
+    The two directions share one set of triangles, so the round trip is exact to round-off
+    over the frame, interior and edges alike (measured maximum 6e-13 px).
+    """
+    rmap = raw_grid_map(camera, 800, 1000)
+    axis = np.arange(0.0, 1000.0, 7.5)
+    points = np.array([(v, u) for v in axis for u in axis])
+    raw = rmap.geo_to_raw_at(points)
+    inside = np.isfinite(raw[:, 0]) & (raw.min(axis=1) >= 0.0) & (raw.max(axis=1) <= 799.0)
+    back = rmap.raw_to_geo_at(raw[inside])
+    assert float(np.abs(back - points[inside]).max()) < 1e-6
+
+
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_a_source_near_a_frame_edge_keeps_its_flux(camera: str) -> None:
+    """A Gaussian near each frame edge keeps its flux through the raw grid and back, to 3%.
+
+    The sources sit just inside the covered border at three places along each edge.  The
+    measured range of the flux ratio is 0.975 to 1.028, from the bilinear resample of a
+    1.5 px Gaussian.
+    """
+    rmap = raw_grid_map(camera, 800, 1000)
+    covered = rmap.covered
+    gv, gu = np.mgrid[0:1000, 0:1000].astype(np.float64)
+    sources = []
+    for along in (200, 500, 800):
+        for line, at in ((covered[:, along], 'v'), (covered[along, :], 'u')):
+            rows = np.flatnonzero(line)
+            for index in (rows[0] + 8, rows[-1] - 8):
+                sources.append((index, along) if at == 'v' else (along, index))
+    image = np.zeros((1000, 1000))
+    for v, u in sources:
+        image += np.exp(-((gv - v) ** 2 + (gu - u) ** 2) / (2.0 * 1.5**2))
+    signal, _ = integrate_to_raw(image, image * 0.0, rmap, factor=1)
+    back = resample_to_geomed(signal, rmap, fill=0.0)
+    worst = max(
+        abs(
+            back[v - 10 : v + 11, u - 10 : u + 11].sum()
+            / image[v - 10 : v + 11, u - 10 : u + 11].sum()
+            - 1.0
+        )
+        for v, u in sources
+    )
+    assert worst < 0.03
+
+
 def test_integrating_a_constant_plane_keeps_the_constant(rmap: RawGridMap) -> None:
     """A raw pixel keeps the DN of a uniform frame, as the archive's resample does."""
     plane = np.full((4000, 4000), 7.0)
@@ -195,3 +273,30 @@ def test_the_reseau_scars_of_a_raw_frame_sit_at_its_raw_marks() -> None:
     frame = _telemetry_frame({'reseau_scars': {'probability': 1.0}})
     apply_telemetry(frame)
     assert frame.truth['artifacts']['reseau_scars']['marks'] > 150
+
+
+def _border_pixels_are_the_marker(frame: SimFrame, rmap: RawGridMap) -> bool:
+    """Whether every product pixel the raw frame does not cover holds the marker, 0."""
+    return bool((frame.signal[~rmap.covered] == 0.0).all())
+
+
+def test_line_garble_leaves_the_uncovered_border_at_the_marker() -> None:
+    """Garbled lines write only covered pixels, and the record starts each at a covered one."""
+    frame = _telemetry_frame({'line_garble': {'expected_events': 400.0}})
+    rmap = frame.raw_grid
+    assert rmap is not None
+    apply_telemetry(frame)
+    lines = frame.truth['artifacts']['line_garble']['lines']
+    assert _border_pixels_are_the_marker(frame, rmap)
+    assert all(rmap.covered[line['row'], line['garble_from']] for line in lines)
+
+
+def test_pixel_spikes_leave_the_uncovered_border_at_the_marker() -> None:
+    """Spiked pixels are covered ones, and the record lists only pixels the mode changed."""
+    frame = _telemetry_frame({'pixel_spikes': {'expected_events': 4000.0}})
+    rmap = frame.raw_grid
+    assert rmap is not None
+    apply_telemetry(frame)
+    pixels = frame.truth['artifacts']['pixel_spikes']['pixels']
+    assert _border_pixels_are_the_marker(frame, rmap)
+    assert all(rmap.covered[v, u] for v, u in pixels)

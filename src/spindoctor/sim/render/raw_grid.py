@@ -9,6 +9,11 @@ map between the two grids.  It is built from the camera's reseau table
 (``src/spindoctor/sim/instruments/reseau/<camera>.csv``), which holds each of the 202 marks
 at its GEOMED and its raw position: the map is piecewise linear over the triangulation of
 the marks, as the tool that builds the table maps a frame's marks through its tiepoints.
+Beyond the outermost marks the map continues over a ring of anchor points, placed on a
+rectangle that reaches :data:`ANCHOR_MARGIN_PX` past the GEOMED frame and carried to the raw
+grid by a thin-plate spline through the marks.  The marks and the anchors share one set of
+triangles on both grids, so the map is a continuous, invertible piecewise-linear map of the
+whole frame, and a point carried to the raw grid and back returns to where it started.
 
 :func:`integrate_to_raw` carries the oversampled render planes to the raw grid, a raw pixel
 taking the mean of the planes over the pixel's footprint, so that no interpolation of the
@@ -22,13 +27,27 @@ import functools
 from dataclasses import dataclass
 
 import numpy as np
+from matplotlib.tri import LinearTriInterpolator, Triangulation
 from scipy import ndimage
-from scipy.interpolate import LinearNDInterpolator, RBFInterpolator
+from scipy.interpolate import RBFInterpolator
+from scipy.spatial import Delaunay
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
-from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
-__all__ = ['RawGridMap', 'integrate_to_raw', 'raw_grid_map', 'resample_to_geomed']
+__all__ = [
+    'ANCHOR_MARGIN_PX',
+    'RawGridMap',
+    'integrate_to_raw',
+    'raw_grid_map',
+    'resample_to_geomed',
+]
+
+# How far past the GEOMED frame the anchor ring sits.  A ring any farther makes the
+# triangles that join it to the outermost marks fold on one of the grids for some cameras.
+ANCHOR_MARGIN_PX = 60.0
+# The spacing of the anchors along the ring.
+_ANCHOR_SPACING_PX = 100.0
 
 
 @dataclass(frozen=True)
@@ -47,6 +66,11 @@ class RawGridMap:
         stretch: The GEOMED pixels per raw pixel at each raw pixel, the square root of
             the area the raw pixel covers on the GEOMED grid.
         marks_raw: The raw ``(v, u)`` position of each reseau mark.
+        nodes_geo: The GEOMED ``(v, u)`` position of each mesh node, the marks followed by
+            the anchors, as a ``(nodes, 2)`` array.
+        nodes_raw: The raw ``(v, u)`` position of each mesh node.
+        triangles: The node indices of each triangle, as a ``(triangles, 3)`` array, the
+            one connectivity both grids' maps use.
     """
 
     raw_size: int
@@ -55,6 +79,9 @@ class RawGridMap:
     geo_to_raw: NDArrayFloatType
     stretch: NDArrayFloatType
     marks_raw: NDArrayFloatType
+    nodes_geo: NDArrayFloatType
+    nodes_raw: NDArrayFloatType
+    triangles: NDArrayIntType
 
     @property
     def covered(self) -> NDArrayBoolType:
@@ -62,26 +89,69 @@ class RawGridMap:
         covered: NDArrayBoolType = np.isfinite(self.geo_to_raw[0])
         return covered
 
+    def geo_to_raw_at(self, points: NDArrayFloatType) -> NDArrayFloatType:
+        """Carry GEOMED positions to the raw grid through the mesh.
 
-def _map_points(
-    source: NDArrayFloatType, target: NDArrayFloatType, points: NDArrayFloatType
+        Parameters:
+            points: The GEOMED ``(v, u)`` positions, as a ``(count, 2)`` array.
+
+        Returns:
+            The raw positions, as a ``(count, 2)`` array, NaN beyond the mesh.
+        """
+        return _carry(self.nodes_geo, self.nodes_raw, self.triangles, points)
+
+    def raw_to_geo_at(self, points: NDArrayFloatType) -> NDArrayFloatType:
+        """Carry raw positions to the GEOMED grid through the mesh.
+
+        Parameters:
+            points: The raw ``(v, u)`` positions, as a ``(count, 2)`` array.
+
+        Returns:
+            The GEOMED positions, as a ``(count, 2)`` array, NaN beyond the mesh.
+        """
+        return _carry(self.nodes_raw, self.nodes_geo, self.triangles, points)
+
+
+def _carry(
+    source: NDArrayFloatType,
+    target: NDArrayFloatType,
+    triangles: NDArrayIntType,
+    points: NDArrayFloatType,
 ) -> NDArrayFloatType:
-    """Map points through the marks: piecewise linear inside their hull, spline outside it.
+    """Map points between the mesh's two grids, linearly within each triangle.
 
     Parameters:
-        source: The marks' positions on the grid the points are on, as a ``(marks, 2)`` array.
-        target: The marks' positions on the other grid.
+        source: The mesh nodes' positions on the grid the points are on.
+        target: The mesh nodes' positions on the other grid.
+        triangles: The node indices of each triangle.
         points: The points to map, as a ``(count, 2)`` array.
 
     Returns:
-        The points on the other grid, as a ``(count, 2)`` array.
+        The points on the other grid, as a ``(count, 2)`` array, NaN beyond the mesh.
     """
-    mapped: NDArrayFloatType = LinearNDInterpolator(source, target)(points)
-    outside = np.isnan(mapped[:, 0])
-    if outside.any():
-        spline = RBFInterpolator(source, target, kernel='thin_plate_spline')
-        mapped[outside] = spline(points[outside])
+    mesh = Triangulation(source[:, 0], source[:, 1], triangles)
+    columns = [
+        LinearTriInterpolator(mesh, target[:, axis])(points[:, 0], points[:, 1])
+        for axis in range(2)
+    ]
+    mapped: NDArrayFloatType = np.column_stack([np.ma.filled(c, np.nan) for c in columns])
     return mapped
+
+
+def _anchors(geo_size: int) -> NDArrayFloatType:
+    """The GEOMED positions of the anchor ring around the frame.
+
+    Parameters:
+        geo_size: The GEOMED grid's side, in pixels.
+
+    Returns:
+        The anchors, as a ``(count, 2)`` array, spaced along the rectangle that lies
+        :data:`ANCHOR_MARGIN_PX` outside the frame.
+    """
+    lo, hi = -ANCHOR_MARGIN_PX, geo_size - 1.0 + ANCHOR_MARGIN_PX
+    ticks = np.unique(np.append(np.arange(lo, hi, _ANCHOR_SPACING_PX), hi))
+    ring = [(v, u) for v in ticks for u in ticks if v in (lo, hi) or u in (lo, hi)]
+    return np.array(ring)
 
 
 @functools.cache
@@ -98,13 +168,20 @@ def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
     """
     table = np.loadtxt(RESEAU_DIR / f'{name}.csv', delimiter=',', skiprows=1, ndmin=2)
     marks_geo, marks_raw = table[:, 1:3], table[:, 3:5]
+    anchors = _anchors(geo_size)
+    spline = RBFInterpolator(marks_geo, marks_raw, kernel='thin_plate_spline')
+    nodes_geo = np.vstack([marks_geo, anchors])
+    nodes_raw = np.vstack([marks_raw, spline(anchors)])
+    triangles = Delaunay(nodes_geo).simplices
     gv, gu = np.mgrid[0:geo_size, 0:geo_size].astype(np.float64)
-    geo_to_raw = _map_points(marks_geo, marks_raw, np.column_stack([gv.ravel(), gu.ravel()]))
+    geo_points = np.column_stack([gv.ravel(), gu.ravel()])
+    geo_to_raw = _carry(nodes_geo, nodes_raw, triangles, geo_points)
     geo_to_raw = geo_to_raw.T.reshape(2, geo_size, geo_size)
     off_grid = (geo_to_raw < 0.0) | (geo_to_raw > raw_size - 1.0)
     geo_to_raw[:, off_grid.any(axis=0)] = np.nan
     rv, ru = np.mgrid[0:raw_size, 0:raw_size].astype(np.float64)
-    raw_to_geo = _map_points(marks_raw, marks_geo, np.column_stack([rv.ravel(), ru.ravel()]))
+    raw_points = np.column_stack([rv.ravel(), ru.ravel()])
+    raw_to_geo = _carry(nodes_raw, nodes_geo, triangles, raw_points)
     raw_to_geo = raw_to_geo.T.reshape(2, raw_size, raw_size)
     dv_dv, dv_du = np.gradient(raw_to_geo[0])
     du_dv, du_du = np.gradient(raw_to_geo[1])
@@ -116,6 +193,9 @@ def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
         geo_to_raw=geo_to_raw,
         stretch=stretch,
         marks_raw=marks_raw,
+        nodes_geo=nodes_geo,
+        nodes_raw=nodes_raw,
+        triangles=triangles,
     )
 
 
