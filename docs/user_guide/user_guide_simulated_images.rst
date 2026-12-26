@@ -26,7 +26,8 @@ frame the navigator predicts each body as a smooth ellipsoid, as it does on a re
 and predicts the stars and rings from the scene's catalog values. A scene that matches
 those predictions is the navigator's own picture plus a shift and noise, and its recovery
 error is a **self-consistency floor**. A body drawn as an irregular mesh is the exception,
-because the navigator has no shape model and predicts it as the ellipsoid of its radii.
+because the navigator has no shape model and predicts it as the ellipsoid of its radii,
+turned to the pose the mesh is drawn at.
 Sensitivity is reported through **model-mismatch sweeps**: recovery error measured as a
 function of how far the rendered image departs from the navigator's model. Each
 instrument's **realism match** compares simulated frames with real ones; a close match is
