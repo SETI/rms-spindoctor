@@ -124,7 +124,7 @@ def test_read_noise_absent_is_zero_on_the_floor() -> None:
 _CHAIN_CAMERAS = {'ccd': 'coiss_calib_nac', 'vidicon': 'vgiss_2_nac'}
 # A CCD camera that states its own reference exposure (a key the scene may set), rendered
 # through each chain.  A camera whose vidicon states a DN scale refuses the key.
-_EXPOSURE_REF_CAMERA = 'gossi'
+_EXPOSURE_REF_CAMERA = 'nhlorri'
 # A cosmic-ray rate every frame of the check below carries, so the keys that shape a
 # hit have hits to shape.
 _BASE_RATE = 0.01

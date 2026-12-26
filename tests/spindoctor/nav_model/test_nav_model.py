@@ -62,18 +62,41 @@ def _classes_asked(
     return [name for name in asked if name in shipped]
 
 
-def test_observation_without_oops_bodies_asks_only_the_star_model(
+def test_scene_view_observation_without_oops_bodies_asks_only_the_star_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame without bodies is given the production star model alone."""
-    assert _classes_asked(monkeypatch, has_oops_bodies=False) == ['NavModelStars']
+    """A simulated frame without bodies is given the production star model alone."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == ['NavModelStars']
 
 
 def test_observation_with_oops_rings_also_asks_the_production_ring_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame whose ring plane is in oops is also given the production ring model."""
-    assert _classes_asked(monkeypatch, has_oops_bodies=True, has_oops_rings=True) == [
+    """A simulated frame whose ring plane is in oops is also given the production ring model."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True, has_oops_rings=True) == [
+        'NavModelStars',
+        'NavModelBody',
+        'NavModelRings',
+        'NavModelTitan',
+    ]
+
+
+def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A simulated frame whose bodies are in oops is also given the production body model."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True) == [
+        'NavModelStars',
+        'NavModelBody',
+        'NavModelTitan',
+    ]
+
+
+def test_spice_observation_asks_only_the_production_models(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real frame's models come from the classes that work from SPICE geometry."""
+    assert _classes_asked(monkeypatch, 'spice', has_oops_bodies=True, has_oops_rings=True) == [
         'NavModelStars',
         'NavModelBody',
         'NavModelRings',

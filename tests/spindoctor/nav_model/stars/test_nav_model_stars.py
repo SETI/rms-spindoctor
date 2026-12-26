@@ -80,6 +80,8 @@ class _FakeContext:
     cosmic_ray_mask_ext: np.ndarray = field(
         default_factory=lambda: np.zeros((128, 128), dtype=bool)
     )
+    unread_mask_ext: np.ndarray = field(default_factory=lambda: np.zeros((128, 128), dtype=bool))
+    image_ext: np.ndarray = field(default_factory=lambda: np.zeros((128, 128)))
 
 
 class _FakeObs:
@@ -341,6 +343,60 @@ def test_to_features_skips_when_smear_exceeds_max() -> None:
     star = _FakeMutableStar(move_v=10.0, move_u=10.0)
     model._stars = [cast(MutableStar, star)]
     assert model.to_features(cast(NavContext, _FakeContext())) == []
+
+
+def _streak_image(length: int) -> np.ndarray:
+    """Return a 128 x 128 image of seven stars drawn as vertical streaks of ``length`` rows.
+
+    The stars lie at least a smear stamp's half-width from every edge, so each is measured;
+    a one-pixel column of ``length`` rows beside them is a line artifact.
+    """
+    image = np.zeros((128, 128))
+    for v0, u0 in [(20, 20), (20, 50), (20, 80), (20, 110), (70, 20), (70, 50), (70, 80)]:
+        image[v0 : v0 + length, u0 - 2 : u0 + 3] = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
+    image[100 : 100 + length, 100] = 100.0
+    return image
+
+
+def test_to_features_measures_the_smear_the_pointing_does_not_predict() -> None:
+    """With no predicted smear the stars' flags carry the smear measured from the image."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    feature = model.to_features(cast(NavContext, ctx))[0]
+    assert isinstance(feature.flags, StarFlags)
+    assert feature.flags.smear_length_px == pytest.approx(9.0, abs=1.5)
+    assert feature.position_cov_px is not None
+    assert feature.position_cov_px[0, 0] > feature.position_cov_px[1, 1]
+
+
+def test_to_features_drops_stars_whose_measured_smear_exceeds_max() -> None:
+    """A measured smear longer than ``sky.stars.max_smear`` drops the stars like a predicted one."""
+    model, _obs = _make_model()
+    model._stars_config = packaged_stars(max_smear=5.0)
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    assert model.to_features(cast(NavContext, ctx)) == []
+
+
+def test_to_features_keeps_a_predicted_smear_over_a_measured_one() -> None:
+    """A predicted smear that is not negligible is used even when the image shows another."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar(move_v=4.0, move_u=0.0))]
+    ctx = _FakeContext(image_ext=_streak_image(9))
+    flags = model.to_features(cast(NavContext, ctx))[0].flags
+    assert isinstance(flags, StarFlags)
+    assert flags.smear_length_px == pytest.approx(4.0)
+
+
+def test_to_features_reports_no_smear_for_compact_stars() -> None:
+    """Compact stars leave the smear at the predicted zero."""
+    model, _obs = _make_model()
+    model._stars = [cast(MutableStar, _FakeMutableStar())]
+    ctx = _FakeContext(image_ext=_streak_image(2))
+    flags = model.to_features(cast(NavContext, ctx))[0].flags
+    assert isinstance(flags, StarFlags)
+    assert flags.smear_length_px == 0.0
 
 
 def test_to_features_marks_in_body_when_conflict_set() -> None:

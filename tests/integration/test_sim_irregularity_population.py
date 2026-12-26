@@ -102,7 +102,7 @@ def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
 # A disc- or limb-carried success this far off has locked onto the mismatched shape.
 # Over the 25 draws every frame stays under it.  The farthest such success is seed 10's,
 # a success at 0.72 to 0.82 confidence carried by the disc correlation 7.34 to 7.42 px
-# off on 12 draws, which the veto misses on those draws and declines on the other 13;
+# off on 12 draws, missed by the veto on those draws and declined on the other 13;
 # the next farthest is seed 1's, 6.10 to 6.11 px off at 0.67 confidence.
 _SHAPE_LOCK_WRONG_PX = 9.0
 # A success at or above this confidence counts as confident.

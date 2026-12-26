@@ -148,6 +148,9 @@ class FrameSettings:
             which adds block artifacts to its sky that the matched frame does not draw.
         silhouette_radii_km: Radii in km, longest first, keyed by body name, used by the
             real silhouettes in place of the radii from the frame's kernels.
+        bias_subtracted_dn: The bias, in DN, subtracted from the product: 0 for a
+            product that carries its bias, NaN for a bias-subtracted product whose bias
+            is unrecorded.  The product's full scale is the camera's less this.
         sun_distance_au: The frame's distance from the Sun in AU, used by a camera whose
             surface scale follows it to render the matched scene, or None to take
             the instrument's default distance.
@@ -162,6 +165,7 @@ class FrameSettings:
     clipped: NDArrayBoolType | None = None
     lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
+    bias_subtracted_dn: float = 0.0
     sun_distance_au: float | None = None
     excluded_reason: str | None = None
 

@@ -25,6 +25,7 @@ from spindoctor.sim.instruments.resolvers import (
     cataloged_binnings,
     default_sun_distance_body_or_none,
     downlink_table_names,
+    has_optics_cover,
     has_surface_scale,
     instrument_default_modes,
     mode_available,
@@ -90,6 +91,7 @@ def check_scene_camera(scene: Scene, *, source: str) -> None:
     _check_downlink_table_ceiling(detector, defaults, instrument=instrument, source=source)
     _check_exposure_outlasts_shutter_offset(scene, detector, defaults, source=source)
     _check_surface_scale_keys(scene, detector, defaults, source=source)
+    _check_optics_cover(scene, detector, defaults, source=source)
     if scene.artifacts is not None:
         _check_artifacts(scene, detector, defaults, source=source)
 
@@ -151,6 +153,44 @@ def _check_surface_scale_keys(
                 at=f'sun.{key}',
                 reads=[f'sun.{key}', *reads],
             )
+
+
+def _check_optics_cover(
+    scene: Scene, detector: DetectorOverride, defaults: Detector, *, source: str
+) -> None:
+    """Refuse ``detector.optics_cover`` on a camera or chain that has no cover to close.
+
+    Parameters:
+        scene: The typed scene.
+        detector: The scene's ``detector`` block, or an empty one.
+        defaults: The camera's detector values in the selected readout mode.
+        source: The label that begins each error message.
+
+    Raises:
+        SimSceneValidationError: If the scene sets the cover key, open or closed, on a
+            camera whose entry states none, or renders through a chain that is not scaled
+            by the cover.
+    """
+    if detector.optics_cover is None:
+        return
+    model = detector.detector_model or defaults.detector_model
+    reads = ['detector.optics_cover', 'instrument', 'detector.detector_model']
+    if not has_optics_cover(scene.instrument):
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.optics_cover is refused on instrument {scene.instrument!r}, whose '
+            'entry does not state an optics cover',
+            at='detector.optics_cover',
+            reads=reads,
+        )
+    if model != 'ccd':
+        raise SimSceneValidationError.for_key(
+            source,
+            f'detector.optics_cover is refused with the {model} detector model, whose '
+            'surface scale does not follow the filter table',
+            at='detector.optics_cover',
+            reads=reads,
+        )
 
 
 def check_distance_body(scene: Scene, *, source: str) -> None:

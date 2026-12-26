@@ -611,8 +611,7 @@ def render_polyhedral_body(
     area-weighted average of the adjacent face normals and interpolates the
     per-vertex intensities barycentrically across each face, removing the
     facet-boundary shading discontinuities.  The mode never moves the
-    silhouette; each caller picks its own mode (the navigator's predicted
-    mesh keeps flat shading unless told otherwise).  A face turned away from the
+    silhouette; each caller picks its own mode.  A face turned away from the
     sun renders black, and the coverage marks it as part of the body all the same.
 
     Parameters:
@@ -824,9 +823,9 @@ def render_polyhedral_body(
 class MeshBodySpec:
     """The mesh shape and pose for an irregular body, read from scene params.
 
-    Kept separate from the image so the same spec drives both the rendered data
-    and the navigator's predicted silhouette (or, for a shape-mismatch fixture,
-    two deliberately different specs).
+    Kept separate from the image so that the renderer and the pose it shares with the
+    navigator read one spec.  The navigator reads only the spec's pose, and predicts the
+    body as an ellipsoid.
 
     Parameters:
         lumpiness: Surface-relief amplitude; the non-ellipsoidal relief has an
@@ -868,8 +867,8 @@ def mesh_projected_reach_px(
 
     Returns:
         The largest distance of any vertex from the body center, in the image plane or
-        in space.  The result is cached by its arguments, since the navigator and the
-        renderer ask for the same mesh's reach again and again.
+        in space.  The result is cached by its arguments, since the renderer asks for
+        the same mesh's reach again and again.
     """
     mesh = make_irregular_mesh(
         n_lat=spec.n_lat,
@@ -980,7 +979,7 @@ def render_mesh_body_image(
     """Render an irregular mesh body from a :class:`MeshBodySpec`.
 
     A thin convenience over ``make_irregular_mesh`` + ``render_polyhedral_body``
-    so the render path and the navigator's prediction share one primitive.
+    so that each render of a mesh body goes through one primitive.
 
     Parameters:
         size: ``(size_v, size_u)`` output image size in pixels.

@@ -275,15 +275,16 @@ observation holds in oops, and the haze model for Titan. Every ring system of a 
 its planet and its range, so the scene is refused otherwise. The production models build their
 predictions from the scene's published geometry through oops and share no outline, ring
 projection, or flux routine with the renderer, so a recovery test through them can detect an
-error in the renderer's. A body that the renderer draws as a polyhedral mesh is registered in
+error in the renderer's. A body drawn by the renderer as a polyhedral mesh is registered in
 oops as the ellipsoid of its semi-axes, because the navigator's view of the scene leaves out
 the mesh and the relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
 as a real frame takes a body's orientation from the kernels, so the semi-axes lie along
 the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
-mismatch that a mesh scene measures. A body named in the body-shape table takes the table's
-radii, and a body the table does not hold takes the semi-axes in kilometers that the scene
-states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
+mismatch measured by a mesh scene. A body named in the body-shape table takes the table's
+radii as defaults: semi-axes stated by the scene, on the body or in its ``nav_override``,
+take precedence, and a body the table does not hold takes the semi-axes in kilometers that
+the scene states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
 so the production body model withholds the limb, terminator, and disc of a resolved body of
 the highly irregular class, as it does on a real frame. The body model's template shades
 with the Lambert law, and a body's shading matches it only when the scene states
@@ -482,7 +483,7 @@ side then reads the layout without asking which kind the feature is, and a kind 
 added later needs one entry in the builder's table. A body's mesh shape comes from
 :meth:`~spindoctor.sim.scene.truth_body.Body.mesh_spec`, a truth-side method that only
 the renderer calls, since the navigator's view leaves out the mesh. The renderer passes the
-truth-bearing objects, which extend the idealized ones that the navigator reads.
+truth-bearing objects, which extend the idealized ones read by the navigator.
 
 An ellipsoid body shows how far the sharing goes. The image-side ellipsoid renderer places
 the body on a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`,
@@ -491,7 +492,7 @@ projects each body onto its working grid and its detector grid (see
 :ref:`sim-shading-grids`), takes the surface normals from
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
 image from there, with relief, craters, photometric laws, and textures. The navigator's
-prediction comes from the body that the observation registers in oops, so the two sides
+prediction comes from the body registered by the observation in oops, so the two sides
 share no outline routine. For a smooth body they agree on which pixels the body covers,
 but each draws its own limb. A body drawn with relief is the deliberate exception: relief
 displaces its silhouette from the reference ellipsoid, so the pixels it covers differ from
@@ -643,10 +644,10 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the irregularity sweep's extreme
-  step it declines 1 to 5 of 13 irregular shapes per noise draw, but some of
-  the others still end disc-carried successes 5.4 to 11.7 px wrong at 0.69 to
-  0.92 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode: at the extreme lumpiness of the
+  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
+  with the ``body_shape_lock_suspect`` reason, but some of the others end
+  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -1669,9 +1670,9 @@ mode. An unknown group name, an empty list, and a group named twice fail validat
 
 The render settings
 (:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
-renderer reads the switch. The Cassini cameras and Galileo SSI
-carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
-Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
+renderer reads the switch. The Cassini cameras, Galileo SSI, and LORRI
+carry cosmic-ray terms measured on their cohorts' transient events; Voyager
+keeps a zero rate, with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
 off under the ``noise`` group -- and so does a key of a mode:
 ``banding: {probability: 0.0}`` turns the banding off, and
@@ -2040,7 +2041,20 @@ The keys of an entry, all directly under the instrument's top-level key:
        wavelength-dependent body property such as Titan's haze weights by the
        solar spectrum beside it, and whose effective wavelength chooses a body's
        measured Minnaert curve; ``util/passbands/build_passbands.py`` builds the
-       tables from the camera team's calibration files).
+       tables from the camera team's calibration files), optionally
+       ``reference_sun_distance_au`` and ``default_sun_distance_body`` (the Sun
+       distance at which the table holds, and the body whose distance is
+       taken by a scene that states none), and optionally ``optics_cover_factor`` (each
+       combination's rate with the camera's optics cover on over its rate with it
+       off, applied by a scene with ``detector.optics_cover``, and stated only with
+       ``reference_sun_distance_au``).
+   * - ``effective_wavelength_nm``
+     - no
+     - The wavelength in nm of each filter, from a published source, keyed by the
+       filter's name as the frame labels spell it, with ``CLEAR`` for the one passband
+       of a camera without a filter table. It chooses a body's measured Minnaert curve
+       for a camera whose ``filters`` has no passband table, and an entry with one
+       leaves it out. A filter left out takes the default curve.
    * - ``realism_cohort``
      - no
      - The image library's ``{mission, camera}`` pairs, with an optional
@@ -3569,8 +3583,7 @@ toward it. The blob centroid lands 0.27 px away from the Sun. Over noise draws e
 of these errors varies by 0.02 px or less. The 120 degree crescents shade Lambert,
 and their blob centroids land within 0.02 px. The truth checks hold these answers to
 bands around their known errors, so a change to the template shows up as a change. A
-mesh body has no law key and always shades Lambert, through the rasterizer the
-navigator's predicted mesh shares.
+mesh body has no law key and always shades Lambert.
 
 .. The template bias is tracked in #1110.
 
@@ -3646,13 +3659,14 @@ emission. Each curve states the effective wavelength of the passband it was meas
 the cameras the frames come from.
 
 *Which curve.*  The scene's camera and filter give an effective wavelength
-(``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``, the solar-weighted
-mean wavelength of the camera's passband table; the Cassini values are in the
-:ref:`Cassini ISS chapter <coiss-effective-wavelengths>`). A scene that
+(``effective_wavelength_nm`` in ``spindoctor.sim.instruments.passbands``). A camera with a
+passband table gives the solar-weighted mean wavelength of the scene's combination; the
+Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
+camera gives the wavelength stated by its entry for the filter, a published value given
+with its source in the camera's instrument chapter. A scene that
 names no filter takes its camera's clear combination. The curve whose wavelength is nearest
 applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve. Only the Cassini ISS cameras have passband tables,
-so a scene of any other camera takes the default curve.
+which for Saturn is the CL1+CL2 curve.
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3792,7 +3806,7 @@ being true.
 Mesh shading, detail, relief, and pose scatter
 ----------------------------------------------
 
-The mesh renderer builds an irregular polyhedron that the navigator never sees: it predicts
+The mesh renderer builds an irregular polyhedron hidden from the navigator: it predicts
 the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the primitives live in the shared
 :mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
@@ -3944,7 +3958,7 @@ the far body's disc is over 90 percent hidden, so its ``visible_lit_fraction`` c
 and its disc feature is dropped for low reliability. The far body's crescent still shows
 beside the near body's limb, and the disc template, which holds only the near body,
 leaves it out, so the crescent and the template bias pull the disc correlation 0.445 to
-0.452 px off. The limb fit runs on arcs that the image shows, and the robust Tukey
+0.452 px off. The limb fit runs on arcs shown in the image, and the robust Tukey
 biweight loss guards against a stray vertex. It lands 0.21 to 0.23 px off, but it flags
 itself spurious on every draw, and the disc correlation alone sets the answer. The deep
 scene holds that error to a band. All 24 draws of each scene are medium-tier
@@ -4942,7 +4956,7 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    The same mesh body at the default 16 by 32 tessellation under ``gouraud``
    smooth shading. The shading hides the facets inside the silhouette, while the
    silhouette itself stays a polygon. The panel above uses 64 by 128 and flat
-   shading. The navigator's predicted mesh keeps flat shading.
+   shading.
 
 .. figure:: _sim_images/body_craters.png
    :width: 45%
@@ -5388,7 +5402,9 @@ at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
 ``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
-per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
+per pixel on a CCD, DN per pixel on the Voyager vidicon). ``bright_limit_vmag`` draws only
+the stars fainter than that magnitude; a twin of a real frame sets it to the catalog's
+faint limit, so the law adds the stars missing from the catalog. The sky stars are
 contaminants: the navigator receives no catalog for them, and they render through the
 same flux and point-mass path as catalog stars.
 
@@ -5425,18 +5441,15 @@ orthographic one only where the two differ by less than the cutoff. A scene that
 ``orthographic`` and has a navigable ring feature is refused, because the navigator would
 predict that ring from a plane the drawing does not match.
 
-The navigator's predicted outline of a simulated mesh body is drawn through the same
-view. The observation supplies the focal length from the frame's plate scale, as a real
-frame does. The body's entry in the navigator's view applies the same ``auto`` rule. The
-mesh body model, the occluders of other bodies, and the haze model's contaminant boxes
-all take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in
-that view counts the body alone.
-
-An ellipsoid is the exception. The observation holds an ellipsoid in the oops model of
-the scene. Oops sees it as a pinhole camera does, whatever the scene's
-``camera_projection`` is. A scene that asks for ``orthographic`` draws the ellipsoid
-orthographically. The navigator's outline of that ellipsoid then differs from the drawing
-by the gap between the two views.
+The observation registers every body in oops through one path, a flat field of view and an
+ellipsoid surface, with the focal length from the frame's plate scale, as a real frame
+has. A polyhedral mesh is registered as the ellipsoid of its semi-axes, so a mesh and an
+ellipsoid share the projection. Oops sees a body as a pinhole camera does, whatever the
+scene's ``camera_projection`` is. A scene that asks for ``orthographic`` draws the body
+orthographically, and the navigator's outline of the registered ellipsoid then differs
+from the drawing by the gap between the two views. A mesh body carries the same caveat as
+an ellipsoid. The occluders of other bodies and the haze model's contaminant boxes take
+the navigator's view, which omits a body's atmosphere.
 
 .. _sim-body-params:
 
@@ -5585,7 +5598,10 @@ ignores it and always draws the true geometry, and the overridden true values
 never cross. This separates the *render geometry* (ground truth) from the
 *navigation geometry* (what the navigator assumes). The override takes only
 idealized keys, so it can state different semi-axes or another name, and it cannot
-state a mesh, relief, or pose. The override never moves the center, so the planted offset
+state a mesh or relief. On a mesh body it may state ``pose_euler_deg``, which orients the
+navigator's ellipsoid; the orientation keys ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` belong to an ellipsoid body, and ``pose_euler_deg`` is refused
+there. The override never moves the center, so the planted offset
 is still recoverable.
 
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
@@ -6467,13 +6483,23 @@ for the NAC and 9.13 AU for the WAC. Each is the median distance, over the stars
 star zero point fit, at which the table's rate for a surface agrees with the stars'
 calibrated rates (see :ref:`the Cassini ISS chapter <coiss-effective-wavelengths>`). A
 scene sets its Sun distance with ``sun.distance_au`` or ``sun.distance_body``. A scene
-that leaves out both takes the camera's default body, Saturn for Cassini. A camera without a
+that leaves out both takes the camera's default body, ``filters.default_sun_distance_body``.
+A camera without a
 reference distance keeps the nominal scale its instrument entry declares
 (``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
-haze whose block sets its own keys does not depend on the filter, and neither do body
-photometry, star color, or the PSF.
+haze whose block sets its own keys, star color, and the PSF do not depend on the
+filter. A filter changes a body's photometry only by choosing, for a body whose
+albedo-table row holds measured Minnaert curves at several wavelengths, the curve nearest
+the filter's wavelength (see :ref:`the Minnaert curves <sim-minnaert-curves>`).
+
+``optics_cover`` closes the camera's protective optics cover, false by default. A camera
+whose entry states ``filters.optics_cover_factor`` takes it, with the factor's source in
+the camera's instrument chapter: the surface rate of the scene's filter and the star
+zero point are multiplied by the factor of that filter, the rate with the cover on over the
+rate with it off. A scene that sets it on another camera, or renders through the vidicon
+chain, is a validation error.
 
 ``star_color_mag_per_bv`` is the camera's color coefficient for the scene's filter, 0 by
 default: how many magnitudes brighter each star renders per magnitude of its B-V above
@@ -7338,7 +7364,8 @@ The ``sim`` dataset (``DataSetSim``) builds an :class:`~spindoctor.obs.obs_inst_
 that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders the
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
-:ref:`sim-information-boundary`). The navigator builds the production star model, which reads the scene's stars
+:ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
+``scene_view``, the navigator builds the production star model, which reads the scene's stars
 as the ``sim`` catalog, and the production body, ring, and haze models wherever the
 observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 
@@ -7351,8 +7378,7 @@ Which model navigates a simulated frame follows from what the scene states:
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
   navigable body that is named ``TITAN``, by its own name or after its ``nav_override``, and is
   a polyhedral mesh is refused when the scene loads. A body marked ``navigable: false`` is skipped.
-- Every ring system states its ``planet``, which is a body that the navigator is
-  given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
+- Every ring system states its ``planet``, which is a body given to the navigator (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
   refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
   oops. Its navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
@@ -7668,12 +7694,18 @@ camera's own units.  Finding a star takes several times that signal, so the list
 holds every star the simulated camera could show through the clear filter, and no
 filter shows a star the clear filter can't.
 
-The list holds every catalog star inside the frame down to the cutoff.  The
-navigator keeps only the 100 brightest stars in and around the frame
-(``sky.stars.max_stars``), which is plenty to navigate on.  A dense field holds far
-more stars than that down to the cutoff: the 26-second wide-angle frame W1580760393
-holds 9,081.  The catalog reduction can list a star twice, and the matched scene
-keeps one copy, since two would draw the star at twice its brightness.  A star
+The list holds every catalog star inside the frame down to the cutoff or to V 16, the
+catalog's limit, whichever is brighter.  When the cutoff is fainter than V 16, the
+matched scene's ``sky_counts`` block draws the stars from V 16 to the cutoff, so no star
+is drawn both from the list and from the count law.  The navigator keeps only the
+100 brightest stars in and around the frame (``sky.stars.max_stars``), which is plenty
+to navigate on.  A dense field holds far more stars than that down to the cutoff: the
+26-second wide-angle frame W1580760393 has 15,269 catalog stars in and around it down to
+its cutoff of V 18.2 (14,727 of them inside the frame at the catalog's predicted pointing).
+Its list keeps the 9,105 no fainter than V 16, of which 8,777 lie inside the frame at that
+pointing, and a body or ring hides none of those 9,105.  The catalog
+reduction can list a star twice, and the matched scene keeps one copy, since two would
+draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
 the real frame can't show it and the matched star scene has no body or ring to
 hide it.  The test is the navigator's own.  It looks at a grid of points around
@@ -7683,12 +7715,13 @@ is also hidden if an opaque ring covers at least a quarter of the points that li
 on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
-star, since in a dense field most stars overlap another: 8,600 of the 9,393 stars
-in and around W1580760393 do.  It tests up to 2,000 stars at a time in one
-geometry pass, which takes about half a minute for the five passes on
-W1580760393.  A field that has no catalog star inside the frame gives a matched
-frame without stars.  The catalogs and the SPICE kernels are deterministic, so
-the matched star scene is reproducible from the real frame.
+star, since in a dense field most stars overlap another.  It tests only the stars no
+fainter than the catalog's limit, up to 2,000 at a time in one geometry pass: the 9,105
+stars of W1580760393 take five passes, 37 seconds measured on 2026-12-25 with other heavy
+runs sharing the machine.  A field
+that has no catalog star inside the frame gives a matched frame without catalog stars.  The
+catalogs and the SPICE kernels are deterministic, so the matched star scene is
+reproducible from the real frame.
 
 The simulator's star brightness is not yet tied to a brightness scale measured on
 real star images.  A simulated star can come out fainter than a real star of the
@@ -8080,7 +8113,7 @@ from a worse simulator.
 The table stores each value to six significant digits and each spread rounded up to
 three, and each band is computed from those stored numbers.  Because the spread is
 rounded up, no band is narrower than 3 times the spread measured.  In the LORRI
-measurement of 2026-11-22, all 19 held statistics came out identical in all 10 runs.
+measurement of 2026-12-25, all 19 held statistics came out identical in all 10 runs.
 So every band is the 2% floor, and a statistic whose value is 0, such as the fraction
 of lost lines, is held to exactly 0.  A table is refused when it is empty or when an
 instrument's entry is empty.
@@ -8103,7 +8136,8 @@ core drawn three times too wide, nine statistics left their bands.  Among them i
 EE50 W1/IQR, which fell from 2.36 to 1.05.  With the LORRI read noise ten times too
 high, eight statistics left their bands.  Among them is the simulated signal stretch
 from the 50th to the 95th percentile, which rose from 2 to 20 DN.  The LORRI sky-noise
-statistics themselves are unsupported, because only one real frame has sky patches.  So
+statistics themselves are unsupported: the real frames hold one sky patch between them, and the
+simulated frames hold none, so those statistics have a real side only.  So
 the read noise shows in the dynamic-range and star statistics instead.
 
 The unit tests of the helpers, the statistics modules, and the study are in
@@ -8835,12 +8869,11 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
-holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-12-21 took 55 minutes (3,303 seconds), with other heavy runs
+holdings without the photometric-law study, and 45 to 100 minutes with it: the
+committed record of 2026-12-26 took 62 minutes (3,715 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
-That includes building the 19 star frames' catalog star lists, which takes
-about one minute (62 seconds measured on 2026-11-15, 45 of them on
-W1580760393).  The cost is
+That includes building the 19 star frames' catalog star lists, of which the
+hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation
 pairs are a handful of frames per instrument, not a large share of the

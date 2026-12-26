@@ -42,7 +42,11 @@ from spindoctor.nav_model.stars.predicted_snr import (
     psf_sigma_px,
     star_camera_mag,
 )
-from spindoctor.nav_model.stars.smeared_psf import compute_smear_vector_px, smear_length_px
+from spindoctor.nav_model.stars.smeared_psf import (
+    compute_smear_vector_px,
+    measure_image_smear,
+    smear_length_px,
+)
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.flux import clean_sclass
@@ -82,6 +86,9 @@ __all__ = [
 # covariance never degenerates to the zero-SNR huge-variance branch.
 SNR_REF: float = 8.0
 SNR_FLOOR: float = 0.1
+
+# A predicted smear under this is the pointing's noise, not a prediction of motion.
+_NEGLIGIBLE_PREDICTED_SMEAR_PX = 1.5
 
 
 class NavModelStars(NavModel):
@@ -205,6 +212,45 @@ class NavModelStars(NavModel):
             self._metadata['elapsed_time_sec'] = (end_time - start_time).total_seconds()
             self._logger.info('Model created in %.3f s', self._metadata['elapsed_time_sec'])
 
+    def _measured_frame_move(self, context: NavContext) -> tuple[float, float] | None:
+        """Return the smear measured from the image when the pointing predicts none.
+
+        The pointing kernels can miss image motion during an exposure, so every star of
+        the frame is a streak the catalog says is a point.  When the median predicted
+        smear is under ``_NEGLIGIBLE_PREDICTED_SMEAR_PX``, the smear of the frame's own bright
+        stars (:func:`~spindoctor.nav_model.stars.smeared_psf.measure_image_smear`)
+        stands in for it; a predicted smear at or above that stays authoritative.
+
+        Parameters:
+            context: Per-image NavContext.
+
+        Returns:
+            The measured ``(my, mx)`` smear in pixels, or None when the predicted smear
+            is not negligible or no smear was measured.
+        """
+        predicted = float(np.median([smear_length_px(s.move_v, s.move_u) for s in self._stars]))
+        if predicted >= _NEGLIGIBLE_PREDICTED_SMEAR_PX:
+            return None
+        my, mx, n_stars = measure_image_smear(
+            np.asarray(context.image_ext, np.float64),
+            noise_sigma=float(context.image_noise_sigma),
+            saturated_mask=np.asarray(context.saturation_mask_ext, bool),
+            missing_mask=np.asarray(context.unread_mask_ext, bool),
+        )
+        if my == 0.0 and mx == 0.0:
+            self._logger.info('Measured image smear: none (%d source(s) measured)', n_stars)
+            return None
+        self._logger.info(
+            'Measured image smear (v, u) = (%.3f, %.3f) px (|smear| = %.3f) from %d source(s); '
+            'predicted smear %.3f px',
+            my,
+            mx,
+            math.hypot(my, mx),
+            n_stars,
+            predicted,
+        )
+        return my, mx
+
     def to_features(self, context: NavContext) -> list[NavFeature]:
         """Emit one STAR feature per catalog star within the magnitude limit.
 
@@ -257,6 +303,7 @@ class NavModelStars(NavModel):
             max_smear,
         )
 
+        frame_move = self._measured_frame_move(context)
         features: list[NavFeature] = []
         skipped_faint = 0
         skipped_smear = 0
@@ -290,7 +337,8 @@ class NavModelStars(NavModel):
                 eff_mag = min(eff_mag, mag_limit)
             snr_eff = SNR_REF * (2.512 ** (mag_limit - eff_mag))
             snr_eff = max(snr_eff, SNR_FLOOR)
-            smear_len = smear_length_px(star.move_v, star.move_u)
+            move_v, move_u = (star.move_v, star.move_u) if frame_move is None else frame_move
+            smear_len = smear_length_px(move_v, move_u)
             # Per the design's "max_smear" gate -- stars with a smear longer
             # than the per-instrument cap are unfittable even with the
             # smear-aware kernel, so we drop them from the feature list
@@ -316,8 +364,8 @@ class NavModelStars(NavModel):
             cov = _crlb_covariance(
                 snr=snr_eff,
                 sigma_psf=sigma_psf,
-                move_v=star.move_v,
-                move_u=star.move_u,
+                move_v=move_v,
+                move_u=move_u,
             )
             box_half = (star.psf_size[0] // 2 + 2, star.psf_size[1] // 2 + 2)
             # Cut about the pixel the star falls in, so the box is symmetric

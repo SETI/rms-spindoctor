@@ -448,8 +448,9 @@ a regression test, and each also shows where the veto's coverage ends:
   lock, so the disagreement the veto reads never appears. Seed 1 ends a
   success 6.1 px off at 0.67 confidence on 23 of 25 noise draws, and seed 10
   ends one 7.3 to 7.4 px off at 0.72 to 0.82 confidence on 12 of them, each
-  carried by the disc correlation. Those wrong results are a known gap, held by
-  a strict expected-failure test until the veto catches them.
+  carried by the disc correlation. Those wrong results are a known gap. A strict
+  expected-failure test holds seed 1's wrong result until the veto catches it, and the population
+  test bounds both seeds' disc- and limb-carried successes at 9 px.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
   53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator

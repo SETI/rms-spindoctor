@@ -611,12 +611,23 @@ def _form(kernel: dict[str, float]) -> str:
     return 'power_law' if all(k in kernel for k in WING_PARAMS['power_law']) else 'moffat'
 
 
-def _kernel(p: Sequence[float] | FloatArray, form: str) -> dict[str, float]:
-    """Return the circular kernel of fitted parameters ``(sigma, w, *wing)``."""
+def _kernel(p: Sequence[float] | FloatArray, form: str, aspect: float) -> dict[str, float]:
+    """Return the kernel of fitted parameters ``(sigma, w, *wing)``.
+
+    Parameters:
+        p: The fitted parameters, ``sigma`` the geometric mean of the core's two sigmas.
+        form: The wing's form, ``'moffat'`` or ``'power_law'``.
+        aspect: The core's ratio of ``sigma_v`` to ``sigma_u``, held fixed (1 for a circular
+            core).
+
+    Returns:
+        The kernel.
+    """
     sigma, w, *wing = (float(x) for x in p)
+    root = math.sqrt(aspect)
     return {
-        'sigma_v': sigma,
-        'sigma_u': sigma,
+        'sigma_v': sigma * root,
+        'sigma_u': sigma / root,
         'w': w,
         **dict(zip(WING_PARAMS[form], wing, strict=True)),
     }
@@ -630,6 +641,7 @@ def fit_kernel_to_stack(
     *,
     start: dict[str, float],
     truncation_px: int,
+    hold_core: bool = False,
 ) -> tuple[dict[str, float], dict[str, float], float]:
     """Fit a kernel's core sigma, wing fraction, and wing to a stack.
 
@@ -646,12 +658,16 @@ def fit_kernel_to_stack(
         stack: Their stack.
         w_ee: Their ``ee`` weights.
         w_rings: Their ring weights.
-        start: The starting kernel of the fit, which sets the wing's form.
+        start: The starting kernel of the fit, which sets the wing's form and the core's
+            ratio of ``sigma_v`` to ``sigma_u``, which is held fixed.
         truncation_px: The kernel's half-width in pixels.
+        hold_core: Whether to hold the core's two sigmas at the starting kernel's, fitting
+            only ``w`` and the wing.
 
     Returns:
         ``(kernel, errors, chi2_per_point)``, ``errors`` the formal one-sigma errors of
-        ``sigma``, ``w``, and the wing's parameters scaled by the reduced chi-square.  The ``ee``
+        ``sigma`` (the geometric mean of the core's two sigmas, left out when the core is
+        held), ``w``, and the wing's parameters scaled by the reduced chi-square.  The ``ee``
         values are cumulative and share pixels with the rings, so the formal errors
         understate the true ones.
 
@@ -666,19 +682,27 @@ def fit_kernel_to_stack(
         raise ValueError('the stack needs finite, positive uncertainties to be fitted')
 
     form = _form(start)
-    names = ('sigma', 'w', *WING_PARAMS[form])
+    aspect = start['sigma_v'] / start['sigma_u']
+    sigma0 = math.sqrt(start['sigma_v'] * start['sigma_u'])
+    first = 1 if hold_core else 0
+    fitted = ('sigma', 'w', *WING_PARAMS[form])[first:]
     lower, upper = (np.array(b, dtype=np.float64) for b in FIT_BOUNDS[form])
     if form == 'power_law':
         upper[-1] = float(truncation_px)
+    lower, upper = lower[first:], upper[first:]
+
+    def full(p: FloatArray) -> FloatArray:
+        """Return ``(sigma, w, *wing)`` of the fitted parameters."""
+        return np.concatenate([[sigma0], p]) if hold_core else p
 
     def residuals(p: FloatArray) -> FloatArray:
-        """Return the model-minus-data vector of the stack for ``(sigma, w, *wing)``."""
+        """Return the model-minus-data vector of the stack for the fitted parameters."""
         ee, rings = model_stack(
-            _kernel(p, form), profiles, w_ee, w_rings, truncation_px=truncation_px
+            _kernel(full(p), form, aspect), profiles, w_ee, w_rings, truncation_px=truncation_px
         )
         return _residuals(ee, rings, stack)
 
-    p0 = np.array([start['sigma_v'], start['w'], *(start[k] for k in WING_PARAMS[form])])
+    p0 = np.array([sigma0, start['w'], *(start[k] for k in WING_PARAMS[form])])[first:]
     p0 = np.clip(p0, lower, upper)
     result = scipy.optimize.least_squares(
         residuals, p0, bounds=(lower, upper), diff_step=1e-3, x_scale='jac'
@@ -690,8 +714,8 @@ def fit_kernel_to_stack(
     covariance = np.linalg.pinv(result.jac.T @ result.jac) * reduced
     errors = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
     return (
-        _kernel(result.x, form),
-        dict(zip(names, (float(e) for e in errors), strict=True)),
+        _kernel(full(result.x), form, aspect),
+        dict(zip(fitted, (float(e) for e in errors), strict=True)),
         float(np.mean(result.fun**2)),
     )
 

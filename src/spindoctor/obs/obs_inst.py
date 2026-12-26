@@ -164,6 +164,7 @@ class ObsInst(ABC):
         gain_state: str,
         mode: str,
         filter_name: str | None,
+        throughput: float = 1.0,
     ) -> float:
         """Return the faintest camera magnitude of a catalog star, from the star photometry.
 
@@ -175,7 +176,8 @@ class ObsInst(ABC):
         deposits ``min_detectable_dn[mode]`` DN, or ``min_detectable_dn[mode][gain_state]``
         when the mode's entry is a table by gain state, and the limit is its magnitude plus
         ``search_depth_mag`` (see :class:`~spindoctor.config.sections_camera.StarPhotometry`).
-        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none).
+        Here ``t`` is ``texp`` less the block's ``shutter_offset_sec`` (0 when it gives none),
+        and the deposit is multiplied by ``throughput``.
 
         Parameters:
             texp: The commanded exposure in seconds; positive.
@@ -185,6 +187,8 @@ class ObsInst(ABC):
             mode: The image's readout mode, as the mode tables spell it.
             filter_name: The image's filter, as ``filter_mag_offset`` spells it, or None
                 for a camera whose reader does not read a filter.
+            throughput: The fraction of a star's light that reaches the detector beyond
+                what the rate and the filter offset account for, in (0, 1].
 
         Returns:
             The limiting magnitude, or ``-inf`` when the exposure does not exceed the shutter
@@ -214,7 +218,7 @@ class ObsInst(ABC):
         collecting_sec = texp - (photometry.shutter_offset_sec or 0.0)
         if collecting_sec <= 0.0:
             return -math.inf
-        signal = photometry.flux_per_s_vmag0 * collecting_sec
+        signal = photometry.flux_per_s_vmag0 * collecting_sec * throughput
         dn_vmag0 = signal / gain if photometry.flux_unit == 'electrons' else signal * gain
         # A table by gain state gives every gain state of the gain table.
         threshold = photometry.min_detectable_dn[mode]

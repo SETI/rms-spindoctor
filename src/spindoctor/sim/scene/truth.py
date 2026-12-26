@@ -908,7 +908,7 @@ def _navigator_name(index: int, body: Body) -> str | None:
 
 
 def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
-    """Refuse a ring planet that the navigator is not given under that name.
+    """Refuse a ring planet withheld from the navigator under that name.
 
     The navigator's ring plane belongs to the planet it is given.  A planet that is withheld
     or renamed by its ``nav_override`` leaves a navigable ring feature without a model.

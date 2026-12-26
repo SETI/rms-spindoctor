@@ -224,11 +224,14 @@ def test_cosmic_ray_noise_key_activates_the_stage() -> None:
     assert resolved.cosmic_ray_events_per_pixel_per_sec == pytest.approx(2.0e-4)
 
 
-def test_cosmic_ray_retained_zero_for_lorri() -> None:
-    """The LORRI catalog entry explicitly retains a zero cosmic-ray rate."""
+def test_lorri_cosmic_rays_follow_the_cohort_measurement_per_binned_pixel() -> None:
+    """A 4x4 LORRI frame pixel holds 16 native pixels, so it collects 16 times the native rate."""
 
-    resolved = settings_for(_disc('nhlorri', artifacts={'instrument_defaults': True})).detector
-    assert resolved.cosmic_ray_events_per_pixel_per_sec == 0.0
+    resolved = settings_for(
+        _disc('nhlorri', size=256, detector={'binning': 4}, artifacts={'instrument_defaults': True})
+    ).detector
+    assert resolved.cosmic_ray_events_per_pixel_per_sec == pytest.approx(16 * 1.24e-6)
+    assert resolved.cosmic_ray_amplitude_e == 3880.0
 
 
 def test_floor_resolves_poisson_off_and_no_bloom() -> None:

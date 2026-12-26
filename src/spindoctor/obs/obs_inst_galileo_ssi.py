@@ -9,7 +9,7 @@ from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
-from spindoctor.support.time import et_to_utc
+from spindoctor.support.time import et_to_utc, utc_to_et
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
@@ -241,7 +241,23 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             gain_state=gain_item,
             mode=mode,
             filter_name=self.subfields.get('filter', ''),
+            throughput=self._aperture_cover_transmission(),
         )
+
+    def _aperture_cover_transmission(self) -> float:
+        """Return the fraction of a star's light the front aperture cover passes.
+
+        The camera flew with the cover through the Venus and Earth-1 encounters, and a frame
+        whose exposure starts before the block's ``aperture_cover.end_time`` is read through
+        it.
+
+        Returns:
+            The cover's transmission for a frame that starts before its end time, else 1.
+        """
+        cover = self._star_photometry(_STAR_PHOTOMETRY).aperture_cover
+        if cover is None or self.time[0] >= utc_to_et(cover.end_time):
+            return 1.0
+        return cover.transmission
 
     @property
     def readout_mode(self) -> GalileoSSIReadoutMode:

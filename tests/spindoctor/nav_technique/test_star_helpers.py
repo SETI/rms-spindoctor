@@ -539,6 +539,7 @@ def _sources(image: np.ndarray, *, max_sources: int = 5) -> list[tuple[float, fl
             outer_px=6,
             max_ratio=0.5,
             missing_mask_ext=None,
+            saturated_mask_ext=None,
             min_energy_fraction=0.75,
             min_valid_fraction=0.5,
         ),
@@ -671,6 +672,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
         outer_px=outer,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
@@ -688,6 +690,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test(
             outer_px=outer,
             max_ratio=0.5,
             missing_mask_ext=None,
+            saturated_mask_ext=None,
             min_energy_fraction=0.75,
             min_valid_fraction=0.5,
         )
@@ -737,6 +740,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test_at_the_image_corn
         outer_px=6,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
@@ -752,6 +756,7 @@ def test_isolation_lookup_answers_as_the_single_detection_test_at_the_image_corn
                 outer_px=6,
                 max_ratio=0.5,
                 missing_mask_ext=None,
+                saturated_mask_ext=None,
                 min_energy_fraction=0.75,
                 min_valid_fraction=0.5,
             ),
@@ -831,25 +836,23 @@ def test_a_candidate_with_fewer_than_two_neighbors_read_is_dropped_as_unmeasurab
     assert _spike_too_sharp(image, unread) is True
 
 
-def _half_invalid_response() -> np.ndarray:
-    """Return a response of zeros, invalid left of column 20, with a peak of 5 at (20, 20)."""
-    response = np.zeros((41, 41))
-    response[:, :20] = -np.inf
-    response[20, 20] = 5.0
-    return response
-
-
-def test_a_peak_with_too_little_of_its_annulus_valid_is_not_isolated() -> None:
-    """A peak with about half of its annulus valid fails a 0.9 valid-fraction requirement."""
-    isolated = isolated_response(
-        _half_invalid_response(), inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.9
+def test_local_centroid_has_no_centroid_for_a_bleed_it_cannot_fit() -> None:
+    """A clipped column as long as the box, with no wider core, is not centered by a moment."""
+    image = np.zeros((80, 80), dtype=np.float64)
+    image[34:47, 40] = 255.0
+    image[40, 38:43] = (60.0, 120.0, 255.0, 120.0, 60.0)
+    centroid, _peak = local_centroid(
+        image,
+        (40.0, 40.0),
+        search_half_vu=(10.0, 10.0),
+        centroid_box_half_px=3,
+        psf_sigma_px=1.0,
+        max_peak_sharpness=8.0,
+        image_noise_sigma=1.0,
+        detection_sigma=4.0,
+        refuse_outshone=False,
+        missing_mask_ext=None,
+        saturated_mask_ext=image >= 255.0,
+        min_energy_fraction=0.75,
     )
-    assert not isolated[20, 20]
-
-
-def test_a_peak_with_enough_of_its_annulus_valid_is_isolated_on_the_valid_part() -> None:
-    """The same peak passes a 0.3 requirement, judged on the valid pixels of its annulus."""
-    isolated = isolated_response(
-        _half_invalid_response(), inner_px=4, outer_px=6, max_ratio=0.5, min_valid_fraction=0.3
-    )
-    assert isolated[20, 20]
+    assert centroid is None

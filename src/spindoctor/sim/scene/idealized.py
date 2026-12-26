@@ -74,6 +74,7 @@ from spindoctor.schema.errors import RangeError
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.declare import (
     EditorHint,
+    EditorTextHint,
     FloatWithin,
     IntWithin,
     NonEmptyStr,
@@ -230,7 +231,7 @@ class IdealizedBody:
     the shape of a mesh body and its relief are not here, but its pose is: a real pipeline
     takes a body's orientation from SPICE.  A body's
     ``nav_override`` is this type too: it holds the values the navigator is given in place
-    of the body's, and each key it leaves out keeps the body's value, so no key is required
+    of the body's, and each key left out keeps the body's value, so no key is required
     there.
 
     Parameters:
@@ -515,7 +516,7 @@ def _to_tdb_seconds(value: float | str) -> float:
     if isinstance(value, str):
         try:
             return utc_to_et(value)
-        except ValueError as error:
+        except (ValueError, OverflowError) as error:
             raise RangeError(
                 f'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00 ({error})'
             ) from error
@@ -683,7 +684,7 @@ class IdealizedScene:
         '``2008-01-01T12:00:00``. A ring edge precesses over the time since ``ring_epoch``, '
         'and SPICE gives the Sun distance at it.',
         when_absent='no time, and a ring edge reads 0 TDB seconds',
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Time',
     )
     ring_epoch: ObservationTime | None = optional(
@@ -691,7 +692,7 @@ class IdealizedScene:
         'The epoch of the ring orbits, as TDB seconds or a UTC ISO date-time string: catalog '
         'knowledge both sides read.',
         default=0.0,
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Ring epoch',
     )
     fit_camera_rotation: Bool | None = optional(

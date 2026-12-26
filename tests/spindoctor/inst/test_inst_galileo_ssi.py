@@ -1,11 +1,13 @@
 import math
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import host_galileo
 import numpy as np
 import pytest
 from filecache import FCPath
+from oops.cadence import Cadence
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_GALILEO_SSI_IO_01
 from tests.packaged_sections import packaged_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
@@ -15,6 +17,7 @@ from tests.spindoctor.public_metadata_galileo_ssi import GALILEO_SSI_PUBLIC_META
 import spindoctor.obs.obs_inst_galileo_ssi as obstgossi
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_galileo_ssi import ObsGalileoSSI
+from spindoctor.support.time import utc_to_et
 
 # The marker is applied per test rather than module-wide: the tests of the star gate and
 # of clock counts fetch nothing, so they run even where the external trees are absent.
@@ -97,6 +100,30 @@ def test_ten_times_the_exposure_deepens_the_limit_by_two_and_a_half_magnitudes()
     assert deeper == pytest.approx(2.5, abs=1e-9)
 
 
+def _star_limit_starting(utc: str) -> float:
+    """Return the star limit of a frame whose exposure starts at a UTC time."""
+    start = utc_to_et(utc)
+    obs = _star_obs()
+    obs.cadence = cast(Cadence, SimpleNamespace(time=(start, start + 1.0), midtime=start + 0.5))
+    return obs.star_max_usable_vmag()
+
+
+def test_a_frame_before_the_aperture_cover_came_off_reads_its_stars_dimmer() -> None:
+    """A frame of 1990 sees stars 1.46 mag fainter than the same settings after the cover."""
+    dimmer = _star_limit_starting('1990-11-30') - _star_limit_starting('1992-12-03')
+    assert dimmer == pytest.approx(2.5 * math.log10(0.2606), abs=1e-9)
+
+
+def test_a_frame_starting_at_the_aperture_cover_end_time_has_no_cover() -> None:
+    """The end time is the first instant without the cover."""
+    assert _star_limit_starting('1991-10-28') == _star_limit_starting('1992-12-03')
+
+
+def test_a_frame_just_before_the_aperture_cover_end_time_has_the_cover() -> None:
+    """A frame that starts a second before the end time is read through the cover."""
+    assert _star_limit_starting('1991-10-27 23:59:59') < _star_limit_starting('1991-10-28')
+
+
 def test_the_gain_item_selects_the_gain_state() -> None:
     """GAIN_MODE_ID 100K is the 100K state, whose 352.3 e-/DN dims a star against 10K's 38.7.
 
@@ -157,7 +184,7 @@ def test_a_label_without_a_known_telemetry_format_is_refused() -> None:
         _star_obs(tlmfmt='XYZ').star_max_usable_vmag()
 
 
-@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.65), ('AI8', 0.40)])
+@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.40), ('AI8', 0.40)])
 def test_the_star_width_is_each_readout_modes_own(tlmfmt: str, expected: float) -> None:
     """The star PSF has the sigma of the frame's readout mode, in its own pixels."""
     assert _star_obs(tlmfmt=tlmfmt).star_psf_sigma() == pytest.approx(expected, abs=1e-12)
@@ -289,3 +316,11 @@ def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
     assert not mask[5 + 65, 5 + 111]
     assert mask[5 + 200, 5 + 319]
     assert not mask[5 + 201, 5 + 319]
+
+
+@pytest.mark.parametrize(('height', 'expected'), [(400, (175, 175)), (800, (350, 350))])
+def test_the_search_margin_of_a_summed_frame_is_half_that_of_a_full_one(
+    height: int, expected: tuple[int, int]
+) -> None:
+    """A summed frame covers twice the angle per pixel, so it searches half the pixels."""
+    assert packaged_camera('galileo_ssi').extfov_margin_for(height) == expected

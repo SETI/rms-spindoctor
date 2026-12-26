@@ -26,8 +26,10 @@ frame the navigator predicts each body as a smooth ellipsoid, as it does on a re
 and predicts the stars and rings from the scene's catalog values. A scene that matches
 those predictions is the navigator's own picture plus a shift and noise, and its recovery
 error is a **self-consistency floor**. A body drawn as an irregular mesh is the exception,
-because the navigator has no shape model and predicts it as the ellipsoid of its radii,
-turned to the pose the mesh is drawn at.
+because the navigator has no model of the mesh and predicts it as the ellipsoid of its
+radii, turned to the nominal pose of the mesh. A positive pose scatter perturbs only the
+drawn mesh, so the drawn pose can differ from the predicted one, and a mesh scene measures
+that orientation mismatch along with the shape mismatch.
 Sensitivity is reported through **model-mismatch sweeps**: recovery error measured as a
 function of how far the rendered image departs from the navigator's model. Each
 instrument's **realism match** compares simulated frames with real ones; a close match is
@@ -494,7 +496,12 @@ oversampling.
 The General tab works the same way. Its frame group has a row for each setting of the
 whole frame: the camera, the frame size, the exposure, the planted pointing offset and
 roll, the seeds, the star catalog scatter, the star smear, the camera-rotation fit, the
-midtime, the closest planet, and the two times used by the rings. A scene must set the camera, the
+midtime, the closest planet, and the two times used by the rings. The time and the ring epoch
+are text boxes that take TDB seconds or an ISO date such as ``2008-06-15T12:00:00``. The scene
+keeps each as typed, so a date stays a date and seconds stay seconds, and a date refused by
+the scene is marked with the reason. Seven or eight digits, such as ``20080615``, read as a
+compact date in a box holding a date and as seconds in any other box, and a signed number is
+always seconds. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
