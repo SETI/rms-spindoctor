@@ -177,3 +177,77 @@ def test_a_planted_offset_leaves_a_twin_ramp_in_place() -> None:
     apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model='linear')
     drawn = _twin_ramp(_shifted_map(37.0, -12.5), size=40, factor=4)
     assert np.max(np.abs(drawn - expected)) < 1e-12
+
+
+_EXTRA_PX = 5
+
+
+def _field_with_extra(
+    size: int, *, model: str, roll_deg: float, drawing: Any = None, direction_deg: float = 30.0
+) -> np.ndarray:
+    """The field on a frame that carries ``_EXTRA_PX`` pixels past it on each side."""
+    img = np.zeros((size + 2 * _EXTRA_PX, size + 2 * _EXTRA_PX), dtype=np.float64)
+    apply_stray_light(
+        img,
+        amplitude=0.5,
+        direction_deg=direction_deg,
+        model=model,
+        roll_deg=roll_deg,
+        drawing=drawing,
+        origin=_EXTRA_PX,
+    )
+    return img
+
+
+@pytest.mark.parametrize(
+    ('model', 'roll_deg'), [('linear', 0.0), ('linear', 20.0), ('radial', 0.0)]
+)
+def test_the_frame_pixels_of_an_extended_field_are_the_frames_field(
+    model: str, roll_deg: float
+) -> None:
+    """The extra pixels leave the frame's field as a frame without them has it, bit for bit."""
+    expected = np.zeros((32, 32), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model=model, roll_deg=roll_deg)
+    extended = _field_with_extra(32, model=model, roll_deg=roll_deg)
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 32)
+    assert np.array_equal(extended[inside, inside], expected)
+
+
+def test_a_ramp_continues_past_the_frame_by_the_same_line() -> None:
+    """Past the frame's bright edge the ramp keeps rising, above the amplitude."""
+    extended = _field_with_extra(32, model='linear', roll_deg=0.0, direction_deg=180.0)
+    assert float(extended[0, 20]) > 0.5
+
+
+def test_a_ramp_past_the_frame_is_clipped_at_zero() -> None:
+    """Past the frame's dark edge the field is zero, as light is never negative."""
+    extended = _field_with_extra(32, model='linear', roll_deg=0.0, direction_deg=180.0)
+    assert float(extended[-1, 20]) == 0.0
+
+
+def test_twin_drawing_positions_with_an_origin_continue_the_map() -> None:
+    """The extended positions read the camera map past the frame as they do within it."""
+    camera_map = _rolled_map(20.0, 40)
+    plain = twin_drawing_positions(camera_map, (160, 160), factor=4)
+    extended = twin_drawing_positions(camera_map, (160, 160), factor=4, origin=_EXTRA_PX)
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 160)
+    assert np.max(np.abs(extended.v[inside, inside] - plain.v)) < 1e-6
+    assert extended.v.shape == (170, 170)
+
+
+def test_a_twin_ramp_with_an_origin_keeps_the_frames_field() -> None:
+    """A twin's extended ramp, read through its extended positions, holds the frame's ramp."""
+    camera_map = _rolled_map(20.0, 40)
+    expected = _twin_ramp(camera_map, size=40, factor=4)
+    drawing = twin_drawing_positions(camera_map, (160, 160), factor=4, origin=_EXTRA_PX)
+    extended = np.zeros((170, 170), dtype=np.float64)
+    apply_stray_light(
+        extended,
+        amplitude=0.5,
+        direction_deg=30.0,
+        model='linear',
+        drawing=drawing,
+        origin=_EXTRA_PX,
+    )
+    inside = slice(_EXTRA_PX, _EXTRA_PX + 160)
+    assert np.max(np.abs(extended[inside, inside] - expected)) < 1e-6

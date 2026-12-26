@@ -11,6 +11,7 @@ from scipy.spatial import Delaunay
 from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
+from spindoctor.sim.render.optics.stage import apply_optics, apply_stray_light
 from spindoctor.sim.render.raw_grid import (
     RawGridMap,
     integrate_to_raw,
@@ -353,3 +354,56 @@ def test_pixel_spikes_leave_the_uncovered_border_at_the_marker() -> None:
     pixels = frame.truth['artifacts']['pixel_spikes']['pixels']
     assert _border_pixels_are_the_marker(frame, rmap)
     assert all(rmap.covered[v, u] for v, u in pixels)
+
+
+def _stray_frame() -> SimFrame:
+    """A dark full Voyager 2 wide angle frame, with its footprint margin, and a linear stray field.
+
+    The ramp rises toward the top edge, so the margin past it is brighter than the frame.
+    """
+    params = {
+        'instrument': 'vgiss_2_wac',
+        'random_seed': 7,
+        'size_v': 1000,
+        'size_u': 1000,
+        'optics': {'stray_light': {'amplitude': 0.2, 'direction_deg': 180.0, 'model': 'linear'}},
+    }
+    settings = settings_for(params)
+    margin = settings.grid.to_render_count(settings.margin_px)
+    side = 1000 + 2 * margin
+    return SimFrame(
+        signal=np.zeros((side, side), dtype=np.float64),
+        point_e=np.zeros((side, side), dtype=np.float64),
+        settings=settings,
+        scene=typed_scene(params),
+        grid=RenderGrid((1000, 1000)),
+        margin=margin,
+    )
+
+
+def test_stray_light_covers_the_raw_footprints_past_the_frame() -> None:
+    """The covered pixels at the top edge match the field, with no dark edge.
+
+    A raw pixel at the edge averages the planes over a footprint that reaches 7 px past
+    the frame, so a field that stopped at the frame would leave it half dark.  Measured
+    over the covered pixels of the whole frame, the largest difference is 1.6e-5 of an
+    amplitude of 0.2.
+    """
+    frame = _stray_frame()
+    apply_optics(frame)
+    downsample_to_detector(frame)
+    assert frame.raw_grid is not None
+    covered = frame.raw_grid.covered
+    apply_telemetry(frame)
+    direct = 0.2 * (999 - np.arange(1000.0))[:, None] / 999.0 * np.ones((1, 1000))
+    top = covered[:8]
+    assert float(np.abs(frame.signal[:8] - direct[:8])[top].max()) < 1e-4
+
+
+def test_stray_light_leaves_the_frame_interior_as_the_frame_alone_has_it() -> None:
+    """The field inside the frame is the field of a frame that has no margin."""
+    frame = _stray_frame()
+    apply_optics(frame)
+    expected = np.zeros((1000, 1000), dtype=np.float64)
+    apply_stray_light(expected, amplitude=0.2, direction_deg=180.0, model='linear')
+    assert np.array_equal(frame.signal[frame.frame_box], expected)

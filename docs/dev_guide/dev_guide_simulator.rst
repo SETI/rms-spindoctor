@@ -901,7 +901,7 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
+full render, and the frame that the navigator reads. The star renderer (with its broadening kernels), the background sky, the ellipsoid
 and mesh body renderers, the relief field, and the PSF keep small caches of their own,
 and each of their modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
@@ -1252,7 +1252,9 @@ Everything that depends on the frame's size still uses the frame alone: the fram
 center, the roll pivot, the distortion's optical center and normalizing radius, and
 where each body is drawn and its craters are laid out. The non-radial distortion
 wander is defined over the frame and repeats its edge value across the margin. Stray
-light is added to the frame alone, because no later step spreads it.
+light is added to the frame, because no later step spreads it, and to the footprint
+reach on a camera drawn on its raw grid, where the field continues the frame's own, below
+zero clipped to zero.
 
 The margin therefore changes none of the frame's radiance before the optics. A sky
 star less than a pixel past the frame lights the edge pixels whether the frame has a

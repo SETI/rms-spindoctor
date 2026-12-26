@@ -36,7 +36,10 @@ from beyond it.  They run on planes that extend past the frame by a margin as wi
 the four reach together (:func:`optics_margin_px`), which the radiance stage fills with
 the scene beyond the frame edge.  Each step treats the planes as dark beyond the margin,
 which no light the frame receives comes from.  Stray light is defined over the frame and
-spread by nothing after it, so it is added to the frame alone.
+spread by nothing after it, so it is added to the frame alone, except on a camera drawn on
+its raw grid, whose raw pixels read the planes over footprints that reach past the frame
+(:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`): the field also covers that
+reach, continuing the frame's own field.
 """
 
 import math
@@ -54,6 +57,7 @@ from spindoctor.sim.render.optics.distortion import (
 from spindoctor.sim.render.optics.ghosts import apply_ghosts, ghost_reach_px
 from spindoctor.sim.render.optics.psf import apply_psf
 from spindoctor.sim.render.optics.smear import apply_smear, smear_reach_px
+from spindoctor.sim.render.raw_grid import scene_raw_grid
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.truth_optics import Optics, OpticsDistortion
@@ -157,33 +161,39 @@ class DrawingPositions:
 
 
 def twin_drawing_positions(
-    camera_map: CameraMap, frame_shape: tuple[int, int], *, factor: int
+    camera_map: CameraMap, frame_shape: tuple[int, int], *, factor: int, origin: int = 0
 ) -> DrawingPositions:
     """The drawing position of each frame pixel of a twin, through its camera map.
 
     The map is evaluated on a lattice of render-grid pixels every
     ``_DRAWING_LATTICE_DETECTOR_PX`` detector pixels, with the last row and column, and
     a bicubic spline carries it to every pixel.  The frame center is mapped directly.
+    The positions cover the frame and ``origin`` render pixels past it on each side, the
+    lattice running over all of them.
 
     Parameters:
         camera_map: The twin's camera map, from detector to drawing position, both in
             pixel corner coordinates.
         frame_shape: The frame's rows and columns on the render grid.
         factor: How many render pixels span one detector pixel along each axis.
+        origin: How many render pixels the positions extend past the frame on each side.
 
     Returns:
-        The positions, pixel centric on the render grid.
+        The positions, pixel centric on the render grid, with the frame's first pixel
+        at row and column ``origin`` of each array.
     """
     half = PIXEL_CENTER_TO_CORNER_PX
     step = _DRAWING_LATTICE_DETECTOR_PX * factor
     axes = [
-        np.unique(np.append(np.arange(0, size, step), size - 1)).astype(np.float64)
+        np.unique(np.append(np.arange(-origin, size + origin, step), size - 1 + origin)).astype(
+            np.float64
+        )
         for size in frame_shape
     ]
     lattice_v, lattice_u = np.meshgrid(axes[0], axes[1], indexing='ij')
     flat_v, flat_u = camera_map((lattice_v + half) / factor, (lattice_u + half) / factor)
-    rows = np.arange(frame_shape[0], dtype=np.float64)
-    cols = np.arange(frame_shape[1], dtype=np.float64)
+    rows = np.arange(-origin, frame_shape[0] + origin, dtype=np.float64)
+    cols = np.arange(-origin, frame_shape[1] + origin, dtype=np.float64)
     degree = [min(3, len(axis) - 1) for axis in axes]
     positions = [
         RectBivariateSpline(
@@ -212,6 +222,7 @@ def apply_stray_light(
     center_u: float | None = None,
     roll_deg: float = 0.0,
     drawing: DrawingPositions | None = None,
+    origin: int = 0,
 ) -> None:
     """Add a smooth low-frequency stray-light field to the signal in place.
 
@@ -236,8 +247,15 @@ def apply_stray_light(
     planted offset, which moves the whole drawing, leaves it where it is, as on an
     ordinary scene.  It is clipped as a rolled ramp is.
 
+    ``img`` may carry ``origin`` pixels past the frame on each side, as the planes of a
+    camera drawn on its raw grid do, since the raw pixels' footprints reach past the
+    frame.  The field is the frame's: its span, center, and value at the frame center are
+    the frame's own, and it continues across the extra pixels by the same rule, below zero
+    clipped to zero, so the frame's pixels are the same whatever ``origin`` is.
+
     Parameters:
-        img: Normalized signal image, modified in place.
+        img: Normalized signal image, modified in place, holding the frame and ``origin``
+            pixels past it on each side.
         amplitude: Peak stray-light level added, in normalized signal units.
         direction_deg: Ramp direction for the 'linear' model, in degrees.
         model: 'linear' (a ramp spanning [0, amplitude] over the unrolled frame)
@@ -247,24 +265,28 @@ def apply_stray_light(
         center_u: Bump center u for 'radial'; frame center when None.
         roll_deg: The planted camera roll in degrees, from ``+v`` toward ``+u``;
             it turns the 'linear' ramp only.
-        drawing: A simulated twin's drawing positions of the frame's pixels, at which
+        drawing: A simulated twin's drawing positions of the pixels of ``img``, at which
             the 'linear' ramp is read, or None for an ordinary scene.
+        origin: How many pixels ``img`` extends past the frame on each side.  The centers
+            and the frame center are in the frame's coordinates, as the frame's first
+            pixel is the origin.
 
     Raises:
         ValueError: If ``model`` is not 'linear' or 'radial'.
     """
     if amplitude <= 0.0:
         return
-    size_v, size_u = img.shape
-    vv, uu = np.mgrid[0:size_v, 0:size_u]
+    size_v, size_u = (n - 2 * origin for n in img.shape)
+    vv, uu = np.mgrid[-origin : size_v + origin, -origin : size_u + origin]
     vv = vv.astype(np.float64)
     uu = uu.astype(np.float64)
+    frame = (slice(origin, origin + size_v), slice(origin, origin + size_u))
     if model == 'linear':
         theta = np.radians(direction_deg)
         proj = np.cos(theta) * vv + np.sin(theta) * uu
-        low = float(proj.min())
+        low = float(proj[frame].min())
         proj -= low
-        span = float(proj.max())
+        span = float(proj[frame].max())
         if span <= 0.0:
             field = np.zeros_like(proj)
         elif drawing is not None:
@@ -276,13 +298,10 @@ def apply_stray_light(
             )
             field = amplitude * np.maximum(read, 0.0) / span
         elif roll_deg == 0.0:
-            field = amplitude * (proj / span)
+            field = amplitude * (np.maximum(proj, 0.0) / span)
         else:
-            field = (
-                amplitude
-                * np.maximum(_turned_ramp(theta, (vv, uu), roll_deg=roll_deg, low=low), 0.0)
-                / span
-            )
+            turned = _turned_ramp(theta, (vv, uu), (size_v, size_u), roll_deg=roll_deg, low=low)
+            field = amplitude * np.maximum(turned, 0.0) / span
     elif model == 'radial':
         # ``vv`` / ``uu`` are pixel-centric, so the frame's center is
         # ``(size - 1) / 2`` and its outer corners sit half a pixel outside the
@@ -306,6 +325,7 @@ def apply_stray_light(
 def _turned_ramp(
     theta: float,
     grid: tuple[NDArrayFloatType, NDArrayFloatType],
+    frame_shape: tuple[int, int],
     *,
     roll_deg: float,
     low: float,
@@ -320,7 +340,9 @@ def _turned_ramp(
 
     Parameters:
         theta: The unrolled ramp direction in radians, from ``+v`` toward ``+u``.
-        grid: The pixel centric v and u coordinate of each pixel.
+        grid: The pixel centric v and u coordinate of each pixel, from the frame's first
+            pixel.
+        frame_shape: The frame's rows and columns.
         roll_deg: The roll in degrees, from ``+v`` toward ``+u``.
         low: The unrolled projection's minimum over the frame.
 
@@ -330,8 +352,8 @@ def _turned_ramp(
     vv, uu = grid
     # The frame center, ``size / 2`` in pixel corner coordinates, written pixel
     # centric as the grid is.
-    center_v = (vv.shape[0] - 1) / 2.0
-    center_u = (vv.shape[1] - 1) / 2.0
+    center_v = (frame_shape[0] - 1) / 2.0
+    center_u = (frame_shape[1] - 1) / 2.0
     turned = theta + np.radians(roll_deg)
     at_center = float(np.cos(theta) * center_v + np.sin(theta) * center_u) - low
     return cast(
@@ -349,7 +371,8 @@ def apply_optics(frame: SimFrame) -> None:
     (:class:`~spindoctor.sim.render.settings.RenderSettings`); every other sub-stage
     whose block is absent from the scene ``optics`` mapping contributes nothing.  The
     first four sub-stages run over the frame's margin as well as the frame, and stray
-    light is added to the frame alone (see the module docstring).
+    light is added to the frame, and to the raw pixels' footprint reach past it for a
+    camera drawn on its raw grid (see the module docstring).
 
     Parameters:
         frame: The frame whose signal and point-source planes are modified.
@@ -402,13 +425,20 @@ def apply_optics(frame: SimFrame) -> None:
         # planted roll turns it; the radial bump is centered by the optics and stays
         # put.  A twin renders unrolled, and its camera map carries the roll.
         model = str(declared_value(stray, 'model'))
+        # A camera drawn on its raw grid reads the planes past the frame as well, over the
+        # raw pixels' footprints, so the field covers that reach too.
+        raw_map = scene_raw_grid(scene)
+        reach = 0 if raw_map is None else grid.to_render_count(raw_map.reach_px)
         drawing = (
-            twin_drawing_positions(settings.camera_map, frame.frame_shape, factor=grid.factor)
+            twin_drawing_positions(
+                settings.camera_map, frame.frame_shape, factor=grid.factor, origin=reach
+            )
             if settings.camera_map is not None and model == 'linear'
             else None
         )
+        box = frame.margin - reach
         apply_stray_light(
-            frame.signal[frame.frame_box],
+            frame.signal[box : frame.signal.shape[0] - box, box : frame.signal.shape[1] - box],
             amplitude=float(declared_value(stray, 'amplitude')),
             direction_deg=float(declared_value(stray, 'direction_deg')),
             model=model,
@@ -416,4 +446,5 @@ def apply_optics(frame: SimFrame) -> None:
             center_u=center_u,
             roll_deg=roll_deg,
             drawing=drawing,
+            origin=reach,
         )
