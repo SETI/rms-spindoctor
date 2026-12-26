@@ -261,7 +261,7 @@ def check_extension(holdings: Path, per_camera: int) -> dict[str, object]:
             'sim_uncovered_width_px': dict(
                 zip(('top', 'bottom', 'left', 'right'), sim_widths, strict=True)
             ),
-            'sim_constant_rows': int(sim_widths[0] + sim_widths[1] - 2),
+            'sim_constant_rows': int((~sim.covered[1:-1].any(axis=1)).sum()),
             'outside_hull_pixels_median': float(np.median(outside_count))
             if outside_count
             else None,

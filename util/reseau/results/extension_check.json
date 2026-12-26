@@ -141,7 +141,7 @@
         "min": 0
       }
     },
-    "sim_constant_rows": 15,
+    "sim_constant_rows": 16,
     "sim_uncovered_width_px": {
       "bottom": 17,
       "left": 11,
