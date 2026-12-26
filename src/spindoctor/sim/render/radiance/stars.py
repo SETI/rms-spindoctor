@@ -163,46 +163,48 @@ def broadening_kernel(variance: float) -> NDArrayFloatType:
     return taps
 
 
-def _open_fraction(
+def _cell_transmissions(
     transmission: NDArrayFloatType,
     cell_v: int,
     cell_u: int,
-    frac_v: float,
-    frac_u: float,
     *,
     margin: int,
     block: int,
-) -> float:
-    """The share of a bilinear deposit let through by a transmission map.
+) -> tuple[float, float, float, float]:
+    """The transmission of the four cells a bilinear deposit shares its mass between.
 
     Parameters:
         transmission: The plane's transmission, on the render grid.
         cell_v: The v index of the deposit's first cell.
         cell_u: The u index of the deposit's first cell.
-        frac_v: The deposit's fraction toward the next cell along v.
-        frac_u: The fraction along u.
         margin: How many pixels the plane extends past the frame on each side.
         block: The width, in pixels of the plane, of one cell along each axis.
 
     Returns:
-        The weighted mean transmission of the four cells, a cell outside the plane
-        transmitting fully.
+        The mean transmission of each cell, in the order (v, u), (v + 1, u), (v, u + 1),
+        (v + 1, u + 1), a cell outside the plane transmitting fully.
     """
     size_v, size_u = transmission.shape
-    open_light = 0.0
-    for dv, du, frac in (
-        (0, 0, (1.0 - frac_v) * (1.0 - frac_u)),
-        (1, 0, frac_v * (1.0 - frac_u)),
-        (0, 1, (1.0 - frac_v) * frac_u),
-        (1, 1, frac_v * frac_u),
-    ):
+    values = []
+    for dv, du in ((0, 0), (1, 0), (0, 1), (1, 1)):
         vv = (cell_v + dv) * block + margin
         uu = (cell_u + du) * block + margin
         inside = 0 <= vv < size_v and 0 <= uu < size_u
-        open_light += frac * (
-            float(transmission[vv : vv + block, uu : uu + block].mean()) if inside else 1.0
-        )
-    return open_light
+        if inside:
+            values.append(float(transmission[vv : vv + block, uu : uu + block].mean()))
+        else:
+            values.append(1.0)
+    return values[0], values[1], values[2], values[3]
+
+
+def _bilinear_weights(frac_v: float, frac_u: float) -> tuple[float, float, float, float]:
+    """The bilinear weights of a deposit on its four cells, in ``_cell_transmissions`` order."""
+    return (
+        (1.0 - frac_v) * (1.0 - frac_u),
+        frac_v * (1.0 - frac_u),
+        (1.0 - frac_v) * frac_u,
+        frac_v * frac_u,
+    )
 
 
 def _deposit_point_mass(
@@ -264,22 +266,34 @@ def _deposit_point_mass(
         fv = pos_v - v0
         fu = pos_u - u0
         if transmission is None:
-            open_fraction = 1.0
+            open_cells = (1.0, 1.0, 1.0, 1.0)
         else:
-            open_fraction = _open_fraction(transmission, v0, u0, fv, fu, margin=margin, block=block)
-        samples.append((v0, u0, fv, fu, open_fraction))
+            open_cells = _cell_transmissions(transmission, v0, u0, margin=margin, block=block)
+        samples.append((v0, u0, fv, fu, open_cells))
     if callable(variance):
-        delivered = weight * sum(sample[4] for sample in samples)
+        delivered = weight * sum(
+            sum(w * t for w, t in zip(_bilinear_weights(fv, fu), open_cells, strict=True))
+            for _, _, fv, fu, open_cells in samples
+        )
         variance = variance(delivered)
     taps = broadening_kernel(variance)
     reach = (len(taps) - 1) // 2
-    for v0, u0, fv, fu, open_fraction in samples:
+    spread = np.outer(taps, taps)
+    for v0, u0, fv, fu, open_cells in samples:
         if variance > 0.0:
-            weights_v = np.convolve([1.0 - fv, fv], taps)
-            weights_u = np.convolve([1.0 - fu, fu], taps)
-            patch = np.kron(np.outer(weights_v, weights_u), np.ones((block, block))) * (
-                share * open_fraction
-            )
+            # Each bilinear cell is weighted by its own transmission before the spread, so the
+            # light that survives keeps its centroid at a body's or ring's edge.
+            cells = np.zeros((spread.shape[0] + 1, spread.shape[1] + 1))
+            for (dv, du), cell_weight, cell_open in zip(
+                ((0, 0), (1, 0), (0, 1), (1, 1)),
+                _bilinear_weights(fv, fu),
+                open_cells,
+                strict=True,
+            ):
+                cells[dv : dv + spread.shape[0], du : du + spread.shape[1]] += (
+                    cell_weight * cell_open * spread
+                )
+            patch = np.kron(cells, np.ones((block, block))) * share
             lo_v = (v0 - reach) * block + margin
             lo_u = (u0 - reach) * block + margin
             cut_v, cut_u = max(0, -lo_v), max(0, -lo_u)

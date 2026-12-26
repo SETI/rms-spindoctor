@@ -326,6 +326,30 @@ def test_a_star_behind_a_screen_is_spread_by_the_flux_it_delivers() -> None:
         )
 
 
+def test_a_star_at_a_body_edge_keeps_its_centroid_across_the_onset() -> None:
+    """Just above the onset, a star at row 20.5 with row 20 blocked is centered on row 21."""
+    broadening = _wac_broadening()
+    onset_flux = broadening.onset_peak_dn / broadening.peak_dn_per_flux
+    flux = 2.0 * onset_flux * 1.02
+    grid = RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE))
+    transmission = np.ones(grid.shape)
+    transmission[20, :] = 0.0
+    plane = np.zeros(grid.shape)
+    deposit_late(
+        plane,
+        [LateDeposit(20.5, 31.6, flux, 0.0, 0.0)],
+        transmission,
+        grid=grid,
+        psf_sigma=1.0,
+        broadening=broadening,
+        margin=0,
+    )
+    rows = plane.sum(axis=1)
+    centroid = float((rows * np.arange(rows.size)).sum() / rows.sum())
+    assert centroid == pytest.approx(21.0, abs=0.05)
+    assert rows.sum() == pytest.approx(0.5 * flux, rel=1e-12)
+
+
 @pytest.mark.parametrize(
     ('instrument', 'reaches'),
     [('vgiss_2_nac', True), ('vgiss_2_wac', True), ('vgiss_1_nac', False), ('coiss_nac', False)],
