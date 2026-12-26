@@ -2187,8 +2187,8 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face, with the
   observer 18 degrees from the ring plane, the Sun 3 degrees above it on the other side, and
-  a phase of 156 degrees, with the F ring 344 px outside the A ring's edge and the Encke
-  gap's central ringlet inside the gap. The F ring is the core, the two strands, and the
+  a phase of 156 degrees. The F ring lies 344 px outside the A ring's edge, and the Encke
+  gap's central ringlet sits inside the gap. The F ring is the core, the two strands, and the
   three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside the
   core's centroid, drawn on the image alone: none of it is in the ring catalog or the
   navigator's view. Its optical depths were solved at the geometry of the measured frames, a
@@ -2248,9 +2248,9 @@ Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
 ring edge beside the F ring, at 10 km/px and a ring opening of 18 degrees, that is
 about 0.26 px, and the navigator's reported sigma leaves it out. The twist is not what
-puts these scenes above three sigma. Without it they sit at 29.2 sigma (the A ring edge beside the F ring), 5.5 sigma (the
-saturated B ring), 25 sigma (the Keeler gap), 17 sigma (the
-low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
+puts these scenes above three sigma. Without it they sit at 29.2 sigma (the A ring
+edge beside the F ring), 5.5 sigma (the saturated B ring), 25 sigma (the Keeler
+gap), 17 sigma (the low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
 slide would, in a direction that depends on the twist's sign. Rendering and
 navigating one of these frames takes 6 to 40 seconds.
