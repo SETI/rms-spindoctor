@@ -2185,10 +2185,27 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
   the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
   1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
-- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
-  outside the A ring's edge and the Encke gap's central ringlet inside the gap.
-  Neither pulls the fit.
-- ``a_ring_low_opening`` draws the same rings at a ring opening of 2.5 degrees.
+- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face, with the
+  observer 18 degrees from the ring plane, the Sun 26.7 degrees above it on the other side, and
+  a phase of 156 degrees. The F ring lies 344 px outside the A ring's edge, and the Encke
+  gap's central ringlet sits inside the gap. The F ring is the core, the two strands, and the
+  three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside the
+  core's centroid, drawn on the image alone: none of it is in the ring catalog or the
+  navigator's view. Its optical depths were solved on a render of ``f_ring_dusty_halo`` whose
+  line of sight meets the F ring core 49.5 degrees below the ring plane, with the Sun 26.7
+  degrees above it, the Sun elevation used here, so its brightness here follows from them.
+  Saturn's shadow ends about 123,700 km from the planet's center, short of the frame. The
+  stacked profile peaks at I/F 0.16, 4.0 times the A ring bulk's I/F of 0.041, and the
+  envelope peaks at 0.97 times it. The scene is shot through CL1+CL2 for 0.82 s, the median
+  exposure of the most common filter combination among real full-frame frames of the unlit
+  face at this ring opening, Sun elevation, and phase; the F ring's core clips in 1,616
+  pixels. The core and each strand carry two kinks, whose amplitudes, widths, and
+  longitudes are illustrative. The edges bow 100 px across the frame. The edge fit lands
+  0.598 to 0.607 px off, mostly along them, at 16.4 to 16.6 times its reported sigma, on
+  every draw. It is a success at medium confidence on 6 draws and high confidence on 18.
+  The committed draw lands at the same error with the F ring and its kinks removed.
+- ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
+  and Encke ringlet of its own, at a ring opening of 2.5 degrees.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
   Keeler gap, 3.7 px wide at the ansa, is under a pixel wide over most of its arc.
@@ -2232,11 +2249,11 @@ code cannot cancel out of every simulated test.
 
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
-ring at 10 km/px that is about 0.26 px, and the navigator's reported sigma leaves
-it out: with the twist removed, ``a_ring_edge_f_ring`` lands 0.039 px off. The
-twist is not what puts the other scenes above three sigma. Without it they still
-sit at 5.5 sigma (the saturated B ring), 25 sigma (the Keeler gap), 17 sigma (the
-low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
+ring edge beside the F ring, at 10 km/px and a ring opening of 18 degrees, that is
+about 0.26 px, and the navigator's reported sigma leaves it out. The twist is not what
+puts these scenes above three sigma. Without it they sit at 28.3 sigma (the A ring
+edge beside the F ring), 5.5 sigma (the saturated B ring), 25 sigma (the Keeler
+gap), 17 sigma (the low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
 slide would, in a direction that depends on the twist's sign. Rendering and
 navigating one of these frames takes 6 to 40 seconds.
