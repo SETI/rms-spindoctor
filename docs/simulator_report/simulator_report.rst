@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``3c5c2782`` on 2026-12-25. A separate tool
+The current record was made at commit ``e906fd3b`` on 2026-12-26. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-25 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-26 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -371,7 +371,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-25; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-26; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -496,7 +496,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-25; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-26; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -1594,7 +1594,7 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-25 pairs:
+2026-12-26 pairs:
 
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
@@ -1604,7 +1604,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.50 px against 0.40 px).
+  simulated inliers sit farther from their predictions (0.52 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
