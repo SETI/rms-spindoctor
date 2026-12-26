@@ -36,6 +36,7 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_psf_kernel,
 )
 from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
+from spindoctor.sim.instruments.schema_detector import VIDICON_CLEAR_FILTER
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -136,21 +137,35 @@ def solar_weighted_passband(instrument: str | None, filter_name: str | None) -> 
 def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> float | None:
     """The effective wavelength of the filter combination a scene's frame is taken through.
 
-    It is the solar-weighted mean wavelength of the combination's passband
-    (:attr:`Passband.effective_wavelength_nm`).  A scene that names no filter takes the
-    camera's clear combination.
+    A camera with a passband table gives the solar-weighted mean wavelength of the
+    combination's passband (:attr:`Passband.effective_wavelength_nm`).  Any other camera
+    gives the wavelength stated by its entry for the filter (``effective_wavelength_nm``),
+    which is the value of a published source and is not computed.  A scene without a
+    filter takes the camera's clear combination.
 
     Parameters:
         instrument: The sim instrument name.
         filter_name: The scene's ``detector.filter``, or None for the clear combination.
 
     Returns:
-        The wavelength in nm, or None for a camera without a passband table or a blocked
-        combination (:func:`is_blocked_pair`), whose leakage has no meaningful wavelength.
+        The wavelength in nm, or None for a camera without a passband table or a stated
+        wavelength for the filter, and for a blocked combination
+        (:func:`is_blocked_pair`), whose leakage has no meaningful wavelength.
     """
-    if not has_passbands(instrument) or is_blocked_pair(instrument, filter_name):
+    if has_passbands(instrument):
+        if is_blocked_pair(instrument, filter_name):
+            return None
+        return solar_weighted_passband(instrument, filter_name).effective_wavelength_nm
+    entry = instrument_entry(instrument)
+    if entry.effective_wavelength_nm is None:
         return None
-    return solar_weighted_passband(instrument, filter_name).effective_wavelength_nm
+    if filter_name is not None:
+        name = canonical_filter(instrument, filter_name)
+    elif entry.filters is not None:
+        name = entry.filters.clear
+    else:
+        name = VIDICON_CLEAR_FILTER
+    return entry.effective_wavelength_nm.get(name)
 
 
 def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:

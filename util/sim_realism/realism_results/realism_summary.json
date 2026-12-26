@@ -1,5 +1,5 @@
 {
-  "code_commit": "0c7de298a601d5eb486f3eda51ba58494ea546ab",
+  "code_commit": "a0a24594c395d9231e9b17f53f7f41ca68229540",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -6405,5 +6405,5 @@
       }
     }
   },
-  "runtime_sec": 5947.1
+  "runtime_sec": 3715.2
 }

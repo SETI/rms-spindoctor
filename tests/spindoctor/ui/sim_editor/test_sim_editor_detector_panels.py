@@ -272,13 +272,13 @@ _COISS_NAC: dict[str, Any] = {
 
 # A camera whose entry states its own signal scale, so the scene may set the keys that a
 # filter table and a Sun distance set for a Cassini camera.
-_GOSSI: dict[str, Any] = {**_COISS_NAC, 'instrument': 'gossi'}
+_NHLORRI: dict[str, Any] = {**_COISS_NAC, 'instrument': 'nhlorri'}
 _SCALE_KEYS = ('signal_full_scale_frac', 'exposure_ref_sec')
 
 
 def _scene_for(key: str) -> dict[str, Any]:
     """A scene whose camera lets the scene set the detector key."""
-    return _GOSSI if key in _SCALE_KEYS else _COISS_NAC
+    return _NHLORRI if key in _SCALE_KEYS else _COISS_NAC
 
 
 def _shown(model: Any, key: str) -> str:
@@ -392,7 +392,7 @@ def test_the_filter_is_offered_on_a_voyager_camera(model: Any) -> None:
 
 def test_the_reference_exposure_is_available_on_the_ccd_chain(model: Any) -> None:
     """The CCD chain reads detector.exposure_ref_sec, so its row is available."""
-    model.apply_scene(_GOSSI)
+    model.apply_scene(_NHLORRI)
     model._detector_panel.show_effective(model.sim_params)
     assert model._detector_panel.controls.rows['exposure_ref_sec'].unavailable is None
 
@@ -835,7 +835,7 @@ def test_the_sun_distance_rows_are_grayed_out_on_a_camera_without_a_sun_scaled_s
     model: Any,
 ) -> None:
     """A scene that the validator refuses a Sun distance for grays out both rows."""
-    model.apply_scene({**_COISS_NAC, 'instrument': 'gossi'})
+    model.apply_scene({**_COISS_NAC, 'instrument': 'nhlorri'})
     model._sun_panel.show_effective(model.sim_params)
     rows = model._sun_panel.controls.all_rows()
     assert (rows['distance_au'].unavailable is None, rows['distance_body'].unavailable is None) == (

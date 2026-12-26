@@ -350,6 +350,11 @@ _CONTEXT: dict[Path, dict[Path, Any]] = {
         ('bodies', 1, 'semi_b_km'): 1.0,
         ('bodies', 1, 'semi_c_km'): 1.0,
     },
+    # The cover is closed on a camera that states one.
+    ('detector', 'optics_cover'): {
+        ('instrument',): 'gossi',
+        ('detector', 'optics_cover'): True,
+    },
     ('detector', 'contour_step'): {
         ('detector', 'quantization'): 'contour_8bit',
         ('detector', 'contour_step'): 5,

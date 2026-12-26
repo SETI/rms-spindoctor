@@ -143,6 +143,16 @@ nhlorri:
     quantization: exact
 
   # The 4x4 binned mode reads about 19.4 e-/DN (published; 21 at 1x1).
+  # The wavelength of the camera's one passband, in nm: the LORRI pivot wavelength,
+  # 607.6 nm, which Cheng et al. 2008 (Space Science Reviews 140, 189) take for the
+  # absolute response to the average Pluto spectrum (Equation 3, page 27 of
+  # NHxxLO_xxxx/NHLALO_1001/document/lorri_ssr.pdf), and which the label of
+  # calib/lorri_responsivity.tab gives for the NH calibration.  It is a pivot
+  # wavelength, not an effective one (#1704).  The simulator chooses a body's measured
+  # photometry by it.
+  effective_wavelength_nm:
+    CLEAR: 607.6
+
   readout_modes:
     1: {}
     4: {gain_e_per_dn_by_state: {0: 19.4}}

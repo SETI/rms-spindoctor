@@ -457,6 +457,20 @@ The zero point lies within 0.03 mag of both rates. Redder stars read brighter, b
 0.10 mag for each magnitude of B-V on unbinned frames and 0.23 mag on binned ones,
 and the simulator draws every star at the one zero point.
 
+**Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.6``, for
+the camera's one passband, used by the simulator to choose a body's measured Minnaert
+curve by the nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
+It is the LORRI pivot wavelength, 607.6 nm, at which Cheng et al. 2008 (Space Sci. Rev.
+140, 189) report spectral radiance. Equation 3 on page 27 of
+``document/lorri_ssr.pdf`` (volume NHLALO_1001) gives the response to the average Pluto
+spectrum in (DN/s/pixel) per (W/cm\ :sup:`2`/sr/nm) "at the LORRI pivot wavelength
+(Horne, 2004), which is 607.6 nm". The label of ``calib/lorri_responsivity.tab`` gives
+the same value for "the NH calibration". The instrument catalog, ``catalog/lorri.cat``,
+states only the range of the passband, 350 to 850 nm, and no volume file gives a center
+or an effective wavelength. A pivot wavelength is a reference for converting a spectral
+radiance, so the value stands for the passband and is not a weighted mean. It lies nearest
+the 633.8 nm curve of Saturn's row in the albedo table.
+
 **Distortion residuals.**
 ``{k1: 8.13e-04, k2: -1.10e-03, nonradial_rms_px: 0.0}``, measured by the
 star-field distortion analysis. The radial term is a mid-field hump close to
