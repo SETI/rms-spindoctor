@@ -547,10 +547,10 @@ entries without a library frame have no row.
   cloud.
 * ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets
   the frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky
-  noise is 1.5e-2 I/F against 6.9e-3 real (W1/IQR 6.1, over 239 simulated and 203 real
+  noise is 1.5e-2 I/F against 6.9e-3 real (W1/IQR 6.3, over 239 simulated and 203 real
   sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 3.9),
-  and the noise at signal is 1.5e-2 against 9.0e-3 I/F (W1/IQR 4.7). The simulated sky
-  is about 2.1 times as noisy as the real one (sigma ratio 2.14 on the frame). The
+  and the noise at signal is 1.5e-2 against 9.0e-3 I/F (W1/IQR 4.9). The simulated sky
+  is about 2.2 times as noisy as the real one (sigma ratio 2.19 on the frame). The
   realism match's star cutouts are its own, separate from the kernel fit's under PSF
   kernel below: the real frame gives 6 (EE50 median 1.25 px), and its matched frame,
   which holds the field's catalog stars, gives 5 (1.08 px). One frame pair leaves the
@@ -566,7 +566,7 @@ resampled from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which 
 neighboring pixels, so the paired-difference estimate reads their noise about a third low.
 The matched scenes turn on the simulator's resample texture, a subpixel warp of 0.3 pixel
 that does not interpolate the raw grid, and they draw the read noise on the GEOMED grid, so
-the simulated sky noise carries the raw read noise with little smoothing: it is 2.1 times
+the simulated sky noise carries the raw read noise with little smoothing: it is 2.2 times
 the real narrow angle frame's, and the wide angle frames agree within 7%. A model that draws
 the noise on the raw grid and resamples it would correlate it as the product does.
 

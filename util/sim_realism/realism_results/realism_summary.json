@@ -1,6 +1,6 @@
 {
-  "code_commit": "c5cc786ccce62cf3f796e29e9e8b9ff3926318c3",
-  "code_dirty": false,
+  "code_commit": "40d1acc061171c1c9fbfb435c47332cdf6b49b94",
+  "code_dirty": true,
   "instruments": {
     "coiss_calib_nac": {
       "catalog_defaults": {
@@ -3291,8 +3291,8 @@
           "real_median": 0.0021327,
           "sim_median": 0.00184654,
           "support": "limited",
-          "w1": 0.000217371,
-          "w1_normalized": 0.591198
+          "w1": 0.000217431,
+          "w1_normalized": 0.59136
         },
         "sky_mean_minus_floor": {
           "n_real": 409,
@@ -3427,8 +3427,8 @@
           "n_sim_frames": 1,
           "real_iqr": 1.0,
           "support": "unsupported",
-          "w1": 0.161905,
-          "w1_normalized": 0.161905
+          "w1": 0.161413,
+          "w1_normalized": 0.161413
         }
       },
       "disc_profiles": {},
@@ -3464,7 +3464,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.144568,
-          "sim_median": 0.017082,
+          "sim_median": 0.018233,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3476,7 +3476,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0302,
-          "sim_median": 0.0293336,
+          "sim_median": 0.0294761,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3488,7 +3488,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0447,
-          "sim_median": 0.0325789,
+          "sim_median": 0.0341545,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3496,14 +3496,14 @@
         "signal_sigma": {
           "n_real": 606,
           "n_real_frames": 1,
-          "n_sim": 716,
+          "n_sim": 717,
           "n_sim_frames": 1,
           "real_iqr": 0.00135819,
           "real_median": 0.0090158,
-          "sim_median": 0.01497,
+          "sim_median": 0.0153292,
           "support": "unsupported",
-          "w1": 0.00635172,
-          "w1_normalized": 4.67659
+          "w1": 0.0066963,
+          "w1_normalized": 4.9303
         },
         "sky_mean_minus_floor": {
           "n_real": 203,
@@ -3512,10 +3512,10 @@
           "n_sim_frames": 1,
           "real_iqr": 0.00685806,
           "real_median": 0.0208794,
-          "sim_median": 0.0473916,
+          "sim_median": 0.0473958,
           "support": "unsupported",
-          "w1": 0.0269484,
-          "w1_normalized": 3.92946
+          "w1": 0.0269269,
+          "w1_normalized": 3.92631
         },
         "sky_sigma": {
           "n_real": 203,
@@ -3524,10 +3524,10 @@
           "n_sim_frames": 1,
           "real_iqr": 0.00134157,
           "real_median": 0.00687247,
-          "sim_median": 0.0147148,
+          "sim_median": 0.0150237,
           "support": "unsupported",
-          "w1": 0.00823199,
-          "w1_normalized": 6.1361
+          "w1": 0.00847909,
+          "w1_normalized": 6.32028
         },
         "star_ee50": {
           "n_real": 6,
@@ -3536,7 +3536,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.2523,
-          "sim_median": 1.07874,
+          "sim_median": 1.07844,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3548,7 +3548,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 2.20438,
-          "sim_median": 1.77085,
+          "sim_median": 1.77577,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3595,11 +3595,11 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.8780966921911593,
+          "median_residual_px": 0.8926587798243595,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
-          "n_triplets_evaluated": 1031,
+          "n_triplets_evaluated": 1036,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -3618,12 +3618,12 @@
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.90970846804903,
+          "confidence": 0.9099318034952688,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.8801475256538001,
+          "median_pos_err_px": 0.8767869961035044,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.6296501745338365,
+          "residual_scatter_px": 0.6293389991350165,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3689,8 +3689,8 @@
             "noise_dn": null,
             "real_level": 0.0204794,
             "real_step_dn": null,
-            "sigma_ratio": 2.14,
-            "sim_level": 0.0473916,
+            "sigma_ratio": 2.19,
+            "sim_level": 0.0473958,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -6396,5 +6396,5 @@
       }
     }
   },
-  "runtime_sec": 5074.5
+  "runtime_sec": 6063.7
 }

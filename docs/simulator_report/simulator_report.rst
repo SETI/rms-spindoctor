@@ -1603,7 +1603,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   against 0.26 px real on the WAC and 0.05 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.88 px against 0.40 px).
+  simulated inliers sit farther from their predictions (0.89 px against 0.40 px).
 - The Cassini ring pair agrees on residual size.  ``RingEdgeNav`` reports 0.71
   on the real frame and 0.75 on its matched render.  Both fits leave a large
   mean per-edge DT residual, ~28 px real and ~25 px simulated, so the render
