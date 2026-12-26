@@ -340,15 +340,6 @@ must implement:
   etc.) for the per-image sidecar. Read the camera from
   :attr:`~spindoctor.obs.obs_inst.ObsInst.camera` rather than repeating a
   literal, so the name has one source.
-- :attr:`~spindoctor.obs.obs_inst.ObsInst.model_source` — the input this
-  observation provides to the navigation models, one of the
-  :data:`~spindoctor.obs.obs_inst.ModelSource` values: ``'spice'`` for a real
-  camera, ``'scene_view'`` for :class:`~spindoctor.obs.obs_inst_sim.ObsSim`. Only the
-  models whose ``inputs`` matches are built for the image. Set it in the class body
-  itself; a class that leaves it out raises ``TypeError`` as soon as it is defined.
-  A shared base such as
-  :class:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst` sets
-  ``_abstract = True`` instead.
 
 The :attr:`~spindoctor.obs.obs_inst.ObsInst.inst_config` property gives the block of
 the camera that took the image, a :class:`~spindoctor.config.sections_camera.CameraBlock`
@@ -507,9 +498,7 @@ The end-to-end checklist lives at
 :doc:`dev_guide_extending`; the obs-side bullet is:
 
 1. Subclass :class:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst` in
-   ``src/spindoctor/obs/obs_inst_<mission>_<inst>.py``, and set
-   :attr:`~spindoctor.obs.obs_inst.ObsInst.model_source` to ``'spice'`` in the
-   class body.
+   ``src/spindoctor/obs/obs_inst_<mission>_<inst>.py``.
 2. Implement :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.label_files`
    with the instrument's own rule for where an image's label is, and
    :meth:`~spindoctor.obs.obs_inst.ObsInst.from_file` (pass

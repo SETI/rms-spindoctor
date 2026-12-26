@@ -7336,8 +7336,7 @@ The ``sim`` dataset (``DataSetSim``) builds an :class:`~spindoctor.obs.obs_inst_
 that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders the
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
-:ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds the production star model, which reads the scene's stars
+:ref:`sim-information-boundary`). The navigator builds the production star model, which reads the scene's stars
 as the ``sim`` catalog, and the production body, ring, and haze models wherever the
 observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 

@@ -17,22 +17,17 @@ predicted-scene generators. Each subclass implements three methods:
 Concrete subclasses self-register via ``__init_subclass__``; abstract
 bases set ``_abstract = True`` to opt out.
 
-A model predicts the scene from one of two kinds of input, and the class attribute
-``inputs`` says which. The models for real images set it to ``'spice'``: they work
-from SPICE geometry and the star, body, and ring catalogs. A model that reads the
-navigator's view of a simulated scene, ``obs.nav_params``, sets it to ``'scene_view'``.
-An observation states which one it can supply in
-``model_source``: ``'spice'`` for the real cameras and ``'scene_view'`` for
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim`.
+A model predicts the scene from SPICE geometry and the star, body, and ring catalogs.
+A simulated observation supplies the same through oops and a simulated star catalog.
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` asks each class whether it
 applies to the observation by calling its
-:meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`. The default compares the
-class's ``inputs`` with the observation's ``model_source``, so only a class that overrides
-it has to check what kind of observation it was given. The body model does: it applies to
+:meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`, which every concrete class
+implements. The body model applies to
 any observation that holds bodies in oops, the body registry of the OOPS geometry library.
 A real camera does, and so does a simulated frame, whose observation registers every body of
 the scene there as an ellipsoid. A body that the renderer draws as a mesh is registered as the
-ellipsoid of its semi-axes, because the navigator's view of the scene holds no mesh. A
+ellipsoid of its semi-axes turned to the mesh's pose, because the navigator's view of the
+scene holds no mesh. A
 simulated frame therefore gets the production body model for every body. The haze model
 applies on the same condition, so a simulated Titan is navigated by the production haze
 model.
