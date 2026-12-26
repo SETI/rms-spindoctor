@@ -30,9 +30,16 @@ _SKY: dict[str, float] = {
     'diffuse_flux_per_px': 0.0,
 }
 
+# A flat count law: every star at the cutoff, about 100 stars per square degree.
+_FLAT: dict[str, float] = {'a': 2.0, 'b': 0.0}
+
 
 def _sky_plane(
-    margin: int, *, rotation_deg: float = 0.0, bright_limit_mag: float | None = None
+    margin: int,
+    *,
+    rotation_deg: float = 0.0,
+    bright_limit_mag: float | None = None,
+    law: dict[str, float] | None = None,
 ) -> np.ndarray:
     """The sky field on a frame with a margin, at oversample 1.
 
@@ -40,6 +47,7 @@ def _sky_plane(
         margin: How many pixels the plane extends past the frame on each side.
         rotation_deg: The camera roll in degrees.
         bright_limit_mag: The brightest magnitude drawn, or None for no limit.
+        law: Count-law values that replace the defaults, or None for the defaults.
 
     Returns:
         The point-source plane, the frame and its margin.
@@ -47,6 +55,7 @@ def _sky_plane(
     clear_sky_caches()
     plane = np.zeros((_SIZE + 2 * margin, _SIZE + 2 * margin), dtype=np.float64)
     sky: dict[str, Any] = dict(_SKY)
+    sky.update(law or {})
     render_sky_counts(
         plane,
         seed=7,
@@ -138,3 +147,16 @@ def test_a_bright_limit_at_the_faint_cutoff_draws_no_star() -> None:
 def test_a_bright_limit_removes_the_bright_stars_from_the_field() -> None:
     """The stars brighter than the limit carry most of the flux, so the field's total falls."""
     assert _sky_plane(0, bright_limit_mag=9.5).sum() < 0.5 * _sky_plane(0).sum()
+
+
+def test_a_flat_law_keeps_its_stars_under_a_brighter_bright_limit() -> None:
+    """Every star of a flat law sits at the cutoff, fainter than the limit, so all stay."""
+    flat = _sky_plane(0, law=_FLAT)
+    assert flat.sum() > 0.0
+    assert _sky_plane(0, law=_FLAT, bright_limit_mag=8.0).sum() == flat.sum()
+
+
+def test_a_flat_law_loses_its_stars_to_a_limit_at_the_cutoff() -> None:
+    """A bright limit at the cutoff leaves a flat law's equal-magnitude stars out."""
+    plane = _sky_plane(0, law=_FLAT, bright_limit_mag=_SKY['faint_cutoff_mag'])
+    assert float(plane.sum()) == 0.0

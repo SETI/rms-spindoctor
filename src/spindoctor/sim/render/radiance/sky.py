@@ -103,7 +103,12 @@ def _render_sky_counts_cached(
         bright_mag = _SKY_BRIGHT_CUTOFF_MAG
     else:
         bright_mag = bright_limit_mag
-        counted -= 10.0 ** (a + b * bright_limit_mag)
+        if b != 0.0:
+            counted -= 10.0 ** (a + b * bright_limit_mag)
+        elif bright_limit_mag >= faint_cutoff_mag:
+            # A flat law puts every star at the cutoff: a limit at or fainter than it
+            # removes them all, and a brighter one removes none.
+            counted = 0.0
     n_expected = counted * density_factor * fov_deg2
     if n_expected <= 0.0:
         return plane
