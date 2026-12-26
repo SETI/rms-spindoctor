@@ -1896,8 +1896,8 @@ response is unmeasured.
 
 *Core broadening of bright stars.* ``util/star_photometry/voyager_iss_star_broadening.py``
 (results in ``util/star_photometry/voyager_broadening/broadening.json``) spreads a star's
-deposit with a Gaussian of added variance before the camera's whole raw kernel, core and wing,
-convolves it, as the simulator draws a star, until the model's peak over its 3-pixel sum matches
+deposit with the simulator's discrete spread of the added variance before the camera's whole
+raw kernel, core and wing, convolves it, as the simulator draws a star, until the model's peak over its 3-pixel sum matches
 each Voyager 2 star below 240 DN at its peak (the larger stars may be clipped). The model's peak
 over its sum falls as the spread grows, and the inversion uses the falling branch. Of the 268
 wide angle stars, 1 is left out as clipped and the other 267 fit. Of the 43 narrow angle stars,
@@ -1907,7 +1907,10 @@ The added variance grows with the star's linear predicted peak above the sky, ``
 law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the stars' variances by
 least absolute deviations, since the faint stars' ratios are noisy and carry a heavy tail,
 with bootstrap errors over the stars. Two parameters are what the data fix: the onset and
-the slope.
+the slope. The spread is three taps per axis when the variance is at most 2/3 of a render pixel
+squared, and a sampled Gaussian whose sigma is set so that the taps have the requested
+variance above that, so its second moment is the requested variance at every size, on the
+fit's grid and on the simulator's.
 
 .. list-table::
    :header-rows: 1
@@ -1926,8 +1929,8 @@ the slope.
      - 0.126 (0.134 over the 30 above the onset)
    * - ``vgiss_2_wac``
      - 267
-     - 40 +- 15
-     - 2.07e-3 +- 2.5e-4
+     - 40 +- 16
+     - 2.07e-3 +- 2.6e-4
      - 2.88e-3
      - 0.186 (0.123 over the 47 above the onset)
 
@@ -1946,10 +1949,13 @@ catalog zero point's in 6 pixels: the light is spread. The narrow angle stars be
 and 700 DN predicted keep 0.78 to 0.81 in 3 pixels and 0.52 to 0.54 of the catalog zero
 point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
 
-The simulator draws the law on both Voyager 2 cameras. A star's deposit is spread by the
-Gaussian of the added variance before the optics kernel acts on it, so the star keeps
-its flux and its centroid and the kernel convolves the spread deposit, core and wing together,
-as the fit models it. The
+The simulator draws the law on both Voyager 2 cameras. The broadening is the detector's
+response to the light a star delivers, so a star's deposit is spread after the planets and
+rings in front of it have dimmed it: a star behind a body lights nothing past the body's limb,
+and a star beside one keeps all its delivered light. The spread has the added variance, so
+the star keeps its flux and its centroid and the kernel convolves the spread deposit, core
+and wing together, as the fit models it. A bright background star just outside the frame
+lights the frame's edge through its spread. The
 vidicon chain then saturates, adds noise, and despikes the raw-grid frame as it does any frame.
 The star's ``x`` is its deposited flux, over the camera's clear-filter zero point, times the
 camera's linear peak rate, so it follows the star's magnitude, the exposure, and the scene's

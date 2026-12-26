@@ -747,16 +747,19 @@ vgiss_2_nac:
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance of the Gaussian the deposit is spread with before the whole
-      # kernel, core and wing, that gives the star's peak over its 3 px sum, and fits the added variance against the star's linear predicted peak x
+      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
+      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
       # 40 of the 43 stars fit; 3 are left out, as clipped or with a nonpositive sum.  Onset 10.0 +- 21.6 DN and
-      # slope 6.99e-4 +- 2.4e-4 raw px^2 per DN (bootstrap errors); the
+      # slope 6.98e-4 +- 2.4e-4 raw px^2 per DN (bootstrap errors); the
       # residual is 0.126 px^2 rms over the 40 stars and 0.134 over the 30 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.381
       # (slope_px2_per_dn 9.65e-4).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
-      # rate over its faint clear-filter stars (response.json).  The renderer spreads each star's
-      # deposit with a Gaussian of that variance, which conserves its flux, before the whole
+      # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
+      # each star delivers after the bodies and rings in front of it have dimmed it, with a
+      # discrete spread of that variance, which conserves its flux, before the whole
       # kernel convolves it, as the fit models it, and before the
       # saturation, noise, and despike of the chain; extended sources are not touched.
       # The narrow angle light deficit is not drawn: the light of its stars in 6 px falls to 0.52
@@ -1093,16 +1096,19 @@ vgiss_2_wac:
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance of the Gaussian the deposit is spread with before the whole
-      # kernel, core and wing, that gives the star's peak over its 3 px sum, and fits the added variance against the star's linear predicted peak x
+      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
+      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
-      # 267 of the 268 stars fit; 1 is left out, as clipped.  Onset 40.0 +- 15.5 DN and
-      # slope 2.07e-3 +- 2.5e-4 raw px^2 per DN (bootstrap errors); the
+      # 267 of the 268 stars fit; 1 is left out, as clipped.  Onset 40.0 +- 15.6 DN and
+      # slope 2.07e-3 +- 2.6e-4 raw px^2 per DN (bootstrap errors); the
       # residual is 0.186 px^2 rms over the 267 stars and 0.123 over the 47 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.391
       # (slope_px2_per_dn 2.88e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
-      # rate over its faint clear-filter stars (response.json).  The renderer spreads each star's
-      # deposit with a Gaussian of that variance, which conserves its flux, before the whole
+      # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
+      # each star delivers after the bodies and rings in front of it have dimmed it, with a
+      # discrete spread of that variance, which conserves its flux, before the whole
       # kernel convolves it, as the fit models it, and before the
       # saturation, noise, and despike of the chain; extended sources are not touched.
       star_broadening:

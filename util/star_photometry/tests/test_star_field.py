@@ -152,7 +152,7 @@ def test_a_broadened_kernel_star_is_the_simulators_render() -> None:
         corner_u - 0.5,
         truncation_px=TRUNCATION_PX,
         oversample=OVERSAMPLE,
-        broadening_px=1.0,
+        broadening_variance_px2=1.0,
     )
     np.testing.assert_allclose(drawn, rendered, rtol=0.0, atol=1e-4 * float(rendered.max()))
 

@@ -11,9 +11,10 @@ of each camera to ``voyager_2_*_psf/response.csv``).  A core that broadens with 
 draws that.  This tool measures it for each Voyager 2 camera.
 
 The model of a star is the camera's raw kernel (``voyager_2_*_shape/summary.json``, with the wing
-held) applied to a deposit spread by an isotropic Gaussian of variance ``sigma_b ** 2``, as the
-simulator draws a bright star: the Gaussian acts before the kernel, which convolves the spread
-deposit with its core and its wing together (``kernel_star_image``).  The star is measured as the
+held) applied to a deposit spread by the simulator's discrete kernel of variance ``sigma_b ** 2``
+along each axis (``broadening_kernel``, whose second moment is the requested variance at every
+size), as the simulator draws a bright star: the spread acts before the kernel, which convolves
+the spread deposit with its core and its wing together (``kernel_star_image``).  The star is measured as the
 real star is (``response_star``), at 48 random sub-pixel centers.  For each star whose peak is
 below the full scale, the ratio of its peak to its 3 px aperture sum gives the ``sigma_b`` that
 reproduces it.  The star's light kept is its aperture sum over the linear prediction and over the
@@ -108,7 +109,12 @@ def model_table(kernel: dict[str, float]) -> np.ndarray:
         values = []
         for dv, du in phases:
             image = 1e4 * kernel_star_image(
-                kernel, 41, 20 + dv, 20 + du, truncation_px=16, broadening_px=float(sigma_b)
+                kernel,
+                41,
+                20 + dv,
+                20 + du,
+                truncation_px=16,
+                broadening_variance_px2=float(sigma_b) ** 2,
             )
             star = response_star(image, 20 + dv, 20 + du)
             assert star is not None
@@ -117,12 +123,17 @@ def model_table(kernel: dict[str, float]) -> np.ndarray:
     return np.array(table)
 
 
-def _bootstrap_median(values: np.ndarray, rng: np.random.Generator) -> float:
-    """The standard error of a median, from resamples of the values."""
+def _bootstrap_median(values: np.ndarray, rng: np.random.Generator) -> float | None:
+    """The standard error of a median, from resamples of the values, None for one star."""
     if len(values) < 2:
-        return float('nan')
+        return None
     draws = rng.choice(values, size=(BOOTSTRAP, len(values)))
     return float(np.median(draws, axis=1).std())
+
+
+def _format_error(error: float | None) -> str:
+    """An uncertainty for the console, ``n/a`` for a bin of one star that has none."""
+    return 'n/a' if error is None else f'{error:.2f}'
 
 
 def _slope_for_onset(x: np.ndarray, variance: np.ndarray, onset: float) -> tuple[float, float]:
@@ -295,9 +306,9 @@ def main() -> None:
                     f'  x {b["low_dn"]:5.0f}-{b["high_dn"]:5.0f} n={b["stars"]:3d} '
                     f'sigma_b {b["sigma_b_px_median"]:.2f} '
                     f'kept3 {b["kept_ap3_vs_linear_stars_median"]:.2f}'
-                    f'+-{b["kept_ap3_vs_linear_stars_error"]:.2f} '
+                    f'+-{_format_error(b["kept_ap3_vs_linear_stars_error"])} '
                     f'kept6cat {b["kept_ap6_vs_catalog_rate_median"]:.2f}'
-                    f'+-{b["kept_ap6_vs_catalog_rate_error"]:.2f}'
+                    f'+-{_format_error(b["kept_ap6_vs_catalog_rate_error"])}'
                 )
 
 

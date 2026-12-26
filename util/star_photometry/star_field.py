@@ -28,6 +28,7 @@ from util.sim_realism.profiles import ee_radius, encircled_energy, radial_profil
 
 from spindoctor.sim.instruments.schema import MoffatWing, PowerLawWing, PsfKernel, PsfWing
 from spindoctor.sim.render.optics.psf import psf_kernel
+from spindoctor.sim.render.radiance.stars import broadening_kernel
 from spindoctor.sim.render.stages import RenderGrid
 
 __all__ = [
@@ -861,7 +862,7 @@ def kernel_star_image(
     *,
     truncation_px: int,
     oversample: int = KERNEL_OVERSAMPLE,
-    broadening_px: float = 0.0,
+    broadening_variance_px2: float = 0.0,
 ) -> FloatArray:
     """Return a star of unit flux on a square grid, as the simulator renders it.
 
@@ -879,21 +880,27 @@ def kernel_star_image(
         center_u: The star's sample.
         truncation_px: The kernel's half-width in detector pixels.
         oversample: The render grid's oversampling.
-        broadening_px: The sigma, in detector pixels, of the isotropic Gaussian a bright
-            star's deposit is spread with before the kernel (the simulator's core
-            broadening), which the kernel's core and wing both convolve.  0 deposits the
-            bare point mass.
+        broadening_variance_px2: The variance, in detector pixels squared along each axis,
+            of the spread a bright star's deposit is drawn with before the kernel (the
+            simulator's core broadening, :func:`broadening_kernel`), which the kernel's core
+            and wing both convolve.  0 deposits the bare point mass.
 
     Returns:
         The ``(size, size)`` image, summing to 1 when the star and the kernel lie wholly
         inside it.
     """
     response = _block_response(as_psf_kernel(kernel), int(truncation_px), int(oversample))
-    if broadening_px > 0.0:
-        response = scipy.ndimage.gaussian_filter(
-            response, broadening_px * oversample, truncate=4.0, mode='constant'
-        )
     middle = int(truncation_px) * int(oversample) + (oversample - 1) / 2.0
+    if broadening_variance_px2 > 0.0:
+        # The spread acts on the render grid, as the simulator's deposit does.  The response
+        # grows by the spread's reach on each side, so the light it carries past the
+        # response's edge stays in the image, and the origin moves with it.
+        taps = broadening_kernel(broadening_variance_px2 * int(oversample) ** 2)
+        reach = (len(taps) - 1) // 2
+        response = np.pad(response, reach)
+        for axis in (0, 1):
+            response = scipy.ndimage.convolve1d(response, taps, axis=axis, mode='constant')
+        middle += reach
     index = np.arange(size, dtype=np.float64)
     iv = oversample * (index - center_v) + middle
     iu = oversample * (index - center_u) + middle

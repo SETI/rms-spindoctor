@@ -53,7 +53,7 @@ def test_a_broadened_star_is_the_kernel_convolved_with_the_spread() -> None:
     center = float(HALF_PX)
     bare = kernel_star_image(KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX)
     spread = kernel_star_image(
-        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_px=2.0
+        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_variance_px2=4.0
     )
     expected = scipy.ndimage.gaussian_filter(bare, 2.0, truncate=4.0, mode='constant')
     assert float(np.abs(spread - expected).max()) < 0.02 * float(bare.max())
@@ -63,11 +63,20 @@ def test_a_broadened_star_keeps_its_light_and_loses_its_peak() -> None:
     """The spread conserves the star's flux while it lowers the peak."""
     center = float(HALF_PX)
     spread = kernel_star_image(
-        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_px=1.0
+        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_variance_px2=1.0
     )
     bare = kernel_star_image(KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX)
     assert float(spread.sum()) == pytest.approx(float(bare.sum()), rel=1e-3)
     assert float(spread.max()) < 0.7 * float(bare.max())
+
+
+def test_a_broadened_star_keeps_its_light_past_the_edge_of_its_response() -> None:
+    """A spread wider than the kernel's cutout carries light past it, and the image keeps it."""
+    image = kernel_star_image(
+        KERNEL, SIZE, 6.5, 6.5, truncation_px=1, oversample=4, broadening_variance_px2=4.0
+    )
+    # The image samples the response by linear interpolation, which sets the 1e-3.
+    assert float(image.sum()) == pytest.approx(1.0, abs=2e-3)
 
 
 def _star(v: float, u: float) -> dict[str, Any]:
