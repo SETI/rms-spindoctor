@@ -8882,8 +8882,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 74 minutes (4,423 seconds), with other heavy runs
-sharing the machine.  ``--skip-law-study`` leaves the study out.
+committed record of 2026-12-26 took 65 minutes (3,895 seconds).  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
