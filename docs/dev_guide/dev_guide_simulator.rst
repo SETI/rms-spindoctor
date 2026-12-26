@@ -6642,8 +6642,9 @@ the result back to I/F, so its ``scale_factor`` step is in DN on every frame), a
 the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
 pipeline removed the reseau marks, at the camera's own mark positions), then
 ``despike`` (the pipeline's replacement of a pixel sharply brighter than both its line
-neighbors by their mean, with the camera's measured probability). :doc:`instruments/voyager_iss`
-gives the camera's marks and product.
+neighbors by their mean, with the camera's measured probability). On a frame drawn on the
+camera's raw grid the two scars run before the resample and the losses instead, where the
+archive applies them. :doc:`instruments/voyager_iss` gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
 their events preferentially on the navigation features (a limb arc, a ring edge,
@@ -7890,9 +7891,9 @@ resampled after readout, such as a geometrically corrected frame, mixes each pix
 with its neighbors, so its differences read the noise low.  On the 205 sky patches of
 the Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F.
 The fit gave 2.55e-3 on the same patches, so the differences read about a third
-lower.  The simulator can resample a Voyager frame the same way, but the matched scene
-does not turn that on.  On such a product, the two sides of the comparison are
-therefore measured differently.
+lower.  The simulator resamples a Voyager frame the same way: the camera draws its frame on
+the raw grid and resamples it to the GEOMED grid, as the matched scenes do, so both sides of
+the comparison carry the correlated noise and are measured the same way.
 
 On a resampled product, a patch near two steps would get one estimate or the other by
 chance.  Noise of 3 DN smoothed across neighbors reads about 1.7 DN from its

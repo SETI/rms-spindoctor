@@ -545,14 +545,14 @@ entries without a library frame have no row.
   the noise at signal is 1.3e-3 against 2.1e-3 I/F (W1/IQR 2.1). One of the two
   frames is filled by Saturn's cloud deck, so its darkest quarter of tiles is
   cloud. The fraction of constant rows, which on these frames are the rows of the product's
-  resample border, is 1.5e-2 simulated against 1.4e-2 real.
+  resample border, is 1.6e-2 simulated against 1.4e-2 real.
 * ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets
   the frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky
   noise is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 207 simulated and 203 real
   sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 4.0),
   and the noise at signal is 1.1e-2 against 9.0e-3 I/F (W1/IQR 1.2). The simulated sky
   is about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The fraction of
-  constant rows, the rows of the product's resample border, is 1.6e-2 both simulated and real. The
+  constant rows, the rows of the product's resample border, is 1.7e-2 simulated against 1.6e-2 real. The
   realism match's star cutouts are its own, separate from the kernel fit's under PSF
   kernel below: the real frame gives 6 (EE50 median 1.25 px), and its matched frame,
   which holds the field's catalog stars, gives 6 (1.13 px). One frame pair leaves the
@@ -1029,15 +1029,16 @@ of each camera's DN scale table has a published value. A filter that has none ke
 curve of a scene without a wavelength, which is the clear one.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
-frames, and includes the blur of the archive's resampling to the GEOMED grid. The core
-is elliptical: ``sigma_u`` is the sigma along its first principal axis, which lies
-``angle_deg`` degrees from the sample axis toward the line axis, and ``sigma_v`` is the
-sigma along the second, perpendicular to it (see Elongation below):
+frames and stated in GEOMED pixels. The configured kernel leaves out the blur of the
+archive's resampling to the GEOMED grid: the simulator applies that blur in the raw grid
+stage (see Raw grid below). The core is elliptical: ``sigma_u`` is the sigma along its first
+principal axis, which lies ``angle_deg`` degrees from the sample axis toward the line axis,
+and ``sigma_v`` is the sigma along the second, perpendicular to it (see Elongation below):
 
-* ``vgiss_2_nac``: ``{sigma_v: 0.813, sigma_u: 1.039, angle_deg: -14.4, w: 0.089,
+* ``vgiss_2_nac``: ``{sigma_v: 0.619, sigma_u: 0.896, angle_deg: -14.2, w: 0.093,
   r0: 2.350, n: 3.0}``, from the elongation fit below with the core fit's wing; the wing
   measurement (see Wing below) does not fix the wing's form, so the core fit's wing stays.
-* ``vgiss_2_wac``: ``{sigma_v: 0.660, sigma_u: 1.072, angle_deg: -34.9, w: 0.649,
+* ``vgiss_2_wac``: ``{sigma_v: 0.414, sigma_u: 0.877, angle_deg: -34.7, w: 0.604,
   r0: 2.359, n: 5.0}``, from the elongation fit below with the core fit's wing; the wing
   measurement (see Wing below) does not replace it.
 
@@ -1898,10 +1899,10 @@ response is unmeasured.
 (results in ``util/star_photometry/voyager_broadening/broadening.json``) spreads a star's
 deposit with the simulator's discrete spread of the added variance before the camera's whole
 raw kernel, core and wing, convolves it, as the simulator draws a star, until the model's peak over its 3-pixel sum matches
-each Voyager 2 star below 240 DN at its peak (the larger stars may be clipped). The model's peak
+each Voyager 2 star whose raw peak plus sky is below 240 DN (the brighter stars may be clipped at the 255 DN full scale). The model's peak
 over its sum falls as the spread grows, and the inversion uses the falling branch. Of the 268
-wide angle stars, 1 is left out as clipped and the other 267 fit. Of the 43 narrow angle stars,
-3 are left out, as clipped or with a nonpositive sum, and 40 fit.
+wide angle stars, 2 are left out as clipped or with a nonpositive sum and the other 266 fit. Of
+the 43 narrow angle stars, 4 are left out, as clipped or with a nonpositive sum, and 39 fit.
 
 The added variance grows with the star's linear predicted peak above the sky, ``x``. The
 law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the stars' variances by
@@ -1922,32 +1923,32 @@ fit's grid and on the simulator's.
      - Slope (GEOMED px\ :sup:`2` per DN)
      - Residual rms (px\ :sup:`2`)
    * - ``vgiss_2_nac``
-     - 40
-     - 10 +- 22
-     - 7.0e-4 +- 2.4e-4
-     - 9.65e-4
-     - 0.126 (0.134 over the 30 above the onset)
+     - 39
+     - 25 +- 24
+     - 9.3e-4 +- 2.7e-4
+     - 1.29e-3
+     - 0.133 (0.168 over the 20 above the onset)
    * - ``vgiss_2_wac``
-     - 267
+     - 266
      - 40 +- 16
-     - 2.07e-3 +- 2.6e-4
-     - 2.88e-3
-     - 0.186 (0.123 over the 47 above the onset)
+     - 2.08e-3 +- 2.5e-4
+     - 2.89e-3
+     - 0.185 (0.115 over the 46 above the onset)
 
 The narrow angle onset is not distinguishable from zero. The median added variance of the
 wide angle stars at a median predicted peak of 186, 290, 343, and 526 DN is 0.27, 0.49, 0.56,
-and 1.04 px\ :sup:`2`, against the law's 0.30, 0.52, 0.63, and 1.01. The narrow
-angle stars at 74, 129, 289, 426, and 746 DN give 0.10, 0.15, 0.40, 0.37, and 0.67 against
-0.04, 0.08, 0.19, 0.29, and 0.51, so the law runs below the bright narrow angle stars' median
-by 0.05 to 0.2 px\ :sup:`2`, within the 0.13 px\ :sup:`2` scatter of single stars. The 12
+and 1.10 px\ :sup:`2`, against the law's 0.30, 0.52, 0.63, and 1.01. The narrow
+angle stars at 74, 129, 289, 426, and 638 DN give 0.10, 0.15, 0.40, 0.37, and 0.64 against
+0.05, 0.10, 0.25, 0.37, and 0.57, so the law runs below the bright narrow angle stars' median
+by up to 0.15 px\ :sup:`2`, within the 0.13 px\ :sup:`2` scatter of single stars. The 11
 wide angle stars above 373 DN predicted all lie at 517 to 628 DN, so the law is least
 constrained there.
 
 The star's light follows from the same fit. The wide angle stars between 100 and 700 DN
-predicted keep 0.92 to 0.97 of their linear light in 3 pixels, and 0.99 to 1.13 of the
+predicted keep 0.92 to 0.97 of their linear light in 3 pixels, and 0.99 to 1.14 of the
 catalog zero point's in 6 pixels: the light is spread. The narrow angle stars between 300
 and 700 DN predicted keep 0.78 to 0.81 in 3 pixels and 0.52 to 0.54 of the catalog zero
-point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
+point's in 6 pixels, the stars above 700 DN 0.40 and 0.28.
 
 The simulator draws the law on both Voyager 2 cameras. The broadening is the detector's
 response to the light a star delivers, so a star's deposit is spread after the planets and
@@ -1970,8 +1971,8 @@ and sky of a scene are extended sources and are not touched. The Voyager 1 camer
 measured point-source response, so their entries leave out the broadening and their stars
 keep the kernel's width.
 
-On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 205 and
-116 DN above the sky, against the real frame's 167 and 115 DN.
+On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 204 and
+114 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product that the
 calibrated and GEOMED products come from. ``PROCESSING.TXT`` of the volumes describes it
@@ -2156,7 +2157,7 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
   fit locks on 6 of 13 predicted stars at confidence 0.93 on the committed draw, as on
   the real frame, and the answer lands 0.05 to 0.21 px off over 24 draws, at medium or
-  high confidence. The two brightest stars peak at about 205 and 116 DN above the sky, against
+  high confidence. The two brightest stars peak at about 204 and 114 DN above the sky, against
   the 167 and 115 raw DN of the real frame. The scene turns on the despike. The brighter
   star reaches the vidicon's full scale on the raw grid after the core broadening (see
   Core broadening of bright stars), so it peaks above the real one.
