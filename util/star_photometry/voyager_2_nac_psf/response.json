@@ -58,6 +58,15 @@
    "ap3_dn_over_predicted": 0.7817599004130834,
    "ap6_dn_over_predicted": 0.8821066279687326,
    "peak_over_ap3": 0.1380032531553384
+  },
+  {
+   "low": 1000.0,
+   "high": null,
+   "stars": 2,
+   "peak_dn_over_predicted": 0.1709511107933419,
+   "ap3_dn_over_predicted": 0.41635467276127713,
+   "ap6_dn_over_predicted": 0.5080343402981508,
+   "peak_over_ap3": 0.10948452054973994
   }
  ]
 }

@@ -1,0 +1,378 @@
+{
+ "vgiss_1_nac": {
+  "reference_median_peak_dn": 48.0,
+  "levels": [
+   {
+    "vmag": 3.96,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 12.0
+   },
+   {
+    "vmag": 3.41,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 20.0
+   },
+   {
+    "vmag": 3.04,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 28.0
+   },
+   {
+    "vmag": 2.65,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 39.5
+   },
+   {
+    "vmag": 2.31,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 55.0
+   },
+   {
+    "vmag": 1.9,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 80.0
+   },
+   {
+    "vmag": 1.46,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 121.5
+   }
+  ],
+  "stars": [
+   {
+    "low_dn": 0.0,
+    "high_dn": 15.0,
+    "stars": 93,
+    "fraction_changed": 0.053763440860215055,
+    "median_ap6_kept_of_changed": 0.8636363636363636,
+    "median_peak_kept_of_changed": 0.6428571428571429
+   },
+   {
+    "low_dn": 15.0,
+    "high_dn": 30.0,
+    "stars": 160,
+    "fraction_changed": 0.1875,
+    "median_ap6_kept_of_changed": 0.8933025080566064,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 30.0,
+    "high_dn": 60.0,
+    "stars": 199,
+    "fraction_changed": 0.34673366834170855,
+    "median_ap6_kept_of_changed": 0.8920454545454546,
+    "median_peak_kept_of_changed": 0.8936170212765957
+   },
+   {
+    "low_dn": 60.0,
+    "high_dn": 100.0,
+    "stars": 117,
+    "fraction_changed": 0.358974358974359,
+    "median_ap6_kept_of_changed": 0.9137906241012367,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 100.0,
+    "high_dn": 150.0,
+    "stars": 89,
+    "fraction_changed": 0.3258426966292135,
+    "median_ap6_kept_of_changed": 0.9393939393939394,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 150.0,
+    "high_dn": 300.0,
+    "stars": 0
+   }
+  ]
+ },
+ "vgiss_1_wac": {
+  "reference_median_peak_dn": 49.0,
+  "levels": [
+   {
+    "vmag": 3.98,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 12.0
+   },
+   {
+    "vmag": 3.43,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 20.0
+   },
+   {
+    "vmag": 3.06,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 27.0
+   },
+   {
+    "vmag": 2.68,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 40.0
+   },
+   {
+    "vmag": 2.33,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 54.0
+   },
+   {
+    "vmag": 1.92,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 80.0
+   },
+   {
+    "vmag": 1.48,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 116.0
+   }
+  ],
+  "stars": [
+   {
+    "low_dn": 0.0,
+    "high_dn": 15.0,
+    "stars": 93,
+    "fraction_changed": 0.043010752688172046,
+    "median_ap6_kept_of_changed": 0.8791666666666667,
+    "median_peak_kept_of_changed": 0.8333333333333333
+   },
+   {
+    "low_dn": 15.0,
+    "high_dn": 30.0,
+    "stars": 170,
+    "fraction_changed": 0.17058823529411765,
+    "median_ap6_kept_of_changed": 0.8776595744680851,
+    "median_peak_kept_of_changed": 0.7586206896551724
+   },
+   {
+    "low_dn": 30.0,
+    "high_dn": 60.0,
+    "stars": 186,
+    "fraction_changed": 0.34946236559139787,
+    "median_ap6_kept_of_changed": 0.8839662447257384,
+    "median_peak_kept_of_changed": 0.9607843137254902
+   },
+   {
+    "low_dn": 60.0,
+    "high_dn": 100.0,
+    "stars": 111,
+    "fraction_changed": 0.46846846846846846,
+    "median_ap6_kept_of_changed": 0.8972024759417767,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 100.0,
+    "high_dn": 150.0,
+    "stars": 91,
+    "fraction_changed": 0.3626373626373626,
+    "median_ap6_kept_of_changed": 0.9233193277310925,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 150.0,
+    "high_dn": 300.0,
+    "stars": 0
+   }
+  ]
+ },
+ "vgiss_2_nac": {
+  "reference_median_peak_dn": 53.0,
+  "levels": [
+   {
+    "vmag": 8.1,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 12.0
+   },
+   {
+    "vmag": 7.55,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 20.0
+   },
+   {
+    "vmag": 7.18,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 28.0
+   },
+   {
+    "vmag": 6.79,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 41.0
+   },
+   {
+    "vmag": 6.45,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 57.0
+   },
+   {
+    "vmag": 6.04,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 81.5
+   },
+   {
+    "vmag": 5.6,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 121.0
+   }
+  ],
+  "stars": [
+   {
+    "low_dn": 0.0,
+    "high_dn": 15.0,
+    "stars": 90,
+    "fraction_changed": 0.15555555555555556,
+    "median_ap6_kept_of_changed": 0.8775,
+    "median_peak_kept_of_changed": 0.8257575757575758
+   },
+   {
+    "low_dn": 15.0,
+    "high_dn": 30.0,
+    "stars": 151,
+    "fraction_changed": 0.5099337748344371,
+    "median_ap6_kept_of_changed": 0.8719512195121951,
+    "median_peak_kept_of_changed": 0.7368421052631579
+   },
+   {
+    "low_dn": 30.0,
+    "high_dn": 60.0,
+    "stars": 198,
+    "fraction_changed": 0.7222222222222222,
+    "median_ap6_kept_of_changed": 0.8692660550458715,
+    "median_peak_kept_of_changed": 0.7647058823529411
+   },
+   {
+    "low_dn": 60.0,
+    "high_dn": 100.0,
+    "stars": 129,
+    "fraction_changed": 0.8062015503875969,
+    "median_ap6_kept_of_changed": 0.8730974663318878,
+    "median_peak_kept_of_changed": 0.7991368458910268
+   },
+   {
+    "low_dn": 100.0,
+    "high_dn": 150.0,
+    "stars": 90,
+    "fraction_changed": 0.7555555555555555,
+    "median_ap6_kept_of_changed": 0.9125155933177007,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 150.0,
+    "high_dn": 300.0,
+    "stars": 0
+   }
+  ]
+ },
+ "vgiss_2_wac": {
+  "reference_median_peak_dn": 41.0,
+  "levels": [
+   {
+    "vmag": 4.63,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 12.0
+   },
+   {
+    "vmag": 4.08,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 20.0
+   },
+   {
+    "vmag": 3.71,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 28.0
+   },
+   {
+    "vmag": 3.33,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 40.0
+   },
+   {
+    "vmag": 2.98,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 55.0
+   },
+   {
+    "vmag": 2.57,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 80.0
+   },
+   {
+    "vmag": 2.13,
+    "stars_drawn": 93,
+    "stars_measured": 93,
+    "median_peak_dn": 122.0
+   }
+  ],
+  "stars": [
+   {
+    "low_dn": 0.0,
+    "high_dn": 15.0,
+    "stars": 89,
+    "fraction_changed": 0.20224719101123595,
+    "median_ap6_kept_of_changed": 0.8823446327683615,
+    "median_peak_kept_of_changed": 0.5993589743589745
+   },
+   {
+    "low_dn": 15.0,
+    "high_dn": 30.0,
+    "stars": 163,
+    "fraction_changed": 0.5276073619631901,
+    "median_ap6_kept_of_changed": 0.8922422422422422,
+    "median_peak_kept_of_changed": 0.7496807151979565
+   },
+   {
+    "low_dn": 30.0,
+    "high_dn": 60.0,
+    "stars": 184,
+    "fraction_changed": 0.6141304347826086,
+    "median_ap6_kept_of_changed": 0.8799283154121864,
+    "median_peak_kept_of_changed": 0.725
+   },
+   {
+    "low_dn": 60.0,
+    "high_dn": 100.0,
+    "stars": 123,
+    "fraction_changed": 0.5934959349593496,
+    "median_ap6_kept_of_changed": 0.9060975609756098,
+    "median_peak_kept_of_changed": 0.8695652173913043
+   },
+   {
+    "low_dn": 100.0,
+    "high_dn": 150.0,
+    "stars": 92,
+    "fraction_changed": 0.5434782608695652,
+    "median_ap6_kept_of_changed": 0.9185758030246218,
+    "median_peak_kept_of_changed": 1.0
+   },
+   {
+    "low_dn": 150.0,
+    "high_dn": 300.0,
+    "stars": 0
+   }
+  ]
+ }
+}

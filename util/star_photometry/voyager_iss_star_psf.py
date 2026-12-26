@@ -145,7 +145,7 @@ FloatArray = NDArray[np.float64]
 RESPONSE_LINEAR_PEAK_DN = (15.0, 50.0)
 
 #: Edges of the bins of the predicted peak, in DN, of the response summary.
-RESPONSE_PREDICTED_EDGES_DN = (0.0, 50.0, 100.0, 150.0, 250.0, 400.0, 1000.0)
+RESPONSE_PREDICTED_EDGES_DN = (0.0, 50.0, 100.0, 150.0, 250.0, 400.0, 1000.0, math.inf)
 
 #: Reasons of a star that is isolated and measured whatever its peak.
 RESPONSE_REASONS = ('', 'peak_out_of_range')
@@ -786,7 +786,11 @@ def response_summary(stars: Sequence[dict[str, float]]) -> dict[str, Any]:
     bins = []
     for lo, hi in itertools.pairwise(RESPONSE_PREDICTED_EDGES_DN):
         use = (predicted >= lo) & (predicted < hi)
-        entry: dict[str, Any] = {'low': lo, 'high': hi, 'stars': int(use.sum())}
+        entry: dict[str, Any] = {
+            'low': lo,
+            'high': None if math.isinf(hi) else hi,
+            'stars': int(use.sum()),
+        }
         if use.any():
             for m in measures:
                 entry[f'{m}_over_predicted'] = float(

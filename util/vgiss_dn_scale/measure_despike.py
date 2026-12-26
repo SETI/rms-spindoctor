@@ -208,7 +208,7 @@ def _star_rows(
         if star['image_id'] not in probability:
             m = margin(raw)
             probability[star['image_id']] = np.where(
-                (m > 0.0) & (m < MAX_MARGIN_DN), rule_probability(m, rule), 0.0
+                (m >= MIN_MARGIN_DN) & (m < MAX_MARGIN_DN), rule_probability(m, rule), 0.0
             )
         no_change = float(np.prod(1.0 - probability[star['image_id']][core]))
         rows.append(
@@ -244,11 +244,8 @@ def summarize_stars(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 if changed
                 else None
             )
-            entry['median_ap6_kept_of_changed'] = (
-                float(np.median([r['ap6_cleaned'] / r['ap6_raw'] for r in changed]))
-                if changed
-                else None
-            )
+            kept = [r['ap6_cleaned'] / r['ap6_raw'] for r in changed if r['ap6_raw'] > 0]
+            entry['median_ap6_kept_of_changed'] = float(np.median(kept)) if kept else None
             entry['median_ap6_kept_of_all'] = float(
                 np.median([r['ap6_cleaned'] / r['ap6_raw'] for r in use if r['ap6_raw'] > 0])
             )
@@ -296,7 +293,8 @@ def _camera_summary(
     for image_id, (raw, cleaned) in frames.items():
         m = margin(raw)
         before, after = line_neighbors(raw)
-        keep = (m >= MIN_MARGIN_DN) & (m < MAX_MARGIN_DN) & ~masks[image_id] & ~blemish & (raw > 0)
+        valid = (raw > 0) & (before > 0) & (after > 0)
+        keep = (m >= MIN_MARGIN_DN) & (m < MAX_MARGIN_DN) & ~masks[image_id] & ~blemish & valid
         keep[:3] = keep[-3:] = False
         keep[:, :3] = keep[:, -3:] = False
         moved = changed_pixels(raw, cleaned)
