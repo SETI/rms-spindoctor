@@ -137,7 +137,9 @@ def test_models_take_the_observation_configuration(
     assert load_body_shape('ZZTESTBODY', config=default_models[0].config).crater_scale_km != 123.0
 
 
-def test_a_model_class_that_omits_applies_to_is_reported() -> None:
-    """The base ``applies_to`` raises with the class name instead of returning None."""
-    with pytest.raises(NotImplementedError, match='NavModel must override applies_to'):
-        NavModel.applies_to(cast(ObsSnapshotInst, SimpleNamespace()))
+def test_a_model_class_that_inherits_applies_to_is_refused() -> None:
+    """A subclass of a concrete model must define its own ``applies_to``."""
+    with pytest.raises(TypeError, match='_Forgetful must define applies_to in its class body'):
+
+        class _Forgetful(NavModelBody):
+            pass

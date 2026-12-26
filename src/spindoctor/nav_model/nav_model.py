@@ -64,10 +64,17 @@ class NavModel(NavBase, ABC):
         for example) opt out by setting ``_abstract: ClassVar[bool] =
         True`` in the class body, and so does any class that is only ever
         constructed directly.
+
+        Raises:
+            TypeError: If a registering subclass does not define ``applies_to`` in its
+                own class body.  Inheriting it does not count: a subclass of a concrete
+                model would otherwise build a second set of that model's instances.
         """
         super().__init_subclass__(**kwargs)
         if cls.__dict__.get('_abstract', False):
             return
+        if 'applies_to' not in cls.__dict__:
+            raise TypeError(f'{cls.__qualname__} must define applies_to in its class body')
         NavModel._registry.append(cls)
 
     def __init__(self, name: str, obs: ObsSnapshotInst, *, config: Config | None = None) -> None:
@@ -105,8 +112,8 @@ class NavModel(NavBase, ABC):
             True when ``instances_for_obs`` should be called for ``obs``.
 
         Raises:
-            NotImplementedError: From this base body, so a registered subclass that
-                omits the override is reported instead of skipped.
+            NotImplementedError: From this base body, which only a direct call on the
+                base class reaches.
         """
         raise NotImplementedError(f'{cls.__name__} must override applies_to')
 

@@ -232,7 +232,8 @@ Adding a new NavModel
 2. Implement :meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`, which
    says whether the model is built for an observation (the stars model applies when
    the observation lists a star catalog, the body model when it holds bodies in
-   oops).
+   oops).  Define it in the class body even when subclassing a concrete model:
+   registration refuses a class that inherits it.
 3. Implement :meth:`~spindoctor.nav_model.nav_model.NavModel.create_model`,
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features`, and
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_annotations`.
