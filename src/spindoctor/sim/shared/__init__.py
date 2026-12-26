@@ -1,4 +1,4 @@
-"""Conventions the renderer and the navigator-side simulated models share.
+"""Conventions the renderer and the navigator's simulated frames share.
 
 Both sides of the information boundary import these modules, so the image the
 renderer draws and the prediction the navigator makes follow the same geometry, and

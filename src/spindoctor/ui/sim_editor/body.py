@@ -62,7 +62,6 @@ from spindoctor.sim.scene.fields import (
 )
 from spindoctor.sim.scene.idealized import (
     BODY_SHAPE_KEYS,
-    DEFAULT_SHAPE_MODEL,
     IdealizedBody,
     body_km_per_pixel,
     frame_rad_per_px,
@@ -72,6 +71,7 @@ from spindoctor.sim.scene.truth import Scene, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
+    DEFAULT_SHAPE_MODEL,
     Body,
 )
 from spindoctor.sim.scene.validate import parse_body, parse_scene
@@ -363,8 +363,8 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
 
     A key or block that the body's shape model does not draw, the Minnaert exponent
     under another law, the haze column's keys under a named haze model, and the
-    body-shape keys of a body without a name are not used.  The navigator's override
-    follows the shape model that it gives the navigator.
+    body-shape keys of a body without a name are not used.  The navigator's override holds
+    no mesh keys, because the navigator predicts every body as an ellipsoid.
 
     Parameters:
         body: One entry of a scene's ``bodies`` list, which validation may refuse.
@@ -376,11 +376,10 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
     shape = body.get('shape_model') or DEFAULT_SHAPE_MODEL
     override = body.get('nav_override')
     override = override if isinstance(override, Mapping) else {}
-    for prefix, model in (('', shape), ('nav_override.', override.get('shape_model') or shape)):
-        if model == 'polyhedral_mesh':
-            _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix=prefix)
-        else:
-            _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix=prefix)
+    if shape == 'polyhedral_mesh':
+        _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='')
+    else:
+        _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix='')
     row = body_albedo_row(body.get('name'))
     row_law = 'minnaert' if row is not None and row.minnaert_curves is not None else None
     if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':

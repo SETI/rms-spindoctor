@@ -62,7 +62,7 @@ _FULL_BODY: dict[str, Any] = {
         'axis_tilt_deg': 15.0,
         'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_km': 3.0, 'amplitude': 0.1}],
     },
-    'nav_override': {'center_v': 41.0, 'pose_euler_deg': [1.0, 2.0, 3.0]},
+    'nav_override': {'center_v': 41.0, 'rotation_z': 12.0},
     'navigable': False,
 }
 

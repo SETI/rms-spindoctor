@@ -9,7 +9,7 @@ navigator's recovery of the planted pointing can be measured.  Its subpackages a
 - :mod:`spindoctor.sim.instruments`: the simulated instrument catalog and its
   per-mission configuration files.
 - :mod:`spindoctor.sim.shared`: the geometry and star records that the renderer and
-  the navigator-side simulated models both use.
+  the navigator's simulated frames both use.
 - :mod:`spindoctor.sim.render`: the image side, which renders a validated scene
   into an image.
 

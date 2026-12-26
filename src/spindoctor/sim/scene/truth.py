@@ -857,12 +857,12 @@ def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
 
 
 def _check_titan_shape(scene: Scene) -> None:
-    """Refuse a body that the navigator sees as a TITAN polyhedral mesh.
+    """Refuse a navigable body named TITAN that is drawn as a polyhedral mesh.
 
     The navigator's haze model takes Titan's radius, its center, and its sunward axis from
-    oops. Oops holds only ellipsoids. A mesh lacks a single radius for the haze
-    envelope to extend from. The check reads each body as the navigator is given it, so
-    a ``nav_override`` that renames a body to TITAN or turns TITAN into a mesh counts.
+    oops, where every body is an ellipsoid. A mesh has no haze layer, so a mesh drawn
+    as Titan would be navigated for a haze it lacks. The check reads each body's name as
+    the navigator is given it, so a ``nav_override`` that renames a body to TITAN counts.
 
     Parameters:
         scene: The scene.
@@ -872,58 +872,46 @@ def _check_titan_shape(scene: Scene) -> None:
             ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        view = _navigator_identity(index, body)
-        if view is None:
+        name = _navigator_name(index, body)
+        if name is None:
             continue
-        name, shape_model, shape_at = view
-        if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
+        if name.upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
-                'ellipsoid. A polyhedral mesh lacks such a radius',
-                at=shape_at,
+                'ellipsoid. A polyhedral mesh has no haze',
+                at=('bodies', index, 'shape_model'),
                 reads=(
                     ('bodies', index, 'name'),
                     ('bodies', index, 'shape_model'),
                     ('bodies', index, 'nav_override', 'name'),
-                    ('bodies', index, 'nav_override', 'shape_model'),
                 ),
             )
 
 
-def _navigator_identity(
-    index: int, body: Body
-) -> tuple[str, str | None, tuple[str | int, ...]] | None:
-    """A body's name and shape model as the navigator is given them.
+def _navigator_name(index: int, body: Body) -> str | None:
+    """A body's name as the navigator is given it.
 
     Parameters:
         index: The body's position in the scene's list.
         body: The body.
 
     Returns:
-        None for a body withheld from the navigator, else its name and shape model after
-        its ``nav_override``, and the key at which its shape model is set.
+        None for a body withheld from the navigator, else its name after its
+        ``nav_override``.
     """
     if body.navigable is False:
         return None
     override = body.nav_override
-    name = body.name_at(index)
-    shape_model = body.shape_model
-    shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
-    if override is not None:
-        if override.name is not None:
-            name = override.name
-        if override.shape_model is not None:
-            shape_model = override.shape_model
-            shape_at = ('bodies', index, 'nav_override', 'shape_model')
-    return name, shape_model, shape_at
+    if override is not None and override.name is not None:
+        return override.name
+    return body.name_at(index)
 
 
 def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
-    """Refuse a ring planet that the navigator is not given as an ellipsoid of that name.
+    """Refuse a ring planet that the navigator is not given under that name.
 
-    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld,
-    renamed, or turned into a mesh by its ``nav_override`` leaves a navigable ring feature
-    without a model.
+    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld
+    or renamed by its ``nav_override`` leaves a navigable ring feature without a model.
 
     Parameters:
         index: The planet's position in the scene's list.
@@ -931,32 +919,24 @@ def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
         planet: The ring system's planet name.
 
     Raises:
-        RuleError: If the planet is withheld from the navigator, or its name or shape
-            model after its ``nav_override`` is not the ring planet's name or an ellipsoid.
+        RuleError: If the planet is withheld from the navigator, or its name after its
+            ``nav_override`` is not the ring planet's name.
     """
     at_planet = ('ring_system', 'planet')
-    view = _navigator_identity(index, body)
-    if view is None:
+    name = _navigator_name(index, body)
+    if name is None:
         raise RuleError(
             'the ring planet is given to the navigator, so navigable is not false: a navigable '
             'ring feature has no ring model without it',
             at=('bodies', index, 'navigable'),
             reads=(at_planet, ('ring_system', 'features'), ('bodies', index, 'navigable')),
         )
-    name, shape_model, shape_at = view
     if name.upper() != planet.upper():
         raise RuleError(
             f'the ring planet is named {planet!r} for the navigator too, so nav_override.name '
             f'does not rename it; got {name!r}',
             at=('bodies', index, 'nav_override', 'name'),
             reads=(at_planet, ('bodies', index, 'name')),
-        )
-    if value_or(shape_model, 'ellipsoid') != 'ellipsoid':
-        raise RuleError(
-            'the ring planet is an ellipsoid for the navigator too, so nav_override.shape_model '
-            'does not make it a mesh',
-            at=shape_at,
-            reads=(at_planet, ('bodies', index, 'shape_model')),
         )
 
 
@@ -1004,7 +984,7 @@ def _check_ring_planet(scene: Scene) -> None:
         RuleError: If a ring system leaves out its planet, or its planet is not
             one of the scene's bodies, breaks one of these conditions, differs from
             ``closest_planet``, or, with a navigable ring feature, is not given to the
-            navigator as an ellipsoid of that name.
+            navigator under that name.
     """
     ring_system = scene.ring_system
     if ring_system is None:

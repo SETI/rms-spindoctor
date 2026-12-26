@@ -291,8 +291,8 @@ def _mesh_truth_axes(rng: random.Random, body: dict[str, Any]) -> None:
 
     These are the limb-relief field, gouraud shading, and pose scatter; the mesh
     renderer takes no photometric law, surge, or texture.  Every key drawn here is a
-    truth key the boundary filter strips: the navigator predicts the smooth
-    flat-shaded mesh at the catalog pose.
+    truth key the boundary filter strips: the navigator predicts the ellipsoid of the
+    body's semi-axes.
 
     Parameters:
         rng: Scene-local random generator.
@@ -333,8 +333,8 @@ def _catalog_body(
     An irregular moon renders as a polyhedral mesh with ``mesh_lumpiness`` 3x the
     body's fractional RMS residual (a non-ellipsoidal RMS of ``lumpiness / 8``, so 3/8
     of the residual; 8x would match it) and draws the mesh truth axes
-    (:func:`_mesh_truth_axes`).  The navigator predicts the smooth (zero-relief) mesh,
-    so the shape error it cannot model scales with the same residual-over-radius ratio
+    (:func:`_mesh_truth_axes`).  The navigator predicts the ellipsoid of the body's
+    semi-axes, so the shape error it cannot model scales with the same residual-over-radius ratio
     the ``max_phase_irregularity_factor`` confidence term consumes.  The fit uses
     every blob row; the regular moons' factors sit near zero.
 
@@ -344,9 +344,9 @@ def _catalog_body(
         center_u: Body center column in image coordinates (px).
         radius: Apparent body radius (px): semi-axis a, half the body's width.
         irregular_fraction: Probability of drawing an irregular-catalog body.
-        pose_error_deg: Pose error applied to the navigator's predicted body (deg):
-            added to the second Euler angle of a mesh, or to ``rotation_z`` of an
-            ellipsoid.
+        pose_error_deg: Pose error applied to the navigator's predicted body (deg),
+            added to ``rotation_z`` of an ellipsoid.  A mesh body has no predicted
+            pose, because the navigator has no mesh.
 
     Returns:
         A sim ``bodies`` entry dict ready for the scene parameter file.
@@ -380,16 +380,12 @@ def _catalog_body(
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
-        nav_override: dict[str, Any] = {'mesh_lumpiness': 0.0}
-        if pose_error_deg != 0.0:
-            nav_override['pose_euler_deg'] = [pose[0], pose[1] + pose_error_deg, pose[2]]
         body.update(
             {
                 'shape_model': 'polyhedral_mesh',
                 'mesh_lumpiness': 3.0 * rms_residual_km / mean_radius_km,
                 'mesh_seed': rng.randrange(2**31),
                 'pose_euler_deg': pose,
-                'nav_override': nav_override,
             }
         )
         _mesh_truth_axes(rng, body)

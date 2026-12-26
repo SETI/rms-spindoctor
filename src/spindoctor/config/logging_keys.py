@@ -91,19 +91,16 @@ _CATEGORY_DEFAULT_KEY = 'default'
 
 _CAMEL_BOUNDARY = re.compile(r'(?<!^)(?=[A-Z])')
 _CLASS_NAME_PREFIXES = ('NavTechnique', 'NavModel')
-_CLASS_NAME_SUFFIXES = ('Simulated', 'Nav')
+_CLASS_NAME_SUFFIX = 'Nav'
 
 
 def log_key_for(cls: type) -> str:
     """Return the ``logging`` configuration key naming ``cls``.
 
     The key is the class name with a ``NavTechnique`` or ``NavModel`` prefix
-    removed, then a trailing ``Simulated`` and a trailing ``Nav`` removed, then
-    converted from CamelCase to snake_case.  ``TitanHazeNav`` becomes
-    ``titan_haze`` and ``NavTechniqueManual`` becomes ``manual``.  A simulated
-    model shares its real sibling's key, because the two are one component
-    differing only in where their inputs come from, so both ``NavModelBody``
-    and ``NavModelBodySimulated`` become ``body``.
+    removed, then a trailing ``Nav`` removed, then converted from CamelCase to
+    snake_case.  ``TitanHazeNav`` becomes ``titan_haze``, ``NavTechniqueManual``
+    becomes ``manual``, and ``NavModelBody`` becomes ``body``.
 
     A class whose derived key would be wrong may declare a ``log_key`` class
     attribute instead.  An inherited one counts, so a family that should share
@@ -130,16 +127,8 @@ def log_key_for(cls: type) -> str:
         if name.startswith(prefix) and len(name) > len(prefix):
             name = name[len(prefix) :]
             break
-    # Strip suffixes until none match rather than making one pass, so a name
-    # carrying both (a simulated technique, FooSimulatedNav) reduces the same
-    # way regardless of the order the suffixes appear in.
-    stripping = True
-    while stripping:
-        stripping = False
-        for suffix in _CLASS_NAME_SUFFIXES:
-            if name.endswith(suffix) and len(name) > len(suffix):
-                name = name[: -len(suffix)]
-                stripping = True
+    if name.endswith(_CLASS_NAME_SUFFIX) and len(name) > len(_CLASS_NAME_SUFFIX):
+        name = name[: -len(_CLASS_NAME_SUFFIX)]
     return _CAMEL_BOUNDARY.sub('_', name).lower()
 
 

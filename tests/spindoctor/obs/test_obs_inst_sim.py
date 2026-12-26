@@ -385,17 +385,6 @@ def test_each_body_spans_its_range_times_the_plate_scale() -> None:
         assert scale * float(inventory['range']) == pytest.approx(range_km * rad_per_px)
 
 
-def test_body_range_is_the_range_oops_holds() -> None:
-    """A body's model range is its scene range, which is the distance oops holds it at."""
-    scene = _body_scene()
-    body = cast(list[dict[str, Any]], scene['bodies'])[0]
-    body['range_km'] = 2.0e6
-    obs = ObsSim.from_file('sim://range', sim_params=scene)
-    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
-    assert obs.body_range_km('PEBBLE', oops_range) == 2.0e6
-    assert oops_range == pytest.approx(2.0e6)
-
-
 def test_the_production_models_incidence_follows_the_scene_sun() -> None:
     """A body that leaves its light unset is lit from the scene Sun, as the renderer lights it."""
     scene = _body_scene()
@@ -1191,38 +1180,6 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.bodies[0].range_km == 2.0e6
     truth_km = body_km_per_pixel(typed, 0, scene_readout(typed))
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
-
-
-@pytest.mark.parametrize(
-    ('offset_v', 'offset_u'),
-    [(20.0, 0.0), (0.0, 15.0), (-12.0, 0.0), (0.0, -18.0), (20.0, -15.0)],
-    ids=['down', 'right', 'up', 'left', 'down-left'],
-)
-def test_the_navigator_body_view_follows_the_scene_projection(
-    offset_v: float, offset_u: float
-) -> None:
-    """A body of the scene is seen through the focal length of the plate scale, off the axis."""
-    scene = _body_scene()
-    scene['detector'] = {'sky_pixel_scale_arcsec': 500.0}
-    scene['bodies'][0]['center_v'] = _SIZE / 2.0 + offset_v
-    scene['bodies'][0]['center_u'] = _SIZE / 2.0 + offset_u
-    scene['camera_projection'] = 'perspective'
-    obs = ObsSim.from_file('sim://body_view', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    view = obs.body_view(obs.nav_params.bodies[0])
-    assert view is not None
-    assert view.focal == pytest.approx(1.0 / obs.nav_params.rad_per_px())
-    assert view.axis_dv == offset_v
-    assert view.axis_du == offset_u
-
-
-def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
-    """A scene that asks for the orthographic drawing leaves its bodies without a view."""
-    scene = _body_scene()
-    scene['camera_projection'] = 'orthographic'
-    obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    assert obs.body_view(obs.nav_params.bodies[0]) is None
 
 
 def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_limb() -> None:

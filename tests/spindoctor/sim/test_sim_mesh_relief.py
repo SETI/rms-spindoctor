@@ -34,7 +34,7 @@ import numpy as np
 import pytest
 from scipy.special import sph_legendre_p
 
-from spindoctor.sim.scene.idealized import MAX_MESH_LUMPINESS, IdealizedBody
+from spindoctor.sim.scene.truth_body import MAX_MESH_LUMPINESS, Body
 from spindoctor.sim.shared.mesh import Mesh, make_irregular_mesh
 from spindoctor.support.types import NDArrayComplexType, NDArrayFloatType
 
@@ -428,7 +428,10 @@ def test_each_mesh_seed_draws_its_own_shape() -> None:
     two seeds' reliefs differ by an RMS of at least half the non-ellipsoidal RMS.
     """
     harmonics = [
-        _relief_harmonics(_LUMPINESS, IdealizedBody(mesh_seed=seed).mesh_spec().seed)[0]
+        _relief_harmonics(
+            _LUMPINESS,
+            Body(range_km=1.0, semi_a_km=1.0, semi_b_km=1.0, mesh_seed=seed).mesh_spec().seed,
+        )[0]
         for seed in _POPULATION_SEEDS
     ]
     smallest = min(

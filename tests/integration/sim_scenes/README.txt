@@ -180,7 +180,7 @@ Fields
 A scene either sets a key or leaves it out to take its default.  A key set to
 null fails validation anywhere in a scene: at the top level, inside a block or
 a mapping in a list, and as a list entry.  The message gives the key's full
-path, such as bodies[1].nav_override.mesh_lumpiness, and says to leave the key
+path, such as bodies[1].nav_override.semi_a_km, and says to leave the key
 out.
 
   schema_version   (int, required)   must be 2
@@ -517,10 +517,9 @@ A body may also carry an optional nav_override mapping. The renderer ignores it
 body from the body params with nav_override overlaid -- the channel that makes
 the navigation geometry diverge from the render geometry. It may set only the
 idealized body keys, and each value it sets must pass the check the same key
-passes on the body, so a two-angle pose_euler_deg or a center that isn't finite
-fails validation there too. Use it to render an irregular mesh yet predict its
-smooth (ellipsoidal) limit (mesh_lumpiness 0.0) for a shape mismatch, or to
-predict the same body at a different pose_euler_deg for a pose disagreement.
+passes on the body, so a center that isn't finite fails validation there too.
+The mesh keys and pose_euler_deg are not idealized: the navigator has no mesh,
+and predicts a polyhedral_mesh body as the ellipsoid of its semi-axes.
 The override never changes the center, so the predicted body stays at the
 unshifted position the planted offset is measured from.
 

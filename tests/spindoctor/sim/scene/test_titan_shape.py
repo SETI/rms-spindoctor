@@ -28,28 +28,12 @@ def test_a_titan_that_is_a_mesh_is_refused() -> None:
         parse_scene(scene, source='probe')
 
 
-def test_a_titan_made_a_mesh_by_its_nav_override_is_refused() -> None:
-    """The navigator's view of an ellipsoid TITAN may not be a mesh."""
-    scene = _titan_scene(name='TITAN', nav_override={'shape_model': 'polyhedral_mesh'})
-    message = 'probe: bodies[0].nav_override.shape_model: is named TITAN, whose haze'
-    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
-        parse_scene(scene, source='probe')
-
-
 def test_a_mesh_renamed_titan_by_its_nav_override_is_refused() -> None:
     """A mesh that the navigator is told is TITAN is refused as a TITAN mesh is."""
     scene = _titan_scene(name='RHEA', shape_model='polyhedral_mesh', nav_override={'name': 'TITAN'})
     message = 'probe: bodies[0].shape_model: is named TITAN, whose haze'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):
         parse_scene(scene, source='probe')
-
-
-def test_a_titan_mesh_given_to_the_navigator_as_an_ellipsoid_is_accepted() -> None:
-    """A TITAN mesh that its override gives the navigator as an ellipsoid is valid."""
-    scene = _titan_scene(
-        name='TITAN', shape_model='polyhedral_mesh', nav_override={'shape_model': 'ellipsoid'}
-    )
-    assert parse_scene(scene, source='probe').bodies is not None
 
 
 def test_a_withheld_titan_mesh_is_accepted() -> None:

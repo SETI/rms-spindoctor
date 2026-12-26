@@ -1,21 +1,21 @@
-"""Polyhedral irregular-body renderer and navigation-geometry override.
+"""Polyhedral irregular-body renderer and the navigator's view of a mesh body.
 
 Covers the standalone mesh renderer (shape, pose, shading, determinism), its
-hook into the scene render path, and the ``nav_override`` channel that builds
-the predicted body from a divergent geometry (the render-vs-navigation
-separation the shape-mismatch and pose-disagreement scenarios rely on).
+hook into the scene render path, and the navigator's view of a mesh body: the
+body's ellipsoid alone.
 """
 
 import math
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
+from oops.body import Body as OopsBody
 from scipy import ndimage
 from tests.spindoctor.sim.scenes import frame_scene, one_km_pixel_range, quiet_noise, zero_bias
 
 from spindoctor.nav_model import build_models_for_obs
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.scene.boundary import build_nav_params
@@ -189,64 +189,51 @@ def test_nav_params_overlays_override() -> None:
         'semi_a_km': 20.0,
         'semi_b_km': 20.0,
         'mesh_lumpiness': 0.4,
-        'pose_euler_deg': [1.0, 2.0, 3.0],
-        'nav_override': {'mesh_lumpiness': 0.0, 'shape_model': 'ellipsoid'},
+        'nav_override': {'semi_a_km': 22.0},
     }
     scene = frame_scene(size=96, bodies=[body])
     nav = build_nav_params(parse_scene(scene))
     assert nav.bodies == (
         IdealizedBody(
-            semi_a_km=20.0,
+            semi_a_km=22.0,
             semi_b_km=20.0,
             semi_c_km=20.0,
             range_km=one_km_pixel_range(scene),
-            mesh_lumpiness=0.0,
-            pose_euler_deg=(1.0, 2.0, 3.0),
-            shape_model='ellipsoid',
         ),
     )
 
 
-def test_nav_params_passthrough_without_override() -> None:
-    """Absent an override the predicted params equal the rendered params, with c stated."""
-    body: dict[str, Any] = {
+def test_nav_params_holds_no_mesh_key_of_a_mesh_body() -> None:
+    """The navigator's view of a mesh body is its ellipsoid: no shape, relief, or pose."""
+    body = {
         'semi_a_km': 20.0,
         'semi_b_km': 20.0,
+        'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.4,
         'mesh_seed': 2,
+        'pose_euler_deg': [1.0, 2.0, 3.0],
     }
     scene = frame_scene(size=96, bodies=[body])
     nav = build_nav_params(parse_scene(scene))
     assert nav.bodies == (
-        IdealizedBody(**body, semi_c_km=20.0, range_km=one_km_pixel_range(scene)),
+        IdealizedBody(
+            semi_a_km=20.0, semi_b_km=20.0, semi_c_km=20.0, range_km=one_km_pixel_range(scene)
+        ),
     )
 
 
-def _body_sim_model(body: dict[str, Any]) -> NavModelBodySimulated:
-    """Build and render the simulated body NavModel for a one-body scene."""
-    obs = ObsSim.from_file('/tmp/override.json', sim_params=_mesh_scene(**body))
-    model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBodySimulated))
-    model.create_model()
-    return model
+def test_a_mesh_body_is_an_ellipsoid_in_oops() -> None:
+    """A mesh body is registered in oops as the ellipsoid of its semi-axes, in km."""
+    obs = ObsSim.from_file('/tmp/mesh_in_oops.json', sim_params=_mesh_scene())
+    surface = cast(Any, OopsBody).lookup(obs.oops_surface_key('B')).surface
+    assert tuple(float(radius) for radius in surface.radii) == (23.0, 23.0, 30.0)
 
 
-def test_nav_override_predicts_the_overridden_shape() -> None:
-    """The predicted silhouette follows nav_override, not the rendered shape.
-
-    A body rendered lumpy but predicted smooth (the channel the shape-mismatch
-    fixture uses) yields the same predicted silhouette as a body that is smooth on
-    both sides, and a different one from a body predicted lumpy.
-    """
-    overridden = _body_sim_model(
-        {'mesh_lumpiness': 0.4, 'nav_override': {'mesh_lumpiness': 0.0}}
-    )._body_mask
-    smooth = _body_sim_model({'mesh_lumpiness': 0.0})._body_mask
-    lumpy = _body_sim_model({'mesh_lumpiness': 0.4})._body_mask
-    assert overridden is not None
-    assert smooth is not None
-    assert lumpy is not None
-    assert np.array_equal(overridden, smooth)
-    assert not np.array_equal(overridden, lumpy)
+def test_a_mesh_body_builds_the_production_body_model() -> None:
+    """The production body model predicts a mesh body, as it predicts any body of oops."""
+    obs = ObsSim.from_file('/tmp/mesh_model.json', sim_params=_mesh_scene())
+    names = [m.name for m in build_models_for_obs(obs) if isinstance(m, NavModelBody)]
+    assert names == ['body:B']
 
 
 @pytest.mark.parametrize('yaw_deg', [30.0, -30.0])

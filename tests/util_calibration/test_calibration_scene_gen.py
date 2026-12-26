@@ -277,12 +277,10 @@ def test_ellipsoid_pose_error_is_added_to_the_navigator_rotation() -> None:
         assert body['nav_override']['rotation_z'] == pytest.approx(body['rotation_z'] + 12.0)
 
 
-def test_mesh_pose_error_is_added_to_the_navigator_pose() -> None:
-    """A pose error shifts the navigator's predicted mesh pose by that amount."""
+def test_a_mesh_body_has_no_navigator_override() -> None:
+    """The navigator predicts a mesh body as an ellipsoid, so a pose error has no override."""
     for body in _bodies(irregular_fraction=1.0, count=10, pose_error_deg=12.0):
-        drawn = body['pose_euler_deg']
-        predicted = body['nav_override']['pose_euler_deg']
-        assert predicted[1] == pytest.approx(drawn[1] + 12.0)
+        assert 'nav_override' not in body
 
 
 def test_disc_family_draws_the_banded_disc_on_some_ellipsoids() -> None:

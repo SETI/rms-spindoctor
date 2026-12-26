@@ -472,8 +472,8 @@ def largest_body(
 def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
     """The name of the model a simulated frame emitted for one body.
 
-    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
-    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+    A simulated body is built by the production model, ``body:NAME``, whatever shape the
+    renderer draws it with.
 
     Parameters:
         model_metadata: Per-model metadata of the frame, keyed by model name.
@@ -485,10 +485,9 @@ def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -
     Raises:
         ValueError: If the frame holds no model for the body.
     """
-    for prefix in ('body', 'body_sim'):
-        name = f'{prefix}:{body_name}'
-        if name in model_metadata:
-            return name
+    name = f'body:{body_name}'
+    if name in model_metadata:
+        return name
     raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
 
 
@@ -518,8 +517,7 @@ def prepare_frame_features(
     # applying them here would leave the matched high-phase and small-body
     # scenes with no sim-side limb geometry -- their FOM 3 strata would
     # silently compare different scene mixtures.  Gates off, every body model
-    # of a simulated frame (the production ellipsoid model and the simulated
-    # mesh model alike) emits the lit geometric limb.  A real frame keeps the
+    # of a simulated frame emits the lit geometric limb.  A real frame keeps the
     # gates on, so the real side is what the navigator emits.
     if isinstance(obs, ObsSim):
         for model in models:
