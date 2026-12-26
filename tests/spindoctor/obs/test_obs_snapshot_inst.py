@@ -255,6 +255,11 @@ def test_a_real_frame_names_a_body_surface_by_the_name_it_is_given() -> None:
     assert ObsSnapshotInst.oops_surface_key(_real_frame(), 'MIMAS') == 'MIMAS'
 
 
+def test_a_real_frame_holds_every_body_in_oops() -> None:
+    """A real frame's every body is in oops, so no candidate body is left out."""
+    assert ObsSnapshotInst.is_in_oops(_real_frame(), 'MIMAS')
+
+
 def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:
     """A real frame's ring plane is the planet's lower-case name and ``:ring``."""
     assert ObsSnapshotInst.oops_ring_key(_real_frame(), 'SATURN') == 'saturn:ring'
