@@ -13,7 +13,7 @@ outcome moves with the noise draw is asserted on a population of draws instead: 
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
 only the detector's per-frame noise.  The differential-smear sweep is read that way.  Its
 own draw is the run the tripwires on the same sweep read, so they stay in this module.
-The population of irregular shapes shares no run with these sweeps and lives in
+The population of irregular shapes runs apart from these sweeps and lives in
 ``test_sim_irregularity_population``.
 
 Run in-process; heavier than the algorithmic invariants (each sweep navigates

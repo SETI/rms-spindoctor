@@ -150,7 +150,7 @@ _LOCK_LUMPINESS = 0.7
     'succeeds 6.1 px off at 0.67 confidence',
 )
 def test_irregular_mesh_seed_1_never_confidently_wrong() -> None:
-    """Mesh seed 1 at lumpiness 0.7 ends no success over 5 px off at 0.6 confidence.
+    """Mesh seed 1 at lumpiness 0.7 never succeeds over 5 px off at 0.6 confidence.
 
     The disc correlation locks onto the mismatched shape, and the blob moves with it, so
     the veto does not decline the frame.  The frame ends a success 6.1 px off at 0.67

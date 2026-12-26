@@ -21,8 +21,8 @@ detector:
 # The navigator has no shape model.  It predicts Hyperion as an ellipsoid of the
 # semi-axes the scene states, with those axes along the mesh's, as a real frame takes a
 # body's orientation from the kernels, while the image draws the lumpy mesh.  Hyperion
-# is a highly_irregular body, so the body model emits no limb, disc, or
-# terminator for it, as for a real frame.  The blob is the frame's only feature, and the
+# is a highly_irregular body, so the body model leaves out its limb, disc, and
+# terminator, as for a real frame.  The blob is the frame's only feature, and the
 # frame succeeds at low tier.
 #
 # Known failure of the blob (#1382): the body template carries the production

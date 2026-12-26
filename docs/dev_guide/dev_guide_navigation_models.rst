@@ -27,7 +27,7 @@ any observation that holds bodies in oops, the body registry of the OOPS geometr
 A real camera does, and so does a simulated frame, whose observation registers every body of
 the scene there as an ellipsoid. A body that the renderer draws as a mesh is registered as the
 ellipsoid of its semi-axes turned to the mesh's pose, because the navigator's view of the
-scene holds no mesh. A
+scene leaves out the mesh. A
 simulated frame therefore gets the production body model for every body. The haze model
 applies on the same condition, so a simulated Titan is navigated by the production haze
 model.

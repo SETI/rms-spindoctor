@@ -276,8 +276,8 @@ its planet and its range, so the scene is refused otherwise. The production mode
 predictions from the scene's published geometry through oops and share no outline, ring
 projection, or flux routine with the renderer, so a recovery test through them can detect an
 error in the renderer's. A body that the renderer draws as a polyhedral mesh is registered in
-oops as the ellipsoid of its semi-axes, because the navigator's view of the scene holds no
-mesh or relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
+oops as the ellipsoid of its semi-axes, because the navigator's view of the scene leaves out
+the mesh and the relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
 as a real frame takes a body's orientation from the kernels, so the semi-axes lie along
 the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
@@ -481,7 +481,7 @@ which of its boundaries the navigator fits, and how far its optical depth reache
 side then reads the layout without asking which kind the feature is, and a kind that is
 added later needs one entry in the builder's table. A body's mesh shape comes from
 :meth:`~spindoctor.sim.scene.truth_body.Body.mesh_spec`, a truth-side method that only
-the renderer calls, since the navigator's view holds no mesh. The renderer passes the
+the renderer calls, since the navigator's view leaves out the mesh. The renderer passes the
 truth-bearing objects, which extend the idealized ones that the navigator reads.
 
 An ellipsoid body shows how far the sharing goes. The image-side ellipsoid renderer places
@@ -2806,7 +2806,7 @@ geometry through oops and does not use the renderer's outline code, so a placeme
 the renderer shows up as a bias.
 
 The harness requires the production body model. ``require_production_body_models`` raises
-a ``ValueError`` for a scene whose observation builds no body model, in both the
+a ``ValueError`` for a scene whose observation does not build a body model, in both the
 navigation measurement and the silhouette comparison. A bias reported by the harness
 therefore comes from the production prediction.
 
@@ -5445,8 +5445,8 @@ Each entry of ``bodies`` is a mapping. The :doc:`dev_guide_simulator_scene_schem
 lists every key of a body entry and of the blocks inside it, with its type, range,
 default, side, and meaning. Every body sets ``range_km``, and a body missing from the
 body-shape table sets ``semi_a_km`` and ``semi_b_km``; every other key may be left out.
-The geometry, lighting, and physical scale are idealized. The mesh shape, relief,
-tessellation, and pose are truth, because the navigator holds no shape model, and a scene
+The geometry, lighting, physical scale, and pose are idealized. The mesh shape, relief,
+and tessellation are truth, because the navigator has no shape model, and a scene
 plants shape error by drawing a mesh. A ``nav_override`` may set only the idealized keys,
 and each value it sets has the range the body's own value has, so a ``semi_a_km`` of 0 is
 refused there with the override's key path.

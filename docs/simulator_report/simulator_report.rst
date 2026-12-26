@@ -2731,13 +2731,13 @@ is 1.52 km/px, which puts the limb uncertainty at 3.57 px, over the navigator's 
 ellipsoid Janus of the same size is withheld the same way. Only the blob returns a result: a
 low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22 times its reported sigma. The scene
 with ``mesh_lumpiness`` 0 gives the same blob 0.71 px off on the committed draw, so the blob's
-own error accounts for nearly all of it. The scene does not exercise the mesh limb fit,
-because the limb gives no result on any of the 24 draws.
+own error accounts for nearly all of it. The scene does not exercise the limb fit,
+because the limb is withheld on all 24 draws.
 
 .. The limb scale is tracked as issue #1604.
 
 The mesh crescent draws Hyperion at 120 deg phase. Hyperion is a highly irregular body, so the
-body model emits no limb, disc, or terminator for it, and the blob is the frame's only
+body model leaves out its limb, disc, and terminator, and the blob is the frame's only
 feature. The blob lands 20.93 px off on every one of the 24 draws, 6.97
 times its reported sigma, a low-tier success. The night-side pedestal of the body template
 pulls the predicted centroid toward the disc center, where the image's night side is black.

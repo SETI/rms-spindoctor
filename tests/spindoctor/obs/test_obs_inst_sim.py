@@ -1633,7 +1633,7 @@ _MESH_MAX_SILHOUETTE_MISMATCH = 0.12
 
 
 def _mesh_pose_scene(pose: tuple[float, float, float]) -> dict[str, Any]:
-    """A smooth mesh body, a triaxial ellipsoid, drawn at ``pose`` with no planted offset."""
+    """A smooth mesh body, a triaxial ellipsoid, drawn at ``pose`` without a planted offset."""
     range_km = 1.0e6
     km_per_px = range_km * resolve_frame_rad_per_px('coiss_nac', 1)
     semi_a, semi_b, semi_c = (px * km_per_px for px in _MESH_SEMI_AXES_PX)

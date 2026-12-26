@@ -368,7 +368,7 @@ class ObsSim(ObsSnapshotInst):
     """The catalog of the scene's stars, built on first use."""
 
     def __init__(self, snapshot: Snapshot, **kwargs: Any) -> None:
-        """Wrap the oops snapshot, with no body registered in oops yet.
+        """Wrap the oops snapshot, before any body is registered in oops.
 
         Parameters:
             snapshot: The oops snapshot of the simulated frame.
