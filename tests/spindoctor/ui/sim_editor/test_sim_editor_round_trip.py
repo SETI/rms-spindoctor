@@ -985,6 +985,37 @@ def test_an_overlong_date_is_refused_with_a_reason(model: Any, key: str) -> None
     assert 'TDB seconds or an ISO date-time' in row.label.toolTip()
 
 
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_digits_follow_the_last_entered_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Eight digits typed after seconds replace a loaded date are written as seconds."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'last.yaml', key, '20080615')
+    _type_time(row, '86400')
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == 20080616.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_overlong_compact_date_stays_text(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date too long for the parser, typed over a date, stays text to refuse."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'long.yaml', key, '20080615')
+    _type_time(row, '20080616.12345678901234567890')
+    assert model.sim_params[key] == '20080616.12345678901234567890'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_compact_date_ending_in_a_point_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date ending in a decimal point, typed over a date, stays a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'point.yaml', key, '20080616.5')
+    _type_time(row, '20080616.')
+    assert model.sim_params[key] == '20080616.'
+
+
 def test_a_locale_decimal_comma_reads_as_seconds() -> None:
     """Seconds typed with a decimal comma read as a number where the comma is the point."""
     assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5

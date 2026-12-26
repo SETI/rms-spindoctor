@@ -131,9 +131,29 @@ def _same_number(shown: float, displayed: float | None) -> bool:
     return shown == displayed or (math.isnan(shown) and math.isnan(displayed))
 
 
-#: Unsigned digits with an optional fraction: the form of a compact ISO date such as
-#: ``20080615.5``.
-_COMPACT_DATE = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+#: Seven or eight digits with an optional fraction: the form of a compact ISO date such
+#: as ``2008167`` or ``20080615.5``.
+_COMPACT_DATE = re.compile(r'[0-9]{7,8}(?:\.[0-9]*)?')
+
+
+def _reads_as_date(value: Any) -> bool:
+    """Whether a value is text accepted by the scene's date parser.
+
+    Parameters:
+        value: A value of a number-or-text row.
+
+    Returns:
+        True for text that the parser reads as a date, a date too long for it included.
+    """
+    if not isinstance(value, str):
+        return False
+    try:
+        utc_to_et(value)
+    except OverflowError:
+        return True
+    except ValueError:
+        return False
+    return True
 
 
 def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False) -> float | str:
@@ -141,13 +161,14 @@ def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False)
 
     A compact ISO date such as ``20080615`` or ``20080615.5`` also reads as a number; a
     scene file tells the two apart by quoting, and the control follows the form of the
-    value loaded into the row. A signed number is always seconds.
+    row's value, as loaded or as last entered. A signed number, and a number of other
+    than seven or eight whole digits, is always seconds.
 
     Parameters:
         text: The text in a number-or-text control.
         point: The locale's decimal point, read as a point.
-        dates_as_text: Whether unsigned digits accepted by the scene's date parser stay
-            text, as for a row loaded with a date.
+        dates_as_text: Whether a compact date accepted by the scene's date parser stays
+            text, as for a row holding a date.
 
     Returns:
         The number when the text reads as one, else the text without its surrounding
@@ -155,13 +176,8 @@ def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False)
         for a refusal.
     """
     typed = text.strip()
-    if dates_as_text and _COMPACT_DATE.fullmatch(typed):
-        try:
-            utc_to_et(typed)
-        except (ValueError, OverflowError):
-            pass
-        else:
-            return typed
+    if dates_as_text and _COMPACT_DATE.fullmatch(typed) and _reads_as_date(typed):
+        return typed
     try:
         return float(typed if point == '.' else typed.replace(point, '.'))
     except ValueError:
@@ -258,8 +274,8 @@ class FieldRow(QWidget):
         self._unset_value: Any = self._renderer_value(None)
         # The value the scene loaded for the key, until the operator edits the row.
         self._loaded: Any = None
-        # Whether the scene wrote the key as text, which a date typed into a number-or-text
-        # row then follows.
+        # Whether the row holds a date, as loaded or as last entered, which a compact date
+        # typed into a number-or-text row then follows.
         self._loaded_as_text = False
         # Why the scene's camera does not use the key, or None when it does.
         self._unavailable: str | None = None
@@ -561,7 +577,7 @@ class FieldRow(QWidget):
         self.set_check.setChecked(value is not None)
         self.set_check.blockSignals(False)
         self._loaded = value
-        self._loaded_as_text = isinstance(value, str)
+        self._loaded_as_text = _reads_as_date(value)
         self._awaiting = False
         if value is None:
             self._show_unset()
@@ -722,7 +738,7 @@ class FieldRow(QWidget):
             if isinstance(self.editor, QSpinBox):
                 value = int(value)
             self._loaded = value
-            self._loaded_as_text = isinstance(value, str)
+            self._loaded_as_text = _reads_as_date(value)
             self._show(value)
         else:
             self._loaded = None
@@ -771,5 +787,7 @@ class FieldRow(QWidget):
         ):
             # Return pressed without a change keeps the loaded value in the author's form.
             return
+        if self.control.kind == 'number_or_text':
+            self._loaded_as_text = _reads_as_date(self._shown_value())
         self._loaded = None
         self.edited.emit()
