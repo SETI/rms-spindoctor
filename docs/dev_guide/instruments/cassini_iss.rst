@@ -2181,13 +2181,18 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
   the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
   1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
-- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 344 px
-  outside the A ring's edge and the Encke gap's central ringlet inside the gap. The F
-  ring is the core, two strands, and three-Gaussian dust envelope of
-  ``f_ring_dusty_halo``, drawn on the image alone: none of it is in the ring catalog or
-  the navigator's view. Its brightness at this lit-face phase of 35 degrees rests on
-  the g chosen for that scene, whose optical depths were fitted at a phase of 156
-  degrees. The fit is the same with and without the F ring and the ringlet.
+- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face at a
+  phase of 156 degrees, the geometry in which the optical depths of ``f_ring_dusty_halo``
+  were measured, with the F ring 344 px outside the A ring's edge and the Encke gap's
+  central ringlet inside the gap. The F ring is the core, the two strands, and the
+  three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside
+  the core's centroid, drawn on the image alone: none of it is in the ring catalog or the
+  navigator's view. Its brightness is the measured one: the core's I/F is 3.4 times the
+  A ring bulk's, and the envelope peaks at 0.6 times it. The core and each strand carry
+  two kinks, whose amplitudes, widths, and longitudes are illustrative. The edges bow
+  only 17 px across the frame. The edge fit lands 3.23 to 3.34 px off along them, at
+  medium confidence and 125 to 145 times its reported sigma, on every draw. The
+  committed draw lands at the same error with the F ring and its kinks removed.
 - ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
   and Encke ringlet of its own, at a ring opening of 2.5 degrees.
   The edges become nested hairpins about the ansa, and along their arms the
@@ -2233,9 +2238,9 @@ code cannot cancel out of every simulated test.
 
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
-ring at 10 km/px that is about 0.26 px, and the navigator's reported sigma leaves
-it out. The twist is not what puts these scenes above three sigma. Without it
-they still sit at 28.5 sigma (the A ring edge beside the F ring), 5.5 sigma (the
+ring edge beside the F ring, at 10 km/px and a ring opening of 49.5 degrees, that is
+about 1.6 px, and the navigator's reported sigma leaves it out. The twist is not what
+puts these scenes above three sigma. Without it they still sit at 98.3 sigma (the A ring edge beside the F ring), 5.5 sigma (the
 saturated B ring), 25 sigma (the Keeler gap), 17 sigma (the
 low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
