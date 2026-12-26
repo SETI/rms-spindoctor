@@ -29,6 +29,7 @@ from util.sim_realism.planet_frames import (
     measured_range,
     measured_runs,
     pick_frames,
+    read_table,
     spice_windows,
     unusable_reason,
 )
@@ -317,7 +318,7 @@ def _table(**columns: list[Any]) -> SimpleNamespace:
 def _fake_reader(monkeypatch: pytest.MonkeyPatch, module: Any, tables: dict[str, Any]) -> None:
     """Make a reader module's ``read_table`` return the table named in its label path."""
 
-    def read(label: Any, _columns: Any) -> Any:
+    def read(label: Any, _columns: Any, **_options: Any) -> Any:
         stem = Path(str(label)).stem
         key = max((k for k in tables if stem.endswith(f'_{k}')), key=len)
         return tables[key]
@@ -363,6 +364,45 @@ def test_a_voyager_frame_with_a_calib_product_is_calibrated(
     assert frames['C100'].camera == 'VG1 ISSWA'
     assert frames['C200'].calibration == 'raw_only'
     assert frames['C200'].camera == 'VG2 ISSNA'
+
+
+def test_a_voyager_exposure_is_read_at_its_formatted_width(tmp_path: Path) -> None:
+    """An index label that gives ``BYTES = 7`` for an ``F9.4`` exposure still reads 0.0050."""
+    label = tmp_path / 'index.lbl'
+    label.write_text(
+        'PDS_VERSION_ID = PDS3\n'
+        'RECORD_TYPE = FIXED_LENGTH\n'
+        'RECORD_BYTES = 14\n'
+        'FILE_RECORDS = 1\n'
+        '^INDEX_TABLE = "index.tab"\n'
+        'OBJECT = INDEX_TABLE\n'
+        '  INTERCHANGE_FORMAT = ASCII\n'
+        '  ROWS = 1\n'
+        '  COLUMNS = 2\n'
+        '  ROW_BYTES = 14\n'
+        '  OBJECT = COLUMN\n'
+        '    NAME = FILTER_NAME\n'
+        '    DATA_TYPE = CHARACTER\n'
+        '    COLUMN_NUMBER = 1\n'
+        '    START_BYTE = 1\n'
+        '    BYTES = 2\n'
+        '    FORMAT = "A2"\n'
+        '  END_OBJECT = COLUMN\n'
+        '  OBJECT = COLUMN\n'
+        '    NAME = EXPOSURE_DURATION\n'
+        '    DATA_TYPE = ASCII_REAL\n'
+        '    COLUMN_NUMBER = 2\n'
+        '    START_BYTE = 4\n'
+        '    BYTES = 7\n'
+        '    FORMAT = "F9.4"\n'
+        '  END_OBJECT = COLUMN\n'
+        'END_OBJECT = INDEX_TABLE\n'
+        'END\n'
+    )
+    (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
+    assert read_table(label, ['EXPOSURE_DURATION']).column_values['EXPOSURE_DURATION'][0] == 0.0
+    widened = read_table(label, ['EXPOSURE_DURATION'], widen_to_formats=True)
+    assert widened.column_values['EXPOSURE_DURATION'][0] == pytest.approx(0.005)
 
 
 def test_a_voyager_frame_whose_summary_is_masked_is_dropped(
@@ -606,7 +646,7 @@ def test_a_voyager_frame_carries_the_path_of_its_geomed_product(
 
 def _curve_frame(
     name: str, phase: float, *, rank: int = 0, k: float = 0.85, coefficient: float = 0.6,
-    margin: float = 4.0,
+    margin: float = 4.0, time_s: float | None = None,
 ) -> CurveFrame:  # fmt: skip
     """A measured frame whose pixels follow Minnaert's law at ``k`` with a little scatter."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
@@ -615,7 +655,7 @@ def _curve_frame(
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     iof = coefficient * mu0**k * mu ** (k - 1.0) * np.exp(rng.normal(0.0, 0.01, 3000))
     pixels = DiscPixels(LimbShift(ok=True, n=100), margin, 1, 1, 0, phase, inc, em, iof)
-    return CurveFrame(name, rank, pixels)
+    return CurveFrame(name, rank, pixels, time_s)
 
 
 def _bin_frames(low: float, count: int, **changes: Any) -> list[CurveFrame]:
@@ -662,6 +702,24 @@ def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
     assert curve is not None
     assert curve.bins[0].frames == PICKS_PER_BIN
     assert curve.bins[0].image_ids == tuple(f'15.0_{i}' for i in range(5))
+
+
+def test_a_bin_keeps_its_frames_ten_minutes_apart_when_backups_allow() -> None:
+    """Three frames within 4 minutes of the first wait while later frames, hours apart, fill."""
+    times = [0.0, 120.0, 240.0, 7200.0, 14400.0, 21600.0, 28800.0]
+    frames = [_curve_frame(f'15.0_{i}', 16.0 + i, rank=i, time_s=t) for i, t in enumerate(times)]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.bins[0].image_ids == tuple(f'15.0_{i}' for i in (0, 3, 4, 5, 6))
+
+
+def test_a_bin_short_of_spaced_frames_takes_the_farthest_waiting_ones() -> None:
+    """With only the first frame and two close ones, the later frame of the two is kept."""
+    times = [0.0, 60.0, 300.0]
+    frames = [_curve_frame(f'15.0_{i}', 16.0 + i, rank=i, time_s=t) for i, t in enumerate(times)]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.bins[0].image_ids == ('15.0_0', '15.0_2', '15.0_1')
 
 
 def test_a_frame_over_the_limb_margin_limit_gives_way_to_a_backup() -> None:

@@ -475,6 +475,7 @@ _MAX_INCIDENCE_DEG = 85.0
 _MAX_EMISSION_DEG = 88.0
 _MASK_GROWTH_PX = 3
 _FRAME_CLIP_SIGMAS = 3.5
+_MIN_LIMB_POINTS = 40
 
 
 @dataclass(frozen=True)
@@ -527,7 +528,10 @@ def limb_shift(
         edge_skip: Limb points nearer the frame's edge than this are skipped.
 
     Returns:
-        The shift, ``ok`` False when fewer than 40 limb points were found.
+        The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
+        found or when the rejection of outliers leaves fewer than that.  A point whose
+        profile reaches outside the frame is skipped, since the frame's boundary would
+        read as a drop in brightness.
     """
     height, width = iof.shape
     signed = np.where(
@@ -551,7 +555,16 @@ def limb_shift(
         if length < 1e-6:
             continue
         normal = -normal / length
-        profile = map_coordinates(image, [y + normal[1] * steps, x + normal[0] * steps], order=1)
+        along_v = y + normal[1] * steps
+        along_u = x + normal[0] * steps
+        if (
+            along_v.min() < 0
+            or along_v.max() > height - 1
+            or along_u.min() < 0
+            or along_u.max() > width - 1
+        ):
+            continue
+        profile = map_coordinates(image, [along_v, along_u], order=1)
         inner = np.mean(
             profile[(steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)]
         )
@@ -570,7 +583,7 @@ def limb_shift(
         offsets.append(float(steps[drop] + refine * 0.25))
         normals_x.append(float(normal[0]))
         normals_y.append(float(normal[1]))
-    if len(offsets) < 40:
+    if len(offsets) < _MIN_LIMB_POINTS:
         return LimbShift(ok=False, n=len(offsets))
     off = np.array(offsets)
     design = np.column_stack([normals_x, normals_y])
@@ -580,6 +593,8 @@ def limb_shift(
         resid = off - design @ shift
         sigma = 1.4826 * np.median(np.abs(resid[keep] - np.median(resid[keep])))
         keep = np.abs(resid) < max(3 * sigma, 0.3)
+        if int(keep.sum()) < _MIN_LIMB_POINTS:
+            return LimbShift(ok=False, n=len(offsets))
     shift, *_ = np.linalg.lstsq(design[keep], off[keep], rcond=0.15)
     resid = off - design @ shift
     return LimbShift(
@@ -604,7 +619,7 @@ class DiscPixels:
         n_disc: The pixels the backplane puts on the planet.
         n_valid: The pixels that pass every mask.
         n_saturated: The planet pixels that are saturated.
-        phase_deg: The median phase angle over the planet's pixels.
+        phase_deg: The mean phase angle, in degrees, over the pixels the fit uses.
         inc: The incidence angle, in degrees, of every ``_DECIMATION``-th valid pixel
             in each direction.
         em: Their emission angles, in degrees.
@@ -709,13 +724,15 @@ def locate_disc_pixels(
     sub = np.zeros_like(valid)
     sub[::_DECIMATION, ::_DECIMATION] = True
     chosen = valid & sub
+    # The pixels fit_frame keeps: it also leaves out an emission of 88 degrees or more.
+    used = chosen & (em < _MAX_EMISSION_DEG)
     return DiscPixels(
         limb=shift,
         margin_px=margin,
         n_disc=int(disc.sum()),
         n_valid=int(valid.sum()),
         n_saturated=int((sat_c & disc).sum()),
-        phase_deg=float(np.nanmedian(phase[disc])) if disc.any() else float('nan'),
+        phase_deg=float(np.mean(phase[used])) if used.any() else float('nan'),
         inc=inc[chosen],
         em=em[chosen],
         iof=iof_c[chosen],
@@ -812,12 +829,18 @@ def frame_limit_reason(pixels: DiscPixels, fit: FrameFit | None) -> str | None:
     Returns:
         ``'limb_fit_failed'`` when no limb shift was found, ``'few_pixels'`` when under
         :data:`MIN_FRAME_PIXELS` pixels qualify, ``'poor_fit'`` when the margin exceeds
-        :data:`MAX_LIMB_MARGIN_PX` or the residual exceeds :data:`MAX_FIT_RESIDUAL`, or None.
+        :data:`MAX_LIMB_MARGIN_PX` or the residual exceeds :data:`MAX_FIT_RESIDUAL`,
+        ``'fit_failed'`` when a coefficient or the residual is not finite, or None.
     """
     if not pixels.limb.ok:
         return 'limb_fit_failed'
     if fit is None:
         return 'few_pixels'
+    if not all(
+        math.isfinite(value)
+        for value in (fit.coefficient, fit.free_coefficient, fit.free_k, fit.rms)
+    ):
+        return 'fit_failed'
     if pixels.margin_px > MAX_LIMB_MARGIN_PX or fit.rms > MAX_FIT_RESIDUAL:
         return 'poor_fit'
     return None

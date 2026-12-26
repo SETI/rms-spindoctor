@@ -13,6 +13,7 @@ from util.sim_realism.disc_profile import (
     MIN_FIT_PIXELS,
     MIN_FRAME_PIXELS,
     DiscPixels,
+    FrameFit,
     LimbShift,
     equator_profile,
     fit_frame,
@@ -472,3 +473,59 @@ def test_a_clean_frame_meets_the_limits() -> None:
     """A frame scattering 0.01 in ln I/F with a 4 px margin meets every limit."""
     pixels = _measured()
     assert frame_limit_reason(pixels, fit_frame(pixels, 0.85)) is None
+
+
+def test_a_fit_with_a_nonfinite_coefficient_or_residual_is_left_out() -> None:
+    """A NaN coefficient or residual is a failed fit, whatever the limits would say of it."""
+    pixels = _measured()
+    for fit in (
+        FrameFit(0.85, math.nan, 0.01, 0.6, 0.85, 1.0, 5.0, 80.0, 3000),
+        FrameFit(0.85, 0.6, math.nan, 0.6, 0.85, 1.0, 5.0, 80.0, 3000),
+    ):
+        assert frame_limit_reason(pixels, fit) == 'fit_failed'
+
+
+def test_a_frame_phase_is_the_mean_over_the_pixels_the_fit_uses() -> None:
+    """With the right of the disc saturated and its phase 30 degrees, the left's 90 remains."""
+    iof, disc, (inc, em, _) = _frame_disc()
+    phase = np.full(iof.shape, 30.0)
+    phase[:, : _FRAME // 2] = 90.0
+    none = np.zeros_like(disc)
+    saturated = none.copy()
+    saturated[:, _FRAME // 2 :] = True
+    pixels = locate_disc_pixels(
+        iof, disc, (inc, em, phase), hidden=none, shadowed=none, saturated=saturated
+    )
+    assert pixels.phase_deg == pytest.approx(90.0)
+    assert float(np.median(phase[disc])) != pytest.approx(90.0)
+
+
+def _centered_discs(image_radius: float) -> tuple[np.ndarray, np.ndarray]:
+    """A bright image disc and a backplane disc of radius 110, both centered in 400 px."""
+    rows, cols = np.mgrid[0:400, 0:400]
+    radius2 = (cols - 200.0) ** 2 + (rows - 200.0) ** 2
+    return np.where(radius2 <= image_radius**2, 0.5, 0.0), radius2 <= 110.0**2
+
+
+def test_a_limb_fit_that_loses_its_points_in_the_rejection_fails() -> None:
+    """A disc 6 px larger than the backplane's is no translation, so the clipping empties."""
+    iof, disc = _centered_discs(116.0)
+    found = limb_shift(
+        iof, disc, np.zeros_like(disc), half_window=64.0, sides=(0.8, 1.0), edge_skip=40
+    )
+    assert not found.ok
+
+
+def test_the_frame_boundary_is_not_taken_for_a_limb() -> None:
+    """A uniform image has no limb, though the backplane's disc runs off the frame."""
+    rows, cols = np.mgrid[0:600, 0:600]
+    disc = (cols - 643.0) ** 2 + (rows - 300.0) ** 2 <= 600.0**2
+    found = limb_shift(
+        np.full((600, 600), 0.5),
+        disc,
+        np.zeros_like(disc),
+        half_window=64.0,
+        sides=(0.8, 1.0),
+        edge_skip=40,
+    )
+    assert not found.ok

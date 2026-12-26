@@ -96,8 +96,14 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
     directory = FCPath(metadata_root) / _VOLUMES[body]
     volume = _VOLUMES[body].split('/')[-1]
     lowered = body.lower()
-    summary = read_table(directory / f'{volume}_{lowered}_summary.lbl', _SUMMARY_COLUMNS)
-    index = read_table(directory / f'{volume}_index.lbl', [*_INDEX_COLUMNS, _HOST_COLUMN[body]])
+    summary = read_table(
+        directory / f'{volume}_{lowered}_summary.lbl', _SUMMARY_COLUMNS, widen_to_formats=True
+    )
+    index = read_table(
+        directory / f'{volume}_index.lbl',
+        [*_INDEX_COLUMNS, _HOST_COLUMN[body]],
+        widen_to_formats=True,
+    )
     iv = index.column_values
     im = index.column_masks
     info: dict[str, dict[str, Any]] = {}

@@ -65,6 +65,7 @@ from typing import Any
 import numpy as np
 from filecache import FCPath
 from pdstable import PdsTable
+from util.cohort_curation.pdsmeta import _label_widened_to_formats
 from util.sim_realism.disc_profile import DiscPixels, FrameFit, fit_frame, frame_limit_reason
 
 __all__ = [
@@ -81,6 +82,7 @@ __all__ = [
     'PlanetFrame',
     'build_curve',
     'classify',
+    'clock_s',
     'coverage_table',
     'epoch_in_windows',
     'measured_range',
@@ -200,16 +202,27 @@ class PlanetFrame:
     product: str = ''
 
 
-def read_table(label: FCPath | Path, columns: Sequence[str]) -> PdsTable:
+def read_table(
+    label: FCPath | Path, columns: Sequence[str], *, widen_to_formats: bool = False
+) -> PdsTable:
     """Read a PDS3 table's chosen columns with ``pdstable``.
 
     Parameters:
         label: The table's label file.
         columns: The column names to keep.
+        widen_to_formats: Widen each column its ``FORMAT`` says is wider than its ``BYTES``
+            (the Voyager ISS indexes declare ``EXPOSURE_DURATION`` 7 bytes for an ``F9.4``
+            field), through the label reader the cohort curation tools use.
 
     Returns:
         The table, with ``column_values`` and ``column_masks``.
     """
+    if widen_to_formats:
+        return PdsTable(
+            label,
+            label_contents=_label_widened_to_formats(Path(str(label))),
+            columns=list(columns),
+        )
     return PdsTable(label, columns=list(columns))
 
 
@@ -325,7 +338,7 @@ def _bin_of(phase: float) -> int | None:
     return None
 
 
-def _clock_s(frame: PlanetFrame) -> float | None:
+def clock_s(frame: PlanetFrame) -> float | None:
     """The frame's start time in seconds, None when the tables give none or an unreadable one."""
     try:
         return datetime.fromisoformat(frame.time.rstrip('Z')).timestamp()
@@ -349,7 +362,7 @@ def _spread(
     positions = sorted(set(np.linspace(0, len(ordered) - 1, count).round().astype(int).tolist()))
     if min_spacing_s <= 0.0:
         return [ordered[i] for i in positions]
-    clock = [_clock_s(f) for f in ordered]
+    clock = [clock_s(f) for f in ordered]
 
     def gap(a: int, b: int) -> float:
         ta, tb = clock[a], clock[b]
@@ -579,11 +592,14 @@ class CurveFrame:
             backups in phase order.
         pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
             :mod:`util.sim_realism.disc_profile`.
+        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown, for
+            the spacing of the frames of a final bin.
     """
 
     image_id: str
     rank: int
     pixels: DiscPixels
+    time_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -644,8 +660,47 @@ FREE_K_MIN_SPAN = 1.0
 """A frame gives an exponent when its pixels span this much of ``ln(mu0 mu)``."""
 
 
+def _gap_s(a: CurveFrame, b: CurveFrame) -> float:
+    """The time between two frames in seconds, infinite when either has no time."""
+    if a.time_s is None or b.time_s is None:
+        return float('inf')
+    return abs(a.time_s - b.time_s)
+
+
+def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[CurveFrame]:
+    """Take up to :data:`PICKS_PER_BIN` frames of a bin, in rank order, spaced in time.
+
+    Parameters:
+        items: The bin's valid frames in rank order.
+        min_spacing_s: The least time between two taken frames, in seconds.
+
+    Returns:
+        The frames taken first, each at least ``min_spacing_s`` from every frame taken
+        before it, and then, while the bin has a vacancy, the frames that were within the
+        spacing, the one farthest in time from the taken frames first.
+    """
+    taken: list[CurveFrame] = []
+    waiting: list[CurveFrame] = []
+    for item in items:
+        if len(taken) == PICKS_PER_BIN:
+            break
+        if any(_gap_s(item, t) < min_spacing_s for t in taken):
+            waiting.append(item)
+        else:
+            taken.append(item)
+    while waiting and len(taken) < PICKS_PER_BIN:
+        best = max(waiting, key=lambda w: min(_gap_s(w, t) for t in taken))
+        waiting.remove(best)
+        taken.append(best)
+    return taken
+
+
 def build_curve(
-    frames: Sequence[CurveFrame], *, initial_k: float = 0.85, one_bin: bool = False
+    frames: Sequence[CurveFrame],
+    *,
+    initial_k: float = 0.85,
+    one_bin: bool = False,
+    min_spacing_s: float = PICK_SPACING_S,
 ) -> Curve | None:
     """Fit a curve to the measured frames of one planet in one passband.
 
@@ -654,14 +709,20 @@ def build_curve(
     that exponent, a frame that fails the limits there is left out (see
     :func:`~util.sim_realism.disc_profile.frame_limit_reason`), and the first
     :data:`PICKS_PER_BIN` valid frames of each phase bin in rank order give the bin's
-    coefficient, the median of their coefficients.  A bin needs :data:`MIN_FRAMES_PER_BIN`
-    frames, and the curve takes the longest run of consecutive bins that have them.
+    coefficient, the median of their coefficients.  The bin is the one of the frame's
+    measured phase, and its frames are at least ``min_spacing_s`` apart in time when enough
+    are: a frame within the spacing of one already taken waits, and fills a vacancy
+    afterward, the one farthest in time from the bin's frames first.  A bin needs
+    :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of consecutive
+    bins that have them.
 
     Parameters:
         frames: The measured frames.
         initial_k: The exponent the frames are first tested at.
         one_bin: Whether the curve pools the frames of its run into one bin, whose edges are
             the smallest and largest phase of the frames (to 0.1 degree, outward).
+        min_spacing_s: The least time between two frames of a bin, in seconds, kept when the
+            bin's valid frames allow it.
 
     Returns:
         The curve, or None when no frame or bin qualifies.
@@ -686,11 +747,12 @@ def build_curve(
             rejected[item.image_id] = reason or 'few_pixels'
         else:
             fits[item.image_id] = fit
-    by_bin: dict[int, list[CurveFrame]] = defaultdict(list)
+    candidates: dict[int, list[CurveFrame]] = defaultdict(list)
     for item in sorted(frames, key=lambda f: f.rank):
         index = _bin_of(item.pixels.phase_deg)
-        if item.image_id in fits and index is not None and len(by_bin[index]) < PICKS_PER_BIN:
-            by_bin[index].append(item)
+        if item.image_id in fits and index is not None:
+            candidates[index].append(item)
+    by_bin = {index: _spaced_members(items, min_spacing_s) for index, items in candidates.items()}
     good = sorted(i for i, items in by_bin.items() if len(items) >= MIN_FRAMES_PER_BIN)
     runs: list[list[int]] = []
     for index in good:
