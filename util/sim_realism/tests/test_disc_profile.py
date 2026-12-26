@@ -446,6 +446,15 @@ def _measured(margin: float = 4.0, ok: bool = True, noise: float = 0.01) -> Disc
     return DiscPixels(LimbShift(ok=ok, n=100), margin, 1, 1, 0, 30.0, inc, em, iof)
 
 
+def test_a_noiseless_frame_fits_its_true_coefficient() -> None:
+    """Pixels with no scatter keep their points through both clips and give K 0.6, k 0.85."""
+    fit = fit_frame(_measured(noise=0.0), 0.85)
+    assert fit is not None
+    assert fit.coefficient == pytest.approx(0.6, rel=1e-6)
+    assert fit.free_coefficient == pytest.approx(0.6, rel=1e-6)
+    assert fit.free_k == pytest.approx(0.85, abs=1e-6)
+
+
 def test_a_frame_without_a_limb_shift_is_left_out() -> None:
     """A failed limb fit leaves the frame out whatever its pixels."""
     pixels = _measured(ok=False)

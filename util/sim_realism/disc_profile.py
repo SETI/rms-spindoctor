@@ -767,11 +767,20 @@ class FrameFit:
     n_pixels: int
 
 
+_FRAME_CLIP_FLOOR = 1e-9
+
+
 def _clip_mad(values: NDArrayFloatType) -> NDArrayBoolType:
-    """The values within 3.5 robust standard deviations of their median."""
+    """The values within 3.5 robust standard deviations of their median.
+
+    The standard deviation has a floor of :data:`_FRAME_CLIP_FLOOR`, so that values which
+    are all equal are kept and not rejected for a zero spread.
+    """
     median = np.median(values)
     mad = 1.4826 * np.median(np.abs(values - median))
-    return np.asarray(np.abs(values - median) < _FRAME_CLIP_SIGMAS * mad, dtype=bool)
+    return np.asarray(
+        np.abs(values - median) < _FRAME_CLIP_SIGMAS * max(mad, _FRAME_CLIP_FLOOR), dtype=bool
+    )
 
 
 def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
@@ -788,7 +797,8 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
         k: The exponent to fix.
 
     Returns:
-        The fit, or None when fewer than :data:`MIN_FRAME_PIXELS` pixels qualify.
+        The fit, or None when fewer than :data:`MIN_FRAME_PIXELS` pixels qualify or the
+        clip retains none.
     """
     use = (pixels.iof > 0) & (pixels.inc < _MAX_INCIDENCE_DEG) & (pixels.em < _MAX_EMISSION_DEG)
     if int(use.sum()) < MIN_FRAME_PIXELS:
@@ -797,6 +807,8 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     logs = np.log(iof / (mu0**k * mu ** (k - 1)))
     keep = _clip_mad(logs)
+    if not keep.any():
+        return None
     x = np.log(mu0 * mu)
     y = np.log(iof) + np.log(mu)
     kept = np.ones(len(x), dtype=bool)
@@ -805,7 +817,11 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
         design = np.column_stack([np.ones(int(kept.sum())), x[kept]])
         coef, *_ = np.linalg.lstsq(design, y[kept], rcond=None)
         resid = y - coef[0] - coef[1] * x
-        kept = np.abs(resid) < 3.5 * 1.4826 * np.median(np.abs(resid[kept]))
+        spread = 1.4826 * np.median(np.abs(resid[kept]))
+        new_kept = np.abs(resid) < _FRAME_CLIP_SIGMAS * max(spread, _FRAME_CLIP_FLOOR)
+        if new_kept.sum() < 2:
+            break
+        kept = new_kept
     return FrameFit(
         k_fixed=k,
         coefficient=float(np.exp(np.mean(logs[keep]))),
