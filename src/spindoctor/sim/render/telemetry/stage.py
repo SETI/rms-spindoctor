@@ -21,8 +21,12 @@ of transmission:
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
    at the camera's reseau marks), then ``despike`` (pixels sharply brighter than both line
-   neighbors replaced by their mean), then ``resample_texture`` (the resample warp, blank
-   border, and missing-line interpolation banding).
+   neighbors replaced by their mean).  A camera that draws its frame on a raw
+   grid (:mod:`spindoctor.sim.render.raw_grid`) has the frame on that grid when it reaches
+   this stage, and its ``reseau_scars`` and ``despike`` act first, on the raw grid, where
+   the archive applies them.  The frame is then resampled to the product grid, which leaves
+   the border the raw frame does not cover at the missing-data marker, and the other modes
+   act on the product grid.
 
 After the loop come the missing-data markers: the generic per-pixel
 ``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an
@@ -48,11 +52,11 @@ from spindoctor.sim.artifact_modes import truth_window_origin
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci, extract_feature_loci
+from spindoctor.sim.render.raw_grid import resample_to_geomed
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.render.telemetry.artifacts import (
     apply_compression_dct,
     apply_despike,
-    apply_resample_texture,
     apply_reseau_scars,
 )
 from spindoctor.sim.render.telemetry.loss import (
@@ -77,7 +81,10 @@ from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['TELEMETRY_APPLIERS', 'apply_telemetry']
+__all__ = ['RAW_GRID_MODES', 'TELEMETRY_APPLIERS', 'apply_telemetry']
+
+#: The modes that act on a frame while it is on its camera's raw grid, ahead of the resample.
+RAW_GRID_MODES: frozenset[str] = frozenset({'reseau_scars', 'despike'})
 
 _EMPTY_LOCI = FeatureLoci(
     rows=np.empty(0, dtype=np.int64),
@@ -113,27 +120,49 @@ def apply_telemetry(frame: SimFrame) -> None:
     adversarial = scene.artifacts is not None and bool(
         declared_value(scene.artifacts, 'adversarial')
     )
-    loci = extract_feature_loci(frame.truth, frame.signal.shape) if adversarial else _EMPTY_LOCI
+    loci = (
+        extract_feature_loci(frame.truth, frame.grid.detector_shape) if adversarial else _EMPTY_LOCI
+    )
 
     # The loss appliers bound the wrong values they write (garble fills, pixel spikes)
     # by the ADC ceiling, so an 8-bit camera never carries an impossible DN.  A
     # calibrated frame holds I/F; the modes that act on the transmitted DN map it back
     # first (None on a raw-DN frame).
-    ctx = TelemetryContext(
-        marker_dn=marker_dn,
-        dn_ceiling=dp.saturation_dn,
-        calibration=calibration_map(dp, size_u=frame.signal.shape[1]),
-        loci=loci,
-        adversarial=adversarial,
-        binning=dp.binning,
-    )
+    def make_context(**extra: Any) -> TelemetryContext:
+        return TelemetryContext(
+            marker_dn=marker_dn,
+            dn_ceiling=dp.saturation_dn,
+            calibration=calibration_map(dp, size_u=frame.signal.shape[1]),
+            loci=loci,
+            adversarial=adversarial,
+            binning=dp.binning,
+            **extra,
+        )
+
     records: dict[str, Any] = {}
+
+    def apply_modes(names: list[str], ctx: TelemetryContext) -> None:
+        for mode_name in names:
+            mode_rng = np.random.default_rng(
+                derive_effect_seed(random_seed, f'telemetry/{mode_name}')
+            )
+            records[mode_name] = TELEMETRY_APPLIERS[mode_name](
+                frame.signal, modes[mode_name], mode_rng, ctx
+            )
+
     # The settings hold the active modes in slot order, so the truth window is resolved
     # first, compression acts before any loss, and the archive scars act on the
-    # loss-bearing frame.
-    for mode_name, cfg in modes.items():
-        mode_rng = np.random.default_rng(derive_effect_seed(random_seed, f'telemetry/{mode_name}'))
-        records[mode_name] = TELEMETRY_APPLIERS[mode_name](frame.signal, cfg, mode_rng, ctx)
+    # loss-bearing frame.  A frame on its camera's raw grid takes the two raw-grid steps
+    # of the archive first, then the resample to the product grid, then the other modes.
+    names = list(modes)
+    rmap = frame.raw_grid
+    if rmap is not None:
+        raw_names = [name for name in names if name in RAW_GRID_MODES]
+        names = [name for name in names if name not in RAW_GRID_MODES]
+        apply_modes(raw_names, make_context(mark_positions=rmap.marks_raw))
+        frame.signal = resample_to_geomed(frame.signal, rmap, fill=marker_dn)
+        frame.raw_grid = None
+    apply_modes(names, make_context())
 
     # The generic missing-data markers.
     _apply_missing_data_markers(frame, dp.missing_data_rate, marker_dn, random_seed)
@@ -223,5 +252,4 @@ TELEMETRY_APPLIERS: dict[str, TelemetryApplier] = {
     'embedded_header': apply_embedded_header,
     'reseau_scars': apply_reseau_scars,
     'despike': apply_despike,
-    'resample_texture': apply_resample_texture,
 }

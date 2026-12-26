@@ -1,0 +1,165 @@
+"""Tests of the raw vidicon grid: the map to the GEOMED grid, and the frame's trip there."""
+
+from __future__ import annotations
+
+# The package applies its NumPy SIMD pin on import, so it comes before NumPy.
+import tests  # noqa: F401  # isort: skip
+
+import numpy as np
+import pytest
+from tests.spindoctor.sim.scenes import settings_for, typed_scene
+
+from spindoctor.sim.instruments.resolvers import RESEAU_DIR
+from spindoctor.sim.render.raw_grid import (
+    RawGridMap,
+    integrate_to_raw,
+    raw_grid_map,
+    resample_to_geomed,
+)
+from spindoctor.sim.render.stages import RenderGrid, SimFrame, downsample_to_detector
+from spindoctor.sim.render.telemetry.stage import apply_telemetry
+
+
+@pytest.fixture(scope='module')
+def rmap() -> RawGridMap:
+    """The Voyager 2 narrow angle camera's map."""
+    return raw_grid_map('vgiss_2_nac', 800, 1000)
+
+
+def test_the_map_stretches_the_raw_grid_as_the_tiepoints_do(rmap: RawGridMap) -> None:
+    """The median GEOMED pixels per raw pixel match the tiepoint measurement, 1.175."""
+    assert float(np.median(rmap.stretch)) == pytest.approx(1.175, abs=0.012)
+
+
+def test_the_raw_frame_covers_most_of_the_geomed_frame(rmap: RawGridMap) -> None:
+    """The product's resample border is about a tenth of the frame."""
+    assert float(rmap.covered.mean()) == pytest.approx(0.89, abs=0.03)
+
+
+def test_a_raw_pixel_maps_to_its_marks_geomed_place(rmap: RawGridMap) -> None:
+    """A mark's raw position maps to its GEOMED position, through the nearest raw pixel."""
+    table = np.loadtxt(RESEAU_DIR / 'vgiss_2_nac.csv', delimiter=',', skiprows=1)
+    mark = table[100]
+    iv, iu = round(mark[3]), round(mark[4])
+    assert np.hypot(*(rmap.raw_to_geo[:, iv, iu] - mark[1:3])) < 3.0
+
+
+def test_integrating_a_constant_plane_keeps_the_constant(rmap: RawGridMap) -> None:
+    """A raw pixel keeps the DN of a uniform frame, as the archive's resample does."""
+    plane = np.full((4000, 4000), 7.0)
+    signal, _ = integrate_to_raw(plane, plane * 0.0, rmap, factor=4)
+    assert float(signal[400, 400]) == pytest.approx(7.0)
+
+
+def test_integrating_a_point_plane_keeps_its_density(rmap: RawGridMap) -> None:
+    """The point-source plane keeps its per-pixel value over a raw pixel too."""
+    plane = np.full((1000, 1000), 3.0)
+    _, point = integrate_to_raw(plane * 0.0, plane, rmap, factor=1)
+    assert float(point[400, 400]) == pytest.approx(3.0)
+
+
+def test_resampling_a_constant_raw_frame_fills_the_covered_pixels(rmap: RawGridMap) -> None:
+    """A uniform raw frame resamples to the same value over the covered GEOMED pixels."""
+    out = resample_to_geomed(np.full((800, 800), 5.0), rmap, fill=0.0)
+    assert float(out[rmap.covered].min()) == pytest.approx(5.0)
+
+
+def test_resampling_leaves_the_border_at_the_fill(rmap: RawGridMap) -> None:
+    """A GEOMED pixel the raw frame does not cover takes the fill value."""
+    out = resample_to_geomed(np.full((800, 800), 5.0), rmap, fill=-1.0)
+    assert float(out[0, 0]) == -1.0
+
+
+def test_resampling_interpolates_bilinearly(rmap: RawGridMap) -> None:
+    """A ramp along the line axis resamples to the raw position of each GEOMED pixel."""
+    ramp = np.tile(np.arange(800, dtype=np.float64)[:, None], (1, 800))
+    out = resample_to_geomed(ramp, rmap, fill=0.0)
+    assert float(out[500, 500]) == pytest.approx(float(rmap.geo_to_raw[0, 500, 500]))
+
+
+def _full_frame(instrument: str, size: int) -> SimFrame:
+    """An all-ones frame of a full-size scene on a detector grid of factor 1."""
+    params = {'instrument': instrument, 'random_seed': 7, 'size_v': size, 'size_u': size}
+    return SimFrame(
+        signal=np.ones((size, size), dtype=np.float64),
+        point_e=np.zeros((size, size), dtype=np.float64),
+        settings=settings_for(params),
+        scene=typed_scene(params),
+        grid=RenderGrid((size, size)),
+    )
+
+
+def test_the_downsample_carries_a_full_voyager_frame_to_its_raw_grid() -> None:
+    """A full GEOMED frame of a camera with a raw grid leaves the downsample 800 by 800."""
+    frame = _full_frame('vgiss_2_nac', 1000)
+    downsample_to_detector(frame)
+    assert frame.signal.shape == (800, 800)
+
+
+def test_the_downsample_records_the_map_of_a_raw_frame() -> None:
+    """The frame carries the camera's map for the telemetry stage to resample with."""
+    frame = _full_frame('vgiss_2_nac', 1000)
+    downsample_to_detector(frame)
+    assert frame.raw_grid is raw_grid_map('vgiss_2_nac', 800, 1000)
+
+
+def test_the_downsample_leaves_a_subframe_on_its_own_grid() -> None:
+    """A frame smaller than the camera's product frame has no place on the raw grid."""
+    frame = _full_frame('vgiss_2_nac', 64)
+    downsample_to_detector(frame)
+    assert frame.signal.shape == (64, 64)
+
+
+def test_the_downsample_leaves_a_camera_without_a_raw_grid_alone() -> None:
+    """A camera that states no raw grid keeps its detector grid."""
+    frame = _full_frame('generic', 64)
+    downsample_to_detector(frame)
+    assert frame.raw_grid is None
+
+
+def _telemetry_frame(artifacts: dict[str, object]) -> SimFrame:
+    """A full Voyager frame, carried to its raw grid, with the telemetry artifacts set."""
+    params = {
+        'instrument': 'vgiss_2_nac',
+        'random_seed': 7,
+        'size_v': 1000,
+        'size_u': 1000,
+        'artifacts': artifacts,
+    }
+    frame = SimFrame(
+        signal=np.full((1000, 1000), 0.5, dtype=np.float64),
+        point_e=np.zeros((1000, 1000), dtype=np.float64),
+        settings=settings_for(params),
+        scene=typed_scene(params),
+        grid=RenderGrid((1000, 1000)),
+    )
+    downsample_to_detector(frame)
+    return frame
+
+
+def test_the_telemetry_stage_resamples_a_raw_frame_to_the_product_grid() -> None:
+    """A raw frame leaves the telemetry stage on the 1000 by 1000 product grid."""
+    frame = _telemetry_frame({})
+    apply_telemetry(frame)
+    assert frame.signal.shape == (1000, 1000)
+
+
+def test_the_telemetry_stage_leaves_the_resample_border_at_the_marker() -> None:
+    """A product pixel the raw frame does not cover is the missing-data marker, 0."""
+    frame = _telemetry_frame({})
+    apply_telemetry(frame)
+    assert float(frame.signal[0, 0]) == 0.0
+
+
+def test_the_telemetry_stage_keeps_the_level_of_a_covered_pixel() -> None:
+    """The resample keeps the DN of a uniform frame where the raw frame covers the product."""
+    frame = _telemetry_frame({})
+    apply_telemetry(frame)
+    assert float(frame.signal[500, 500]) == pytest.approx(0.5)
+
+
+def test_the_reseau_scars_of_a_raw_frame_sit_at_its_raw_marks() -> None:
+    """The scars act on the raw grid, where the table's raw positions are the marks'."""
+    frame = _telemetry_frame({'reseau_scars': {'probability': 1.0}})
+    apply_telemetry(frame)
+    assert frame.truth['artifacts']['reseau_scars']['marks'] > 150

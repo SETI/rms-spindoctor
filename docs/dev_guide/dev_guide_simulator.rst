@@ -2269,11 +2269,6 @@ entries.
        (archive processing)
      - vgiss_*
      - ``probability``
-   * - ``resample_texture``
-     - geometric resample warp, blank border, and missing-line interpolation
-       (archive processing)
-     - vgiss_*
-     - ``probability``
 
 The telemetry stage applies its modes in one loop, in the order of their slots
 (:data:`~spindoctor.sim.artifact_modes.TELEMETRY_MODE_ORDER`). Every telemetry
@@ -2286,8 +2281,10 @@ finds each mode's applier in
 which compression and the block and line losses leave clean. Lossy compression comes
 next (a codec compresses, then packets drop), then the structured losses, then the
 archive-processing scars, applied after the losses: the marks a ground
-pipeline leaves when it removes reseau marks, replaces spikes, and resamples the
-frame onto a corrected geometry (see :doc:`instruments/voyager_iss`).
+pipeline leaves when it removes reseau marks and replaces spikes (see
+:doc:`instruments/voyager_iss`). A camera that draws its frame on its raw grid applies
+these two before the losses, on the raw grid, where the archive does, and the stage resamples
+the frame to the camera's product grid between them and the losses.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -6578,9 +6575,7 @@ the result back to I/F, so its ``scale_factor`` step is in DN on every frame), a
 the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
 pipeline removed the reseau marks, at the camera's own mark positions), then
 ``despike`` (the pipeline's replacement of a pixel sharply brighter than both its line
-neighbors by their mean, with the camera's measured probability), then
-``resample_texture`` (the warp, blank border, and missing-line interpolation
-banding of the pipeline's geometric resample). :doc:`instruments/voyager_iss`
+neighbors by their mean, with the camera's measured probability). :doc:`instruments/voyager_iss`
 gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place

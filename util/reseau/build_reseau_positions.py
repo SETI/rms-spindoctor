@@ -21,7 +21,9 @@ through its tiepoints (piecewise linear over the tiepoints' triangulation, exact
 tiepoint), and takes each mark's median over the frames.  The table written for a
 camera is ``src/spindoctor/sim/instruments/reseau/<camera>.csv``: one row per mark,
 numbered as the archive numbers them, with the GEOMED array-index ``v_px`` and
-``u_px`` (zero-based, pixel centers at integers).  The program prints
+``u_px`` (zero-based, pixel centers at integers), then the mark's median position in the
+raw 800 x 800 frame, ``raw_v_px`` and ``raw_u_px`` (the same indexing).  The two positions
+of each mark anchor the simulator's resample between the raw and GEOMED grids.  The program prints
 the frames read and each camera's spread of the marks about their medians.
 """
 
@@ -55,8 +57,9 @@ def frame_marks(geomed_path: str) -> np.ndarray | None:
         geomed_path: The frame's ``*_GEOMED.IMG`` path.
 
     Returns:
-        A ``(202, 3)`` array of mark number, GEOMED array-index line, and sample (NaN
-        for a mark outside the tiepoints' mesh), or None when a table is missing.
+        A ``(202, 5)`` array of mark number, GEOMED array-index line and sample (NaN
+        for a mark outside the tiepoints' mesh), and the raw array-index line and sample,
+        or None when a table is missing.
     """
     reseau_path = Path(geomed_path.replace('_GEOMED.IMG', '_RESLOC.TAB'))
     geoma_path = Path(geomed_path.replace('_GEOMED.IMG', '_GEOMA.TAB'))
@@ -66,7 +69,7 @@ def frame_marks(geomed_path: str) -> np.ndarray | None:
     ties = np.unique(np.loadtxt(geoma_path, delimiter=',')[:, 1:5], axis=0)
     mapping = scipy.interpolate.LinearNDInterpolator(ties[:, 2:4], ties[:, 0:2])
     mapped = mapping(marks[:, 1:3]) - 1.0
-    return np.column_stack([marks[:, 0], mapped])
+    return np.column_stack([marks[:, 0], mapped, marks[:, 1:3] - 1.0])
 
 
 def build(holdings: Path, per_camera: int) -> tuple[dict[str, np.ndarray], dict[str, object]]:
@@ -102,8 +105,10 @@ def build(holdings: Path, per_camera: int) -> tuple[dict[str, np.ndarray], dict[
         if not np.all(cube[:, :, 0] == numbers):
             raise ValueError(f'{name}: mark numbers differ between frames')
         positions = np.nanmedian(cube[:, :, 1:3], axis=0)
+        raw_positions = np.median(cube[:, :, 3:5], axis=0)
         offset = np.hypot(*(cube[:, :, 1:3] - positions).transpose(2, 0, 1))
-        tables[name] = np.column_stack([numbers, positions])
+        raw_offset = np.hypot(*(cube[:, :, 3:5] - raw_positions).transpose(2, 0, 1))
+        tables[name] = np.column_stack([numbers, positions, raw_positions])
         record[name] = {
             'frames': used,
             'marks_off_mesh_per_frame_max': int(np.isnan(cube[:, :, 1]).sum(axis=1).max()),
@@ -111,6 +116,9 @@ def build(holdings: Path, per_camera: int) -> tuple[dict[str, np.ndarray], dict[
             'offset_px_median': float(np.nanmedian(offset)),
             'offset_px_p95': float(np.nanpercentile(offset, 95)),
             'offset_px_max': float(np.nanmax(offset)),
+            'raw_offset_px_median': float(np.median(raw_offset)),
+            'raw_offset_px_p95': float(np.percentile(raw_offset, 95)),
+            'raw_offset_px_max': float(raw_offset.max()),
         }
     return tables, record
 
@@ -128,9 +136,9 @@ def main() -> None:
             args.out_dir / f'{name}.csv',
             table,
             delimiter=',',
-            header='mark,v_px,u_px',
+            header='mark,v_px,u_px,raw_v_px,raw_u_px',
             comments='',
-            fmt=['%d', '%.2f', '%.2f'],
+            fmt=['%d', '%.2f', '%.2f', '%.2f', '%.2f'],
         )
     print(json.dumps(record, indent=2))
 

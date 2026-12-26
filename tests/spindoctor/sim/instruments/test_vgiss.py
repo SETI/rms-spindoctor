@@ -81,7 +81,6 @@ _VOYAGER_OPTICAL_KEYS = (
     ('artifact_modes', 'shape_defaults', 'residual_image'),
     ('artifact_modes', 'shape_defaults', 'readout_dark'),
     ('artifact_modes', 'shape_defaults', 'reseau_scars'),
-    ('artifact_modes', 'shape_defaults', 'resample_texture'),
 )
 
 
@@ -107,20 +106,20 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
         load_instrument_catalog().entry('vgiss')
 
 
-# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, carried to GEOMED
-# pixels through the archive's resample at the frame's median stretch, bilinear blur
-# included: the core's two sigmas and angle (#1319) and the wing fraction with their
+# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, stretched to GEOMED
+# pixels at the frame's median stretch, without the archive's resample (the chain's raw grid
+# resamples): the core's two sigmas and angle (#1319) and the wing fraction with their
 # errors, and the wing's r0 and n.  The narrow angle wing is the fit to 12 images of 6 stars
 # (#1259), with r0 and n held, and the wing measured on 15 stars (#1490) does not replace it;
 # the wide angle wing is the earlier raw fit's, and the stacked profile of 82 stars
 # (#1490) does not replace it.  The core's errors are the frame bootstrap's, scaled by the stretch.
-_VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (1.039, 0.03), 'sigma_v': (0.813, 0.06)}
-_VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.4, 2.9
-_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
+_VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (0.896, 0.03), 'sigma_v': (0.619, 0.06)}
+_VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.2, 2.9
+_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.093, 0.019
 _VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.350, 3.0
-_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (1.072, 0.04), 'sigma_v': (0.660, 0.04)}
-_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.9, 2.2
-_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.061
+_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (0.877, 0.04), 'sigma_v': (0.414, 0.04)}
+_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.7, 2.2
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.604, 0.061
 _VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.359, 5.0
 
 

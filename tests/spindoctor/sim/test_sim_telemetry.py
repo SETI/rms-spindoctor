@@ -83,8 +83,8 @@ def _body_truth(v0: int, v1: int, u0: int, u1: int) -> dict[str, Any]:
 
 
 def test_registry_covers_every_mode_key() -> None:
-    """The registry holds exactly 32 mode keys."""
-    assert len(MODE_KEYS) == 32
+    """The registry holds exactly 31 mode keys."""
+    assert len(MODE_KEYS) == 31
 
 
 def test_every_telemetry_mode_has_an_applier() -> None:
@@ -887,33 +887,12 @@ def test_compression_dct_disabled_at_zero_probability() -> None:
     assert np.array_equal(signal, before)
 
 
-def test_resample_texture_blank_border_zeroes_the_edge() -> None:
-    """The resample blank border zeroes a frame of the requested width."""
-    from spindoctor.sim.render.telemetry.artifacts import apply_resample_texture
-
-    signal = np.full((_SIZE, _SIZE), 50.0, dtype=np.float64)
-    record = apply_resample_texture(
-        signal,
-        {
-            'probability': 1.0,
-            'warp_amp_px': 0.0,
-            'blank_border_px': 3,
-            'missing_line_interp': False,
-        },
-        np.random.default_rng(1),
-        telemetry_context(),
-    )
-    assert record['active'] is True
-    assert np.all(signal[:3, :] == 0.0)
-    assert np.all(signal[-3:, :] == 0.0)
-    assert float(signal[_SIZE // 2, _SIZE // 2]) == 50.0
-
-
 _DESPIKE = {
     'probability': 1.0,
     'p_max': 1.0,
     'm50_dn': 5.0,
     'width_dn': 0.5,
+    'min_margin_dn': 3.0,
     'max_margin_dn': 40.0,
 }
 
@@ -945,6 +924,23 @@ def test_despike_leaves_a_pixel_below_a_neighbor_alone() -> None:
     signal[10, 11] = 60.0
     _despike(signal)
     assert signal[10, 10] == 50.0
+
+
+def test_despike_leaves_a_margin_below_the_measured_bound_alone() -> None:
+    """A pixel whose margin is under ``min_margin_dn`` stays, whatever the rule's midpoint."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 22.0
+    _despike(signal, m50_dn=0.5)
+    assert signal[10, 10] == 22.0
+
+
+def test_despike_leaves_a_pixel_beside_a_lost_neighbor_alone() -> None:
+    """A neighbor holding the missing-data marker is not light, so the pixel is no candidate."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 60.0
+    signal[10, 9] = 0.0
+    _despike(signal, max_margin_dn=100.0)
+    assert signal[10, 10] == 60.0
 
 
 def test_despike_leaves_a_small_margin_alone() -> None:
@@ -1051,22 +1047,6 @@ def test_despike_cuts_a_calibrated_margin_at_the_cap_like_a_raw_one() -> None:
     before = float(signal[10, 10])
     _despike_calibrated(signal, calibration)
     assert float(signal[10, 10]) == before
-
-
-def test_resample_texture_disabled_at_zero_probability() -> None:
-    """A zero probability leaves the frame untouched."""
-    from spindoctor.sim.render.telemetry.artifacts import apply_resample_texture
-
-    signal = np.full((_SIZE, _SIZE), 50.0, dtype=np.float64)
-    before = signal.copy()
-    record = apply_resample_texture(
-        signal,
-        {'probability': 0.0, 'warp_amp_px': 0.3, 'blank_border_px': 3, 'missing_line_interp': True},
-        np.random.default_rng(1),
-        telemetry_context(),
-    )
-    assert record['active'] is False
-    assert np.array_equal(signal, before)
 
 
 def test_telemetry_artifact_modes_record_truth_end_to_end() -> None:

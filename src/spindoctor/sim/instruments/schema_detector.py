@@ -29,6 +29,7 @@ from spindoctor.schema import (
     NonNeg,
     NonNegInt,
     Positive,
+    PositiveInt,
     RuleError,
     Str,
     Unit,
@@ -54,6 +55,7 @@ __all__ = [
     'GainState',
     'GainTable',
     'MissingDataRate',
+    'RawGrid',
     'ReadNoiseLineDn',
     'ReadNoisePixelDn',
     'ReadoutMode',
@@ -258,6 +260,26 @@ VIDICON_CLEAR_FILTER = 'CLEAR'
 
 
 @dataclass(frozen=True)
+class RawGrid:
+    """The raw grid a vidicon camera is read out on, which the archive resamples.
+
+    A camera that states one has a full frame drawn through its vidicon chain and the
+    archive's raw-grid steps on this grid, and then resampled to the frame's own grid
+    (see :mod:`spindoctor.sim.render.raw_grid`).
+
+    Parameters:
+        size_px: The raw grid's side, in pixels.
+        positions: The name of the camera's table of reseau mark positions on the raw
+            and the archive product grids, which anchors the resample.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    size_px: PositiveInt
+    positions: Str
+
+
+@dataclass(frozen=True)
 class VidiconChain:
     """The DN-domain scale, sky pedestal, and noise of a vidicon's readout.
 
@@ -278,6 +300,8 @@ class VidiconChain:
             frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
+        raw_grid: The raw grid the camera is read out on, or None for a camera whose frame
+            is drawn on its product grid alone.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -287,6 +311,7 @@ class VidiconChain:
     calibrated_sky_dn: Positive
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+    raw_grid: RawGrid | None = None
 
     def __post_init__(self) -> None:
         """Refuse a scale table that lacks the clear filter."""

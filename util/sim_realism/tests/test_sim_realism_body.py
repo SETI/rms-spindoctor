@@ -368,11 +368,10 @@ def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
 
 
-@pytest.mark.parametrize('mode', ['despike', 'resample_texture'])
-def test_a_matched_voyager_scene_carries_the_archive_processing(mode: str) -> None:
-    """A Voyager GEOMED twin is despiked and resampled as the archive product is."""
+def test_a_matched_voyager_scene_carries_the_archive_despike() -> None:
+    """A Voyager GEOMED twin is despiked as the archive product is."""
     scene = matched_scene('C1', 'sky', 'vgiss_2_nac', 0.48, size_vu=(1000, 1000))
-    assert scene['artifacts'][mode] == {'probability': 1.0}
+    assert scene['artifacts']['despike'] == {'probability': 1.0}
 
 
 def test_a_matched_cassini_scene_carries_no_voyager_archive_processing() -> None:

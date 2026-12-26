@@ -507,10 +507,9 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
 )
 
 # Telemetry-stage artifact modes beyond the structured loss modes: the lossy
-# compression blockiness (before structured loss) and the geometric-resample
-# archive-processing scars (after structured loss).  ``resample_texture`` is a
-# telemetry mode, not a detector mode: it emulates the archive resample the
-# pipeline consumes, so it runs after the loss modes rather than in the detector.
+# compression blockiness (before structured loss) and the
+# archive-processing scars (after structured loss).  They are telemetry modes, not detector
+# modes: they emulate the archive's processing of the frame the pipeline consumes.
 TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
     telemetry_mode(
         'compression_dct',
@@ -600,6 +599,15 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             description='The width, in DN, of the rise of the probability of replacement.',
         ),
         ModeParam(
+            'min_margin_dn',
+            NonNeg,
+            3.0,
+            description=(
+                'The margin, in DN, below which a pixel is left alone: the measured rule '
+                'starts there.'
+            ),
+        ),
+        ModeParam(
             'max_margin_dn',
             NonNeg,
             40.0,
@@ -615,37 +623,5 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
         ),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the archive despike is applied',
-    ),
-    telemetry_mode(
-        'resample_texture',
-        ModeParam(
-            'warp_amp_px',
-            NonNeg,
-            0.3,
-            description=(
-                'The scale, in pixels, of the smooth random displacement the resample applies.'
-            ),
-        ),
-        ModeParam(
-            'blank_border_px',
-            NonNegInt,
-            0,
-            description=("The width, in pixels, of the blanked border around the frame's edges."),
-        ),
-        ModeParam(
-            'missing_line_interp',
-            Bool,
-            False,
-            description=(
-                'Whether every second line is replaced by the mean of the lines above and below it.'
-            ),
-        ),
-        slot=18,
-        summary=(
-            'A smooth subpixel warp, with an optional blanked border and '
-            'interpolated alternate lines.'
-        ),
-        activation=PROBABILITY,
-        activation_semantics='per-frame probability the archive resample texture is applied',
     ),
 )

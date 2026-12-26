@@ -544,7 +544,7 @@ the key's name says what the number means:
                                      edited_frame, truncated_frame, cutout_window,
                                      truth_window, embedded_header,
                                      compression_dct, reseau_scars,
-                                     resample_texture, and the detector modes
+                                     despike, and the detector modes
                                      (banding, bias_structure, readout_dark,
                                      shutter_shading, bloom, frame_transfer_smear,
                                      serial_tail, beam_bend, residual_image,

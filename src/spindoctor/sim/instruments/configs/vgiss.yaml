@@ -172,6 +172,19 @@ vgiss_1_nac:
       # sets the values.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
+      # each at its GEOMED and its raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
+      # GEOMED frame; the rest is the product's resample border, which takes the
+      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
+      # its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_1_nac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -196,7 +209,6 @@ vgiss_1_nac:
       - residual_image
       - reseau_scars
       - despike
-      - resample_texture
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -206,12 +218,12 @@ vgiss_1_nac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -252,10 +264,8 @@ vgiss_1_nac:
       # along the line predicts a change better than the margin along the column (AUC 0.77
       # horizontal against 0.64 vertical), and no threshold in DN separates the changed pixels
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
-      # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
-      # 1000 by 1000 grid.
-      despike: {p_max: 0.15, m50_dn: 5.30, width_dn: 0.79, max_margin_dn: 40.0}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.155, m50_dn: 5.32, width_dn: 0.79, max_margin_dn: 40.0}
 
 # Voyager 1 wide-angle camera.
 vgiss_1_wac:
@@ -410,6 +420,19 @@ vgiss_1_wac:
       # line and pixel parts, and these frames are dark, so the measurement sets the values.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.54
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
+      # each at its GEOMED and its raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
+      # GEOMED frame; the rest is the product's resample border, which takes the
+      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
+      # its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_1_wac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -434,7 +457,6 @@ vgiss_1_wac:
       - residual_image
       - reseau_scars
       - despike
-      - resample_texture
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -444,12 +466,12 @@ vgiss_1_wac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -492,10 +514,8 @@ vgiss_1_wac:
       # along the line predicts a change better than the margin along the column (AUC 0.83
       # horizontal against 0.80 vertical), and no threshold in DN separates the changed pixels
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
-      # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
-      # 1000 by 1000 grid.
-      despike: {p_max: 0.24, m50_dn: 6.78, width_dn: 0.91, max_margin_dn: 40.0}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.236, m50_dn: 6.76, width_dn: 0.91, max_margin_dn: 40.0}
 
 # Voyager 2 narrow-angle camera.
 vgiss_2_nac:
@@ -544,17 +564,18 @@ vgiss_2_nac:
     # and 0.528 +- 0.035 raw px, a ratio of 1.45 +- 0.11, with the long axis 14.3 +- 2.9
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
     # chi-square against the stars' pixels falls from 17,853 for a round core to 9,315.
-    # Carried to GEOMED pixels with the archive's resample folded in: stretched 1.175 per
-    # raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
-    # and blurred by its bilinear interpolation (resampled_kernel of
-    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.34% of the peak).  The Voyager ISS chapter
-    # of the developer guide gives both fits.
+    # Stated in GEOMED pixels without the archive's resample: the raw kernel stretched by 1.175
+    # per raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json):
+    # the core's sigmas 0.7627 and 0.5266 raw px give 0.896 and 0.619, r0 2 gives 2.350, and the
+    # angle and the wing fraction and index are the raw fit's.  The simulator draws the kernel on
+    # its oversampled grid, integrates it over each raw pixel's footprint, and the resample to
+    # the GEOMED grid (raw_grid, below) adds the bilinear interpolation's blur.  The Voyager
+    # ISS chapter of the developer guide gives both fits.
     kernel:
-      sigma_v: 0.813
-      sigma_u: 1.039
-      angle_deg: -14.4
-      w: 0.089
+      sigma_v: 0.619
+      sigma_u: 0.896
+      angle_deg: -14.2
+      w: 0.093
       wing: {form: moffat, r0: 2.350, n: 3.0}
     truncation_px: 16
 
@@ -699,6 +720,19 @@ vgiss_2_nac:
       # line and pixel parts, and these frames are dark, so the measurement sets the values.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
+      # each at its GEOMED and its raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
+      # GEOMED frame; the rest is the product's resample border, which takes the
+      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
+      # its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_2_nac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -723,7 +757,6 @@ vgiss_2_nac:
       - residual_image
       - reseau_scars
       - despike
-      - resample_texture
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -733,12 +766,12 @@ vgiss_2_nac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -780,10 +813,9 @@ vgiss_2_nac:
       # + exp(-(m - m50_dn) / width_dn)).  The margin along the line predicts a change better than
       # the margin along the column (AUC 0.85 horizontal against 0.80 vertical), and no threshold
       # in DN separates the changed pixels from the unchanged.  The fit covers margins of 3 to 40
-      # DN, so a pixel at 40 DN or more is left alone.  The step acts on the raw 800 by 800 grid
-      # and the simulator draws it on its 1000 by 1000 grid.
+      # DN, so a pixel at 40 DN or more is left alone.  The step acts on the raw 800 by 800 grid,
+      # where the simulator draws it.
       despike: {p_max: 0.508, m50_dn: 4.66, width_dn: 0.51, max_margin_dn: 40.0}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 wide-angle camera.
 vgiss_2_wac:
@@ -832,17 +864,18 @@ vgiss_2_wac:
     # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
     # The ratio depends on the held wing: without a wing it is 1.57, and with half the fraction
     # 1.72.  Carried
-    # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
-    # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
-    # and blurred by its bilinear interpolation (resampled_kernel of
-    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.55% of the peak).  The Voyager ISS chapter
-    # of the developer guide gives the fit.
+    # Stated in GEOMED pixels without the archive's resample: the raw kernel stretched by 1.180
+    # per raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json):
+    # the core's sigmas 0.7438 and 0.3510 raw px give 0.877 and 0.414, r0 2 gives 2.359, and the
+    # angle and the wing fraction and index are the raw fit's.  The simulator draws the kernel on
+    # its oversampled grid, integrates it over each raw pixel's footprint, and the resample to
+    # the GEOMED grid (raw_grid, below) adds the bilinear interpolation's blur.  The Voyager
+    # ISS chapter of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.660
-      sigma_u: 1.072
-      angle_deg: -34.9
-      w: 0.649
+      sigma_v: 0.414
+      sigma_u: 0.877
+      angle_deg: -34.7
+      w: 0.604
       wing: {form: moffat, r0: 2.359, n: 5.0}
     truncation_px: 16
 
@@ -990,6 +1023,19 @@ vgiss_2_wac:
       # line and pixel parts, and these frames are dark, so the measurement sets the values.
       read_noise_line_dn: 0.02
       read_noise_pixel_dn: 0.48
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
+      # each at its GEOMED and its raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
+      # GEOMED frame; the rest is the product's resample border, which takes the
+      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
+      # its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_2_wac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -1014,7 +1060,6 @@ vgiss_2_wac:
       - residual_image
       - reseau_scars
       - despike
-      - resample_texture
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -1024,12 +1069,12 @@ vgiss_2_wac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -1070,7 +1115,5 @@ vgiss_2_wac:
       # along the line predicts a change better than the margin along the column (AUC 0.89
       # horizontal against 0.82 vertical), and no threshold in DN separates the changed pixels
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
-      # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
-      # 1000 by 1000 grid.
-      despike: {p_max: 0.457, m50_dn: 5.60, width_dn: 0.54, max_margin_dn: 40.0}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.460, m50_dn: 5.61, width_dn: 0.54, max_margin_dn: 40.0}

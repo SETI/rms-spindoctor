@@ -815,7 +815,6 @@ def _ring_scene_draw(
 # The modes of the archive's processing that a Voyager GEOMED frame carries.
 _ARCHIVE_PROCESSING_MODES: dict[str, dict[str, float]] = {
     'despike': {'probability': 1.0},
-    'resample_texture': {'probability': 1.0},
 }
 
 

@@ -91,6 +91,9 @@ class TelemetryContext:
         protect: The commanded truth window's ``(v0, v1, u0, u1)`` rectangle, which
             compression and the block and line losses leave clean, or None.  The
             ``truth_window`` applier sets it, ahead of every mode that reads it.
+        mark_positions: The reseau marks' ``(v, u)`` positions on the grid the frame is on, for
+            a frame on its camera's raw grid, or None for a frame on its product grid, where
+            the mode reads the camera's table.
     """
 
     marker_dn: float
@@ -100,6 +103,7 @@ class TelemetryContext:
     adversarial: bool
     binning: int
     protect: tuple[int, int, int, int] | None = None
+    mark_positions: NDArrayFloatType | None = None
 
 
 # A telemetry applier: it changes the frame in place and returns the mode's truth record.
