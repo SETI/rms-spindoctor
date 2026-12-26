@@ -48,7 +48,7 @@ narrative below the diagram describes each group in turn.
           +name
           +obs
           +metadata
-          +inputs$
+          +applies_to(obs)$ bool
           +create_model()*
           +to_features(context)* list[NavFeature]
           +to_annotations(context)* Annotations
