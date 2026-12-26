@@ -432,31 +432,24 @@ the whole-frame verdict maps to one body.
 The two modes below are the standing evidence that motivated the veto. Each has
 a regression test, and each also shows where the veto's coverage ends:
 
-- ``tests/integration/sim_sweeps/irregularity_shape_mismatch.yaml`` -- at
-  extreme mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a
-  non-ellipsoidal relief of 8.75% of the radius RMS) the disc correlation and
-  the limb fit lock onto the mismatched model. Over mesh seeds 0 to 12 the
-  veto fires on 1 to 5 of the 13 shapes, depending on the noise draw, and
-  reports each one ``conflicted``, with the status reason
-  ``body_shape_lock_suspect``. On such a shape the pose-free blob, which does
-  not chase the shape, sits pixels from the consensus, and its separation clears
-  both the body-scaled pixel floor and the Mahalanobis threshold.
-  ``test_sim_irregularity_population`` counts that status reason over the 13
-  shapes on five noise draws and asserts the count as a floor. Another shape
-  often ends ``conflicted`` too, but because its disc and limb disagree with
-  each other, and the veto plays no part. On the remaining shapes the blob
-  either carries the result itself at low confidence or is displaced together
-  with the lock, so the disagreement the veto reads never appears. One shape
-  ends a success 11.7 px off at 0.91 confidence on every one of 25 noise draws,
-  and two others end successes 5.4 and 6.4 px off at 0.69 confidence on 12 of
-  them, each carried by the disc correlation. Those wrong results are a known
-  gap, held by a strict expected-failure test until the veto catches them. The
-  sweep's own walk uses a typical shape (``mesh_seed`` 4, chosen by its
-  silhouette mismatch). On every one of 25 noise draws its extreme step is a
-  0.40-confidence success 4.7 px off, carried by the blob. Its clean
-  (zero-relief) step recovers
-  the planted offset sub-pixel and stays a success, so the veto doesn't blanket
-  the walk.
+- ``tests/integration/test_sim_irregularity_population.py`` -- the navigator
+  predicts every body as an ellipsoid with its axes along the mesh's, and at extreme mesh-vs-ellipsoid shape
+  mismatch (``mesh_lumpiness`` 0.7, a non-ellipsoidal relief of 8.75% of the
+  radius RMS, on ``planted_offset_irregular``) the disc correlation locks onto
+  the mismatched model. Over mesh seeds 0 to 12 the veto fires on 1 to 2 of the
+  13 shapes, depending on the noise draw, and reports each one ``conflicted``,
+  with the status reason ``body_shape_lock_suspect``. On such a shape the
+  pose-free blob, which does not chase the shape, sits pixels from the
+  consensus, and its separation clears both the body-scaled pixel floor and the
+  Mahalanobis threshold. The test counts that status reason over the 13 shapes
+  on five noise draws and asserts the count as a floor. On the remaining shapes
+  the blob either carries the result itself at low confidence, the frame fails
+  below the confidence threshold, or the blob is displaced together with the
+  lock, so the disagreement the veto reads never appears. Seed 1 ends a
+  success 6.1 px off at 0.67 confidence on 23 of 25 noise draws, and seed 10
+  ends one 7.3 to 7.4 px off at 0.72 to 0.82 confidence on 12 of them, each
+  carried by the disc correlation. Those wrong results are a known gap, held by
+  a strict expected-failure test until the veto catches them.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
   53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator

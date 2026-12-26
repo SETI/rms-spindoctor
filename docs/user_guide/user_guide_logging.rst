@@ -406,7 +406,7 @@ A component is named by the technique or model it is, in snake_case.
 
 **Models** -- ``body``, ``rings``, ``stars``, ``titan``. One name covers a
 whole family: ``body`` governs every body model regardless of which body it
-renders, and a simulated model is named with the model it stands in for.
+renders.
 
 **Everything else** -- seven components that are neither a technique nor a
 model, each covering one step of navigating an image:
