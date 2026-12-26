@@ -82,7 +82,6 @@ from spindoctor.nav_model.nav_model_body_base import (
     NavModelBodyBase,
     _sigmoid,
 )
-from spindoctor.nav_model.simulated.predicted_body import predicted_coverage
 from spindoctor.nav_model.stars.predicted_snr import psf_sigma_px
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_snapshot_inst import OopsBodyKey
@@ -231,7 +230,7 @@ def bodies_in_extfov(
 
     Queries ``obs.inventory`` once with the candidate names that
     ``obs.candidate_bodies`` supplies (a SPICE observation gives the planet plus its
-    configured satellites, a simulated one the scene's ellipsoid bodies) and keeps every
+    configured satellites, a simulated one the scene's bodies) and keeps every
     body whose ``inventory_body_in_extfov`` predicate fires.  Shared by the shape-based
     body model and the Titan model so both select from the same in-FOV body set.
 
@@ -742,10 +741,8 @@ class NavModelBody(NavModelBodyBase):
             One ``NavModelBody`` per non-Titan body present in the extfov.
         """
         in_extfov = bodies_in_extfov(obs, config=config)
-        # Subject and sibling ranges share one source, so a nearer body is judged on one scale.
         ranges = {
-            name.upper(): obs.body_range_km(name, float(entry.get('range', float('inf'))))
-            for name, entry in in_extfov
+            name.upper(): float(entry.get('range', float('inf'))) for name, entry in in_extfov
         }
         out: list[NavModel] = []
         for body_name, entry in in_extfov:
@@ -881,9 +878,7 @@ class NavModelBody(NavModelBodyBase):
         self._metadata['sub_observer_lat_deg'] = sub_observer_lat
         self._metadata['phase_angle_deg'] = phase_angle_deg
         self._phase_angle_factor = float(np.sin(np.radians(phase_angle_deg)))
-        self._subject_range_km = obs.body_range_km(
-            body_name, float(inventory.get('range', float('inf')))
-        )
+        self._subject_range_km = float(inventory.get('range', float('inf')))
 
         bb_area = float(inventory['u_pixel_size'] * inventory['v_pixel_size'])
         self._metadata['bbox_area_px'] = bb_area
@@ -1147,21 +1142,6 @@ class NavModelBody(NavModelBodyBase):
         # in part, the image still holds this body's share of the light, and
         # the template composer weights it by what the nearer body leaves open.
         hidden_local = strips.hidden_fraction
-        # A mesh body is not in oops, so a nearer one hides this body through its
-        # predicted outline instead of the backplane depth test.
-        for mesh in obs.nearer_unregistered_bodies(self._subject_range_km):
-            mesh_local = predicted_coverage(
-                mesh,
-                (int(obs.data_shape_v), int(obs.data_shape_u)),
-                km_per_pixel=obs.body_km_per_pixel(mesh),
-                margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
-                view=obs.body_view(mesh),
-            )[v_slice, u_slice]
-            hidden_local = (
-                mesh_local
-                if hidden_local is None
-                else 1.0 - (1.0 - hidden_local) * (1.0 - mesh_local)
-            )
         occluder_local: NDArrayBoolType | None = None
         occluder_ext = obs.make_extfov_false()
         covered_ext = obs.make_extfov_false()
@@ -1503,9 +1483,7 @@ def shape_features_suppressed(
     untouched: the continuous ellipsoid-residual widening in the sigma budget
     already degrades their limb reliability without dropping the feature.
 
-    This is the shared emission policy: the SPICE-backed model applies it to
-    all three shape features, and the simulated body model applies it to its
-    TERMINATOR_ARC so the two models cannot desync on which bodies terminate.
+    The body model applies this policy to all three shape features.
 
     Parameters:
         shape: The body's catalog shape profile.
@@ -1725,11 +1703,8 @@ def _visible_arc_fraction(sampler: _PolylineSampler) -> float:
 def limb_reliability(*, visible_arc_fraction: float, visible_arc_px: float) -> float:
     """Sigmoid-of-sum reliability for LIMB_ARC features.
 
-    Shared emission policy: the SPICE-backed model scores its limb sampler
-    with this, and the simulated body model feeds it the same quantities
-    computed from its own render (arc fraction net of frame clipping and
-    body-body occlusion), so the two models cannot desync on how a limb's
-    reliability responds to arc visibility and length.
+    The body model scores its limb sampler with this, so a limb's reliability
+    responds to arc visibility and length in one place.
 
     The score answers a feature-existence question: is this limb arc a
     target a downstream technique should bother running on?  Per-vertex
@@ -1750,11 +1725,9 @@ def terminator_reliability(
 ) -> float:
     """Reliability of TERMINATOR_ARC mirroring the design's formula.
 
-    Shared emission policy: the SPICE-backed model scores its terminator
-    sampler with this, and the simulated body model feeds it the same
-    quantities computed from its own render, so the two models cannot
-    desync on how a terminator's reliability responds to arc visibility,
-    surface albedo variation, and phase.
+    The body model scores its terminator sampler with this, so a terminator's
+    reliability responds to arc visibility, surface albedo variation, and phase
+    in one place.
 
     Parameters:
         visible_arc_fraction: Fraction of the predicted terminator ridge

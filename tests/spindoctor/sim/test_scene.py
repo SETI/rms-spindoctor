@@ -437,9 +437,9 @@ def test_validate_sim_params_rejects_truth_key_in_nav_override() -> None:
 
 
 def test_validate_sim_params_accepts_idealized_nav_override() -> None:
-    """nav_override with idealized keys (the shape-mismatch fixture) validates."""
+    """nav_override with idealized keys validates."""
     params = _sim_params()
-    params['bodies'][0]['nav_override'] = {'mesh_lumpiness': 0.0}
+    params['bodies'][0]['nav_override'] = {'semi_a_km': 17.0}
     assert validate_sim_params(params) is params
 
 

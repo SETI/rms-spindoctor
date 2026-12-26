@@ -180,7 +180,7 @@ Fields
 A scene either sets a key or leaves it out to take its default.  A key set to
 null fails validation anywhere in a scene: at the top level, inside a block or
 a mapping in a list, and as a list entry.  The message gives the key's full
-path, such as bodies[1].nav_override.mesh_lumpiness, and says to leave the key
+path, such as bodies[1].nav_override.semi_a_km, and says to leave the key
 out.
 
   schema_version   (int, required)   must be 2
@@ -442,7 +442,8 @@ table also states semi_a_km and semi_b_km.  The geometry keys are what the navig
   mesh_detail_octaves  (polyhedral_mesh) the number of bands of higher
                        harmonic degrees, an integer (default 0)
   pose_euler_deg       (polyhedral_mesh) three intrinsic X, Y, Z Euler angles,
-                       in degrees (default [0, 0, 0])
+                       in degrees (default [0, 0, 0]); the navigator orients
+                       the body's ellipsoid by it
 
 The appearance keys are truth, which the navigator never sees:
 
@@ -493,34 +494,37 @@ that is in the table and states none of its semi-axes takes the table's radii.  
 scene that draws two bodies at scales that disagree with the table, such as two_moons
 and unknown_moon_beside_body, gives each moon a name absent from the table.
 
-A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
+A polyhedral_mesh body refuses each of sixteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,
 photometric_law, minnaert_k, opposition_surge, albedo_texture, disc_texture,
 transits, crater_fill, crater_min_radius, crater_max_radius,
 crater_power_law_exponent, crater_relief_scale, and limb_roughness_rms, and
-sub_observer_lat_deg and sub_observer_lon_deg,
-since a mesh body is turned by its pose_euler_deg instead. A mesh body's
+rotation_z, sub_observer_lat_deg, and sub_observer_lon_deg,
+since a mesh body is turned by its pose_euler_deg instead. The same keys are refused in
+a mesh body's nav_override, where a planted orientation error is stated through
+nav_override.pose_euler_deg. A mesh body's
 appearance keys are shading, normal_albedo, limb_relief_rms,
 limb_relief_corr_deg, mesh_detail_octaves, and pose_scatter. The scene editor disables the controls
 for the refused keys on a mesh body. Switching a body to polyhedral_mesh in the
-editor moves the refused keys it carries out of the scene, and the status bar
-names them; switching it back to ellipsoid in the same session restores them,
-and a saved mesh scene file doesn't carry them.
+editor leaves a value set for a refused key in the scene, and validation
+then refuses the scene until the operator clears that value with the key's set
+checkbox, in nav_override as well as on the body.
 
 The reverse holds too: an ellipsoid body, stated or by default, refuses
-shading, mesh_detail_octaves, and pose_scatter, which the ellipsoid
-renderer would silently ignore.  Switching a mesh body to ellipsoid in the
-editor moves those keys out the same way, and switching back restores them.
+shading, mesh_detail_octaves, pose_euler_deg, and pose_scatter, which the
+ellipsoid renderer would silently ignore.  Switching a mesh body to ellipsoid in the
+editor leaves a value set for pose_euler_deg, in nav_override as well as on the body,
+in the scene in the same way, so the operator clears it with the set checkbox.
 
 A body may also carry an optional nav_override mapping. The renderer ignores it
 (it always draws the true geometry), but the navigator builds its predicted
 body from the body params with nav_override overlaid -- the channel that makes
 the navigation geometry diverge from the render geometry. It may set only the
 idealized body keys, and each value it sets must pass the check the same key
-passes on the body, so a two-angle pose_euler_deg or a center that isn't finite
-fails validation there too. Use it to render an irregular mesh yet predict its
-smooth (ellipsoidal) limit (mesh_lumpiness 0.0) for a shape mismatch, or to
-predict the same body at a different pose_euler_deg for a pose disagreement.
+passes on the body, so a center that isn't finite fails validation there too.
+The mesh keys are not idealized: the navigator has no mesh, and predicts a
+polyhedral_mesh body as the ellipsoid of its semi-axes.  pose_euler_deg is
+idealized, because the navigator orients that ellipsoid by it.
 The override never changes the center, so the predicted body stays at the
 unshifted position the planted offset is measured from.
 

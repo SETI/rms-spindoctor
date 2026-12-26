@@ -780,7 +780,7 @@ def _twin_limb_peak(
     another limb bin than the real one.
     """
     image, features, model_metadata = prepare_frame_features(
-        obs, only_models=['body:*', 'body_sim:*']
+        obs, only_models=['body:*']
     )
     features = [f for f in features if isinstance(f.geometry, LimbPolyline)]
     model = twin_body_model(model_metadata, scene['bodies'][0]['name'])

@@ -98,7 +98,6 @@ def _bodies(
     irregular_fraction: float,
     count: int = 60,
     radius: float = 40.0,
-    pose_error_deg: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Build ``count`` catalog bodies from one seeded generator.
 
@@ -106,7 +105,6 @@ def _bodies(
         irregular_fraction: Probability of drawing an irregular-catalog body.
         count: Number of bodies to build.
         radius: Apparent body radius (px).
-        pose_error_deg: Pose error handed to every body.
 
     Returns:
         The body entries.
@@ -119,7 +117,6 @@ def _bodies(
             center_u=100.0,
             radius=radius,
             irregular_fraction=irregular_fraction,
-            pose_error_deg=pose_error_deg,
         )
         for _ in range(count)
     ]
@@ -271,18 +268,10 @@ def test_meshes_draw_pose_scatter_and_shading(key: str) -> None:
     assert len(drawn) < len(bodies)
 
 
-def test_ellipsoid_pose_error_is_added_to_the_navigator_rotation() -> None:
-    """A pose error shifts the navigator's predicted ellipsoid rotation by that amount."""
-    for body in _bodies(irregular_fraction=0.0, count=10, pose_error_deg=12.0):
-        assert body['nav_override']['rotation_z'] == pytest.approx(body['rotation_z'] + 12.0)
-
-
-def test_mesh_pose_error_is_added_to_the_navigator_pose() -> None:
-    """A pose error shifts the navigator's predicted mesh pose by that amount."""
-    for body in _bodies(irregular_fraction=1.0, count=10, pose_error_deg=12.0):
-        drawn = body['pose_euler_deg']
-        predicted = body['nav_override']['pose_euler_deg']
-        assert predicted[1] == pytest.approx(drawn[1] + 12.0)
+def test_a_catalog_body_has_no_navigator_override() -> None:
+    """The navigator reads every body as the scene states it."""
+    for body in _bodies(irregular_fraction=0.5, count=_MANY):
+        assert 'nav_override' not in body
 
 
 def test_disc_family_draws_the_banded_disc_on_some_ellipsoids() -> None:
