@@ -38,7 +38,7 @@ with an ``edge_wave`` is predicted as its sharp edge. Every ring system of a sce
 and its range, because the scene is refused otherwise. The production ring model navigates
 every ring system that a simulated frame holds in oops.
 
-The production star model applies to any observation that names a star catalog
+The production star model applies to any observation that lists a star catalog
 (``obs.star_catalog_names``), which a real frame does by its configuration and a
 simulated frame does when its scene has stars.
 
