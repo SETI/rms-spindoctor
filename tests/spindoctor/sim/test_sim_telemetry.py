@@ -990,6 +990,14 @@ def test_despike_replaces_at_the_plateau_rate() -> None:
     assert abs(record['replaced'] / spikes - 0.5) < 0.05
 
 
+def _despike_calibrated(signal: np.ndarray, calibration: Any) -> dict[str, Any]:
+    """Despike a calibrated frame in place with the test rule."""
+    from spindoctor.sim.render.telemetry.artifacts import apply_despike
+
+    context = telemetry_context(calibration=calibration, marker_dn=0.0)
+    return apply_despike(signal, dict(_DESPIKE), np.random.default_rng(1), context)
+
+
 def test_despike_reads_dn_on_a_calibrated_frame() -> None:
     """On a calibrated frame the rule reads DN, so a spike of 30 DN is replaced."""
     from spindoctor.sim.render.detector.params import CalibrationMap
@@ -1001,6 +1009,48 @@ def test_despike_reads_dn_on_a_calibrated_frame() -> None:
     context = telemetry_context(calibration=calibration)
     apply_despike(signal, dict(_DESPIKE), np.random.default_rng(1), context)
     assert abs(float(signal[10, 10]) - 2.0) < 1e-9
+
+
+def _calibrated_frame(
+    calibration: Any, base_dn: float, spikes: dict[tuple[int, int], float]
+) -> np.ndarray:
+    """A calibrated frame whose pixels are the I/F of ``base_dn``, with DN set at ``spikes``."""
+    dn = np.full((_SIZE, _SIZE), base_dn)
+    for (row, col), value in spikes.items():
+        dn[row, col] = value
+    return np.asarray(calibration.to_if(dn))
+
+
+def test_despike_keeps_a_calibrated_replacement_off_the_marker() -> None:
+    """A replacement that calibrates to exactly the marker moves to the next float above."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=20.0, dark_dn=0.0, sky_if=0.0)
+    signal = _calibrated_frame(calibration, 20.0, {(10, 9): 18.0, (10, 10): 50.0, (10, 11): 22.0})
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == float(np.nextafter(0.0, np.inf))
+
+
+def test_despike_leaves_a_calibrated_loss_marker_alone() -> None:
+    """A pixel lost to the marker is not a spike, whatever DN the marker maps to."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=20.0, dark_dn=0.0, sky_if=0.0)
+    signal = _calibrated_frame(calibration, 5.0, {})
+    signal[10, 10] = 0.0
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == 0.0
+
+
+def test_despike_cuts_a_calibrated_margin_at_the_cap_like_a_raw_one() -> None:
+    """A margin of exactly the cap stays on a calibrated frame despite float round-off."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=659.0, bias_dn=20.0, dark_dn=0.0, sky_if=1.5 / 659.0)
+    signal = _calibrated_frame(calibration, 69.0, {(10, 10): 109.0})
+    before = float(signal[10, 10])
+    _despike_calibrated(signal, calibration)
+    assert float(signal[10, 10]) == before
 
 
 def test_resample_texture_disabled_at_zero_probability() -> None:

@@ -29,6 +29,7 @@ from scipy import ndimage
 from scipy.fft import dctn, idctn
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
+from spindoctor.sim.render.detector.chain import keep_off_marker
 from spindoctor.sim.render.telemetry.loss import TelemetryContext, mode_activated
 from spindoctor.support.types import NDArrayFloatType
 
@@ -39,6 +40,9 @@ __all__ = [
     'apply_reseau_scars',
     'reseau_positions',
 ]
+
+#: The float round-off, in DN, within which a despike margin counts as on a bound of its range.
+DESPIKE_TOLERANCE_DN = 1e-6
 
 
 def apply_compression_dct(
@@ -215,10 +219,19 @@ def apply_despike(
     margin = dn - np.maximum(before, after)
     rise = np.clip((margin - float(cfg['m50_dn'])) / float(cfg['width_dn']), -50.0, 50.0)
     chance = float(cfg['p_max']) / (1.0 + np.exp(-rise))
-    chance[(margin <= 0.0) | (margin >= float(cfg['max_margin_dn']))] = 0.0
+    # A calibrated frame's DN come back through a float round trip, so a margin is compared
+    # to its bounds within DESPIKE_TOLERANCE_DN: raw and calibrated frames cut at the same DN.
+    chance[margin <= DESPIKE_TOLERANCE_DN] = 0.0
+    chance[margin >= float(cfg['max_margin_dn']) - DESPIKE_TOLERANCE_DN] = 0.0
     hit = rng.random(dn.shape) < chance
-    dn = np.where(hit, 0.5 * (before + after), dn)
-    signal[:] = dn if ctx.calibration is None else ctx.calibration.to_if(dn)
+    hit &= signal != ctx.marker_dn  # a lost pixel is not a spike
+    replacement = 0.5 * (before + after)
+    if ctx.calibration is not None:
+        replacement = ctx.calibration.to_if(replacement)
+    values = replacement[hit]
+    if ctx.calibration is not None:
+        keep_off_marker(values, ctx.marker_dn)
+    signal[hit] = values
     return {'active': True, 'replaced': int(hit.sum())}
 
 
