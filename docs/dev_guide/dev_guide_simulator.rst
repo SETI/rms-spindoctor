@@ -164,7 +164,16 @@ relative to ``sim/render/``):
      - The optical-depth ring-system renderer: radial tau features on
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
-       as a transmission screen (see :ref:`sim-ring-system`).
+       as a transmission screen (see :ref:`sim-ring-system`). Its steps are named
+       functions: the drawn opening angle and lit face, the closed forms at the pixel
+       centers, the integration of the pixels a boundary or ramp cuts, the azimuthal
+       structure, the moonlet discs, and the planet's shadow.
+   * - ``rings/plane.py`` / ``rings/optical_depth.py``
+     - The ring plane as the render grid sees it (the ring-plane radius, longitude, and
+       radial scale of every pixel center, and the bounding boxes they give a feature),
+       and the features' composed optical depth: the tau and emission weights at the
+       pixel centers, the boundaries and ramp bands inside pixel footprints, and the
+       propeller lobes.
    * - ``radiance/stars.py`` / ``radiance/sky.py``
      - The catalog-star renderer with the point-mass deposit, and the background
        sky field.
@@ -4368,7 +4377,8 @@ The ring renderer
 =================
 
 The whole ring system of a scene is one ``ring_system`` block drawn by one
-renderer (``rings/render.py``): a list of radial optical-depth features
+renderer (``rings/render.py``, with ``rings/plane.py`` and
+``rings/optical_depth.py``): a list of radial optical-depth features
 composed into a single tau map in ring-plane coordinates, projected through
 the shared opening-angle geometry, lit by the single-scattering closed forms,
 and composited over the body stack as a per-pixel transmission screen. The
