@@ -267,7 +267,7 @@ def star_field_scene(
         stars: The real frame's catalog stars as scene star entries, from
             :func:`util.sim_realism.sim_realism_twin_stars.catalog_twin_stars`.  The
             scene holds a copy of each entry; an empty list gives a frame without
-            stars.
+            catalog stars.
         sky_counts: The ``sky_counts`` block of the stars fainter than the catalog's
             limit; None leaves the frame without background stars.
     """

@@ -380,8 +380,8 @@ up the inner rings, so a faint star's rings are biased high. The fall with class
 direction of that bias, though the classes are small. The wing's level therefore rests on
 stars too faint to fix it.
 
-The stack of all 35 stars holds 1.059 +- 0.014 of the light within 4 pixels between 4 and
-8 pixels, and 1.098 +- 0.104 within 24 pixels. Its rings, with their bootstrap errors, are
+In the stack of all 35 stars the light within 8 pixels is 1.059 +- 0.014 times the light
+within 4 pixels, and the light within 24 pixels is 1.098 +- 0.104 times it. Its rings, with their bootstrap errors, are
 8690 +- 598, 2243 +- 176, 842 +- 132, 445 +- 125, 228 +- 107, 108 +- 91, 60 +- 73, 19 +- 69,
 20 +- 65, 5 +- 59, and 6 +- 25 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
 9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
@@ -668,7 +668,7 @@ Open items
   brightest of them.
 * The simulator PSF describes the unbinned readout mode and the cohort holds
   only binned frames; a per-readout-mode kernel is future work.
-* The star wing's level rests on faint stars: the 37 stars of the fit have a
+* The star wing's level rests on faint stars: the 35 stars of the fit have a
   signal-to-noise ratio of 5 or more, and the full-resolution frames hold 2 stars with a
   ratio of 100 or more. Stars of a high ratio are needed to confirm the form and the level.
 * The camera twist is measured over one epoch cohort only. The later epochs

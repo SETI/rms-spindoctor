@@ -7714,7 +7714,7 @@ star, since in a dense field most stars overlap another.  It tests only the star
 fainter than the catalog's limit, up to 2,000 at a time in one geometry pass: the 9,105
 stars of W1580760393 take five passes, 37 seconds measured on 2026-12-25 with other heavy
 runs sharing the machine.  A field
-that has no catalog star inside the frame gives a matched frame without stars.  The
+that has no catalog star inside the frame gives a matched frame without catalog stars.  The
 catalogs and the SPICE kernels are deterministic, so the matched star scene is
 reproducible from the real frame.
 
