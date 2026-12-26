@@ -166,7 +166,7 @@ relative to ``sim/render/``):
        geometry, lit by the single-scattering closed forms, and composited
        as a transmission screen (see :ref:`sim-ring-system`). Its steps are named
        functions: the drawn opening angle and lit face, the closed forms at the pixel
-       centers, the integration of the pixels a boundary or ramp cuts, the azimuthal
+       centers, the integration of the pixels cut by a boundary or ramp, the azimuthal
        structure, the moonlet discs, and the planet's shadow.
    * - ``rings/plane.py`` / ``rings/optical_depth.py``
      - The ring plane as the render grid sees it (the ring-plane radius, longitude, and

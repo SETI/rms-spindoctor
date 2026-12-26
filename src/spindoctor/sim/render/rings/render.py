@@ -225,7 +225,7 @@ def render_ring_system(
     The steps run in order: the drawn opening angle and the lit face, the ring-plane
     coordinates of the pixels, the composed optical depth
     (:mod:`spindoctor.sim.render.rings.optical_depth`), the photometry at the pixel
-    centers, the integration of the pixels a boundary or ramp cuts, the azimuthal
+    centers, the integration of the pixels cut by a boundary or ramp, the azimuthal
     structure, the moonlet discs, and the planet's shadow.
 
     Parameters:
@@ -322,7 +322,7 @@ def render_ring_system(
 
 
 def _zero_maps(shape: tuple[int, int], shadow_caster: RingShadowCaster | None) -> RingSystemMaps:
-    """The maps of a ring system that draws nothing: no emission, full transmission.
+    """The maps of an undrawn ring system: zero emission, full transmission.
 
     Parameters:
         shape: The shape of the planes drawn into.
@@ -371,7 +371,7 @@ def _drawn_light(
     The vertical thickness keeps the plane from being thinner than a line: its
     inclination is the least elevation, of the observer and of the Sun, the plane is
     drawn at (see :func:`ring_thickness_inclination`).  A plane without thickness seen
-    exactly edge-on is a curve of zero width and draws nothing, though its rings still
+    exactly edge-on is a curve of zero width and is not drawn, though its rings still
     shadow their planet.  Without thickness and with the Sun in the plane, ``mu0`` is 0
     and the rings emit nothing.  A plane seen or lit exactly edge-on shows its lit rim, so it
     takes the lit form.
@@ -385,7 +385,7 @@ def _drawn_light(
         time: Scene time in TDB seconds.
 
     Returns:
-        The drawn view and lighting, or None for a plane that draws nothing.
+        The drawn view and lighting, or None for a plane that is not drawn.
     """
     inclination = ring_thickness_inclination(
         ring_system, km_per_pixel=km_per_pixel, epoch=epoch, time=time
@@ -460,7 +460,7 @@ def _draw_maps(
 
     The steps run in order: the composed optical depth
     (:mod:`spindoctor.sim.render.rings.optical_depth`), the closed forms at the pixel
-    centers, the integration of the pixels a boundary or ramp cuts, the azimuthal
+    centers, the integration of the pixels cut by a boundary or ramp, the azimuthal
     structure, and the moonlet discs.
 
     Parameters:
@@ -573,14 +573,14 @@ def _integrate_cut_pixels(
     plane: RingPlane,
     photometry: RingPhotometry,
 ) -> None:
-    """Replace the center values of the pixels a boundary or ramp cuts.
+    """Replace the center values of the pixels cut by a boundary or ramp.
 
     Pixels that a boundary cuts are integrated across it: the emission and
     transmission of each piece of the footprint, each at its own full tau,
     averaged by length.  Mixing tau instead would brighten the pixel,
     because the emission levels off as tau grows.  A pixel that a
     ramp's band overlaps is integrated in closed form along its footprint:
-    directly when nothing cuts or curves it, and by cells otherwise.
+    directly when no boundary cuts or curves it, and by cells otherwise.
 
     Parameters:
         maps: The maps at the pixel centers; updated in place.
@@ -633,7 +633,7 @@ def _draw_moonlet_discs(
     screen, and joins the composited mask so a moonlet sitting in an empty gap still
     composites.  The coverage is exactly 0.0 beyond half a render-grid pixel outside the
     disc, so each disc is evaluated only inside its sky bounding box (outside it the
-    compositing forms are the identity); the bounding changes cost, never values.
+    compositing forms are the identity); the bounding changes only the cost.
 
     Parameters:
         maps: The maps being drawn; updated in place.
