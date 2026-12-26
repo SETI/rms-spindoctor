@@ -1,0 +1,566 @@
+"""Select the frames that measure a giant planet's disc photometry, from the PDS3 tables.
+
+The Minnaert curve of Saturn's row in the albedo table was measured on calibrated frames of
+the disc, chosen from the geometry summary tables by the rules below.  This module applies
+the same rules to any planet and any mission whose holdings carry a summary table of the
+planet, so the curve of Jupiter, Uranus, or Neptune is measured on frames chosen the same
+way.  It reads the index and summary tables with ``pdstable`` and does not load an image.
+
+**Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above that the
+bins are 142.5 to 147.5, 147.5 to 152.5, and so on in steps of 5 degrees, with the first
+from 135 to 142.5, up to 162.5 degrees.  A curve takes at most 5 frames in each bin, and a
+bin needs at least 3 usable frames; a curve does not span an empty or thin bin, so it ends
+at the last frame of the run of bins that have enough.
+
+**Which frames.**  Each frame's summary table gives the disc's resolution at its center,
+the range of incidence and emission over the disc in the frame, and the phase at the center.
+A frame is one of three classes:
+
+* a *whole-disc* frame, below 135 degrees of phase: the disc, with its radius in pixels
+  from the resolution, fits inside 0.92 of the frame, and the table's emission runs from
+  below 20 degrees (the disc center) to above 80 (the limb), with a lit pixel at an
+  incidence below 75;
+* a *part-disc* frame, below 135 degrees: the disc is 150 to 2,500 px in radius, the
+  emission range spans at least 45 degrees, and a lit pixel has an incidence below 80;
+* a *crescent* frame, from 135 degrees: the limb is in the frame (an emission of 85 or
+  more), a lit pixel has an incidence below 75, and the disc is 400 to 4,000 px in radius.
+  A frame short of these takes the looser rule of an incidence below 80 and a radius of
+  150 px or more.
+
+A bin below 135 degrees takes whole-disc frames when it has 5 or more, and otherwise
+whole-disc and part-disc frames together.
+
+A frame also needs a stated exposure, a product the measurement can calibrate, and an
+epoch inside the usable window of its mission's SPICE kernels
+(``util/cohort_curation/spice_coverage.json``).  A frame short of these is listed with the
+reason and is not counted.
+
+The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
+``planet_frames_galileo``, and ``planet_frames_newhorizons``; each returns the frames of
+one planet as :class:`PlanetFrame` objects.  ``main`` runs the readers, forms the bins, and
+writes the selection and its table.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from filecache import FCPath
+from pdstable import PdsTable
+
+__all__ = [
+    'BIN_EDGES_DEG',
+    'EQUATORIAL_RADIUS_KM',
+    'MIN_FRAMES_PER_BIN',
+    'PICKS_PER_BIN',
+    'CoverageRow',
+    'PlanetFrame',
+    'classify',
+    'coverage_table',
+    'epoch_in_windows',
+    'measured_range',
+    'measured_runs',
+    'pick_frames',
+    'read_table',
+    'spice_windows',
+    'unusable_reason',
+]
+
+EQUATORIAL_RADIUS_KM = {
+    'SATURN': 60268.0,
+    'JUPITER': 71492.0,
+    'URANUS': 25559.0,
+    'NEPTUNE': 24764.0,
+}
+"""Each planet's equatorial radius in km, the IAU value, which converts a summary table's
+resolution at the disc center into the disc's radius in pixels."""
+
+BIN_EDGES_DEG = (
+    0.0,
+    15.0,
+    30.0,
+    45.0,
+    60.0,
+    75.0,
+    90.0,
+    105.0,
+    120.0,
+    135.0,
+    142.5,
+    147.5,
+    152.5,
+    157.5,
+    162.5,
+)
+"""The phase bins of Saturn's curve, as edges in degrees."""
+
+PICKS_PER_BIN = 5
+"""The most frames a curve takes in one bin."""
+
+MIN_FRAMES_PER_BIN = 3
+"""The fewest usable frames a bin needs to belong to a curve."""
+
+CRESCENT_PHASE_DEG = 135.0
+
+_WHOLE_FRAME_FRACTION = 0.92
+_WHOLE_EMISSION_CENTER_DEG = 20.0
+_WHOLE_EMISSION_LIMB_DEG = 80.0
+_WHOLE_MAX_INCIDENCE_DEG = 75.0
+_PART_RADIUS_PX = (150.0, 2500.0)
+_PART_EMISSION_SPAN_DEG = 45.0
+_PART_MAX_INCIDENCE_DEG = 80.0
+_CRESCENT_RADIUS_PX = (400.0, 4000.0)
+_CRESCENT_LOOSE_MIN_RADIUS_PX = 150.0
+_CRESCENT_LIMB_EMISSION_DEG = 85.0
+_CRESCENT_MAX_INCIDENCE_DEG = 75.0
+_CRESCENT_LOOSE_MAX_INCIDENCE_DEG = 80.0
+
+_COVERAGE_FILE = Path(__file__).resolve().parents[1] / 'cohort_curation' / 'spice_coverage.json'
+_RESULTS_ROOT = Path(__file__).resolve().parent / 'realism_results'
+
+
+@dataclass(frozen=True)
+class PlanetFrame:
+    """One frame of a planet's disc, as its index and summary tables describe it.
+
+    Attributes:
+        mission: The SPICE coverage key of the mission (``COISS``, ``VGISS``, ``GOSSI``,
+            ``NHLORRI``).
+        body: The planet's name in upper case.
+        image_id: The frame's identifier.
+        volume: The PDS3 volume the frame belongs to.
+        camera: The camera, such as ``ISSNA`` or ``VG2 ISSWA``.
+        filter_name: The filter or filter pair, such as ``CL1+GRN``, or ``CLEAR``.
+        time: The frame's start time in ISO form, empty when the tables give none.
+        exposure_s: The exposure in seconds, None when the tables give none.
+        phase_deg: The phase angle at the disc center in degrees.
+        radius_px: The disc's equatorial radius in pixels at its center's resolution.
+        frame_px: The frame's width in pixels.
+        min_incidence_deg: The smallest incidence angle on the disc in the frame.
+        max_incidence_deg: The largest incidence angle on the disc in the frame.
+        min_emission_deg: The smallest emission angle on the disc in the frame.
+        max_emission_deg: The largest emission angle on the disc in the frame.
+        calibration: How the measurement reads the frame's brightness: ``'iof_product'`` when
+            the archive carries a product in I/F, ``'dn_product'`` when the archive carries
+            a calibrated product in other units, and ``'raw_only'`` otherwise.
+    """
+
+    mission: str
+    body: str
+    image_id: str
+    volume: str
+    camera: str
+    filter_name: str
+    time: str
+    exposure_s: float | None
+    phase_deg: float
+    radius_px: float
+    frame_px: int
+    min_incidence_deg: float
+    max_incidence_deg: float
+    min_emission_deg: float
+    max_emission_deg: float
+    calibration: str
+
+
+def read_table(label: FCPath | Path, columns: Sequence[str]) -> PdsTable:
+    """Read a PDS3 table's chosen columns with ``pdstable``.
+
+    Parameters:
+        label: The table's label file.
+        columns: The column names to keep.
+
+    Returns:
+        The table, with ``column_values`` and ``column_masks``.
+    """
+    return PdsTable(label, columns=list(columns))
+
+
+def classify(frame: PlanetFrame) -> str | None:
+    """Say which kind of measuring frame a planet frame is, by its summary table.
+
+    Parameters:
+        frame: The frame.
+
+    Returns:
+        ``'whole'``, ``'part'``, or ``'crescent'``, or None when the frame suits no class.
+        A frame that fits two classes below 135 degrees is ``'whole'``.
+    """
+    if not frame.min_incidence_deg <= frame.max_incidence_deg:
+        return None
+    if frame.phase_deg >= CRESCENT_PHASE_DEG:
+        lit = frame.min_incidence_deg < _CRESCENT_MAX_INCIDENCE_DEG
+        if (
+            lit
+            and frame.max_emission_deg >= _CRESCENT_LIMB_EMISSION_DEG
+            and _CRESCENT_RADIUS_PX[0] <= frame.radius_px <= _CRESCENT_RADIUS_PX[1]
+        ):
+            return 'crescent'
+        loose = (
+            frame.min_incidence_deg < _CRESCENT_LOOSE_MAX_INCIDENCE_DEG
+            and frame.max_emission_deg >= _CRESCENT_LIMB_EMISSION_DEG
+            and frame.radius_px >= _CRESCENT_LOOSE_MIN_RADIUS_PX
+        )
+        return 'crescent_loose' if loose else None
+    if (
+        2.0 * frame.radius_px < _WHOLE_FRAME_FRACTION * frame.frame_px
+        and frame.min_emission_deg < _WHOLE_EMISSION_CENTER_DEG
+        and frame.max_emission_deg > _WHOLE_EMISSION_LIMB_DEG
+        and frame.min_incidence_deg < _WHOLE_MAX_INCIDENCE_DEG
+    ):
+        return 'whole'
+    if (
+        _PART_RADIUS_PX[0] <= frame.radius_px <= _PART_RADIUS_PX[1]
+        and frame.max_emission_deg - frame.min_emission_deg >= _PART_EMISSION_SPAN_DEG
+        and frame.min_incidence_deg < _PART_MAX_INCIDENCE_DEG
+    ):
+        return 'part'
+    return None
+
+
+def spice_windows() -> dict[str, list[tuple[datetime, datetime]]]:
+    """The usable epochs of each mission's SPICE kernels, from the committed table.
+
+    Returns:
+        The windows by mission key.  A mission that has no entry (Galileo SSI) has no window, and
+        its frames are not left out for their epoch.
+    """
+    raw = json.loads(_COVERAGE_FILE.read_text())['windows']
+    return {
+        mission: [(datetime.fromisoformat(a), datetime.fromisoformat(b)) for a, b in spans]
+        for mission, spans in raw.items()
+    }
+
+
+def epoch_in_windows(
+    mission: str, time: str, windows: Mapping[str, Sequence[tuple[datetime, datetime]]]
+) -> bool:
+    """Whether a frame's start time lies inside its mission's usable SPICE windows.
+
+    Parameters:
+        mission: The mission key of the frame.
+        time: The frame's ISO start time, which may end in ``Z``.
+        windows: The windows from :func:`spice_windows`.
+
+    Returns:
+        True when the mission has no windows, or when the time lies inside one.  False when
+        the frame has no time and the mission has windows.
+    """
+    spans = windows.get(mission)
+    if spans is None:
+        return True
+    if not time:
+        return False
+    when = datetime.fromisoformat(time.rstrip('Z'))
+    return any(a <= when <= b for a, b in spans)
+
+
+def unusable_reason(
+    frame: PlanetFrame, windows: Mapping[str, Sequence[tuple[datetime, datetime]]]
+) -> str | None:
+    """Say why a frame cannot be measured, or None when it can.
+
+    Parameters:
+        frame: The frame.
+        windows: The SPICE windows from :func:`spice_windows`.
+
+    Returns:
+        ``'spice'`` when the epoch lies outside the kernels' usable window,
+        ``'no_exposure'`` when the tables give a missing or non-positive exposure,
+        ``'raw_only'`` when the archive has no product the measurement can calibrate,
+        ``'geometry'`` when the summary table fits no frame class, or None.
+    """
+    if not epoch_in_windows(frame.mission, frame.time, windows):
+        return 'spice'
+    if frame.exposure_s is None or not frame.exposure_s > 0.0:
+        return 'no_exposure'
+    if frame.calibration == 'raw_only':
+        return 'raw_only'
+    if classify(frame) is None:
+        return 'geometry'
+    return None
+
+
+def _bin_of(phase: float) -> int | None:
+    for index, (low, high) in enumerate(pairwise(BIN_EDGES_DEG)):
+        if low <= phase < high:
+            return index
+    return None
+
+
+def _spread(items: Sequence[PlanetFrame], count: int) -> list[PlanetFrame]:
+    """Pick ``count`` frames evenly spaced along phase."""
+    ordered = sorted(items, key=lambda f: (f.phase_deg, f.image_id))
+    if len(ordered) <= count:
+        return ordered
+    positions = np.linspace(0, len(ordered) - 1, count).round().astype(int)
+    return [ordered[int(i)] for i in sorted(set(positions.tolist()))]
+
+
+def pick_frames(
+    frames: Iterable[PlanetFrame],
+) -> dict[int, tuple[list[PlanetFrame], list[PlanetFrame]]]:
+    """Form the bins of a set of frames, one camera and filter, and pick each bin's frames.
+
+    Parameters:
+        frames: Frames that passed :func:`unusable_reason`, of one camera and filter.
+
+    Returns:
+        By bin index (into :data:`BIN_EDGES_DEG`): the frames picked, at most 5 and spread
+        over the bin's phase, and every frame of the bin's rule.  A bin below 135 degrees uses
+        its whole-disc frames when it has 5 or more, otherwise whole-disc and part-disc
+        frames.  A bin from 135 degrees uses crescent frames, and loose crescent frames when
+        it has fewer than 5.  A bin without a usable frame is left out.
+    """
+    by_bin: dict[int, list[PlanetFrame]] = defaultdict(list)
+    for frame in frames:
+        index = _bin_of(frame.phase_deg)
+        if index is not None:
+            by_bin[index].append(frame)
+    out: dict[int, tuple[list[PlanetFrame], list[PlanetFrame]]] = {}
+    for index, items in sorted(by_bin.items()):
+        kinds = {id(f): classify(f) for f in items}
+        if BIN_EDGES_DEG[index] >= CRESCENT_PHASE_DEG:
+            rule = [f for f in items if kinds[id(f)] == 'crescent']
+            if len(rule) < PICKS_PER_BIN:
+                rule = [f for f in items if kinds[id(f)] in ('crescent', 'crescent_loose')]
+        else:
+            whole = [f for f in items if kinds[id(f)] == 'whole']
+            rule = whole
+            if len(whole) < PICKS_PER_BIN:
+                rule = [f for f in items if kinds[id(f)] in ('whole', 'part')]
+        if rule:
+            out[index] = (_spread(rule, PICKS_PER_BIN), rule)
+    return out
+
+
+def measured_runs(
+    picks: Mapping[int, tuple[list[PlanetFrame], list[PlanetFrame]]],
+) -> list[tuple[float, float, int]]:
+    """The phase ranges a curve could carry, one for each run of bins with enough frames.
+
+    A curve does not span a bin with fewer than :data:`MIN_FRAMES_PER_BIN` frames to pick
+    from, so a gap of one bin or more ends a run.
+
+    Parameters:
+        picks: The result of :func:`pick_frames`.
+
+    Returns:
+        For each run of consecutive bins that all have enough frames, in phase order: the
+        smallest and the largest phase of the frames picked in it, and its number of bins.
+    """
+    good = sorted(i for i, (chosen, _rule) in picks.items() if len(chosen) >= MIN_FRAMES_PER_BIN)
+    runs: list[list[int]] = []
+    for index in good:
+        if runs and runs[-1][-1] == index - 1:
+            runs[-1].append(index)
+        else:
+            runs.append([index])
+    out = []
+    for run in runs:
+        phases = [f.phase_deg for i in run for f in picks[i][0]]
+        out.append((min(phases), max(phases), len(run)))
+    return out
+
+
+def measured_range(
+    picks: Mapping[int, tuple[list[PlanetFrame], list[PlanetFrame]]],
+) -> tuple[float, float, int] | None:
+    """The phase range a curve would carry: that of the longest run of bins with enough frames.
+
+    Parameters:
+        picks: The result of :func:`pick_frames`.
+
+    Returns:
+        The smallest phase, the largest phase, and the number of bins of the longest run, the
+        lowest in phase when two are as long, or None when no bin has enough frames.
+    """
+    runs = measured_runs(picks)
+    if not runs:
+        return None
+    return max(runs, key=lambda run: run[2])
+
+
+@dataclass(frozen=True)
+class CoverageRow:
+    """What one planet, mission, camera, and filter offers a curve.
+
+    Attributes:
+        body: The planet.
+        mission: The mission key.
+        camera: The camera.
+        filter_name: The filter.
+        frames: The frames of the cell that pass :func:`unusable_reason`.
+        phase_min_deg: The smallest phase of those frames, None when there are none.
+        phase_max_deg: The largest phase of those frames, None when there are none.
+        bins_with_frames: The bins that have a usable frame, as ``index: count`` of the
+            frames of the bin's rule.
+        bins_enough: How many bins hold at least :data:`MIN_FRAMES_PER_BIN` frames.
+        range_deg: The measured range the curve would carry, from :func:`measured_range`.
+        run_bins: The bins in the run that gives that range.
+        thin: Whether the cell is too thin to fit a curve: it has fewer than two bins
+            in its run, or fewer than 5 frames.
+        geometry_ok: How many frames of the group pass the geometry and exposure rules, whatever
+            their calibration or epoch.
+        runs: Every run of bins with enough frames, as the smallest phase, the largest phase,
+            and the number of bins.
+        left_out: The count of frames left out, by reason.
+    """
+
+    body: str
+    mission: str
+    camera: str
+    filter_name: str
+    frames: int
+    phase_min_deg: float | None
+    phase_max_deg: float | None
+    bins_with_frames: dict[int, int]
+    bins_enough: int
+    range_deg: tuple[float, float] | None
+    run_bins: int
+    thin: bool
+    geometry_ok: int
+    runs: list[tuple[float, float, int]]
+    left_out: dict[str, int]
+
+
+def coverage_table(
+    frames: Iterable[PlanetFrame],
+    windows: Mapping[str, Sequence[tuple[datetime, datetime]]] | None = None,
+    *,
+    merge_cameras: bool = False,
+) -> tuple[list[CoverageRow], dict[tuple[str, str, str, str], list[PlanetFrame]]]:
+    """Group frames by planet, mission, camera, and filter and measure each group's coverage.
+
+    Parameters:
+        frames: All the frames read for the planets.
+        windows: The SPICE windows, read from the committed table when None.
+        merge_cameras: Whether the groups ignore the camera, so that one filter's frames of every
+            camera of a mission form one group, as Saturn's curves are measured on frames of
+            both cameras.
+
+    Returns:
+        The rows, sorted, and the picked frames of each group by the group's key
+        ``(body, mission, camera, filter)``, in phase order.
+    """
+    spans = spice_windows() if windows is None else windows
+    groups: dict[tuple[str, str, str, str], list[PlanetFrame]] = defaultdict(list)
+    for frame in frames:
+        camera = 'all' if merge_cameras else frame.camera
+        groups[(frame.body, frame.mission, camera, frame.filter_name)].append(frame)
+    rows: list[CoverageRow] = []
+    selected: dict[tuple[str, str, str, str], list[PlanetFrame]] = {}
+    for key, items in sorted(groups.items()):
+        left_out: dict[str, int] = defaultdict(int)
+        geometry_ok = 0
+        usable: list[PlanetFrame] = []
+        for frame in items:
+            reason = unusable_reason(frame, spans)
+            if reason in (None, 'spice', 'raw_only') and classify(frame) is not None:
+                geometry_ok += 1
+            if reason is None:
+                usable.append(frame)
+            else:
+                left_out[reason] += 1
+        picks = pick_frames(usable)
+        counts = {i: len(rule) for i, (_chosen, rule) in picks.items()}
+        found = measured_range(picks)
+        enough = sum(1 for chosen, _ in picks.values() if len(chosen) >= MIN_FRAMES_PER_BIN)
+        run = 0 if found is None else found[2]
+        chosen_frames = sorted(
+            (f for chosen, _ in picks.values() for f in chosen), key=lambda f: f.phase_deg
+        )
+        selected[key] = chosen_frames
+        phases = [f.phase_deg for f in usable]
+        rows.append(
+            CoverageRow(
+                body=key[0],
+                mission=key[1],
+                camera=key[2],
+                filter_name=key[3],
+                frames=len(usable),
+                phase_min_deg=min(phases) if phases else None,
+                phase_max_deg=max(phases) if phases else None,
+                bins_with_frames=counts,
+                bins_enough=enough,
+                range_deg=None if found is None else (found[0], found[1]),
+                run_bins=run,
+                thin=run < 2 or len(chosen_frames) < PICKS_PER_BIN,
+                geometry_ok=geometry_ok,
+                runs=measured_runs(picks),
+                left_out=dict(left_out),
+            )
+        )
+    return rows, selected
+
+
+def _readers() -> dict[str, Callable[[Path, str], list[PlanetFrame]]]:
+    """The mission readers by mission key, imported when first needed."""
+    from util.sim_realism.planet_frames_cassini import read_cassini_frames
+    from util.sim_realism.planet_frames_galileo import read_galileo_frames
+    from util.sim_realism.planet_frames_newhorizons import read_lorri_frames
+    from util.sim_realism.planet_frames_voyager import read_voyager_frames
+
+    return {
+        'COISS': read_cassini_frames,
+        'VGISS': read_voyager_frames,
+        'GOSSI': read_galileo_frames,
+        'NHLORRI': read_lorri_frames,
+    }
+
+
+# The missions that observed each planet in the holdings' summary tables.
+MISSIONS_BY_BODY = {
+    'JUPITER': ('GOSSI', 'VGISS', 'NHLORRI', 'COISS'),
+    'URANUS': ('VGISS',),
+    'NEPTUNE': ('VGISS',),
+}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Read the planets' tables, pick the frames, and write the selection and its table.
+
+    Parameters:
+        argv: The command-line arguments, ``sys.argv[1:]`` when None.
+
+    Returns:
+        Zero.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('metadata_root', type=Path, help='The PDS3 holdings metadata directory.')
+    parser.add_argument('--body', action='append', choices=sorted(MISSIONS_BY_BODY))
+    parser.add_argument(
+        '--merge-cameras',
+        action='store_true',
+        help="Group a filter's frames of every camera of a mission together.",
+    )
+    parser.add_argument('--out', type=Path, default=_RESULTS_ROOT / 'planet_frames.json')
+    args = parser.parse_args(argv)
+    readers = _readers()
+    frames: list[PlanetFrame] = []
+    for body in args.body or sorted(MISSIONS_BY_BODY):
+        for mission in MISSIONS_BY_BODY[body]:
+            found = readers[mission](args.metadata_root, body)
+            print(f'{body} {mission}: {len(found)} candidate frames', file=sys.stderr)
+            frames.extend(found)
+    rows, selected = coverage_table(frames, merge_cameras=args.merge_cameras)
+    payload: dict[str, Any] = {
+        'coverage': [asdict(row) for row in rows],
+        'frames': {'|'.join(key): [asdict(f) for f in items] for key, items in selected.items()},
+    }
+    args.out.write_text(json.dumps(payload, indent=1, sort_keys=True))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
