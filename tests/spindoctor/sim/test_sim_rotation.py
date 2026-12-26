@@ -230,9 +230,10 @@ def _sphere_at(center_v: float, center_u: float) -> dict[str, object]:
     return {
         'center_v': center_v,
         'center_u': center_u,
-        'semi_a_px': 10.0,
-        'semi_b_px': 10.0,
-        'semi_c_px': 10.0,
+        'semi_a_km': 10.0,
+        'range_km': 166000.0,
+        'semi_b_km': 10.0,
+        'semi_c_km': 10.0,
     }
 
 

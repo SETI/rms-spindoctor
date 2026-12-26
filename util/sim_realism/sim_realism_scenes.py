@@ -74,6 +74,9 @@ __all__ = [
 # scales it to the real frame's size.
 _DEFAULT_SCENE_SIZE = 512
 
+# The scale at a matched frame's sphere (km/px).
+_BODY_KM_PER_PX = 10.0
+
 # The finest scale a matched ring frame samples (km/px), for a frame whose pixels are fine
 # enough to keep the camera well outside Saturn at that scale.  The coarsest is the scale
 # below which the production ring model draws per-edge features.
@@ -141,6 +144,35 @@ RING_CLASSES = frozenset({'ring_only_flat', 'ring_only_curved', 'ring_plus_body'
 MATCHED_BODY_LAW = 'lunar_lambert'
 """The photometric law of every matched body, and the law its normal albedo is
 measured against."""
+
+
+def _matched_body(
+    scene: dict[str, Any], *, center_v: float, center_u: float, semi_px: float
+) -> dict[str, Any]:
+    """The matched scene's sphere, drawn ``semi_px`` in radius on the frame.
+
+    The sphere sits where a pixel spans ``_BODY_KM_PER_PX`` km, so its radius in km is
+    ``semi_px`` times that, and its range is the one that gives the scene's frame that scale.
+
+    Parameters:
+        scene: The scene mapping, which has an ``instrument`` and the frame's detector.
+        center_v: The sphere's center row, in pixels.
+        center_u: The sphere's center column, in pixels.
+        semi_px: The sphere's radius as drawn on the frame, in pixels.
+
+    Returns:
+        The body entry.
+    """
+    return {
+        'name': 'REALISM_BODY',
+        'center_v': center_v,
+        'center_u': center_u,
+        'semi_a_km': semi_px * _BODY_KM_PER_PX,
+        'semi_b_km': semi_px * _BODY_KM_PER_PX,
+        'semi_c_km': semi_px * _BODY_KM_PER_PX,
+        'range_km': _BODY_KM_PER_PX / frame_rad_per_px(scene),
+        'photometric_law': MATCHED_BODY_LAW,
+    }
 
 
 def _seed_for(image_id: str) -> int:
@@ -223,6 +255,7 @@ def star_field_scene(
     size_vu: tuple[int, int],
     *,
     stars: list[dict[str, Any]],
+    sky_counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """A matched star-field frame for the star scene classes.
 
@@ -234,11 +267,15 @@ def star_field_scene(
         stars: The real frame's catalog stars as scene star entries, from
             :func:`util.sim_realism.sim_realism_twin_stars.catalog_twin_stars`.  The
             scene holds a copy of each entry; an empty list gives a frame without
-            stars.
+            catalog stars.
+        sky_counts: The ``sky_counts`` block of the stars fainter than the catalog's
+            limit; None leaves the frame without background stars.
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_stars_{image_id}', instrument, exposure_sec, seed, size_vu)
     scene['stars'] = [dict(star) for star in stars]
+    if sky_counts is not None:
+        scene['sky_counts'] = dict(sky_counts)
     return scene
 
 
@@ -276,21 +313,11 @@ def limb_scene(
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_limb_{image_id}', instrument, exposure_sec, seed, size_vu)
-    # The scene's semi-axes are half the apparent diameter in pixels (a body
-    # with semi_a_px = D / 2 renders a D-px-diameter silhouette).
+    # The sphere's radius is half the apparent diameter in pixels, so that it renders a
+    # silhouette of that diameter.
     semi_px = max(40.0, float(diameter_px)) / 2.0
     center = min(size_vu) / 2.0
-    scene['bodies'] = [
-        {
-            'name': 'REALISM_BODY',
-            'center_v': center,
-            'center_u': center,
-            'semi_a_px': semi_px,
-            'semi_b_px': semi_px,
-            'semi_c_px': semi_px,
-            'photometric_law': MATCHED_BODY_LAW,
-        }
-    ]
+    scene['bodies'] = [_matched_body(scene, center_v=center, center_u=center, semi_px=semi_px)]
     scene['sun'] = {
         'illumination_angle': float(illumination_deg),
         'phase_angle': float(min(max(phase_angle_deg, 0.0), 179.0)),
@@ -706,15 +733,9 @@ def _ring_scene_at(
         return None
     if with_body:
         scene['bodies'] = [
-            {
-                'name': 'REALISM_BODY',
-                'center_v': frame_center[0],
-                'center_u': frame_center[1],
-                'semi_a_px': semi_px,
-                'semi_b_px': semi_px,
-                'semi_c_px': semi_px,
-                'photometric_law': MATCHED_BODY_LAW,
-            }
+            _matched_body(
+                scene, center_v=frame_center[0], center_u=frame_center[1], semi_px=semi_px
+            )
         ]
         scene['sun'] = {
             'illumination_angle': float(illumination_deg),
@@ -835,6 +856,7 @@ def matched_scene(
     quantization: str | None = None,
     sun_distance_au: float | None = None,
     stars: list[dict[str, Any]] | None = None,
+    sky_counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The matched sim scene for one real cohort frame.
 
@@ -875,6 +897,8 @@ def matched_scene(
         stars: The real frame's catalog stars as scene star entries, held by a star
             class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
+        sky_counts: The real frame's twin's ``sky_counts`` block, held by a star
+            class's scene (see :func:`star_field_scene`).  The other classes don't read it.
 
     Returns:
         A validated scene mapping.
@@ -888,7 +912,9 @@ def matched_scene(
                 f"the {scene_class!r} scene of {image_id!r} needs its real frame's "
                 'catalog star list'
             )
-        scene = star_field_scene(image_id, instrument, exposure_sec, size_vu, stars=stars)
+        scene = star_field_scene(
+            image_id, instrument, exposure_sec, size_vu, stars=stars, sky_counts=sky_counts
+        )
     elif scene_class in _LIMB_CLASSES:
         scene = limb_scene(
             image_id,

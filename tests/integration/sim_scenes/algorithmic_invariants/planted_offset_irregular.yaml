@@ -32,9 +32,9 @@ bodies:
     range_km: 429000.0
     center_v: 64.0
     center_u: 64.0
-    semi_a_px: 39.4
-    semi_b_px: 35.9
-    semi_c_px: 29.7
+    semi_a_km: 101.4165147249616
+    semi_b_km: 92.40743346766806
+    semi_c_km: 76.44848952617664
 sun:
   illumination_angle: 25.0
   phase_angle: 40.0

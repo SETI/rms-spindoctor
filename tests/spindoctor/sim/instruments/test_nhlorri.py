@@ -12,17 +12,18 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import give_bodies_a_range
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
-from spindoctor.sim.instruments.schema import MoffatWing
+from spindoctor.sim.instruments.schema import PowerLawWing
 from spindoctor.sim.render.driver import render_scene
 
 
-def test_the_lorri_kernel_has_a_moffat_wing() -> None:
-    """The LORRI entry states a Moffat wing until its own stars are measured."""
+def test_the_lorri_kernel_has_a_power_law_wing() -> None:
+    """The LORRI entry states the power-law wing fitted to its own stars with the core held."""
     kernel = resolve_psf_kernel('nhlorri')
     assert kernel is not None
-    assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)
+    assert kernel.wing == PowerLawWing(form='power_law', index=3.06, r_inner=1.06, r_outer=16)
 
 
 # The measured shares of lor_0034849319_0x630_eng, and how far a render may stray.
@@ -52,13 +53,15 @@ def _scene(exposure_sec: float, **extra: Any) -> dict[str, Any]:
                 'name': 'EUROPA',
                 'center_v': 300.0,
                 'center_u': 512.0,
-                'semi_a_px': 60.0,
-                'semi_b_px': 60.0,
-                'semi_c_px': 60.0,
+                'semi_a_km': 60.0,
+                'range_km': 166000.0,
+                'semi_b_km': 60.0,
+                'semi_c_km': 60.0,
             }
         ],
     }
     scene.update(extra)
+    give_bodies_a_range(scene)
     return scene
 
 

@@ -14,7 +14,8 @@ import math
 from typing import Any
 
 import pytest
-from tests.spindoctor.sim.scenes import frame_scene, star_entry, with_ring_planet
+from tests.packaged_sections import NavConfigWith
+from tests.spindoctor.sim.scenes import body_scene, frame_scene, star_entry, with_ring_planet
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
@@ -28,9 +29,8 @@ from spindoctor.sim.scene.boundary import (
     TRUTH_KEYS,
     build_nav_params,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene, body_range_km
+from spindoctor.sim.scene.idealized import IdealizedBody, NavigatorScene
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit, RingFeatureOrbitSigma
-from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_atmosphere import ATMOSPHERE_KEYS
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
@@ -86,7 +86,7 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.opposition_surge': {'amplitude': 0.5, 'width_deg': 5.0},
     'bodies.albedo_texture': {
         'rms': 0.15,
-        'corr_px': 12.0,
+        'corr_km': 12.0,
         'spots': [{'lat_deg': 45.0, 'lon_deg': 20.0, 'radius_deg': 8.0, 'albedo_factor': 0.6}],
     },
     'bodies.disc_texture': {
@@ -97,8 +97,8 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     },
     'bodies.transits': [
         {
-            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_px': 3.0, 'albedo_factor': 1.5},
-            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_px': 3.0, 'darkness': 0.8},
+            'moon': {'dv_px': -3.0, 'du_px': 2.0, 'radius_km': 3.0, 'albedo_factor': 1.5},
+            'shadow': {'dv_px': 1.0, 'du_px': 4.0, 'radius_km': 3.0, 'darkness': 0.8},
         }
     ],
     # The atmosphere block is ONE truth key, so the parametrized reachability
@@ -107,20 +107,20 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     # listed, and ``test_atmosphere_sample_covers_every_key`` fails when the
     # block's inventory grows without this sample growing with it.
     'bodies.atmosphere': {
-        'scale_height_px': 2.0,
+        'scale_height_km': 2.0,
         'tau_ref': 1.5,
-        'ref_altitude_px': 1.0,
+        'ref_altitude_km': 1.0,
         'g': 0.6,
         'g2': -0.2,
         'g2_fraction': 0.1,
-        'detached_px': 5.0,
+        'detached_km': 5.0,
         'albedo': 0.4,
         'interior_ramp_amplitude': 0.2,
         'ns_asymmetry_amplitude': 0.3,
         'ns_falloff_ratio': 1.8,
         'axis_tilt_deg': 12.0,
         'sector_sharpness_gradient': 0.5,
-        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_px': 2.5, 'amplitude': 0.35}],
+        'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_km': 2.5, 'amplitude': 0.35}],
     },
     'bodies.shading': 'gouraud',
     'bodies.pose_scatter': {'sigma_deg': 2.0},
@@ -213,9 +213,9 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'shape_model': 'polyhedral_mesh',
                 'center_v': 40.0,
                 'center_u': 40.0,
-                'semi_a_px': 15.0,
-                'semi_b_px': 13.0,
-                'semi_c_px': 13.0,
+                'semi_a_km': 15.0,
+                'semi_b_km': 13.0,
+                'semi_c_km': 13.0,
                 'range_km': 500000.0,
                 'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
                 'mesh_seed': 3,
@@ -232,9 +232,9 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': 'ROUND',
                 'center_v': 70.0,
                 'center_u': 24.0,
-                'semi_a_px': 10.0,
-                'semi_b_px': 9.0,
-                'semi_c_px': 9.0,
+                'semi_a_km': 10.0,
+                'semi_b_km': 9.0,
+                'semi_c_km': 9.0,
                 'range_km': 800000.0,
                 'crater_fill': _TRUTH_SAMPLES['bodies.crater_fill'],
                 'crater_min_radius': _TRUTH_SAMPLES['bodies.crater_min_radius'],
@@ -258,8 +258,8 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'name': _WITHHELD_BODY,
                 'center_v': 20.0,
                 'center_u': 76.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
                 'range_km': 600000.0,
                 'navigable': _TRUTH_SAMPLES['bodies.navigable'],
             },
@@ -886,24 +886,14 @@ def test_an_unnamed_body_after_a_withheld_one_keeps_its_scene_name() -> None:
                 'navigable': False,
                 'center_v': 20.0,
                 'center_u': 20.0,
-                'semi_a_px': 5.0,
-                'semi_b_px': 5.0,
+                'semi_a_km': 5.0,
+                'semi_b_km': 5.0,
             },
-            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0},
+            {'center_v': 60.0, 'center_u': 60.0, 'semi_a_km': 5.0, 'semi_b_km': 5.0},
         ]
     )
     view = _nav(scene)
     assert [body.name for body in view.bodies or ()] == ['SIM-BODY-2']
-
-
-def test_a_default_range_ignores_a_withheld_body_before_it() -> None:
-    """A body without a range keeps the default range of its scene position."""
-    body = {'center_v': 60.0, 'center_u': 60.0, 'semi_a_px': 5.0, 'semi_b_px': 5.0}
-    withheld = {**body, 'navigable': False, 'center_v': 20.0, 'center_u': 20.0}
-    scene = frame_scene(bodies=[withheld, body])
-    typed = parse_scene(scene, source='boundary_probe')
-    expected = body_range_km(typed, 1, scene_readout(typed))
-    assert _nav(scene).body_range_km(0) == pytest.approx(expected)
 
 
 def test_a_withheld_body_is_drawn() -> None:
@@ -972,8 +962,8 @@ def test_no_string_reachable_from_the_navigator_holds_a_withheld_bodys_name() ->
 def test_the_navigator_view_cannot_be_changed() -> None:
     """The navigator view is frozen, so navigator code cannot change the scene through it."""
     body: IdealizedBody = (_nav(_truth_exercising_scene()).bodies or ())[0]
-    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_px'):
-        body.semi_a_px = 999.0  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError, match='semi_a_km'):
+        body.semi_a_km = 999.0  # type: ignore[misc]
 
 
 def _ringlet(**keys: Any) -> dict[str, Any]:
@@ -1020,3 +1010,44 @@ def test_an_unnamed_ring_feature_after_a_withheld_one_keeps_its_scene_name() -> 
         'RING-FEATURE-2',
         'RING-FEATURE-1',
     ]
+
+
+def test_nav_override_rename_keeps_the_original_bodys_table_radii() -> None:
+    """A rename to an uncataloged name leaves the axes omitted by the override at the original's."""
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'CUSTOM'}})
+    entry = scene['bodies'][0]
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        entry.pop(key, None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.name == 'CUSTOM'
+    assert body.semi_axes_km() == pytest.approx((762.4, 765.0, 763.1))
+
+
+def test_nav_override_rename_to_a_cataloged_name_keeps_the_original_axes() -> None:
+    """An uncataloged body keeps its own axes when renamed to a cataloged body."""
+    scene = body_scene(
+        body={
+            'name': 'MYSTERY',
+            'range_km': 500000.0,
+            'semi_a_km': 20.0,
+            'semi_b_km': 30.0,
+            'nav_override': {'name': 'RHEA'},
+        }
+    )
+    scene['bodies'][0].pop('semi_c_km', None)
+    body = (_nav(scene).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((20.0, 30.0, 20.0))
+
+
+def test_nav_override_rename_keeps_the_axes_of_the_active_configuration(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A rename to the same name keeps the radii given to the body by the active configuration."""
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
+    )
+    scene = body_scene(body={'range_km': 500000.0, 'nav_override': {'name': 'RHEA'}})
+    for key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
+        scene['bodies'][0].pop(key, None)
+    body = (build_nav_params(parse_scene(scene, source='boundary_probe'), config).bodies or ())[0]
+    assert body.semi_axes_km() == pytest.approx((70.0, 90.0, 80.0))

@@ -63,7 +63,7 @@ _RADIUS = 55.0
 # to the right), so the mirror plane runs along u and maps +v onto -v -- the
 # hemispheres the ns_* keys split on.
 _ILLUMINATION_DEG = 90.0
-_BASE_ATMOSPHERE: dict[str, Any] = {'scale_height_px': 7.0, 'tau_ref': 3.0, 'g': 0.4}
+_BASE_ATMOSPHERE: dict[str, Any] = {'scale_height_km': 7.0, 'tau_ref': 3.0, 'g': 0.4}
 # Image-plane distance from the equator, in pixels, beyond which the
 # hemispheric keys apply at their full stated value on the disc.
 _BLEND_EDGE_PX = math.sin(math.radians(HEMISPHERE_BLEND_HALF_WIDTH_DEG)) * _RADIUS
@@ -105,9 +105,9 @@ def _render_body(
         'name': 'HAZE',
         'center_v': _CENTER,
         'center_u': _CENTER,
-        'semi_a_px': semi_a,
-        'semi_b_px': semi_b,
-        'semi_c_px': semi_a,
+        'semi_a_km': semi_a,
+        'semi_b_km': semi_b,
+        'semi_c_km': semi_a,
         'rotation_z': rotation_z_deg,
         'anti_aliasing': 1.0,
         'atmosphere': atmosphere,
@@ -253,7 +253,9 @@ def _disc_mean(img: NDArrayFloatType, *, southern: bool) -> float:
 
 def test_plain_atmosphere_block_carries_no_structure() -> None:
     """A block naming no structure key leaves the spec's structure at None."""
-    spec = atmosphere_spec_from_block(_block(dict(_BASE_ATMOSPHERE)), grid=RenderGrid((64, 64)))
+    spec = atmosphere_spec_from_block(
+        _block(dict(_BASE_ATMOSPHERE)), grid=RenderGrid((64, 64)), km_per_pixel=1.0
+    )
     assert spec is not None
     assert spec.structure is None
 
@@ -267,26 +269,40 @@ def test_any_structure_key_builds_a_structure(key: str) -> None:
         'ns_falloff_ratio': 1.5,
         'axis_tilt_deg': 5.0,
         'sector_sharpness_gradient': 0.3,
-        'cloud_blobs': [{'center_vu': [0.0, 0.0], 'sigma_px': 3.0, 'amplitude': 0.2}],
+        'cloud_blobs': [{'center_vu': [0.0, 0.0], 'sigma_km': 3.0, 'amplitude': 0.2}],
     }
     spec = atmosphere_spec_from_block(
-        _block(_with(**{key: sample[key]})), grid=RenderGrid((64, 64))
+        _block(_with(**{key: sample[key]})), grid=RenderGrid((64, 64)), km_per_pixel=1.0
     )
     assert spec is not None
     assert spec.structure is not None
 
 
-def test_structure_scales_cloud_pixel_lengths_by_oversample() -> None:
-    """Cloud positions and widths are grid pixels, so oversampling scales them."""
+def test_structure_scales_cloud_offsets_with_the_render_grid() -> None:
+    """A cloud's center offset is in detector pixels, so oversampling scales it."""
     structure = haze_structure_from_block(
-        _block(_with(cloud_blobs=[{'center_vu': [4.0, -2.0], 'sigma_px': 3.0, 'amplitude': 0.2}])),
+        _block(_with(cloud_blobs=[{'center_vu': [4.0, -2.0], 'sigma_km': 3.0, 'amplitude': 0.2}])),
         grid=RenderGrid((64, 64), 4),
+        km_per_pixel=1.0,
     )
     assert structure is not None
     blob = structure.cloud_blobs[0]
     assert blob.center_v == pytest.approx(16.0)
     assert blob.center_u == pytest.approx(-8.0)
-    assert blob.sigma_px == pytest.approx(12.0)
+
+
+def test_a_cloud_sigma_in_pixels_falls_in_proportion_to_the_range() -> None:
+    """The same ``sigma_km`` at twice the range spans half the pixels."""
+    sigmas = []
+    for range_km in (1.0e6, 2.0e6):
+        structure = haze_structure_from_block(
+            _block(_with(cloud_blobs=[{'sigma_km': 300.0, 'amplitude': 0.2}])),
+            grid=RenderGrid((64, 64)),
+            km_per_pixel=range_km * 6.0e-6,
+        )
+        assert structure is not None
+        sigmas.append(structure.cloud_blobs[0].sigma_px)
+    assert sigmas[1] == pytest.approx(sigmas[0] / 2.0, rel=1e-12)
 
 
 def test_structure_keeps_dimensionless_fields_unscaled() -> None:
@@ -294,6 +310,7 @@ def test_structure_keeps_dimensionless_fields_unscaled() -> None:
     structure = haze_structure_from_block(
         _block(_with(ns_falloff_ratio=1.6, axis_tilt_deg=8.0, ns_asymmetry_amplitude=0.25)),
         grid=RenderGrid((64, 64), 4),
+        km_per_pixel=1.0,
     )
     assert structure is not None
     assert structure.ns_falloff_ratio == pytest.approx(1.6)
@@ -718,7 +735,7 @@ def test_halo_falloff_length_follows_the_latitude_of_the_limb_beneath_it(ratio: 
     latitude ``v / R``, which ignores the altitude, both miss it inside the
     band.
     """
-    nominal = float(_BASE_ATMOSPHERE['scale_height_px'])
+    nominal = float(_BASE_ATMOSPHERE['scale_height_km'])
     tau_ref = float(_BASE_ATMOSPHERE['tau_ref'])
     _img, halo = _render_body(
         _with(ns_falloff_ratio=ratio),
@@ -807,7 +824,7 @@ def test_cloud_blob_brightens_the_disc_where_it_was_placed() -> None:
     Placed on the anti-sunward interior, where the disc is dim.
     """
     center_v, center_u = -18.0, -28.0
-    blob = {'center_vu': [center_v, center_u], 'sigma_px': 5.0, 'amplitude': 0.25}
+    blob = {'center_vu': [center_v, center_u], 'sigma_km': 5.0, 'amplitude': 0.25}
     plain = _render(dict(_BASE_ATMOSPHERE))
     clouded = _render(_with(cloud_blobs=[blob]))
     delta = clouded - plain
@@ -823,7 +840,7 @@ def test_cloud_blob_stays_inside_the_silhouette() -> None:
     A cloud is on the body; letting one leak past the silhouette would add
     brightness the body mask and depth truth know nothing about.
     """
-    blob = {'center_vu': [0.0, _RADIUS], 'sigma_px': 6.0, 'amplitude': 0.4}
+    blob = {'center_vu': [0.0, _RADIUS], 'sigma_km': 6.0, 'amplitude': 0.4}
     plain = _render(dict(_BASE_ATMOSPHERE))
     clouded = _render(_with(cloud_blobs=[blob]))
     v_rel, u_rel = _offsets()
@@ -851,7 +868,7 @@ def test_validator_accepts_every_structure_key() -> None:
             ns_falloff_ratio=1.4,
             axis_tilt_deg=-6.0,
             sector_sharpness_gradient=0.5,
-            cloud_blobs=[{'center_vu': [1.0, 2.0], 'sigma_px': 2.0, 'amplitude': 0.1}],
+            cloud_blobs=[{'center_vu': [1.0, 2.0], 'sigma_km': 2.0, 'amplitude': 0.1}],
         )
     )
     assert validate_sim_params(scene, source='probe')['bodies'][0]['atmosphere']
@@ -877,7 +894,7 @@ def test_validator_rejects_an_unknown_cloud_blob_key() -> None:
     # under test; the scene layer names a pixel pair `vu` and an oops uv `uv`,
     # so this is the typo an author actually makes.
     scene = _scene_with_atmosphere(
-        _with(cloud_blobs=[{'center_uv': [0.0, 0.0], 'sigma_px': 2.0, 'amplitude': 0.1}])
+        _with(cloud_blobs=[{'center_uv': [0.0, 0.0], 'sigma_km': 2.0, 'amplitude': 0.1}])
     )
     with pytest.raises(SimSceneValidationError, match='unknown keys'):
         validate_sim_params(scene, source='probe')
@@ -885,7 +902,7 @@ def test_validator_rejects_an_unknown_cloud_blob_key() -> None:
 
 def test_validator_requires_a_cloud_blob_amplitude() -> None:
     """A cloud with no amplitude has no rendered effect, so it fails."""
-    scene = _scene_with_atmosphere(_with(cloud_blobs=[{'sigma_px': 2.0}]))
+    scene = _scene_with_atmosphere(_with(cloud_blobs=[{'sigma_km': 2.0}]))
     with pytest.raises(SimSceneValidationError, match=r"missing required keys: \['amplitude'\]"):
         validate_sim_params(scene, source='probe')
 
@@ -893,7 +910,7 @@ def test_validator_requires_a_cloud_blob_amplitude() -> None:
 def test_validator_rejects_a_malformed_cloud_blob_center() -> None:
     """A cloud center must be a two-element offset pair."""
     scene = _scene_with_atmosphere(
-        _with(cloud_blobs=[{'center_vu': [1.0], 'sigma_px': 2.0, 'amplitude': 0.1}])
+        _with(cloud_blobs=[{'center_vu': [1.0], 'sigma_km': 2.0, 'amplitude': 0.1}])
     )
     with pytest.raises(SimSceneValidationError, match='center_vu'):
         validate_sim_params(scene, source='probe')

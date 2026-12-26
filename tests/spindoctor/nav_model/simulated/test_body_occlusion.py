@@ -16,6 +16,9 @@ import pytest
 from tests.shims import bare_nav_context
 from tests.spindoctor.nav_model.simulated.body_fixtures import (
     LIMB_SIZE,
+    NAC_RAD_PER_PX,
+    body_km,
+    body_scale,
     large_body,
     limb_feature,
     limb_obs,
@@ -75,16 +78,18 @@ def _scene_entry(body: IdealizedBody) -> dict[str, Any]:
 
 def _near_sibling(**overrides: Any) -> IdealizedBody:
     """A nearer sibling sphere overlapping the large_body silhouette, as a mesh."""
+    range_km = overrides.get('range_km', 500000.0)
+    radius_km = body_km(overrides.pop('radius_px', 50.0), range_km)
     params: dict[str, Any] = {
         'name': 'DIONE',
         'shape_model': 'polyhedral_mesh',
         'mesh_lumpiness': 0.0,
         'center_v': LIMB_SIZE / 2.0,
         'center_u': LIMB_SIZE / 2.0 + 55.0,
-        'semi_a_px': 50.0,
-        'semi_b_px': 50.0,
-        'semi_c_px': 50.0,
-        'range_km': 500000.0,
+        'semi_a_km': radius_km,
+        'semi_b_km': radius_km,
+        'semi_c_km': radius_km,
+        'range_km': range_km,
     }
     params.update(overrides)
     return IdealizedBody(**params)
@@ -149,9 +154,7 @@ def test_deeply_occluded_limb_is_not_emitted() -> None:
     body = large_body(range_km=700000.0)
     # A nearer sibling almost concentric with and larger than the body
     # hides nearly the whole silhouette boundary.
-    occluder = _near_sibling(
-        center_u=LIMB_SIZE / 2.0 + 8.0, semi_a_px=75.0, semi_b_px=75.0, semi_c_px=75.0
-    )
+    occluder = _near_sibling(center_u=LIMB_SIZE / 2.0 + 8.0, radius_px=75.0)
     limb = limb_feature(limb_obs(), body, sibling_bodies=[occluder])
     assert limb is None
 
@@ -160,7 +163,15 @@ def test_occluded_terminator_fraction_drops() -> None:
     """Sibling occlusion also reduces the terminator's visible-arc fraction."""
     body = large_body(range_km=700000.0)
     obs = limb_obs(phase_angle=90.0)
-    model_alone = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model_alone = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=body_scale(body),
+        rad_per_px=NAC_RAD_PER_PX,
+    )
     model_alone.create_model()
     alone = next(
         f
@@ -168,7 +179,14 @@ def test_occluded_terminator_fraction_drops() -> None:
         if f.feature_type.name == 'TERMINATOR_ARC'
     )
     model_occ = NavModelBodySimulated(
-        'body', obs, body.name_at(0), body, sibling_bodies=[_near_sibling()], sun=obs.nav_params.sun
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sibling_bodies=[_near_sibling()],
+        sun=obs.nav_params.sun,
+        km_per_pixel=body_scale(body),
+        rad_per_px=NAC_RAD_PER_PX,
     )
     model_occ.create_model()
     occluded = next(
@@ -208,6 +226,8 @@ def _disc_feature(
         body_params,
         sibling_bodies=sibling_bodies,
         sun=obs.nav_params.sun,
+        km_per_pixel=body_scale(body_params),
+        rad_per_px=NAC_RAD_PER_PX,
     )
     model.create_model()
     return next(
@@ -455,10 +475,23 @@ def test_occluder_mask_covers_the_margin() -> None:
     """A nearer sibling straddling the frame edge is drawn into the margin too."""
     obs = limb_obs()
     body = large_body(center_u=LIMB_SIZE / 2.0 - 40.0, range_km=1.0e6)
-    sibling = _near_sibling(center_u=0.5, center_v=LIMB_SIZE / 2.0, semi_a_px=20.0)
-    sibling = dataclasses.replace(sibling, semi_b_px=20.0, semi_c_px=20.0)
+    radius_km = body_km(20.0, 500000.0)
+    sibling = _near_sibling(
+        center_u=0.5,
+        center_v=LIMB_SIZE / 2.0,
+        semi_a_km=radius_km,
+        semi_b_km=radius_km,
+        semi_c_km=radius_km,
+    )
     model = NavModelBodySimulated(
-        'body', obs, body.name_at(0), body, sibling_bodies=[sibling], sun=obs.nav_params.sun
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sibling_bodies=[sibling],
+        sun=obs.nav_params.sun,
+        km_per_pixel=body_scale(body),
+        rad_per_px=NAC_RAD_PER_PX,
     )
     model.create_model()
     mask = model._occluder_mask

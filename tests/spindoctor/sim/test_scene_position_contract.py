@@ -60,7 +60,7 @@ def _titan() -> dict[str, Any]:
     return _sphere(
         'TITAN',
         range_km=20.0 / resolve_frame_rad_per_px('coiss_nac', 1),
-        atmosphere={'scale_height_px': 4.0, 'tau_ref': 1.0, 'g': 0.0},
+        atmosphere={'scale_height_km': 4.0, 'tau_ref': 1.0, 'g': 0.0},
     )
 
 
@@ -137,7 +137,16 @@ def _models(kind: str, obs: ObsSim) -> list[NavModel]:
     """The simulated navigation models a scene of ``kind`` builds."""
     if kind == 'body':
         assert obs.nav_params.bodies is not None
-        return [NavModelBodySimulated('body', obs, 'BODY', obs.nav_params.bodies[0])]
+        return [
+            NavModelBodySimulated(
+                'body',
+                obs,
+                'BODY',
+                obs.nav_params.bodies[0],
+                km_per_pixel=obs.nav_params.body_km_per_pixel(0),
+                rad_per_px=obs.nav_params.rad_per_px(),
+            )
+        ]
     if kind == 'titan':
         return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
     return NavModelRings.instances_for_obs(obs, config=DEFAULT_CONFIG)

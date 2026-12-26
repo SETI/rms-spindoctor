@@ -541,7 +541,7 @@ class EntryList(QWidget):
     """The entries of a list of typed blocks: a group of generated rows per entry.
 
     Each entry has a button that removes it, and the list a button that adds an entry
-    with every key unset, or with the values of :attr:`new_entry`.  The scene carries the
+    with every key unset, or with the values that :attr:`new_entry` returns.  The scene carries the
     list while it has an entry, and an empty list loaded from a scene is kept until the
     operator edits the list.
 
@@ -578,9 +578,10 @@ class EntryList(QWidget):
         self.remove_buttons: list[QPushButton] = []
         # Whether the scene carries the list while it is empty.
         self._kept_empty = False
-        #: The values of an entry that the add button appends, or None for an entry with
-        #: every key unset; a panel sets them for an entry that needs a key to be valid.
-        self.new_entry: Mapping[str, Any] | None = None
+        #: Returns the values of the entry appended by the add button, read when the button
+        #: is clicked, or None for an entry with every key unset; a panel sets it for an
+        #: entry that needs a key to be valid.
+        self.new_entry: Callable[[], Mapping[str, Any] | None] | None = None
         self._sync_remove_list()
 
     def _sync_remove_list(self) -> None:
@@ -687,8 +688,8 @@ class EntryList(QWidget):
             controls.mark_refused(inner_reasons(dict(reasons), entry))
 
     def _on_add(self) -> None:
-        """Add an entry showing :attr:`new_entry`."""
-        self._append(self.new_entry)
+        """Add an entry showing the values that :attr:`new_entry` returns."""
+        self._append(None if self.new_entry is None else self.new_entry())
         self.edited.emit()
 
     def _on_remove(self, group: QGroupBox) -> None:

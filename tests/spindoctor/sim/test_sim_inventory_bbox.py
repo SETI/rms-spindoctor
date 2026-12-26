@@ -43,9 +43,9 @@ def _scene() -> dict[str, Any]:
         'name': 'SLAB',
         'center_v': _CENTER,
         'center_u': _CENTER,
-        'semi_a_px': _SEMI_MAJOR,
-        'semi_b_px': _SEMI_MINOR,
-        'semi_c_px': _SEMI_MINOR,
+        'semi_a_km': _SEMI_MAJOR,
+        'semi_b_km': _SEMI_MINOR,
+        'semi_c_km': _SEMI_MINOR,
         'rotation_z': _ROTATION_Z_DEG,
         'anti_aliasing': 0.0,
     }

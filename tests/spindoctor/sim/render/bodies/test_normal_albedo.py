@@ -76,7 +76,7 @@ def _mesh(**keys: Any) -> dict[str, Any]:
 
 def _hazy(**keys: Any) -> dict[str, Any]:
     """A sphere with a haze layer whose glow reaches past the limb."""
-    return _ellipsoid(atmosphere={'scale_height_px': 2.0, 'tau_ref': 0.5}, **keys)
+    return _ellipsoid(atmosphere={'scale_height_km': 2.0, 'tau_ref': 0.5}, **keys)
 
 
 def _drawn(
@@ -378,7 +378,7 @@ def test_a_phase_curve_ending_at_180_degrees_has_no_disc_reflectance_there() -> 
 
 def test_a_triaxial_moon_draws_the_curve_disc_reflectance() -> None:
     """A 20 by 10 by 20 RHEA at 120 degrees of phase and 90 of illumination has the curve's mean."""
-    body = _ellipsoid(name='RHEA', semi_b_px=10.0)
+    body = _ellipsoid(name='RHEA', semi_b_km=10.0)
     image, _ = _drawn(body, illumination=90.0, phase=120.0)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
     assert float(image.sum() / (np.pi * 20.0 * 10.0)) == pytest.approx(expected, rel=0.02)
@@ -398,7 +398,7 @@ def test_a_mesh_moon_seen_face_on_draws_the_curve_disc_reflectance() -> None:
     The normalizing drawing is sized from the outline the pose casts, which is as wide as
     the other two axes, so it is sampled as the render samples the body.
     """
-    body = _mesh(name='RHEA', semi_c_px=1.0, anti_aliasing=0.0)
+    body = _mesh(name='RHEA', semi_c_km=1.0, anti_aliasing=0.0)
     image, info = _drawn(body, illumination=0.0, phase=120.0)
     expected = phase_curve_disc_reflectance(_rhea_curve(), np.radians(120.0))
     area = float(info['coverage'].coverage.sum())
@@ -453,7 +453,7 @@ def test_a_thin_crescent_on_a_finer_render_grid_draws_the_curve_disc_reflectance
     """A 20 px RHEA crescent at 175 degrees of phase on a factor-2 grid has the curve's mean."""
     clear_ellipsoid_shape_caches()
     image = np.zeros((2 * _SIZE, 2 * _SIZE))
-    body = disc_body(64.0, 64.0, 20.0, name='RHEA', semi_b_px=19.8)
+    body = disc_body(64.0, 64.0, 20.0, name='RHEA', semi_b_km=19.8)
     render_single_body(
         image,
         lit_body(body, illumination_angle=0.0, phase_angle=175.0),
@@ -485,7 +485,7 @@ def _drawn_on_finer_grid(body: dict[str, Any], *, size: int, factor: int, phase:
         body_streams_seed=7,
         grid=RenderGrid((size, size), factor=factor),
     )
-    return float(image.sum() / factor**2 / (np.pi * body['semi_a_px'] ** 2))
+    return float(image.sum() / factor**2 / (np.pi * body['semi_a_km'] ** 2))
 
 
 def test_a_small_moon_with_a_phase_curve_renders_on_its_fine_grid() -> None:
@@ -862,7 +862,7 @@ def test_a_body_named_saturn_takes_the_exponent_of_the_nearest_curve() -> None:
 
 def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_curve() -> None:
     """The resolution of a camera that has no effective wavelength is the default curve's."""
-    assert effective_wavelength_nm('vgiss_1_nac', None) is None
+    assert effective_wavelength_nm(None, None) is None
     assert _photometry(_ellipsoid(name='SATURN'), wavelength=None).curve is _saturn_curve()
 
 
@@ -939,9 +939,9 @@ def test_a_mesh_body_takes_no_curve_coefficient() -> None:
     mesh = {
         'name': 'SATURN',
         'shape_model': 'polyhedral_mesh',
-        'semi_a_px': 12.0,
-        'semi_b_px': 10.0,
-        'semi_c_px': 9.0,
+        'semi_a_km': 12.0,
+        'semi_b_km': 10.0,
+        'semi_c_km': 9.0,
         'mesh_lumpiness': 0.3,
         'mesh_seed': 5,
     }
@@ -992,3 +992,52 @@ def test_the_editor_shows_the_law_the_renderer_resolves() -> None:
     values = body_effective_values(raw, 0)
     assert values['minnaert_k'] == placed.body.photometry.minnaert_k
     assert values['minnaert_k'] == _saturn_curve(462.86494).minnaert_k
+
+
+def _placed_saturn_exponent(instrument: str, filter_name: str | None) -> float:
+    """The Minnaert exponent of a Saturn drawn on ``instrument`` through ``filter_name``."""
+    raw = frame_scene(size=_SIZE, bodies=[_ellipsoid(name='SATURN')])
+    raw['instrument'] = instrument
+    if filter_name is not None:
+        raw['detector'] = {'filter': filter_name}
+    raw['sun'] = {'illumination_angle': 0.0, 'phase_angle': 30.0}
+    scene = typed_scene(raw)
+    grid = resolve_render_settings(scene, preview=False).grid
+    placed = place_scene_body(
+        scene, 0, grid=grid, preview=False, pointing=scene_pointing(scene, grid)
+    )
+    return float(placed.body.photometry.minnaert_k)
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'curve_nm'),
+    [
+        ('vgiss_1_nac', 'BLUE', 462.86494),
+        ('vgiss_2_wac', 'GREEN', 568.21414),
+        ('vgiss_2_nac', 'ORANGE', 633.81717),
+    ],
+    ids=['blue', 'green', 'orange'],
+)
+def test_a_voyager_scene_in_a_filter_takes_the_curve_nearest_its_wavelength(
+    instrument: str, filter_name: str, curve_nm: float
+) -> None:
+    """The Voyager filters' center wavelengths (480, 585, and 615 nm) pick the three curves."""
+    assert _placed_saturn_exponent(instrument, filter_name) == _saturn_curve(curve_nm).minnaert_k
+
+
+@pytest.mark.parametrize(
+    ('filter_name', 'curve_nm'),
+    [('VIOLET', 462.86494), ('GREEN', 568.21414), ('RED', 633.81717)],
+    ids=['violet', 'green', 'red'],
+)
+def test_a_galileo_scene_in_a_filter_takes_the_curve_nearest_its_wavelength(
+    filter_name: str, curve_nm: float
+) -> None:
+    """The Galileo filters' center wavelengths (404, 559, and 671 nm) pick the three curves."""
+    assert _placed_saturn_exponent('gossi', filter_name) == _saturn_curve(curve_nm).minnaert_k
+
+
+def test_a_lorri_scene_takes_the_curve_nearest_the_pivot_wavelength() -> None:
+    """LORRI's pivot wavelength, 607.6 nm, lies nearest the CL1+CL2 curve at 633.8 nm."""
+    assert effective_wavelength_nm('nhlorri', None) == 607.6
+    assert _placed_saturn_exponent('nhlorri', None) == _saturn_curve(633.81717).minnaert_k

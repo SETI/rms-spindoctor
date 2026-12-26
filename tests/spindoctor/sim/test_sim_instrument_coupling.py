@@ -98,9 +98,9 @@ def _lit_body_scene(instrument: str, *, size: int = 64) -> dict[str, Any]:
                 'name': 'B',
                 'center_v': size / 2,
                 'center_u': size / 2,
-                'semi_a_px': size * 0.3,
-                'semi_b_px': size * 0.25,
-                'semi_c_px': size * 0.25,
+                'semi_a_km': size * 0.3,
+                'semi_b_km': size * 0.25,
+                'semi_c_km': size * 0.25,
                 'photometric_law': 'lambert',
             }
         ],

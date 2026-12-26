@@ -75,6 +75,7 @@ from spindoctor.schema.errors import RangeError
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.declare import (
     EditorHint,
+    EditorTextHint,
     FloatWithin,
     IntWithin,
     NonEmptyStr,
@@ -103,7 +104,6 @@ from spindoctor.support.time import utc_to_et
 __all__ = [
     'BODY_SHAPE_KEYS',
     'CURRENT_SCHEMA_VERSION',
-    'DEFAULT_BODY_KM_PER_PIXEL',
     'DEFAULT_EXPOSURE_SEC',
     'DEFAULT_SHAPE_MODEL',
     'MIN_FRAME_SIZE_PX',
@@ -119,9 +119,9 @@ __all__ = [
     'ShapeClass',
     'ShapeModel',
     'body_km_per_pixel',
-    'body_range_km',
     'frame_rad_per_px',
     'ring_km_per_pixel',
+    'table_semi_axes_km',
 ]
 
 #: The scene format version every scene is written in.
@@ -152,13 +152,6 @@ BODY_SHAPE_KEYS: tuple[str, ...] = (
     'shape_class_hint',
 )
 """The body keys that become an entry of the navigator's body definitions for the run."""
-#: The km per pixel of a body that has neither a range nor an entry in the body-shape table.
-#: The navigator drops a limb whose shape residual is over 3 px, and a body that the table
-#: does not list has a residual of 2 km, so a finer scale would drop the limb for a reason
-#: that has nothing to do with the scene.
-DEFAULT_BODY_KM_PER_PIXEL = 10.0
-#: The order factor of such a body: each later entry sits this fraction of its range farther.
-_ORDER_STEP = 1.0e-3
 #: The shape of a body that leaves ``shape_model`` out.
 DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
 #: The fewest latitude bands a mesh can have.
@@ -293,9 +286,9 @@ class IdealizedBody:
         shape_model: The body's shape.
         center_v: The body center's v, in pixels.
         center_u: The body center's u, in pixels.
-        semi_a_px: Semi-axis a, in pixels.
-        semi_b_px: Semi-axis b, in pixels.
-        semi_c_px: Semi-axis c, in pixels.
+        semi_a_km: Semi-axis a, in km.
+        semi_b_km: Semi-axis b, in km.
+        semi_c_km: Semi-axis c, in km.
         rotation_z: An ellipsoid body's in-plane rotation, in degrees.
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
         sub_observer_lon_deg: An ellipsoid body's turn about its pole, as the sub-observer
@@ -343,27 +336,34 @@ class IdealizedBody:
         editor=EditorHint(minimum=-10000.0, maximum=20000.0, decimals=1),
         label='Center u (pixel corner)',
     )
-    semi_a_px: Positive | None = optional(
+    semi_a_km: Positive | None = optional(
         'idealized',
-        "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
+        "Semi-axis a, in km: half the body's extent along v before ``rotation_z`` "
         "turns it. The body's pole lies along it.",
-        when_absent="the body's value",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis a (px)',
+        when_absent=(
+            "the body's value, or for a body named in the body-shape table the table's third radius"
+        ),
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
+        label='Semi-axis a (km)',
     )
-    semi_b_px: Positive | None = optional(
+    semi_b_km: Positive | None = optional(
         'idealized',
-        "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        when_absent="the body's value",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis b (px)',
+        "Semi-axis b, in km: half the body's extent along u before ``rotation_z`` turns it.",
+        when_absent=(
+            "the body's value, or for a body named in the body-shape table the table's first radius"
+        ),
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
+        label='Semi-axis b (km)',
     )
-    semi_c_px: Positive | None = optional(
+    semi_c_km: Positive | None = optional(
         'idealized',
-        "Semi-axis c, in pixels: half the body's depth along the line of sight.",
-        when_absent='the smaller of semi_a_px and semi_b_px',
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis c (px)',
+        "Semi-axis c, in km: half the body's depth along the line of sight.",
+        when_absent=(
+            "the body's value, or for a body named in the body-shape table the table's "
+            'second radius, or the smaller of semi_a_km and semi_b_km'
+        ),
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
+        label='Semi-axis c (km)',
     )
     rotation_z: Float | None = optional(
         'idealized',
@@ -398,13 +398,9 @@ class IdealizedBody:
         'idealized',
         "The body's distance from the observer, in km. A nearer body is drawn in front of "
         "a farther one, and a scene's ``spk_error`` moves each body in inverse proportion "
-        "to it. The range times the frame's angular pixel scale is the body's km per pixel.",
-        when_absent=(
-            "the range at which the mean of the body-shape table's radii for the name spans "
-            "the mean of the body's semi-axes in pixels; a body that the table does not list "
-            'sits at the range where one pixel spans 10 km, and the entry order puts the '
-            'earlier entry nearer'
-        ),
+        "to it. The range times the frame's angular pixel scale is the body's km per pixel, "
+        'which sets its size in pixels. A body entry states it.',
+        when_absent="the body's value",
         editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
     )
     mesh_lumpiness: MeshLumpiness | None = optional(
@@ -518,6 +514,7 @@ class IdealizedBody:
         camera_projection: CameraProjection | None,
         frame_shape_vu: tuple[int, int],
         rad_per_px: float,
+        config: Config | None = None,
     ) -> BodyView | None:
         """The pinhole camera that sees the body, or None for the orthographic view.
 
@@ -533,6 +530,8 @@ class IdealizedBody:
             camera_projection: The scene's ``camera_projection``, or None for ``auto``.
             frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
             rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
+            config: The configuration whose body-shape table gives a named body's radii;
+                the default one when None.
 
         Returns:
             The view, in frame pixels, or None for the orthographic view and for an unknown
@@ -544,7 +543,7 @@ class IdealizedBody:
         center_v, center_u = self.center_vu(frame_shape_vu)
         axis_dv = center_v - frame_shape_vu[0] / 2.0
         axis_du = center_u - frame_shape_vu[1] / 2.0
-        semi_axes_px = self.semi_axes_px()
+        semi_axes_px = self.semi_axes_px(self.required_range_km() * rad_per_px, config)
         mode: CameraProjection = 'auto' if camera_projection is None else camera_projection
         reach = max(semi_axes_px)
         # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
@@ -589,22 +588,67 @@ class IdealizedBody:
             rad_per_px=rad_per_px,
         )
 
-    def semi_axes_px(self) -> tuple[float, float, float]:
-        """The body's three semi-axes, in pixels, with semi-axis c at its default.
+    def semi_axes_km(self, config: Config | None = None) -> tuple[float, float, float]:
+        """The body's three semi-axes, in km.
+
+        A key stated by the entry is used.  A key left out of it comes from the body-shape
+        table when the body's name is listed there with radii (see :func:`table_semi_axes_km`),
+        and semi-axis c otherwise defaults to the smaller of a and b.
+
+        Parameters:
+            config: The configuration whose body-shape table is read; the default one when
+                None.
 
         Returns:
-            Semi-axes a, b, and c.  Semi-axis c defaults to the smaller of a and b.
+            Semi-axes a, b, and c.
 
         Raises:
-            ValueError: If semi-axis a or b is unset.  A body entry requires both, so
-                only a ``nav_override`` read on its own lacks them.
+            ValueError: If semi-axis a or b is not stated and the table does not list the body.
+                A body entry requires both unless the table gives them, so only a
+                ``nav_override`` read on its own lacks them.
         """
-        if self.semi_a_px is None or self.semi_b_px is None:
-            raise ValueError('a body needs semi_a_px and semi_b_px to give its semi-axes')
-        semi_c_px = self.semi_c_px
-        if semi_c_px is None:
-            semi_c_px = min(self.semi_a_px, self.semi_b_px)
-        return self.semi_a_px, self.semi_b_px, semi_c_px
+        table = table_semi_axes_km(self.name, config)
+        semi_a = self.semi_a_km if self.semi_a_km is not None or table is None else table[0]
+        semi_b = self.semi_b_km if self.semi_b_km is not None or table is None else table[1]
+        if semi_a is None or semi_b is None:
+            raise ValueError('a body needs semi_a_km and semi_b_km to give its semi-axes')
+        if self.semi_c_km is not None:
+            semi_c = self.semi_c_km
+        elif table is not None:
+            semi_c = table[2]
+        else:
+            semi_c = min(semi_a, semi_b)
+        return float(semi_a), float(semi_b), float(semi_c)
+
+    def semi_axes_px(
+        self, km_per_pixel: float, config: Config | None = None
+    ) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels, at a scale: the one km to pixel conversion.
+
+        Parameters:
+            km_per_pixel: The km spanned by one pixel at the body.
+            config: The configuration whose body-shape table is read; the default one when
+                None.
+
+        Returns:
+            Semi-axes a, b, and c, in km divided by ``km_per_pixel``.
+        """
+        semi_a, semi_b, semi_c = self.semi_axes_km(config)
+        return semi_a / km_per_pixel, semi_b / km_per_pixel, semi_c / km_per_pixel
+
+    def required_range_km(self) -> float:
+        """The body's range, in km.
+
+        Returns:
+            ``range_km``.
+
+        Raises:
+            ValueError: If the entry leaves the range out.  A body entry requires it, so
+                only a ``nav_override`` read on its own lacks it.
+        """
+        if self.range_km is None:
+            raise ValueError('a body needs range_km to give its scale')
+        return float(self.range_km)
 
     def mesh_spec(self) -> MeshBodySpec:
         """The body's mesh shape and pose, with each key left out of the entry at its default.
@@ -637,7 +681,7 @@ def _to_tdb_seconds(value: float | str) -> float:
     if isinstance(value, str):
         try:
             return utc_to_et(value)
-        except ValueError as error:
+        except (ValueError, OverflowError) as error:
             raise RangeError(
                 f'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00 ({error})'
             ) from error
@@ -805,7 +849,7 @@ class IdealizedScene:
         '``2008-01-01T12:00:00``. A ring edge precesses over the time since ``ring_epoch``, '
         'and SPICE gives the Sun distance at it.',
         when_absent='no time, and a ring edge reads 0 TDB seconds',
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Time',
     )
     ring_epoch: ObservationTime | None = optional(
@@ -813,7 +857,7 @@ class IdealizedScene:
         'The epoch of the ring orbits, as TDB seconds or a UTC ISO date-time string: catalog '
         'knowledge both sides read.',
         default=0.0,
-        editor=EditorHint(minimum=-1e10, maximum=1e10, decimals=1),
+        editor=EditorTextHint(example='2008-06-15T12:00:00'),
         label='Ring epoch',
     )
     fit_camera_rotation: Bool | None = optional(
@@ -917,83 +961,49 @@ def frame_rad_per_px(scene: IdealizedScene, readout: FrameReadout) -> float:
     return resolve_frame_rad_per_px(scene.instrument, readout.binning, readout.plate_scale_arcsec)
 
 
-def body_range_km(
-    scene: IdealizedScene,
-    index: int,
-    readout: FrameReadout,
-    config: Config | None = None,
-    *,
-    order: int | None = None,
-) -> float:
-    """The range of the scene's body at ``index``, in km.
+def table_semi_axes_km(
+    name: str | None, config: Config | None = None
+) -> tuple[float, float, float] | None:
+    """The scene's semi-axes, in km, of a body listed with radii in the body-shape table.
 
-    A body with ``range_km`` has it, and the planet that carries a ring system
-    sits at the ring system's range.  A named body that the body-shape table lists with
-    radii sits where the mean of those radii spans the mean of its pixel semi-axes (a, b,
-    and c, with c at its default).  The ratio of means does not depend on which axis is
-    listed first.  Any other body sits where one pixel spans
-    :data:`DEFAULT_BODY_KM_PER_PIXEL` times ``1 + 0.001 * n`` for the body's position n in
-    the full ``bodies`` list, which keeps the entry order as the order of distance.
+    The table's radii are ``[a, b, c]`` along its own axes, with c the pole.  The scene's
+    semi-axis a is the pole, b is the half extent along u, and c is the depth, so table a
+    is the scene's semi-axis b, table b is c, and table c is a.
 
     Parameters:
-        scene: A scene or the navigator's view of it.
-        index: The body's position in the scene's ``bodies`` list.
-        readout: The frame's readout binning and plate scale override.
+        name: The body's ``name`` key, or None when the entry leaves it out.
         config: The configuration whose body-shape table is read; the default one when None.
-        order: The body's position in the scene's full ``bodies`` list, for the default
-            range's step, when ``scene`` leaves out a withheld body; ``index`` when None.
 
     Returns:
-        The range in km.
+        ``(a, b, c)`` for the scene, or None when the name is not in the table or its entry
+        has no radii.
     """
-    body = (scene.bodies or ())[index]
-    if body.range_km is not None:
-        return float(body.range_km)
-    ring = scene.ring_system
-    if (
-        ring is not None
-        and ring.planet is not None
-        and body.name_at(index).upper() == ring.planet.upper()
-    ):
-        return float(ring.range_km)
-    rad_per_px = frame_rad_per_px(scene, readout)
-    table = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape
-    entry = None if body.name is None else table.get(body.name.upper())
-    if (
-        entry is not None
-        and entry.radii_km is not None
-        and body.semi_a_px is not None
-        and body.semi_b_px is not None
-    ):
-        mean_px = sum(body.semi_axes_px()) / 3.0
-        if mean_px > 0.0:
-            return sum(float(r) for r in entry.radii_km) / 3.0 / (mean_px * rad_per_px)
-    return (
-        DEFAULT_BODY_KM_PER_PIXEL
-        / rad_per_px
-        * (1.0 + _ORDER_STEP * (index if order is None else order))
-    )
+    if name is None:
+        return None
+    entry = (DEFAULT_CONFIG if config is None else config).sky.bodies.shape.get(name.upper())
+    if entry is None or entry.radii_km is None:
+        return None
+    table_a, table_b, table_c = (float(radius) for radius in entry.radii_km)
+    return table_c, table_a, table_b
 
 
-def body_km_per_pixel(
-    scene: IdealizedScene, index: int, readout: FrameReadout, config: Config | None = None
-) -> float:
-    """The km one pixel spans at the scene's body at ``index``: its range times the scale.
+def body_km_per_pixel(scene: IdealizedScene, index: int, readout: FrameReadout) -> float:
+    """The km spanned by one pixel at the scene's body at ``index``: its range times the scale.
 
     Parameters:
         scene: A scene or the navigator's view of it.
         index: The body's position in the scene's ``bodies`` list.
         readout: The frame's readout binning and plate scale override.
-        config: The configuration whose body-shape table is read; the default one when None.
 
     Returns:
         The scale in km per pixel.
     """
-    return body_range_km(scene, index, readout, config) * frame_rad_per_px(scene, readout)
+    body = (scene.bodies or ())[index]
+    return body.required_range_km() * frame_rad_per_px(scene, readout)
 
 
 def ring_km_per_pixel(scene: IdealizedScene, readout: FrameReadout) -> float:
-    """The km one ring-plane pixel spans: the system's range times the frame's scale.
+    """The km spanned by one ring-plane pixel: the system's range times the frame's scale.
 
     Parameters:
         scene: A scene or the navigator's view of it, with a ring system.
@@ -1052,13 +1062,13 @@ class NavigatorScene(IdealizedScene):
         """The angle one frame pixel spans, in radians (see :func:`frame_rad_per_px`)."""
         return frame_rad_per_px(self, self.readout())
 
-    def body_range_km(self, index: int, config: Config | None = None) -> float:
-        """The range of the body at ``index``, in km (see :func:`body_range_km`)."""
-        return body_range_km(self, index, self.readout(), config)
+    def body_range_km(self, index: int) -> float:
+        """The range of the body at ``index``, in km."""
+        return (self.bodies or ())[index].required_range_km()
 
-    def body_km_per_pixel(self, index: int, config: Config | None = None) -> float:
+    def body_km_per_pixel(self, index: int) -> float:
         """The km per pixel at the body at ``index`` (see :func:`body_km_per_pixel`)."""
-        return body_km_per_pixel(self, index, self.readout(), config)
+        return body_km_per_pixel(self, index, self.readout())
 
     def ring_km_per_pixel(self) -> float:
         """The km per ring-plane pixel of the ring system (see :func:`ring_km_per_pixel`)."""

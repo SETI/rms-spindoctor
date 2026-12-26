@@ -56,6 +56,8 @@ sys.path.insert(0, str(REPO / 'src'))
 
 from scene_gen import FAMILIES, generate_scenes  # noqa: E402
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px  # noqa: E402
+
 DEFAULT_SEED = 20260725
 
 # Scalar haze-structure keys recorded per row for per-axis attribution.
@@ -151,7 +153,8 @@ def _navigate_one(task: tuple[str, str, dict[str, Any]]) -> dict[str, Any]:
         'family': family,
         'planted': {'dv': planted_v, 'du': planted_u},
         'geometry': {
-            'r_solid_px': float(body['semi_a_px']),
+            'r_solid_px': float(body['semi_a_km'])
+            / (float(body['range_km']) * resolve_frame_rad_per_px('coiss_nac', 1)),
             'phase_deg': float(sim_params['sun']['phase_angle']),
             'illumination_deg': float(sim_params['sun']['illumination_angle']),
             'read_noise_dn': float(sim_params['noise']['read_noise_dn']),

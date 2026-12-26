@@ -24,6 +24,7 @@ from tests.spindoctor.sim.fictional_camera import (
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    give_bodies_a_range,
     quiet_noise,
     settings_for,
     star_entry,
@@ -74,6 +75,7 @@ def _scene(
         detector={**zero_bias(), **(detector or {})},
     )
     scene.update(extra)
+    give_bodies_a_range(scene)
     return scene
 
 
@@ -448,6 +450,18 @@ _SUN_CAMERA = FICTIONAL_CAMERA.replace(
     f'    clear: CLEAR\n    reference_sun_distance_au: {_REFERENCE_AU}\n'
     '    default_sun_distance_body: SATURN\n',
 )
+
+
+def test_a_cover_factor_needs_a_reference_sun_distance(tmp_path: Path) -> None:
+    """A filter table without a reference Sun distance refuses a cover factor."""
+    text = FICTIONAL_CAMERA.replace(
+        '    clear: CLEAR\n', '    clear: CLEAR\n    optics_cover_factor: {CLEAR: 0.4, RED: 0.4}\n'
+    )
+    assert text != FICTIONAL_CAMERA
+    with pytest.raises(SchemaError, match='optics_cover_factor needs a reference Sun distance'):
+        instrument_catalog.load_instrument_catalog(
+            config_dir=catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+        )
 
 
 @pytest.fixture
@@ -847,3 +861,54 @@ def test_a_calendar_error_stays_in_the_reason_of_a_refused_time(key: str) -> Non
         SimSceneValidationError, match=r'\(day number cannot exceed days in month\)'
     ):
         typed_scene({'random_seed': 1, key: '2008-02-31T12:00:00'})
+
+
+# ---- The Galileo camera's surface scale and optics cover ----
+
+
+def test_a_galileo_scene_without_a_filter_takes_the_clear_rate_at_jupiters_distance() -> None:
+    """With no filter or Sun distance, a signal of 1.0 deposits the CLEAR rate at Jupiter's mean."""
+    mean = table_distance_au('JUPITER').distance_au
+    dp = settings_for(_scene('gossi')).detector
+    assert dp.signal_full_scale_e == pytest.approx(
+        resolve_filter_throughput('gossi', 'CLEAR') * (5.2 / mean) ** 2
+    )
+
+
+def test_the_optics_cover_scales_the_surface_and_the_stars_by_the_report_ratio() -> None:
+    """Closing the cover multiplies VIOLET by Table 3-9 over Table 3-8: 0.2002 over 1.263."""
+    ratio = 0.2002 / 1.263
+    plain = settings_for(_scene('gossi', detector={'filter': 'VIOLET'})).detector
+    covered = settings_for(
+        _scene('gossi', detector={'filter': 'VIOLET', 'optics_cover': True})
+    ).detector
+    assert covered.signal_full_scale_e / plain.signal_full_scale_e == pytest.approx(
+        ratio, rel=1.0e-3
+    )
+    assert filter_star_flux_scale('gossi', 'VIOLET', optics_cover=True) == pytest.approx(
+        ratio * filter_star_flux_scale('gossi', 'VIOLET'), rel=1.0e-3
+    )
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'detector', 'message'),
+    [
+        (
+            'coiss_nac',
+            {'optics_cover': False},
+            r"optics_cover is refused on instrument 'coiss_nac'",
+        ),
+        (
+            'gossi',
+            {'optics_cover': True, 'detector_model': 'vidicon'},
+            r'with the vidicon detector',
+        ),
+    ],
+    ids=['other-camera', 'vidicon-chain'],
+)
+def test_the_validator_refuses_the_optics_cover_where_it_has_no_effect(
+    instrument: str, detector: dict[str, Any], message: str
+) -> None:
+    """A camera without a stated cover refuses the key even open; the vidicon chain too."""
+    with pytest.raises(SimSceneValidationError, match=message):
+        validate_sim_params(_scene(instrument, detector=detector))

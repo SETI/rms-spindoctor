@@ -192,6 +192,20 @@ vgiss_1_nac:
       # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_1_nac}
 
+  # The center wavelength of each filter, in nm, from the filter descriptions of the
+  # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
+  # DOCUMENT/FILTERS/VG1_NA_<filter>.HTM, "Center Filter Wavelength", in microns).  It
+  # is the center of the filter's passband limits, not an effective wavelength (#1704).
+  # The clear filter's is the middle of the 0.28 to 0.64 micron limits.  The simulator
+  # chooses a body's measured photometry by it.
+  effective_wavelength_nm:
+    BLUE: 480.0
+    CLEAR: 460.0
+    GREEN: 585.0
+    ORANGE: 615.0
+    UV: 325.0
+    VIOLET: 400.0
+
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
   readout_modes:
@@ -445,6 +459,21 @@ vgiss_1_wac:
       # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
       # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_1_wac}
+
+  # The center wavelength of each filter, in nm, from the filter descriptions of the
+  # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
+  # DOCUMENT/FILTERS/VG1_WA_<filter>.HTM, "Center Filter Wavelength", in microns).  It
+  # is the center of the filter's passband limits, not an effective wavelength (#1704).
+  # The clear filter's is the middle of the 0.28 to 0.64 micron limits.  The simulator
+  # chooses a body's measured photometry by it.
+  effective_wavelength_nm:
+    BLUE: 480.0
+    CH4_JS: 619.0
+    CLEAR: 460.0
+    GREEN: 585.0
+    ORANGE: 615.0
+    SODIUM: 589.0
+    VIOLET: 400.0
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -771,6 +800,20 @@ vgiss_2_nac:
       # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_2_nac}
 
+  # The center wavelength of each filter, in nm, from the filter descriptions of the
+  # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
+  # DOCUMENT/FILTERS/VG2_NA_<filter>.HTM, "Center Filter Wavelength", in microns).  It
+  # is the center of the filter's passband limits, not an effective wavelength (#1704).
+  # The clear filter's is the middle of the 0.28 to 0.64 micron limits.  The simulator
+  # chooses a body's measured photometry by it.
+  effective_wavelength_nm:
+    BLUE: 480.0
+    CLEAR: 460.0
+    GREEN: 585.0
+    ORANGE: 615.0
+    UV: 325.0
+    VIOLET: 400.0
+
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
   readout_modes:
@@ -1095,6 +1138,21 @@ vgiss_2_wac:
       # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
       # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_2_wac}
+
+  # The center wavelength of each filter, in nm, from the filter descriptions of the
+  # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
+  # DOCUMENT/FILTERS/VG2_WA_<filter>.HTM, "Center Filter Wavelength", in microns).  It
+  # is the center of the filter's passband limits, not an effective wavelength (#1704).
+  # The clear filter's is the middle of the 0.28 to 0.64 micron limits.  The simulator
+  # chooses a body's measured photometry by it.
+  effective_wavelength_nm:
+    BLUE: 480.0
+    CH4_JS: 619.0
+    CH4_U: 540.0
+    CLEAR: 460.0
+    GREEN: 585.0
+    ORANGE: 615.0
+    VIOLET: 400.0
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.

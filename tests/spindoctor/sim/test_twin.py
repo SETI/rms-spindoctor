@@ -315,7 +315,13 @@ def test_an_off_axis_body_takes_its_own_phase_from_the_scene_sun() -> None:
     los = _FLAT.los_from_flat(np.array(center_vu))
     illumination, phase = sun_angles_deg(sun)
     body = parse_body(
-        {'center_v': center_vu[0], 'center_u': center_vu[1], 'semi_a_px': 5.0, 'semi_b_px': 5.0}
+        {
+            'center_v': center_vu[0],
+            'center_u': center_vu[1],
+            'semi_a_km': 5.0,
+            'range_km': 166000.0,
+            'semi_b_km': 5.0,
+        }
     )
     _light, body_phase = body.light_angles(
         SceneSun(illumination_angle=illumination, phase_angle=phase), (1000, 1000), _FLAT.rad_per_px
@@ -344,7 +350,9 @@ def test_a_bodyless_twin_states_the_spacecrafts_sun_distance(
     monkeypatch.setattr(
         twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
     )
-    monkeypatch.setattr(twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[]))
+    monkeypatch.setattr(
+        twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[], sky_counts=None)
+    )
     monkeypatch.setattr(twin, 'bodies_on_detector', lambda *a, **k: [])
     monkeypatch.setattr(twin, 'undrawn_in_view', lambda *a, **k: [])
     monkeypatch.setattr(twin, 'on_axis_plate_scale_arcsec', lambda *a, **k: 1.0)
@@ -371,15 +379,15 @@ def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
     )
 
 
-def test_a_bodys_semi_axes_are_its_radii_over_its_distance() -> None:
-    """Each semi-axis in pixels is a radius over the distance times the angle per pixel."""
+def test_a_bodys_semi_axes_are_its_radii() -> None:
+    """Each semi-axis is a radius of the body, in km."""
     entry = body_entry(_triaxial((207.8, 196.7, 190.6)), flat=_FLAT)
-    sizes = (entry['semi_a_px'], entry['semi_b_px'], entry['semi_c_px'])
-    np.testing.assert_allclose(sizes, (19.06, 20.78, 19.67), atol=1.0e-4)
+    sizes = (entry['semi_a_km'], entry['semi_b_km'], entry['semi_c_km'])
+    np.testing.assert_allclose(sizes, (190.6, 207.8, 196.7), atol=1.0e-9)
 
 
-def test_an_off_axis_body_is_sized_by_its_distance_along_its_line_of_sight() -> None:
-    """A body 5 degrees off the axis takes the range and scale of its center's distance."""
+def test_an_off_axis_body_takes_the_distance_to_its_center_as_its_range() -> None:
+    """A body 5 degrees off the axis has the range of its center's distance."""
     body = _triaxial((207.8, 196.7, 190.6))
     angle = math.radians(5.0)
     off_axis = twin.BodyGeometry(
@@ -390,11 +398,11 @@ def test_an_off_axis_body_is_sized_by_its_distance_along_its_line_of_sight() -> 
     )
     entry = body_entry(off_axis, flat=_FLAT)
     assert entry['range_km'] == pytest.approx(1.0e6, rel=1.0e-9)
-    assert entry['semi_b_px'] == pytest.approx(20.78, abs=1.0e-4)
+    assert entry['semi_b_km'] == pytest.approx(207.8)
 
 
-def test_a_moon_far_below_a_pixel_keeps_positive_semi_axes() -> None:
-    """A 0.3 km moon 1e9 km away keeps its semi-axes of 3e-5 pixels."""
+def test_a_small_moon_keeps_its_radii() -> None:
+    """A 0.3 km moon 1e9 km away keeps its semi-axes of 0.3 km."""
     body = twin.BodyGeometry(
         name='AEGAEON',
         center_km=np.array([0.0, 0.0, 1.0e9]),
@@ -402,11 +410,11 @@ def test_a_moon_far_below_a_pixel_keeps_positive_semi_axes() -> None:
         axes=_triaxial((1.0, 1.0, 1.0)).axes,
     )
     entry = body_entry(body, flat=_FLAT)
-    assert entry['semi_c_px'] == pytest.approx(3.0e-5, rel=1.0e-5)
+    assert entry['semi_c_km'] == pytest.approx(0.3)
 
 
-def test_a_planet_many_frames_across_keeps_its_semi_axes_to_a_thousandth_pixel() -> None:
-    """A semi-axis of 100000.49 pixels is written to within a thousandth of a pixel."""
+def test_a_planet_keeps_its_radius() -> None:
+    """A planet's semi-axis is its radius in km."""
     radius_km = 100000.49 * 1.0e6 * _FLAT.rad_per_px
     body = twin.BodyGeometry(
         name='SATURN',
@@ -414,7 +422,7 @@ def test_a_planet_many_frames_across_keeps_its_semi_axes_to_a_thousandth_pixel()
         radii_km=(radius_km, radius_km, radius_km),
         axes=_triaxial((1.0, 1.0, 1.0)).axes,
     )
-    assert body_entry(body, flat=_FLAT)['semi_a_px'] == pytest.approx(100000.49, abs=1.0e-3)
+    assert body_entry(body, flat=_FLAT)['semi_a_km'] == pytest.approx(radius_km)
 
 
 def test_a_triaxial_body_states_its_turn_about_the_pole() -> None:

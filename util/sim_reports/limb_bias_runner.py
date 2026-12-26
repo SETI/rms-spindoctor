@@ -46,6 +46,7 @@ from tests.integration.limb_bias import (
 
 from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _OUT_DIR = _REPO_ROOT / 'util' / 'calibration' / 'limb_bias'
@@ -163,7 +164,14 @@ def sweep_scenes(
         if axis == 'phase':
             scene['sun']['phase_angle'] = value
         elif axis == 'diameter':
-            body['semi_a_px'] = body['semi_b_px'] = body['semi_c_px'] = value / 2.0
+            radius_px = value / 2.0
+            detector = scene.get('detector', {})
+            km_per_px = body['range_km'] * resolve_frame_rad_per_px(
+                scene['instrument'],
+                detector.get('binning', 1),
+                detector.get('sky_pixel_scale_arcsec'),
+            )
+            body['semi_a_km'] = body['semi_b_km'] = body['semi_c_km'] = radius_px * km_per_px
         elif axis == 'illumination':
             scene['sun']['illumination_angle'] = value
         elif axis == 'offset_v':

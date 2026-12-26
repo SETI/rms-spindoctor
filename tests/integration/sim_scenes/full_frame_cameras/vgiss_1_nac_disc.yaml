@@ -64,9 +64,7 @@ bodies:
   - name: GANYMEDE
     center_v: 610.0
     center_u: 330.0
-    semi_a_px: 98.6
-    semi_b_px: 98.6
-    semi_c_px: 98.6
+    range_km: 3400654.7503261403
     normal_albedo: 0.357
 sun:
   distance_au: 5.266

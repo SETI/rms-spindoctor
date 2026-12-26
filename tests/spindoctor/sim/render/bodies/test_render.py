@@ -41,9 +41,9 @@ def _middle_row(
         'name': name,
         'center_v': 64.0,
         'center_u': radius_px + 28.0,
-        'semi_a_px': radius_px,
-        'semi_b_px': radius_px,
-        'semi_c_px': radius_px,
+        'semi_a_km': radius_px,
+        'semi_b_km': radius_px,
+        'semi_c_km': radius_px,
         'photometric_law': 'lommel_seeliger',
     }
     if roughness_rms is not None:
@@ -134,7 +134,7 @@ def test_rough_limb_keeps_the_light() -> None:
 
 def _render_body() -> None:
     """Render one smooth body, index 3, at oversample 2 onto a 64 x 96 frame."""
-    params = {'name': 'b', 'semi_a_px': 20.0, 'semi_b_px': 18.0, 'semi_c_px': 16.0}
+    params = {'name': 'b', 'semi_a_km': 20.0, 'semi_b_km': 18.0, 'semi_c_km': 16.0}
     img = np.zeros((64, 96))
     body_render.render_single_body(
         img,
@@ -190,9 +190,9 @@ def _view_of(
     body = lit_body(
         {
             'name': 'b',
-            'semi_a_px': radius_px,
-            'semi_b_px': radius_px,
-            'semi_c_px': radius_px,
+            'semi_a_km': radius_px,
+            'semi_b_km': radius_px,
+            'semi_c_km': radius_px,
             **keys,
         }
     )
@@ -255,7 +255,7 @@ def test_a_haze_body_reaches_the_cutoff_through_its_outer_edge() -> None:
         mode='auto',
         focal_px=40000.0,
         axis_dv=50.0,
-        atmosphere={'scale_height_px': 40.0, 'tau_ref': 0.5, 'g': 0.3},
+        atmosphere={'scale_height_km': 40.0, 'tau_ref': 0.5, 'g': 0.3},
     )
     assert (plain is None) != (hazy is None)
 
@@ -267,8 +267,8 @@ def test_a_haze_body_reaches_the_cutoff_through_the_depth_of_its_outer_edge() ->
     the ``auto`` rule draws it in perspective by the depth of the haze.  The image-plane
     reach of the haze alone leaves it orthographic.
     """
-    body = {'semi_c_px': 78.0, 'atmosphere': {'scale_height_px': 1.0, 'tau_ref': 0.5, 'g': 0.3}}
-    deep = lit_body({'name': 'b', 'semi_a_px': 39.0, 'semi_b_px': 39.0, **body})
+    body = {'semi_c_km': 78.0, 'atmosphere': {'scale_height_km': 1.0, 'tau_ref': 0.5, 'g': 0.3}}
+    deep = lit_body({'name': 'b', 'semi_a_km': 39.0, 'semi_b_km': 39.0, **body})
     view = body_render.perspective_view(
         deep,
         mode='auto',
@@ -289,9 +289,9 @@ def _drawn_area(view: BodyView | None) -> int:
                 'name': 'b',
                 'center_v': 64.0,
                 'center_u': 64.0,
-                'semi_a_px': 30.0,
-                'semi_b_px': 30.0,
-                'semi_c_px': 30.0,
+                'semi_a_km': 30.0,
+                'semi_b_km': 30.0,
+                'semi_c_km': 30.0,
                 'photometric_law': 'lommel_seeliger',
             }
         ),
@@ -436,7 +436,7 @@ def _wac_scene(projection: str | None) -> dict[str, Any]:
     return frame_scene(
         instrument='coiss_wac',
         size=400,
-        bodies=[disc_body(300.0, 200.0, 80.0, range_km=1.0e6)],
+        bodies=[disc_body(300.0, 200.0, 80.0, instrument='coiss_wac', range_km=1.0e6)],
         **keys,
     )
 
@@ -517,7 +517,7 @@ def test_the_perspective_limb_normal_of_a_scaled_layer_tilts_by_its_own_angle() 
 def test_an_ellipsoid_reach_includes_its_depth_axis_in_perspective() -> None:
     """A body of axes (100, 100, 900) at focal length 1000 reaches 229.4 px, not 111 px."""
     body = replace(
-        lit_body({'name': 'b', 'semi_a_px': 100.0, 'semi_b_px': 100.0, 'semi_c_px': 900.0}),
+        lit_body({'name': 'b', 'semi_a_km': 100.0, 'semi_b_km': 100.0, 'semi_c_km': 900.0}),
         view=BodyView(1000.0),
     )
     reach_v, reach_u = body_render._ellipsoid_reach(body, None, relief_seed=0)

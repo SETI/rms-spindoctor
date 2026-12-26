@@ -296,9 +296,9 @@ out.
                                      image's ADC ceiling; the navigator keeps its own),
                                      full_well_dn (the well of a native pixel, in DN),
                                      signal_full_scale_frac (the fraction of the well
-                                     a signal of 1.0 fills; a Voyager camera
-                                     refuses it), exposure_ref_sec (refused by a
-                                     Voyager camera),
+                                     a signal of 1.0 fills; a Voyager or
+                                     Galileo camera refuses it), exposure_ref_sec
+                                     (refused by a Voyager or Galileo camera),
                                      missing_data_rate (the fraction of pixels lost in
                                      the downlink), star_color_mag_per_bv (the
                                      magnitudes brighter each star renders per
@@ -328,8 +328,8 @@ out.
                                      "Artifact activation keys" below) plus the mode's
                                      own shape parameters
   spk_error        (mapping, opt)    planted spacecraft-ephemeris parallax: dv_px, du_px,
-                                     reference_range_km (needs range_km on each body
-                                     and on the ring_system)
+                                     reference_range_km (needs range_km on the
+                                     ring_system)
   instrument_config (mapping, opt)   per-instrument config overrides merged over
                                      the named instrument's block (star_psf_sigma,
                                      noise.*, extfov_margin_vu, ...).  Omit to inherit
@@ -388,22 +388,25 @@ editor's status bar shows each render's units, range, and marker share, counted
 on the frame the navigator reads (planted offset applied), and the navigator's
 verdict when it is blank, overexposed, or mostly missing data.
 
-Every body key is optional.  The geometry keys are what the navigator knows:
+Every body key but range_km is optional, and a body missing from the body-shape
+table also states semi_a_km and semi_b_km.  The geometry keys are what the navigator knows:
 
   name                 the body's label (default SIM-BODY-1 for the first
                        body, SIM-BODY-2 for the second, and so on)
   shape_model          ellipsoid (the default) or polyhedral_mesh
   center_v, center_u   the body center in image pixels, a pixel corner
                        (default the frame center)
-  semi_a_px            semi-axis a in image pixels, along the body's pole:
-                       half the body's extent along v before rotation_z turns
-                       it, like a radius, when sub_observer_lat_deg is 0.  A
-                       sphere 90 px across has 45.0 in all three semi-axes.
-  semi_b_px            semi-axis b in image pixels: half the body's extent
-                       along u before rotation_z turns it
-  semi_c_px            semi-axis c in image pixels: half the body's depth
-                       toward the observer when sub_observer_lat_deg is 0
-                       (default the smaller of semi_a_px and semi_b_px)
+  semi_a_km            semi-axis a in km, along the body's pole: half the
+                       body's extent along v before rotation_z turns it, like
+                       a radius, when sub_observer_lat_deg is 0.  A body named
+                       in the body-shape table takes the table's third radius
+                       when this is left out.
+  semi_b_km            semi-axis b in km: half the body's extent along u
+                       before rotation_z turns it (the table's first radius)
+  semi_c_km            semi-axis c in km: half the body's depth toward the
+                       observer when sub_observer_lat_deg is 0 (the table's
+                       second radius, or else the smaller of semi_a_km and
+                       semi_b_km)
   rotation_z           (ellipsoid) the in-plane rotation, in degrees
   sub_observer_lat_deg (ellipsoid) the latitude of the point on the body
                        directly below the observer, in degrees, from -90 to
@@ -417,15 +420,17 @@ Every body key is optional.  The geometry keys are what the navigator knows:
                        foreshortens along the pole to
                        sqrt((a cos lat)^2 + (c sin lat)^2), and latitude
                        bands curve across the disc.
-  range_km             the distance from the observer, in km; a nearer body
-                       is drawn in front.  The range times the frame's
-                       angular pixel scale is the body's km per pixel.  A
-                       named body without one takes the range at which the
-                       mean of the body-shape table's radii spans the
-                       mean of the body's semi-axes in pixels.  Any
-                       other body takes the range at which one pixel spans
-                       10 km times 1 + 0.001 n, where n counts from 0
-                       along the full list of bodies.
+  range_km             the distance from the observer, in km; required.  A
+                       nearer body is drawn in front.  The range times the
+                       frame's angular pixel scale is the body's km per
+                       pixel, so a body's apparent radius in pixels is
+                       radius_km / (range_km * rad_per_px), and the range
+                       for a wanted radius in pixels is
+                       radius_km / (radius_px * rad_per_px), where rad_per_px
+                       is the camera's angle per pixel times the binning, in
+                       radians (1.2376 arcsec on the Cassini narrow-angle
+                       camera).  A scene that wants a body at several
+                       apparent sizes sweeps range_km and keeps the radii.
   mesh_lumpiness       (polyhedral_mesh) the relief amplitude, a number: the
                        non-ellipsoidal relief's RMS is mesh_lumpiness / 8 of
                        the radius (0 to 1, default 0.3)
@@ -444,7 +449,7 @@ The appearance keys are truth, which the navigator never sees:
   crater_fill          roughly the fraction of the disc covered by craters
                        (default 0)
   crater_min_radius,   the smallest and largest crater radius, as fractions of
-  crater_max_radius    semi_a_px (default 0.05 and 0.25)
+  crater_max_radius    semi_a_km (default 0.05 and 0.25)
   crater_power_law_exponent
                        the exponent of the crater-radius distribution, above 1
                        (default 3)
@@ -473,7 +478,20 @@ The appearance keys are truth, which the navigator never sees:
   shading             (polyhedral_mesh) flat (the default) or gouraud
   opposition_surge, albedo_texture, disc_texture, transits, atmosphere, and
   pose_scatter are blocks; the developer guide's simulator chapter describes
-  each of their keys.
+  each of their keys.  The lengths of a body's features are in km, so they keep
+  their size on the body at any range: albedo_texture.corr_km;
+  transits[].moon.radius_km and transits[].shadow.radius_km;
+  atmosphere.scale_height_km, atmosphere.ref_altitude_km, and
+  atmosphere.detached_km; and atmosphere.cloud_blobs[].sigma_km.  A block that
+  is present must state albedo_texture.corr_km, and each transit moon and shadow
+  must state radius_km; a scene that leaves one out is refused.  The offsets
+  and centers of those features (dv_px, du_px, center_vu) are pixels on the
+  detector.
+
+A body that is not in the body-shape table states semi_a_km and semi_b_km.  A body
+that is in the table and states none of its semi-axes takes the table's radii.  A
+scene that draws two bodies at scales that disagree with the table, such as two_moons
+and unknown_moon_beside_body, gives each moon a name absent from the table.
 
 A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,

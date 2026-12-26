@@ -55,6 +55,7 @@ from typing import Any
 import pytest
 from threadpoolctl import threadpool_limits
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import clear_render_caches, render_scene
 from spindoctor.sim.scene.idealized import MIN_FRAME_SIZE_PX
 from tests.spindoctor.sim.scenes import with_ring_planet
@@ -126,9 +127,12 @@ def _body_psf_detector_scene(size: int) -> dict[str, Any]:
             'name': 'BUDGET-BODY',
             'center_v': size / 2.0,
             'center_u': size / 2.0,
-            'semi_a_px': size * 0.35,
-            'semi_b_px': size * 0.35,
-            'semi_c_px': size * 0.35,
+            'semi_a_km': size * 0.35,
+            'semi_b_km': size * 0.35,
+            'semi_c_km': size * 0.35,
+            # One km per pixel at the body, so the lengths in km are the pixel lengths for which the
+            # budget was set.
+            'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             'limb_relief_rms': 0.01,
             'limb_relief_corr_deg': 15.0,
         }
@@ -155,7 +159,7 @@ def _haze_body_psf_detector_scene(size: int) -> dict[str, Any]:
     # while the disc still dominates the frame and the full haze stack stays
     # exercised.
     # The time the 1024 render measures is recorded beside its check below.
-    for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
+    for axis_key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
         scene['bodies'][0][axis_key] = size * 0.275
     # A realistically thin haze (scale height a few pixels) relative to the
     # large body, so the halo adds only a narrow margin to the body's own
@@ -164,11 +168,11 @@ def _haze_body_psf_detector_scene(size: int) -> dict[str, Any]:
     # not enough margin for a loaded host -- so the committed budget scene
     # keeps the thin geometry.
     scene['bodies'][0]['atmosphere'] = {
-        'scale_height_px': 4.0,
+        'scale_height_km': 4.0,
         'tau_ref': 3.0,
-        'ref_altitude_px': 0.0,
+        'ref_altitude_km': 0.0,
         'g': 0.6,
-        'detached_px': 12.0,
+        'detached_km': 12.0,
     }
     return scene
 
