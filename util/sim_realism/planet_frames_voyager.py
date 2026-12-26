@@ -246,7 +246,8 @@ def moon_candidates(
     a front candidate when it is nearer the camera than the planet and within the planet's
     angular radius plus its own.  It is a shadow candidate when it is on the Sun side of
     the planet within the planet's radius plus its own of the planet-Sun axis.  The moons
-    are the planet's configured satellites.
+    are the planet's configured satellites.  The front test uses the time the frame's light
+    arrives, and the shadow test the time the planet's light left, one light time earlier.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
@@ -259,8 +260,9 @@ def moon_candidates(
     """
     import cspyce
 
-    planet, _ = cspyce.spkpos(body, et, 'J2000', 'LT+S', observer)
-    sun, _ = cspyce.spkpos('SUN', et, 'J2000', 'LT+S', body)
+    planet, light_time = cspyce.spkpos(body, et, 'J2000', 'LT+S', observer)
+    shadow_et = et - light_time
+    sun, _ = cspyce.spkpos('SUN', shadow_et, 'J2000', 'LT+S', body)
     sun = np.asarray(sun) / np.linalg.norm(sun)
     planet_range = float(np.linalg.norm(planet))
     front: list[str] = []
@@ -268,7 +270,7 @@ def moon_candidates(
     for moon in DEFAULT_CONFIG.satellites(body):
         try:
             pos, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', observer)
-            rel, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', body)
+            rel, _ = cspyce.spkpos(moon, shadow_et, 'J2000', 'LT+S', body)
         except Exception:  # a moon the kernels lack cannot be masked
             continue
         distance = float(np.linalg.norm(pos))

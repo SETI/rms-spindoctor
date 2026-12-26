@@ -1182,3 +1182,27 @@ def test_every_configured_moon_of_a_planet_is_a_candidate(
     )
     _, shadow = moon_candidates(0.0, 'NEPTUNE', 'VOYAGER 2', 24764.0)
     assert shadow == ['NAIAD']
+
+
+@pytest.mark.parametrize(('light_time', 'expected'), [(111.0, ['IO']), (0.0, [])])
+def test_the_shadow_is_tested_at_the_planets_light_time_epoch(
+    monkeypatch: pytest.MonkeyPatch, light_time: float, expected: list[str]
+) -> None:
+    """Io, 80,000 km off the Sun axis at reception, closes to 68,900 km one light time earlier."""
+    import cspyce
+    import oops  # noqa: F401  (its first import builds cspyce aliases, which need the real spkpos)
+
+    def spkpos(target: str, et: float, _frame: str, _abcorr: str, observer: str) -> Any:
+        if (target, observer) == _PLANET:
+            return np.array((1e6, 0.0, 0.0)), light_time
+        if (target, observer) == _SUN:
+            return np.array((-1e8, 0.0, 0.0)), 0.0
+        if (target, observer) == ('IO', 'JUPITER'):
+            return np.array((-4e5, 8e4 + 100.0 * (et - 1000.0), 0.0)), 0.0
+        if (target, observer) == ('IO', 'VOYAGER 1'):
+            return np.array((1e6, 3e5, 0.0)), 0.0
+        raise RuntimeError(f'no kernel data for {target}')
+
+    monkeypatch.setattr(cspyce, 'spkpos', spkpos)
+    _, shadow = moon_candidates(1000.0, 'JUPITER', 'VOYAGER 1', 71492.0)
+    assert shadow == expected
