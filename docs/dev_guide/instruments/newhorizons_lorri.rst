@@ -56,6 +56,22 @@ and resolves the extended-FOV margin from the size-keyed table by
 ``obs.data.shape[0]``. An explicit ``extfov_margin_vu`` argument wins over the
 configuration entirely.
 
+A frame can be commanded to send back only some windows of the detector; the FITS file
+still holds the full array, with every pixel outside the windows at 0. The header lists
+each window in the numbered ``WINX_nnn``, ``WINY_nnn``, ``WINW_nnn``, and ``WINH_nnn``
+keywords (first column, first row, width, and height, counted from 0). The first window
+of every frame is the 34-pixel housekeeping header in row 0, and a window can lie wholly
+off the array. A window of zero height is the encoding of a full-frame read: a frame that
+lists one holds data in every pixel, whatever partial windows are listed beside it, and
+its label says it is not windowed.
+:meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.extfov_window_mask`
+gives a sensor mask of the whole array to such a frame, to a frame that has no numbered window
+keyword, and to one whose science windows all lie outside the array. Otherwise it unites
+the windows on the array and leaves out the housekeeping header. The union is the frame's
+sensor mask. The image classifier counts missing data only inside that mask, and the
+techniques treat the pixels outside it as missing. The single ``WINDOWX``, ``WINDOWY``,
+``WINDOWW``, and ``WINDOWH`` keywords hold only the last window, so they are not read.
+
 Label and index dependencies
 ============================
 

@@ -50,11 +50,9 @@ underscore of ``**_kwargs`` marks every other keyword argument as unused.
 
 The host records ``obs.image_url``, the absolute source URL, from which the
 published image name is taken. Beyond the host call ``from_file`` reads the
-flat ``galileo_ssi`` config section and resolves the extended-FOV margin. The
-margin resolution carries an ``isinstance(..., dict)`` branch for a size-keyed
-table, but this instrument's configured value is a plain list, so that branch
-is dead code here; it carries a TODO saying the branch belongs somewhere
-shared.
+flat ``galileo_ssi`` config section and resolves the extended-FOV margin for the
+image's height with
+:meth:`~spindoctor.config.sections_camera.CameraBlock.extfov_margin_for`.
 
 There is no calibration step. The PDS3 archive holds no I/F-calibrated Galileo
 SSI product, and the navigation pipeline treats image brightness
@@ -134,8 +132,9 @@ observation reads ``config.camera_block('galileo_ssi')``.
 Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 ``noise`` block, a full ``image_quality_thresholds`` block with a
 ``saturation_threshold_dn``, a ``source_image_filter`` and a ``mag_offset``
-table. ``extfov_margin_vu`` is a bare ``[350, 350]`` rather than a size-keyed
-table.
+table. ``extfov_margin_vu`` is keyed by image height, ``{400: [175, 175], 800: [350,
+350]}``: a summed frame's pixel covers twice the angle of a full frame's, so the search
+reaches the same angle on the sky in both.
 
 Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry. Only
@@ -145,9 +144,14 @@ this file.
 
 A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
 field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
-cutout window can leave part of its array unread. The image classifier's
-``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
-unread, so those lines do not count against it.
+cutout window can leave part of its array unread. The label's ``CUT_OUT_WINDOW`` item gives
+the window as the first line, the first sample, the number of lines, and the number of
+samples, counted from 1 in the frame's own array (400 x 400 for a summed format), and
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.extfov_window_mask` turns it
+into the frame's sensor mask. A label without the item describes a whole frame. The image
+classifier's ``max_missing_frac_clean`` counts only the missing pixels inside the window
+and outside lines left wholly unread, so the unsent area and those lines do not count
+against it, and the techniques treat the unsent area as missing.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
@@ -209,8 +213,8 @@ take the calibration documents' values, and their stars are left out of the fits
   (+-0.14 mag), times the 38.7 electrons per DN of 10K, and a color term of
   -0.41 +- 0.14. A star of the default class, G0 (B-V 0.59), gets 7.7e6 DN per second.
   Klaasen et al. (1999) give an absolute response that predicts 5.9e6 DN per second.
-  The rate is the 1992 frames' scale. The 1990 frames read 0.4 to 1.7 mag fainter at
-  the same settings, and the cause is not known.
+  The rate is the 1992 frames' scale. The 1990 frames, taken through the camera's dust
+  cover, read 1.46 mag fainter at the same settings (see **Aperture cover** below).
 - A redder star reads brighter than its V, because the camera's clear band reaches well
   into the near infrared. Without the color term the stars scatter by 0.55 mag about
   the fit and rise 0.19 mag for each magnitude of B-V. With it they scatter by 0.36 mag
@@ -236,19 +240,37 @@ On the 28 held-out frames, the second-faintest star detected lies a median 0.20 
 past the predicted dimmest visible star, with a spread from 0.23 mag inside the limit
 to 1.28 mag past it. One DN per readout mode at every gain state gave a median of 0.86
 mag, and 1.6 mag on the frames taken at 100K, where a DN holds about nine times the
-electrons. That figure does not allow for the 1990 frames, whose stars read 0.4 to 1.7
-mag fainter than the 1992 scale the limit follows.
+electrons. That figure was measured before the 1990 frames' cover was allowed for, when
+their stars read 0.4 to 1.7 mag fainter than the 1992 scale the limit followed.
 
 ``star_min_usable_vmag`` is 0.0: no bright-end cutoff, and saturated stars are
 handled downstream.
 
+**Aperture cover.** The camera flew with a deployable quartz dust cover over its front
+aperture, kept in place until just before the Gaspra encounter (NSSDCA experiment
+1989-084B-10, after Belton et al. 1992; Helfenstein et al. 1993, LPSC XXIV, 635). The
+stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
+1992 at the same settings: through CLEAR at 10K, a median zero point of -15.35 over 51
+stars on 6 frames against -16.82 over 265 stars, the same within a weak check through
+RED. No source states the cover's transmission, so ``star_photometry.aperture_cover``
+gives the measured one, 0.2606 (:math:`10^{-0.4 \times 1.46}`), and an end time of
+1991-10-28, the start of the Gaspra encounter's attitude kernels. A frame whose exposure
+starts before the end time has its predicted star signal, and so its limit, multiplied by
+the transmission. No source gives the date the cover came off, but no kernel gives the
+pointing of a frame between 1990-12-17 and the end time, so the choice of date within that
+interval affects none of the frames that can be navigated.
+
 **PSF.** The navigator's star sigma is ``star_photometry.psf_sigma`` for the frame's
-readout mode, in that frame's own pixels. On a full frame it is 0.65 px: the
-median Gaussian sigma of 520 unsaturated stars on 76 full frames (16th to 84th
-percentile 0.41 to 1.09). A star's core is about 0.4 px across and 1.0 px along the
-direction of smear. Klaasen et al. (1999) give a line-spread FWHM of 1.39 px through
-CLEAR, a sigma of 0.59. On a summed frame it is 0.40 px, the median of 21 unsaturated
-stars on 9 summed frames (16th to 84th percentile 0.28 to 0.54). The camera block's
+readout mode, in that frame's own pixels. On a full frame it is 0.40 px, the static
+optics core measured across the lines: the median of unsaturated, isolated stars on the
+0.1 s full frames, whose width across the lines stays 0.34 to 0.45 px at every exposure.
+Image motion along the lines widens a star on longer exposures by an amount that differs
+from frame to frame, compact on some 0.8 s frames and a streak of 8 to 10 px on others,
+and the width leaves it out: the star model measures that motion from the image as a
+smear (:doc:`/dev_guide/dev_guide_navigation_models_star`). Klaasen et al. (1999) give a
+line-spread FWHM of 1.39 px through CLEAR, a sigma of 0.59. On a summed frame it is
+0.40 px, the median of 21 unsaturated stars on 9 summed frames (16th to 84th percentile
+0.28 to 0.54). The camera block's
 own ``star_psf_sigma`` holds the full-frame value for the simulator, which reads it
 there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
 ``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude.

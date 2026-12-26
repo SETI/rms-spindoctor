@@ -77,9 +77,11 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.obs` — the observation snapshot
   under navigation. Typed loosely as :class:`object` to avoid an import cycle.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` — extended-FOV image array
-  post any source-image filter.
+  post any source-image filter. The area outside the frame's commanded window reads zero, as a
+  missing pixel does, and every image-side product leaves it out with the missing pixels.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext` — boolean mask;
-  ``True`` where the pixel is real sensor data, ``False`` for extfov padding.
+  ``True`` where the pixel is real sensor data, ``False`` for extfov padding and for the area
+  outside the frame's commanded window.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_noise_sigma` — robust MAD-based
   noise sigma in the image's native units (DN for ``raw_dn``, I/F for ``calibrated_if``).
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.saturation_mask_ext` — boolean mask
@@ -88,13 +90,23 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
   ``True`` where single-pixel cosmic-ray spikes were detected.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext` — boolean
   mask ``True`` where a sensor pixel carries the instrument's missing-data marker, as lost
-  lines and dropped packets do; ``False`` on the extfov padding. ``image_ext`` holds 0.0
-  there. A source-image filter reads a copy in which these pixels are filled from the read
-  pixels around them, so the 0.0 does not spread into the read pixels, and its output is
-  0.0 at these pixels again. The 0.0 is not a measurement, so a technique that reads pixel
-  values leaves these pixels out. The orchestrator leaves them out of ``image_noise_sigma``, the cosmic-ray
-  mask, and the three derivative images. :func:`~spindoctor.support.missing_light.missing_light_shift_px` predicts how
-  far leaving them out moves a source's centroid.
+  lines and dropped packets do, and ``True`` on the area inside the frame but outside its
+  commanded window, which the product does not carry; ``False`` on the extfov padding.
+  ``image_ext`` holds 0.0 there. The 0.0 is not a measurement, so a technique that reads
+  pixel values leaves these pixels out, and no derived product depends on it: the
+  source-image filter, ``image_noise_sigma``, the cosmic-ray mask, and the three derivative
+  images read the read pixels alone. :func:`~spindoctor.support.missing_light.missing_light_shift_px`
+  predicts how far leaving them out moves a source's centroid.
+- :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.unread_mask_ext` — boolean mask
+  ``True`` where a pixel was not measured: the pixels of ``missing_data_mask_ext`` and the
+  pixels off the sensor (the extfov padding, which ``missing_data_mask_ext`` leaves ``False``).
+  The star centroid fits leave out the pixels this mask selects, so a source at the edge of
+  the sensor is not centered on the padding's zeros. The context builds the mask on first use
+  and keeps it, so every reader gets that one array; it equals the unread mask that the
+  orchestrator's image read hands to the filter, the noise estimate, the cosmic-ray mask, and
+  the derivative images. The polyline vertices that the DT
+  techniques fit are removed where the gradient is not valid there, so no vertex is fitted on
+  or beside an unread pixel.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_classifier` — the
   :class:`~spindoctor.nav_orchestrator.image_classifier_result.NavImageClassifierResult` verdict.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.provenance` — per-image
