@@ -38,6 +38,7 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayI
 __all__ = [
     'ANCHOR_MARGIN_PX',
     'RawGridMap',
+    'clear_raw_grid_caches',
     'integrate_to_raw',
     'raw_grid_map',
     'resample_to_geomed',
@@ -152,6 +153,11 @@ def _anchors(geo_size: int) -> NDArrayFloatType:
     ticks = np.unique(np.append(np.arange(lo, hi, _ANCHOR_SPACING_PX), hi))
     ring = [(v, u) for v in ticks for u in ticks if v in (lo, hi) or u in (lo, hi)]
     return np.array(ring)
+
+
+def clear_raw_grid_caches() -> None:
+    """Drop the cached maps of the cameras' raw grids (test/tooling helper)."""
+    raw_grid_map.cache_clear()
 
 
 @functools.cache
