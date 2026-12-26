@@ -321,13 +321,121 @@ Simulator model
 block. The ``nhlorri`` entry in
 ``src/spindoctor/sim/instruments/configs/nhlorri.yaml`` holds the values below.
 
-**PSF kernel.** ``{sigma_v: 1.13, sigma_u: 0.87, w: 1.2e-2, r0: 2.0, n: 3.0}``,
-**retained interim elliptical values** from the published references for
-unbinned frames. The kernel is elliptical. The cohort's two star frames for
-this instrument are binned four by four -- their measured binned-pixel
-encircled-energy radius at 50% is 0.59 pixels -- and cannot constrain an
-unbinned kernel, so a per-readout-mode kernel is future work rather than a
-refinement of this one.
+**PSF kernel.** ``{sigma_v: 1.13, sigma_u: 0.87, w: 0.648, wing: {form: power_law,
+index: 3.06, r_inner: 1.06, r_outer: 16}}``, truncated at 16 pixels. The core is
+elliptical, at the published in-flight widths for unbinned frames, and the wing is the
+power law measured on the camera's stars (below). The cohort's two star frames for this
+instrument are binned four by four -- their measured binned-pixel encircled-energy radius
+at 50% is 0.54 pixels -- and cannot constrain an unbinned kernel, so a per-readout-mode
+kernel is future work rather than a refinement of this one.
+
+**PSF wing measurement.** ``util/star_photometry/newhorizons_lorri_star_psf.py`` measures
+the wing on the camera's real stars, in the full-resolution mode, whose pixels are the
+kernel's own. The binned mode is not measured: a binned pixel holds 16 native ones, so its
+rings at 2 to 32 pixels lie at 8 to 128 native pixels, past the kernel's 16 pixel window, and
+a star's core is narrower than its pixel. The program takes the frames of the
+calibrated volumes' supplemental index, 1349 in the full-resolution mode, with the frame
+measurement of the star-limit program, and leaves out a frame by the shared rules. Of the
+1349, 745 are centered within 5 degrees of the galactic plane, 420 have a refused pointing
+fix, 27 have elongated stars, 9 reached the catalog query's star budget, and 1 has a loose
+fix. Of the 147 that remain, 20 hold a star passing the cuts and are used.
+
+The stars are the weak part of this sample. The 147 frames hold 7128 stars that are
+unblended, unsaturated, and unsmeared, but their flux signal-to-noise ratio within 8 pixels
+has a median of 0.3. Of them, 192 reach 5, 52 reach 10, 9 reach 30, and 2 reach 100, the
+cut of the Cassini narrow angle camera. A cut at 100 leaves one star, so the program's cut
+is 5. The other cuts are the Cassini narrow angle camera's (smear under 0.5 pixels, a peak
+under 60% of saturation, no catalog neighbor within 24 pixels that is not 6 magnitudes
+fainter, and none from 24 to 46 pixels that is within 1 magnitude), and the sample is too
+small to test them by class. With them, 35 stars on 20 frames stack. Stacked by signal-to-noise
+class (with the isolation and peak cuts, the rings in units of 1e-6 of the light within
+4 pixels, with the bootstrap error), the rings fall with the class:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Class
+     - Stars (frames)
+     - Ring at 4.5 px
+     - Ring at 5.5 px
+     - Ring at 7 px
+   * - 5 to 10
+     - 24 (17)
+     - 900 +- 436
+     - 1426 +- 303
+     - 771 +- 217
+   * - 10 to 20
+     - 6 (4)
+     - 872 +- 337
+     - 399 +- 384
+     - 475 +- 195
+   * - 20 to 30
+     - 4 (4)
+     - 502 +- 256
+     - 416 +- 102
+     - 227 +- 120
+
+A star selected on its flux within 8 pixels is selected on noise in the same pixels that make
+up the inner rings, so a faint star's rings are biased high. The fall with class is the
+direction of that bias, though the classes are small. The wing's level therefore rests on
+stars too faint to fix it.
+
+In the stack of all 35 stars the light within 8 pixels is 1.059 +- 0.014 times the light
+within 4 pixels, and the light within 24 pixels is 1.098 +- 0.104 times it. Its rings, with their bootstrap errors, are
+8690 +- 598, 2243 +- 176, 842 +- 132, 445 +- 125, 228 +- 107, 108 +- 91, 60 +- 73, 19 +- 69,
+20 +- 65, 5 +- 59, and 6 +- 25 (1e-6 of the light within 4 pixels) at 2.5, 3.5, 4.5, 5.5, 7,
+9, 11, 14.1, 18.1, 22.1, and 28.2 pixels. The ring at 7 pixels is 2.1 sigma from zero, and
+every ring beyond it is within 1.2 sigma. The slope of the stacked rings is 3.22 +- 0.47.
+Two kernel forms, a Moffat and a power law, each with a half-width of 32 pixels, are fitted
+to the stack, first with the core free (at the entry's ratio of sigma_v to sigma_u) and then with the core held at
+the published in-flight widths, sigma_v 1.13 and sigma_u 0.87 (Weaver et al. 2020), which
+rest on far more and brighter stars than these 35:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Fit
+     - Parameters
+     - Chi-square per point
+   * - Moffat, core free
+     - sigma_v 1.031, sigma_u 0.794, w 0.399, r0 1.598, n 3.516
+     - 0.086
+   * - Moffat, core held
+     - w 0.161 +- 0.018, r0 7.4 +- 4.4, n 8.0 +- 6.6
+     - 0.55
+   * - Power law, core free
+     - sigma_v 1.115, sigma_u 0.859, w 0.652, index 3.079, r_inner 1.074, r_outer 22.98
+     - 0.093
+   * - Power law, core held
+     - w 0.648, index 3.061, r_inner 1.056, r_outer 22.90
+     - 0.094
+
+The errors are formal, scaled by the reduced chi-square. With the core free, the Moffat
+errors are 0.019, 0.094, 0.551, and 0.318 on sigma, w, r0, and n, and the power-law errors
+are 0.028, 0.055, 0.115, 0.045, and 8.7 on sigma, w, index, r_inner, and r_outer. With the
+core held, the power-law errors are 0.052, 0.109, 0.029, and 16.5 on w, index, r_inner,
+and r_outer. The Moffat's n lies near its fit bound of 8, and its r0 and n are degenerate,
+so the fit fixes the wing's level and fall-off and not the two separately. Against the
+stack's rings (1e-6 of the light within 4 pixels), the held Moffat gives 9350, 1988, 859,
+515, 237, 82, 29, 8, 1.4, 0.3, and 0.1 at the eleven radii. These lie within 1.5 times the
+stack's errors at every radius, and under the stack's central values beyond 14 pixels.
+
+With the core free, the two forms differ by 0.007 in chi-square, and the stack's errors
+beyond 9 pixels are as large as the wing, so the free fits leave the form open. With the core
+held at the published widths, the stars favor the power law: its w, index, and r_inner are
+well determined, and its chi-square is 0.094 per point, while the Moffat runs to its index bound
+and fits at 0.55, six times worse. The camera's entry takes the held power-law wing, with w
+0.648, index 3.06, r_inner 1.06, and r_outer 16 pixels. The fitted r_outer is 23 +- 16
+pixels, beyond the kernel's 16 pixel truncation, which cuts the wing first; the schema
+refuses an r_outer past the truncation, so the entry states 16. The selection by flux within
+8 pixels raises a faint star's rings, and the 20 to 30 class lies under the 5 to 10 class, so
+the adopted level is an upper estimate. On the two 4x4 star frames of the cohort, the realism
+match measures an EE80 of 0.91 binned pixels on the rendered stars and 1.05 on the real ones,
+by the same extraction on both sides. The program's ``fit`` command with its
+``--hold-core`` option reproduces the fit and the committed outputs, in
+``util/star_photometry/newhorizons_lorri_psf/``: the summary, a plot, every frame with the
+reason it was left out, and every star on an accepted frame that was used or has a
+signal-to-noise ratio of 5 or more, with its reason.
 
 **Star zero point.** ``star_flux.e_per_s_vmag0`` is 7.0e8, the electrons a star of
 V = 0 deposits each second. It was measured on sci frames from the volumes
@@ -348,6 +456,20 @@ for a star of B-V 0.65:
 The zero point lies within 0.03 mag of both rates. Redder stars read brighter, by
 0.10 mag for each magnitude of B-V on unbinned frames and 0.23 mag on binned ones,
 and the simulator draws every star at the one zero point.
+
+**Pivot wavelength.** ``effective_wavelength_nm`` states one value, ``CLEAR: 607.6``, for
+the camera's one passband, used by the simulator to choose a body's measured Minnaert
+curve by the nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`).
+It is the LORRI pivot wavelength, 607.6 nm, at which Cheng et al. 2008 (Space Sci. Rev.
+140, 189) report spectral radiance. Equation 3 on page 27 of
+``document/lorri_ssr.pdf`` (volume NHLALO_1001) gives the response to the average Pluto
+spectrum in (DN/s/pixel) per (W/cm\ :sup:`2`/sr/nm) "at the LORRI pivot wavelength
+(Horne, 2004), which is 607.6 nm". The label of ``calib/lorri_responsivity.tab`` gives
+the same value for "the NH calibration". The instrument catalog, ``catalog/lorri.cat``,
+states only the range of the passband, 350 to 850 nm, and no volume file gives a center
+or an effective wavelength. A pivot wavelength is a reference for converting a spectral
+radiance, so the value stands for the passband and is not a weighted mean. It lies nearest
+the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
 ``{k1: 8.13e-04, k2: -1.10e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -422,10 +544,13 @@ are recorded as reasons rather than as absences from the list. A
 scene that asks for one of these modes on this instrument is refused with the reason
 quoted back.
 
-**Cosmic rays.** The catalog rate is a retained zero. The cohort's measured
-3.36e-4 transient fraction comes from two 4x4-binned star frames, where a binned
-faint star can't be told from a single-pixel transient, so it can't be adopted
-as a rate until a non-star frame joins the library.
+**Cosmic rays.** The catalog rate, 1.24e-6 events per native pixel per second with
+a smallest deposit of 3880 electrons (200 DN at the 4x4 gain), is a lower bound from
+the cohort's two 4x4-binned star frames. Each frame holds events above 200 DN that
+lie away from the catalog stars and do not recur in the other frame 6 s later: 4 in
+one and 9 in the other. The Poisson uncertainty of the 13 is 3.6 events (28%), and
+events fainter than 200 DN are not counted. A star-free frame would let the count
+reach below the 200 DN threshold.
 
 **Realism-match status.** Unverified for the unbinned readout mode, which is
 what the kernel describes. The binned frames the cohort holds are measured but
@@ -557,5 +682,8 @@ Open items
   brightest of them.
 * The simulator PSF describes the unbinned readout mode and the cohort holds
   only binned frames; a per-readout-mode kernel is future work.
+* The star wing's level rests on faint stars: the 35 stars of the fit have a
+  signal-to-noise ratio of 5 or more, and the full-resolution frames hold 2 stars with a
+  ratio of 100 or more. Stars of a high ratio are needed to confirm the form and the level.
 * The camera twist is measured over one epoch cohort only. The later epochs
   fall outside the pointing-kernel coverage that was loaded and are unmeasured.

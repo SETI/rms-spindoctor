@@ -11,7 +11,6 @@ from typing import Any
 import pytest
 from util.star_photometry.cassini_iss_star_psf import (
     CUTS,
-    OUTER_ISOLATION_PX,
     _frame_cutouts,
     _main_fit,
     _star_reason,
@@ -19,8 +18,9 @@ from util.star_photometry.cassini_iss_star_psf import (
     has_missing_pixel,
     select_stars,
 )
-from util.star_photometry.star_wing import HALF_PX, MIN_BOOTSTRAP, StarProfile, star_profile
-from util.star_photometry.tests.test_star_wing import GAIN, KERNEL, TRUNCATION_PX, _cutout
+from util.star_photometry.star_wing import HALF_PX, MIN_BOOTSTRAP
+from util.star_photometry.star_wing_fit import OUTER_ISOLATION_PX
+from util.star_photometry.tests.test_star_wing import _cutout
 
 #: The cuts that the selection tests exercise.
 NAC = CUTS['NAC']
@@ -49,17 +49,6 @@ def _star(v: float, u: float, **fields: Any) -> dict[str, Any]:
     }
     star.update(fields)
     return star
-
-
-def _profile(dv: float, du: float) -> StarProfile:
-    """Measure a noise-free star at 500 + (dv, du)."""
-    star = _star(500.0 + dv, 500.0 + du)
-    cutout = _cutout(dv + HALF_PX, du + HALF_PX)
-    profile = star_profile(
-        cutout, star, image_id='N1', gain_e_per_dn=GAIN, kernel=KERNEL, truncation_px=TRUNCATION_PX
-    )
-    assert profile is not None
-    return profile
 
 
 @pytest.mark.parametrize(
@@ -258,7 +247,7 @@ def test_a_star_within_the_unrecorded_border_of_the_isolation_circle_is_left_out
 def test_a_failed_fit_removes_the_earlier_summary_and_plot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run with no usable star keeps its new tables and drops the old summary and plot."""
+    """A run whose stars all fail the cuts keeps its new tables and drops the old plots."""
     records = tmp_path / 'records.jsonl'
     records.write_text(json.dumps({'frame': {'image_id': 'N1'}}) + '\n')
     out = tmp_path / 'out'
