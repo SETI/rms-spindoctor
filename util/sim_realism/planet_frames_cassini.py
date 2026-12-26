@@ -60,7 +60,7 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
 
     Returns:
         One frame for each full-frame image the summary table lists with valid geometry.  The
-        filter is the two filter wheels' names joined by ``+``.  The frame is
+        filter is the filters of the two wheels joined by ``+``.  The frame is
         ``'iof_product'`` because the archive's calibrated product is in I/F.
     """
     out: list[PlanetFrame] = []
