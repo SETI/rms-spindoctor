@@ -8,11 +8,20 @@ import numpy as np
 import pytest
 from util.sim_realism import disc_profile
 from util.sim_realism.disc_profile import (
+    MAX_FIT_RESIDUAL,
+    MAX_LIMB_MARGIN_PX,
     MIN_FIT_PIXELS,
+    MIN_FRAME_PIXELS,
+    DiscPixels,
+    LimbShift,
     equator_profile,
+    fit_frame,
     fit_lunar_lambert,
     fit_minnaert,
     fit_minnaert_paired,
+    frame_limit_reason,
+    limb_shift,
+    locate_disc_pixels,
     photometric_coordinates,
     profile_residual,
     select_disc_pixels,
@@ -312,3 +321,154 @@ def test_profiles_sharing_two_bins_have_no_residual() -> None:
     real = np.array([1.0, 2.0, np.nan, np.nan])
     twin = np.array([1.0, 2.0, 3.0, 4.0])
     assert profile_residual(real, twin) is None
+
+
+# One planet frame: the limb shift, the selected pixels, the fit, and the limits.
+
+_FRAME = 300
+_RADIUS = 110.0
+
+
+def _frame_disc(
+    shift_u: float = 0.0, shift_v: float = 0.0
+) -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """A sphere's I/F image under Minnaert's law (K 0.6, k 0.85), its disc mask, and its angles.
+
+    The image is the disc moved by the shift from where the backplane puts it.
+    """
+    rows, cols = np.indices((_FRAME, _FRAME), dtype=np.float64)
+    center = _FRAME / 2.0
+
+    def sphere(v_shift: float, u_shift: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        nv = (rows + 0.5 - center - v_shift) / _RADIUS
+        nu = (cols + 0.5 - center - u_shift) / _RADIUS
+        squared = 1.0 - nv**2 - nu**2
+        on = squared > 0.0
+        nz = np.sqrt(np.clip(squared, 0.0, None))
+        mu0 = incidence_cosines(
+            nv, nu, nz, illumination_angle=math.pi / 2, phase_angle=math.radians(30.0)
+        )
+        return on, mu0, nz
+
+    on, mu0, mu = sphere(0.0, 0.0)
+    on_img, mu0_img, mu_img = sphere(shift_v, shift_u)
+    lit = on_img & (mu0_img > 0.02)
+    iof = np.where(
+        lit, 0.6 * np.clip(mu0_img, 1e-6, None) ** 0.85 * np.clip(mu_img, 1e-6, None) ** -0.15, 0.0
+    )
+    disc = on & (mu0 > 0.02)
+    inc = np.where(disc, np.degrees(np.arccos(np.clip(mu0, -1, 1))), np.nan)
+    em = np.where(disc, np.degrees(np.arccos(np.clip(mu, -1, 1))), np.nan)
+    return iof, disc, (inc, em, np.full(iof.shape, 30.0))
+
+
+def test_the_limb_shift_finds_the_displacement_of_the_image_from_the_backplane() -> None:
+    """A disc displaced 3 px along the samples and 2 along the lines gives that shift."""
+    iof, disc, _ = _frame_disc(3.0, 2.0)
+    found = limb_shift(iof, disc, np.zeros_like(disc))
+    assert found.ok
+    assert found.shift_u == pytest.approx(3.0, abs=0.5)
+    assert found.shift_v == pytest.approx(2.0, abs=0.5)
+
+
+def test_a_frame_with_no_limb_gives_no_shift() -> None:
+    """A blank frame has no limb to find, so its shift is not ok."""
+    iof, disc, _ = _frame_disc()
+    assert not limb_shift(np.zeros_like(iof), disc, np.zeros_like(disc)).ok
+
+
+def test_the_selected_pixels_leave_out_the_saturated_ones() -> None:
+    """Pixels flagged saturated, and a 3 px border around them, are not selected."""
+    iof, disc, geometry = _frame_disc()
+    none = np.zeros_like(disc)
+    saturated = none.copy()
+    saturated[140:160, 140:160] = True
+    clear = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    masked = locate_disc_pixels(
+        iof, disc, geometry, hidden=none, shadowed=none, saturated=saturated
+    )
+    assert clear.n_valid - masked.n_valid >= 26 * 26 - 4
+    assert masked.n_saturated >= 400
+
+
+def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:
+    """A moon in front and a shadow each remove their pixels."""
+    iof, disc, geometry = _frame_disc()
+    none = np.zeros_like(disc)
+    block = none.copy()
+    block[145:155, 145:155] = True
+    base = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    hidden = locate_disc_pixels(iof, disc, geometry, hidden=block, shadowed=none, saturated=none)
+    shadowed = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=block, saturated=none)
+    assert hidden.n_valid < base.n_valid
+    assert shadowed.n_valid < base.n_valid
+
+
+def test_the_margin_from_the_limb_is_at_least_three_pixels() -> None:
+    """A frame whose limb matches its backplane exactly still leaves out 3 px."""
+    iof, disc, geometry = _frame_disc()
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    assert pixels.margin_px >= 3.0
+
+
+def test_a_minnaert_frame_fits_its_coefficient_and_exponent() -> None:
+    """The frame built with K 0.6 and k 0.85 gives both back."""
+    iof, disc, geometry = _frame_disc()
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    fit = fit_frame(pixels, 0.85)
+    assert fit is not None
+    assert fit.coefficient == pytest.approx(0.6, rel=0.02)
+    assert fit.free_k == pytest.approx(0.85, abs=0.03)
+
+
+def test_a_frame_with_too_few_pixels_gives_no_fit() -> None:
+    """Under 1,500 decimated pixels there is no fit."""
+    iof, disc, geometry = _frame_disc()
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    few = DiscPixels(
+        pixels.limb, 3.0, 0, 0, 0, 30.0, pixels.inc[: MIN_FRAME_PIXELS - 1],
+        pixels.em[: MIN_FRAME_PIXELS - 1], pixels.iof[: MIN_FRAME_PIXELS - 1],
+    )  # fmt: skip
+    assert fit_frame(few, 0.85) is None
+
+
+def _measured(margin: float = 4.0, ok: bool = True, noise: float = 0.01) -> DiscPixels:
+    """Pixels of a Minnaert disc with a margin, a limb result, and scatter in ln I/F."""
+    rng = np.random.default_rng(1)
+    inc = rng.uniform(5.0, 80.0, 3000)
+    em = rng.uniform(5.0, 80.0, 3000)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    iof = 0.6 * mu0**0.85 * mu**-0.15 * np.exp(rng.normal(0.0, noise, 3000))
+    return DiscPixels(LimbShift(ok=ok, n=100), margin, 1, 1, 0, 30.0, inc, em, iof)
+
+
+def test_a_frame_without_a_limb_shift_is_left_out() -> None:
+    """A failed limb fit leaves the frame out whatever its pixels."""
+    pixels = _measured(ok=False)
+    assert frame_limit_reason(pixels, fit_frame(pixels, 0.85)) == 'limb_fit_failed'
+
+
+def test_a_frame_with_no_fit_is_left_out_for_its_pixel_count() -> None:
+    """A frame with no fit has too few pixels."""
+    assert frame_limit_reason(_measured(), None) == 'few_pixels'
+
+
+def test_a_frame_with_a_wide_limb_margin_is_left_out() -> None:
+    """A margin over 15 px leaves the frame out."""
+    pixels = _measured(margin=MAX_LIMB_MARGIN_PX + 1.0)
+    assert frame_limit_reason(pixels, fit_frame(pixels, 0.85)) == 'poor_fit'
+
+
+def test_a_frame_with_a_large_residual_is_left_out() -> None:
+    """A scatter of 0.4 in ln I/F, over the 0.25 limit, leaves the frame out."""
+    pixels = _measured(noise=2 * MAX_FIT_RESIDUAL)
+    assert frame_limit_reason(pixels, fit_frame(pixels, 0.85)) == 'poor_fit'
+
+
+def test_a_clean_frame_meets_the_limits() -> None:
+    """A frame scattering 0.01 in ln I/F with a 4 px margin meets every limit."""
+    pixels = _measured()
+    assert frame_limit_reason(pixels, fit_frame(pixels, 0.85)) is None
