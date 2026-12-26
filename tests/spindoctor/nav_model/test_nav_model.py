@@ -138,8 +138,11 @@ def test_models_take_the_observation_configuration(
 
 
 def test_a_model_class_that_inherits_applies_to_is_refused() -> None:
-    """A subclass of a concrete model must define its own ``applies_to``."""
+    """A subclass of a concrete model must define its own ``applies_to``, and stays out."""
+    registry_before = list(NavModel._registry)
     with pytest.raises(TypeError, match='_Forgetful must define applies_to in its class body'):
 
         class _Forgetful(NavModelBody):
             pass
+
+    assert NavModel._registry == registry_before

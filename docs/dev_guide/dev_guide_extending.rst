@@ -245,6 +245,8 @@ Adding a new NavModel
 
 .. code-block:: python
 
+   from spindoctor.annotation import Annotations
+   from spindoctor.feature.feature import NavFeature
    from spindoctor.nav_model.nav_model import NavModel
 
    class NavModelNewFeature(NavModel):
