@@ -455,6 +455,49 @@ def test_a_noiseless_frame_fits_its_true_coefficient() -> None:
     assert fit.free_k == pytest.approx(0.85, abs=1e-6)
 
 
+def _pixels_of(inc: np.ndarray, em: np.ndarray, iof: np.ndarray) -> DiscPixels:
+    """Pixels with the given angles and I/F, a good margin, and a limb result."""
+    return DiscPixels(LimbShift(ok=True, n=100), 4.0, 1, 1, 0, 30.0, inc, em, iof)
+
+
+def test_a_frame_whose_clip_keeps_too_few_pixels_gives_no_fit() -> None:
+    """1,600 qualifying pixels, 500 of them far outliers, leave 1,100 and no fit."""
+    rng = np.random.default_rng(2)
+    n = 1600
+    inc = rng.uniform(5.0, 80.0, n)
+    em = rng.uniform(5.0, 80.0, n)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    log_iof = np.log(0.6 * mu0**0.85 * mu**-0.15) + rng.normal(0.0, 0.01, n)
+    log_iof[:500] += rng.choice([-1.5, 1.5], 500)
+    assert n >= MIN_FRAME_PIXELS
+    assert fit_frame(_pixels_of(inc, em, np.exp(log_iof)), 0.85) is None
+
+
+def test_a_fit_counts_the_pixels_it_keeps() -> None:
+    """Of 2,200 pixels, the 200 outliers are not counted."""
+    inc = np.full(2200, 30.0)
+    em = np.full(2200, 20.0)
+    iof = np.full(2200, 0.4)
+    iof[:200] *= np.exp(np.tile([-1.0, 1.0], 100))
+    fit = fit_frame(_pixels_of(inc, em, iof), 0.85)
+    assert fit is not None
+    assert fit.n_pixels == 2000
+
+
+def test_a_free_exponent_from_pixels_of_one_geometry_is_not_a_fit() -> None:
+    """1,800 head-on pixels with 200 high-angle outliers above and below give no slope."""
+    inc = np.concatenate([np.zeros(1800), np.full(200, 80.0)])
+    em = inc.copy()
+    iof = np.full(2000, 0.6)
+    model = 0.6 * np.cos(np.radians(80.0)) ** 0.7
+    iof[1800:] = model * np.exp(np.tile([-1.0, 1.0], 100))
+    fit = fit_frame(_pixels_of(inc, em, iof), 0.85)
+    assert fit is not None
+    assert fit.x_span == 0.0
+    assert fit.free_k == 0.0
+    assert fit.n_pixels == 1800
+
+
 def test_a_frame_without_a_limb_shift_is_left_out() -> None:
     """A failed limb fit leaves the frame out whatever its pixels."""
     pixels = _measured(ok=False)

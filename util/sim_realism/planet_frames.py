@@ -637,7 +637,7 @@ class Curve:
     Attributes:
         k: The exponent, the median free exponent of the frames below
             :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
-            :data:`FREE_K_MIN_SPAN` or more, to 2 decimals.
+            :data:`FREE_K_MIN_SPAN` or more and a positive exponent, to 2 decimals.
         k_frames: How many frames gave the exponent.
         k_spread: The 16th and 84th percentiles of those frames' exponents.
         bins: The bins of the longest run.
@@ -741,7 +741,11 @@ def build_curve(
         reason = frame_limit_reason(item.pixels, fit)
         if reason is not None or fit is None:
             continue
-        if item.pixels.phase_deg < FREE_K_MAX_PHASE_DEG and fit.x_span >= FREE_K_MIN_SPAN:
+        if (
+            item.pixels.phase_deg < FREE_K_MAX_PHASE_DEG
+            and fit.x_span >= FREE_K_MIN_SPAN
+            and fit.free_k > 0
+        ):
             free.append(fit.free_k)
     if not free:
         return None

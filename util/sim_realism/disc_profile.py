@@ -750,10 +750,11 @@ class FrameFit:
         rms: The standard deviation of that logarithm over the kept pixels.
         free_coefficient: K from the fit with the exponent free.
         free_k: The exponent of that fit.
-        x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)``.
+        x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the pixels
+            the free fit keeps, 0 when they have one value and the fit has no slope.
         inc_p5: The 5th percentile of the incidence in degrees.
         inc_p95: The 95th percentile of the incidence in degrees.
-        n_pixels: The decimated pixels the fit used.
+        n_pixels: The decimated pixels the fixed-exponent fit keeps after clipping.
     """
 
     k_fixed: float
@@ -798,7 +799,7 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
 
     Returns:
         The fit, or None when fewer than :data:`MIN_FRAME_PIXELS` pixels qualify or the
-        clip retains none.
+        clip keeps fewer than that.
     """
     use = (pixels.iof > 0) & (pixels.inc < _MAX_INCIDENCE_DEG) & (pixels.em < _MAX_EMISSION_DEG)
     if int(use.sum()) < MIN_FRAME_PIXELS:
@@ -807,32 +808,40 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     logs = np.log(iof / (mu0**k * mu ** (k - 1)))
     keep = _clip_mad(logs)
-    if not keep.any():
+    if int(keep.sum()) < MIN_FRAME_PIXELS:
         return None
     x = np.log(mu0 * mu)
     y = np.log(iof) + np.log(mu)
     kept = np.ones(len(x), dtype=bool)
-    coef = np.zeros(2)
     for _ in range(5):
-        design = np.column_stack([np.ones(int(kept.sum())), x[kept]])
-        coef, *_ = np.linalg.lstsq(design, y[kept], rcond=None)
+        coef = _line(x[kept], y[kept])
         resid = y - coef[0] - coef[1] * x
         spread = 1.4826 * np.median(np.abs(resid[kept]))
         new_kept = np.abs(resid) < _FRAME_CLIP_SIGMAS * max(spread, _FRAME_CLIP_FLOOR)
         if new_kept.sum() < 2:
             break
         kept = new_kept
+    coef = _line(x[kept], y[kept])
+    x_kept = x[kept]
+    ranked = bool(np.ptp(x_kept) > 0)
     return FrameFit(
         k_fixed=k,
         coefficient=float(np.exp(np.mean(logs[keep]))),
         rms=float(np.std(logs[keep])),
         free_coefficient=float(np.exp(coef[0])),
-        free_k=float(coef[1]),
-        x_span=float(np.percentile(x, 95) - np.percentile(x, 5)),
+        free_k=float(coef[1]) if ranked else 0.0,
+        x_span=float(np.percentile(x_kept, 95) - np.percentile(x_kept, 5)) if ranked else 0.0,
         inc_p5=float(np.percentile(inc, 5)),
         inc_p95=float(np.percentile(inc, 95)),
-        n_pixels=int(use.sum()),
+        n_pixels=int(keep.sum()),
     )
+
+
+def _line(x: NDArrayFloatType, y: NDArrayFloatType) -> NDArrayFloatType:
+    """The least-squares intercept and slope of ``y`` against ``x``."""
+    design = np.column_stack([np.ones(len(x)), x])
+    coef, *_ = np.linalg.lstsq(design, y, rcond=None)
+    return np.asarray(coef)
 
 
 def frame_limit_reason(pixels: DiscPixels, fit: FrameFit | None) -> str | None:
