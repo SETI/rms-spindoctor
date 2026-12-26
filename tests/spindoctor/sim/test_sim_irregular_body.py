@@ -203,8 +203,8 @@ def test_nav_params_overlays_override() -> None:
     )
 
 
-def test_nav_params_holds_no_mesh_key_of_a_mesh_body() -> None:
-    """The navigator's view of a mesh body is its ellipsoid: no shape, relief, or pose."""
+def test_nav_params_holds_only_the_ellipsoid_and_pose_of_a_mesh_body() -> None:
+    """The navigator's view of a mesh body is its ellipsoid and pose: no shape or relief."""
     body = {
         'semi_a_km': 20.0,
         'semi_b_km': 20.0,
@@ -217,7 +217,11 @@ def test_nav_params_holds_no_mesh_key_of_a_mesh_body() -> None:
     nav = build_nav_params(parse_scene(scene))
     assert nav.bodies == (
         IdealizedBody(
-            semi_a_km=20.0, semi_b_km=20.0, semi_c_km=20.0, range_km=one_km_pixel_range(scene)
+            semi_a_km=20.0,
+            semi_b_km=20.0,
+            semi_c_km=20.0,
+            pose_euler_deg=(1.0, 2.0, 3.0),
+            range_km=one_km_pixel_range(scene),
         ),
     )
 
