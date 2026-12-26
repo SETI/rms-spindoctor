@@ -965,9 +965,10 @@ between the frames of a bin, and the same pixel limits: a limb margin of at most
 Minnaert fit residual of at most 0.25 in ln I/F, saturated pixels masked, and moons and their
 shadows masked. A curve holds the longest run of consecutive bins that each have 3 or more
 usable frames, and its measured range is the phases of the frames in that run. The renderer
-does not interpolate across a gap between runs. The ``GREEN`` curve is the default of each
-row, and a Voyager scene takes it, because the camera has no passband table in the
-simulator.
+does not interpolate across a gap between runs. Each Voyager camera states an effective
+wavelength for its filters, so a Voyager scene takes the curve nearest the wavelength of its
+filter (460 nm for a scene without a filter), and the ``GREEN`` curve, the default of each
+row, only when no wavelength resolves.
 
 Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
 degrees whose emission span is at least 1 (the source text of the row gives the count and
@@ -990,134 +991,133 @@ curves are:
      - 0.8
      - 3, 120 to 147.5 degrees
      - 12
-     - 122.4 to 145.8
+     - 123.1 to 146.7
      - none
    * - Jupiter
      - ``BLUE`` (480 nm)
      - 1
      - 3, 120 to 147.5 degrees
-     - 14
-     - 122.3 to 147.0
-     - 1.0 to 14.2 (1 bin), 48.0 to 54.0 (1 bin)
+     - 13
+     - 123.1 to 146.6
+     - 1.4 to 14.1 (1 bin), 48.1 to 54.1 (1 bin)
    * - Jupiter
      - ``VIOLET`` (400 nm)
      - 0.88
      - 5, 0 to 75 degrees
-     - 25
-     - 12.4 to 70.6
-     - 115.9 to 147.4 (4 bins)
+     - 24
+     - 12.4 to 70.8
+     - 116.0 to 127.2 (2 bins), 143.4 to 149.2 (2 bins)
    * - Jupiter
      - ``GREEN`` (585 nm)
-     - 0.98
+     - 0.99
      - 5, 0 to 75 degrees
-     - 25
-     - 12.4 to 70.8
-     - 120.2 to 147.5 (3 bins)
+     - 24
+     - 12.5 to 71.0
+     - 120.3 to 146.6 (3 bins)
    * - Jupiter
      - ``ORANGE`` (615 nm)
      - 1
      - 5, 0 to 75 degrees
-     - 24
-     - 12.4 to 71.2
-     - 114.9 to 126.4 (2 bins), 142.6 to 147.4 (1 bin)
+     - 23
+     - 12.5 to 71.4
+     - 116.0 to 127.2 (2 bins), 143.4 to 149.0 (2 bins)
    * - Jupiter
      - ``CH4_JS`` (619 nm)
-     - 0.99
+     - 0.97
      - 5, 0 to 75 degrees
      - 22
-     - 12.5 to 71.5
-     - 122.3 to 147.4 (3 bins)
+     - 12.5 to 71.7
+     - 123.1 to 146.5 (3 bins)
    * - Uranus
      - ``BLUE`` (480 nm)
-     - 0.75
+     - 0.76
      - 2, 0 to 30 degrees
-     - 8
+     - 10
      - 13.7 to 19.0
-     - 145.0 to 145.1 (1 bin)
+     - 145.2 (1 bin)
    * - Uranus
      - ``VIOLET`` (400 nm)
      - 0.74
-     - 1, 15 to 30 degrees
-     - 5
-     - 15.7 to 19.0
-     - 145.0 to 145.1 (1 bin)
+     - 2, 0 to 30 degrees
+     - 8
+     - 13.7 to 19.0
+     - 145.2 (1 bin)
    * - Uranus
      - ``GREEN`` (585 nm)
      - 0.76
      - 1, 15 to 30 degrees
      - 5
      - 15.4 to 18.9
-     - 145.0 to 145.0 (1 bin)
+     - 145.1 to 145.2 (1 bin)
    * - Uranus
      - ``ORANGE`` (615 nm)
      - 0.78
      - 2, 0 to 30 degrees
-     - 8
+     - 10
      - 13.7 to 19.0
-     - 145.0 to 145.0 (1 bin)
+     - 145.2 (1 bin)
    * - Neptune
      - ``CLEAR`` (460 nm)
      - 0.74
      - 1 (one bin)
-     - 5
-     - 14.0 to 15.0
+     - 7
+     - 13.9 to 15.1
      - none
    * - Neptune
      - ``BLUE`` (480 nm)
      - 0.75
      - 1 (one bin)
      - 10
-     - 13.9 to 15.1
-     - 135.3 to 136.7 (1 bin)
+     - 14.0 to 15.1
+     - 136.3 to 137.6 (1 bin)
    * - Neptune
      - ``VIOLET`` (400 nm)
      - 0.76
      - 1 (one bin)
      - 10
      - 14.1 to 15.1
-     - 135.3 to 136.7 (1 bin)
+     - 136.3 to 137.5 (1 bin)
    * - Neptune
      - ``GREEN`` (585 nm)
-     - 0.69
+     - 0.68
      - 1 (one bin)
-     - 10
-     - 13.7 to 15.1
-     - 135.3 to 136.7 (1 bin)
+     - 9
+     - 13.8 to 15.0
+     - 136.3 to 137.5 (1 bin)
    * - Neptune
      - ``ORANGE`` (615 nm)
-     - 0.65
+     - 0.64
      - 1 (one bin)
      - 10
-     - 13.8 to 15.3
-     - 135.3 to 136.7 (1 bin)
+     - 13.9 to 15.3
+     - 136.3 to 137.5 (1 bin)
 
 The curves have these limits.
 
 - A frame's phase in a curve is the mean over its used pixels, which differs from the
-  summary table's phase of the planet's center by -3.0 to 6.7 degrees for Jupiter (the
-  median is 0.1), -1.6 to 2.4 for Uranus, and -0.2 to 1.4 for Neptune. The frames are
+  summary table's phase of the planet's center by -3.1 to 4.4 degrees for Jupiter (the
+  median is 0.3), -1.7 to 2.5 for Uranus, and -0.3 to 1.4 for Neptune. The frames are
   chosen from the tables, so the bins and ranges of a curve follow the measured phase, and a
   run of bins is often shorter than the table's phases suggest.
 - Jupiter's frames cover two groups of phases. The ``VIOLET``, ``GREEN``, ``ORANGE``, and
   ``CH4_JS`` runs of 12 to 71 degrees are the longest, so the curves hold those runs, and the
-  high-phase runs (115 to 148 degrees) are left out. The ``CLEAR`` and ``BLUE`` curves hold
-  only the high-phase run. Of the 19 ``CLEAR`` frames below 120 degrees that were measured
-  without an error, 18 failed a limit (14 left fewer than 1500 usable pixels, saturated
-  pixels included, and 4 failed the limb fit). The ``BLUE`` frames below 120 degrees leave
-  runs of one bin (1.0 to 14.2 and 48.0 to 54.0 degrees): 54 of the 70 frames failed a limit
-  (24 the limb fit and 30 the residual limit of 0.25 in ln I/F). The ``CLEAR`` exponent is
-  the free exponent of a single frame, 0.80.
-- Uranus has no ``CLEAR`` curve. Of its 101 measured ``CLEAR`` frames, 87 failed the limb
-  fit (in 30 of them over half the disc's pixels are saturated), and the 14 others do not
-  fill a bin of 3 frames. The curves of the other filters cover 13.7 to 19.0 degrees, the
-  phases of the approach, and the frames near 145 degrees (the departure) form runs of one
-  bin that the curves leave out.
-- Neptune's frames lie within 13.7 to 15.3 degrees of phase and near 136 degrees. The
-  curve of each of the five broad filters is a single bin of 13.9 to 15.1 degrees (the
-  edges follow the filter's frames), with the 10 frames of the filter in it (5 for
-  ``CLEAR``), and so is a constant. A Neptune scene at any other phase takes the end value
-  and issues the phase warning of the :ref:`simulator guide <sim-minnaert-curves>`. The
-  frames near 136 degrees are a second run of one bin and are left out.
+  high-phase runs (116 to 149 degrees) are left out. The ``CLEAR`` and ``BLUE`` curves hold
+  only the high-phase run. Of the 5 ``CLEAR`` frames below 120 degrees that were measured
+  without an error, 4 failed the limb fit, and the fifth gives the ``CLEAR`` exponent, 0.80,
+  as the free exponent of a single frame. The ``BLUE`` frames below 120 degrees leave runs of
+  one bin (1.4 to 14.1 and 48.1 to 54.1 degrees): 52 of the 68 frames failed a limit (22 the
+  limb fit and 30 the residual limit of 0.25 in ln I/F).
+- Uranus has no ``CLEAR`` curve. Of its 108 measured ``CLEAR`` frames, 92 failed the limb
+  fit (in 33 of them over half the disc's pixels are saturated), and the 16 others do not
+  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The curves of the other filters
+  cover 13.7 to 19.0 degrees, the phases of the approach, and the frames near 145 degrees
+  (the departure) form runs of one bin that the curves leave out.
+- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
+  curve of each of the five broad filters is a single bin between 13.8 and 15.3 degrees (the
+  edges follow the filter's frames), with the 7 to 10 frames of the filter in it, and so is
+  a constant. A Neptune scene at any other phase takes the end value and issues the phase
+  warning of the :ref:`simulator guide <sim-minnaert-curves>`. The frames near 137 degrees
+  are a second run of one bin for four of the filters, and the curves leave it out.
 - The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
 
 Galileo SSI frames of Jupiter are left out because the archive holds them as raw DN only
