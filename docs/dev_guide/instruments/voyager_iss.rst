@@ -1662,17 +1662,16 @@ and a root-mean-square difference of 0.6% where both are unclipped and moderatel
 (tested on one Jupiter frame).
 
 The two-pass limb fit leaves a root-mean-square residual of 0.13 to 3.85 pixels (median 1.19)
-over the 193 frames of the curves of the three planets, against 0.5 to 1.1 pixels in the
-Cassini frames of Saturn. The margin left out at the limb is 3.0 to 13.8 pixels (median 4.7)
+over the 193 frames of the curves of the three planets. The margin left out at the limb is 3.0 to 13.8 pixels (median 4.7)
 in those frames. Of the 1,068 frames measured, 438 failed the limb fit and 23 raised an error
-because the kernel set holds no pointing of the spacecraft at their time. A frame's phase is
+because the kernel set has no pointing of the spacecraft at their time. A frame's phase is
 the mean over its used pixels, and differs from the summary table's phase of the planet's
 center by up to 6.7 degrees for Jupiter's frames.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on every
 planet and ``CH4_JS`` on Jupiter. The ultraviolet, sodium, and ``CH4_U`` filters are not
-measured. Their center wavelengths, in the filter descriptions of the volumes, are 460,
-480, 400, 585, 615, and 619 nm, and each is the same for both spacecraft and all four
+measured. The center wavelengths of the measured filters, in the filter descriptions of the
+volumes, are 460, 480, 400, 585, 615, and 619 nm, and each is the same for both spacecraft and all four
 cameras.
 
 Image library and test coverage
