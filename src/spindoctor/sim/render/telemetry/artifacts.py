@@ -225,13 +225,13 @@ def apply_despike(
     chance[margin >= float(cfg['max_margin_dn']) - DESPIKE_TOLERANCE_DN] = 0.0
     hit = rng.random(dn.shape) < chance
     hit &= signal != ctx.marker_dn  # a lost pixel is not a spike
-    replacement = 0.5 * (before + after)
-    if ctx.calibration is not None:
-        replacement = ctx.calibration.to_if(replacement)
-    values = replacement[hit]
-    if ctx.calibration is not None:
+    mean_dn: NDArrayFloatType = 0.5 * (before + after)
+    if ctx.calibration is None:
+        signal[hit] = mean_dn[hit]
+    else:
+        values = ctx.calibration.to_if(mean_dn)[hit]
         keep_off_marker(values, ctx.marker_dn)
-    signal[hit] = values
+        signal[hit] = values
     return {'active': True, 'replaced': int(hit.sum())}
 
 
