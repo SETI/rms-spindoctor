@@ -143,7 +143,7 @@ def _reads_as_date(value: Any) -> bool:
         value: A value of a number-or-text row.
 
     Returns:
-        True for text that the parser reads as a date, a date too long for it included.
+        True for text read as a date by the parser, a date too long for it included.
     """
     if not isinstance(value, str):
         return False
