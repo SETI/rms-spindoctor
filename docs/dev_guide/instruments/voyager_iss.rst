@@ -544,13 +544,15 @@ entries without a library frame have no row.
   the sky level above the floor is 6.8e-3 against 5.7e-3 I/F (W1/IQR 1.05), and
   the noise at signal is 1.3e-3 against 2.1e-3 I/F (W1/IQR 2.1). One of the two
   frames is filled by Saturn's cloud deck, so its darkest quarter of tiles is
-  cloud.
+  cloud. The fraction of constant rows, which on these frames are the rows of the product's
+  resample border, is 1.5e-2 simulated against 1.4e-2 real.
 * ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets
   the frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky
-  noise is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 206 simulated and 203 real
+  noise is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 207 simulated and 203 real
   sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 4.0),
   and the noise at signal is 1.1e-2 against 9.0e-3 I/F (W1/IQR 1.2). The simulated sky
-  is about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The
+  is about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The fraction of
+  constant rows, the rows of the product's resample border, is 1.6e-2 both simulated and real. The
   realism match's star cutouts are its own, separate from the kernel fit's under PSF
   kernel below: the real frame gives 6 (EE50 median 1.25 px), and its matched frame,
   which holds the field's catalog stars, gives 6 (1.13 px). One frame pair leaves the
@@ -1528,7 +1530,12 @@ resampled back. A scene whose frame is smaller than the product frame is drawn o
   it.
 
 The resample correlates the read noise between neighboring GEOMED pixels, so the product's
-sky noise and the star damage of the despike follow from drawing them on the raw grid.
+sky noise and the star damage of the despike follow from drawing them on the raw grid. The
+resample also lowers white noise: a raw frame of unit-variance white noise resamples through
+each of the four maps to a standard deviation of 0.667, over the covered area 100 pixels in
+from the edges (``util/reseau/results/extension_check.json``).
+The read noise values are measured on raw frames and applied on the raw grid, so the
+resample applies this factor once, as it does to the archive's frames.
 
 **Distortion residuals.**
 ``{k1: -6.88e-03, k2: 1.46e-02, nonradial_rms_px: 0.2}``. The non-radial wander

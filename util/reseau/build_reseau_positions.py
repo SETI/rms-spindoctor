@@ -36,7 +36,9 @@ simulator's map with it.  On the frames whose raw calibrated product is lit at i
 (at least 90% of the pixels of the outer three lines nonzero), it also counts the pixels
 outside the frame's own tiepoint hull that the hull alone would leave uncovered but the archive
 filled, and the pixels the spline map covers wrongly.  The record is written to
-``util/reseau/results/extension_check.json``.
+``util/reseau/results/extension_check.json``.  The record also holds each camera's white-noise
+factor, the standard deviation over the map's covered area, 100 pixels in from the edges, of a
+unit-variance white-noise raw frame resampled through the map (the mean over 8 frames).
 """
 
 from __future__ import annotations
@@ -52,7 +54,7 @@ import scipy.interpolate
 from util.star_photometry.voyager_iss_star_limits import voyager_frames
 from util.vgiss_dn_scale.measure_dn_scale import _read
 
-from spindoctor.sim.render.raw_grid import raw_grid_map
+from spindoctor.sim.render.raw_grid import raw_grid_map, resample_to_geomed
 
 REPO = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO / 'src/spindoctor/sim/instruments/reseau'
@@ -231,8 +233,21 @@ def check_extension(holdings: Path, per_camera: int) -> dict[str, object]:
         table = np.array(widths)
         sim = raw_grid_map(name, 800, 1000)
         sim_widths = _line_widths(sim.covered, lost='uncovered')
+        noise_rng = np.random.default_rng(1709)
+        inner = sim.covered.copy()
+        inner[:100] = inner[-100:] = False
+        inner[:, :100] = inner[:, -100:] = False
+        white_noise_sigma = [
+            float(
+                resample_to_geomed(noise_rng.standard_normal((800, 800)), sim, fill=0.0)[
+                    inner
+                ].std()
+            )
+            for _ in range(8)
+        ]
         record[name] = {
             'frames': len(widths),
+            'white_noise_factor': float(np.mean(white_noise_sigma)),
             'lit_frames': len(spline_wrong),
             'real_fill_width_px': {
                 edge: {

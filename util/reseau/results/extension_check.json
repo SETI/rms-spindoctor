@@ -34,7 +34,8 @@
       "right": 16,
       "top": 5
     },
-    "spline_wrong_median": 215.0
+    "spline_wrong_median": 215.0,
+    "white_noise_factor": 0.66666849233225
   },
   "vgiss_1_wac": {
     "frames": 40,
@@ -71,7 +72,8 @@
       "right": 7,
       "top": 4
     },
-    "spline_wrong_median": 392.5
+    "spline_wrong_median": 392.5,
+    "white_noise_factor": 0.6668779770576648
   },
   "vgiss_2_nac": {
     "frames": 40,
@@ -108,7 +110,8 @@
       "right": 6,
       "top": 10
     },
-    "spline_wrong_median": 394.0
+    "spline_wrong_median": 394.0,
+    "white_noise_factor": 0.6666976566053031
   },
   "vgiss_2_wac": {
     "frames": 40,
@@ -145,6 +148,7 @@
       "right": 21,
       "top": 0
     },
-    "spline_wrong_median": 233.5
+    "spline_wrong_median": 233.5,
+    "white_noise_factor": 0.6666048969603627
   }
 }
