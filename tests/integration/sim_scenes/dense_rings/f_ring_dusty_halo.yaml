@@ -15,16 +15,21 @@ exposure_sec: 1.2
 # The scene is shot through CL1 + CL2 for 1.2 s, the filter and exposure of a typical
 # full-resolution NAC frame of the unlit face of Saturn's F ring, matched to the scene's
 # ring opening of 49.5 degrees, Sun elevation of 26.7 degrees (the Sun and the observer on
-# opposite sides of the ring plane), and phase of 156 degrees. The windows are plus or
-# minus 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii
-# of 120,000 to 145,000 km. Among 46 real frames in those windows (Cassini ISS PDS3 index
-# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 1.2 s is
-# its median exposure.  The I/F figures below were measured on frames of 220 ms and 560 ms.
-# At 1.2 s the detector clips the core at 4095 DN along the frame's width, in 5,430 pixels,
-# so the calibrated core peak reads far below the 0.106 to 0.170 measured.  Of 14 real
-# frames of this class at 1.2 s, 13 clip at most 34 pixels and one clips 2,787, so the
-# scene's core is brighter than most frames at this exposure.  The exposure is kept because
-# it is the class median.
+# opposite sides of the ring plane), and phase of 156 degrees.  The windows are plus or
+# minus 90 degrees in phase and 12 degrees in each ring angle.  The count reads the
+# current ring summary and index tables of the Cassini ISS PDS3 volumes through pdstable,
+# and keeps narrow-angle frames in full-frame mode at gain state 2.  Of 9,060 such frames
+# whose ring radii overlap 120,000 to 145,000 km, 8,750 are CL1 + CL2; the next filter
+# combinations are CL1 + GRN and CL1 + IR3, 50 frames each.  The CL1 + CL2 median exposure
+# is 1.2 s (modal, 4,742 frames).  Of 6,296 frames whose radii include the F ring core
+# (140,216 km), 6,282 are CL1 + CL2, with the same 1.2 s median.  The I/F figures below
+# were measured on frames of 220 ms and 560 ms.  At 1.2 s the detector clips the core at
+# 4095 DN along the frame's width, in 5,430 pixels, so the calibrated core peak reads far
+# below the 0.106 to 0.170 measured.  In a sample of 14 CL1 + CL2 frames at 1.2 s whose
+# radii include the core, read from the 12-bit frames of that class (28 of the 6,282; the
+# rest are stored through the 8-bit conversion table), each reaches 4095 DN and clips 1 or
+# 2 pixels.  The scene's core is much brighter than these frames at this exposure.  The
+# exposure is kept because it is the class median.
 #
 # Geometry and its source.  Calibrated Cassini NAC frames N1862691489 and N1870725911
 # (clear filters CL1+CL2, 12-bit, full frame; exposures 560 ms and 220 ms, of which the
