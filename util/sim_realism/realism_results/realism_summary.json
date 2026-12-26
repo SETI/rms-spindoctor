@@ -1,5 +1,5 @@
 {
-  "code_commit": "b8d5055194321e09675abcb2b51d99964b16547a",
+  "code_commit": "e6048e134b9ecb3806bb9a4126ecddae2014261f",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -3229,7 +3229,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0140281,
-          "sim_median": 0.0390782,
+          "sim_median": 0.0150301,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3253,7 +3253,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.124945,
-          "sim_median": 0.0908175,
+          "sim_median": 0.084626,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3265,7 +3265,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.00752625,
-          "sim_median": 0.00355375,
+          "sim_median": 0.00356071,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3277,7 +3277,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.042816,
-          "sim_median": 0.00455802,
+          "sim_median": 0.00455945,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3440,7 +3440,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0160321,
-          "sim_median": 0.0390782,
+          "sim_median": 0.0160321,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3464,7 +3464,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.144568,
-          "sim_median": 0.114104,
+          "sim_median": 0.109703,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3476,7 +3476,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0302,
-          "sim_median": 0.02629,
+          "sim_median": 0.0262503,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3488,7 +3488,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0447,
-          "sim_median": 0.0325132,
+          "sim_median": 0.0324352,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3496,38 +3496,38 @@
         "signal_sigma": {
           "n_real": 606,
           "n_real_frames": 1,
-          "n_sim": 618,
+          "n_sim": 619,
           "n_sim_frames": 1,
           "real_iqr": 0.00135819,
           "real_median": 0.0090158,
-          "sim_median": 0.0106204,
+          "sim_median": 0.0106227,
           "support": "unsupported",
-          "w1": 0.00161432,
-          "w1_normalized": 1.18858
+          "w1": 0.00161514,
+          "w1_normalized": 1.18918
         },
         "sky_mean_minus_floor": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 206,
+          "n_sim": 207,
           "n_sim_frames": 1,
           "real_iqr": 0.00685806,
           "real_median": 0.0208794,
-          "sim_median": 0.0471772,
+          "sim_median": 0.0471737,
           "support": "unsupported",
-          "w1": 0.0271145,
-          "w1_normalized": 3.95367
+          "w1": 0.0271131,
+          "w1_normalized": 3.95346
         },
         "sky_sigma": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 206,
+          "n_sim": 207,
           "n_sim_frames": 1,
           "real_iqr": 0.00134157,
           "real_median": 0.00687247,
-          "sim_median": 0.0105415,
+          "sim_median": 0.0105359,
           "support": "unsupported",
-          "w1": 0.00383987,
-          "w1_normalized": 2.86222
+          "w1": 0.00383936,
+          "w1_normalized": 2.86184
         },
         "star_ee50": {
           "n_real": 6,
@@ -3684,13 +3684,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
-            "n_sim_kept": 206,
-            "n_sim_patches": 206,
+            "n_sim_kept": 207,
+            "n_sim_patches": 207,
             "noise_dn": null,
             "real_level": 0.0204794,
             "real_step_dn": null,
             "sigma_ratio": 1.53,
-            "sim_level": 0.0471772,
+            "sim_level": 0.0471737,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -6396,5 +6396,5 @@
       }
     }
   },
-  "runtime_sec": 4164.2
+  "runtime_sec": 2724.4
 }
