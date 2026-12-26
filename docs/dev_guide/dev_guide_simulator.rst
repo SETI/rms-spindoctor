@@ -282,7 +282,7 @@ as a real frame takes a body's orientation from the kernels, so the semi-axes li
 the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
 mismatch that a mesh scene measures. A body named in the body-shape table takes the table's
-radii as defaults: semi-axes that the scene states, on the body or in its ``nav_override``,
+radii as defaults: semi-axes stated by the scene, on the body or in its ``nav_override``,
 take precedence, and a body the table does not hold takes the semi-axes in kilometers that
 the scene states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
 so the production body model withholds the limb, terminator, and disc of a resolved body of
