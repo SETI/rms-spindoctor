@@ -48,28 +48,35 @@ detector:
 #   was measured on frame N1870725911 and the strand 96 km inside it on N1862691489;
 #   f_ring_dusty_halo draws the second frame's outer strand and the first frame's inner
 #   one, and this scene draws the second frame's inner strand as well, so no one frame
-#   shows all three.  Its optical depth, 0.00945 at albedo 0.9 and g = +0.6 like the
-#   other strands, was solved on the render of f_ring_dusty_halo's frame, 2.6 km/px
-#   radially, through coiss_calib_nac at 0.22 s: the median radial profiles of eight
-#   longitude chunks in 2 km bins, recentered on the core's centroid and stacked, give a
-#   peak above the profile drawn without the strand of 0.0084.  At this scene's 10 km/px the
-#   9 km strand is narrower than a pixel, and at this scene's geometry its stacked peak is
-#   0.0109 (see Photometry).
+#   shows all three.  Its optical depth, 0.00795 at albedo 0.9 and g = +0.6 like the
+#   other strands, was solved on the render of f_ring_dusty_halo's frame as that scene draws
+#   it, with the line of sight meeting the core at 49.5 deg and the Sun 26.7 deg above
+#   the ring plane, 2.6 km/px radially, through coiss_calib_nac at 0.22 s: the median radial
+#   profiles of eight longitude chunks in 2 km bins, recentered on the core's centroid and
+#   stacked, give a peak above the profile drawn without the strand of 0.0084 (0.00841 at
+#   this optical depth).  At this scene's 10 km/px the 9 km strand is narrower than a pixel,
+#   and at this scene's geometry its stacked peak is 0.0094 (see Photometry).
 #   Photometry.  The optical depths are those of f_ring_dusty_halo.  They are properties of
-#   the ring, solved at the geometry of the measured frames: the observer 49.5 deg below the
-#   ring plane, the Sun 26.7 deg above it, phase 156 deg.  This scene looks at the ring from
+#   the ring, each solved against a render of f_ring_dusty_halo's frame whose line of sight
+#   meets the F ring core 49.5 deg below the ring plane, with the Sun 26.7 deg above the
+#   plane and a phase of 156 deg, the angles of the measured frames.  That includes the third
+#   strand's, solved on the same render.  This scene looks at the ring from
 #   18 deg below it with the Sun 3 deg above it, so the F ring's brightness here follows from
 #   those depths and was not measured at this geometry.  The chosen g (0.35 for the core, 0.6
-#   for the rest) changes each tau by the ratio of the phase functions and leaves the render
-#   the same.  At the Sun's 3 deg the slant optical depth for sunlight, tau over the sine of
+#   for the rest) changes the tau of a thin feature by the ratio of the phase functions and
+#   leaves its render the same.  The core is not thin: at this geometry, with the factor
+#   of ring_reflection_factor, albedo over 4, and the phase function, its closed-form I/F
+#   is 0.041 for g = 0.35 and tau 0.3308, and 0.0028 for g = 0 and tau 0.865 (the same
+#   product of tau and phase function), so a change to the core's phase function needs the
+#   scattering equation solved again for its tau.  At the Sun's 3 deg the slant optical depth for sunlight, tau over the sine of
 #   the elevation (0.052), is 6.3 for the core and 0.21 or less for each strand and envelope
 #   component, so little sunlight crosses the core while the thin features scatter nearly
 #   their thin-layer share.  Measured on a render of this frame through coiss_calib_nac at
 #   0.22 s, without kinks, the way f_ring_dusty_halo's frames were measured (stacked profiles
 #   recentered on the core's centroid, here at 10 km/px, so the narrow features are smoothed
 #   by the pixel): the stacked profile peaks at I/F 0.0377 at the core's centroid, and the
-#   core adds 0.0029 of that to the envelope's 0.0348; the peaks of the strands above their
-#   local baselines are 0.0187 (96 km inside), 0.0109 (42 km inside), and 0.0111 (79 km
+#   core adds 0.0028 of that to the envelope's 0.0349; the peaks of the strands above their
+#   local baselines are 0.0187 (96 km inside), 0.0094 (42 km inside), and 0.0111 (79 km
 #   outside).  The three envelope Gaussians together peak at 0.0355 at 31 km outside the
 #   centroid and read 0.0123 at 100 km inside, 0.0140 at 180 km inside, and 0.0029 at 517 km
 #   inside.  The A ring's bulk reads 0.0040, so the stacked peak is 9.5 times the A ring's
@@ -215,7 +222,7 @@ ring_system:
           - {lam_deg: -0.4, fwhm_deg: 1.0, amp_km: 70.0}
           - {lam_deg: 2.0, fwhm_deg: 0.6, amp_km: -50.0}
     - kind: envelope
-      tau: 0.00945
+      tau: 0.00795
       fwhm_km: 9.0
       albedo: 0.9
       phase_g: 0.6
