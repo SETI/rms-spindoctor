@@ -23,9 +23,11 @@ a few pixels, falling back to the point-like
 :data:`~spindoctor.feature.feature_type.NavFeatureType.BODY_BLOB` (see *Feature emission gates*
 below).
 
-A simulated-image sibling (:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`)
-renders a body from operator-supplied ellipsoid parameters instead of SPICE prediction; both
-classes share the silhouette / annotation helpers on
+A simulated frame registers each body of its scene in oops as an ellipsoid, so this model
+predicts a simulated body as it predicts a real one, from the body-shape table or the scene's
+semi-axes in km. A body that the renderer draws as an irregular mesh is predicted as the
+ellipsoid of those semi-axes, because the navigator holds no shape model of any body. The
+silhouette and annotation helpers live on
 :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`. Per-body shape, albedo, and SPICE
 ephemeris-residual quantities feed in from
 :func:`~spindoctor.nav_model.body_shape.load_body_shape`, which overlays an operator-curated YAML on top
@@ -646,7 +648,7 @@ Annotation helpers
 Two helpers live there:
 
 - ``_compute_limb_mask_from_body_mask`` — computes the limb mask from the body mask via
-  discrete neighbor shifts. Used by the simulated body model.
+  discrete neighbor shifts.
 - ``_create_annotations`` — builds the body-label
   :class:`~spindoctor.annotation.annotations.Annotations` collection for the summary PNG. Consumes
   the ``label_*`` and ``outline_thicken`` keys documented above.
