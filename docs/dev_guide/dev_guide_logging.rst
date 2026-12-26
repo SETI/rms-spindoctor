@@ -144,11 +144,9 @@ decorator, which is what makes it independently configurable at all.
 
 The name a component is configured under is its ``log_key``. Left undeclared,
 it is derived from the class name: a ``NavTechnique`` or ``NavModel`` prefix
-comes off, then a trailing ``Simulated`` and a trailing ``Nav``, and what is
-left becomes snake_case. So ``TitanHazeNav`` is ``titan_haze``,
-``NavTechniqueManual`` is ``manual``, and ``NavModelBodySimulated`` is
-``body`` -- a simulated model shares its sibling's key, being one component
-differing only in where its inputs come from. Note that a bare ``Nav`` prefix
+comes off, then a trailing ``Nav``, and what is left becomes snake_case. So
+``TitanHazeNav`` is ``titan_haze``, ``NavTechniqueManual`` is ``manual``, and
+``NavModelBody`` is ``body``. Note that a bare ``Nav`` prefix
 is not stripped: ``NavFoo`` derives ``nav_foo``.
 
 A class whose derived key would be wrong declares ``log_key`` instead, and a

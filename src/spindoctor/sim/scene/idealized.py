@@ -52,7 +52,6 @@ have, so mypy checks the information boundary.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -88,16 +87,8 @@ from spindoctor.sim.scene.idealized_ring import (
     IdealizedRingSystem,
     PhaseAngle,
 )
-from spindoctor.sim.shared.body_view import BodyView, CameraProjection, uses_perspective
-from spindoctor.sim.shared.ellipsoid import supersampling_scale
+from spindoctor.sim.shared.body_view import CameraProjection
 from spindoctor.sim.shared.lighting import body_light
-from spindoctor.sim.shared.mesh import (
-    DEFAULT_MESH_LUMPINESS,
-    DEFAULT_MESH_N_LAT,
-    DEFAULT_MESH_N_LON,
-    MeshBodySpec,
-    mesh_projected_reach_px,
-)
 from spindoctor.sim.shared.stars import DEFAULT_SPECTRAL_CLASS, DEFAULT_VMAG
 from spindoctor.support.time import utc_to_et
 
@@ -105,10 +96,7 @@ __all__ = [
     'BODY_SHAPE_KEYS',
     'CURRENT_SCHEMA_VERSION',
     'DEFAULT_EXPOSURE_SEC',
-    'DEFAULT_SHAPE_MODEL',
     'MIN_FRAME_SIZE_PX',
-    'MIN_MESH_N_LAT',
-    'MIN_MESH_N_LON',
     'FrameReadout',
     'IdealizedBody',
     'IdealizedScene',
@@ -117,7 +105,6 @@ __all__ = [
     'ObservationTime',
     'SceneSun',
     'ShapeClass',
-    'ShapeModel',
     'body_km_per_pixel',
     'frame_rad_per_px',
     'ring_km_per_pixel',
@@ -138,9 +125,6 @@ MIN_FRAME_SIZE_PX = 10
 #: A frame side: an integer of at least ``MIN_FRAME_SIZE_PX``.
 FrameSide = Annotated[Int, AfterValidator(IntWithin(MIN_FRAME_SIZE_PX))]
 
-#: The two body shapes: a triaxial ellipsoid, or an irregular polyhedral mesh.
-ShapeModel = Literal['ellipsoid', 'polyhedral_mesh']
-
 # The navigator's own type is in spindoctor.config.sections_models, which this module
 # cannot import without a cycle through the observation; a test holds the two equal.
 ShapeClass = Literal['regular', 'irregular', 'highly_irregular', 'unknown']
@@ -152,41 +136,8 @@ BODY_SHAPE_KEYS: tuple[str, ...] = (
     'shape_class_hint',
 )
 """The body keys that become an entry of the navigator's body definitions for the run."""
-#: The shape of a body that leaves ``shape_model`` out.
-DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
-#: The fewest latitude bands a mesh can have.
-MIN_MESH_N_LAT = 2
-#: The most latitude bands a mesh can have, the editor's limit.
-MAX_MESH_N_LAT = 256
-#: The fewest longitude divisions a mesh can have.
-MIN_MESH_N_LON = 3
-#: The most longitude divisions a mesh can have, the editor's limit.
-MAX_MESH_N_LON = 512
-#: The largest mesh seed, the editor's limit.
-MAX_MESH_SEED = 2147483647
-#: The most detail octaves a mesh can have. The relief's highest harmonic degree is 5
-#: times 2 to the power of the octaves, and its coefficient array grows as the square of
-#: the degree, so 8 octaves keep the largest array near 30 MB.
-MAX_MESH_DETAIL_OCTAVES = 8
-#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
-#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
-#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
-#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
-#: and pose scatter"); limb relief and the box's pixel padding add to that.
-MAX_MESH_LUMPINESS = 1.0
-
 #: A sub-observer latitude, in degrees.
 Latitude = Annotated[Float, AfterValidator(FloatWithin(-90.0, 90.0))]
-#: A mesh's relief amplitude.
-MeshLumpiness = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MESH_LUMPINESS))]
-#: A mesh's number of latitude bands.
-MeshLatitudeBands = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LAT, MAX_MESH_N_LAT))]
-#: A mesh's number of longitude divisions.
-MeshLongitudeDivisions = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LON, MAX_MESH_N_LON))]
-#: A mesh's seed.
-MeshSeed = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_SEED))]
-#: A mesh's number of detail octaves.
-MeshDetailOctaves = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_DETAIL_OCTAVES))]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -276,14 +227,15 @@ class IdealizedBody:
     """The keys of a ``bodies`` entry that a real pipeline could know.
 
     These are the body's geometry, pose, lighting, and scale, which a real pipeline knows
-    from SPICE and shape catalogs.  The mesh keys are idealized because the published
-    shape model of an irregular body is catalog knowledge.  A body's ``nav_override``
-    is this type too: it holds the values the navigator is given in place of the body's,
-    and each key it leaves out keeps the body's value, so no key is required there.
+    from SPICE and shape catalogs.  The navigator predicts every body as an ellipsoid, so
+    the shape of a mesh body and its relief are not here, but its pose is: a real pipeline
+    takes a body's orientation from SPICE.  A body's
+    ``nav_override`` is this type too: it holds the values the navigator is given in place
+    of the body's, and each key left out keeps the body's value, so no key is required
+    there.
 
     Parameters:
         name: The body's name.
-        shape_model: The body's shape.
         center_v: The body center's v, in pixels.
         center_u: The body center's u, in pixels.
         semi_a_km: Semi-axis a, in km.
@@ -293,13 +245,8 @@ class IdealizedBody:
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
         sub_observer_lon_deg: An ellipsoid body's turn about its pole, as the sub-observer
             longitude, in degrees.
-        range_km: The body's distance from the observer, in km.
-        mesh_lumpiness: A mesh body's relief amplitude.
-        mesh_n_lat: A mesh body's latitude bands.
-        mesh_n_lon: A mesh body's longitude divisions.
-        mesh_seed: The seed of a mesh body's shape.
-        mesh_detail_octaves: The higher-degree relief bands of a mesh body.
         pose_euler_deg: A mesh body's orientation, in degrees.
+        range_km: The body's distance from the observer, in km.
         ellipsoid_rms_residual_km: The RMS deviation of the body's limb from its
             best-fit ellipsoid, in km, as the navigator's body definitions state it.
         crater_scale_km: The characteristic limb relief from craters and topography, in km.
@@ -314,13 +261,6 @@ class IdealizedBody:
         "The body's name, which keys its render records and its navigator model. Two "
         'bodies may not share a name, compared without regard to case.',
         when_absent="``SIM-BODY-<n>``, where n is the entry's position counting from 1",
-    )
-    shape_model: ShapeModel | None = optional(
-        'idealized',
-        "The body's shape: ``ellipsoid`` draws a triaxial ellipsoid, and "
-        '``polyhedral_mesh`` draws an irregular mesh built from the ``mesh_*`` keys and '
-        'posed by ``pose_euler_deg``.',
-        default=DEFAULT_SHAPE_MODEL,
     )
     center_v: Float | None = optional(
         'idealized',
@@ -394,6 +334,15 @@ class IdealizedBody:
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
         label='Sub-observer longitude (deg)',
     )
+    pose_euler_deg: tuple[Float, Float, Float] | None = optional(
+        'idealized',
+        "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees. The "
+        "navigator orients the body's ellipsoid by it, with semi-axis b along the mesh's x "
+        'axis, semi-axis a along its y axis, and semi-axis c along its z axis.',
+        when_absent='``[0, 0, 0]``',
+        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Pose Euler angles (deg)',
+    )
     range_km: Positive | None = optional(
         'idealized',
         "The body's distance from the observer, in km. A nearer body is drawn in front of "
@@ -402,47 +351,6 @@ class IdealizedBody:
         'which sets its size in pixels. A body entry states it.',
         when_absent="the body's value",
         editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
-    )
-    mesh_lumpiness: MeshLumpiness | None = optional(
-        'idealized',
-        "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
-        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
-        "relief alone keeps every vertex within twice the body's semi-axes.",
-        default=DEFAULT_MESH_LUMPINESS,
-        editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
-    )
-    mesh_n_lat: MeshLatitudeBands | None = optional(
-        'idealized',
-        "A mesh body's latitude bands, at least 2.",
-        default=DEFAULT_MESH_N_LAT,
-        editor=EditorHint(minimum=MIN_MESH_N_LAT, maximum=MAX_MESH_N_LAT),
-        label='Mesh latitude bands',
-    )
-    mesh_n_lon: MeshLongitudeDivisions | None = optional(
-        'idealized',
-        "A mesh body's longitude divisions, at least 3.",
-        default=DEFAULT_MESH_N_LON,
-        editor=EditorHint(minimum=MIN_MESH_N_LON, maximum=MAX_MESH_N_LON),
-        label='Mesh longitude divisions',
-    )
-    mesh_seed: MeshSeed | None = optional(
-        'idealized',
-        "The seed that chooses a mesh body's irregular shape.",
-        default=0,
-        editor=EditorHint(minimum=0, maximum=MAX_MESH_SEED),
-    )
-    mesh_detail_octaves: MeshDetailOctaves | None = optional(
-        'idealized',
-        "The bands of higher harmonic degrees added to a mesh body's relief. The mesh "
-        'needs more longitude divisions to show each band it adds.',
-        default=0,
-    )
-    pose_euler_deg: tuple[Float, Float, Float] | None = optional(
-        'idealized',
-        "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees.",
-        when_absent='``[0, 0, 0]``',
-        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
-        label='Pose Euler angles (deg)',
     )
     ellipsoid_rms_residual_km: NonNeg | None = optional(
         'idealized',
@@ -486,14 +394,6 @@ class IdealizedBody:
         """
         return default_body_name(index) if self.name is None else self.name
 
-    def effective_shape_model(self) -> ShapeModel:
-        """The body's shape, with the declared default when the entry leaves it out.
-
-        Returns:
-            ``shape_model``, or :data:`DEFAULT_SHAPE_MODEL`.
-        """
-        return value_or(self.shape_model, DEFAULT_SHAPE_MODEL)
-
     def center_vu(self, frame_shape_vu: tuple[int, int]) -> tuple[float, float]:
         """The body center, in pixel corner coordinates, at the frame center when unset.
 
@@ -508,56 +408,6 @@ class IdealizedBody:
             float(frame_shape_vu[0] / 2.0 if self.center_v is None else self.center_v),
             float(frame_shape_vu[1] / 2.0 if self.center_u is None else self.center_u),
         )
-
-    def perspective_view(
-        self,
-        camera_projection: CameraProjection | None,
-        frame_shape_vu: tuple[int, int],
-        rad_per_px: float,
-        config: Config | None = None,
-    ) -> BodyView | None:
-        """The pinhole camera that sees the body, or None for the orthographic view.
-
-        The camera stands one focal length (the reciprocal of ``rad_per_px``) from the body's
-        center.  The body's offset from the frame center is its offset from the optical
-        axis.  The scene's camera projection decides outright for ``perspective`` and
-        ``orthographic``.  For ``auto`` the body's reach is its longest semi-axis, or for a
-        mesh its farthest projected vertex.  The rule is the one that the renderer applies
-        (:func:`~spindoctor.sim.shared.body_view.uses_perspective`).  The navigator's view
-        omits the atmosphere.  A hazy body's reach here leaves out its haze.
-
-        Parameters:
-            camera_projection: The scene's ``camera_projection``, or None for ``auto``.
-            frame_shape_vu: The frame's ``(v, u)`` size, in pixels.
-            rad_per_px: The angle one frame pixel spans, in radians, or 0 when unknown.
-            config: The configuration whose body-shape table gives a named body's radii;
-                the default one when None.
-
-        Returns:
-            The view, in frame pixels, or None for the orthographic view and for an unknown
-            pixel scale.
-        """
-        if rad_per_px <= 0.0:
-            return None
-        focal = 1.0 / rad_per_px
-        center_v, center_u = self.center_vu(frame_shape_vu)
-        axis_dv = center_v - frame_shape_vu[0] / 2.0
-        axis_du = center_u - frame_shape_vu[1] / 2.0
-        semi_axes_px = self.semi_axes_px(self.required_range_km() * rad_per_px, config)
-        mode: CameraProjection = 'auto' if camera_projection is None else camera_projection
-        reach = max(semi_axes_px)
-        # Only the automatic choice reads the reach.  An explicit mode skips the mesh.
-        if mode == 'auto' and self.effective_shape_model() == 'polyhedral_mesh':
-            reach = mesh_projected_reach_px(semi_axes_px, self.mesh_spec(), include_depth=True)
-        if not uses_perspective(
-            mode,
-            reach_px=reach,
-            offset_px=math.hypot(axis_dv, axis_du),
-            focal_px=focal,
-            supersampling=supersampling_scale(1.0),
-        ):
-            return None
-        return BodyView(focal, axis_dv, axis_du)
 
     def light_angles(
         self, sun: SceneSun | None, frame_shape_vu: tuple[int, int], rad_per_px: float
@@ -649,21 +499,6 @@ class IdealizedBody:
         if self.range_km is None:
             raise ValueError('a body needs range_km to give its scale')
         return float(self.range_km)
-
-    def mesh_spec(self) -> MeshBodySpec:
-        """The body's mesh shape and pose, with each key left out of the entry at its default.
-
-        Returns:
-            The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
-        """
-        return MeshBodySpec(
-            lumpiness=value_or(self.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
-            n_lat=value_or(self.mesh_n_lat, DEFAULT_MESH_N_LAT),
-            n_lon=value_or(self.mesh_n_lon, DEFAULT_MESH_N_LON),
-            seed=value_or(self.mesh_seed, 0),
-            pose_euler_deg=value_or(self.pose_euler_deg, (0.0, 0.0, 0.0)),
-            detail_octaves=value_or(self.mesh_detail_octaves, 0),
-        )
 
 
 def _to_tdb_seconds(value: float | str) -> float:

@@ -42,9 +42,11 @@ from spindoctor.schema import (
     Unit,
     tagged,
 )
+from spindoctor.support.time import utc_to_et
 
 __all__ = [
     'CAMERA_MARKER_KEY',
+    'ApertureCover',
     'BandpassFilter',
     'BlankMaxDn',
     'BlankMaxIf',
@@ -379,6 +381,35 @@ class MagOffset:
 
 
 @dataclass(frozen=True)
+class ApertureCover:
+    """A front aperture cover that dims every star a camera saw until it was removed.
+
+    A frame whose exposure starts before ``end_time`` is read through the cover, and the
+    star signal it predicts is multiplied by ``transmission``.
+
+    Parameters:
+        end_time: The UTC time from which the camera has no cover, in ISO 8601 form.
+        transmission: The fraction of a star's light the cover passes, in (0, 1].
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    end_time: Str
+    transmission: Annotated[Positive, Le(1.0)]
+
+    def __post_init__(self) -> None:
+        """Refuse an end time that is not a UTC time."""
+        try:
+            utc_to_et(self.end_time)
+        except ValueError as exc:
+            raise RuleError(
+                f'{self.end_time!r} is not a UTC time: {exc}',
+                at=('end_time',),
+                reads=(('end_time',),),
+            ) from exc
+
+
+@dataclass(frozen=True)
 class StarPhotometry:
     """A camera's ``star_photometry`` block: its measured star limit and star width.
 
@@ -416,6 +447,9 @@ class StarPhotometry:
         color_term: How a star's color changes its camera magnitude (see above).  A
             camera whose stars have not measured one leaves it out, and its camera
             magnitude is then V.
+        aperture_cover: The front aperture cover the camera flew with, which dims the
+            stars of a frame taken before its ``end_time`` (see :class:`ApertureCover`).  A
+            camera that never had one leaves it out.
 
     Raises:
         RuleError: If ``psf_sigma`` and ``min_detectable_dn`` give different modes, or a
@@ -433,6 +467,7 @@ class StarPhotometry:
     shutter_offset_sec: ShutterOffsetSec | None = None
     filter_mag_offset: FilterMagOffsetTable | None = None
     color_term: StarColorTerm = 0.0
+    aperture_cover: ApertureCover | None = None
 
     def __post_init__(self) -> None:
         """Refuse mode tables, and tables by gain state, that do not agree.

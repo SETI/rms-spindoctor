@@ -82,26 +82,6 @@ def test_photometric_law_mismatch_pulls_the_limb_fit() -> None:
     assert errors[1] > errors[0] + 0.3
 
 
-def test_harness_refuses_a_scene_with_the_simulated_body_model() -> None:
-    """A mesh body builds only the simulated body model, so the measurement is refused."""
-    scene = build_body_scene(
-        diameter_px=120.0, phase_deg=30.0, illumination_deg=0.0, offset_vu=(0.0, 0.0)
-    )
-    scene['bodies'][0]['shape_model'] = 'polyhedral_mesh'
-    with pytest.raises(ValueError, match='production NavModelBody'):
-        measure_sim_limb_bias(scene)
-
-
-def test_silhouette_comparison_refuses_the_simulated_body_model() -> None:
-    """The silhouette comparison refuses a scene whose body model is the simulated one."""
-    scene = build_body_scene(
-        diameter_px=120.0, phase_deg=0.0, illumination_deg=0.0, offset_vu=(0.0, 0.0)
-    )
-    scene['bodies'][0]['shape_model'] = 'polyhedral_mesh'
-    with pytest.raises(ValueError, match='production NavModelBody'):
-        compare_model_to_render(scene, 'RHEA')
-
-
 # Measured over 24 draws of each phase (the scene seed, random_seed 101 to 1515 in steps of
 # 101, and noise_seed 2101 to 2808 in steps of 101) for a 160 px sphere lit from 25 degrees
 # and planted at (0.3, 0.3): the limb fit's signed (dv, du) error range plus a margin of

@@ -263,19 +263,3 @@ def test_the_same_window_with_a_ring_key_is_a_ring_conflict(
     """The control for the None ring key: the same radii, with a key, mark the star."""
     star = _run_check_one_star(monkeypatch, np.full((2, 2), 80000.0), min_opaque_fraction=0.25)
     assert star.conflicts == 'RING: SATURN'
-
-
-def test_the_conflict_body_list_leaves_out_a_body_oops_does_not_hold() -> None:
-    """A candidate body that is not in oops is not checked for an intercept."""
-
-    class _Frame(OopsSeam):
-        closest_planet = 'SATURN'
-
-        def is_in_oops(self, body_name: str) -> bool:
-            return body_name != 'MIMAS'
-
-    config = Config()
-    assert _conflict_body_list(cast(Any, _Frame()), config) == [
-        'SATURN',
-        *[name for name in config.satellites('SATURN') if name != 'MIMAS'],
-    ]

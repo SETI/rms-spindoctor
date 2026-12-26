@@ -8,7 +8,7 @@ regime, from clean well-resolved frames through the failure cliff:
                 (BodyDiscCorrelateNav; irregular-mesh shape mismatch,
                 surface truth on the regular ellipsoids)
 - limb        : large body partially off-frame, low phase (BodyLimbNav;
-                pose-disagreement and shape-mismatch slices)
+                irregular-mesh shape mismatch)
 - terminator  : high-phase crescent (BodyTerminatorNav)
 - blob        : small / distant body (BodyBlobNav; irregular slice)
 - ring       : 1-2 catalog ringlets around Saturn at a scale below the
@@ -45,8 +45,8 @@ fitted on every blob row, with the regular moons' factors sitting near
 zero.
 
 Every scene carries a planted (offset_v, offset_u) ground truth. The noise
-level, feature sizes/counts, and the model-error axes (mesh lumpiness vs an
-ellipsoidal nav prediction, predicted-pose error) are drawn from ranges wide
+level, feature sizes/counts, and the model-error axis (mesh lumpiness vs an
+ellipsoidal nav prediction) is drawn from ranges wide
 enough that each technique's diagnostics span healthy to broken -- the spread
 a logistic calibration fit needs on both label classes.
 
@@ -291,8 +291,8 @@ def _mesh_truth_axes(rng: random.Random, body: dict[str, Any]) -> None:
 
     These are the limb-relief field, gouraud shading, and pose scatter; the mesh
     renderer takes no photometric law, surge, or texture.  Every key drawn here is a
-    truth key the boundary filter strips: the navigator predicts the smooth
-    flat-shaded mesh at the catalog pose.
+    truth key the boundary filter strips: the navigator predicts the ellipsoid of the
+    body's semi-axes.
 
     Parameters:
         rng: Scene-local random generator.
@@ -312,7 +312,6 @@ def _catalog_body(
     center_u: float,
     radius: float,
     irregular_fraction: float,
-    pose_error_deg: float = 0.0,
 ) -> dict[str, Any]:
     """A named catalog moon drawn at its apparent radius.
 
@@ -333,8 +332,8 @@ def _catalog_body(
     An irregular moon renders as a polyhedral mesh with ``mesh_lumpiness`` 3x the
     body's fractional RMS residual (a non-ellipsoidal RMS of ``lumpiness / 8``, so 3/8
     of the residual; 8x would match it) and draws the mesh truth axes
-    (:func:`_mesh_truth_axes`).  The navigator predicts the smooth (zero-relief) mesh,
-    so the shape error it cannot model scales with the same residual-over-radius ratio
+    (:func:`_mesh_truth_axes`).  The navigator predicts the ellipsoid of the body's
+    semi-axes, so the shape error it cannot model scales with the same residual-over-radius ratio
     the ``max_phase_irregularity_factor`` confidence term consumes.  The fit uses
     every blob row; the regular moons' factors sit near zero.
 
@@ -344,9 +343,6 @@ def _catalog_body(
         center_u: Body center column in image coordinates (px).
         radius: Apparent body radius (px): semi-axis a, half the body's width.
         irregular_fraction: Probability of drawing an irregular-catalog body.
-        pose_error_deg: Pose error applied to the navigator's predicted body (deg):
-            added to the second Euler angle of a mesh, or to ``rotation_z`` of an
-            ellipsoid.
 
     Returns:
         A sim ``bodies`` entry dict ready for the scene parameter file.
@@ -380,16 +376,12 @@ def _catalog_body(
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
-        nav_override: dict[str, Any] = {'mesh_lumpiness': 0.0}
-        if pose_error_deg != 0.0:
-            nav_override['pose_euler_deg'] = [pose[0], pose[1] + pose_error_deg, pose[2]]
         body.update(
             {
                 'shape_model': 'polyhedral_mesh',
                 'mesh_lumpiness': 3.0 * rms_residual_km / mean_radius_km,
                 'mesh_seed': rng.randrange(2**31),
                 'pose_euler_deg': pose,
-                'nav_override': nav_override,
             }
         )
         _mesh_truth_axes(rng, body)
@@ -404,8 +396,6 @@ def _catalog_body(
                 'sub_observer_lat_deg': rng.uniform(0.0, 60.0),
             }
         )
-        if pose_error_deg != 0.0:
-            body['nav_override'] = {'rotation_z': rotation_z + pose_error_deg}
         _ellipsoid_truth_axes(rng, body)
     return body
 
@@ -519,17 +509,12 @@ def gen_limb(rng: random.Random) -> dict[str, Any]:
     displacement = rng.uniform(0.0, radius * 0.9)
     center_v = size / 2 + displacement * math.sin(theta)
     center_u = size / 2 + displacement * math.cos(theta)
-    # A pose-error slice keeps the "confidently wrong limb" failure mode
-    # in the cohort (the trained-away pose-disagreement scenario, where the body
-    # is predicted at a different orientation than it was rendered at).
-    pose_error = rng.uniform(2.0, 35.0) if rng.random() < 0.2 else 0.0
     body = _catalog_body(
         rng,
         center_v=center_v,
         center_u=center_u,
         radius=radius,
         irregular_fraction=0.4,
-        pose_error_deg=pose_error,
     )
     params['bodies'] = [body]
     params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}

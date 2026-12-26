@@ -1,7 +1,7 @@
 """Behavioral checks for the mutual-event scene class.
 
 A grazing two-body overlap must still navigate to within the known error its scene
-records, and the navigator-side simulated body model must predict
+records, and the navigator's body model must predict
 occlusion-aware limbs.  The near body's limb stays complete.  The far body's limb
 loses the arc hidden behind the near body's silhouette, and its
 ``visible_arc_fraction`` reports the fraction of the limb that stays visible.  The limb
@@ -53,8 +53,8 @@ def test_grazing_overlap_navigates_within_its_known_error() -> None:
 def test_navigator_predicts_occlusion_aware_limbs() -> None:
     """The far body's limb loses its hidden arc; the near body's stays whole.
 
-    ``NavModelBodySimulated`` predicts each body from its own idealized
-    params but knows its siblings' idealized geometry too (both are
+    ``NavModelBody`` predicts each body from the ellipsoid that the observation
+    registers in oops, and knows its siblings' geometry too (both are
     catalog/SPICE-class knowledge), so the arc of FAR's limb behind NEAR's
     silhouette is dropped from the polyline and ``visible_arc_fraction``
     reports the surviving share of its lit limb -- about 0.3 at this occlusion --

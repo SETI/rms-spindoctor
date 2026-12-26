@@ -108,9 +108,6 @@ from spindoctor.nav_model.nav_model_body import (
     bodies_in_extfov,
     occluder_mask_for_body,
 )
-from spindoctor.nav_model.simulated.predicted_body import (
-    predicted_silhouette,
-)
 from spindoctor.nav_model.stars.catalog import stars_in_extfov
 from spindoctor.nav_model.stars.predicted_snr import star_camera_mag
 from spindoctor.obs import ObsSnapshotInst
@@ -959,12 +956,6 @@ def _striped_occlusion(
     # A frame whose observation does not register a ring plane skips the ring step, as a
     # frame without a planet does.
     ring_target = None if planet is None else obs.oops_ring_key(planet)
-    # The body comparison is made in the unit the frame's models compare ranges in, for the
-    # subject and every sibling alike, and the ring comparison uses the same subject range.
-    body_subject_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
-    body_sibling_ranges = [
-        (name, obs.body_range_km(name, range_km)) for name, range_km in sibling_ranges
-    ]
     # Preallocated and written into a strip at a time, as the ring model's
     # striping is: keeping every strip and stacking at the end would hold the
     # assembled mask twice over while it stacked.
@@ -987,8 +978,8 @@ def _striped_occlusion(
             strip_bp,
             obs.oops_key(TITAN_BODY_NAME),
             obs.oops_surface_key(TITAN_BODY_NAME),
-            [(obs.oops_key(name), range_km) for name, range_km in body_sibling_ranges],
-            body_subject_range_km,
+            [(obs.oops_key(name), range_km) for name, range_km in sibling_ranges],
+            subject_range_km,
             oversample_v=1,
             oversample_u=1,
         )
@@ -998,7 +989,7 @@ def _striped_occlusion(
         ring = (
             None
             if ring_target is None
-            else _ring_occlusion_local(strip_bp, ring_target, body_subject_range_km, ring_radii_km)
+            else _ring_occlusion_local(strip_bp, ring_target, subject_range_km, ring_radii_km)
         )
         if ring is not None:
             ring_mask[start:stop, :] = ring
@@ -1082,27 +1073,6 @@ def _contaminant_mask(
         for local in (body_local, ring_local):
             if local is not None:
                 _embed_local(occluder_ext, local, clipped_bbox, margin_vu)
-    # A mesh body is not in oops, so a nearer one hides Titan through its predicted outline
-    # instead of the backplane depth test.  Every mesh body joins the mask as an oops body's
-    # box does, whether or not it states a range, and nearer or not.  The part of one behind
-    # Titan that shows is as much a contaminant as an oops body's.  A mesh body's range is a
-    # scene range.  Titan's oops range is converted to that unit before the two are compared.
-    data_shape = (int(obs.data_shape_v), int(obs.data_shape_u))
-    scene_range_km = obs.body_range_km(TITAN_BODY_NAME, subject_range_km)
-    for mesh in obs.unregistered_bodies():
-        silhouette = predicted_silhouette(
-            mesh,
-            data_shape,
-            km_per_pixel=obs.body_km_per_pixel(mesh),
-            margin_vu=margin_vu,
-            view=obs.body_view(mesh),
-        )
-        if mesh.range_km is not None and mesh.range_km < scene_range_km:
-            occluder_ext |= silhouette
-        # The silhouette is drawn on the extended frame, so its pixel indices are the mask's.
-        rows, cols = np.nonzero(silhouette)
-        if rows.size:
-            contaminant_ext[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1] = True
     contaminant_ext |= occluder_ext
     _paint_sibling_bboxes(contaminant_ext, siblings, margin_vu)
     _paint_bright_stars(

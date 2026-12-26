@@ -308,7 +308,7 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
             body.pop(key, None)
         body['shape_model'] = shape_model
     obs = ObsSim.from_file('/tmp/sim_realism_limb_twin.yaml', sim_params=scene)
-    image, features, metadata = prepare_frame_features(obs, only_models=['body:*', 'body_sim:*'])
+    image, features, metadata = prepare_frame_features(obs, only_models=['body:*'])
     model = twin_body_model(metadata, body['name'])
     samples = extract_feature_samples(
         image,
@@ -327,10 +327,10 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
 
 @pytest.mark.parametrize(
     ('shape_model', 'model_name'),
-    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
+    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body:REALISM_BODY')],
 )
 def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
-    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+    """An ellipsoid twin and a mesh twin both have the limb model body:NAME."""
     model, samples = _limb_twin_samples(shape_model)
     limb_kinds = [kind for kind in samples.samples if kind.startswith('limb_width_')]
     assert model == model_name

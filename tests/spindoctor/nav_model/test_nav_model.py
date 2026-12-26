@@ -68,14 +68,11 @@ def _classes_asked(
     return [name for name in asked if name in shipped]
 
 
-def test_scene_view_observation_asks_the_star_model_and_the_simulated_models(
+def test_scene_view_observation_without_oops_bodies_asks_only_the_star_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A simulated frame is given the production star model and the simulated models."""
-    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == [
-        'NavModelStars',
-        'NavModelBodySimulated',
-    ]
+    """A simulated frame without bodies is given the production star model alone."""
+    assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=False) == ['NavModelStars']
 
 
 def test_scene_view_observation_with_oops_rings_also_asks_the_production_ring_model(
@@ -85,7 +82,6 @@ def test_scene_view_observation_with_oops_rings_also_asks_the_production_ring_mo
     assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True, has_oops_rings=True) == [
         'NavModelStars',
         'NavModelBody',
-        'NavModelBodySimulated',
         'NavModelRings',
         'NavModelTitan',
     ]
@@ -98,7 +94,6 @@ def test_scene_view_observation_with_oops_bodies_also_asks_the_production_body_m
     assert _classes_asked(monkeypatch, 'scene_view', has_oops_bodies=True) == [
         'NavModelStars',
         'NavModelBody',
-        'NavModelBodySimulated',
         'NavModelTitan',
     ]
 

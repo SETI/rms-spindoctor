@@ -656,13 +656,11 @@ _REPORT_SCENES: list[tuple[str, str, dict[str, Any]]] = [
     ('blob_crescent', 'algorithmic_invariants/planted_offset_blob_crescent.yaml', {'gamma': 1.4}),
     ('mesh_disc', 'algorithmic_invariants/planted_offset_irregular.yaml', {'gamma': 1.1}),
     ('limb_mesh', 'algorithmic_invariants/planted_offset_limb_mesh.yaml', {'gamma': 1.1}),
-    ('shape_mismatch', 'algorithmic_invariants/planted_offset_shapemismatch.yaml', {'gamma': 1.1}),
     (
         'mesh_crescent',
         'algorithmic_invariants/planted_offset_blob_mesh_crescent.yaml',
         {'gamma': 1.4},
     ),
-    ('pose_disagree', 'phase_sweep_irregular_body/janus_pose_disagree.yaml', {'gamma': 1.1}),
     ('ring', 'algorithmic_invariants/planted_offset_ring.yaml', {'gamma': 1.3}),
     (
         'star_field',

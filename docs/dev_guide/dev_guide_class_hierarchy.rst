@@ -74,12 +74,6 @@ narrative below the diagram describes each group in turn.
           +to_annotations(context)
       }
 
-      class NavModelBodySimulated {
-          +create_model()
-          +to_features(context)
-          +to_annotations(context)
-      }
-
       class NavModelRingsBase {
           <<abstract>>
           +_create_edge_annotations(...)
@@ -231,7 +225,6 @@ narrative below the diagram describes each group in turn.
       NavModel <|-- NavModelTitan
 
       NavModelBodyBase <|-- NavModelBody
-      NavModelBodyBase <|-- NavModelBodySimulated
       NavModelRingsBase <|-- NavModelRings
 
       NavTechnique <|-- StarUniqueMatchNav
@@ -391,9 +384,7 @@ star navigation, one instance per observation),
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` (catalog-driven
 per-body silhouette navigation),
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` (catalog-driven
-per-planet ring navigation, on a simulated frame too), the simulated-image sibling
-:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-(rendered from operator-supplied parameters for a polyhedral mesh body), and
+per-planet ring navigation, on a simulated frame too), and
 :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` (active whenever
 Titan is in the extended FOV and among the candidate bodies; emits the haze-envelope
 geometry a solar-symmetry fit needs). A real frame draws its candidates from the

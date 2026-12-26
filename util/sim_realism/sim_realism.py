@@ -133,15 +133,13 @@ __all__ = [
 INSTRUMENT_FOR: dict[tuple[str, str | None, str], str] = realism_cohort_instruments()
 
 
-# Scene classes -> NavModel globs for the feature FOMs (the sim-side models
-# are registered as body_sim:, and the production body model of an ellipsoid body
-# as body:, so both spellings appear).  Classes
+# Scene classes -> NavModel globs for the feature FOMs.  Classes
 # absent here contribute pixel statistics only.  body_irregular and
 # below_resolution_body are deliberately excluded from FOM 3: an ellipsoid
 # model's limb against an irregular body measures shape-model error, not
 # forward-model fidelity.
 _STAR_MODELS = ['stars']
-_BODY_MODELS = ['body:*', 'body_sim:*']
+_BODY_MODELS = ['body:*']
 _RING_MODELS = ['rings:*']
 # The features the production ring model emits.
 _RING_FEATURE_TYPES = frozenset({NavFeatureType.RING_EDGE, NavFeatureType.RING_ANNULUS})

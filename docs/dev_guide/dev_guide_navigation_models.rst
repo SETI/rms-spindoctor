@@ -19,9 +19,9 @@ bases set ``_abstract = True`` to opt out.
 
 A model predicts the scene from one of two kinds of input, and the class attribute
 ``inputs`` says which. The models for real images set it to ``'spice'``: they work
-from SPICE geometry and the star, body, and ring catalogs. Their simulated-image
-siblings set it to ``'scene_view'``: they read the navigator's view of a simulated
-scene, ``obs.nav_params``. An observation states which one it can supply in
+from SPICE geometry and the star, body, and ring catalogs. A model that reads the
+navigator's view of a simulated scene, ``obs.nav_params``, sets it to ``'scene_view'``.
+An observation states which one it can supply in
 ``model_source``: ``'spice'`` for the real cameras and ``'scene_view'`` for
 :class:`~spindoctor.obs.obs_inst_sim.ObsSim`.
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` asks each class whether it
@@ -30,10 +30,14 @@ applies to the observation by calling its
 class's ``inputs`` with the observation's ``model_source``, so only a class that overrides
 it has to check what kind of observation it was given. The body model does: it applies to
 any observation that holds bodies in oops, the body registry of the OOPS geometry library.
-A real camera does, and so does a simulated frame whose ellipsoid bodies the observation registered there. A
-simulated frame therefore gets the production body model for its ellipsoids and the
-simulated one for its meshes. The haze model applies on the same condition, so a simulated
-Titan is navigated by the production haze model.
+A real camera does, and so does a simulated frame, whose observation registers every body of
+the scene there as an ellipsoid. A body drawn by the renderer as a mesh is registered as the
+ellipsoid of its semi-axes turned to the mesh's pose, because the navigator's view of the
+scene leaves out the mesh. A
+simulated frame therefore gets the production body model for every body inside the
+extended field of view except Titan, handled by the haze model. The haze model
+applies on the same condition, so a simulated Titan is navigated by the production haze
+model.
 
 The ring model applies to any observation that holds a ring plane in oops
 (``obs.has_oops_rings``). A real frame does. A simulated frame does when its ring system is
@@ -67,9 +71,7 @@ Registered concrete models, grouped by feature family:
   instance per observation, on a simulated frame too).
 - **Bodies** (:doc:`dev_guide_navigation_models_bodies`) —
   :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` (catalog-driven; one instance per
-  body whose bounding box overlaps the extended FOV) and
-  :class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-  (simulated-image GUI variant). Titan is a body too, but its surface is hidden by haze, so
+  body whose bounding box overlaps the extended FOV, on a simulated frame too). Titan is a body too, but its surface is hidden by haze, so
   :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` emits a haze-envelope feature
   instead of shape features. A simulated Titan is navigated by the same model.
 - **Rings** (:doc:`dev_guide_navigation_models_rings`) —

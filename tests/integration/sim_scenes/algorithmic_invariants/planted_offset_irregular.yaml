@@ -19,8 +19,17 @@ detector:
 # the navigator's 3 px limit, and the navigator emits a limb and a disc for it, as it
 # would for a real Janus frame at that scale.  The navigator withholds the limb and disc
 # of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
-# case real frames never produce.  On the committed draw the disc correlation lands 0.05 px
-# off, the limb fit 0.49 px, and the blob 0.77 px.  The fused answer lands 0.09 px off.
+# case real frames never produce.
+#
+# The navigator has no shape model, so it predicts Janus as an ellipsoid of the semi-axes
+# the scene states, with those axes along the mesh's, as a real frame takes a body's
+# orientation from the kernels.  The image draws a lumpy mesh (mesh_lumpiness 0.4, a 5%
+# RMS relief), so the relief is the shape mismatch the scene measures.  The disc
+# correlation locks onto it and lands 2.07 to 2.14 px off (2.12 px on the committed draw),
+# the blob 2.12 px off, and the limb fit flags itself spurious on 23 of the 24 draws
+# sim_truth describes.  The fused answer is a success 2.07 to 2.14 px off, 1.42 to 1.66
+# times its reported sigma, at 0.73 to 0.95 confidence.  The shape-lock veto does not
+# catch it (#790).
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -46,7 +55,8 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # algorithmic_invariants, fused answer (disc and star scenes).  The ellipsoid disc
-    # and limb scenes carry a known error instead (see KNOWN_ERRORS).
+    # The disc correlation locks onto the mismatched shape, and the fused answer lands
+    # 2.07 to 2.14 px off (#790).
     fused:
-      tolerance: {error_px: 0.088, worst_px: 0.097, spread_px: 0.009, margin_px: 0.05}
+      known_error: {smallest: 2.071, largest: 2.141, margin: 0.05, low: 2.021, high: 2.191}
+      sigma_band: {smallest: 1.418, largest: 1.664, margin: 0.1, low: 1.318, high: 1.764}

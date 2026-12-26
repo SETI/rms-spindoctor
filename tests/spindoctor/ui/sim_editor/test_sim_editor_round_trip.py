@@ -149,11 +149,7 @@ _FULL_SCENE: dict[str, Any] = {
             'shading': 'gouraud',
             'pose_scatter': {'sigma_deg': 1.5},
             'anti_aliasing': 0.5,
-            'nav_override': {
-                'shape_model': 'ellipsoid',
-                'mesh_lumpiness': 0.0,
-                'pose_euler_deg': [10.0, 35.0, 0.0],
-            },
+            'nav_override': {'semi_a_km': 40.0},
         },
         {
             'name': 'Tethys',

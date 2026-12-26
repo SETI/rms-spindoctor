@@ -134,23 +134,3 @@ spindoctor.nav_model.stars
    :members:
    :undoc-members:
    :show-inheritance:
-
-spindoctor.nav_model.simulated
-------------------------------
-
-.. automodule:: spindoctor.nav_model.simulated
-
-.. automodule:: spindoctor.nav_model.simulated.body
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.nav_model.simulated.body_arcs
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.nav_model.simulated.predicted_body
-   :members:
-   :undoc-members:
-   :show-inheritance:

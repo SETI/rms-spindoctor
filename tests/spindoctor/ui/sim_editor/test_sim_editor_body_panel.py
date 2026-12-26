@@ -62,7 +62,7 @@ _FULL_BODY: dict[str, Any] = {
         'axis_tilt_deg': 15.0,
         'cloud_blobs': [{'center_vu': [1.0, -2.0], 'sigma_km': 3.0, 'amplitude': 0.1}],
     },
-    'nav_override': {'center_v': 41.0, 'pose_euler_deg': [1.0, 2.0, 3.0]},
+    'nav_override': {'center_v': 41.0, 'rotation_z': 12.0},
     'navigable': False,
 }
 
@@ -207,7 +207,9 @@ def test_an_unset_normal_albedo_follows_the_law(
     [
         ({'shape_model': 'polyhedral_mesh'}, 'crater_fill'),
         ({'shape_model': 'polyhedral_mesh'}, 'atmosphere.tau_ref'),
+        ({'shape_model': 'polyhedral_mesh', 'nav_override': {}}, 'nav_override.rotation_z'),
         ({}, 'mesh_seed'),
+        ({'nav_override': {}}, 'nav_override.pose_euler_deg'),
         ({}, 'minnaert_k'),
         ({'atmosphere': {'haze_model': 'titan'}}, 'atmosphere.tau_ref'),
     ],

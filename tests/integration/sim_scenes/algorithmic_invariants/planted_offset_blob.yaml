@@ -13,12 +13,11 @@ exposure_sec: 0.38
 detector:
   filter: CL1+GRN
 # This body emits both a BODY_DISC and the BODY_BLOB feature that
-# NavModelBodySimulated now produces.  The disc correlation navigates the full
+# NavModelBody produces.  The disc correlation navigates the full
 # ensemble, but the dedicated blob-only test pins BodyBlobNav to the BODY_BLOB
-# feature alone to prove the simulated body's lit-weighted centroid recovers the
+# feature alone to prove the body's lit-weighted centroid recovers the
 # planted offset by itself -- the orientation-independent path that small,
 # high-phase, and irregular bodies depend on when the disc/limb fit is unusable.
-# Before this change there was no BODY_BLOB feature for BodyBlobNav to consume.
 bodies:
   - name: RHEA
     shape_model: ellipsoid

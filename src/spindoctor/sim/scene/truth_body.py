@@ -12,9 +12,9 @@ frame and the prediction.
 
 The ellipsoid renderer reads the crater, scattering, texture, and transit keys, and a
 mesh body refuses them (:data:`~spindoctor.sim.scene.fields.MESH_UNSUPPORTED_KEYS`).
-The mesh renderer reads ``shading`` and ``pose_scatter``, and an ellipsoid body refuses
-them (:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the
-relief keys.
+The mesh renderer reads ``shading``, ``pose_scatter``, and ``pose_euler_deg``, and an
+ellipsoid body refuses them
+(:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the relief keys.
 
 The constants here are the defaults and limits the renderer and the scene editor read
 too, so each is written once.
@@ -27,20 +27,37 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, NonNeg, Positive, RuleError, Unit
-from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional, required
+from spindoctor.schema import (
+    SCHEMA_CONFIG,
+    Bool,
+    Float,
+    Int,
+    NonNeg,
+    Positive,
+    RuleError,
+    Unit,
+)
+from spindoctor.sim.scene.declare import EditorHint, FloatWithin, IntWithin, optional, required
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
     MAX_LIMB_ROUGHNESS_RMS,
     MESH_UNSUPPORTED_KEYS,
     default_limb_roughness_rms,
+    ellipsoid_override_unsupported_message,
     ellipsoid_unsupported_message,
+    mesh_override_unsupported_message,
     mesh_unsupported_message,
     value_or,
 )
 from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.mesh import (
+    DEFAULT_MESH_LUMPINESS,
+    DEFAULT_MESH_N_LAT,
+    DEFAULT_MESH_N_LON,
+    MeshBodySpec,
+)
 
 if TYPE_CHECKING:
     from spindoctor.config.sections_models import AlbedoMinnaertCurve
@@ -59,14 +76,21 @@ __all__ = [
     'DEFAULT_PHOTOMETRIC_LAW',
     'DEFAULT_SHADING',
     'DEFAULT_SHADOW_DARKNESS',
+    'DEFAULT_SHAPE_MODEL',
     'DEFAULT_SPOT_ALBEDO_FACTOR',
     'DEFAULT_SPOT_LON_DEG',
     'DEFAULT_SPOT_RADIUS_DEG',
     'DEFAULT_SURGE_WIDTH_DEG',
     'MAX_LIMB_RELIEF_RMS',
     'MAX_LIMB_ROUGHNESS_RMS',
+    'MAX_MESH_LUMPINESS',
+    'MAX_MESH_N_LAT',
+    'MAX_MESH_N_LON',
+    'MAX_MESH_SEED',
     'MAX_MINNAERT_K',
     'MIN_LIMB_RELIEF_CORR_DEG',
+    'MIN_MESH_N_LAT',
+    'MIN_MESH_N_LON',
     'PHOTOMETRIC_LAWS',
     'Body',
     'BodyAlbedoTexture',
@@ -81,6 +105,7 @@ __all__ = [
     'LitBody',
     'MeshShading',
     'PhotometricLaw',
+    'ShapeModel',
 ]
 
 #: The surface scattering laws an ellipsoid body can take.
@@ -89,6 +114,31 @@ PhotometricLaw = Literal['lambert', 'lommel_seeliger', 'minnaert', 'lunar_lamber
 PHOTOMETRIC_LAWS: frozenset[str] = frozenset(get_args(PhotometricLaw))
 #: How a mesh body is shaded: per face, or smoothly between vertices.
 MeshShading = Literal['flat', 'gouraud']
+#: The two body shapes: a triaxial ellipsoid, or an irregular polyhedral mesh.
+ShapeModel = Literal['ellipsoid', 'polyhedral_mesh']
+
+#: The shape of a body that leaves ``shape_model`` out.
+DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
+#: The fewest latitude bands a mesh can have.
+MIN_MESH_N_LAT = 2
+#: The most latitude bands a mesh can have, the editor's limit.
+MAX_MESH_N_LAT = 256
+#: The fewest longitude divisions a mesh can have.
+MIN_MESH_N_LON = 3
+#: The most longitude divisions a mesh can have, the editor's limit.
+MAX_MESH_N_LON = 512
+#: The largest mesh seed, the editor's limit.
+MAX_MESH_SEED = 2147483647
+#: The most detail octaves a mesh can have. The relief's highest harmonic degree is 5
+#: times 2 to the power of the octaves, and its coefficient array grows as the square of
+#: the degree, so 8 octaves keep the largest array near 30 MB.
+MAX_MESH_DETAIL_OCTAVES = 8
+#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
+#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
+#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
+#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
+#: and pose scatter"); limb relief and the box's pixel padding add to that.
+MAX_MESH_LUMPINESS = 1.0
 
 #: The smallest crater radius a body draws when it leaves the key out, as a fraction of
 #: semi-axis a.
@@ -153,6 +203,16 @@ MAX_LIMB_RELIEF_RMS = 0.1
 # RMS).
 MIN_LIMB_RELIEF_CORR_DEG = 1.0
 
+#: A mesh's relief amplitude.
+MeshLumpiness = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MESH_LUMPINESS))]
+#: A mesh's number of latitude bands.
+MeshLatitudeBands = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LAT, MAX_MESH_N_LAT))]
+#: A mesh's number of longitude divisions.
+MeshLongitudeDivisions = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LON, MAX_MESH_N_LON))]
+#: A mesh's seed.
+MeshSeed = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_SEED))]
+#: A mesh's number of detail octaves.
+MeshDetailOctaves = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_DETAIL_OCTAVES))]
 #: A limb-relief RMS, a fraction of the body radius.
 LimbReliefRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_RELIEF_RMS))]
 #: A limb-roughness RMS, a fraction of the body radius.
@@ -208,8 +268,8 @@ class BodyPoseScatter:
     sigma_deg: NonNeg | None = optional(
         'truth',
         "The sigma, in degrees, of a seeded Gaussian added to each of the rendered mesh's "
-        'three Euler angles. The navigator predicts the catalog pose. Zero turns the '
-        'scatter off.',
+        'three Euler angles. The navigator orients its ellipsoid by the pose without the '
+        'scatter. Zero turns the scatter off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=45.0, decimals=3, step=0.5),
     )
@@ -462,6 +522,12 @@ class Body(IdealizedBody):
 
     Parameters:
         range_km: The body's distance from the observer, in km.
+        shape_model: The body's shape.
+        mesh_lumpiness: A mesh body's relief amplitude.
+        mesh_n_lat: A mesh body's latitude bands.
+        mesh_n_lon: A mesh body's longitude divisions.
+        mesh_seed: The seed of a mesh body's shape.
+        mesh_detail_octaves: The higher-degree relief bands of a mesh body.
         crater_fill: The fraction of the surface the craters cover.
         crater_min_radius: The smallest crater radius, a fraction of semi-axis a.
         crater_max_radius: The largest crater radius, a fraction of semi-axis a.
@@ -493,6 +559,47 @@ class Body(IdealizedBody):
         "to it. The range times the frame's angular pixel scale is the body's km per pixel, "
         'which sets its size in pixels.',
         editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
+    )
+    shape_model: ShapeModel | None = optional(
+        'truth',
+        "The body's shape: ``ellipsoid`` draws a triaxial ellipsoid, and "
+        '``polyhedral_mesh`` draws an irregular mesh built from the ``mesh_*`` keys and '
+        'posed by ``pose_euler_deg``.',
+        default=DEFAULT_SHAPE_MODEL,
+    )
+    mesh_lumpiness: MeshLumpiness | None = optional(
+        'truth',
+        "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
+        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
+        "relief alone keeps every vertex within twice the body's semi-axes.",
+        default=DEFAULT_MESH_LUMPINESS,
+        editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
+    )
+    mesh_n_lat: MeshLatitudeBands | None = optional(
+        'truth',
+        "A mesh body's latitude bands, at least 2.",
+        default=DEFAULT_MESH_N_LAT,
+        editor=EditorHint(minimum=MIN_MESH_N_LAT, maximum=MAX_MESH_N_LAT),
+        label='Mesh latitude bands',
+    )
+    mesh_n_lon: MeshLongitudeDivisions | None = optional(
+        'truth',
+        "A mesh body's longitude divisions, at least 3.",
+        default=DEFAULT_MESH_N_LON,
+        editor=EditorHint(minimum=MIN_MESH_N_LON, maximum=MAX_MESH_N_LON),
+        label='Mesh longitude divisions',
+    )
+    mesh_seed: MeshSeed | None = optional(
+        'truth',
+        "The seed that chooses a mesh body's irregular shape.",
+        default=0,
+        editor=EditorHint(minimum=0, maximum=MAX_MESH_SEED),
+    )
+    mesh_detail_octaves: MeshDetailOctaves | None = optional(
+        'truth',
+        "The bands of higher harmonic degrees added to a mesh body's relief. The mesh "
+        'needs more longitude divisions to show each band it adds.',
+        default=0,
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -601,8 +708,7 @@ class Body(IdealizedBody):
     )
     shading: MeshShading | None = optional(
         'truth',
-        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between '
-        "vertices. The navigator's predicted mesh is always shaded flat.",
+        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between vertices.',
         default=DEFAULT_SHADING,
     )
     pose_scatter: BodyPoseScatter | None = optional(
@@ -647,6 +753,29 @@ class Body(IdealizedBody):
         label='Known to the navigator',
     )
 
+    def effective_shape_model(self) -> ShapeModel:
+        """The body's shape, with the declared default when the entry leaves it out.
+
+        Returns:
+            ``shape_model``, or :data:`DEFAULT_SHAPE_MODEL`.
+        """
+        return value_or(self.shape_model, DEFAULT_SHAPE_MODEL)
+
+    def mesh_spec(self) -> MeshBodySpec:
+        """The body's mesh shape and pose, with each key left out of the entry at its default.
+
+        Returns:
+            The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
+        """
+        return MeshBodySpec(
+            lumpiness=value_or(self.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
+            n_lat=value_or(self.mesh_n_lat, DEFAULT_MESH_N_LAT),
+            n_lon=value_or(self.mesh_n_lon, DEFAULT_MESH_N_LON),
+            seed=value_or(self.mesh_seed, 0),
+            pose_euler_deg=value_or(self.pose_euler_deg, (0.0, 0.0, 0.0)),
+            detail_octaves=value_or(self.mesh_detail_octaves, 0),
+        )
+
     def __post_init__(self) -> None:
         """Refuse keys the body's shape ignores, a body of unknown size, and an empty crater band.
 
@@ -669,10 +798,34 @@ class Body(IdealizedBody):
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(mesh_unsupported_message(refused), at=(), reads=refused)
+            override = self.nav_override
+            if override is not None:
+                ignored = [
+                    key for key in MESH_UNSUPPORTED_KEYS if getattr(override, key, None) is not None
+                ]
+                if ignored:
+                    raise RuleError(
+                        mesh_override_unsupported_message(ignored),
+                        at=('nav_override',),
+                        reads=[('nav_override', key) for key in ignored],
+                    )
         else:
             refused = [key for key in ELLIPSOID_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(ellipsoid_unsupported_message(refused), at=(), reads=refused)
+            override = self.nav_override
+            if override is not None:
+                ignored = [
+                    key
+                    for key in ELLIPSOID_UNSUPPORTED_KEYS
+                    if getattr(override, key, None) is not None
+                ]
+                if ignored:
+                    raise RuleError(
+                        ellipsoid_override_unsupported_message(ignored),
+                        at=('nav_override',),
+                        reads=[('nav_override', key) for key in ignored],
+                    )
             if value_or(self.sub_observer_lon_deg, 0.0) != 0.0:
                 turned = [key for key in UNTURNED_ONLY_KEYS if getattr(self, key)]
                 if turned:
