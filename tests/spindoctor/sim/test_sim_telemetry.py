@@ -968,7 +968,7 @@ def test_despike_ignores_the_column_neighbors() -> None:
 
 
 def test_despike_replaces_nothing_level_with_a_neighbor_at_a_zero_margin() -> None:
-    """A pixel level with a neighbor, or at a line's end, is no spike even at a zero lower bound."""
+    """A pixel level with a neighbor, or at a line's end, stays even at a zero lower bound."""
     signal = np.array([[10.0, 20.0, 20.0]])
     record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
     assert record['replaced'] == 0

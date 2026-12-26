@@ -182,7 +182,7 @@ def _open_fraction(
         frac_v: The deposit's fraction toward the next cell along v.
         frac_u: The fraction along u.
         margin: How many pixels the plane extends past the frame on each side.
-        block: How many pixels of the plane a cell spans along each axis.
+        block: The width, in pixels of the plane, of one cell along each axis.
 
     Returns:
         The weighted mean transmission of the four cells, a cell outside the plane
@@ -361,7 +361,7 @@ def broadening_reach(
         flux: The star's deposited flux, per detector pixel of area.
 
     Returns:
-        The reach, in render pixels, 0 for a star the broadening leaves bare.
+        The reach, in render pixels, 0 for a star left bare by the broadening.
     """
     variance = 0.0 if broadening is None else broadening.variance_px2(flux)
     if variance <= 0.0:
