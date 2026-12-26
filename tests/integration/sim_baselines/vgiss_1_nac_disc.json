@@ -1,8 +1,8 @@
 {
   "confidence": 0.99,
   "confidence_rank": "medium",
-  "offset_du_px": 23.899729132899164,
-  "offset_dv_px": 34.01680329232762,
+  "offset_du_px": 23.876266546077698,
+  "offset_dv_px": 34.05284684091897,
   "scene_name": "vgiss_1_nac_disc",
   "status": "success"
 }

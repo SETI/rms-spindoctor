@@ -64,9 +64,9 @@ exposure_sec: 7.68
 #
 # As on the real frame, the disc correlation passes its quality threshold and
 # the limb fit runs beside it.  Over 24 distinct draws the disc correlation
-# lands 0.16 to 0.61 px off and the limb fit 0.03 to 0.48 px, and the fused
-# answer lands 0.15 to 0.60 px off at medium tier (confidence 0.816 to 0.825),
-# within 0.93 of its reported sigmas.  The blob lands 0.65 to 1.17 px off.  The
+# lands 0.17 to 0.61 px off and the limb fit 0.01 to 0.54 px, and the fused
+# answer lands 0.16 to 0.59 px off at medium tier (confidence 0.813 to 0.823),
+# within 0.93 of its reported sigmas.  The blob lands 0.62 to 1.17 px off.  The
 # navigator's predicted disc is a Lambert disc, since the photometric law is a
 # truth key, so the correlation of a Minnaert disc lands farther off than the
 # 0.2 px of a Lambert one.
@@ -125,11 +125,11 @@ expected:
     # random_seed draws and the 8 noise_seed draws, which are distinct here.  In
     # vgiss_2_wac_star_field the +0.358 deg twist moves the mean position of the stars
     # it measures by 1.6 px, and the answer lands 1.0 to 1.4 px off; without the twist
-    # it lands 0.16 px off, so a lost twist passes this tolerance and fails the
+    # it lands 0.15 px off, so a lost twist passes this tolerance and fails the
     # baseline.  The other three twists move their answers by 0.08 px at most.
     # vgiss_1_wac_saturn's error is the disc correlation's and the limb fit's: the
-    # navigator's Lambert prediction finds the scene's Minnaert disc 0.16 to 0.61 px off.
+    # navigator's Lambert prediction finds the scene's Minnaert disc 0.17 to 0.61 px off.
     # vgiss_1_nac_disc shades lunar-Lambert and carries a known error in its expected
     # block (#1110).
     fused:
-      tolerance: {error_px: 0.169, worst_px: 0.598, spread_px: 0.446, margin_px: 0.12}
+      tolerance: {error_px: 0.163, worst_px: 0.593, spread_px: 0.430, margin_px: 0.12}

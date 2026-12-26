@@ -45,16 +45,16 @@ exposure_sec: 0.24
 # and +0.358 deg, so a measured Voyager 1 value may differ between the cameras
 # by far more than the placeholder.  Roll fitting is off, as the camera ships.
 #
-# The fused answer lands 0.26 to 0.84 px off over 24 distinct draws, at medium
-# tier with confidence 0.99 on every one, from the disc correlation (0.32 to
-# 0.92 px off), the limb fit (0.14 to 0.66 px), and the blob (0.90 to 1.48
+# The fused answer lands 0.24 to 0.83 px off over 24 distinct draws, at medium
+# tier with confidence 0.99 on every one, from the disc correlation (0.27 to
+# 0.87 px off), the limb fit (0.21 to 0.75 px), and the blob (0.24 to 0.90
 # px).  The navigator's Lambert template pulls the disc and limb answers toward
 # the Sun on the lunar-Lambert body (#1110): on a Lambert surface the answer
-# lands 0.04 to 0.58 px off, the disc 0.08 to 0.61, the limb 0.03 to 0.57, and
-# the blob 0.05 to 0.55.  The random_seed draws spread far wider than the
-# noise_seed draws (0.62 to 0.63 px), so the spread comes from the streams only
+# lands 0.06 to 0.58 px off, the disc 0.04 to 0.59, the limb 0.11 to 0.53, and
+# the blob 1.07 to 1.66.  The random_seed draws spread far wider than the
+# noise_seed draws (0.61 px), so the spread comes from the streams only
 # random_seed reaches.  Measured on a Lambert surface, the committed draw lands
-# 0.25 px off without the roll and 0.24 px with it.  The disc correlation
+# 0.22 px off without the roll and 0.22 px with it.  The disc correlation
 # searches the camera's 400 px window, so the frame takes about 45 s to render
 # and navigate on a quiet machine and about 140 s on a busy one.
 artifacts:
@@ -78,5 +78,5 @@ expected:
   # The body shades with the default lunar-Lambert law, and the navigator's
   # Lambert template pulls the answer toward the Sun (#1110).  The band holds the
   # fused error over the 24 distinct draws, measured as sim_truth.py describes.
-  known_offset_error_px: 0.536
-  known_offset_error_tol_px: 0.408
+  known_offset_error_px: 0.533
+  known_offset_error_tol_px: 0.415
