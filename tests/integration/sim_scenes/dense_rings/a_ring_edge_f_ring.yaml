@@ -26,15 +26,16 @@ detector:
 #
 # Structure the navigator does not know about, none of it in the catalog:
 # - the F ring, drawn as the measured structure of f_ring_dusty_halo: a core 12.8 km wide
-#   at tau 0.3308 (albedo 0.9, g = +0.35), two strands (a 25 km FWHM envelope 90 km inside
-#   the core and a 13 km FWHM envelope 85 km outside it), and a dust envelope of three
-#   Gaussians (118, 360, and 1,360 km FWHM, at tau 0.01075, 0.00382, and 0.00051, centered
-#   32.7 km outside, 173.6 km inside, and 510.3 km inside the core), all at albedo 0.9 and
+#   at tau 0.3308 (albedo 0.9, g = +0.35), two strands (a 25 km FWHM envelope 96 km inside
+#   the core's centroid and a 13 km FWHM envelope 79 km outside it), and a dust envelope of
+#   three Gaussians (118, 360, and 1,360 km FWHM, at tau 0.01075, 0.00382, and 0.00051,
+#   centered 26 km outside, 180 km inside, and 517 km inside the centroid), all at albedo 0.9 and
 #   g = +0.6.  Every F-ring feature is flagged navigable: false, so none of it is in
 #   the catalog or in the navigator's view; it is drawn on the image alone.  The core's
-#   semimajor axis is 140,209.6624 km, the orbit radius of f_ring_dusty_halo, so that the
-#   strands and the envelope keep the offsets from the core at which they were measured
-#   there; it lies 3,439.25 km (344 px) outside the A ring's edge.  (The issue that asked for
+#   orbit radius, its inner edge, is 140,209.6624 km, the value of f_ring_dusty_halo, so
+#   its centroid lies at 140,216.06 km and the strands and the envelope keep the offsets
+#   from the centroid at which they were measured there; the inner edge lies 3,439.25 km
+#   (344 px) outside the A ring's edge.  (The issue that asked for
 #   this scene gives 140,220 km; this scene takes the value of f_ring_dusty_halo.)  The
 #   core's eccentricity, about 350 km in ae, moves it nearer or farther around the ring;
 #   this scene draws it at the fixed orbit radius.  The widths and optical depths are those
@@ -48,7 +49,8 @@ detector:
 #   measured at this geometry.  A different g would change the drawn brightness at this
 #   phase by the ratio of the phase functions at 35 deg.  The rendered core peaks near 300
 #   DN above a sky level of 17 DN, against 2,643 DN in the A ring's bulk.
-# - the Encke gap's central ringlet on Pan's orbit, 133,584 km: 20 km wide,
+# - the Encke gap's central ringlet centered on Pan's orbit, 133,584 km: 20 km wide from
+#   its inner edge at 133,574 km,
 #   tau 0.05, dusty like the strands, with illustrative width and depth.
 # The A ring itself is a uniform sheet at tau 0.5 inside its edge.
 #
@@ -125,7 +127,7 @@ ring_system:
       width_km: 37.18
       navigable: true
       orbit: {a_km: 136484.91}
-    - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133584}}
+    - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133574}}
     - name: F_RING_CORE
       kind: ringlet
       tau: 0.3308
