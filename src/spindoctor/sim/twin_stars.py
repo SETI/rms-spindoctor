@@ -394,14 +394,17 @@ def select_twin_stars(
     cutoff = twin_faint_cutoff_vmag(instrument, exposure_sec, size_vu)
     deep_obs = cast(ObsSnapshotInst, _DeepCatalogObs(obs, cutoff))
     stars = reduce_catalogs(deep_obs, cast(Config, _UncappedConfig(config)))
-    hidden = stars_behind_a_body_or_ring(obs, config, stars)
     sky_counts = twin_sky_counts(obs, cutoff)
     # The count law draws every star fainter than the catalog's limit, so the catalog side
-    # stops at the limit when the block is present.
+    # stops at the limit when the block is present.  The hidden-star test runs only on the
+    # stars that can be kept.
     catalog_limit = cutoff if sky_counts is None else TWIN_CATALOG_FAINT_LIMIT_VMAG
+    # The catalog reduction drops every record that has no magnitude.
+    within = [s for s in stars if float(cast(float, s.vmag)) <= catalog_limit]
+    hidden = stars_behind_a_body_or_ring(obs, config, within)
     kept: list[CatalogStar] = []
     seen: set[tuple[str, int]] = set()
-    for star, is_hidden in zip(stars, hidden, strict=True):
+    for star, is_hidden in zip(within, hidden, strict=True):
         if is_hidden:
             continue
         # The catalog reduction can list a star whose magnitude sits on one of its
@@ -412,8 +415,5 @@ def select_twin_stars(
             if key in seen:
                 continue
             seen.add(key)
-        # The catalog reduction drops every record that has no magnitude.
-        if float(cast(float, star.vmag)) > catalog_limit:
-            continue
         kept.append(star)
     return TwinStarSelection(stars=kept, faint_cutoff_vmag=cutoff, sky_counts=sky_counts)

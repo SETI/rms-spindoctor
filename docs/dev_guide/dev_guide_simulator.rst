@@ -7696,9 +7696,9 @@ is drawn both from the list and from the count law.  The navigator keeps only th
 100 brightest stars in and around the frame (``sky.stars.max_stars``), which is plenty
 to navigate on.  A dense field holds far more stars than that down to the cutoff: the
 26-second wide-angle frame W1580760393 has 15,269 catalog stars in and around it down to
-its cutoff of V 18.2 (14,727 of them inside the frame at the catalog's predicted pointing),
-and a body or ring hides none of them.  Its list keeps the 9,105 no fainter than V 16, of
-which 8,777 lie inside the frame at that pointing.  The catalog
+its cutoff of V 18.2 (14,727 of them inside the frame at the catalog's predicted pointing).
+Its list keeps the 9,105 no fainter than V 16, of which 8,777 lie inside the frame at that
+pointing, and a body or ring hides none of those 9,105.  The catalog
 reduction can list a star twice, and the matched scene keeps one copy, since two would
 draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
@@ -7710,10 +7710,10 @@ is also hidden if an opaque ring covers at least a quarter of the points that li
 on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
-star, since in a dense field most stars overlap another: 14,265 of the 15,269 stars
-in and around W1580760393 do.  It tests up to 2,000 stars at a time in one
-geometry pass, which takes about a minute for the eight passes on W1580760393 (67
-seconds measured on 2026-12-25, with other heavy runs sharing the machine).  A field
+star, since in a dense field most stars overlap another.  It tests only the stars no
+fainter than the catalog's limit, up to 2,000 at a time in one geometry pass: the 9,105
+stars of W1580760393 take five passes, 37 seconds measured on 2026-12-25 with other heavy
+runs sharing the machine.  A field
 that has no catalog star inside the frame gives a matched frame without stars.  The
 catalogs and the SPICE kernels are deterministic, so the matched star scene is
 reproducible from the real frame.
@@ -8868,7 +8868,7 @@ holdings without the photometric-law study, and 45 to 100 minutes with it: the
 committed record of 2026-12-26 took 99 minutes (5,947 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
-hidden-star geometry passes alone take 67 seconds on W1580760393.  The cost is
+hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation
 pairs are a handful of frames per instrument, not a large share of the
