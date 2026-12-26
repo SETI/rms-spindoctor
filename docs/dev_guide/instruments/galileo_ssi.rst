@@ -553,12 +553,135 @@ The frames, by sequence:
 * Ganymede, 2001-05-25: C0605087600R, C0605087900R, and C0605088200R.
 * Callisto, 2001-05-26: C0605271600R, C0605271900R, and C0605272200R.
 
-The entry does not state ``filters.reference_sun_distance_au``. A scene renders the 5.2
-AU rate at any Sun distance, and a scene that does not set a filter keeps the detector
-block's nominal scale, ``signal_full_scale_e`` over ``exposure_ref_sec``, 2.7e5 e-/s per I/F.
-The Venus and Earth frames of 1990 were taken through the optics cover, which the
-report's Table 3-9 puts at 0.39 of the ``CLEAR`` value; the simulator does not model
-the cover.
+**Sun distance.** The entry states ``filters.reference_sun_distance_au`` as 5.2 AU, the
+range for which Table 3-8 gives its values ("for solar illumination at a range of 5.2
+A.U."). A surface at another distance collects the table rate times the square of the
+ratio of 5.2 AU to its distance. A scene that does not set a filter takes the ``CLEAR``
+entry. A scene states its distance with ``sun.distance_au``, or selects a body with
+``sun.distance_body`` and takes that body's heliocentric distance. A scene that leaves
+out both takes Jupiter's, the entry's ``filters.default_sun_distance_body``, from SPICE at
+the scene's ``time`` when the scene states one and oops has the ephemeris loaded, and
+otherwise the mean in ``sun_distances.json``, 5.106 AU. Because the table and the Sun
+distance set the surface scale, the entry leaves out ``signal_full_scale_e`` and
+``exposure_ref_sec``, and a scene may not set ``detector.exposure_ref_sec`` or
+``detector.signal_full_scale_frac``. A scene without a filter at 5.2 AU deposits
+1.21e7 e-/s per I/F, the ``CLEAR`` entry.
+
+.. _gossi-optics-cover:
+
+**Optics cover.** The report states that all the ground calibration was taken with the
+protective optics cover off, and that "early flight data may be taken with the cover
+still in place" (report page 27). Table 3-9 on report page 28, "SSI Sensitivity in
+Radiometric Units with Optics Cover On (gain state 2)", gives the same quantity as Table
+3-8 with the cover on:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Table 3-8, cover off (DN/ms)
+     - Table 3-9, cover on (DN/ms)
+     - Cover on over cover off
+   * - ``CLEAR``
+     - 32.16
+     - 12.46
+     - 0.3874
+   * - ``GREEN``
+     - 5.092
+     - 2.063
+     - 0.4051
+   * - ``RED``
+     - 5.375
+     - 2.336
+     - 0.4346
+   * - ``VIOLET``
+     - 1.263
+     - 0.2002
+     - 0.1585
+   * - ``IR-7270``
+     - 0.4311
+     - 0.1913
+     - 0.4437
+   * - ``IR-7560``
+     - 0.7373
+     - 0.3259
+     - 0.4420
+   * - ``IR-8890``
+     - 0.1233
+     - 0.04817
+     - 0.3907
+   * - ``IR-9680``
+     - 0.1124
+     - 0.03466
+     - 0.3084
+
+The entry's ``filters.optics_cover_factor`` holds the last column. A scene sets
+``detector.optics_cover: true`` to close the cover. The key multiplies the surface rate
+of the scene's filter (the ``CLEAR`` entry when the scene sets none) by its factor, and
+the star zero point by the same factor, since the cover dims every source. A scene that
+leaves the key out, or sets it to false, renders with the cover off. A camera whose entry
+leaves out ``filters.optics_cover_factor`` refuses the key, and so does a scene that
+renders this camera through the vidicon chain. The
+entry does not say which frames of the mission were taken with the cover closed, so a
+scene for such a frame sets the key. A closed cover dims a ``CLEAR`` star by 1.03 mag,
+and whether the 1990 cruise frames, which read 1.3 mag fainter than the 1992 frames, were
+taken with the cover closed is not established.
+
+.. _gossi-filter-wavelengths:
+
+**Filter wavelengths.** ``effective_wavelength_nm`` states each filter's center
+wavelength, used by the simulator to choose a body's measured Minnaert curve by the
+nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
+the instrument catalog of the volume GO_0001, ``CATALOG/INST.CAT``, whose "Filters"
+section gives each filter's ``MINIMUM_WAVELENGTH``, ``CENTER_FILTER_WAVELENGTH``, and
+``MAXIMUM_WAVELENGTH`` in microns. The catalog spells four filters by their band, and
+the entry's names are the label's ``FILTER_NAME`` spellings, matched here by wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Catalog name
+     - Limits (micron)
+     - Center (nm)
+   * - ``CLEAR``
+     - ``CLEAR``
+     - 0.38 to 0.82
+     - 611
+   * - ``VIOLET``
+     - ``VIOLET``
+     - 0.38 to 0.43
+     - 404
+   * - ``GREEN``
+     - ``GREEN``
+     - 0.53 to 0.59
+     - 559
+   * - ``RED``
+     - ``RED``
+     - 0.64 to 0.70
+     - 671
+   * - ``IR-7270``
+     - ``METHANE7270``
+     - 0.729 to 0.739
+     - 734
+   * - ``IR-7560``
+     - ``CONTINUUM``
+     - 0.747 to 0.765
+     - 756
+   * - ``IR-8890``
+     - ``METHANE8890``
+     - 0.779 to 0.895
+     - 887
+   * - ``IR-9680``
+     - ``INFRARED``
+     - 0.96 to 1.0
+     - 986
+
+The catalog lists only the center wavelength of each filter, not an effective
+wavelength. The catalog prints the lower limit of
+``METHANE8890`` as 0.779, which is far below its center. Every filter of the table has a
+value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lies
+nearest the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -691,10 +814,12 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   105 DN, because the real Europa brightens toward its limb more than the law does.
   On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
   off without it. The scene takes about 20 seconds to navigate, because the search
-  window reaches 350 px.
+  window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
+  at 5.2 AU saturates a disc of that brightness at 0.1 s.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
-class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with
+class (see :ref:`sim-mixed-defects`) is a full frame, exposed for 3.4245 ms, of a moon
+400 px across with
 the camera's chain and its fitted cosmic rays on, lossy compression, and a band of
 lost 8-line compression slices. In the metadata indexes of GO_0017, GO_0019, and
 GO_0023, 1,318 of 1,865 frames use the camera's lossy codec, at a median
@@ -793,9 +918,6 @@ Open items
   frames read ``IR-8890`` and ``IR-9680`` about 1.5 times brighter, and ``IR-7560``
   about 1.14 times brighter, relative to ``GREEN`` (see :ref:`the filter throughputs
   <gossi-filter-throughputs>`).
-* The simulator's filter table holds at 5.2 AU and does not scale with the Sun distance.
-  A scene that does not set a filter renders at 2.7e5 e-/s per I/F, 1/45 of the ``CLEAR``
-  entry and 1/7 of the ``GREEN`` entry.
 * ``from_file`` carries a TODO saying the extended-FOV margin branch belongs
   somewhere shared.
 * The simulator's PSF wing is not determined by the 1992 star frames, and the

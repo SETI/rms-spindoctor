@@ -267,3 +267,45 @@ def test_the_ring_axis_floor_comes_from_the_measured_uncertainties() -> None:
     stack, _w_ee, _w_rings = stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP)
     stack.rings_err = np.array([0.0, 1e-3, 2e-3, 4e-3, 8e-3, float('nan')])
     assert ring_axis_floor(stack) == pytest.approx(np.percentile([1e-3, 2e-3, 4e-3, 8e-3], 5) / 10)
+
+
+def test_a_fit_holds_the_starting_cores_aspect() -> None:
+    """The fitted kernel keeps the starting kernel's ratio of sigma_v to sigma_u."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {'sigma_v': 0.8, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, _, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
+    )
+    assert kernel['sigma_v'] / kernel['sigma_u'] == pytest.approx(0.8 / 0.6)
+
+
+def test_a_circular_start_gives_a_circular_kernel() -> None:
+    """A start with equal sigmas gives a fitted kernel with equal sigmas."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, _, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
+    )
+    assert kernel['sigma_v'] == kernel['sigma_u']
+
+
+def test_a_held_core_keeps_its_sigmas_and_fits_the_wing() -> None:
+    """A held core keeps the starting sigmas, omits the sigma error, and fits the wing."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {**KERNEL, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, errors, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX, hold_core=True
+    )
+    assert kernel['sigma_v'] == pytest.approx(KERNEL['sigma_v'])
+    assert kernel['sigma_u'] == pytest.approx(KERNEL['sigma_u'])
+    assert 'sigma' not in errors
+    assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)

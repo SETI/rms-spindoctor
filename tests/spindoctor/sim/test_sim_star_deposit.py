@@ -511,6 +511,17 @@ def test_render_caches_cleared_between_sky_renders() -> None:
     assert np.array_equal(first, second)
 
 
+def test_a_scene_bright_limit_past_the_faint_cutoff_leaves_the_sky_empty() -> None:
+    """The scene's ``bright_limit_vmag`` reaches the render; a limit past the cutoff draws none."""
+    clear_render_caches()
+    sky = {'density_factor': 500.0}
+    open_sky, _ = render_scene(_star_scene('generic', sky_counts=sky))
+    limited, _ = render_scene(_star_scene('generic', sky_counts={**sky, 'bright_limit_vmag': 40.0}))
+    bare, _ = render_scene(_star_scene('generic'))
+    assert not np.array_equal(open_sky, bare)
+    assert np.array_equal(limited, bare)
+
+
 def test_the_sky_cutoff_without_a_psf_ignores_the_navigator_star_sigma() -> None:
     """What the navigator believes about the star width does not move the image."""
     scene = {'random_seed': 1, 'instrument': 'coiss_nac', 'exposure_sec': 10.0}

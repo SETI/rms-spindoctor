@@ -4,7 +4,9 @@ The matched simulated frame of a real star frame (its twin) holds the catalog st
 the real frame's field of view.  Which stars it holds is the simulator's shared choice
 (:func:`spindoctor.sim.twin_stars.select_twin_stars`).  Each star sits where it appears
 in the real frame: its predicted position at the real frame's pointing, moved by the
-frame's operator-verified offset.  Each keeps its catalog magnitude.
+frame's operator-verified offset.  Each keeps its catalog magnitude.  The twin also holds
+the ``sky_counts`` block of the stars fainter than the catalog's limit
+(:func:`spindoctor.sim.twin_stars.twin_sky_counts`).
 """
 
 from __future__ import annotations
@@ -72,8 +74,8 @@ def catalog_twin_stars(
     instrument: str,
     exposure_sec: float,
     offset_vu: tuple[float, float],
-) -> list[dict[str, Any]]:
-    """The scene star entries for one real star frame's twin.
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """The scene star entries and background sky for one real star frame's twin.
 
     Parameters:
         obs: The real observation.
@@ -82,8 +84,11 @@ def catalog_twin_stars(
         offset_vu: The real frame's operator-verified ``(dv, du)`` offset.
 
     Returns:
-        The twin's scene star entries; empty when no catalog star qualifies.
+        The twin's scene star entries, which are empty when no catalog star qualifies, and
+        its ``sky_counts`` block, which is None when the twin's faint cutoff does not
+        reach past the catalog's limit.
     """
     selection = select_twin_stars(obs, instrument=instrument, exposure_sec=exposure_sec)
     size_vu = (int(obs.data_shape_vu[0]), int(obs.data_shape_vu[1]))
-    return twin_star_entries(selection.stars, offset_vu=offset_vu, size_vu=size_vu)
+    entries = twin_star_entries(selection.stars, offset_vu=offset_vu, size_vu=size_vu)
+    return entries, selection.sky_counts

@@ -728,7 +728,10 @@ def _resolve_signal_chain(
         # A camera whose filter table states a reference Sun distance leaves out the
         # reference exposure.  A signal of 1.0 deposits the surface rate over one second.
         signal_full_scale_e = resolve_surface_rate(
-            instrument, detector_block.filter, sun_distance_au=sun_distance_au
+            instrument,
+            detector_block.filter,
+            sun_distance_au=sun_distance_au,
+            optics_cover=bool(detector_block.optics_cover),
         )
         exposure_ref_sec = 1.0
     else:

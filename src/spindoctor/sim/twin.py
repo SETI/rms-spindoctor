@@ -7,7 +7,8 @@ writes such a scene from the real observation, so that the twin holds what the r
 frame holds, each object drawn where its line of sight falls in the real frame.
 
 A twin holds the camera and its settings, the planted pointing error, the catalog stars
-(see :mod:`spindoctor.sim.twin_stars`), each body on the detector, and the Sun.  Rings in
+(see :mod:`spindoctor.sim.twin_stars`), the stars fainter than the catalog's limit as a
+``sky_counts`` block, each body on the detector, and the Sun.  Rings in
 view are not drawn, and :func:`undrawn_in_view` names them so that nobody mistakes the
 twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as
 the ellipsoid of its radii, which the twin's notes state.
@@ -580,6 +581,8 @@ def build_twin_scene(
         planted_offset_vu=planted_offset_vu,
         proper_motion=config.sky.stars.proper_motion,
     )
+    if selection.sky_counts is not None:
+        scene['sky_counts'] = selection.sky_counts
     flat = FlatCamera.of_scene(scene)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
     if names:

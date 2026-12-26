@@ -255,6 +255,7 @@ def star_field_scene(
     size_vu: tuple[int, int],
     *,
     stars: list[dict[str, Any]],
+    sky_counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """A matched star-field frame for the star scene classes.
 
@@ -266,11 +267,15 @@ def star_field_scene(
         stars: The real frame's catalog stars as scene star entries, from
             :func:`util.sim_realism.sim_realism_twin_stars.catalog_twin_stars`.  The
             scene holds a copy of each entry; an empty list gives a frame without
-            stars.
+            catalog stars.
+        sky_counts: The ``sky_counts`` block of the stars fainter than the catalog's
+            limit; None leaves the frame without background stars.
     """
     seed = _seed_for(image_id)
     scene = _base_scene(f'realism_stars_{image_id}', instrument, exposure_sec, seed, size_vu)
     scene['stars'] = [dict(star) for star in stars]
+    if sky_counts is not None:
+        scene['sky_counts'] = dict(sky_counts)
     return scene
 
 
@@ -845,6 +850,7 @@ def matched_scene(
     quantization: str | None = None,
     sun_distance_au: float | None = None,
     stars: list[dict[str, Any]] | None = None,
+    sky_counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The matched sim scene for one real cohort frame.
 
@@ -885,6 +891,8 @@ def matched_scene(
         stars: The real frame's catalog stars as scene star entries, held by a star
             class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
+        sky_counts: The real frame's twin's ``sky_counts`` block, held by a star
+            class's scene (see :func:`star_field_scene`).  The other classes don't read it.
 
     Returns:
         A validated scene mapping.
@@ -898,7 +906,9 @@ def matched_scene(
                 f"the {scene_class!r} scene of {image_id!r} needs its real frame's "
                 'catalog star list'
             )
-        scene = star_field_scene(image_id, instrument, exposure_sec, size_vu, stars=stars)
+        scene = star_field_scene(
+            image_id, instrument, exposure_sec, size_vu, stars=stars, sky_counts=sky_counts
+        )
     elif scene_class in _LIMB_CLASSES:
         scene = limb_scene(
             image_id,

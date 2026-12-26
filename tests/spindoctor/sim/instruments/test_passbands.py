@@ -178,9 +178,27 @@ def test_the_effective_wavelength_matches_the_calibration_volume(
     assert effective_wavelength_nm(instrument, filter_name) == pytest.approx(wavelength, abs=0.01)
 
 
-def test_a_camera_without_passbands_has_no_effective_wavelength() -> None:
-    """A camera without a passband table gives None."""
-    assert effective_wavelength_nm('nhlorri', None) is None
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'wavelength'),
+    [
+        ('gossi', None, 611.0),
+        ('gossi', 'ir-9680', 986.0),
+        ('vgiss_1_nac', 'UV', 325.0),
+        ('vgiss_2_wac', 'CH4_U', 540.0),
+        ('nhlorri', None, 607.6),
+    ],
+    ids=['gossi-clear', 'gossi-ir', 'vgiss-uv', 'vgiss-wac-methane', 'lorri'],
+)
+def test_a_camera_without_passbands_gives_the_wavelength_its_entry_states(
+    instrument: str, filter_name: str | None, wavelength: float
+) -> None:
+    """A filter takes the entry's published wavelength, and no filter takes the clear one."""
+    assert effective_wavelength_nm(instrument, filter_name) == wavelength
+
+
+def test_a_camera_without_passbands_or_a_stated_wavelength_has_no_effective_wavelength() -> None:
+    """The generic entry lacks a passband table and a stated wavelength."""
+    assert effective_wavelength_nm(None, None) is None
 
 
 def test_a_blocked_combination_has_no_effective_wavelength() -> None:
