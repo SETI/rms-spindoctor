@@ -135,3 +135,9 @@ def test_models_take_the_observation_configuration(
     default_models = build_models_for_obs(default_obs)
     assert default_models[0].config is DEFAULT_CONFIG
     assert load_body_shape('ZZTESTBODY', config=default_models[0].config).crater_scale_km != 123.0
+
+
+def test_a_model_class_that_omits_applies_to_is_reported() -> None:
+    """The base ``applies_to`` raises with the class name instead of returning None."""
+    with pytest.raises(NotImplementedError, match='NavModel must override applies_to'):
+        NavModel.applies_to(cast(ObsSnapshotInst, SimpleNamespace()))

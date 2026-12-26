@@ -104,7 +104,12 @@ class NavModel(NavBase, ABC):
 
         Returns:
             True when ``instances_for_obs`` should be called for ``obs``.
+
+        Raises:
+            NotImplementedError: From this base body, so a registered subclass that
+                omits the override is reported instead of skipped.
         """
+        raise NotImplementedError(f'{cls.__name__} must override applies_to')
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
