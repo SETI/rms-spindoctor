@@ -242,7 +242,7 @@ def test_the_downsample_carries_a_full_voyager_frame_to_its_raw_grid() -> None:
 
 
 def test_the_downsample_integrates_the_planes_margin_into_the_raw_frame() -> None:
-    """A wide angle frame that carries its footprints' margin leaves no raw pixel dark."""
+    """A wide angle frame that carries its footprints' margin leaves every raw pixel lit."""
     params = {'instrument': 'vgiss_2_wac', 'random_seed': 7, 'size_v': 1000, 'size_u': 1000}
     settings = settings_for(params)
     margin = settings.grid.to_render_count(settings.margin_px)

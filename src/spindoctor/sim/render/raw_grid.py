@@ -265,8 +265,8 @@ def _footprint_means(
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
         origin: The render pixel of the plane that holds the GEOMED frame's first pixel's
-            corner, the margin the plane carries past the frame; 0 for a plane cut to the
-            frame.
+            corner, the margin carried by the plane past the frame; 0 for a plane cut to
+            the frame.
 
     Returns:
         The raw-grid image.
@@ -313,7 +313,7 @@ def integrate_to_raw(
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
         origin: The render pixel of the planes that holds the GEOMED frame's first pixel's
-            corner, the margin the planes carry past the frame; 0 for planes cut to the
+            corner, the margin carried by the planes past the frame; 0 for planes cut to the
             frame.
 
     Returns:

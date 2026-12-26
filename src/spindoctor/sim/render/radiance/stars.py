@@ -474,8 +474,8 @@ def point_deposit(
         """Deposit on the render or the detector grid, spread by the star's broadening."""
         variance: float | Callable[[float], float]
         if late is not None:
-            # The flux the foreground leaves is no more than the flux the star carries, so a
-            # star below the onset is below it behind the foreground too.
+            # The foreground delivers at most the flux carried by the star, so a star below
+            # the onset is below it behind the foreground too.
             if variance_of(total) > 0.0:
                 late.append(LateDeposit(v, u, total, move_v, move_u))
                 return

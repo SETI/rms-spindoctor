@@ -248,7 +248,7 @@ def test_a_star_beside_a_body_keeps_its_delivered_flux() -> None:
 
 
 def test_a_star_behind_an_opaque_body_that_passes_the_frame_lights_nothing() -> None:
-    """A star beyond the frame's edge, behind a body that passes the edge, adds no light.
+    """A star beyond the frame's edge, behind a body that passes the edge, leaves the plane dark.
 
     The disc covers the star's whole broadened reach on the frame side, and the plane holds
     the foreground as far past the frame as the spread reaches.

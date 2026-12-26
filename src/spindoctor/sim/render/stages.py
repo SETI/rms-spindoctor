@@ -465,7 +465,7 @@ def _covering_index_map(index_map: Any, factor: int) -> Any:
 def downsample_to_detector(frame: SimFrame) -> None:
     """Cut the frame out of the planes, then box-downsample it to the detector grid.
 
-    The margin the planes carry past the frame (see :class:`SimFrame`) is dropped
+    The margin carried by the planes past the frame (see :class:`SimFrame`) is dropped
     first, so only the frame reaches the detector; a frame carried to the camera's raw
     grid keeps it until the raw pixels' footprints have been averaged.  The box filter is
     a mean over the ``factor**2`` subsamples, so the intensive ``signal`` passes through unchanged

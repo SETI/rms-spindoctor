@@ -228,7 +228,7 @@ def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) 
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
 
     Returns:
-        The reach, 0 for a camera that draws no broadening.
+        The reach, 0 for a camera that does not broaden a star.
     """
     broadening = _star_broadening(scene)
     if broadening is None:
