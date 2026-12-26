@@ -964,8 +964,10 @@ curves, with the same bins, the same limit of 5 frames per bin, a spacing of 10 
 between the frames of a bin, and the same pixel limits: a limb margin of at most 15 px, a
 Minnaert fit residual of at most 0.25 in ln I/F, saturated pixels masked, and moons and their
 shadows masked. A curve holds the longest run of consecutive bins that each have 3 or more
-usable frames, and its measured range is the phases of the frames in that run. The renderer
-does not interpolate across a gap between runs. Each Voyager camera states an effective
+usable frames, and its measured range is the phases of the frames in that run. A run whose
+frames span less than 15 degrees of phase, the width of one bin, is pooled into a single bin
+whose edges are the smallest and largest phase of its frames, to 0.1 degree and outward, and
+the curve is a constant. The renderer does not interpolate across a gap between runs. Each Voyager camera states an effective
 wavelength for its filters, so a Voyager scene takes the curve nearest the wavelength of its
 filter (460 nm for a scene without a filter), and the ``GREEN`` curve, the default of each
 row, only when no wavelength resolves.
@@ -1031,28 +1033,28 @@ curves are:
    * - Uranus
      - ``BLUE`` (480 nm)
      - 0.76
-     - 2, 0 to 30 degrees
+     - 1 (one bin)
      - 10
      - 13.7 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``VIOLET`` (400 nm)
      - 0.74
-     - 2, 0 to 30 degrees
+     - 1 (one bin)
      - 8
      - 13.7 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``GREEN`` (585 nm)
      - 0.76
-     - 1, 15 to 30 degrees
+     - 1 (one bin)
      - 5
      - 15.4 to 18.9
      - 145.1 to 145.2 (1 bin)
    * - Uranus
      - ``ORANGE`` (615 nm)
      - 0.78
-     - 2, 0 to 30 degrees
+     - 1 (one bin)
      - 10
      - 13.7 to 19.0
      - 145.2 (1 bin)
@@ -1109,14 +1111,19 @@ The curves have these limits.
   limb fit and 30 the residual limit of 0.25 in ln I/F).
 - Uranus has no ``CLEAR`` curve. Of its 108 measured ``CLEAR`` frames, 92 failed the limb
   fit (in 33 of them over half the disc's pixels are saturated), and the 16 others do not
-  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The curves of the other filters
-  cover 13.7 to 19.0 degrees, the phases of the approach, and the frames near 145 degrees
-  (the departure) form runs of one bin that the curves leave out.
+  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The frames of the other filters
+  lie within 13.7 to 19.1 degrees, the phases of the approach, which is under 15 degrees, so
+  each of those curves is a single bin of the 5 to 10 frames of the filter (the edges
+  follow the frames), and so is a constant: 13.6 to 19.1 degrees for ``BLUE`` and
+  ``VIOLET``, 15.3 to 19.0 for ``GREEN``, and 13.6 to 19.0 for ``ORANGE``. The frames near
+  145 degrees (the departure) form runs of one bin that the curves leave out. A Uranus scene
+  at any other phase takes the end value and issues the phase warning of the :ref:`simulator
+  guide <sim-minnaert-curves>`.
 - Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
   curve of each of the five broad filters is a single bin between 13.8 and 15.3 degrees (the
   edges follow the filter's frames), with the 7 to 10 frames of the filter in it, and so is
   a constant. A Neptune scene at any other phase takes the end value and issues the phase
-  warning of the :ref:`simulator guide <sim-minnaert-curves>`. The frames near 137 degrees
+  warning. The frames near 137 degrees
   are a second run of one bin for four of the filters, and the curves leave it out.
 - The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
 

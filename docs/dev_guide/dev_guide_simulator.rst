@@ -3753,11 +3753,11 @@ Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one fo
 filter (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter, ``CH4_JS``),
 with the filter's center wavelength as ``wavelength_nm``. Their ranges are short: Jupiter's
 ``VIOLET``, ``GREEN``, ``ORANGE``, and ``CH4_JS`` curves cover about 12 to 71 degrees and its
-``CLEAR`` and ``BLUE`` curves 123 to 147 degrees, Uranus's cover 13.7 to 19.0 degrees, and
-Neptune's are one bin of about 14 to 15 degrees, a constant. A scene at a phase outside a
-curve's range takes the end value and issues the phase warning above, so a Neptune scene at
-any other phase warns. The measured ranges, the runs left out, and the planets' exclusions
-are in :ref:`the configuration guide <config-body-jupiter-curves>`.
+``CLEAR`` and ``BLUE`` curves 123 to 147 degrees, Uranus's cover 13.7 to 19.0 degrees as one
+bin, and Neptune's are one bin of about 14 to 15 degrees, a constant. A scene at a phase
+outside a curve's range takes the end value and issues the phase warning above, so a Uranus
+or Neptune scene at any other phase warns. The measured ranges, the runs left out, and the
+planets' exclusions are in :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
