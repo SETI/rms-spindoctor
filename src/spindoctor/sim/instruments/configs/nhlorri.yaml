@@ -25,17 +25,30 @@ nhlorri:
   native_frame_size_px: 1024
 
   psf:
-    # The published in-flight FWHMs over 2.355 (Y 2.65 px, X 2.06 px, 1x1 mode;
-    # Weaver et al. 2020), kept.  The cohort's two star frames are 4x4-binned; a
-    # binned frame renders with this kernel rescaled to binned pixels, so those
-    # frames test the 1x1 kernel only through the 4x4 rescaling.  Rendered that
-    # way the core matches the cohort (EE50 0.50 vs 0.59 binned px) and the wing
-    # is too weak (EE80 0.66 vs 1.23; #848).  Radii in native detector pixels.
+    # The core is the published in-flight FWHMs over 2.355 (Y 2.65 px, X 2.06 px, 1x1
+    # mode; Weaver et al. 2020), held.  The wing is the power law fitted to the stacked
+    # rings of 35 stars on 20 full-resolution frames (flux SNR within 8 px of 5 or more),
+    # with the core held and w, index, r_inner, and r_outer free: w 0.648 +- 0.052,
+    # index 3.06 +- 0.11, r_inner 1.06 +- 0.03, r_outer 23 +- 16 px (formal errors scaled
+    # by the reduced chi-square), at 0.094 per point.  The schema refuses an r_outer past
+    # the truncation, and the 16 px truncation cuts the kernel before the fitted 23 px,
+    # so the entry states r_outer 16.  Reproduce with
+    #   python -m util.star_photometry.newhorizons_lorri_star_psf fit RECORDS OUT --hold-core
+    # (the stack, with its bootstrap errors over frames, is in
+    # util/star_photometry/newhorizons_lorri_psf/).  With the core free, a Moffat fits at
+    # 0.086 per point and a power law at 0.093, so the forms tie.  With the core held, the
+    # Moffat (w 0.161, r0 7.4, n 8.0) runs to its index bound of 8 and fits at 0.55, six
+    # times worse than the power law, whose w, index, and r_inner are well determined; the stars
+    # support the power law.  Stars selected on their flux within 8 px carry rings biased
+    # high (the 20 to 30 SNR class sits below the 5 to 10 class), so the level is an upper
+    # estimate.  On the two 4x4 star frames of the cohort, the realism match measures an
+    # EE80 of 0.91 binned px on the rendered stars and 1.05 on the real ones, by the same
+    # extraction on both sides.  Radii in native detector pixels.
     kernel:
       sigma_v: 1.13
       sigma_u: 0.87
-      w: 1.2e-2
-      wing: {form: moffat, r0: 2.0, n: 3.0}
+      w: 0.648
+      wing: {form: power_law, index: 3.06, r_inner: 1.06, r_outer: 16}
     truncation_px: 16
 
   # The residual geometric distortion left after the navigator's distortion
@@ -110,14 +123,23 @@ nhlorri:
     # 10.5 ms at 1, 2, 3, and 6 ms) show the same effect; the fit predicts 7.16,
     # 8.87, 9.64, and 10.55 ms.
     extra_integration_sec: 6.3e-4
-    # Kept at zero 2026-07-17: the realism match measured a 3.36e-4 per-frame
-    # transient spike fraction (two 5 s frames), but both cohort frames are
-    # 4x4-binned star fields and a binned faint star is indistinguishable from a
-    # transient to the single-pixel spike detector -- the cohort has no
-    # star-free frame to bound that contamination, so the measured rate is not
-    # adoptable.  Unblocked by any non-star LORRI frame entering the library;
-    # scenes can still plant the radiation_transients mode explicitly.
-    cosmic_ray_events_per_pixel_per_sec: 0.0
+    # Measured on the cohort's two 4x4 star frames (5 s, taken 6 s apart), as the
+    # events that leave a residual above 200 DN over a 3x3 median, lie more than
+    # 2.5 binned px from every catalog star, and do not recur within 2 px in the
+    # other frame at half their residual.  A persistent source, whether a catalog star or one of the
+    # roughly 170 to 210 faint off-catalog stars of each frame, recurs there, so
+    # only transients remain: 4 in one frame and 9 in the other, 13 in all.  This
+    # is a lower bound from two frames, since events fainter than 200 DN and
+    # events on a star are not counted, and its Poisson uncertainty is
+    # 13 +/- 3.6 (28%).  The rate is 13 / (2 frames x 256 x 256 binned px x
+    # 16 native px each x 5 s) = 1.24e-6 events per native pixel per second.  The
+    # smallest deposit is 200 DN at the 4x4 gain of 19.4 e/DN, 3880 e, so every
+    # event is at least 200 DN; the model's lognormal tail then puts 4.5 of the 13
+    # above 500 DN and 1.1 above 1000 DN, against 4 and 1 measured.  The deposit
+    # stays in its pixel, and a frame-transfer camera does not sit exposed during
+    # readout, so the spread and dwell keys are left out.
+    cosmic_ray_events_per_pixel_per_sec: 1.24e-6
+    cosmic_ray_amplitude_e: 3880.0
     quantization: exact
 
   # The 4x4 binned mode reads about 19.4 e-/DN (published; 21 at 1x1).

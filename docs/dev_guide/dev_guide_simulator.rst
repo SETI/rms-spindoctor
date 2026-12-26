@@ -1675,9 +1675,9 @@ mode. An unknown group name, an empty list, and a group named twice fail validat
 
 The render settings
 (:func:`~spindoctor.sim.render.settings.resolve_render_settings`) are the one place the
-renderer reads the switch. The Cassini cameras and Galileo SSI
-carry cosmic-ray terms fitted to their cohorts' transient spikes; LORRI and
-Voyager keep a zero rate, each with its reason in the catalog. An explicit ``noise``
+renderer reads the switch. The Cassini cameras, Galileo SSI, and LORRI
+carry cosmic-ray terms measured on their cohorts' transient events; Voyager
+keeps a zero rate, with its reason in the catalog. An explicit ``noise``
 key still wins in either direction -- ``noise: {poisson: false}`` turns the shot term
 off under the ``noise`` group -- and so does a key of a mode:
 ``banding: {probability: 0.0}`` turns the banding off, and
@@ -5403,7 +5403,9 @@ at galactic latitude 30 degrees, see :ref:`the count law <sim-sky-count-law>`),
 ``galactic_latitude_deg`` sets the pair from the law at that latitude instead,
 ``density_factor`` scales the count (1 leaves it unscaled), and ``diffuse_e_per_px`` adds an
 optional flat diffuse-sky floor in the detector's native point-source unit (electrons
-per pixel on a CCD, DN per pixel on the Voyager vidicon). The sky stars are
+per pixel on a CCD, DN per pixel on the Voyager vidicon). ``bright_limit_vmag`` draws only
+the stars fainter than that magnitude; a twin of a real frame sets it to the catalog's
+faint limit, so the law adds the stars missing from the catalog. The sky stars are
 contaminants: the navigator receives no catalog for them, and they render through the
 same flux and point-mass path as catalog stars.
 
@@ -7687,12 +7689,18 @@ camera's own units.  Finding a star takes several times that signal, so the list
 holds every star the simulated camera could show through the clear filter, and no
 filter shows a star the clear filter can't.
 
-The list holds every catalog star inside the frame down to the cutoff.  The
-navigator keeps only the 100 brightest stars in and around the frame
-(``sky.stars.max_stars``), which is plenty to navigate on.  A dense field holds far
-more stars than that down to the cutoff: the 26-second wide-angle frame W1580760393
-holds 9,081.  The catalog reduction can list a star twice, and the matched scene
-keeps one copy, since two would draw the star at twice its brightness.  A star
+The list holds every catalog star inside the frame down to the cutoff or to V 16, the
+catalog's limit, whichever is brighter.  When the cutoff is fainter than V 16, the
+matched scene's ``sky_counts`` block draws the stars from V 16 to the cutoff, so no star
+is drawn both from the list and from the count law.  The navigator keeps only the
+100 brightest stars in and around the frame (``sky.stars.max_stars``), which is plenty
+to navigate on.  A dense field holds far more stars than that down to the cutoff: the
+26-second wide-angle frame W1580760393 has 15,269 catalog stars in and around it down to
+its cutoff of V 18.2 (14,727 of them inside the frame at the catalog's predicted pointing).
+Its list keeps the 9,105 no fainter than V 16, of which 8,777 lie inside the frame at that
+pointing, and a body or ring hides none of those 9,105.  The catalog
+reduction can list a star twice, and the matched scene keeps one copy, since two would
+draw the star at twice its brightness.  A star
 that lies behind a body or an opaque ring in the real frame is left out, because
 the real frame can't show it and the matched star scene has no body or ring to
 hide it.  The test is the navigator's own.  It looks at a grid of points around
@@ -7702,12 +7710,13 @@ is also hidden if an opaque ring covers at least a quarter of the points that li
 on the ring plane (``sky.stars.ring_occlusion_min_opaque_fraction``).  The navigator
 skips the test for a star that overlaps another star, because it already leaves
 such a star out of navigation.  The matched scene applies the test to every
-star, since in a dense field most stars overlap another: 8,600 of the 9,393 stars
-in and around W1580760393 do.  It tests up to 2,000 stars at a time in one
-geometry pass, which takes about half a minute for the five passes on
-W1580760393.  A field that has no catalog star inside the frame gives a matched
-frame without stars.  The catalogs and the SPICE kernels are deterministic, so
-the matched star scene is reproducible from the real frame.
+star, since in a dense field most stars overlap another.  It tests only the stars no
+fainter than the catalog's limit, up to 2,000 at a time in one geometry pass: the 9,105
+stars of W1580760393 take five passes, 37 seconds measured on 2026-12-25 with other heavy
+runs sharing the machine.  A field
+that has no catalog star inside the frame gives a matched frame without catalog stars.  The
+catalogs and the SPICE kernels are deterministic, so the matched star scene is
+reproducible from the real frame.
 
 The simulator's star brightness is not yet tied to a brightness scale measured on
 real star images.  A simulated star can come out fainter than a real star of the
@@ -8099,7 +8108,7 @@ from a worse simulator.
 The table stores each value to six significant digits and each spread rounded up to
 three, and each band is computed from those stored numbers.  Because the spread is
 rounded up, no band is narrower than 3 times the spread measured.  In the LORRI
-measurement of 2026-11-22, all 19 held statistics came out identical in all 10 runs.
+measurement of 2026-12-25, all 19 held statistics came out identical in all 10 runs.
 So every band is the 2% floor, and a statistic whose value is 0, such as the fraction
 of lost lines, is held to exactly 0.  A table is refused when it is empty or when an
 instrument's entry is empty.
@@ -8122,7 +8131,8 @@ core drawn three times too wide, nine statistics left their bands.  Among them i
 EE50 W1/IQR, which fell from 2.36 to 1.05.  With the LORRI read noise ten times too
 high, eight statistics left their bands.  Among them is the simulated signal stretch
 from the 50th to the 95th percentile, which rose from 2 to 20 DN.  The LORRI sky-noise
-statistics themselves are unsupported, because only one real frame has sky patches.  So
+statistics themselves are unsupported: the real frames hold one sky patch between them, and the
+simulated frames hold none, so those statistics have a real side only.  So
 the read noise shows in the dynamic-range and star statistics instead.
 
 The unit tests of the helpers, the statistics modules, and the study are in
@@ -8854,12 +8864,11 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
-holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-12-21 took 55 minutes (3,303 seconds), with other heavy runs
+holdings without the photometric-law study, and 45 to 100 minutes with it: the
+committed record of 2026-12-26 took 99 minutes (5,947 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
-That includes building the 19 star frames' catalog star lists, which takes
-about one minute (62 seconds measured on 2026-11-15, 45 of them on
-W1580760393).  The cost is
+That includes building the 19 star frames' catalog star lists, of which the
+hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation
 pairs are a handful of frames per instrument, not a large share of the
