@@ -210,7 +210,7 @@ def test_a_selection_with_a_sky_block_keeps_catalog_stars_only_to_the_catalog_li
     monkeypatch.setattr(twin_stars, 'twin_faint_cutoff_vmag', lambda *args: 18.0)
     monkeypatch.setattr(twin_stars, 'reduce_catalogs', lambda obs, config: [within, past])
     monkeypatch.setattr(
-        twin_stars, 'stars_behind_a_body_or_ring', lambda obs, config, listed: [False, False]
+        twin_stars, 'stars_behind_a_body_or_ring', lambda obs, config, listed: [False] * len(listed)
     )
     monkeypatch.setattr(twin_stars, 'twin_sky_counts', lambda obs, cutoff: {'cutoff': cutoff})
     obs = SimpleNamespace(data_shape_vu=_NAC_FULL)
