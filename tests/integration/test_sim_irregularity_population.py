@@ -1,7 +1,7 @@
 """The shape-lock veto over a population of irregular shapes and noise draws.
 
-The navigator has no shape model, so it predicts a mesh body as an ellipsoid.  The
-properties that hold across shapes are asserted here on ``planted_offset_irregular``
+The navigator has no shape model, so it predicts a mesh body as an ellipsoid with its
+axes along the mesh's.  The properties that hold across shapes are asserted here on ``planted_offset_irregular``
 (Janus, drawn as a mesh) at a mesh lumpiness of 0.7, a non-ellipsoidal relief of 8.75% of
 the radius RMS, for mesh seeds 0 to 12 on each of 5 noise draws: the scene's own draw
 and four more, each drawn with the scene key ``noise_seed``, which redraws only the
@@ -37,12 +37,12 @@ _SCENE_PATH = (
 _NOISE_DRAWS: tuple[int | None, ...] = (None, 101, 202, 303, 404)
 _POPULATION_MESH_SEEDS = range(13)
 _EXTREME_LUMPINESS = 0.7
-# Measured on 25 noise draws: at lumpiness 0.7 the shape-lock veto fires on 2 to 4 of the
-# 13 mesh seeds per draw, 63 of the 325 frames in all, on mesh seeds 1 (4 draws), 4 (25
-# draws), 10 (20 draws), and 12 (14 draws).  Over any 5 of the 25 draws it fires 10 to 17
-# times; over the 5 draws the test reads, 14 times.  A veto that stopped firing on these
-# shapes would count 0.  The floor is the smallest count over any 5 of the 25 draws.
-_MIN_VETOED = 10
+# Measured on 25 noise draws: at lumpiness 0.7 the shape-lock veto fires on 1 to 2 of the
+# 13 mesh seeds per draw, 40 of the 325 frames in all, on mesh seeds 1 (2 draws), 4 (25
+# draws), and 10 (13 draws).  Over any 5 of the 25 draws it fires 5 to 10 times; over the
+# 5 draws the test reads, 9 times.  A veto that stopped firing on these shapes would count
+# 0.  The floor is the smallest count over any 5 of the 25 draws.
+_MIN_VETOED = 5
 # The status reason the shape-lock veto sets on the frames it declines.
 _SHAPE_LOCK_REASON = 'body_shape_lock_suspect'
 
@@ -83,14 +83,14 @@ def _population() -> list[SweepRow]:
 
 
 def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
-    """At lumpiness 0.7 the shape-lock veto declines at least 10 of the 65 frames.
+    """At lumpiness 0.7 the shape-lock veto declines at least 5 of the 65 frames.
 
     Over mesh seeds 0 to 12 the disc correlation locks onto the mismatched shape.
     When the pose-free blob disagrees with that lock, the veto reports the frame
     conflicted, with the status reason ``body_shape_lock_suspect``.  The test counts
     that reason, so a frame that is conflicted for another reason does not count.  The
     population is the 13 shapes on each of 5 noise draws, because which shapes the
-    veto catches moves with the noise: it fires on 2 to 4 shapes per draw.  On the
+    veto catches moves with the noise: it fires on 1 to 2 shapes per draw.  On the
     remaining shapes the blob moves with the lock or carries the result itself.  A
     change that weakens the veto on these shapes fails here.
     """
@@ -100,10 +100,10 @@ def test_irregularity_population_veto_rate_at_extreme_mismatch() -> None:
 
 # A disc- or limb-carried success this far off has locked onto the mismatched shape.
 # Over the 25 draws every frame stays under it.  The farthest such success is seed 10's,
-# a 0.66-confidence success carried by the disc correlation 7.96 to 7.97 px off on 5
-# draws, which the veto misses; the next farthest is seed 1's, 7.2 px off at 0.60
-# confidence or less.
-_SHAPE_LOCK_WRONG_PX = 9.6
+# a success at 0.72 to 0.82 confidence carried by the disc correlation 7.34 to 7.42 px
+# off on 12 draws, which the veto misses on those draws and declines on the other 13;
+# the next farthest is seed 1's, 6.10 to 6.11 px off at 0.67 confidence.
+_SHAPE_LOCK_WRONG_PX = 9.0
 # A success at or above this confidence counts as confident.
 _CONFIDENT = 0.6
 # A confident success this far off is wrong.
@@ -111,11 +111,11 @@ _CONFIDENT_WRONG_PX = 5.0
 
 
 def test_irregularity_population_never_locks_far_off() -> None:
-    """No mesh shape at lumpiness 0.7 ends a disc- or limb-carried success over 9.6 px off.
+    """No mesh shape at lumpiness 0.7 ends a disc- or limb-carried success over 9.0 px off.
 
     A frame whose shape-dependent fit has locked onto the mismatched shape must not
-    report a success.  Seed 10 comes closest to the bound: on 5 of 25 noise draws it
-    ends a success 7.96 to 7.97 px off carried by the disc correlation, which the
+    report a success.  Seed 10 comes closest to the bound: on 12 of 25 noise draws it
+    ends a success 7.34 to 7.42 px off carried by the disc correlation, which the
     veto misses.  The bound is the worst measured error plus a fifth of it, rounded
     up to 0.1 px.
     """
@@ -130,13 +130,14 @@ def test_irregularity_population_never_locks_far_off() -> None:
     assert locked == []
 
 
-# A shape lock the veto misses.  Mesh seed 5 at lumpiness 0.7 ends a success carried by
-# the disc correlation 5.50 to 5.52 px off at 0.67 to 0.72 confidence on every one of 25
-# noise draws (the scene's own and noise seeds 101, 202, ..., 2424): the blob is displaced
-# along with the lock, so the body-witness disagreement the veto reads never appears.
-# Mesh seed 9 does the same on every draw, 5.31 to 5.72 px off at 0.65 to 0.72
-# confidence.  Seed 5 is the lower of the two.
-_LOCK_MESH_SEED = 5
+# A shape lock the veto misses.  Mesh seed 1 at lumpiness 0.7 ends a success carried by
+# the disc correlation 6.10 to 6.11 px off at 0.67 confidence on 23 of 25 noise draws (the
+# scene's own and noise seeds 101, 202, ..., 2424, with the veto declining the other 2):
+# the blob is displaced along with the lock, so the body-witness disagreement the veto
+# reads never appears.  Mesh seed 10 does the same on 12 draws, 7.34 to 7.42 px off at
+# 0.72 to 0.82 confidence, and the veto declines it on the other 13.  On the 5 draws the
+# test reads, seed 1 ends such a success on 4 and seed 10 on 2.
+_LOCK_MESH_SEED = 1
 _LOCK_LUMPINESS = 0.7
 
 
@@ -144,15 +145,15 @@ _LOCK_LUMPINESS = 0.7
     strict=True,
     raises=AssertionError,
     # #790: the shape-lock veto misses shape-dependent locks on irregular mesh bodies.
-    reason='the shape-lock veto misses a disc lock: mesh seed 5 at lumpiness 0.7 '
-    'succeeds 5.5 px off at 0.7 confidence',
+    reason='the shape-lock veto misses a disc lock: mesh seed 1 at lumpiness 0.7 '
+    'succeeds 6.1 px off at 0.67 confidence',
 )
-def test_irregular_mesh_seed_5_never_confidently_wrong() -> None:
-    """Mesh seed 5 at lumpiness 0.7 ends no success over 5 px off at 0.6 confidence.
+def test_irregular_mesh_seed_1_never_confidently_wrong() -> None:
+    """Mesh seed 1 at lumpiness 0.7 ends no success over 5 px off at 0.6 confidence.
 
     The disc correlation locks onto the mismatched shape, and the blob moves with it, so
-    the veto does not decline the frame.  The frame ends a success 5.5 px off at 0.7
-    confidence on each of the 5 noise draws the population reads.
+    the veto does not decline the frame.  The frame ends a success 6.1 px off at 0.67
+    confidence on 4 of the 5 noise draws the population reads.
     """
     wrong = [
         row

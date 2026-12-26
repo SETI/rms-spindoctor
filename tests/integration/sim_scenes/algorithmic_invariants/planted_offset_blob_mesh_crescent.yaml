@@ -18,17 +18,18 @@ detector:
 # existing ellipsoid crescent blob scenes: a high-phase (120 deg) irregular body drawn
 # as a thin lit crescent, pinned to BodyBlobNav.
 #
-# The navigator has no shape model.  It predicts Hyperion as the unrotated ellipsoid
-# of its body-shape table radii, while the image draws the lumpy mesh at a three-axis
-# pose.  Hyperion is a highly_irregular body, so the body model emits no limb, disc, or
+# The navigator has no shape model.  It predicts Hyperion as an ellipsoid of the
+# semi-axes the scene states, with those axes along the mesh's, as a real frame takes a
+# body's orientation from the kernels, while the image draws the lumpy mesh.  Hyperion
+# is a highly_irregular body, so the body model emits no limb, disc, or
 # terminator for it, as for a real frame.  The blob is the frame's only feature, and the
 # frame succeeds at low tier.
 #
 # Known failure of the blob (#1382): the body template carries the production
 # template's 0.05 pedestal on the silhouette, the navigator's lit-weighted blob
 # centroid weights it, and the predicted centroid is pulled toward the disc center
-# while the image's night side is black.  BodyBlobNav alone lands 21.98 to 21.99 px off
-# on every one of the 24 draws sim_truth describes, 7.32 to 7.33 times its reported
+# while the image's night side is black.  BodyBlobNav alone lands 20.93 px off
+# on every one of the 24 draws sim_truth describes, 6.97 times its reported
 # sigma.  The disc correlation and the limb fit give no result.
 #
 # The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real
@@ -60,9 +61,9 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # The mesh crescent's blob, its only feature, lands 21.98 to 21.99 px off (#1382).
+    # The mesh crescent's blob, its only feature, lands 20.93 px off (#1382).
     BodyBlobNav:
-      known_error: {smallest: 21.981, largest: 21.99, margin: 0.05, low: 21.931, high: 22.04}
+      known_error: {smallest: 20.926, largest: 20.934, margin: 0.05, low: 20.876, high: 20.984}
     fused:
-      known_error: {smallest: 21.981, largest: 21.99, margin: 0.05, low: 21.931, high: 22.04}
-      sigma_band: {smallest: 7.323, largest: 7.326, margin: 0.1, low: 7.223, high: 7.426}
+      known_error: {smallest: 20.926, largest: 20.934, margin: 0.05, low: 20.876, high: 20.984}
+      sigma_band: {smallest: 6.971, largest: 6.974, margin: 0.1, low: 6.871, high: 7.074}

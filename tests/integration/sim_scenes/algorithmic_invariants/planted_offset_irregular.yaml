@@ -21,13 +21,15 @@ detector:
 # of a resolved highly irregular body such as Hyperion, so a Hyperion frame would test a
 # case real frames never produce.
 #
-# The navigator has no shape model, so it predicts Janus as the unrotated ellipsoid of its
-# table radii, while the image draws a lumpy mesh (mesh_lumpiness 0.4, a 5% RMS relief) at a
-# three-axis pose.  The disc correlation locks onto the mismatched shape and lands 3.09 to
-# 3.25 px off (3.18 px on the committed draw), the blob 1.60 px off, and the limb fit
-# flags itself spurious on 23 of the 24 draws sim_truth describes.  The fused answer is a
-# success 3.03 to 3.25 px off, 3.53 to 3.70 times its reported sigma, at 0.76 to 0.99
-# confidence.  The shape-lock veto does not catch it (#790).
+# The navigator has no shape model, so it predicts Janus as an ellipsoid of the semi-axes
+# the scene states, with those axes along the mesh's, as a real frame takes a body's
+# orientation from the kernels.  The image draws a lumpy mesh (mesh_lumpiness 0.4, a 5%
+# RMS relief), so the relief is the shape mismatch the scene measures.  The disc
+# correlation locks onto it and lands 2.07 to 2.14 px off (2.12 px on the committed draw),
+# the blob 2.12 px off, and the limb fit flags itself spurious on 23 of the 24 draws
+# sim_truth describes.  The fused answer is a success 2.07 to 2.14 px off, 1.42 to 1.66
+# times its reported sigma, at 0.73 to 0.95 confidence.  The shape-lock veto does not
+# catch it (#790).
 bodies:
   - name: JANUS
     shape_model: polyhedral_mesh
@@ -54,7 +56,7 @@ expected:
   status: success
   techniques:
     # The disc correlation locks onto the mismatched shape, and the fused answer lands
-    # 3.03 to 3.25 px off (#790).
+    # 2.07 to 2.14 px off (#790).
     fused:
-      known_error: {smallest: 3.033, largest: 3.248, margin: 0.05, low: 2.983, high: 3.298}
-      sigma_band: {smallest: 3.531, largest: 3.697, margin: 0.1, low: 3.431, high: 3.797}
+      known_error: {smallest: 2.071, largest: 2.141, margin: 0.05, low: 2.021, high: 2.191}
+      sigma_band: {smallest: 1.418, largest: 1.664, margin: 0.1, low: 1.318, high: 1.764}
