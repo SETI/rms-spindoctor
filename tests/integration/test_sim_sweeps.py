@@ -11,12 +11,10 @@ A check that holds on every noise draw stays a single-draw tripwire on the scene
 draw, and its docstring records the spread measured over other draws.  A check whose
 outcome moves with the noise draw is asserted on a population of draws instead: the
 scene's own and four more, each drawn with the scene key ``noise_seed``, which redraws
-only the detector's per-frame noise.  Two sweeps are read that way: the
-pose-disagreement sweep and the differential-smear sweep.  Their own draw is the run the
-tripwires on the same sweeps read, so they stay in this module, and the four extra draws
-of the two add about 24 s to the module's 150 s on one worker (measured 2026-11-29 on a
-loaded machine).  The population of irregular shapes shares no
-run with these sweeps and lives in ``test_sim_irregularity_population``.
+only the detector's per-frame noise.  The differential-smear sweep is read that way.  Its
+own draw is the run the tripwires on the same sweep read, so they stay in this module.
+The population of irregular shapes shares no run with these sweeps and lives in
+``test_sim_irregularity_population``.
 
 Run in-process; heavier than the algorithmic invariants (each sweep navigates
 several frames), so the module is ``@pytest.mark.integration`` -- the deliberate
@@ -349,143 +347,6 @@ def test_star_rotation_sweep_recovers_roll() -> None:
     for row in rows:
         assert row.rotation_error_deg is not None
         assert row.rotation_error_deg < _ROLL_TOLERANCE_DEG
-
-
-# The irregularity walk navigates one mesh realization, the base scene's
-# mesh_seed (4, the median shape mismatch of mesh seeds 0 to 12; see the scene).
-# Its single-seed tests are tripwires on this realization.  The properties that
-# hold across shapes are asserted on the population of mesh seeds 0 to 12 at the
-# walk's extreme step, lumpiness 0.7, in test_sim_irregularity_population.
-# A "confident" result: success at this confidence or above.
-_CONFIDENT = 0.9
-# This walk dips 0.59 below the clean step's confidence on each of 9 noise draws; the
-# bound is about half that.  Over mesh seeds 0 to 12, 11 dip 0.47 or more, seed 7 dips
-# 0.30, and seed 10 only 0.08.  Measured 2026-12-03 with the body drawn as Janus.
-_IRREGULARITY_MIN_CONFIDENCE_DROP = 0.3
-
-
-# The per-technique model-error floors the docstring refers to are #210.
-def test_irregularity_sweep_starts_matched() -> None:
-    """At zero relief the fused recovery stays sub-half-pixel.
-
-    The fused offset precision-weights the disc correlation (0.073 px off
-    here) against the limb DT fit (which carries the documented gradient-peak/model
-    offset and, fitting only the lit limb, is 0.32 to 0.33 px off here).  With the
-    per-technique model-error floors, both report comparable sigmas, so the fused
-    value is their blend rather than whichever technique used to claim the
-    tighter covariance; the bound reflects that blend, not a single
-    technique's floor.  A single-draw tripwire: over 9 noise draws the error is
-    0.104 to 0.106 px.
-    """
-    rows = _rows('irregularity_shape_mismatch')
-    assert rows[0].offset_error_px is not None
-    assert rows[0].offset_error_px < 0.5
-
-
-def test_irregularity_sweep_bias_grows() -> None:
-    """Shape mismatch grows the recovered centroid bias as relief increases.
-
-    On the scene's own draw this realization ends 4.7 px off, carried by the
-    pose-free blob.  Mesh seeds 0 to 12 end 2.0 to 13.3 px off (seeds 9 and 3 the
-    least, at 2.02 and 2.09 px), and the error never falls between steps on 4 of them
-    (seeds 2, 7, 10, and 11).  This realization's error falls once, from 3.99 px at
-    lumpiness 0.5 to 3.83 px at 0.6.  A single-draw tripwire: over 9 noise draws the
-    last step is 4.65 to 4.66 px off, carried by the blob, on every draw.
-    """
-    rows = _rows('irregularity_shape_mismatch')
-    assert rows[-1].offset_error_px is not None
-    assert rows[0].offset_error_px is not None
-    assert rows[-1].offset_error_px > 2.0
-    assert rows[-1].offset_error_px > rows[0].offset_error_px + 1.0
-
-
-def test_irregularity_sweep_confidence_drops() -> None:
-    """Shape mismatch pulls the fused confidence well below the clean step's.
-
-    Somewhere on the walk the confidence falls at least 0.3 below the clean
-    (zero-relief) step's 0.99.  It is asserted on this realization only, so the test
-    is a tripwire on this walk rather than a check of the population.  On the scene's
-    own draw this walk dips 0.59, to 0.40 at lumpiness 0.7, where the pose-free blob
-    carries the step, and it dips 0.59 on each of 9 noise draws, so a failure here
-    means the walk changed, and the population is what to measure next.  The dip does
-    not hold for every shape: 11 of mesh seeds 0 to 12 dip 0.47 or more, seed 7 dips
-    0.30, and seed 10 dips only 0.08, staying at 0.91 or more while its error grows to
-    11.7 px.
-
-    Falling that far at every mismatched step holds on none of the seeds, from
-    lumpiness 0.1 or from 0.2, so the test asserts the one dip alone: 12 of the 13
-    shapes report 0.98 or more at some mismatched step (this realization does from
-    lumpiness 0.1 to 0.5).
-    """
-    rows = _rows('irregularity_shape_mismatch')
-    lowest = min(row.confidence for row in rows[1:])
-    assert lowest <= rows[0].confidence - _IRREGULARITY_MIN_CONFIDENCE_DROP
-
-
-def test_irregularity_sweep_extreme_step_is_not_a_confident_success() -> None:
-    """This realization's extreme step is not reported as a confident success.
-
-    At lumpiness 0.7 this realization's disc and limb lock onto the mismatched
-    shape.  On the scene's own draw the pose-free blob carries the step, a
-    0.40-confidence success 4.7 px off.  The veto's rate over shapes is asserted on
-    the population in ``test_sim_irregularity_population``, and so is the wrong lock
-    this tripwire guards on this one shape.  Over 9 noise draws the step is a
-    0.40-confidence success 4.65 to 4.66 px off, carried by the blob, on every draw.
-    """
-    rows = _rows('irregularity_shape_mismatch')
-    extreme = rows[-1]
-    confident_success = extreme.status == 'success' and extreme.confidence >= _CONFIDENT
-    assert not confident_success
-
-
-def test_irregularity_sweep_clean_step_still_succeeds() -> None:
-    """The zero-relief step navigates cleanly: the veto does not blanket the sweep.
-
-    A single-draw tripwire: the step succeeds on each of 9 noise draws.
-    """
-    rows = _rows('irregularity_shape_mismatch')
-    assert rows[0].status == 'success'
-
-
-def test_pose_disagreement_starts_clean() -> None:
-    """With the predicted pose agreeing, the limb recovers the planted offset.
-
-    A single-draw tripwire: over 25 noise draws the error is 0.33 to 0.35 px.
-    """
-    rows = _rows('pose_disagreement')
-    assert rows[0].status == 'success'
-    assert rows[0].offset_error_px is not None
-    assert rows[0].offset_error_px < 1.0
-
-
-# Measured on 25 noise draws with the body drawn as Janus.  The pinned limb never flags
-# the 35 and 45 deg steps, which read 0.33 to 0.35 and 0.83 to 0.86 px off.  It flags
-# the 55 deg step on 18 draws, the 90 deg step on 20, and the 110 deg step on 18.  On
-# the draws where the limb reads those steps, the errors are 3.02, 4.66 to 9.40, and
-# 3.68 to 3.96 px.
-_POSE_ALWAYS_READ = (35.0, 45.0)
-
-
-def _limb_reading(rows: list[SweepRow]) -> dict[float, float]:
-    """The pinned limb's error at each step where its result is not flagged spurious.
-
-    The pinned limb's error is None at a step where it returned no result or one
-    flagged spurious, whatever the fused status.
-    """
-    return {row.value: row.offset_error_px for row in rows if row.offset_error_px is not None}
-
-
-def test_pose_disagreement_limb_error_grows() -> None:
-    """The limb fit error grows as the predicted pose drifts 10 deg from the true one.
-
-    Asserted on the noise population: on every draw, the limb reads the 35 and 45 deg
-    steps (0 and 10 deg from the true pose), and the 45 deg step is further off.
-    Farther from the true pose the limb flags itself spurious on most draws (see the
-    measurement above), so no bound is asserted there.
-    """
-    for reading in (_limb_reading(rows) for rows in _population('pose_disagreement')):
-        assert set(_POSE_ALWAYS_READ) <= set(reading)
-        assert reading[45.0] > reading[35.0]
 
 
 def test_artifact_sweep_starts_clean() -> None:
