@@ -963,8 +963,8 @@ measured. The frames are chosen from the geometry summary tables by the rules of
 curves, with the same bins, the same limit of 5 frames per bin, a spacing of 10 minutes
 between the exposure starts of the frames of a bin (the index time of a Voyager frame is the
 shutter close, so its start is that time less the exposure), and the same pixel limits: a
-limb margin of at most 15 px, a Minnaert fit residual of at most 0.25 in ln I/F, saturated
-pixels masked, and the planet's configured satellites and their shadows masked. A frame is left out when the mask of a moon
+limb margin of at most 15 px, at least 1,500 pixels kept after the fit's clipping, a Minnaert
+fit residual of at most 0.25 in ln I/F, saturated pixels masked, and the planet's configured satellites and their shadows masked. A frame is left out when the mask of a moon
 that could cover its disc, or shadow it, cannot be calculated. A curve holds the longest run of consecutive bins that each have 3 or more
 usable frames, and its measured range is the phases of the frames in that run. A run whose
 frames span less than 15 degrees of phase, the width of one bin, is pooled into a single bin
@@ -975,8 +975,9 @@ filter (460 nm for a scene without a filter), and the ``GREEN`` curve, the defau
 row, only when no wavelength resolves.
 
 Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
-degrees whose emission span is at least 1 (the source text of the row gives the count and
-the 16 to 84 percent range). The coefficients are fitted at that exponent. The measured
+degrees whose free exponent is positive and whose emission span, measured over the pixels
+the free fit keeps, is at least 1 (the source text of the row gives the count and the 16 to
+84 percent range). The coefficients are fitted at that exponent. The measured
 curves are:
 
 .. list-table::
@@ -1113,7 +1114,7 @@ The curves have these limits.
   limb fit and 30 the residual limit of 0.25 in ln I/F).
 - Uranus has no ``CLEAR`` curve. Of its 108 measured ``CLEAR`` frames, 92 failed the limb
   fit (in 33 of them over half the disc's pixels are saturated), and the 16 others do not
-  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The frames of the other filters
+  fill a bin of 3 frames (14 keep fewer than 1500 pixels). The frames of the other filters
   lie within 13.7 to 19.1 degrees, the phases of the approach, which is under 15 degrees, so
   each of those curves is a single bin of the 5 to 10 frames of the filter (the edges
   follow the frames), and so is a constant: 13.6 to 19.1 degrees for ``BLUE`` and

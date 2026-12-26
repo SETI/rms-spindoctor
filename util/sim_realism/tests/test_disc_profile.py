@@ -485,7 +485,7 @@ def test_a_fit_counts_the_pixels_it_keeps() -> None:
 
 
 def test_a_free_exponent_from_pixels_of_one_geometry_is_not_a_fit() -> None:
-    """1,800 head-on pixels with 200 high-angle outliers above and below give no slope."""
+    """1,800 head-on pixels with 200 high-angle outliers above and below leave a fit without a slope."""
     inc = np.concatenate([np.zeros(1800), np.full(200, 80.0)])
     em = inc.copy()
     iof = np.full(2000, 0.6)
