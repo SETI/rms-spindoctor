@@ -186,7 +186,12 @@ def _own_bleed(
         return None
     run = np.zeros_like(sub)
     run[first : last + 1, :] = in_band[first : last + 1, :]
-    grown = binary_dilation(run, structure=np.ones((3, 3), dtype=bool), iterations=margin_px)
+    # SciPy repeats a dilation of zero iterations until nothing changes, so none is run.
+    grown = (
+        binary_dilation(run, structure=np.ones((3, 3), dtype=bool), iterations=margin_px)
+        if margin_px > 0
+        else run
+    )
     out = np.zeros_like(saturated)
     out[v_lo:v_hi, u_lo:u_hi] = grown
     return out

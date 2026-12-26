@@ -361,7 +361,7 @@ def measure_image_smear(
             continue
         stamp = _remove_line_artifacts(excess[box])
         edge = max(_SMEAR_EDGE_FRACTION * stamp[half, half], _SMEAR_EDGE_SIGMA * noise_sigma)
-        labels, _ = ndimage.label(stamp > edge)
+        labels, _ = ndimage.label(stamp > edge, structure=np.ones((3, 3), dtype=bool))
         if labels[half, half] == 0:
             continue
         member = labels == labels[half, half]

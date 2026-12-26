@@ -269,6 +269,22 @@ def test_measure_image_smear_finds_streaks_narrower_than_a_pixel() -> None:
     assert n_agree == 12
 
 
+def test_measure_image_smear_finds_narrow_diagonal_streaks() -> None:
+    """Diagonal streaks whose core pixels touch only at corners still measure as one source."""
+    image = np.zeros((200, 200))
+    for row in range(3):
+        for col in range(4):
+            v0, u0 = 20 + 55 * row, 20 + 45 * col
+            for step in range(9):
+                image[v0 + step, u0 + step] = 100.0
+                image[v0 + step, u0 + step + 1] = 10.0
+                image[v0 + step + 1, u0 + step] = 10.0
+    my, mx, n_agree = _measure(image)
+    assert n_agree == 12
+    assert math.hypot(my, mx) == pytest.approx(math.sqrt(160.0), abs=0.5)
+    assert my == pytest.approx(mx, abs=0.1)
+
+
 def test_measure_image_smear_finds_narrow_streaks_off_the_column_center() -> None:
     """Streaks of a 0.4 px PSF 0.2 px off a column, one wing within the source, still measure."""
     edges = np.arange(-2.5, 3.0, 1.0)
