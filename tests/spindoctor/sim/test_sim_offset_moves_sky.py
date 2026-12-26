@@ -50,7 +50,7 @@ _ROLL_SHIFT = (3, 4)
 # carries onto it, edge shares included.
 _ROLL_MARGIN = 8
 
-_SKY: dict[str, float] = {
+_SKY: dict[str, Any] = {
     'a': -1.0,
     'b': 0.34,
     'density_factor': 1.0,
