@@ -363,7 +363,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
     A key or block that the body's shape model does not draw, the Minnaert exponent
     under another law, the haze column's keys under a named haze model, and the
     body-shape keys of a body without a name are not used.  The navigator's override of a
-    mesh body holds no ellipsoid-only keys, because the navigator orients a mesh body by its
+    mesh body leaves out the ellipsoid-only keys, because the navigator orients a mesh body by its
     pose.
 
     Parameters:
