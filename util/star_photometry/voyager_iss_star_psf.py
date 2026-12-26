@@ -742,7 +742,9 @@ def response_star(raw: FloatArray, v: float, u: float) -> dict[str, float] | Non
     Returns:
         ``sky_dn`` (the 8 to 13 px annulus median), ``peak_dn`` (the brightest pixel within
         2.5 px, less the sky), ``ap3_dn`` and ``ap6_dn`` (the sums within 3 and 6 px, less the
-        sky), or None when the cutout reaches past the frame or a zero pixel lies within 6 px.
+        sky), or None when the cutout reaches past the frame, a zero pixel lies within 6 px, or
+        every pixel of the sky annulus is zero.  Zero pixels of the annulus are missing data and
+        are left out of the median.
     """
     iv, iu = round(v), round(u)
     reach = int(PARAMS.sky_outer) + 1
@@ -753,7 +755,11 @@ def response_star(raw: FloatArray, v: float, u: float) -> dict[str, float] | Non
     radius = np.hypot(gv - (reach + v - iv), gu - (reach + u - iu))
     if (cut[radius <= PARAMS.big_aperture_px] <= 0.0).any():
         return None
-    sky = float(np.median(cut[(radius >= PARAMS.sky_inner) & (radius < PARAMS.sky_outer)]))
+    annulus = cut[(radius >= PARAMS.sky_inner) & (radius < PARAMS.sky_outer)]
+    annulus = annulus[annulus > 0.0]
+    if annulus.size == 0:
+        return None
+    sky = float(np.median(annulus))
     return {
         'sky_dn': sky,
         'peak_dn': float(cut[radius < 2.5].max() - sky),

@@ -229,6 +229,26 @@ def test_response_star_with_a_zero_pixel_in_the_aperture_is_none() -> None:
     assert response_star(frame, 200.0, 200.0) is None
 
 
+def test_response_star_leaves_lost_rows_out_of_the_sky_median() -> None:
+    """Zero rows in the annulus are missing data, so the sky is the median of the rest."""
+    frame = _raw_star(100.0)
+    for offset in (*range(-13, -6), *range(7, 14)):
+        frame[200 + offset, :] = 0.0
+    star = response_star(frame, 200.0, 200.0)
+    assert star is not None
+    assert star['sky_dn'] == 40.0
+    assert star['peak_dn'] == pytest.approx(100.0)
+
+
+def test_response_star_with_an_annulus_of_zeros_is_none() -> None:
+    """A sky annulus of missing pixels only cannot give a sky level, so the star is not measured."""
+    frame = _raw_star(100.0)
+    rows, cols = np.indices(frame.shape)
+    radius = np.hypot(rows - 200.0, cols - 200.0)
+    frame[(radius >= 8.0) & (radius < 13.0)] = 0.0
+    assert response_star(frame, 200.0, 200.0) is None
+
+
 def _response_rows(compress: float) -> list[dict[str, float]]:
     """Stars of V 4 to 9 whose peak is linear below 50 DN and times ``compress`` above it."""
     rows = []
