@@ -69,8 +69,9 @@ CAMERAS = {
     'vgiss_2_wac': ('voyager_2_wac_psf', 'voyager_2_wac_shape', 1.391),
 }
 
-#: A star whose raw peak is at or above this many DN above the sky may be clipped at the
-#: 8-bit full scale, which cuts its apertures, so it does not enter the measurement.
+#: A star whose absolute raw peak (its peak above the sky plus the sky) is at or above this many
+#: DN may be clipped at the 8-bit full scale, which cuts its apertures, so it does not enter the
+#: measurement.
 UNCLIPPED_PEAK_DN = 240.0
 
 #: The broadening sigmas, in raw pixels, of the model's table, and the sub-pixel centers drawn.
@@ -239,7 +240,7 @@ def measure_camera(camera: str, response_dir: str, shape_dir: str, area: float) 
     beyond_model = 0
     for row in rows:
         peak, ap3, ap6 = float(row['peak_dn']), float(row['ap3_dn']), float(row['ap6_dn'])
-        if peak >= UNCLIPPED_PEAK_DN or ap3 <= 0.0:
+        if peak + float(row['sky_dn']) >= UNCLIPPED_PEAK_DN or ap3 <= 0.0:
             clipped += 1
             continue
         if peak / ap3 < ratio_table[branch - 1]:

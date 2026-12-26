@@ -168,7 +168,7 @@
    }
   ],
   "stars_in_response": 43,
-  "stars_left_out_clipped_or_nonpositive": 3,
+  "stars_left_out_clipped_or_nonpositive": 4,
   "stars_left_out_beyond_model": 0,
   "stars": [
    {
@@ -398,15 +398,6 @@
    },
    {
     "image_id": "C1205213",
-    "vmag": 2.84,
-    "x_peak_dn": 1633.5079585272636,
-    "peak_dn": 233.0,
-    "sigma_b_px": 1.0648797249371575,
-    "kept_ap3_vs_linear_stars": 0.42407668050544944,
-    "kept_ap6_vs_catalog_rate": 0.2913534962508743
-   },
-   {
-    "image_id": "C1205213",
     "vmag": 4.16,
     "x_peak_dn": 484.30756704794567,
     "peak_dn": 186.0,
@@ -602,26 +593,26 @@
    {
     "low_dn": 700.0,
     "high_dn": 3000.0,
-    "stars": 3,
-    "sigma_b_px_median": 0.8478051939429243,
-    "sigma_b_px_error": 0.2296402828132406,
-    "kept_ap3_vs_linear_stars_median": 0.42407668050544944,
-    "kept_ap3_vs_linear_stars_error": 0.04355017646621579,
-    "kept_ap6_vs_catalog_rate_median": 0.2913534962508743,
-    "kept_ap6_vs_catalog_rate_error": 0.029265693558482568
+    "stars": 2,
+    "sigma_b_px_median": 0.6400744713916262,
+    "sigma_b_px_error": 0.14456472614306845,
+    "kept_ap3_vs_linear_stars_median": 0.39504487045084424,
+    "kept_ap3_vs_linear_stars_error": 0.04018826310590135,
+    "kept_ap6_vs_catalog_rate_median": 0.2782977845199131,
+    "kept_ap6_vs_catalog_rate_error": 0.027324531912284365
    }
   ],
   "law": {
-   "onset_peak_dn": 10.0,
-   "onset_peak_dn_error": 21.59361581000273,
-   "slope_px2_per_dn": 0.0006984682906087482,
-   "slope_px2_per_dn_error": 0.0002448137895851372,
-   "stars": 40,
-   "stars_above_onset": 30,
-   "residual_rms_px2": 0.12586034706960905,
-   "residual_median_abs_px2": 0.023100631096142396,
-   "residual_rms_above_onset_px2": 0.1344557083168766,
-   "residual_median_abs_above_onset_px2": 0.030095370236093613,
+   "onset_peak_dn": 25.0,
+   "onset_peak_dn_error": 23.96769802124309,
+   "slope_px2_per_dn": 0.000933033216277411,
+   "slope_px2_per_dn_error": 0.0002747248449875599,
+   "stars": 39,
+   "stars_above_onset": 20,
+   "residual_rms_px2": 0.1328001923186957,
+   "residual_median_abs_px2": 0.025619800704200092,
+   "residual_rms_above_onset_px2": 0.1683453870031354,
+   "residual_median_abs_above_onset_px2": 0.056339122994281655,
    "linear_peak_dn_per_s_vmag0": 15515.24945637477,
    "geomed_area_factor": 1.381
   }
@@ -795,7 +786,7 @@
    }
   ],
   "stars_in_response": 268,
-  "stars_left_out_clipped_or_nonpositive": 1,
+  "stars_left_out_clipped_or_nonpositive": 2,
   "stars_left_out_beyond_model": 0,
   "stars": [
    {
@@ -2771,15 +2762,6 @@
    },
    {
     "image_id": "C4162217",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 214.0,
-    "sigma_b_px": 0.8296422141361186,
-    "kept_ap3_vs_linear_stars": 0.9339667515219087,
-    "kept_ap6_vs_catalog_rate": 1.0507065443577186
-   },
-   {
-    "image_id": "C4162217",
     "vmag": 5.85,
     "x_peak_dn": 19.638035465662014,
     "peak_dn": 20.0,
@@ -3261,13 +3243,13 @@
    {
     "low_dn": 450.0,
     "high_dn": 700.0,
-    "stars": 12,
-    "sigma_b_px_median": 1.0198787929228812,
-    "sigma_b_px_error": 0.03647049993199991,
-    "kept_ap3_vs_linear_stars_median": 0.9627053364464853,
-    "kept_ap3_vs_linear_stars_error": 0.037350088696890514,
-    "kept_ap6_vs_catalog_rate_median": 1.0954600136612886,
-    "kept_ap6_vs_catalog_rate_error": 0.07019243665702958
+    "stars": 11,
+    "sigma_b_px_median": 1.0465469790930055,
+    "sigma_b_px_error": 0.038493449702803266,
+    "kept_ap3_vs_linear_stars_median": 0.9643026705047223,
+    "kept_ap3_vs_linear_stars_error": 0.04424553337195393,
+    "kept_ap6_vs_catalog_rate_median": 1.1402134829648587,
+    "kept_ap6_vs_catalog_rate_error": 0.08402120272658793
    },
    {
     "low_dn": 700.0,
@@ -3277,15 +3259,15 @@
   ],
   "law": {
    "onset_peak_dn": 40.0,
-   "onset_peak_dn_error": 15.554484682881654,
-   "slope_px2_per_dn": 0.002069621053910054,
-   "slope_px2_per_dn_error": 0.0002553418737534881,
-   "stars": 267,
-   "stars_above_onset": 47,
-   "residual_rms_px2": 0.18568472291732066,
+   "onset_peak_dn_error": 15.980558305328383,
+   "slope_px2_per_dn": 0.0020751614205286512,
+   "slope_px2_per_dn_error": 0.00025351659785457766,
+   "stars": 266,
+   "stars_above_onset": 46,
+   "residual_rms_px2": 0.185012369325216,
    "residual_median_abs_px2": 0.0,
-   "residual_rms_above_onset_px2": 0.12300764950237049,
-   "residual_median_abs_above_onset_px2": 0.06060576214706026,
+   "residual_rms_above_onset_px2": 0.11519123204469953,
+   "residual_median_abs_above_onset_px2": 0.053744345031116955,
    "linear_peak_dn_per_s_vmag0": 1118.836988581657,
    "geomed_area_factor": 1.391
   }

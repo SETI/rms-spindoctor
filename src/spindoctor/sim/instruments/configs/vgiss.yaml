@@ -746,17 +746,18 @@ vgiss_2_nac:
       # far below its linear prediction while the light in its apertures stays near linear, so
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
-      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
-      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star whose
+      # raw peak plus sky is below 240 DN, the variance of the discrete spread (three taps per
+      # axis up to 2/3 of a render pixel squared, a variance-corrected sampled Gaussian above)
+      # the deposit is drawn
       # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
       # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
-      # 40 of the 43 stars fit; 3 are left out, as clipped or with a nonpositive sum.  Onset 10.0 +- 21.6 DN and
-      # slope 6.98e-4 +- 2.4e-4 raw px^2 per DN (bootstrap errors); the
-      # residual is 0.126 px^2 rms over the 40 stars and 0.134 over the 30 above the onset.  The slope is
+      # 39 of the 43 stars fit; 4 are left out, as clipped or with a nonpositive sum.  Onset 25.0 +- 24.0 DN and
+      # slope 9.33e-4 +- 2.7e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.133 px^2 rms over the 39 stars and 0.168 over the 20 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.381
-      # (slope_px2_per_dn 9.65e-4).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # (slope_px2_per_dn 1.29e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
       # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
       # each star delivers after the bodies and rings in front of it have dimmed it, with a
       # discrete spread of that variance, which conserves its flux, before the whole
@@ -768,8 +769,8 @@ vgiss_2_nac:
       # items state it.
       star_broadening:
         linear_peak_dn_per_s_vmag0: 15515
-        onset_peak_dn: 10.0
-        slope_px2_per_dn: 9.65e-4
+        onset_peak_dn: 25.0
+        slope_px2_per_dn: 1.29e-3
       # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
       # this camera's own RAW dark frames (shutter closed, low gain) with
       # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
@@ -1095,17 +1096,18 @@ vgiss_2_wac:
       # far below its linear prediction while the light in its apertures stays near linear, so
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
-      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
-      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star whose
+      # raw peak plus sky is below 240 DN, the variance of the discrete spread (three taps per
+      # axis up to 2/3 of a render pixel squared, a variance-corrected sampled Gaussian above)
+      # the deposit is drawn
       # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
       # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
-      # 267 of the 268 stars fit; 1 is left out, as clipped.  Onset 40.0 +- 15.6 DN and
-      # slope 2.07e-3 +- 2.6e-4 raw px^2 per DN (bootstrap errors); the
-      # residual is 0.186 px^2 rms over the 267 stars and 0.123 over the 47 above the onset.  The slope is
+      # 266 of the 268 stars fit; 2 are left out, as clipped.  Onset 40.0 +- 16.0 DN and
+      # slope 2.08e-3 +- 2.5e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.185 px^2 rms over the 266 stars and 0.115 over the 46 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.391
-      # (slope_px2_per_dn 2.88e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # (slope_px2_per_dn 2.89e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
       # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
       # each star delivers after the bodies and rings in front of it have dimmed it, with a
       # discrete spread of that variance, which conserves its flux, before the whole
@@ -1114,7 +1116,7 @@ vgiss_2_wac:
       star_broadening:
         linear_peak_dn_per_s_vmag0: 1119
         onset_peak_dn: 40.0
-        slope_px2_per_dn: 2.88e-3
+        slope_px2_per_dn: 2.89e-3
       # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
       # this camera's own RAW dark frames (shutter closed, low gain) with
       # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
