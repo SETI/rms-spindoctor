@@ -945,13 +945,18 @@ def test_saturated_star_beside_a_saturated_ridge_is_still_refused(
     assert not _isolated_at_star(image, saturated)
 
 
+@pytest.mark.parametrize(
+    ('peak_dn', 'neighbor_vu'), [(300.0, (63.0, 63.0)), (3000.0, (65.0, 62.0))]
+)
 def test_compactly_saturated_star_beside_a_neighbor_is_still_refused(
     draw_gaussian_star: DrawGaussianStarFactory,
+    peak_dn: float,
+    neighbor_vu: tuple[float, float],
 ) -> None:
-    """A star saturated only at its core has no bleed to leave out, so a neighbor refuses it."""
+    """A star saturated at one pixel or over a round core has no bleed, so a neighbor refuses it."""
     image = np.zeros((120, 120), dtype=np.float64)
-    draw_gaussian_star(image, (60.0, 60.0), peak_dn=300.0, sigma=1.0)
-    draw_gaussian_star(image, (63.0, 63.0), peak_dn=200.0, sigma=1.0)
+    draw_gaussian_star(image, (60.0, 60.0), peak_dn=peak_dn, sigma=1.0)
+    draw_gaussian_star(image, neighbor_vu, peak_dn=200.0, sigma=1.0)
     image = np.minimum(image, 255.0)
     assert not _isolated_at_star(image, image >= 255.0)
 

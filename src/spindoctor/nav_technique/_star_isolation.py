@@ -27,6 +27,10 @@ __all__ = [
     'isolation_radii',
 ]
 
+#: A bleed runs at least this many rows farther along its column than its saturated core is
+#: wide; a round saturated core, or one that tapers over a row on each side, is not one.
+_BLEED_MIN_EXTRA_ROWS = 3
+
 
 def isolation_radii(inner_px: int, outer_px: int, smear_px: float) -> tuple[int, int]:
     """Return the isolation annulus radii widened for a smeared star.
@@ -135,10 +139,12 @@ def _own_bleed(
     saturated pixels along a line of the image) is not one.  The pixels of the run grow by
     ``margin_px`` on every side, the reach of the matched filter over its edge.  A saturated
     ridge that crosses the run is left in the annulus beyond the margin, and one that does
-    not touch it is not part of it.  A star's core is wider than the charge it bleeds, so
-    the peak must sit at the widest rows of the saturated pixels joined to the core over
-    the run, and some row of the run must be narrower: a peak along a bleed's tail, or on
-    a saturated column of one width, has no core of its own.
+    not touch it is not part of it.  The run reaches at least ``_BLEED_MIN_EXTRA_ROWS``
+    rows farther than the core is wide, as a round saturated core has no bleed and leaving
+    out its surroundings would hide a neighbor.  A star's core is wider than the charge it
+    bleeds, so the peak must sit at the widest rows of the saturated pixels joined to the
+    core over the run, and some row of the run must be narrower: a peak along a bleed's
+    tail, or on a saturated column of one width, has no core of its own.
 
     Parameters:
         saturated: ``True`` where a pixel is saturated.
@@ -148,9 +154,9 @@ def _own_bleed(
 
     Returns:
         A boolean array of ``saturated``'s shape, True on the bleed; ``None`` when no
-        saturated pixel lies within one pixel of the peak, when the saturated run reaches
-        no farther along the column than those pixels, which is not a bleed, or when the
-        peak is not at a core wider than its bleed.
+        saturated pixel lies within one pixel of the peak, when the saturated run is
+        under ``_BLEED_MIN_EXTRA_ROWS`` rows longer than the core is wide, which is not a
+        bleed, or when the peak is not at a core wider than its bleed.
     """
     peak_v, peak_u = peak_vu
     h, w = saturated.shape
@@ -170,11 +176,11 @@ def _own_bleed(
     in_band = np.zeros_like(sub)
     in_band[:, core_cols[0] : core_cols[-1] + 1] = sub[:, core_cols[0] : core_cols[-1] + 1]
     first, last = _unbroken(in_band.any(axis=1), int(core_rows[0]), int(core_rows[-1]))
-    if first == core_rows[0] and last == core_rows[-1]:
-        return None
     labels, _ = label(sub, structure=np.ones((3, 3), dtype=bool))
     joined = np.isin(labels, np.unique(labels[core]))
     widths = joined[first : last + 1].sum(axis=1)
+    if last - first + 1 < int(widths.max()) + _BLEED_MIN_EXTRA_ROWS:
+        return None
     core_widths = joined[core_rows[0] : core_rows[-1] + 1].sum(axis=1)
     if core_widths.max() < widths.max() or widths.min() == widths.max():
         return None
