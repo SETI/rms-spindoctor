@@ -3,8 +3,10 @@ Navigation Models
 =================
 
 :class:`~spindoctor.nav_model.nav_model.NavModel` is the abstract base for
-predicted-scene generators. Each subclass implements three methods:
+predicted-scene generators. Each subclass implements four methods:
 
+- :meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to` — say whether the class
+  builds models for an observation (see below).
 - :meth:`~spindoctor.nav_model.nav_model.NavModel.create_model` — populate the model's
   internal state and :attr:`~spindoctor.nav_model.nav_model.NavModel.metadata` dict.
 - :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features` — return a list of
