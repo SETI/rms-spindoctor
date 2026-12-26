@@ -1952,7 +1952,7 @@ point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
 The simulator draws the law on both Voyager 2 cameras. The broadening is the detector's
 response to the light a star delivers, so a star's deposit is spread after the planets and
 rings in front of it have dimmed it: a star behind a body lights nothing past the body's limb,
-and a star beside one keeps all its delivered light. The planes carry the bodies and rings past the frame as far as the spread of the brightest star the sky and the catalog hold reaches, which at the star field scenes' exposures is 29 pixels for the narrow angle camera and 14 for the wide angle camera, so a star beyond the frame's edge behind a body that passes the edge lights nothing. The spread has the added variance, so
+and a star beside one keeps all its delivered light. The planes of a scene with a body or a ring system carry the bodies and rings past the frame as far as the spread of the brightest star the sky and the catalog hold reaches, which at the star field scenes' exposures is 29 pixels for the narrow angle camera and 14 for the wide angle camera, so a star beyond the frame's edge behind a body that passes the edge lights nothing. The spread has the added variance, so
 the star keeps its flux and its centroid and the kernel convolves the spread deposit, core
 and wing together, as the fit models it. A bright background star just outside the frame
 lights the frame's edge through its spread. The

@@ -326,8 +326,29 @@ def test_only_a_camera_that_broadens_a_star_extends_the_planes_for_its_reach(
     instrument: str, reaches: bool
 ) -> None:
     """The settings' margin holds the broadening's reach for a camera that draws one."""
-    params = frame_scene(instrument=instrument, size=64, seed=3)
+    params = frame_scene(
+        instrument=instrument,
+        size=64,
+        seed=3,
+        bodies=[disc_body(32.0, 32.0, 12.0, name='B', range_km=1.0e6)],
+    )
     scene = typed_scene(params)
     margin = compose.star_broadening_margin_px(scene, RenderGrid((64, 64)), 0.0)
     assert (margin > 0) is reaches
     assert settings_for(params).margin_px >= margin
+
+
+def test_a_scene_without_a_body_or_a_ring_system_adds_no_broadening_margin() -> None:
+    """A star field has no foreground to dim a star, so only a scene with a body gets the reach."""
+    field = typed_scene(frame_scene(instrument='vgiss_2_nac', size=64, seed=3))
+    body = typed_scene(
+        frame_scene(
+            instrument='vgiss_2_nac',
+            size=64,
+            seed=3,
+            bodies=[disc_body(32.0, 32.0, 12.0, name='B', range_km=1.0e6)],
+        )
+    )
+    grid = RenderGrid((64, 64))
+    assert compose.star_broadening_margin_px(field, grid, 0.0) == 0
+    assert compose.star_broadening_margin_px(body, grid, 0.0) > 0

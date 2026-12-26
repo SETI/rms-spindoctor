@@ -220,7 +220,8 @@ def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) 
     the foreground the star sits behind must reach as far past the frame as the spread
     does.  The reach is that of the brightest star the sky's counts and the catalog hold
     (magnitude :data:`~spindoctor.sim.render.radiance.sky.SKY_BRIGHT_CUTOFF_MAG`) in the
-    scene's exposure and filter, plus the one cell of its bilinear deposit.
+    scene's exposure and filter, plus the one cell of its bilinear deposit.  A scene with no
+    body and no ring system has no foreground to dim a star, so its reach is 0.
 
     Parameters:
         scene: The typed scene.
@@ -228,10 +229,11 @@ def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) 
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
 
     Returns:
-        The reach, 0 for a camera that does not broaden a star.
+        The reach, 0 for a camera that does not broaden a star or a scene without a body or a
+        ring system.
     """
     broadening = _star_broadening(scene)
-    if broadening is None:
+    if broadening is None or (not scene.bodies and scene.ring_system is None):
         return 0
     zero_point, _domain = _star_zero_point(scene)
     flux = total_flux_for_vmag(

@@ -1238,8 +1238,8 @@ pixels, and the frame renders in 8.2 s against 6.7 s.
 
 A camera that broadens a bright star's core adds the reach of that spread to the margin
 (:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
-spreads the light a star delivers, so the bodies and rings the star sits behind are drawn
-as far past the frame as the spread reaches, which is the spread of the brightest star
+spreads the light a star delivers, so a scene with a body or a ring system draws them as
+far past the frame as the spread reaches, which is the spread of the brightest star
 the sky's counts and the catalog hold, at the scene's exposure and filter. A camera whose
 full frame is carried to a raw grid adds the reach of the raw pixels' footprints
 (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
