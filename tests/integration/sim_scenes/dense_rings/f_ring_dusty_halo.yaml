@@ -20,7 +20,7 @@ exposure_sec: 1.2
 # of 120,000 to 145,000 km. Among 46 real frames in those windows (Cassini ISS PDS3 index
 # tables, gain state 2), CL1 + CL2 is the most common broadband combination and 1.2 s is
 # its median exposure.  The I/F figures below were measured on frames of 220 ms and 560 ms.
-# At 1.2 s the core reaches 7,230 DN before the detector clips it at 4095 DN, along all
+# At 1.2 s the core reaches 6,300 DN before the detector clips it at 4095 DN, along all
 # 5,036 clipped pixels of the frame's width, so the calibrated core peak reads far
 # below the 0.106 to 0.170 measured.  Of 14 real frames of this class at 1.2 s, 13 clip at most 34 pixels and one
 # clips 2,787, so the scene's core is brighter than most frames at this exposure.  The
@@ -74,12 +74,27 @@ exposure_sec: 1.2
 # in forward-scattering dust.  A different g changes every tau by the ratio of the phase
 # functions, 2.6 for g = 0.35 and 4.7 for g = 0.6 at 156 deg, and leaves the render the same.
 #
-# Rendering check.  Rendered through coiss_calib_nac, measured as the real frames were, the
-# core peak is 0.137, the strands 0.0103 and 0.0085, and the 12 profile values at 50 to 700
-# km each side fall in the two frames' range within 6 percent (in the inner side at 100,
-# 200, and 300 km they sit 5, -5, and 3 percent outside the extremes).  The renderer
-# draws no scattered light, so its far wings fall to the blank frame's level, 4.1e-5,
-# where the real frames hold 6e-5 to 8e-5 above their darkest bin.
+# Rendering check.  Rendered through coiss_calib_nac at 0.22 s and measured as the real
+# frames were (eight longitude chunks, 2 km bins, recentered on the core centroid, stacked),
+# the core peak is 0.120 and the strands, above their local baselines, are 0.0086 (inner)
+# and 0.0071 (outer).  The profile reads 0.0074, 0.0135, 0.0050, 0.0039, 0.0011, and 0.0006
+# at 50, 100, 200, 300, 500, and 700 km inside the centroid and 0.0130, 0.0057, 0.00056,
+# 0.00030, and 0.00017 at 50, 100, 200, 300, and 500 km outside it.  The core sits inside
+# the two frames' 0.106 to 0.170.  The strands sit 25 and 16 percent below the frames' 0.0115
+# and 0.0084.  The two frames' extremes at each bin are not kept, so the profile is not
+# compared to them here.  The renderer does not draw scattered light, so its far wings fall
+# to the blank frame's level, 4.1e-5, where the real frames hold 6e-5 to 8e-5 above their
+# darkest bin.
+#
+# The tau values were iterated against an earlier render of this frame, which drew it
+# orthographically: every ring point was seen at the ring center's 49.5 deg (mu 0.760),
+# and the core peak was 0.137 and the strands 0.0103 and 0.0085.  This frame is drawn in
+# perspective from 469,233 km, and there the line of sight to the core meets the ring plane
+# at 65.2 deg (mu 0.908), not 49.5 deg.  The slant path through each feature is thinner by
+# the ratio 0.760 / 0.908 = 0.84, so every feature renders 13 to 18 percent dimmer than in
+# the render the optical depths were solved against (the core 0.120 against 0.137, the
+# strands 0.0086 against 0.0103 and 0.0071 against 0.0085, the profile at 100 km inside
+# 0.0135 against 0.0160).  The optical depths are the solved ones.
 #
 # What the simulator does not draw: the kinks and clumps along the ring, the strands' drift
 # in radius with longitude, the true core of about 1 km (below the resolution), scattered
