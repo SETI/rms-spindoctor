@@ -2251,7 +2251,7 @@ Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
 ring edge beside the F ring, at 10 km/px and a ring opening of 18 degrees, that is
 about 0.26 px, and the navigator's reported sigma leaves it out. The twist is not what
-puts these scenes above three sigma. Without it they sit at 29.2 sigma (the A ring
+puts these scenes above three sigma. Without it they sit at 28.3 sigma (the A ring
 edge beside the F ring), 5.5 sigma (the saturated B ring), 25 sigma (the Keeler
 gap), 17 sigma (the low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
