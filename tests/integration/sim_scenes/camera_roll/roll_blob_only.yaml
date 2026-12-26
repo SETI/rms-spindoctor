@@ -31,9 +31,9 @@ bodies:
   - name: HYPERION
     center_v: 720.0
     center_u: 290.0
-    semi_a_px: 70.0
-    semi_b_px: 95.0
-    semi_c_px: 57.0
+    semi_a_km: 133.0004995963105
+    semi_b_km: 180.50067802356426
+    semi_c_km: 108.30040681413855
     rotation_z: -30.0
     range_km: 316665.0
 sun:

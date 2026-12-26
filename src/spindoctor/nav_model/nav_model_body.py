@@ -1153,6 +1153,7 @@ class NavModelBody(NavModelBodyBase):
             mesh_local = predicted_coverage(
                 mesh,
                 (int(obs.data_shape_v), int(obs.data_shape_u)),
+                km_per_pixel=obs.body_km_per_pixel(mesh),
                 margin_vu=(int(obs.extfov_margin_v), int(obs.extfov_margin_u)),
                 view=obs.body_view(mesh),
             )[v_slice, u_slice]

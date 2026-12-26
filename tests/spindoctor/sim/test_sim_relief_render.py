@@ -709,9 +709,9 @@ def _body_scene(*, oversample: int | None, body_extra: dict[str, Any]) -> dict[s
         'name': 'B',
         'center_v': 40.0,
         'center_u': 40.0,
-        'semi_a_px': 22.0,
-        'semi_b_px': 20.0,
-        'semi_c_px': 20.0,
+        'semi_a_km': 22.0,
+        'semi_b_km': 20.0,
+        'semi_c_km': 20.0,
         'crater_fill': 0.3,
         'crater_max_radius': 0.2,
     }

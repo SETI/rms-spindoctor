@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 from tests.spindoctor.sim.scenes import (
+    apparent_body,
     disc_body,
     frame_scene,
     quiet_noise,
@@ -96,37 +97,41 @@ def test_ring_with_smaller_range_km_renders_in_front_of_the_body() -> None:
     assert not np.array_equal(front_img[mask], body_img[mask])
 
 
+def test_bodies_composite_by_their_range_whatever_their_list_order() -> None:
+    """Two overlapping bodies of equal size on the frame stack by range, not list position.
+
+    Both span 12 px across, so their sizes on the frame do not show which is nearer.  The
+    farther body is listed first in one scene and last in the other.  The two renders agree,
+    and the pixels wholly inside the nearer body are the nearer body's alone.
+    """
+    near = {
+        'name': 'NEAR',
+        'center_v': 30.0,
+        'center_u': 30.0,
+        **apparent_body(12.0, range_km=1.0e6),
+    }
+    far = {'name': 'FAR', 'center_v': 30.0, 'center_u': 36.0, **apparent_body(12.0, range_km=3.0e6)}
+
+    def render(bodies: list[dict[str, Any]]) -> tuple[Any, Any]:
+        return render_scene(
+            frame_scene(size=60, seed=5, noise=quiet_noise(), detector=zero_bias(), bodies=bodies)
+        )
+
+    forward, meta = render([near, far])
+    reverse, _ = render([far, near])
+    near_only, _ = render([near])
+    covered = ndimage.binary_erosion(meta['body_masks'][0], np.ones((3, 3), dtype=bool))
+    assert bool(covered.any())
+    assert np.array_equal(forward, reverse)
+    assert np.array_equal(forward[covered], near_only[covered])
+
+
 def test_a_ring_system_without_range_km_is_refused() -> None:
     """A ring system states its range.  The range sets its depth against the bodies."""
     scene = _scene(2.0e6)
     del scene['ring_system']['range_km']
     with pytest.raises(SimSceneValidationError, match=r'missing required keys.*range_km'):
         render_scene(scene)
-
-
-def test_overlapping_bodies_without_range_km_are_an_error() -> None:
-    """Two overlapping bodies must both carry explicit depths."""
-    scene = {k: v for k, v in _scene(2.0e6).items() if k != 'ring_system'}
-    scene['bodies'] = [body for body in scene['bodies'] if body['name'] != 'SATURN']
-    del scene['bodies'][0]['range_km']
-    scene['bodies'].append(dict(scene['bodies'][0], name='B2', center_v=34.0))
-    with pytest.raises(SimSceneValidationError, match=r"'B2' and 'B' overlap"):
-        render_scene(scene)
-
-
-def test_non_overlapping_objects_need_no_range_km() -> None:
-    """Paint order is unobservable for disjoint objects.  No body range is needed."""
-    scene = _scene(2.0e6)
-    del scene['bodies'][0]['range_km']
-    # Move the body clear of the band (ring outer edge 16 px from center).
-    scene['bodies'][0]['center_v'] = 30.0
-    scene['bodies'][0]['center_u'] = 52.0
-    scene['bodies'][0]['semi_a_px'] = 4.0
-    scene['bodies'][0]['semi_b_px'] = 4.0
-    scene['bodies'][0]['semi_c_px'] = 4.0
-    _img, meta = render_scene(scene)
-    assert bool(meta['body_masks'][0].any())
-    assert bool(meta['ring_masks'][0].any())
 
 
 # ---------------------------------------------------------------------------

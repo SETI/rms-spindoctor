@@ -41,9 +41,10 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
-from spindoctor.schema import parse
+from spindoctor.sim.scene.idealized import body_km_per_pixel
 from spindoctor.sim.scene.io import load_sim_scene
-from spindoctor.sim.scene.truth_body import Body
+from spindoctor.sim.scene.truth import scene_readout
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.sim.shared.mesh import MeshBodySpec, render_mesh_body_image
 from spindoctor.support.types import NDArrayBoolType
 from tests.integration.checkout_guard import require_checkout_package
@@ -72,12 +73,13 @@ class SeedMismatch:
 
 
 def _silhouette(
-    body: Mapping[str, Any], size: tuple[int, int], lumpiness: float, seed: int
+    scene: Mapping[str, Any], size: tuple[int, int], lumpiness: float, seed: int
 ) -> NDArrayBoolType:
     """The body's silhouette at ``_SCALE`` times the scene's scale.
 
     Parameters:
-        body: The scene's body parameters (pose, axes, tessellation, center).
+        scene: The scene, whose first body is drawn (pose, axes, tessellation, center,
+            range).
         size: The scene's ``(size_v, size_u)``.
         lumpiness: The rendered ``mesh_lumpiness``.
         seed: The rendered ``mesh_seed``.
@@ -85,7 +87,10 @@ def _silhouette(
     Returns:
         A boolean mask, true where the body covers the pixel.
     """
-    base = parse(Body, body, source='mesh seed rule').mesh_spec()
+    typed = parse_scene(scene, source='mesh seed rule')
+    body = scene['bodies'][0]
+    typed_body = (typed.bodies or ())[0]
+    base = typed_body.mesh_spec()
     spec = MeshBodySpec(
         lumpiness=lumpiness,
         n_lat=base.n_lat,
@@ -94,7 +99,8 @@ def _silhouette(
         pose_euler_deg=base.pose_euler_deg,
         detail_octaves=base.detail_octaves,
     )
-    semi = (float(body['semi_a_px']), float(body['semi_b_px']), float(body['semi_c_px']))
+    km_per_pixel = body_km_per_pixel(typed, 0, scene_readout(typed))
+    semi = typed_body.semi_axes_px(km_per_pixel)
     image = render_mesh_body_image(
         size=(size[0] * _SCALE, size[1] * _SCALE),
         center=(float(body['center_v']) * _SCALE, float(body['center_u']) * _SCALE),
@@ -111,7 +117,7 @@ def _perimeter(mask: NDArrayBoolType) -> float:
 
 
 def rank_seeds(
-    body: Mapping[str, Any],
+    scene: Mapping[str, Any],
     size: tuple[int, int],
     lumpiness: float,
     seeds: Sequence[int],
@@ -119,7 +125,7 @@ def rank_seeds(
     """Measure each seed's silhouette mismatch and sort by it, then by seed.
 
     Parameters:
-        body: The scene's body parameters.
+        scene: The scene whose first body is ranked.
         size: The scene's ``(size_v, size_u)``.
         lumpiness: The lumpiness at which the seeds' silhouettes are compared.
         seeds: The candidate seeds.
@@ -127,11 +133,11 @@ def rank_seeds(
     Returns:
         One entry per seed, the smallest mismatch first.
     """
-    predicted = _silhouette(body, size, 0.0, 0)
+    predicted = _silhouette(scene, size, 0.0, 0)
     perimeter = _perimeter(predicted)
     rows = []
     for seed in seeds:
-        rendered = _silhouette(body, size, lumpiness, seed)
+        rendered = _silhouette(scene, size, lumpiness, seed)
         area = float(np.count_nonzero(rendered ^ predicted))
         rows.append(SeedMismatch(seed=seed, mismatch_px=area / perimeter / _SCALE))
     return sorted(rows, key=lambda row: (row.mismatch_px, row.seed))
@@ -184,7 +190,7 @@ def rank_sweep_seeds(
     body = scene['bodies'][0]
     size = (int(scene['size_v']), int(scene['size_u']))
     lumpiness = max(float(value) for value in sweep.values)
-    ranked = rank_seeds(body, size, lumpiness, seeds)
+    ranked = rank_seeds(scene, size, lumpiness, seeds)
     return SweepSeedRanking(
         scene_name=sweep.base_scene.stem,
         lumpiness=lumpiness,

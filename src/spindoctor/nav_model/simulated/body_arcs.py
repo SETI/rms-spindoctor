@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
@@ -91,10 +91,9 @@ class BodyRenderer(Protocol):
         *,
         size: tuple[int, int] | None = None,
         center: tuple[float, float] | None = None,
-        params: IdealizedBody | None = None,
         view_scale: float = 1.0,
     ) -> PredictedBody:
-        """Render the body, or ``params`` in its place, at ``phase_angle_rad``.
+        """Render the body at ``phase_angle_rad``.
 
         The canvas and its center are optional.  ``view_scale`` is how many canvas pixels
         make one frame pixel.
@@ -115,7 +114,7 @@ class BodyArcInputs:
         obs: The observation the body was rendered for; supplies the data shape
             and extfov margins.
         nav_body: The body's entry in the navigator view.  The visible-arc fraction
-            reads ``semi_a_px``, ``semi_b_px``, and ``semi_c_px`` from it.
+            reads its semi-axes from it.
         config: Configuration the body's shape catalog entry is loaded from.
         body_name: Upper-case body name, used in feature IDs and flags.
         source_model: Name of the model instance emitting the features.
@@ -339,7 +338,7 @@ def _visible_arc_fraction(
     """
     # A canvas that holds the whole silhouette: twice the body's reach plus a
     # fixed margin.
-    canvas = predicted_canvas_px(inputs.nav_body, inputs.view)
+    canvas = predicted_canvas_px(inputs.nav_body, inputs.km_per_pixel_at_limb, inputs.view)
     if canvas >= 2.0 * WHOLE_GRID_PX:
         # The whole edge of an unbounded silhouette (a body whose cone of sight reaches the
         # horizon) cannot be counted.
@@ -354,18 +353,11 @@ def _visible_arc_fraction(
     else:
         # A canvas too wide to draw at full size holds the body drawn at a whole fraction
         # of its size, whose edge is that fraction as long.
-        body = inputs.nav_body
         small = math.ceil(canvas / factor)
         full = inputs.render(
             float(np.radians(inputs.phase_angle_deg)),
             size=(small, small),
             center=(small / 2.0, small / 2.0),
-            params=replace(
-                body,
-                semi_a_px=None if body.semi_a_px is None else float(body.semi_a_px) / factor,
-                semi_b_px=None if body.semi_b_px is None else float(body.semi_b_px) / factor,
-                semi_c_px=None if body.semi_c_px is None else float(body.semi_c_px) / factor,
-            ),
             view_scale=1.0 / factor,
         )
     total = factor * int(np.count_nonzero(edge_mask(full)))

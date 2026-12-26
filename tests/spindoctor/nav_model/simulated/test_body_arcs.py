@@ -44,9 +44,7 @@ def test_large_low_phase_body_emits_limb_arc() -> None:
 
 def test_body_40_px_across_emits_limb_arc() -> None:
     """A body 40 px across whose lit limb is long and precise enough emits a LIMB_ARC."""
-    assert 'LIMB_ARC' in body_feature_types(
-        limb_obs(), large_body(semi_a_px=20.0, semi_b_px=20.0, semi_c_px=20.0)
-    )
+    assert 'LIMB_ARC' in body_feature_types(limb_obs(), large_body(radius_px=20.0))
 
 
 def test_high_phase_body_emits_limb_arc() -> None:
@@ -56,14 +54,12 @@ def test_high_phase_body_emits_limb_arc() -> None:
 
 def test_body_with_too_short_a_limb_emits_no_limb_arc() -> None:
     """A body 8 px across keeps fewer lit limb vertices than the floor and emits no limb."""
-    assert 'LIMB_ARC' not in body_feature_types(
-        limb_obs(), large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0)
-    )
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(radius_px=4.0))
 
 
 def test_body_with_an_imprecise_limb_emits_no_limb_arc() -> None:
     """A Rhea at 0.3 km per pixel has a 3.3 px limb uncertainty and emits no limb."""
-    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(), km_per_pixel=0.3)
+    assert 'LIMB_ARC' not in body_feature_types(limb_obs(), large_body(km_per_pixel=0.3))
 
 
 @pytest.mark.parametrize(
@@ -109,7 +105,7 @@ def test_limb_rule_matches_the_spice_backed_body_model(
 def test_resolved_highly_irregular_body_emits_no_limb_arc() -> None:
     """A Hyperion 130 px across emits no LIMB_ARC, whatever its limb precision."""
     assert 'LIMB_ARC' not in body_feature_types(
-        limb_obs(), large_body(name='HYPERION'), km_per_pixel=1000.0
+        limb_obs(), large_body(km_per_pixel=1000.0, name='HYPERION')
     )
 
 
@@ -123,7 +119,15 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
     from spindoctor.feature.geometry import LimbPolyline
 
     obs = limb_obs()
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        'RHEA',
+        large_body(km_per_pixel=1.0),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
+    )
     model.create_model()
     limb = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type.name == 'LIMB_ARC'
@@ -138,7 +142,13 @@ def test_limb_arc_polyline_has_vertices_and_unit_normals() -> None:
 def _ungated_limb_model(body_params: IdealizedBody, obs: ObsSim) -> NavModelBodySimulated:
     """Build a model with the limb emission gates disabled (measurement path)."""
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sun=obs.nav_params.sun
+        'body',
+        obs,
+        body_params.name_at(0),
+        body_params,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.apply_limb_emission_gates = False
     model.create_model()
@@ -168,9 +178,7 @@ def test_gates_off_high_phase_body_emits_limb_arc() -> None:
 
 def test_gates_off_small_body_emits_limb_arc() -> None:
     """With the gates off, a body whose limb is shorter than the vertex floor still emits."""
-    vertices = _ungated_limb_vertices(
-        large_body(semi_a_px=4.0, semi_b_px=4.0, semi_c_px=4.0), limb_obs()
-    )
+    vertices = _ungated_limb_vertices(large_body(radius_px=4.0), limb_obs())
     assert vertices.shape[0] > 0
 
 
@@ -226,7 +234,15 @@ def test_navigation_limb_keeps_only_lit_vertices() -> None:
     """At 60 deg phase, the most the limb gate allows, every limb vertex is lit."""
     body = large_body()
     obs = limb_obs(phase_angle=60.0)
-    model = NavModelBodySimulated('body', obs, body.name_at(0), body, sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        body.name_at(0),
+        body,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
+    )
     model.create_model()
     limb = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type.name == 'LIMB_ARC'
@@ -236,7 +252,7 @@ def test_navigation_limb_keeps_only_lit_vertices() -> None:
     assert float(_limb_vertex_incidence_cosines(obs, vertices).min()) > _LIMB_LIT_SLACK
 
 
-_LOW_PHASE_SPHERE = {'semi_a_px': 60.0, 'semi_b_px': 60.0, 'semi_c_px': 60.0}
+_LOW_PHASE_SPHERE = {'semi_a_km': 60.0, 'semi_b_km': 60.0, 'semi_c_km': 60.0}
 
 
 def test_low_phase_limb_fraction_counts_lit_pixels_on_both_sides() -> None:
@@ -254,7 +270,13 @@ def test_low_phase_limb_fraction_counts_lit_pixels_on_both_sides() -> None:
 def _terminator_feature(obs: ObsSim, body_params: IdealizedBody) -> Any:
     """Build the model and return its emitted TERMINATOR_ARC feature, or None."""
     model = NavModelBodySimulated(
-        'body', obs, body_params.name_at(0), body_params, sun=obs.nav_params.sun
+        'body',
+        obs,
+        body_params.name_at(0),
+        body_params,
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
     )
     model.create_model()
     for feature in model.to_features(bare_nav_context(obs)):
@@ -423,7 +445,15 @@ def test_each_arc_carries_its_own_family_choices(
 ) -> None:
     """Each arc carries its own ID prefix, geometry class, per-vertex sigmas, and type."""
     obs = limb_obs(phase_angle=45.0)
-    model = NavModelBodySimulated('body', obs, 'RHEA', large_body(), sun=obs.nav_params.sun)
+    model = NavModelBodySimulated(
+        'body',
+        obs,
+        'RHEA',
+        large_body(km_per_pixel=1.0),
+        sun=obs.nav_params.sun,
+        km_per_pixel=1.0,
+        rad_per_px=obs.nav_params.rad_per_px(),
+    )
     model.create_model()
     feature = next(
         f for f in model.to_features(bare_nav_context(obs)) if f.feature_type is feature_type

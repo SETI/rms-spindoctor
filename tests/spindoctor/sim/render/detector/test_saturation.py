@@ -290,8 +290,8 @@ def test_serial_tail_disabled_without_saturation() -> None:
     assert np.array_equal(dn, before)
 
 
-def test_serial_tail_length_one_renders() -> None:
-    """A 1-px tail renders without error; there is nothing past the source to write."""
+def test_serial_tail_length_one_is_the_overshoot_alone() -> None:
+    """A 1-px tail brightens the pixel after the source and leaves every later pixel."""
     dn = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     dn[32, 20] = 4095.0
     record = add_serial_tail(
@@ -304,4 +304,26 @@ def test_serial_tail_length_one_renders() -> None:
     )
     assert record['active'] is True
     assert record['sources'] == 1
-    assert float(dn[32, 21]) == pytest.approx(0.0)
+    assert float(dn[32, 21]) == pytest.approx(12.0)
+    assert np.all(dn[32, 22:] == 0.0)
+    assert np.all(dn[32, :20] == 0.0)
+
+
+@pytest.mark.parametrize('length_px', [2, 3, 8])
+def test_serial_tail_changes_exactly_length_px_pixels(length_px: int) -> None:
+    """A tail of n pixels changes n pixels after the source: overshoot, then undershoot."""
+    dn = np.zeros((_SIZE, _SIZE), dtype=np.float64)
+    dn[32, 20] = 4095.0
+    add_serial_tail(
+        dn,
+        saturation_dn=4095.0,
+        saturation_frac=0.99,
+        amplitude_dn=12.0,
+        length_px=length_px,
+        direction='right',
+    )
+    tail = dn[32, 21:]
+    assert np.count_nonzero(tail) == length_px
+    assert np.all(tail[length_px:] == 0.0)
+    assert float(tail[0]) == pytest.approx(12.0)
+    assert np.all(tail[1:length_px] < 0.0)

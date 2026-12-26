@@ -38,7 +38,7 @@ from spindoctor.sim.scene.fields import (
     mesh_unsupported_message,
     value_or,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.body_view import BodyView
 
@@ -46,7 +46,6 @@ if TYPE_CHECKING:
     from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
-    'DEFAULT_ALBEDO_CORR_PX',
     'DEFAULT_ANTI_ALIASING',
     'DEFAULT_BAND_WAVENUMBER',
     'DEFAULT_CRATER_MAX_RADIUS',
@@ -64,7 +63,6 @@ __all__ = [
     'DEFAULT_SPOT_LON_DEG',
     'DEFAULT_SPOT_RADIUS_DEG',
     'DEFAULT_SURGE_WIDTH_DEG',
-    'DEFAULT_TRANSIT_RADIUS_PX',
     'MAX_LIMB_RELIEF_RMS',
     'MAX_LIMB_ROUGHNESS_RMS',
     'MAX_MINNAERT_K',
@@ -120,9 +118,6 @@ DEFAULT_NORMAL_ALBEDO = 1.0
 DEFAULT_SURGE_WIDTH_DEG = 6.0
 #: The shading of a mesh body that leaves ``shading`` out.
 DEFAULT_SHADING: MeshShading = 'flat'
-#: The albedo noise field's correlation length, in detector pixels on the disc, when
-#: the block leaves ``corr_px`` out.
-DEFAULT_ALBEDO_CORR_PX = 20.0
 #: The longitude, in degrees, of a spot or storm that leaves ``lon_deg`` out: the
 #: sub-observer meridian of a body seen equator-on.
 DEFAULT_SPOT_LON_DEG = 90.0
@@ -133,9 +128,6 @@ DEFAULT_SPOT_ALBEDO_FACTOR = 0.7
 #: The band pattern's cosine cycles per radian of latitude when the block leaves
 #: ``band_wavenumber`` out.
 DEFAULT_BAND_WAVENUMBER = 8.0
-#: The radius, in detector pixels, of a transiting moon or shadow that leaves
-#: ``radius_px`` out.
-DEFAULT_TRANSIT_RADIUS_PX = 5.0
 #: The brightness factor of a transiting moon that leaves ``albedo_factor`` out.
 DEFAULT_MOON_ALBEDO_FACTOR = 1.0
 #: The darkness of a transit shadow that leaves ``darkness`` out.
@@ -274,7 +266,7 @@ class BodyAlbedoTexture:
 
     Parameters:
         rms: The standard deviation of the multiplicative noise field.
-        corr_px: The noise field's correlation length, in detector pixels.
+        corr_km: The noise field's correlation length, in km on the surface.
         spots: The circular albedo spots.
     """
 
@@ -287,12 +279,11 @@ class BodyAlbedoTexture:
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=2.0, decimals=4, step=0.01),
     )
-    corr_px: Positive | None = optional(
+    corr_km: Positive = required(
         'truth',
-        "The noise field's correlation length, in detector pixels on the disc, exact "
-        'where the surface faces the observer and foreshortened toward the limb.',
-        default=DEFAULT_ALBEDO_CORR_PX,
-        editor=EditorHint(minimum=0.01, maximum=1000.0, decimals=2, step=1.0),
+        "The noise field's correlation length, in km on the surface, exact where the "
+        'surface faces the observer and foreshortened toward the limb.',
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     spots: tuple[BodySurfaceSpot, ...] | None = optional(
         'truth',
@@ -351,7 +342,7 @@ class BodyTransitMoon:
     Parameters:
         dv_px: The disc center's offset from the body center along v, in pixels.
         du_px: The disc center's offset from the body center along u, in pixels.
-        radius_px: The disc's radius, in pixels.
+        radius_km: The disc's radius, in km.
         albedo_factor: The disc's brightness relative to the body's smooth shading.
     """
 
@@ -370,11 +361,10 @@ class BodyTransitMoon:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_px: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
-        "The disc's radius, in detector pixels. It shows only where it overlaps the body.",
-        default=DEFAULT_TRANSIT_RADIUS_PX,
-        editor=EditorHint(minimum=0.01, maximum=5000.0, decimals=2, step=1.0),
+        "The disc's radius, in km. It shows only where it overlaps the body.",
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     albedo_factor: NonNeg | None = optional(
         'truth',
@@ -391,7 +381,7 @@ class BodyTransitShadow:
     Parameters:
         dv_px: The shadow center's offset from the body center along v, in pixels.
         du_px: The shadow center's offset from the body center along u, in pixels.
-        radius_px: The shadow's radius, in pixels.
+        radius_km: The shadow's radius, in km.
         darkness: The fraction of the surface brightness the shadow takes away.
     """
 
@@ -410,11 +400,10 @@ class BodyTransitShadow:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_px: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
-        "The shadow's radius, in detector pixels.",
-        default=DEFAULT_TRANSIT_RADIUS_PX,
-        editor=EditorHint(minimum=0.01, maximum=5000.0, decimals=2, step=1.0),
+        "The shadow's radius, in km.",
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     darkness: Unit | None = optional(
         'truth',
@@ -472,8 +461,7 @@ class Body(IdealizedBody):
     """A whole ``bodies`` entry: the idealized keys and the keys only the test knows.
 
     Parameters:
-        semi_a_px: Semi-axis a, in pixels.
-        semi_b_px: Semi-axis b, in pixels.
+        range_km: The body's distance from the observer, in km.
         crater_fill: The fraction of the surface the craters cover.
         crater_min_radius: The smallest crater radius, a fraction of semi-axis a.
         crater_max_radius: The largest crater radius, a fraction of semi-axis a.
@@ -498,18 +486,13 @@ class Body(IdealizedBody):
         navigable: Whether the navigator is told about the body.
     """
 
-    semi_a_px: Positive = required(
+    range_km: Positive = required(
         'idealized',
-        "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
-        "turns it. The body's pole lies along it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis a (px)',
-    )
-    semi_b_px: Positive = required(
-        'idealized',
-        "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis b (px)',
+        "The body's distance from the observer, in km. A nearer body is drawn in front of "
+        "a farther one, and a scene's ``spk_error`` moves each body in inverse proportion "
+        "to it. The range times the frame's angular pixel scale is the body's km per pixel, "
+        'which sets its size in pixels.',
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -665,13 +648,23 @@ class Body(IdealizedBody):
     )
 
     def __post_init__(self) -> None:
-        """Refuse keys the body's shape ignores and an empty crater band.
+        """Refuse keys the body's shape ignores, a body of unknown size, and an empty crater band.
 
         Raises:
-            RuleError: If the body sets a key its shape model does not draw, a key that a
-                body turned about its pole does not draw, or the crater radius band is
-                empty.
+            RuleError: If the body sets a key not drawn by its shape model, sets a key
+                not drawn for a body turned about its pole, leaves out ``semi_a_km`` or
+                ``semi_b_km`` while missing from the body-shape table, or has an empty
+                crater radius band.
         """
+        if table_semi_axes_km(self.name) is None:
+            for key in ('semi_a_km', 'semi_b_km'):
+                if getattr(self, key) is None:
+                    raise RuleError(
+                        'is required unless the body-shape table lists the body by its name '
+                        'with radii',
+                        at=(key,),
+                        reads=('name', key),
+                    )
         if self.shape_model == 'polyhedral_mesh':
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
@@ -750,12 +743,15 @@ class LitBody(Body):
         photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
+        km_per_pixel: The km spanned by one pixel of the render grid at the body, which turns
+            the body's km semi-axes into its drawn size in pixels.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
     photometry: BodyPhotometry
     view: BodyView | None = None
+    km_per_pixel: float
 
     @classmethod
     def lit(
@@ -765,6 +761,7 @@ class LitBody(Body):
         illumination_angle: float,
         phase_angle: float,
         photometry: BodyPhotometry,
+        km_per_pixel: float,
     ) -> Self:
         """The body with the light on it.
 
@@ -773,10 +770,11 @@ class LitBody(Body):
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
             photometry: The body's resolved law, exponent, and albedo.
+            km_per_pixel: The km spanned by one pixel of the render grid at the body.
 
         Returns:
-            The body, with every key of ``body``, the two angles, and the photometry, and
-            with the view left out.
+            The body, with every key of ``body``, the two angles, the photometry, and the
+            scale, and with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
         return cls(
@@ -784,4 +782,13 @@ class LitBody(Body):
             illumination_angle=illumination_angle,
             phase_angle=phase_angle,
             photometry=photometry,
+            km_per_pixel=km_per_pixel,
         )
+
+    def drawn_semi_axes_px(self) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels of the render grid.
+
+        Returns:
+            Semi-axes a, b, and c in km divided by ``km_per_pixel``.
+        """
+        return self.semi_axes_px(self.km_per_pixel)

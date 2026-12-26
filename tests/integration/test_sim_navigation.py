@@ -18,6 +18,7 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.nav_orchestrator import orchestrator as orchestrator_module
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.io import load_sim_scene
 
 
@@ -35,9 +36,10 @@ def _disc_scene(*, offset_v: float = 0.0, offset_u: float = 0.0) -> dict[str, An
                 'name': 'RHEA',
                 'center_v': 64.0,
                 'center_u': 64.0,
-                'semi_a_px': 43.0,
-                'semi_b_px': 43.0,
-                'semi_c_px': 43.0,
+                'semi_a_km': 43.0,
+                'semi_b_km': 43.0,
+                'semi_c_km': 43.0,
+                'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
         'sun': {'illumination_angle': 18.0, 'phase_angle': 30.0},

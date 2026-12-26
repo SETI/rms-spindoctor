@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``1f7c530d`` on 2026-12-21. A separate tool
+The current record was made at commit ``3c5c2782`` on 2026-12-25. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-21 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-25 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -353,13 +353,12 @@ instrument's value and where it comes from.
        .. The read noise match is tracked as issue #1700; the in-sample tuning as issue #903.
    * - ``nhlorri``
      - 0.0
-     - 0.0
+     - 1.24e-6
      - Hot pixels are disabled: the instrument's PDS hot-pixel maps are zeroes.
-       Cosmic-ray rate is a retained zero: the measured 3.36e-4 transient
-       fraction comes from two 4x4-binned star frames, where a binned faint
-       star is indistinguishable from a single-pixel transient, so the rate is
-       not adoptable.  Unblocked by any non-star LORRI frame entering the
-       library.
+       The cosmic-ray rate is a lower bound from the two 4x4-binned star frames:
+       13 transient events above 200 DN away from the catalog stars in two 5 s
+       frames, with a Poisson uncertainty of 3.6 events (28%).  The rate is per
+       native pixel.
 
 Cassini match quality
 ---------------------
@@ -369,7 +368,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-21; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-25; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -425,9 +424,9 @@ real IQR):
      - 3166
      - 17442
    * - near-floor fraction, 0.05-0.5 s (FOM 5)
-     - 0.107
+     - 0.119
      - 0.76
-     - 0.71
+     - 0.69
      - 27
      - 27
    * - p99 - p50 stretch, 0.05-0.5 s (FOM 5)
@@ -494,7 +493,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-21; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-25; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -1525,7 +1524,7 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - CL1+CL2
      - 12-bit
      - 79 of 79
-     - 118 of 118
+     - 119 of 119
      - 1.64
      - compared
    * - W1637520502
@@ -1537,7 +1536,7 @@ from 94 at the nominal DN-to-I/F scale), noise at signal at W1/IQR 9.4 (from
      - --
      - not compared
 
-The two 12-bit frames run 1.6 and 2.0 times noisier in the simulation.  The two
+The two 12-bit frames run 1.64 and 2.01 times noisier in the simulation.  The two
 TABLE frames are not compared, because the table's code step is large against the
 noise of their sky patches, as on the NAC.  W1637520502 is a full-frame view of
 Rhea.  The remaining WAC statistics rest on 1-2
@@ -1569,19 +1568,21 @@ of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
 
 **New Horizons LORRI** (2 frames, limited).  Both frames are 4x4-binned
 star fields, and the matched frames render through the 4x4 readout mode,
-where the catalog's native kernel is rescaled to binned pixels.  Each
-matched frame holds its field's catalog stars, and the two sides give 16
-star cutouts each.  The simulated stars are narrower than the real ones
-at both radii (EE50 0.40 sim vs 0.57 px real, EE80 0.68 vs 1.14 px;
-normalized W1 2.7 and 0.46), and the wing falls further short: the real
-profile carries far more energy between the two radii than the kernel's
-interim 1.2% wing allows, the signature the NAC kernel showed before its
-wing was tuned.  The frames' bright tail is short by the same mechanism
-(p99 - p50 stretch 13 vs 26.8 DN).  The 4x4 frames
-test the native kernel only through the rescaling, and say its wing is too
-weak; they say nothing separate about a 1x1 frame.  The sky statistics are
-pedestal-invariant by construction (the sci products are bias-subtracted;
-the sim raw chain is not).
+where the catalog's kernel is rescaled to binned pixels.  Each matched frame
+holds its field's catalog stars, and the two sides give 16 star cutouts each,
+from the same extraction.  The kernel's wing is the power law measured on 35
+LORRI stars, with the core held at the published widths.  Against the real
+frames, the simulated stars are narrower at EE50 (0.49 px simulated against
+0.54 px real; normalized W1 4.9) and at EE80 (0.91 px against 1.05 px;
+normalized W1 0.31).  The spike fraction is 1.3e-3 simulated against 1.1e-3 real.
+On frames of 5 s and longer, the p95 - p50 spread of the signal is 4.0 DN
+simulated against 4.5 DN real, and the p99 - p50 spread is 20.5 DN against 26.8 DN.
+The near-floor fraction on those frames is 0.13 simulated against 0.089 real, and
+the saturated fraction is 4.6e-5 against 8.4e-5.  The 4x4 frames reach the kernel
+only through the rescaling, so they say little about a 1x1 frame.  The sky
+statistics of FOM 1 are unsupported: the real frames hold one sky patch between
+them, and the matched frames hold none, so those statistics have a real side
+only.
 
 Technique diagnostics (read-only)
 ---------------------------------
@@ -1590,24 +1591,24 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-14 pairs:
+2026-12-25 pairs:
 
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
   LORRI star pair, with the simulated inlier residual tighter than the real
-  one (0.11 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
-  sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
-  against 0.26 px real on the WAC and 0.05 px against 0.12 px on LORRI --
+  one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
+  sides of the WAC and LORRI pairs, with residuals of 0.12 px simulated
+  against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
   simulated inliers sit farther from their predictions (0.56 px against 0.40 px).
-- The Cassini ring pair agrees on residual size.  ``RingEdgeNav`` reports 0.71
-  on the real frame and 0.75 on its matched render.  Both fits leave a large
-  mean per-edge DT residual, ~28 px real and ~25 px simulated, so the render
-  reproduces the poor fit of this frame.  The simulated fit uses six edges and
-  the real one uses three, so the two residuals come from different edge sets.
+- The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
+  ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
+  both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
+  and 0.09 px simulated.  The simulated fit uses six edges and the real one uses
+  three, so the two residuals come from different edge sets.
 - Both limb pairs succeed on both sides, and on both the simulated fit is
-  the tighter.  On the NAC pair (0.67 real vs 0.80 sim) the DT RMS is 0.48
+  the tighter.  On the NAC pair (0.67 real vs 0.79 sim) the DT RMS is 0.51
   px simulated against 0.97 px real, and the simulated fit stops at its
   30-iteration limit without converging; on the WAC pair (0.76 real vs 0.81
   sim) it is 0.42 against 0.62 px.
@@ -1698,11 +1699,12 @@ cannot close, it is recorded here rather than force-fitted:
    transient share is pulled up by a few frames that flag 900-2,400
    spikes from quantization steps and ring or body texture, so the
    mean-based split runs below it while the per-frame median matches.
-   And LORRI and Voyager keep a zero rate: both LORRI cohort frames are
-   binned star fields, where a faint star is indistinguishable from a
-   transient, and the Voyager GEOMED resampling interpolates most
-   transients away.  Each catalog entry records its measurement and, for
-   a zero, the unblocking condition.
+   And LORRI's rate is a lower bound from its two binned star fields, where a
+   faint star is indistinguishable from a transient, so only events above
+   200 DN away from the catalog stars count.  Voyager keeps a zero rate,
+   because the GEOMED resampling interpolates most transients away.  Each
+   catalog entry records its measurement and, for a zero, the unblocking
+   condition.
 
 4. **Brightness in a pixel cut by a ramp.**  The renderer reads the brightness
    of overlapping features once at the pixel center and averages only the
@@ -2343,7 +2345,9 @@ planted offsets along ``dv``, and from -0.09 to -0.01 px for planted offsets alo
 Body-size (range) sweep
 -----------------------
 
-Shrinking ``bodies.0.semi_a_px``, ``semi_b_px``, and ``semi_c_px`` together from well-resolved to unnavigable.
+Moving the body away by raising ``bodies.0.range_km``, which shrinks its apparent size
+from well-resolved to unnavigable while its radii stay at the lengths in km stated by the
+scene.
 This is the technique ladder the range regime is meant to exercise:
 
 .. list-table:: Body-size response

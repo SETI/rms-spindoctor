@@ -60,13 +60,10 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
-import math
 import multiprocessing
 import os
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -84,33 +81,28 @@ from util.star_photometry.cassini_iss_star_zero_points import (
     measure,
 )
 from util.star_photometry.frame_measure import run_frames
-from util.star_photometry.star_wing import (
-    EE_RADII_PX,
-    HALF_PX,
-    RING_RADII_PX,
-    SKY_OUTER_PX,
-    StarProfile,
-    finite_or_none,
-    fit_kernel_to_stack,
-    kernel_report,
-    plot_wing,
-    stack_profiles,
-    star_profile,
-    write_csv,
+from util.star_photometry.star_wing import HALF_PX, StarProfile
+from util.star_photometry.star_wing_fit import (
+    OUTER_ISOLATION_PX,
+    WingCuts,
+    add_center_columns,
+    fit_wing,
+    latest_records,
+    mark_failures,
+    neighbor_reason,
+    profile_chosen,
+    simulator_kernel,
+    write_tables,
+    write_wing,
 )
 from vicar import VicarImage
 from vicar.vicarlabel import VicarError
-
-from spindoctor.sim.instruments.catalog import instrument_entry
 
 __all__ = [
     'CAMERAS',
     'CENTER_KERNELS',
     'CUTS',
-    'OUTER_ISOLATION_PX',
-    'POWER_LAW_START',
     'TABLE_MIN_SNR',
-    'WingCuts',
     'camera_frames',
     'edge_margin_px',
     'main',
@@ -130,33 +122,6 @@ MISSING_DN = 0.0
 
 #: The least flux SNR within 8 px that puts an unused clean star in ``stars.csv``.
 TABLE_MIN_SNR = 30.0
-
-#: A catalog neighbor whose light lands in a star's outer rings or its sky annulus is
-#: checked against :attr:`WingCuts.outer_isolation_dmag`.
-OUTER_ISOLATION_PX = SKY_OUTER_PX
-
-
-@dataclass(frozen=True)
-class WingCuts:
-    """One camera's star cuts, each chosen on that camera's own stars.
-
-    Attributes:
-        min_snr: The least flux SNR within 8 px that a star needs to be used.
-        max_smear_px: The largest predicted smear (pixels) that a used star may have.
-        max_peak_fraction: A star's brightest pixel, less the sky, stays under this
-            fraction of saturation.
-        isolation_px: A catalog neighbor within this distance (pixels) ...
-        isolation_dmag: ... leaves a star out unless it is this many magnitudes fainter.
-        outer_isolation_dmag: A neighbor within :data:`OUTER_ISOLATION_PX` leaves a star
-            out unless it is this many magnitudes fainter.
-    """
-
-    min_snr: float
-    max_smear_px: float
-    max_peak_fraction: float
-    isolation_px: float
-    isolation_dmag: float
-    outer_isolation_dmag: float
 
 
 #: The cuts by camera.
@@ -215,39 +180,15 @@ def edge_margin_px(camera: str) -> int:
     return max(HALF_PX, PARAMS[camera, 1].edge_px + int(OUTER_ISOLATION_PX))
 
 
-#: The columns of ``frames.csv`` and ``stars.csv``, which an empty selection keeps.
+#: The columns of ``frames.csv``, kept by an empty selection.
 FRAME_FIELDS = ('image_id', 'gain', 'texp', 'n_used', 'reason')
-STAR_FIELDS = (
-    'image_id',
-    'index',
-    'vmag',
-    'v',
-    'u',
-    'snr_8px',
-    'smear_px',
-    'reason',
-    'center_v',
-    'center_u',
-    'n_replaced',
-)
+
 
 #: The kernel that fits each star's center, by camera: each camera's cohort-fitted kernel,
 #: fitted by the realism match to the library cohort's encircled-energy radii.
 CENTER_KERNELS = {
     'NAC': {'sigma_v': 0.70, 'sigma_u': 0.70, 'w': 0.12, 'r0': 3.0, 'n': 4.0},
     'WAC': {'sigma_v': 1.05, 'sigma_u': 1.05, 'w': 0.12, 'r0': 3.0, 'n': 4.0},
-}
-
-#: The starting power-law kernel of the fit.  A start with the wing's flat core wider than
-#: about 1 px converges to a poorer minimum (chi-square 5.9 per point against 4.1), where the
-#: wing's core sits outside the Gaussian's.
-POWER_LAW_START = {
-    'sigma_v': 0.74,
-    'sigma_u': 0.74,
-    'w': 0.6,
-    'index': 2.7,
-    'r_inner': 0.3,
-    'r_outer': 20.0,
 }
 
 
@@ -303,17 +244,7 @@ def _star_reason(
     v, u = float(star['v']), float(star['u'])
     if min(v, u, size - 1 - v, size - 1 - u) < edge_margin_px(camera):
         return 'near_edge'
-    outer = ''
-    for other in neighbors:
-        if other is star or other['index'] == star['index']:
-            continue
-        distance = math.hypot(float(other['v']) - v, float(other['u']) - u)
-        dmag = float(other['vmag']) - float(star['vmag'])
-        if distance < cuts.isolation_px and dmag < cuts.isolation_dmag:
-            return 'neighbor'
-        if distance < OUTER_ISOLATION_PX and dmag < cuts.outer_isolation_dmag:
-            outer = 'outer_neighbor'
-    return outer
+    return neighbor_reason(star, neighbors, cuts)
 
 
 def select_stars(
@@ -412,21 +343,14 @@ def _frame_cutouts(job: tuple[str, list[tuple[float, float]]]) -> list[FloatArra
     return out
 
 
+def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
+    """Return the simulator's kernel of a camera (``'NAC'`` or ``'WAC'``) and its half-width."""
+    return simulator_kernel(SIM_INSTRUMENT[camera])
+
+
 def has_missing_pixel(cutout: FloatArray) -> bool:
     """Return whether a cutout holds a pixel the product does not (:data:`MISSING_DN`)."""
     return bool(np.any(cutout == MISSING_DN))
-
-
-def sim_kernel(camera: str) -> tuple[dict[str, float], int]:
-    """Return the simulator's kernel of a camera (``'NAC'`` or ``'WAC'``) and its half-width."""
-    name = SIM_INSTRUMENT[camera]
-    psf = instrument_entry(name).psf
-    k = psf.kernel
-    if k is None:
-        raise ValueError(f'{name} lacks a PSF kernel')
-    wing = {key: float(v) for key, v in dataclasses.asdict(k.wing).items() if key != 'form'}
-    kernel = {'sigma_v': k.sigma_v, 'sigma_u': k.sigma_u, 'w': k.w, **wing}
-    return kernel, int(psf.truncation_px)
 
 
 def measure_profiles(
@@ -449,6 +373,7 @@ def measure_profiles(
     Returns:
         ``(profiles, frame_rows, star_rows)``, a star whose cutout holds a missing pixel marked
         ``missing_data`` in its row, one whose center fit fails marked ``center_fit_failed``,
+        one whose fitted center reaches the center search's bound marked ``center_at_bound``,
         and each star of a frame whose product cannot be read marked ``frame_unreadable``,
         each left out of its frame's count.
     """
@@ -465,42 +390,15 @@ def measure_profiles(
     ]
     with multiprocessing.get_context('spawn').Pool(workers) as pool:
         cutouts = pool.map(_frame_cutouts, jobs, chunksize=1)
-    failed: dict[tuple[str, int], str] = {}
-    profiles = []
-    unreadable: set[str] = set()
-    for (image_id, pairs), frame_cutouts in zip(by_frame.items(), cutouts, strict=True):
-        if frame_cutouts is None:
-            unreadable.add(image_id)
-            for _, star in pairs:
-                failed[(image_id, int(star['index']))] = 'frame_unreadable'
-            continue
-        for (record, star), cutout in zip(pairs, frame_cutouts, strict=True):
-            key = (image_id, int(star['index']))
-            if has_missing_pixel(cutout):
-                failed[key] = 'missing_data'
-                continue
-            profile = star_profile(
-                cutout,
-                star,
-                image_id=image_id,
-                gain_e_per_dn=float(record['gain_e_per_dn']),
-                kernel=CENTER_KERNELS[camera],
-                truncation_px=truncation,
-            )
-            if profile is None:
-                failed[key] = 'center_fit_failed'
-            else:
-                profiles.append(profile)
-    for row in star_rows:
-        reason = failed.get((row['image_id'], int(row['index'])))
-        if reason:
-            row['reason'] = reason
-    for row in frame_rows:
-        row['n_used'] -= sum(1 for image_id, _ in failed if image_id == row['image_id'])
-        if not row['reason'] and row['image_id'] in unreadable:
-            row['reason'] = 'frame_unreadable'
-        elif not row['reason'] and row['n_used'] == 0:
-            row['reason'] = 'frame_no_star_used'
+    profiles, failed, unreadable = profile_chosen(
+        by_frame,
+        cutouts,
+        gain_of=lambda record: float(record['gain_e_per_dn']),
+        bad_cutout=has_missing_pixel,
+        kernel=CENTER_KERNELS[camera],
+        truncation_px=truncation,
+    )
+    mark_failures(frame_rows, star_rows, failed, unreadable)
     return profiles, frame_rows, star_rows
 
 
@@ -515,87 +413,27 @@ def _main_fit(args: argparse.Namespace) -> None:
     cuts = CUTS[args.camera]
     if args.min_snr is not None:
         cuts = dataclasses.replace(cuts, min_snr=args.min_snr)
-    by_id: dict[str, dict[str, Any]] = {}
-    with args.records.open() as records_file:
-        for line in records_file:
-            record = json.loads(line)
-            if 'error' not in record or record['frame']['image_id'] not in by_id:
-                by_id[record['frame']['image_id']] = record
-    records = [by_id[image_id] for image_id in sorted(by_id)]
+    records = latest_records(args.records)
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
     profiles, frame_rows, star_rows = measure_profiles(
         records, args.camera, workers=args.workers, filter_name=args.filter, cuts=cuts
     )
-    used = {(p.image_id, p.index): p for p in profiles}
-    for row in star_rows:
-        p = used.get((row['image_id'], int(row['index'])))
-        row['center_v'] = '' if p is None else round(p.center_v - p.fix_v, 3)
-        row['center_u'] = '' if p is None else round(p.center_u - p.fix_u, 3)
-        row['n_replaced'] = '' if p is None else p.n_replaced
-    # A failed fit must not leave an earlier run's summary and plot beside the new tables.
-    for stale in ('summary.json', 'wing.png'):
-        (out / stale).unlink(missing_ok=True)
-    write_csv(out / 'frames.csv', frame_rows, fields=FRAME_FIELDS)
-    write_csv(out / 'stars.csv', star_rows, fields=STAR_FIELDS)
+    add_center_columns(star_rows, profiles)
+    write_tables(out, frame_rows, star_rows, frame_fields=FRAME_FIELDS)
     if not profiles:
         raise ValueError(
             'no star qualifies for the wing measurement; see the tables in ' + str(out)
         )
-    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=args.bootstrap)
     current, truncation = sim_kernel(args.camera)
-    center = CENTER_KERNELS[args.camera]
-    fits = {
-        form: fit_kernel_to_stack(
-            profiles, stack, w_ee, w_rings, start=start, truncation_px=truncation
-        )
-        for form, start in (('moffat', center), ('power_law', POWER_LAW_START))
-    }
-    models = {
-        label: kernel_report(kernel, profiles, stack, w_ee, w_rings, truncation_px=truncation)
-        for label, kernel in (
-            ('tuned kernel', center),
-            ('simulator kernel', current),
-            ('fitted kernel', fits['moffat'][0]),
-            ('fitted power-law kernel', fits['power_law'][0]),
-        )
-    }
-    i8, i12 = EE_RADII_PX.index(8.0), EE_RADII_PX.index(12.0)
-    fix_error = [math.hypot(p.center_v - p.fix_v, p.center_u - p.fix_u) for p in profiles]
-
-    def median(name: str) -> float:
-        """Return the median of one profile field over the stars."""
-        return float(np.nanmedian([getattr(p, name) for p in profiles]))
-
-    stars = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in vars(stack).items()}
-    stars.update(
-        ratio_8_4=float(stack.ee[i8]),
-        ratio_8_4_err=float(stack.ee_err[i8]),
-        ratio_12_8=float(stack.ee[i12] / stack.ee[i8]),
-        realism_ee50_ee80_fitted_center=[median('ee50'), median('ee80')],
-        realism_ee50_ee80_fix_place=[median('ee50_fix'), median('ee80_fix')],
-        fix_error_rms_px=float(np.sqrt(np.mean(np.square(fix_error)))),
-        replaced_px_median=median('n_replaced'),
+    fit = fit_wing(
+        profiles,
+        center_kernel=CENTER_KERNELS[args.camera],
+        sim_kernel=current,
+        truncation_px=truncation,
+        n_boot=args.bootstrap,
     )
-    summary = {
-        'ee_radii_px': list(EE_RADII_PX),
-        'ring_radii_px': RING_RADII_PX.tolist(),
-        'stars': stars,
-        'kernels': models,
-        'fitted_kernel_errors': fits['moffat'][1],
-        'fitted_power_law_kernel_errors': fits['power_law'][1],
-    }
-    safe = finite_or_none(summary)
-    (out / 'summary.json').write_text(json.dumps(safe, indent=1, allow_nan=False) + '\n')
-    # The fitted kernels lie on the simulator kernel at this scale, so the figure draws the
-    # cohort-fitted kernel and the simulator kernel only.
-    plot_wing(
-        out / 'wing.png', args.camera, stack, models, drawn=('tuned kernel', 'simulator kernel')
-    )
-    print(json.dumps({k: v for k, v in safe.items() if k != 'kernels'}, indent=1, allow_nan=False))
-    for label, report in safe['kernels'].items():
-        shown = {k: v for k, v in report.items() if k not in ('ee', 'rings')}
-        print(label, json.dumps(shown, allow_nan=False))
+    write_wing(out, args.camera, fit)
 
 
 def main() -> None:

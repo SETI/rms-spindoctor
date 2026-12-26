@@ -78,9 +78,7 @@ bodies:
   - name: EUROPA
     center_v: 461.0
     center_u: 488.0
-    semi_a_px: 98.5
-    semi_b_px: 98.5
-    semi_c_px: 98.5
+    range_km: 3192427.43110387
     normal_albedo: 0.925
 sun:
   illumination_angle: 230.0
