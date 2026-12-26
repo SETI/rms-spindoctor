@@ -33,13 +33,26 @@ exposure_sec: 1.2
 # stands 51.4 and 47.7 deg below the plane (49.5 deg here, mu 0.76), the unlit face.  Their
 # radial resolution is 2.81 and 2.47 km/px (2.6 here), which at mu 0.76 is 1.977 sky km/px.
 # That is the frame's projected scale.  The orbit and the widths of this file are in km.  The
-# core runs across the frame at the file's orbit radius, 140,209.6624 km, about 270 px from
-# the top edge before the planted offset:
+# core runs across the frame at the file's orbit radius, 140,209.6624 km, at row 245 before
+# the planted offset and row 273 after it:
 # 700 km of the outer side and 1,960 km of the inner side are in view, which holds the
 # envelope's 0.1 percent level (about 1,500 km inside, 700 km outside).  The numbers below
 # are measured on those two frames: each was split into eight longitude chunks whose median
 # radial profiles (2 km bins) were recentered on the core centroid and stacked.  The same
 # method, applied to 12 clear-filter frames, gave the field of view needed.
+#
+# View.  The camera is a pinhole 432,987 km from the ring center, which lies at row 42,570,
+# far below the frame and 14.2 deg off the optical axis.  The ring plane's opening angle at
+# the ring center, opening_deg_obs and the planet's sub_observer_lat_deg, is -35.2452 deg.
+# Those values put the measured frames' angles at the core, where the frames measured
+# them: in the renderer's own geometry
+# (ring_view_cosine and ring_sun) the line of sight to the core meets the ring plane at
+# 49.50 deg (emission angle 40.50 deg, mu 0.760), the Sun stands 26.70 deg above the plane
+# (incidence angle 63.30 deg) on the other side from the observer, and the radial scale is
+# 2.593 km/px at the core and 2.600 km/px at the frame center.  The sun block's phase
+# angle, 156 deg, is the angle at the ring center, and it is the one the renderer's phase
+# function takes at every pixel; the angle between the Sun and the line of sight to the core
+# is 149.5 deg, because the ring center is off the optical axis.
 #
 # Features.  Every I/F below is the peak of the stacked profile of the two frames above
 # the sky, measured the same way on the rendered frame; the tau values were iterated until
@@ -49,8 +62,8 @@ exposure_sec: 1.2
 #     [0.106 to 0.170 in the two frames].  Its normal tau of 0.331 is the full unlit form
 #     solved for that I/F, not the thin-layer relation, which gives 0.17.
 #   inner strand: -96 km, FWHM 25 km (27 km in N1862691489), peak 0.0115 above its local
-#     baseline (rendered 0.0103).
-#   outer strand: +79 km, FWHM 14 km, peak 0.0084 (N1870725911; rendered 0.0085).  The
+#     baseline (rendered 0.0102).
+#   outer strand: +79 km, FWHM 14 km, peak 0.0084 (N1870725911; rendered 0.0084).  The
 #     second frame holds a different inner strand, at -42 km (FWHM 9 km, peak 0.0084), that
 #     is not drawn: strand positions differ from frame to frame and the file keeps one
 #     frame's inner strand and the other's outer one.
@@ -76,25 +89,16 @@ exposure_sec: 1.2
 #
 # Rendering check.  Rendered through coiss_calib_nac at 0.22 s and measured as the real
 # frames were (eight longitude chunks, 2 km bins, recentered on the core centroid, stacked),
-# the core peak is 0.120 and the strands, above their local baselines, are 0.0086 (inner)
-# and 0.0071 (outer).  The profile reads 0.0074, 0.0135, 0.0050, 0.0039, 0.0011, and 0.0006
-# at 50, 100, 200, 300, 500, and 700 km inside the centroid and 0.0130, 0.0057, 0.00056,
-# 0.00030, and 0.00017 at 50, 100, 200, 300, and 500 km outside it.  The core sits inside
-# the two frames' 0.106 to 0.170.  The strands sit 25 and 16 percent below the frames' 0.0115
-# and 0.0084.  The two frames' extremes at each bin are not kept, so the profile is not
+# the core peak is 0.138 and the strands, above their local baselines (the mean of the
+# profile 1.5 FWHM to either side), are 0.0102 (inner) and 0.0084 (outer).  The profile
+# reads 0.0088, 0.0162, 0.0059, 0.0046, 0.0014, and 0.0007 at 50, 100, 200, 300, 500, and
+# 700 km inside the centroid and 0.0155, 0.0068, 0.00067, 0.00035, and 0.00019 at 50, 100,
+# 200, 300, and 500 km outside it.  The core sits inside the two frames' 0.106 to 0.170 and
+# the outer strand at their 0.0084.  The inner strand sits 11 percent below the frames'
+# 0.0115.  The two frames' extremes at each bin are not kept, so the profile is not
 # compared to them here.  The renderer does not draw scattered light, so its far wings fall
 # to the blank frame's level, 4.1e-5, where the real frames hold 6e-5 to 8e-5 above their
 # darkest bin.
-#
-# The tau values were iterated against an earlier render of this frame, which drew it
-# orthographically: every ring point was seen at the ring center's 49.5 deg (mu 0.760),
-# and the core peak was 0.137 and the strands 0.0103 and 0.0085.  This frame is drawn in
-# perspective from 469,233 km, and there the line of sight to the core meets the ring plane
-# at 65.2 deg (mu 0.908), not 49.5 deg.  The slant path through each feature is thinner by
-# the ratio 0.760 / 0.908 = 0.84, so every feature renders 13 to 18 percent dimmer than in
-# the render the optical depths were solved against (the core 0.120 against 0.137, the
-# strands 0.0086 against 0.0103 and 0.0071 against 0.0085, the profile at 100 km inside
-# 0.0135 against 0.0160).  The optical depths are the solved ones.
 #
 # What the simulator does not draw: the kinks and clumps along the ring, the strands' drift
 # in radius with longitude, the true core of about 1 km (below the resolution), scattered
@@ -103,36 +107,37 @@ exposure_sec: 1.2
 #
 # Planted offset, and the camera's twist, are those of a_ring_edge_f_ring.
 #
-# Saturn is the ring system's planet, at the ring center and 21,407 px in equatorial radius.
-# The camera is 469,233 km from its center, the distance at which the radial scale at the
-# frame center is 2.6 km/px.  The ring center is at row 47,211, below the frame.  Saturn's limb
+# Saturn is the ring system's planet, at the ring center and 23,198 px in equatorial radius.
+# The camera is 432,987 km from its center, the distance at which the radial scale at the
+# frame center is 2.6 km/px.  The ring center is at row 42,570, below the frame.  Saturn's limb
 # lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
-# 120,000 km from its center, short of the core at 140,209.6624 km.  No shadow falls in the frame.
+# 123,800 km from its center (the renderer's shadow function, for Saturn's radii of 60,268
+# and 54,364 km), short of the core at 140,209.6624 km.  No shadow falls in the frame.
 #
 # Measured outcome: success at high tier on every draw (confidence 0.95).  The technique
-# results are the three star techniques.  StarFieldFromCatalogNav lands 0.010 to 0.031 px
-# from the planted offset, StarUniqueMatchNav 0.052 to 0.097 px, and StarRefineNav 0.129 to
-# 0.173 px.  The fused answer lands 0.010 to 0.031 px off at 0.03 to 0.10 times the reported
+# results are the three star techniques.  StarFieldFromCatalogNav lands 0.011 to 0.032 px
+# from the planted offset, StarUniqueMatchNav 0.053 to 0.097 px, and StarRefineNav 0.145 to
+# 0.188 px.  The fused answer lands 0.011 to 0.032 px off at 0.03 to 0.10 times the reported
 # sigma.  The measurement covers the committed seed, random_seed 101, 202, ..., 1515, and
 # noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error plus
-# max(0.05 px, a fifth of that error): 0.081 px.
+# max(0.05 px, a fifth of that error): 0.082 px.
 expected:
   status: success
   confidence_tier: high
   techniques:
     fused:
-      tolerance: {error_px: 0.013, worst_px: 0.031, spread_px: 0.021, margin_px: 0.05}
+      tolerance: {error_px: 0.013, worst_px: 0.032, spread_px: 0.021, margin_px: 0.05}
 detector:
   filter: CL1+CL2
 artifacts:
   instrument_defaults: true
 bodies:
 - name: SATURN
-  center_v: 47210.805
+  center_v: 42570.327
   center_u: 512.0
-  sub_observer_lat_deg: -49.5
+  sub_observer_lat_deg: -35.2452
   rotation_z: 180.0
-  range_km: 469233.0
+  range_km: 432986.77
 stars:
   - {name: S01, v: 730.04, u: 913.92, vmag: 7.68}
   - {name: S02, v: 917.91, u: 741.23, vmag: 7.89}
@@ -149,15 +154,15 @@ stars:
   - {name: S13, v: 252.25, u: 197.05, vmag: 9.42}
   - {name: S14, v: 879.72, u: 251.19, vmag: 9.46}
 sun:
-  illumination_angle: 158.24846
+  illumination_angle: 103.55704
   phase_angle: 156.0
 ring_system:
   planet: SATURN
-  range_km: 469233.0
+  range_km: 432986.77
   geometry:
-    center_v: 47210.805
+    center_v: 42570.327
     center_u: 512.0
-    opening_deg_obs: -49.5
+    opening_deg_obs: -35.2452
     node_deg: 0.0
   features:
   - name: F_RING_CORE
