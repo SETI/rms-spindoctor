@@ -288,7 +288,7 @@ def test_blob_alone_recovers_planted_offset(path: Path) -> None:
     """BodyBlobNav alone meets each blob scene's truth check.
 
     The full ellipsoid disc's centroid is accurate and is held to a tolerance.  The
-    120 deg crescents and the mesh crescent land 9.2 and 22.0 px off, because
+    120 deg crescents and the mesh crescent land 9.2 and 20.93 px off, because
     the template's pedestal pulls the predicted centroid toward the disc center, so
     they are held to bands around their known errors.
 

@@ -2680,8 +2680,9 @@ below use a 64 by 128 tessellation so that no facets show (see
 :doc:`/dev_guide/dev_guide_simulator`).
 
 The navigator has no shape model, so it predicts every body, a mesh body included, as an
-ellipsoid: the radii of the body-shape table for a named body, or the semi-axes that the
-scene states. The predicted ellipsoid has its axes along the mesh's, because the mesh's pose
+ellipsoid: the radii of the body-shape table for a named body, as defaults that semi-axes
+stated by the scene or its ``nav_override`` replace, or the semi-axes that the scene
+states for a body the table does not hold. The predicted ellipsoid has its axes along the mesh's, because the mesh's pose
 reaches the navigator as a body's orientation reaches it on a real frame, from the kernels.
 The body model also withholds the limb, terminator, and
 disc of a resolved body of the highly irregular shape class, as it does on a real frame. A
@@ -2748,8 +2749,9 @@ pedestal accounts for most of it.
 
 The shape-lock veto over a population of shapes is measured on the mesh disc scene at
 ``mesh_lumpiness`` 0.7, an 8.75% RMS relief, for mesh seeds 0 to 12 on 25 noise draws
-(2026-12-25 measurement, 325 frames). It reports 2 to 4 of the 13 shapes ``conflicted`` per
-draw, 40 frames in all, on seeds 1, 4, and 10 (see
+(2026-12-25 measurement, 325 frames). It reports 1 to 2 of the 13 shapes vetoed
+(``conflicted`` with the ``body_shape_lock_suspect`` reason) per draw, 40 frames in all, on
+seeds 1, 4, and 10 (see
 :doc:`/dev_guide/dev_guide_orchestrator_ensemble`). Another 36 frames fail below the
 confidence threshold, and 249 succeed. No disc- or limb-carried success lands more than 7.5 px
 off, and the farthest is seed 10's, 7.42 px, on 12 draws. Seed 1 ends a success 6.1 px off at
@@ -3124,11 +3126,12 @@ The figures are one noise draw of each sweep.
 Summary
 =======
 
-* All eight feature techniques (disc, mesh disc, blob, high-phase blob, star
+* Seven of the eight feature techniques (disc, blob, high-phase blob, star
   field, limb, ring edge, haze symmetry) plus the camera-roll fit recover their
   planted transform to within a pixel and half a degree on clean simulated
-  frames. For the mesh disc, the star field, the ring edge, and the roll that is
-  the self-consistency floor. The ellipsoid disc, full-disc blob, and limb scenes
+  frames. For the star field, the ring edge, and the roll that is
+  the self-consistency floor. The mesh disc measures a shape mismatch instead,
+  described below. The ellipsoid disc, full-disc blob, and limb scenes
   shade with the lunar-Lambert law at 30 deg phase, which biases the navigator's
   Lambert template by 0.22 to 0.44 px, and the haze scene deliberately renders a
   limb that isn't the circle the fit assumes.

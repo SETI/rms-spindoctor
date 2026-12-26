@@ -506,14 +506,15 @@ nav_override.pose_euler_deg. A mesh body's
 appearance keys are shading, normal_albedo, limb_relief_rms,
 limb_relief_corr_deg, mesh_detail_octaves, and pose_scatter. The scene editor disables the controls
 for the refused keys on a mesh body. Switching a body to polyhedral_mesh in the
-editor moves the refused keys it carries out of the scene, and the status bar
-names them; switching it back to ellipsoid in the same session restores them,
-and a saved mesh scene file doesn't carry them.
+editor leaves a value set for a refused key in the scene, and validation
+then refuses the scene until the operator clears that value with the key's set
+checkbox, in nav_override as well as on the body.
 
 The reverse holds too: an ellipsoid body, stated or by default, refuses
 shading, mesh_detail_octaves, pose_euler_deg, and pose_scatter, which the
 ellipsoid renderer would silently ignore.  Switching a mesh body to ellipsoid in the
-editor moves those keys out the same way, and switching back restores them.
+editor leaves a value set for pose_euler_deg, in nav_override as well as on the body,
+in the scene in the same way, so the operator clears it with the set checkbox.
 
 A body may also carry an optional nav_override mapping. The renderer ignores it
 (it always draws the true geometry), but the navigator builds its predicted

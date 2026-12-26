@@ -282,8 +282,9 @@ as a real frame takes a body's orientation from the kernels, so the semi-axes li
 the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
 mismatch that a mesh scene measures. A body named in the body-shape table takes the table's
-radii, and a body the table does not hold takes the semi-axes in kilometers that the scene
-states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
+radii as defaults: semi-axes that the scene states, on the body or in its ``nav_override``,
+take precedence, and a body the table does not hold takes the semi-axes in kilometers that
+the scene states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
 so the production body model withholds the limb, terminator, and disc of a resolved body of
 the highly irregular class, as it does on a real frame. The body model's template shades
 with the Lambert law, and a body's shading matches it only when the scene states
@@ -643,10 +644,10 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the irregularity sweep's extreme
-  step it declines 1 to 5 of 13 irregular shapes per noise draw, but some of
-  the others still end disc-carried successes 5.4 to 11.7 px wrong at 0.69 to
-  0.92 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode: at the extreme lumpiness of the
+  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
+  with the ``body_shape_lock_suspect`` reason, but some of the others end
+  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -3569,8 +3570,7 @@ toward it. The blob centroid lands 0.27 px away from the Sun. Over noise draws e
 of these errors varies by 0.02 px or less. The 120 degree crescents shade Lambert,
 and their blob centroids land within 0.02 px. The truth checks hold these answers to
 bands around their known errors, so a change to the template shows up as a change. A
-mesh body has no law key and always shades Lambert, through the rasterizer the
-navigator's predicted mesh shares.
+mesh body has no law key and always shades Lambert.
 
 .. The template bias is tracked in #1110.
 
@@ -4942,7 +4942,7 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    The same mesh body at the default 16 by 32 tessellation under ``gouraud``
    smooth shading. The shading hides the facets inside the silhouette, while the
    silhouette itself stays a polygon. The panel above uses 64 by 128 and flat
-   shading. The navigator's predicted mesh keeps flat shading.
+   shading.
 
 .. figure:: _sim_images/body_craters.png
    :width: 45%
@@ -5425,18 +5425,15 @@ orthographic one only where the two differ by less than the cutoff. A scene that
 ``orthographic`` and has a navigable ring feature is refused, because the navigator would
 predict that ring from a plane the drawing does not match.
 
-The navigator's predicted outline of a simulated mesh body is drawn through the same
-view. The observation supplies the focal length from the frame's plate scale, as a real
-frame does. The body's entry in the navigator's view applies the same ``auto`` rule. The
-mesh body model, the occluders of other bodies, and the haze model's contaminant boxes
-all take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in
-that view counts the body alone.
-
-An ellipsoid is the exception. The observation holds an ellipsoid in the oops model of
-the scene. Oops sees it as a pinhole camera does, whatever the scene's
-``camera_projection`` is. A scene that asks for ``orthographic`` draws the ellipsoid
-orthographically. The navigator's outline of that ellipsoid then differs from the drawing
-by the gap between the two views.
+The observation registers every body in oops through one path, a flat field of view and an
+ellipsoid surface, with the focal length from the frame's plate scale, as a real frame
+has. A polyhedral mesh is registered as the ellipsoid of its semi-axes, so a mesh and an
+ellipsoid share the projection. Oops sees a body as a pinhole camera does, whatever the
+scene's ``camera_projection`` is. A scene that asks for ``orthographic`` draws the body
+orthographically, and the navigator's outline of the registered ellipsoid then differs
+from the drawing by the gap between the two views. A mesh body carries the same caveat as
+an ellipsoid. The occluders of other bodies and the haze model's contaminant boxes take
+the navigator's view, which omits a body's atmosphere.
 
 .. _sim-body-params:
 
@@ -5585,7 +5582,10 @@ ignores it and always draws the true geometry, and the overridden true values
 never cross. This separates the *render geometry* (ground truth) from the
 *navigation geometry* (what the navigator assumes). The override takes only
 idealized keys, so it can state different semi-axes or another name, and it cannot
-state a mesh, relief, or pose. The override never moves the center, so the planted offset
+state a mesh or relief. On a mesh body it may state ``pose_euler_deg``, which orients the
+navigator's ellipsoid; the orientation keys ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` belong to an ellipsoid body, and ``pose_euler_deg`` is refused
+there. The override never moves the center, so the planted offset
 is still recoverable.
 
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
