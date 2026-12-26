@@ -51,12 +51,26 @@ Usage::
     python -m util.star_photometry.voyager_iss_star_psf fit OUT_DIR RECORDS.jsonl ...
         --camera NAC [--filter CLEAR] [--max-texp S] [--bootstrap 400] [--workers 2]
     python -m util.star_photometry.voyager_iss_star_psf stretch OUT.json [--per-camera 40]
+    python -m util.star_photometry.voyager_iss_star_psf response OUT_DIR --camera NAC
+        [--filter CLEAR]
+
+**Response at high signal.**  ``response`` reads the ``stars.csv`` and ``frames.csv`` of a
+``fit`` run in ``OUT_DIR`` and measures, on the raw product, every star whose reason is empty
+or ``peak_out_of_range`` (an isolated star, whatever its peak) in one filter: its peak above
+the sky (the brightest pixel within 2.5 px), its 3 px and its 6 px aperture sum, each less
+the median of the 8 to 13 px annulus.  A star's linear prediction is
+``exposure * 10**(-0.4 * vmag)`` times a rate, taken for each measure as the median over the
+stars whose peak lies in :data:`RESPONSE_LINEAR_PEAK_DN`.  Observed over predicted, binned by the
+predicted peak, is the camera's response to a point source (:func:`response_summary`);
+``response.csv`` lists the stars and ``response.json`` the summary.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import dataclasses
+import itertools
 import json
 import math
 import multiprocessing
@@ -112,6 +126,7 @@ __all__ = [
     'CUTS',
     'POWER_LAW_START',
     'RESEAU_CLEAR_PX',
+    'RESPONSE_LINEAR_PEAK_DN',
     'TRUNCATION_RAW_PX',
     'VIDICON_GAIN_E_PER_DN',
     'WingCuts',
@@ -125,6 +140,17 @@ __all__ = [
 ]
 
 FloatArray = NDArray[np.float64]
+
+#: The peaks, in DN above the sky, of the stars that set the linear rate of the response.
+RESPONSE_LINEAR_PEAK_DN = (15.0, 50.0)
+
+#: Edges of the bins of the predicted peak, in DN, of the response summary.
+RESPONSE_PREDICTED_EDGES_DN = (0.0, 50.0, 100.0, 150.0, 250.0, 400.0, 1000.0, math.inf)
+
+#: Reasons of a star that is isolated and measured whatever its peak.
+RESPONSE_REASONS = ('', 'peak_out_of_range')
+
+RESPONSE_FIELDS = ('image_id', 'vmag', 'texp', 'peak_dn', 'ap3_dn', 'ap6_dn', 'sky_dn')
 
 #: The cameras measured.
 CAMERAS = ('NAC', 'WAC')
@@ -705,6 +731,131 @@ def _main_stretch(args: argparse.Namespace) -> None:
     args.out.write_text(json.dumps(result, indent=1) + '\n')
 
 
+def response_star(raw: FloatArray, v: float, u: float) -> dict[str, float] | None:
+    """Return a star's peak and aperture sums on a raw frame, or None when its cutout is cut.
+
+    Parameters:
+        raw: The raw frame.
+        v: The star's line in raw pixels.
+        u: Its sample.
+
+    Returns:
+        ``sky_dn`` (the 8 to 13 px annulus median), ``peak_dn`` (the brightest pixel within
+        2.5 px, less the sky), ``ap3_dn`` and ``ap6_dn`` (the sums within 3 and 6 px, less the
+        sky), or None when the cutout reaches past the frame or a zero pixel lies within 6 px.
+    """
+    iv, iu = round(v), round(u)
+    reach = int(PARAMS.sky_outer) + 1
+    if iv < reach or iu < reach or iv + reach >= raw.shape[0] or iu + reach >= raw.shape[1]:
+        return None
+    cut = raw[iv - reach : iv + reach + 1, iu - reach : iu + reach + 1]
+    gv, gu = np.indices(cut.shape, dtype=np.float64)
+    radius = np.hypot(gv - (reach + v - iv), gu - (reach + u - iu))
+    if (cut[radius <= PARAMS.big_aperture_px] <= 0.0).any():
+        return None
+    sky = float(np.median(cut[(radius >= PARAMS.sky_inner) & (radius < PARAMS.sky_outer)]))
+    return {
+        'sky_dn': sky,
+        'peak_dn': float(cut[radius < 2.5].max() - sky),
+        'ap3_dn': float((cut - sky)[radius <= PARAMS.aperture_px].sum()),
+        'ap6_dn': float((cut - sky)[radius <= PARAMS.big_aperture_px].sum()),
+    }
+
+
+def response_summary(stars: Sequence[dict[str, float]]) -> dict[str, Any]:
+    """Return observed over linear-predicted light for stars of one camera and filter.
+
+    A star's linear prediction of a measure (``peak_dn``, ``ap3_dn``, ``ap6_dn``) is its
+    ``texp * 10**(-0.4 * vmag)`` times that measure's rate, the median of the measure over
+    the stars whose peak lies in :data:`RESPONSE_LINEAR_PEAK_DN`.
+
+    Parameters:
+        stars: Rows with ``vmag``, ``texp``, ``peak_dn``, ``ap3_dn``, and ``ap6_dn``.
+
+    Returns:
+        The rates, and for each bin of the predicted peak the star count and the median
+        observed-over-predicted ratio of each measure and of the peak over the 3 px sum.
+    """
+    measures = ('peak_dn', 'ap3_dn', 'ap6_dn')
+    flux = np.array([s['texp'] * 10.0 ** (-0.4 * s['vmag']) for s in stars])
+    value = {m: np.array([s[m] for s in stars]) for m in measures}
+    low, high = RESPONSE_LINEAR_PEAK_DN
+    linear = (value['peak_dn'] >= low) & (value['peak_dn'] < high)
+    rate = {m: float(np.median(value[m][linear] / flux[linear])) for m in measures}
+    predicted = rate['peak_dn'] * flux
+    bins = []
+    for lo, hi in itertools.pairwise(RESPONSE_PREDICTED_EDGES_DN):
+        use = (predicted >= lo) & (predicted < hi)
+        entry: dict[str, Any] = {
+            'low': lo,
+            'high': None if math.isinf(hi) else hi,
+            'stars': int(use.sum()),
+        }
+        if use.any():
+            for m in measures:
+                entry[f'{m}_over_predicted'] = float(
+                    np.median(value[m][use] / (rate[m] * flux[use]))
+                )
+            entry['peak_over_ap3'] = float(np.median(value['peak_dn'][use] / value['ap3_dn'][use]))
+        bins.append(entry)
+    return {
+        'linear_stars': int(linear.sum()),
+        'rate_dn_per_s_at_vmag0': rate,
+        'bins': bins,
+    }
+
+
+def _main_response(args: argparse.Namespace) -> None:
+    """Measure the raw stars of a ``fit`` run's ``stars.csv`` and write the response."""
+    out_dir: Path = args.out_dir
+    fitted = json.loads((out_dir / 'summary.json').read_text())
+    if (fitted['camera'], fitted['filter']) != (args.camera, args.filter):
+        raise SystemExit(
+            f'{out_dir} holds the fit of {fitted["camera"]} {fitted["filter"]}, '
+            f'not {args.camera} {args.filter}'
+        )
+    with open(out_dir / 'frames.csv', newline='') as handle:
+        frames = {r['image_id']: r for r in csv.DictReader(handle)}
+    with open(out_dir / 'stars.csv', newline='') as handle:
+        listed = [
+            r
+            for r in csv.DictReader(handle)
+            if r['reason'] in RESPONSE_REASONS and frames[r['image_id']]['filter'] == args.filter
+        ]
+    holdings = Path(os.environ['PDS3_HOLDINGS_DIR'])
+    rows: list[dict[str, float | str]] = []
+    cache: dict[str, FloatArray] = {}
+    for star in listed:
+        image_id = star['image_id']
+        if image_id not in cache:
+            cache = {
+                image_id: _image(
+                    str(
+                        next(
+                            holdings.glob(
+                                f'volumes/VGISS_*xxx/VGISS_*/DATA/{image_id[:6]}XX/{image_id}_RAW.IMG'
+                            )
+                        )
+                    )
+                )
+            }
+        measured = response_star(cache[image_id], float(star['raw_v']), float(star['raw_u']))
+        if measured is not None:
+            rows.append(
+                {
+                    'image_id': image_id,
+                    'vmag': float(star['vmag']),
+                    'texp': float(frames[image_id]['texp']),
+                    **measured,
+                }
+            )
+    write_csv(out_dir / 'response.csv', rows, fields=RESPONSE_FIELDS)
+    summary = response_summary(rows)  # type: ignore[arg-type]
+    summary = {'camera': args.camera, 'filter': args.filter, 'stars': len(rows), **summary}
+    (out_dir / 'response.json').write_text(json.dumps(finite_or_none(summary), indent=1) + '\n')
+    print(json.dumps(summary, indent=1))
+
+
 def main() -> None:
     """Fit a Voyager camera's PSF wing, or measure the GEOMED stretch."""
     parser = argparse.ArgumentParser(description=(__doc__ or '').splitlines()[0])
@@ -721,9 +872,15 @@ def main() -> None:
     s.add_argument('out', type=Path)
     s.add_argument('--per-camera', type=int, default=40)
     s.add_argument('--workers', type=int, default=2, help='At most 4 on the holdings share')
+    r = sub.add_parser('response', help="Measure bright stars' light against its linear rate")
+    r.add_argument('out_dir', type=Path)
+    r.add_argument('--camera', choices=CAMERAS, required=True)
+    r.add_argument('--filter', default='CLEAR')
     args = parser.parse_args()
     if args.command == 'fit':
         _main_fit(args)
+    elif args.command == 'response':
+        _main_response(args)
     else:
         _main_stretch(args)
 

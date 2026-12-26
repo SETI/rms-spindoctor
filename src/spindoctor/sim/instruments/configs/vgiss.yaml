@@ -143,20 +143,56 @@ vgiss_1_nac:
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
       # into the I/F of its sky.
       calibrated_sky_dn: 1.5
-      # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
-      # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
-      # placing the products in the low-gain regime of the published 0.3-0.75 DN
-      # range after GEOMED resampling smoothing.  The earlier 1.8 DN values
-      # (toward the high-gain end) overstated the cohort's measured 0.22 DN sky
-      # sigma about 9x.  0.25 DN per component (quadrature sum ~0.35 DN, the low
-      # end of the published range): the sim's 8-bit quantization floors any
-      # sub-LSB value, so the choice is anchored to the published low-gain range
-      # rather than to the (unreachable) 0.22 DN cohort estimate -- see the
-      # simulator report's known-gaps list.  3 frames is limited evidence; revisit
-      # as VGISS frames land.  The cohort holds Voyager 2 narrow angle and Voyager 1
-      # wide angle frames, so the noise values are not fitted to this camera.
-      read_noise_line_dn: 0.25
-      read_noise_pixel_dn: 0.25
+      # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
+      # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
+      # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
+      # over the line fitted below 180 DN is 0.973, 0.951, and 0.942 at predicted 175-200,
+      # 200-225, and 225-250 DN, and 0.909 at 250-300 DN where 79% of the pixels sit at the 255 DN
+      # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
+      # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
+      # draws none of it.
+      # Point sources: no star frame of this camera locks, so its point-source response is not
+      # measured, and the simulated chain stays linear and keeps each star at the kernel's width.
+      # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
+      # this camera's own RAW dark frames (shutter closed, low gain) with
+      # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
+      # (util/vgiss_dn_scale/results/read_noise.json).  The difference of two dark frames of one
+      # setting taken in a row holds the noise of both and none of their shared structure.  A
+      # pair's per-line mean of the difference gives the line component and its remainder the
+      # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
+      # are the medians of 28 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
+      # from 0.52 to 0.59 DN for the pixel component and 0.02 to 0.03 DN for the line component.
+      # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
+      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
+      # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 07 (VG1NINST.CAT).  Its low-gain
+      # flat fields, at mean levels of 37 to 159 DN, show random noise of 0.7065 DN rms on average
+      # (0.7242 with the periodic part), which includes the digitization and a part that grows
+      # with signal; the report has no high-gain row for this serial number.  The report does not
+      # split the noise into line and pixel parts, and these frames are dark, so the measurement
+      # sets the values.
+      read_noise_line_dn: 0.03
+      read_noise_pixel_dn: 0.52
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 5, 12, 10, and 17 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 3, 11, 10, and 16 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_1_nac}
 
   # The center wavelength of each filter, in nm, from the filter descriptions of the
   # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
@@ -194,7 +230,7 @@ vgiss_1_nac:
       - beam_bend
       - residual_image
       - reseau_scars
-      - resample_texture
+      - despike
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -204,12 +240,12 @@ vgiss_1_nac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -240,7 +276,18 @@ vgiss_1_nac:
       # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
       # patch radius is the camera model's.
       reseau_scars: {positions: vgiss_1_nac, patch_radius_px: 4, mark_count: 202}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # The archive's DESPIKE step (PROCESSING.TXT: it replaces a pixel that differs by too much
+      # from its neighbors with the average of the nearest neighbors, and gives a threshold
+      # nowhere), measured 2026-12-25 on RAW against CLEANED products of 16 of this camera's
+      # frames with util/vgiss_dn_scale/measure_despike.py
+      # (util/vgiss_dn_scale/results/despike.json).  It acts along the line: a pixel above both
+      # its line neighbors by a margin m over the larger is changed with a probability that rises
+      # to the plateau p_max, fitted by p_max / (1 + exp(-(m - m50_dn) / width_dn)).  The margin
+      # along the line predicts a change better than the margin along the column (AUC 0.77
+      # horizontal against 0.64 vertical), and no threshold in DN separates the changed pixels
+      # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.155, m50_dn: 5.32, width_dn: 0.79, max_margin_dn: 40.0}
 
 # Voyager 1 wide-angle camera.
 vgiss_1_wac:
@@ -366,20 +413,56 @@ vgiss_1_wac:
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
       # into the I/F of its sky.
       calibrated_sky_dn: 1.5
-      # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
-      # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
-      # placing the products in the low-gain regime of the published 0.3-0.75 DN
-      # range after GEOMED resampling smoothing.  The earlier 1.8 DN values
-      # (toward the high-gain end) overstated the cohort's measured 0.22 DN sky
-      # sigma about 9x.  0.25 DN per component (quadrature sum ~0.35 DN, the low
-      # end of the published range): the sim's 8-bit quantization floors any
-      # sub-LSB value, so the choice is anchored to the published low-gain range
-      # rather than to the (unreachable) 0.22 DN cohort estimate -- see the
-      # simulator report's known-gaps list.  3 frames is limited evidence; revisit
-      # as VGISS frames land.  The cohort holds Voyager 2 narrow angle and Voyager 1
-      # wide angle frames, so two Voyager 1 wide angle frames of the cohort inform this entry, but the noise values are tuned to the cohort as a group and not fitted to this camera alone.
-      read_noise_line_dn: 0.25
-      read_noise_pixel_dn: 0.25
+      # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
+      # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
+      # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
+      # over the line fitted below 180 DN is 0.975, 0.963, and 0.942 at predicted 175-200,
+      # 200-225, and 225-250 DN, and 0.925 at 250-300 DN where 59% of the pixels sit at the 255 DN
+      # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
+      # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
+      # draws none of it.
+      # Point sources: no star frame of this camera locks, so its point-source response is not
+      # measured, and the simulated chain stays linear and keeps each star at the kernel's width.
+      # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
+      # this camera's own RAW dark frames (shutter closed, low gain) with
+      # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
+      # (util/vgiss_dn_scale/results/read_noise.json).  The difference of two dark frames of one
+      # setting taken in a row holds the noise of both and none of their shared structure.  A
+      # pair's per-line mean of the difference gives the line component and its remainder the
+      # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
+      # are the medians of 26 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
+      # from 0.52 to 0.61 DN for the pixel component and 0.01 to 0.07 on the 1:1, 2:1, and 3:1
+      # pairs and 0.34 on the two 5:1 pairs DN for the line component.
+      # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
+      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
+      # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 06 (VG1WINST.CAT).  Its low-gain
+      # flat fields, at mean levels of 39 to 160 DN, show random noise of 0.7348 DN rms on average
+      # (0.7421 with the periodic part), which includes the digitization and a part that grows
+      # with signal; high gain 3.0 DN (random, bench 1).  The report does not split the noise into
+      # line and pixel parts, and these frames are dark, so the measurement sets the values.
+      read_noise_line_dn: 0.04
+      read_noise_pixel_dn: 0.54
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 91 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 4, 14, 5, and 8 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 2, 12, 2, and 7 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_1_wac}
 
   # The center wavelength of each filter, in nm, from the filter descriptions of the
   # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
@@ -418,7 +501,7 @@ vgiss_1_wac:
       - beam_bend
       - residual_image
       - reseau_scars
-      - resample_texture
+      - despike
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -428,12 +511,12 @@ vgiss_1_wac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -466,7 +549,18 @@ vgiss_1_wac:
       # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
       # patch radius is the camera model's.
       reseau_scars: {positions: vgiss_1_wac, patch_radius_px: 4, mark_count: 202}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # The archive's DESPIKE step (PROCESSING.TXT: it replaces a pixel that differs by too much
+      # from its neighbors with the average of the nearest neighbors, and gives a threshold
+      # nowhere), measured 2026-12-25 on RAW against CLEANED products of 16 of this camera's
+      # frames with util/vgiss_dn_scale/measure_despike.py
+      # (util/vgiss_dn_scale/results/despike.json).  It acts along the line: a pixel above both
+      # its line neighbors by a margin m over the larger is changed with a probability that rises
+      # to the plateau p_max, fitted by p_max / (1 + exp(-(m - m50_dn) / width_dn)).  The margin
+      # along the line predicts a change better than the margin along the column (AUC 0.83
+      # horizontal against 0.80 vertical), and no threshold in DN separates the changed pixels
+      # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.236, m50_dn: 6.76, width_dn: 0.91, max_margin_dn: 40.0}
 
 # Voyager 2 narrow-angle camera.
 vgiss_2_nac:
@@ -515,17 +609,18 @@ vgiss_2_nac:
     # and 0.528 +- 0.035 raw px, a ratio of 1.45 +- 0.11, with the long axis 14.3 +- 2.9
     # degrees from the sample axis toward the line axis (frame bootstrap errors).  The
     # chi-square against the stars' pixels falls from 17,853 for a round core to 9,315.
-    # Carried to GEOMED pixels with the archive's resample folded in: stretched 1.175 per
-    # raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
-    # and blurred by its bilinear interpolation (resampled_kernel of
-    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.34% of the peak).  The Voyager ISS chapter
-    # of the developer guide gives both fits.
+    # Stated in GEOMED pixels without the archive's resample: the raw kernel stretched by 1.175
+    # per raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json):
+    # the core's sigmas 0.7627 and 0.5266 raw px give 0.896 and 0.619, r0 2 gives 2.350, and the
+    # angle and the wing fraction and index are the raw fit's.  The simulator draws the kernel on
+    # its oversampled grid, integrates it over each raw pixel's footprint, and the resample to
+    # the GEOMED grid (raw_grid, below) adds the bilinear interpolation's blur.  The Voyager
+    # ISS chapter of the developer guide gives both fits.
     kernel:
-      sigma_v: 0.813
-      sigma_u: 1.039
-      angle_deg: -14.4
-      w: 0.089
+      sigma_v: 0.619
+      sigma_u: 0.896
+      angle_deg: -14.2
+      w: 0.093
       wing: {form: moffat, r0: 2.350, n: 3.0}
     truncation_px: 16
 
@@ -567,8 +662,9 @@ vgiss_2_nac:
   # Brighter stars read low because the vidicon compresses at high signal: on
   # C1205021 (the Pleiades, 0.48 s) the V 3.86 and V 4.28 stars peak at 190 and
   # 140 DN and hold 0.64 of the DN predicted by the raw rate.  The simulated vidicon is
-  # linear up to its full scale, so it takes the linear rate, and its bright stars
-  # read brighter than real ones, up to the full scale, where they clip (#1709).
+  # linear up to its full scale, so it takes the linear rate, and a bright star's core
+  # broadens with its brightness (the vidicon block's star_broadening) while its light is
+  # kept (#1709).
   star_flux:
     dn_per_s_vmag0: 1.23e+5
 
@@ -636,20 +732,83 @@ vgiss_2_nac:
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
       # into the I/F of its sky.
       calibrated_sky_dn: 1.5
-      # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
-      # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
-      # placing the products in the low-gain regime of the published 0.3-0.75 DN
-      # range after GEOMED resampling smoothing.  The earlier 1.8 DN values
-      # (toward the high-gain end) overstated the cohort's measured 0.22 DN sky
-      # sigma about 9x.  0.25 DN per component (quadrature sum ~0.35 DN, the low
-      # end of the published range): the sim's 8-bit quantization floors any
-      # sub-LSB value, so the choice is anchored to the published low-gain range
-      # rather than to the (unreachable) 0.22 DN cohort estimate -- see the
-      # simulator report's known-gaps list.  3 frames is limited evidence; revisit
-      # as VGISS frames land.  The cohort holds Voyager 2 narrow angle and Voyager 1
-      # wide angle frames, so one Voyager 2 narrow angle frame of the cohort informs this entry, but the noise values are tuned to the cohort as a group and not fitted to this camera alone.
-      read_noise_line_dn: 0.25
-      read_noise_pixel_dn: 0.25
+      # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
+      # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
+      # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
+      # over the line fitted below 180 DN is 0.989, 0.978, and 0.969 at predicted 175-200,
+      # 200-225, and 225-250 DN, and 0.947 at 250-300 DN where 78% of the pixels sit at the 255 DN
+      # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
+      # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
+      # draws none of it.
+      # Point sources, measured on this camera's isolated stars of Voyager 2 frames
+      # (util/star_photometry/voyager_iss_star_psf.py response;
+      # util/star_photometry/voyager_2_nac_psf/response.json): the peak of a bright star falls
+      # far below its linear prediction while the light in its apertures stays near linear, so
+      # a pointwise response does not describe it.  The star's core broadens instead.
+      # util/star_photometry/voyager_iss_star_broadening.py (results in
+      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
+      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
+      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # and fits the added variance against the star's linear predicted peak x
+      # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
+      # 40 of the 43 stars fit; 3 are left out, as clipped or with a nonpositive sum.  Onset 10.0 +- 21.6 DN and
+      # slope 6.98e-4 +- 2.4e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.126 px^2 rms over the 40 stars and 0.134 over the 30 above the onset.  The slope is
+      # carried to GEOMED pixels, the units of the kernel, by the area factor 1.381
+      # (slope_px2_per_dn 9.65e-4).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
+      # each star delivers after the bodies and rings in front of it have dimmed it, with a
+      # discrete spread of that variance, which conserves its flux, before the whole
+      # kernel convolves it, as the fit models it, and before the
+      # saturation, noise, and despike of the chain; extended sources are not touched.
+      # The narrow angle light deficit is not drawn: the light of its stars in 6 px falls to 0.52
+      # to 0.54 of the catalog zero point's at a linear predicted peak of 300 to 700 DN and 0.29
+      # above 700, and the catalog zero point is 1.67 times the linear rate.  The chapter's open
+      # items state it.
+      star_broadening:
+        linear_peak_dn_per_s_vmag0: 15515
+        onset_peak_dn: 10.0
+        slope_px2_per_dn: 9.65e-4
+      # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
+      # this camera's own RAW dark frames (shutter closed, low gain) with
+      # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
+      # (util/vgiss_dn_scale/results/read_noise.json).  The difference of two dark frames of one
+      # setting taken in a row holds the noise of both and none of their shared structure.  A
+      # pair's per-line mean of the difference gives the line component and its remainder the
+      # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
+      # are the medians of 31 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
+      # from 0.60 to 0.61 DN for the pixel component and 0.02 to 0.04 DN for the line component.
+      # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
+      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
+      # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 05 (VG2NINST.CAT).  Its low-gain
+      # flat fields, at mean levels of 35 to 170 DN, show random noise of 0.7906 DN rms on average
+      # (0.8008 with the periodic part), which includes the digitization and a part that grows
+      # with signal; high gain 2.7 DN (random, bench 1).  The report does not split the noise into
+      # line and pixel parts, and these frames are dark, so the measurement sets the values.
+      read_noise_line_dn: 0.03
+      read_noise_pixel_dn: 0.61
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 89 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 10, 9, 10, and 6 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 10, 8, 10, and 8 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_2_nac}
 
   # The center wavelength of each filter, in nm, from the filter descriptions of the
   # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
@@ -687,7 +846,7 @@ vgiss_2_nac:
       - beam_bend
       - residual_image
       - reseau_scars
-      - resample_texture
+      - despike
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -697,12 +856,12 @@ vgiss_2_nac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 narrow angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -735,7 +894,18 @@ vgiss_2_nac:
       # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
       # patch radius is the camera model's.
       reseau_scars: {positions: vgiss_2_nac, patch_radius_px: 4, mark_count: 202}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # The archive's DESPIKE step (PROCESSING.TXT: it replaces a pixel that differs by too much
+      # from its neighbors with the average of the nearest neighbors, and gives a threshold
+      # nowhere), measured 2026-12-25 on RAW against CLEANED products of 9 of this camera's frames
+      # with util/vgiss_dn_scale/measure_despike.py (util/vgiss_dn_scale/results/despike.json).
+      # It acts along the line: a pixel above both its line neighbors by a margin m over the
+      # larger is changed with a probability that rises to the plateau p_max, fitted by p_max / (1
+      # + exp(-(m - m50_dn) / width_dn)).  The margin along the line predicts a change better than
+      # the margin along the column (AUC 0.85 horizontal against 0.80 vertical), and no threshold
+      # in DN separates the changed pixels from the unchanged.  The fit covers margins of 3 to 40
+      # DN, so a pixel at 40 DN or more is left alone.  The step acts on the raw 800 by 800 grid,
+      # where the simulator draws it.
+      despike: {p_max: 0.508, m50_dn: 4.66, width_dn: 0.51, max_margin_dn: 40.0}
 
 # Voyager 2 wide-angle camera.
 vgiss_2_wac:
@@ -784,17 +954,18 @@ vgiss_2_wac:
     # chi-square against the stars' pixels falls from 22,784 for a round core to 15,831.
     # The ratio depends on the held wing: without a wing it is 1.57, and with half the fraction
     # 1.72.  Carried
-    # to GEOMED pixels with the archive's resample folded in: stretched 1.180 per raw
-    # pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json),
-    # and blurred by its bilinear interpolation (resampled_kernel of
-    # util/star_photometry/star_psf_summary.py fits the core's two sigmas and angle and the
-    # wing fraction; it matches its target to 0.55% of the peak).  The Voyager ISS chapter
-    # of the developer guide gives the fit.
+    # Stated in GEOMED pixels without the archive's resample: the raw kernel stretched by 1.180
+    # per raw pixel, the median over the frame (util/star_photometry/voyager_geomed_stretch.json):
+    # the core's sigmas 0.7438 and 0.3510 raw px give 0.877 and 0.414, r0 2 gives 2.359, and the
+    # angle and the wing fraction and index are the raw fit's.  The simulator draws the kernel on
+    # its oversampled grid, integrates it over each raw pixel's footprint, and the resample to
+    # the GEOMED grid (raw_grid, below) adds the bilinear interpolation's blur.  The Voyager
+    # ISS chapter of the developer guide gives the fit.
     kernel:
-      sigma_v: 0.660
-      sigma_u: 1.072
-      angle_deg: -34.9
-      w: 0.649
+      sigma_v: 0.414
+      sigma_u: 0.877
+      angle_deg: -34.7
+      w: 0.604
       wing: {form: moffat, r0: 2.359, n: 5.0}
     truncation_px: 16
 
@@ -837,8 +1008,10 @@ vgiss_2_wac:
   # 9 read 2.8 to 3.9 times brighter (1.3e+4 to 1.8e+4), but part of that is
   # the catalog's own error at those magnitudes (0.5 to 0.9 mag too faint), so
   # the camera's linear rate for faint stars is not settled.  The simulated
-  # vidicon is linear up to its full scale and has no compression, so it takes
-  # the rate of the V 2 to 7 stars used in navigating this camera's frames (#1709).
+  # vidicon is linear up to its full scale, so it takes the rate of the V 2 to 7
+  # stars used in navigating this camera's frames, and a bright star's core broadens
+  # with its brightness (the vidicon block's star_broadening) while its light is
+  # kept (#1709).
   star_flux:
     dn_per_s_vmag0: 6.53e+3
 
@@ -908,20 +1081,79 @@ vgiss_2_wac:
       # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
       # into the I/F of its sky.
       calibrated_sky_dn: 1.5
-      # TUNED 2026-07-17 by the realism match: the 3-frame GEOMED cohort's
-      # paired-difference sky sigma is ~0.22 DN equivalent (median 1.75e-3 I/F),
-      # placing the products in the low-gain regime of the published 0.3-0.75 DN
-      # range after GEOMED resampling smoothing.  The earlier 1.8 DN values
-      # (toward the high-gain end) overstated the cohort's measured 0.22 DN sky
-      # sigma about 9x.  0.25 DN per component (quadrature sum ~0.35 DN, the low
-      # end of the published range): the sim's 8-bit quantization floors any
-      # sub-LSB value, so the choice is anchored to the published low-gain range
-      # rather than to the (unreachable) 0.22 DN cohort estimate -- see the
-      # simulator report's known-gaps list.  3 frames is limited evidence; revisit
-      # as VGISS frames land.  The cohort holds Voyager 2 narrow angle and Voyager 1
-      # wide angle frames, so the noise values are not fitted to this camera.
-      read_noise_line_dn: 0.25
-      read_noise_pixel_dn: 0.25
+      # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
+      # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
+      # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
+      # over the line fitted below 180 DN is 0.981, 0.971, and 0.961 at predicted 175-200,
+      # 200-225, and 225-250 DN, and 0.949 at 250-300 DN where 90% of the pixels sit at the 255 DN
+      # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
+      # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
+      # draws none of it.
+      # Point sources, measured on this camera's isolated stars of Voyager 2 frames
+      # (util/star_photometry/voyager_iss_star_psf.py response;
+      # util/star_photometry/voyager_2_wac_psf/response.json): the peak of a bright star falls
+      # far below its linear prediction while the light in its apertures stays near linear, so
+      # a pointwise response does not describe it.  The star's core broadens instead.
+      # util/star_photometry/voyager_iss_star_broadening.py (results in
+      # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
+      # below 240 DN, the variance of the discrete spread (three taps per axis up to 2/3 of a
+      # render pixel squared, a variance-corrected sampled Gaussian above) the deposit is drawn
+      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # and fits the added variance against the star's linear predicted peak x
+      # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
+      # 267 of the 268 stars fit; 1 is left out, as clipped.  Onset 40.0 +- 15.6 DN and
+      # slope 2.07e-3 +- 2.6e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.186 px^2 rms over the 267 stars and 0.123 over the 47 above the onset.  The slope is
+      # carried to GEOMED pixels, the units of the kernel, by the area factor 1.391
+      # (slope_px2_per_dn 2.88e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # rate over its faint clear-filter stars (response.json).  The renderer spreads the light
+      # each star delivers after the bodies and rings in front of it have dimmed it, with a
+      # discrete spread of that variance, which conserves its flux, before the whole
+      # kernel convolves it, as the fit models it, and before the
+      # saturation, noise, and despike of the chain; extended sources are not touched.
+      star_broadening:
+        linear_peak_dn_per_s_vmag0: 1119
+        onset_peak_dn: 40.0
+        slope_px2_per_dn: 2.88e-3
+      # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
+      # this camera's own RAW dark frames (shutter closed, low gain) with
+      # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
+      # (util/vgiss_dn_scale/results/read_noise.json).  The difference of two dark frames of one
+      # setting taken in a row holds the noise of both and none of their shared structure.  A
+      # pair's per-line mean of the difference gives the line component and its remainder the
+      # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
+      # are the medians of 25 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
+      # from 0.47 to 0.50 DN for the pixel component and 0.01 to 0.09 DN for the line component.
+      # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
+      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
+      # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 04 (VG2WINST.CAT).  Its low-gain
+      # flat fields, at mean levels of 42 to 159 DN, show random noise of 0.6972 DN rms on average
+      # (0.7216 with the periodic part), which includes the digitization and a part that grows
+      # with signal; high gain 2.6 DN (random, bench 1).  The report does not split the noise into
+      # line and pixel parts, and these frames are dark, so the measurement sets the values.
+      read_noise_line_dn: 0.02
+      read_noise_pixel_dn: 0.48
+      # The raw grid the camera is read out on and the archive resamples to its GEOMED grid:
+      # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
+      # frame, which is then resampled by bilinear interpolation (the archive's own, see
+      # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv; util/reseau/build_reseau_positions.py).
+      # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 0, 17, 11, and 22 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 0, 17, 10, and 21 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
+      raw_grid: {size_px: 800, positions: vgiss_2_wac}
 
   # The center wavelength of each filter, in nm, from the filter descriptions of the
   # Voyager ISS volumes (VGISS_5101, VGISS_6101, VGISS_7201, and VGISS_8201,
@@ -960,7 +1192,7 @@ vgiss_2_wac:
       - beam_bend
       - residual_image
       - reseau_scars
-      - resample_texture
+      - despike
     # Why validation fails a scene that asks for one of these modes.  The vidicon DN
     # chain has no fixed-pattern stage, so the mode would render nothing (#935).
     # The reason is the same for all four cameras.
@@ -970,12 +1202,12 @@ vgiss_2_wac:
     # instrument_defaults turns on.
     instrument_defaults:
       banding: {probability: 1.0}
-    # Per-mode shape defaults, estimated, all GEOMED-level: the beam-bend limb
+    # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
-    # residual image, the readout dark, the reseau-removal
-    # scars on the ~57-px lattice, and the GEOMED resample texture (blank border
-    # + missing-line interpolation banding).  The beam bend, residual image, readout
-    # dark, reseau patch, and resample values describe each camera's own vidicon and
+    # residual image, the readout dark, and the reseau-removal
+    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
+    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 wide angle camera; the values are the camera model's.
     shape_defaults:
       # The edited (IM) modes downlink a centered band of each line: 608, 440,
@@ -1006,4 +1238,15 @@ vgiss_2_wac:
       # which agree to under 1 pixel; util/reseau/build_reseau_positions.py).  The
       # patch radius is the camera model's.
       reseau_scars: {positions: vgiss_2_wac, patch_radius_px: 4, mark_count: 202}
-      resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
+      # The archive's DESPIKE step (PROCESSING.TXT: it replaces a pixel that differs by too much
+      # from its neighbors with the average of the nearest neighbors, and gives a threshold
+      # nowhere), measured 2026-12-25 on RAW against CLEANED products of 43 of this camera's
+      # frames with util/vgiss_dn_scale/measure_despike.py
+      # (util/vgiss_dn_scale/results/despike.json).  It acts along the line: a pixel above both
+      # its line neighbors by a margin m over the larger is changed with a probability that rises
+      # to the plateau p_max, fitted by p_max / (1 + exp(-(m - m50_dn) / width_dn)).  The margin
+      # along the line predicts a change better than the margin along the column (AUC 0.89
+      # horizontal against 0.82 vertical), and no threshold in DN separates the changed pixels
+      # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
+      # left alone.  The step acts on the raw 800 by 800 grid, where the simulator draws it.
+      despike: {p_max: 0.460, m50_dn: 5.61, width_dn: 0.54, max_margin_dn: 40.0}

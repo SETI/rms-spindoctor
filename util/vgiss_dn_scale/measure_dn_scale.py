@@ -3,6 +3,8 @@
 Usage::
 
     python util/vgiss_dn_scale/measure_dn_scale.py [--out-dir DIR]
+    python util/vgiss_dn_scale/measure_dn_scale.py --response [--out-dir DIR]
+    python util/vgiss_dn_scale/measure_dn_scale.py --read-noise [--out-dir DIR]
 
 Source: the RAW, CLEANED, and CALIB products of the Voyager ISS PDS3 volumes
 (``$PDS3_HOLDINGS_DIR/volumes/VGISS_*``), selected through each volume's ``INDEX.LBL`` read
@@ -46,15 +48,35 @@ Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
 
 * ``frames.csv``: one row per fitted frame, including the rejected ones with the reason.
 * ``dn_scale.json``: the per-camera fitted value, its scatter, and its exponent test.
+
+**Response at high signal.**  ``--response`` reads the kept frames of ``frames.csv`` again and
+compares each frame's raw DN with the line fitted below :data:`SATURATION_MARGIN_DN`, over the
+whole range up to the 255 DN full scale (:func:`_frame_response`).  The ratio of raw signal
+(raw DN less the frame's fitted bias) to the line's signal, binned by the line's predicted DN
+(:data:`RESPONSE_EDGES_DN`), is the camera's response to extended sources.  The archive's own
+light-transfer curve of each camera and filter is read from the ``FICOR77_*.DAT`` calibration
+files of volumes VGISS_5120 and VGISS_5214 (:func:`read_light_transfer`) and written beside it.
+Both go to ``response.json``.
+
+**Read noise.**  ``--read-noise`` measures each camera's vidicon read noise on pairs of the
+archive's dark frames (``TARGET_NAME`` DARK, shutter closed, low gain) taken in a row with one
+setting, on the RAW product, ahead of every resample.  The difference of a pair holds the
+noise of both frames and none of their shared structure.  A pair's per-line mean of the
+difference gives the line component and its remainder the pixel component
+(:func:`_pair_noise`); each is corrected for the 8-bit quantization of the two frames
+(:func:`_unquantized_sigma`) and written, with its spread over pairs, to ``read_noise.json``.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import json
 import math
+import multiprocessing
 import os
+import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -63,6 +85,7 @@ import cspyce
 import numpy as np
 import pdsparser
 import pdstable
+from scipy import special as scipy_special
 
 #: The reference Sun distance, in AU, for normalizing the per-camera value.
 REFERENCE_SUN_DISTANCE_AU = 9.5
@@ -74,6 +97,46 @@ SATURATION_MARGIN_DN = 180
 #: Pixels below this raw DN are excluded: they sit within the dark and bias level, where
 #: the archive's dark subtraction dominates the I/F.
 FLOOR_DN = 25
+
+#: Edges, in DN of the fitted line's prediction, of the bins of the response at high signal.
+RESPONSE_EDGES_DN = (25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 300, 400)
+
+#: A raw DN at this value is clipped by the 8-bit ADC, so a pixel at it is counted as saturated.
+FULL_SCALE_DN = 255
+
+#: A pixel's predicted signal above the bias must exceed this for its ratio to be taken.
+MIN_SIGNAL_DN = 10.0
+
+#: The fewest pixels a frame's bin needs to enter the response.
+MIN_BIN_PIXELS = 200
+
+#: The ratio of a ``FICOR77`` calibration file's stored values to raw DN.  The file stores the
+#: mean of nine frames at ten luminances, in units that put its brightest level near 8 times the
+#: 255 DN full scale; :func:`read_light_transfer` divides by this, and ``response.json`` carries
+#: the check against the frames' own raw DN.
+LIGHT_TRANSFER_DN_SCALE = 8.0
+
+#: One tick of the flight data system clock, which numbers the frames (``C`` and 7 digits).
+FDS_TICK_SEC = 48.0
+
+#: The frames in one leading unit of a Voyager image number (its last two digits count 0 to 59;
+#: see ``_SCLK_MODULI`` in ``spindoctor.obs.obs_inst_voyager_iss``).
+FRAMES_PER_CLOCK_UNIT = 60
+
+#: Dark frames of one setting taken within this many seconds of each other form a pair.
+DARK_PAIR_MAX_GAP_SEC = 1800.0
+
+#: The most pairs each (camera, scan rate) takes.
+MAX_DARK_PAIRS = 12
+
+#: A pixel of a pair's difference beyond this many standard deviations is a spike and is left out.
+DARK_CLIP_SIGMAS = 4.0
+
+#: A pair needs at least this many usable lines.
+MIN_DARK_LINES = 400
+
+#: A line with more than this fraction of zero raw DN is a lost line and is left out.
+LOST_LINE_FRACTION = 0.1
 
 #: The CALIB product is a 16-bit integer, so a count this close to its limit is clipped.
 CALIB_CLIP_COUNTS = 32700
@@ -353,6 +416,264 @@ def _frame_fit(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _frame_response(row: dict[str, Any], k_dn_per_if: float, bias_dn: float) -> dict[str, Any]:
+    """One frame's raw signal over the fitted line's signal, binned by the line's prediction.
+
+    The line is the frame's own fit (:func:`_frame_fit`), made below ``SATURATION_MARGIN_DN``;
+    this reads every pixel up to the full scale.  A pixel is used under the same conditions
+    as the fit except the saturation margin: the RAW and CLEANED products agree, it lies off the
+    border, and its CALIB count is not clipped.
+
+    Parameters:
+        row: The frame's candidate row (``frame``, ``path``).
+        k_dn_per_if: The frame's fitted DN per unit I/F.
+        bias_dn: The frame's fitted bias, in raw DN.
+
+    Returns:
+        For each bin of ``RESPONSE_EDGES_DN``, a dict with the pixel count, the median raw
+        signal over the line's signal, and the fraction of pixels at the full scale.
+    """
+    frame, directory = row['frame'], row['path']
+    raw = _read(directory, frame, 'RAW').astype(float)
+    cleaned = _read(directory, frame, 'CLEANED').astype(float)
+    label = pdsparser.PdsLabel.from_file(directory / f'{frame}_CALIB.LBL')
+    counts = _read(directory, frame, 'CALIB').astype(float)
+    calib = counts * float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR'])
+    valid = (raw == cleaned) & (np.abs(counts) < CALIB_CLIP_COUNTS)
+    valid[:BORDER_PX] = valid[-BORDER_PX:] = False
+    valid[:, :BORDER_PX] = valid[:, -BORDER_PX:] = False
+    predicted = bias_dn + k_dn_per_if * calib
+    bins = []
+    for low, high in itertools.pairwise(RESPONSE_EDGES_DN):
+        use = (
+            valid & (predicted >= low) & (predicted < high) & (predicted - bias_dn > MIN_SIGNAL_DN)
+        )
+        count = int(use.sum())
+        entry: dict[str, Any] = {'low': low, 'high': high, 'pixels': count}
+        if count >= MIN_BIN_PIXELS:
+            ratio = (raw[use] - bias_dn) / (predicted[use] - bias_dn)
+            entry['median_ratio'] = float(np.median(ratio))
+            entry['saturated_fraction'] = float(np.mean(raw[use] >= FULL_SCALE_DN))
+            entry['median_predicted_dn'] = float(np.median(predicted[use]))
+        bins.append(entry)
+    return {'bins': bins}
+
+
+def _header_value(header: str, pattern: str) -> str:
+    """The first group of ``pattern`` in a VICAR header, or a ValueError that cites the pattern."""
+    found = re.search(pattern, header)
+    if found is None:
+        raise ValueError(f'VICAR header has no match for {pattern}')
+    return found.group(1)
+
+
+def read_light_transfer(path: Path) -> dict[str, Any]:
+    """Read one ``FICOR77`` calibration file's light-transfer curve, averaged over the pixels.
+
+    The file is a VICAR product whose header gives ``NUM_DATA_PTS`` and ``LUM_VALUES``, the
+    luminances of the flat fields; the data are, for each of the 800 by 800 pixels, the stored
+    value at each luminance (``NSAMPS_REC`` pixels of ``NUM_DATA_PTS`` values per record,
+    16-bit little-endian), after a header of ``BUFSIZ`` bytes.  Values are divided by
+    :data:`LIGHT_TRANSFER_DN_SCALE` to be raw DN.
+
+    Parameters:
+        path: The calibration file.
+
+    Returns:
+        The luminances, the mean raw DN at each (including the dark level), and the file's
+        ``DEF_SCALE_FACTOR``.
+    """
+    raw = path.read_bytes()
+    header_bytes = int(_header_value(raw[:6400].decode('latin1'), r'BUFSIZ=(\d+)'))
+    header = raw[:header_bytes].decode('latin1')
+    points = int(_header_value(header, r'NUM_DATA_PTS=(\d+)'))
+    per_record = int(_header_value(header, r'NSAMPS_REC=(\d+)'))
+    luminance = [float(x) for x in _header_value(header, r'LUM_VALUES=\(([^)]*)\)').split(',')]
+    luminance = luminance[:points]
+    if len(luminance) < points or np.any(np.diff(luminance) <= 0.0):
+        raise ValueError(f'{path.name} lists luminances that do not increase: {luminance}')
+    values = np.frombuffer(raw[header_bytes:], dtype='<i2').reshape(-1, per_record, points)
+    mean_dn = values.astype(float).mean(axis=(0, 1)) / LIGHT_TRANSFER_DN_SCALE
+    return {
+        'luminance': luminance,
+        'mean_dn': [float(x) for x in mean_dn],
+        'default_scale_factor': float(_header_value(header, r'DEF_SCALE_FACTOR=([\d.]+)')),
+    }
+
+
+def _quantized_variance(sigma: float) -> float:
+    """The variance of ``round(mu + n)`` for Gaussian ``n`` of ``sigma``, over a uniform ``mu``.
+
+    The two frames of a pair are digitized from the same stored charge, so a pair's difference
+    has twice this variance.  It is ``sigma**2 + 1/12`` for ``sigma`` near 1 and above, and falls
+    to 0 as ``sigma`` does.
+    """
+    if sigma <= 0.0:
+        return 0.0
+    mu = (np.arange(64) + 0.5) / 64.0
+    k = np.arange(-(math.ceil(5.0 * sigma) + 2), math.ceil(5.0 * sigma) + 3)
+    upper = scipy_special.ndtr((k[None, :] + 0.5 - mu[:, None]) / sigma)
+    lower = scipy_special.ndtr((k[None, :] - 0.5 - mu[:, None]) / sigma)
+    prob = (upper - lower) / (upper - lower).sum(axis=1, keepdims=True)
+    mean = prob @ k
+    return float(np.mean(prob @ (k.astype(float) ** 2) - mean**2))
+
+
+def _unquantized_sigma(variance: float) -> float:
+    """The Gaussian sigma whose 8-bit digitization has ``variance`` (bisection)."""
+    if variance <= 0.0:
+        return 0.0
+    low, high = 0.0, math.sqrt(variance) + 1.0
+    for _ in range(60):
+        mid = 0.5 * (low + high)
+        if _quantized_variance(mid) < variance:
+            low = mid
+        else:
+            high = mid
+    return 0.5 * (low + high)
+
+
+def _pair_noise(first: np.ndarray, second: np.ndarray) -> dict[str, float]:
+    """The line and pixel read noise of two frames of one setting, in raw DN.
+
+    Parameters:
+        first: The first RAW frame.
+        second: The second RAW frame of the same setting.
+
+    Returns:
+        An empty dict when fewer than ``MIN_DARK_LINES`` lines are usable; otherwise
+        ``line_dn`` and ``pixel_dn``, the sigma of Gaussian noise before the 8-bit digitization
+        (an exact zero when the observed variance is below what digitizing a quiet frame alone
+        gives), and ``pixel_observed_dn``, the digitized pixel component's standard deviation.
+    """
+    diff = first.astype(float) - second.astype(float)
+    ok = (first > 0) & (second > 0) & (first < FULL_SCALE_DN) & (second < FULL_SCALE_DN)
+    ok[:BORDER_PX] = ok[-BORDER_PX:] = False
+    ok[:, :BORDER_PX] = ok[:, -BORDER_PX:] = False
+    lost = ((first == 0).mean(axis=1) > LOST_LINE_FRACTION) | (
+        (second == 0).mean(axis=1) > LOST_LINE_FRACTION
+    )
+    ok[lost] = False
+    if not ok.any():
+        return {}
+    for _ in range(3):
+        center = float(np.median(diff[ok]))
+        spread = float(np.std(diff[ok]))
+        ok &= np.abs(diff - center) < DARK_CLIP_SIGMAS * spread
+    counts = ok.sum(axis=1)
+    lines = counts > 0.5 * ok.shape[1]
+    if lines.sum() < MIN_DARK_LINES:
+        return {}
+    line_mean = np.where(
+        counts > 0, np.where(ok, diff, 0.0).sum(axis=1) / np.maximum(counts, 1), 0.0
+    )
+    residual = (diff - line_mean[:, None])[ok & lines[:, None]]
+    pixels_per_line = float(counts[lines].mean())
+    pixel_var = float(np.mean(residual**2)) * pixels_per_line / (pixels_per_line - 1.0) / 2.0
+    line_var = float(np.var(line_mean[lines])) / 2.0 - pixel_var / pixels_per_line
+    return {
+        'pixel_observed_dn': math.sqrt(pixel_var),
+        'pixel_dn': _unquantized_sigma(pixel_var),
+        'line_dn': math.sqrt(max(line_var, 0.0)),
+    }
+
+
+def _clock_frames(image_id: str) -> int:
+    """The frames since clock zero of an image number: 60 frames in each leading clock unit."""
+    return int(image_id[1:6]) * FRAMES_PER_CLOCK_UNIT + int(image_id[6:8])
+
+
+def _dark_pairs(
+    rows: list[dict[str, Any]],
+) -> dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]]:
+    """Consecutive dark frames of one setting, per (camera, scan rate), spread over the mission.
+
+    Parameters:
+        rows: The index rows of the readable volumes.
+
+    Returns:
+        For each (camera, scan rate), at most ``MAX_DARK_PAIRS`` pairs of rows.
+    """
+    groups: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        camera = CAMERAS.get((row['host'], row['instrument']))
+        if (
+            camera is None
+            or row['target'] != 'DARK'
+            or row['gain'] != 'LOW'
+            or row['edit'] != '1:1'
+            or row['shutter'] != 'BODARK'
+        ):
+            continue
+        key = (camera, row['scan'], row['volume'], row['filter'], str(row['exposure_sec']))
+        groups[key].append(row)
+    pairs: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
+    for key, members in sorted(groups.items()):
+        members.sort(key=lambda r: r['frame'])
+        for first, second in itertools.pairwise(members):
+            gap = FDS_TICK_SEC * (_clock_frames(second['frame']) - _clock_frames(first['frame']))
+            if gap <= DARK_PAIR_MAX_GAP_SEC:
+                pairs[(key[0], key[1])].append((first, second))
+                break
+    return {
+        k: [v[i] for i in list(dict.fromkeys(_spread_order(len(v))))[:MAX_DARK_PAIRS]]
+        if len(v) > MAX_DARK_PAIRS
+        else v
+        for k, v in pairs.items()
+    }
+
+
+def _pair_job(job: tuple[str, str, Path, str, Path, str]) -> dict[str, Any]:
+    """The noise of one pair of dark frames (a picklable wrapper for the worker pool).
+
+    The job holds each frame's own directory, since a pair can span two of them.
+    """
+    camera, scan, first_dir, first, second_dir, second = job
+    out = _pair_noise(_read(first_dir, first, 'RAW'), _read(second_dir, second, 'RAW'))
+    return {'camera': camera, 'scan': scan, 'first': first, 'second': second, **out}
+
+
+def _main_read_noise(holdings: Path, out_dir: Path) -> None:
+    """Measure each camera's read noise on dark-frame pairs and write ``read_noise.json``."""
+    rows, _skipped = _load_rows(holdings)
+    jobs = [
+        (camera, scan, first['path'], first['frame'], second['path'], second['frame'])
+        for (camera, scan), pairs in sorted(_dark_pairs(rows).items())
+        for first, second in pairs
+    ]
+    with multiprocessing.Pool(RESPONSE_WORKERS) as pool:
+        results = [r for r in pool.map(_pair_job, jobs, chunksize=2) if 'pixel_dn' in r]
+    cameras: dict[str, Any] = {}
+    for camera in sorted({r['camera'] for r in results}):
+        entry: dict[str, Any] = {}
+        for scan in sorted({r['scan'] for r in results if r['camera'] == camera}):
+            group = [r for r in results if r['camera'] == camera and r['scan'] == scan]
+            entry[scan] = {'pairs': len(group)}
+            for name in ('pixel_dn', 'line_dn', 'pixel_observed_dn'):
+                values = np.array([r[name] for r in group])
+                entry[scan][name] = {
+                    'median': float(np.median(values)),
+                    'p16': float(np.percentile(values, 16)),
+                    'p84': float(np.percentile(values, 84)),
+                }
+        pooled = [r for r in results if r['camera'] == camera]
+        entry['all_scan_rates'] = {
+            'pairs': len(pooled),
+            **{
+                name: float(np.median([r[name] for r in pooled]))
+                for name in ('pixel_dn', 'line_dn', 'pixel_observed_dn')
+            },
+        }
+        cameras[camera] = entry
+    summary = {
+        'unit': 'raw DN, before the 8-bit digitization',
+        'cameras': cameras,
+        'pairs': results,
+    }
+    (out_dir / 'read_noise.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
+    print(json.dumps({'cameras': cameras}, indent=2, sort_keys=True))
+
+
 def _furnish_ephemeris() -> None:
     """Load the leapseconds kernel and the planetary ephemeris."""
     spice = Path(os.environ['OOPS_RESOURCES']) / 'SPICE' / 'General'
@@ -500,12 +821,107 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+#: The raw DN below which a light-transfer curve's points set its linear slope.
+LINEAR_RANGE_DN = 100.0
+
+#: The most holdings readers at once.
+RESPONSE_WORKERS = 4
+
+
+def _response_job(job: tuple[dict[str, Any], float, float]) -> dict[str, Any]:
+    """The response of one frame (a picklable wrapper for the worker pool)."""
+    row, k_dn_per_if, bias_dn = job
+    return {
+        'camera': row['camera'],
+        'frame': row['frame'],
+        **_frame_response(row, k_dn_per_if, bias_dn),
+    }
+
+
+def _light_transfer_ratio(curve: dict[str, Any]) -> list[float]:
+    """The curve's signal over the line through its points below ``LINEAR_RANGE_DN``."""
+    lum = np.array(curve['luminance'])
+    dn = np.array(curve['mean_dn']) - curve['mean_dn'][0]
+    low = (dn > 0.0) & (dn < LINEAR_RANGE_DN)
+    slope = float((dn[low] * lum[low]).sum() / (lum[low] ** 2).sum())
+    return [float(x) for x in dn[1:] / (slope * lum[1:])]
+
+
+def _main_response(holdings: Path, out_dir: Path) -> None:
+    """Measure the response at high signal on the kept frames and read the archive's curves."""
+    with open(out_dir / 'frames.csv', newline='') as handle:
+        kept = [r for r in csv.DictReader(handle) if r['status'] == 'ok']
+    volumes = {v.name: v for v in _volume_dirs(holdings)}
+    jobs = []
+    for r in kept:
+        directory = volumes[r['volume']] / 'DATA' / f'{r["frame"][:6]}XX'
+        row = {'camera': r['camera'], 'frame': r['frame'], 'path': directory}
+        jobs.append((row, float(r['k_dn_per_if']), float(r['bias_dn'])))
+    with multiprocessing.Pool(RESPONSE_WORKERS) as pool:
+        results = pool.map(_response_job, jobs, chunksize=4)
+    cameras: dict[str, Any] = {}
+    for camera in sorted({res['camera'] for res in results}):
+        frames = [res for res in results if res['camera'] == camera]
+        bins = []
+        for index, (low, high) in enumerate(itertools.pairwise(RESPONSE_EDGES_DN)):
+            entries = [f['bins'][index] for f in frames if 'median_ratio' in f['bins'][index]]
+            entry: dict[str, Any] = {'low': low, 'high': high, 'frames': len(entries)}
+            if entries:
+                entry['pixels'] = sum(e['pixels'] for e in entries)
+                entry['median_ratio'] = float(np.median([e['median_ratio'] for e in entries]))
+                entry['median_predicted_dn'] = float(
+                    np.median([e['median_predicted_dn'] for e in entries])
+                )
+                entry['saturated_fraction'] = float(
+                    sum(e['saturated_fraction'] * e['pixels'] for e in entries) / entry['pixels']
+                )
+            bins.append(entry)
+        cameras[camera] = {'frames': len(frames), 'bins': bins}
+    curves = {}
+    cam_of = {
+        'VG1_NA': 'vgiss_1_nac',
+        'VG1_WA': 'vgiss_1_wac',
+        'VG2_NA': 'vgiss_2_nac',
+        'VG2_WA': 'vgiss_2_wac',
+    }
+    for path in sorted(
+        holdings.glob('volumes/VGISS_5xxx/VGISS_5[12][12][04]/CALIB/MIPL/FICOR77_*.DAT')
+    ):
+        stem = path.stem.removeprefix('FICOR77_')
+        try:
+            curve = read_light_transfer(path)
+        except ValueError:
+            continue  # the file's luminance list is not a usable curve
+        curve['signal_over_linear'] = _light_transfer_ratio(curve)
+        curves[f'{cam_of[stem[:6]]}/{stem[7:]}'] = curve
+    summary = {
+        'unit': 'raw signal over the line fitted below SATURATION_MARGIN_DN',
+        'cameras': cameras,
+        'archive_light_transfer': curves,
+    }
+    (out_dir / 'response.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
+    print(json.dumps(summary, indent=2, sort_keys=True))
+
+
 def main() -> None:
     """Select the frames, fit each, and write the per-frame table and the summary."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--out-dir', type=Path, default=Path(__file__).parent / 'results')
+    parser.add_argument(
+        '--response', action='store_true', help='measure the response at high signal'
+    )
+    parser.add_argument(
+        '--read-noise', action='store_true', help='measure the read noise on dark-frame pairs'
+    )
     args = parser.parse_args()
     holdings = Path(os.environ['PDS3_HOLDINGS_DIR'])
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    if args.response:
+        _main_response(holdings, args.out_dir)
+        return
+    if args.read_noise:
+        _main_read_noise(holdings, args.out_dir)
+        return
     rows, skipped = _load_rows(holdings)
     _furnish_ephemeris()
     chosen: list[dict[str, Any]] = []
@@ -518,7 +934,6 @@ def main() -> None:
             row.update(_frame_fit(row))
             good += row['status'] == 'ok'
             chosen.append(row)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
     fields = [
         'camera',
         'filter',

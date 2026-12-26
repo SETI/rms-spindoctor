@@ -65,6 +65,8 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 import numpy as np
 
+from spindoctor.sim.instruments.catalog import instrument_entry
+from spindoctor.sim.render.raw_grid import RawGridMap, integrate_to_raw, raw_grid_map
 from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.support.types import NDArrayFloatType
 
@@ -282,6 +284,9 @@ class SimFrame:
             The radiance stage fills it when the settings call for differential smear
             (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`),
             and the optics stage's smear consumes it and sets it back to None.
+        raw_grid: The map of a camera whose full frame the downsample stage carried to the
+            camera's raw grid, or None.  While it is set the planes are on the raw grid and
+            the telemetry stage resamples them back to the detector grid.
     """
 
     signal: NDArrayFloatType
@@ -292,6 +297,7 @@ class SimFrame:
     truth: dict[str, Any] = field(default_factory=dict)
     margin: int = 0
     layers: RadianceLayers | None = None
+    raw_grid: RawGridMap | None = None
 
     @property
     def frame_shape(self) -> tuple[int, int]:
@@ -457,6 +463,29 @@ def _covering_index_map(index_map: Any, factor: int) -> Any:
     return np.where(empty > best_count, np.asarray(0, dtype=dtype), best_label)
 
 
+def _frame_raw_grid(frame: SimFrame) -> RawGridMap | None:
+    """The raw-grid map of a frame the downsample stage carries to the camera's raw grid.
+
+    A camera whose vidicon chain states a raw grid has a full frame carried there: a scene
+    whose frame is not the camera's native product frame (a subframe) has no place on the
+    camera's raw grid and is drawn on its own grid.
+
+    Parameters:
+        frame: The frame about to be downsampled.
+
+    Returns:
+        The camera's map, or None for a frame drawn on its own grid.
+    """
+    entry = instrument_entry(frame.scene.instrument)
+    vidicon = entry.detector.vidicon
+    if vidicon is None or vidicon.raw_grid is None:
+        return None
+    native = entry.native_frame_size_px
+    if (frame.scene.size_v, frame.scene.size_u) != (native, native):
+        return None
+    return raw_grid_map(vidicon.raw_grid.positions, vidicon.raw_grid.size_px, native)
+
+
 def downsample_to_detector(frame: SimFrame) -> None:
     """Cut the frame out of the planes, then box-downsample it to the detector grid.
 
@@ -471,11 +500,28 @@ def downsample_to_detector(frame: SimFrame) -> None:
     scalars convert through :meth:`RenderGrid.to_detector`.  On a grid with factor 1
     the downsample only cuts the frame out.
 
+    A frame that the camera's vidicon chain draws on its raw grid (see
+    :mod:`spindoctor.sim.render.raw_grid`) is carried there instead: each raw pixel takes
+    the mean of the planes over its footprint, the planes are then on the raw grid, and the
+    frame records the map for the telemetry stage, which resamples it to the detector grid.
+
     Parameters:
         frame: The frame to downsample in place.
     """
     grid = frame.grid
     factor = grid.factor
+    rmap = _frame_raw_grid(frame)
+    if rmap is not None:
+        box = frame.frame_box
+        frame.signal, frame.point_e = integrate_to_raw(
+            frame.signal[box], frame.point_e[box], rmap, factor=factor
+        )
+        frame.margin = 0
+        frame.raw_grid = rmap
+        frame.grid = grid.on_detector()
+        if factor != 1:
+            _downsample_truth(frame.truth, grid)
+        return
     if factor == 1:
         crop_to_frame(frame)
         return

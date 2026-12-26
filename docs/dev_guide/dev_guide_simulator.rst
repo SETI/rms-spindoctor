@@ -197,7 +197,7 @@ relative to ``sim/render/``):
    * - ``telemetry/artifacts.py``
      - Telemetry-stage artifacts beyond packet loss: lossy DCT compression
        blockiness and the scars of a ground pipeline's geometric correction
-       (reseau-removal patches at a camera's reseau marks and the resample texture).
+       (reseau-removal patches at a camera's reseau marks).
    * - ``feature_loci.py``
      - Navigation-feature loci (body / ring rows, limb and star pixels)
        extracted from the frame truth for adversarial artifact placement.
@@ -1950,6 +1950,13 @@ The keys of an entry, all directly under the instrument's top-level key:
          stated.
        * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
          in place of ``calibrated_sky_if``.
+       * ``star_broadening``, optional: the broadening of a bright star's core, drawn
+         with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
+         magnitude-0 star would have per second through the clear filter if it kept the
+         faint stars' linear response), ``onset_peak_dn``, and ``slope_px2_per_dn`` (the
+         variance added per DN of linear predicted peak above the onset, in GEOMED pixels
+         squared). A camera whose point-source response is unmeasured leaves it out and
+         its stars keep the kernel's width.
 
        Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
@@ -2274,8 +2281,8 @@ entries.
      - reseau-removal smudges at the camera's reseau marks (archive processing)
      - vgiss_*
      - ``probability``
-   * - ``resample_texture``
-     - geometric resample warp, blank border, and missing-line interpolation
+   * - ``despike``
+     - pixels sharply brighter than both line neighbors replaced by their mean
        (archive processing)
      - vgiss_*
      - ``probability``
@@ -2291,8 +2298,13 @@ finds each mode's applier in
 which compression and the block and line losses leave clean. Lossy compression comes
 next (a codec compresses, then packets drop), then the structured losses, then the
 archive-processing scars, applied after the losses: the marks a ground
-pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`).
+pipeline leaves when it removes reseau marks and replaces spikes (see
+:doc:`instruments/voyager_iss`). A camera that draws its frame on its raw grid applies
+these two before the losses, on the raw grid, where the archive does, and the stage resamples
+the frame to the camera's product grid between them and the losses. On the raw grid the scars
+sit at the raw columns of the positions table the scene sets. The resample leaves the product's
+border at the missing-data marker, and line garble and pixel spikes write only to covered
+pixels, so their truth records list the pixels they changed.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -6616,9 +6628,9 @@ before packets drop, leaving any commanded ``truth_window`` clean; on a calibrat
 frame it quantizes the DN the spacecraft transmitted, pedestal included, and maps
 the result back to I/F, so its ``scale_factor`` step is in DN on every frame), and
 the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
-pipeline removed the reseau marks, at the camera's own mark positions) then
-``resample_texture`` (the warp, blank border, and missing-line interpolation
-banding of the pipeline's geometric resample). :doc:`instruments/voyager_iss`
+pipeline removed the reseau marks, at the camera's own mark positions), then
+``despike`` (the pipeline's replacement of a pixel sharply brighter than both its line
+neighbors by their mean, with the camera's measured probability). :doc:`instruments/voyager_iss`
 gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
@@ -8870,8 +8882,7 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 62 minutes (3,715 seconds), with other heavy runs
-sharing the machine.  ``--skip-law-study`` leaves the study out.
+committed record of 2026-12-26 took 65 minutes (3,895 seconds).  ``--skip-law-study`` leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the

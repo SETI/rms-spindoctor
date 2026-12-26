@@ -10,9 +10,11 @@ all.  They also check that clearing the sky's cache empties it.
 from typing import Any
 
 import numpy as np
+import pytest
 
 from spindoctor.sim.render.radiance import sky as sky_module
 from spindoctor.sim.render.radiance.sky import clear_sky_caches, render_sky_counts
+from spindoctor.sim.render.radiance.stars import CoreBroadening
 from spindoctor.sim.render.stages import RenderGrid
 
 # A frame this size holds a few hundred sky stars at the density below.
@@ -160,3 +162,65 @@ def test_a_flat_law_loses_its_stars_to_a_limit_at_the_cutoff() -> None:
     """A bright limit at the cutoff leaves a flat law's equal-magnitude stars out."""
     plane = _sky_plane(0, law=_FLAT, bright_limit_mag=_SKY['faint_cutoff_mag'])
     assert float(plane.sum()) == 0.0
+
+
+# A broadening whose onset a magnitude-0 star of the test zero point is well above: its
+# variance is 19.6 px squared, a sigma of 4.4 px.
+_BROADENING = CoreBroadening(peak_dn_per_flux=1.0, onset_peak_dn=20.0, slope_px2_per_dn=0.02)
+_LIGHT = (_BROADENING, 1000.0, 1.0)
+
+
+def _beyond_the_frame(
+    mags: list[float], v: float, *, light: Any, density: float = 0.0
+) -> tuple[Any, ...]:
+    """The stars kept by the sky beyond the frame, from frame stars placed above the plane."""
+    stars = (np.array(mags), np.full(len(mags), v), np.full(len(mags), 20.0))
+    return sky_module._sky_beyond_the_frame(
+        stars,
+        (_SIZE, _SIZE),
+        seed=7,
+        star_density=density,
+        b=0.34,
+        bright_mag=-2.0,
+        faint_cutoff_mag=10.0,
+        rotation_deg=0.0,
+        grid=RenderGrid((_SIZE, _SIZE)),
+        psf_sigma=0.0,
+        margin=0,
+        shift=(0.0, 0.0),
+        light=light,
+    )
+
+
+def test_a_bright_star_just_outside_the_plane_contributes_its_broadened_light() -> None:
+    """A star whose broadening reaches the plane is kept, and a faint one at its place is not."""
+    kept_mags, _kept_v, _kept_u = _beyond_the_frame([0.0, 10.0], -8.0, light=_LIGHT)
+    assert kept_mags.tolist() == [0.0]
+
+
+def test_a_bare_deposit_does_not_reach_a_star_that_far_outside_the_plane() -> None:
+    """Without the camera's broadening the same star is outside the deposit's reach."""
+    kept_mags, _kept_v, _kept_u = _beyond_the_frame([0.0, 10.0], -8.0, light=(None, 1000.0, 1.0))
+    assert kept_mags.size == 0
+
+
+def test_the_tiles_drawn_reach_as_far_as_the_brightest_star_is_broadened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The tile range grows by the reach of the broadening at the bright magnitude."""
+    reaches: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    real = sky_module._tile_stars
+
+    def spy(size: Any, reach_v: Any, reach_u: Any, **kwargs: Any) -> Any:
+        """Record the range the tiles must cover."""
+        reaches.append((reach_v, reach_u))
+        return real(size, reach_v, reach_u, **kwargs)
+
+    monkeypatch.setattr(sky_module, '_tile_stars', spy)
+    _beyond_the_frame([], -8.0, light=(None, 1000.0, 1.0), density=0.1)
+    _beyond_the_frame([], -8.0, light=_LIGHT, density=0.1)
+    bare, wide = reaches
+    # A magnitude -2 star deposits 6.3 times the flux of a magnitude 0 one: its broadening
+    # variance is 0.02 * (6310 - 20), which carries its light 4 * 11.2 + 1 pixels further.
+    assert bare[0][0] - wide[0][0] == pytest.approx(46.0)
+    assert wide[0][1] - bare[0][1] == pytest.approx(46.0)

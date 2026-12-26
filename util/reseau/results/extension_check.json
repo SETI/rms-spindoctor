@@ -1,0 +1,154 @@
+{
+  "vgiss_1_nac": {
+    "frames": 40,
+    "hull_only_wrong_median": 4004.5,
+    "lit_frames": 12,
+    "outside_hull_pixels_median": 81291.0,
+    "real_constant_rows_median": 12.5,
+    "real_fill_width_px": {
+      "bottom": {
+        "max": 12,
+        "median": 11.0,
+        "min": 9
+      },
+      "left": {
+        "max": 12,
+        "median": 10.0,
+        "min": 9
+      },
+      "right": {
+        "max": 17,
+        "median": 16.0,
+        "min": 15
+      },
+      "top": {
+        "max": 18,
+        "median": 3.0,
+        "min": 2
+      }
+    },
+    "sim_constant_rows": 15,
+    "sim_uncovered_width_px": {
+      "bottom": 12,
+      "left": 10,
+      "right": 17,
+      "top": 5
+    },
+    "spline_wrong_median": 215.0,
+    "white_noise_factor": 0.6666966093074849
+  },
+  "vgiss_1_wac": {
+    "frames": 40,
+    "hull_only_wrong_median": 6493.5,
+    "lit_frames": 30,
+    "outside_hull_pixels_median": 81322.0,
+    "real_constant_rows_median": 13.0,
+    "real_fill_width_px": {
+      "bottom": {
+        "max": 14,
+        "median": 12.0,
+        "min": 11
+      },
+      "left": {
+        "max": 3,
+        "median": 2.0,
+        "min": 2
+      },
+      "right": {
+        "max": 7,
+        "median": 7.0,
+        "min": 6
+      },
+      "top": {
+        "max": 4,
+        "median": 2.0,
+        "min": 1
+      }
+    },
+    "sim_constant_rows": 16,
+    "sim_uncovered_width_px": {
+      "bottom": 14,
+      "left": 5,
+      "right": 8,
+      "top": 4
+    },
+    "spline_wrong_median": 392.5,
+    "white_noise_factor": 0.6668918601848175
+  },
+  "vgiss_2_nac": {
+    "frames": 40,
+    "hull_only_wrong_median": 4219.0,
+    "lit_frames": 23,
+    "outside_hull_pixels_median": 81299.0,
+    "real_constant_rows_median": 16.0,
+    "real_fill_width_px": {
+      "bottom": {
+        "max": 8,
+        "median": 8.0,
+        "min": 6
+      },
+      "left": {
+        "max": 11,
+        "median": 10.0,
+        "min": 10
+      },
+      "right": {
+        "max": 9,
+        "median": 8.0,
+        "min": 7
+      },
+      "top": {
+        "max": 34,
+        "median": 10.0,
+        "min": 7
+      }
+    },
+    "sim_constant_rows": 17,
+    "sim_uncovered_width_px": {
+      "bottom": 9,
+      "left": 10,
+      "right": 6,
+      "top": 10
+    },
+    "spline_wrong_median": 394.0,
+    "white_noise_factor": 0.666686804695755
+  },
+  "vgiss_2_wac": {
+    "frames": 40,
+    "hull_only_wrong_median": 5545.0,
+    "lit_frames": 28,
+    "outside_hull_pixels_median": 81286.0,
+    "real_constant_rows_median": 16.0,
+    "real_fill_width_px": {
+      "bottom": {
+        "max": 17,
+        "median": 17.0,
+        "min": 15
+      },
+      "left": {
+        "max": 11,
+        "median": 10.0,
+        "min": 9
+      },
+      "right": {
+        "max": 21,
+        "median": 21.0,
+        "min": 20
+      },
+      "top": {
+        "max": 14,
+        "median": 0.0,
+        "min": 0
+      }
+    },
+    "sim_constant_rows": 15,
+    "sim_uncovered_width_px": {
+      "bottom": 17,
+      "left": 11,
+      "right": 22,
+      "top": 0
+    },
+    "spline_wrong_median": 233.5,
+    "white_noise_factor": 0.6666100795140206
+  }
+}

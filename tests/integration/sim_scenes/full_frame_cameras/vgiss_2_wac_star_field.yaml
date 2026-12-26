@@ -14,7 +14,8 @@ exposure_sec: 0.48
 # and returns spurious, and the two-star match and the refinement carry the
 # answer (fused confidence 0.83).  Its brightest star, V 2.6 (beta1 Sco, S2),
 # has a V 4.5 companion 1.1 px away (beta2 Sco, S6).  The real pair peaks 44
-# raw DN above the sky (I/F 0.27), and the simulated pair 37 DN.  The real
+# raw DN above the sky (I/F 0.27), and the simulated pair 31 DN (the brightest pixel
+# within 3 px of the pair, above the frame's median).  The real
 # pair holds 360 DN in a 6 px raw aperture, 0.47 mag more than the camera's
 # star zero point gives the pair (234 DN).  The simulator also spreads the zero
 # point's raw-pixel flux over GEOMED pixels, where a real star holds about 1.36
@@ -34,15 +35,17 @@ exposure_sec: 0.48
 # the boresight, the frame center after the offset, and the roll moves them
 # 0.07 to 3.2 px; their mean position moves 1.6 px.
 #
-# The fused answer lands 0.98 to 1.38 px off over 24 distinct draws, at medium
-# tier (confidence 0.70 to 0.80), within 1.8 of its reported sigmas.  The
-# refinement carries it on 6 stars.  The two-star match lands 0.06 to 0.72 px
-# off, and the star-field fit, locking on 3 stars by its wide-offset lock,
-# 0.10 to 0.60 px off.  Without the roll the committed draw lands 0.16 px off,
-# against 1.32 px with it.  That is the error the tolerance holds; a lost
-# twist still passes the tolerance and fails the baseline.
+# The fused answer lands 1.03 to 1.36 px off over 24 distinct draws, at medium
+# tier (confidence 0.67 to 0.72), within 1.9 of its reported sigmas.  The
+# refinement carries it on 6 stars.  The two-star match lands 0.03 to 0.98 px
+# off on 18 draws and 35.2 px off on 6, which the fused answer does not follow, and
+# the star-field fit, locking on 3 stars by its wide-offset lock, 0.11 to 0.57
+# px off.  Without the roll the committed draw lands 0.15 px off, against 1.30
+# px with it.  That is the error held by the tolerance; a lost
+# twist passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
+  despike: {probability: 1.0}
 sky_counts: {}
 bodies: []
 sun:
@@ -72,4 +75,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 1.316, worst_px: 1.387, spread_px: 0.407, margin_px: 0.28}
+      tolerance: {error_px: 1.302, worst_px: 1.365, spread_px: 0.336, margin_px: 0.28}

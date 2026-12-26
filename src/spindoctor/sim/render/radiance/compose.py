@@ -48,6 +48,7 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
@@ -63,9 +64,15 @@ from spindoctor.sim.render.radiance.compositing import (
     bodies_and_rings_layers,
     composite_stack,
     occlude_point_sources,
+    point_source_transmission,
 )
 from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
-from spindoctor.sim.render.radiance.stars import render_stars
+from spindoctor.sim.render.radiance.stars import (
+    CoreBroadening,
+    LateDeposit,
+    deposit_late,
+    render_stars,
+)
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
@@ -173,6 +180,28 @@ def _star_zero_point(scene: Scene) -> tuple[float, str]:
     return zero_point * scale, domain
 
 
+def _star_broadening(scene: Scene) -> CoreBroadening | None:
+    """The broadening of a bright star's core that the scene's camera draws.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The broadening, or None for a camera that states none (a CCD, or a vidicon whose
+        response is not measured).
+    """
+    vidicon = instrument_entry(scene.instrument).detector.vidicon
+    if vidicon is None or vidicon.star_broadening is None:
+        return None
+    broadening = vidicon.star_broadening
+    clear_zero_point, _domain = resolve_star_flux_zero_point(scene.instrument)
+    return CoreBroadening(
+        peak_dn_per_flux=broadening.linear_peak_dn_per_s_vmag0 / clear_zero_point,
+        onset_peak_dn=broadening.onset_peak_dn,
+        slope_px2_per_dn=broadening.slope_px2_per_dn,
+    )
+
+
 def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) -> float:
     """The camera's nominal per-pixel read noise for the faint-sky cutoff.
 
@@ -203,11 +232,10 @@ def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) ->
 def compose_scene_radiance(frame: SimFrame) -> None:
     """Compose the scene's noise-free radiance into the frame in place.
 
-    The stage runs its sub-steps in order: the pointing error, the point sources (the
-    background sky and the catalog stars), the placement of the bodies and the ring
-    system, the compositing of both far to near, the dimming of the point sources
-    behind them, the per-class layers when the settings call for differential smear,
-    and the truth.
+    The stage runs its sub-steps in order: the pointing error, the placement of the bodies
+    and the ring system, the compositing of both far to near, the point sources (the
+    background sky and the catalog stars) as the bodies and rings leave them, the per-class
+    layers when the settings call for differential smear, and the truth.
 
     Parameters:
         frame: The frame whose signal plane is composed in place; its
@@ -230,9 +258,6 @@ def compose_scene_radiance(frame: SimFrame) -> None:
     # Positions stay frame positions, and each renderer is told the margin and
     # paints into it too.
     pointing = scene_pointing(frame.scene, frame.grid)
-    star_list, star_info = _render_point_sources(
-        frame.point_e, frame, pointing=pointing, streams=streams
-    )
     bodies = _place_bodies(frame, pointing)
     # The ring system is rendered before the bodies are painted so that its pixels
     # can go into the stack at their own depth, between the bodies.
@@ -246,10 +271,58 @@ def compose_scene_radiance(frame: SimFrame) -> None:
         body_streams_seed=streams.bodies,
         keep_steps=differential,
     )
-    occlude_point_sources(frame.point_e, composite)
+    star_list, star_info = _occluded_point_sources(
+        frame.point_e, frame, composite, pointing=pointing, streams=streams
+    )
     if differential:
         frame.layers = _radiance_layers(frame, composite, pointing=pointing, streams=streams)
     _record_truth(frame, bodies, composite, star_list=star_list, star_info=star_info)
+
+
+def _occluded_point_sources(
+    plane: NDArrayFloatType,
+    frame: SimFrame,
+    composite: Composite,
+    *,
+    pointing: Pointing,
+    streams: _RadianceStreams,
+) -> tuple[list[MutableStar], list[dict[str, Any]]]:
+    """Render the point sources into a plane as the foreground leaves them.
+
+    The foreground dims the point sources: each opaque body scales them by the part of the
+    pixel left open, and each translucent ring or halo by its transmission.  The
+    camera's broadening of a bright star is a detector response, so it spreads the light
+    a star delivers: the plane is rendered with the broadened stars held back, dimmed, and
+    then the held stars are deposited spread, each with the flux its bare deposit
+    leaves.  A star behind a body then lights nothing past the body's limb, and a star
+    beside it keeps all its delivered flux.
+
+    Parameters:
+        plane: The point-source plane on the frame's grid, deposited into in place.
+        frame: The frame, which carries the scene, the settings, and the margin.
+        composite: The composite's record.
+        pointing: The render's pointing error.
+        streams: The stage's stream seeds.
+
+    Returns:
+        The rendered star records and the star hit-test entries.
+    """
+    held: list[LateDeposit] = []
+    star_list, star_info = _render_point_sources(
+        plane, frame, pointing=pointing, streams=streams, late=held
+    )
+    occlude_point_sources(plane, composite)
+    if held:
+        deposit_late(
+            plane,
+            held,
+            point_source_transmission(composite, plane.shape),
+            grid=frame.grid,
+            psf_sigma=frame.settings.psf_sigma,
+            broadening=_star_broadening(frame.scene),
+            margin=frame.margin,
+        )
+    return star_list, star_info
 
 
 def _render_point_sources(
@@ -258,6 +331,7 @@ def _render_point_sources(
     *,
     pointing: Pointing,
     streams: _RadianceStreams,
+    late: list[LateDeposit],
 ) -> tuple[list[MutableStar], list[dict[str, Any]]]:
     """Deposit the background sky and the catalog stars into a point-source plane.
 
@@ -277,6 +351,7 @@ def _render_point_sources(
         pointing: The render's pointing error; the roll turns every star about the
             frame center and the boresight shift moves it.
         streams: The stage's stream seeds.
+        late: The list that takes the deposits of the broadened stars, held back.
 
     Returns:
         The rendered star records and the star hit-test entries.
@@ -291,6 +366,7 @@ def _render_point_sources(
         seed=streams.background_stars,
         margin=frame.margin,
         shift=(pointing.shift_v, pointing.shift_u),
+        late=late,
     )
     zero_point, _domain = _star_zero_point(scene)
     _plane, star_list, star_info = render_stars(
@@ -312,6 +388,8 @@ def _render_point_sources(
         catalog_scatter_seed=streams.catalog_scatter,
         margin=frame.margin,
         smear_vu=(0.0, 0.0) if scene.star_smear is None else scene.star_smear,
+        broadening=_star_broadening(scene),
+        late=late,
     )
     return star_list, star_info
 
@@ -593,8 +671,7 @@ def _radiance_layers(
         The per-class layers.
     """
     stars_layer = np.zeros(frame.signal.shape, dtype=np.float64)
-    _render_point_sources(stars_layer, frame, pointing=pointing, streams=streams)
-    occlude_point_sources(stars_layer, composite)
+    _occluded_point_sources(stars_layer, frame, composite, pointing=pointing, streams=streams)
     bodies_layer, rings_layer = bodies_and_rings_layers(
         frame, composite, pointing=pointing, body_streams_seed=streams.bodies
     )
@@ -799,6 +876,7 @@ def _render_sky(
     seed: int,
     margin: int,
     shift: tuple[float, float],
+    late: list[LateDeposit],
 ) -> None:
     """Render the background-sky star field into a point-source plane in place.
 
@@ -818,6 +896,7 @@ def _render_sky(
         shift: The planted offset turned by the roll, ``(v, u)`` on the render grid
             (see :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll
             turns the field about the boresight.
+        late: The list that takes the deposits of the broadened stars, held back.
     """
     sky = scene.sky_counts
     if sky is None:
@@ -845,6 +924,8 @@ def _render_sky(
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
+        broadening=_star_broadening(scene),
+        late=late,
     )
 
 

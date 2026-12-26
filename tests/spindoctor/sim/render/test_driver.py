@@ -18,6 +18,7 @@ from spindoctor.sim.render.bodies import render as body_render
 from spindoctor.sim.render.driver import _render_scene_cached, clear_render_caches, render_scene
 from spindoctor.sim.render.optics import psf
 from spindoctor.sim.render.radiance import sky, stars
+from spindoctor.sim.render.raw_grid import raw_grid_map
 from spindoctor.sim.scene import validate
 
 # Every cache clear_render_caches drops, by name.
@@ -33,11 +34,12 @@ _CACHES: dict[str, Any] = {
     'relief slope': relief._unit_relief_slope,
     'relief outline': relief._outline_envelope,
     'psf kernel': psf.psf_kernel,
+    'raw grid': raw_grid_map,
 }
 
 
 def _scene_filling_every_cache() -> dict[str, Any]:
-    """A scene whose render fills every render cache.
+    """A scene whose render fills every render cache but the raw-grid maps.
 
     It holds a star, a background sky, a PSF, an ellipsoid with relief and an albedo
     texture, and a mesh body.
@@ -73,9 +75,12 @@ def _scene_filling_every_cache() -> dict[str, Any]:
 
 
 def _fill_caches() -> None:
-    """Clear every render cache, then render the scene that fills them all."""
+    """Clear every render cache, then fill them: render the scene and build a raw-grid map."""
     clear_render_caches()
     render_scene(_scene_filling_every_cache())
+    # A Voyager frame's raw-grid map is built only for a full frame, whose render is large;
+    # the map is built here directly.
+    raw_grid_map('vgiss_2_nac', 800, 1000)
 
 
 @pytest.mark.parametrize('cache', sorted(_CACHES))

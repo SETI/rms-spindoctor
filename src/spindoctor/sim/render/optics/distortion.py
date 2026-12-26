@@ -66,7 +66,13 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['CameraMap', 'apply_distortion', 'clear_distortion_caches', 'distortion_reach_px']
+__all__ = [
+    'CameraMap',
+    'apply_distortion',
+    'clear_distortion_caches',
+    'distortion_reach_px',
+    'drawn_positions',
+]
 
 #: A simulated twin's camera map.  Called with arrays of detector positions ``(v, u)``, in
 #: pixel corner coordinates of the frame (its first pixel spans 0 to 1 along each axis),
@@ -98,6 +104,10 @@ _SPLINE_REACH_PX = 2
 # pixels, which the margin keeps between the plane's edge and the pixels the later
 # stages read.
 _EDGE_PREFILTER_PX = 27
+
+# The fixed-point steps that place a source through the warp: each shrinks the error by the
+# warp's relative slope, well under a tenth, so the position settles far below a micro-pixel.
+_DRAWN_ITERATIONS = 8
 
 # A camera map's displacement is bounded from its values on a lattice this many detector
 # pixels apart, plus every pixel of the lattice's edge rows and columns.  A camera's
@@ -464,6 +474,50 @@ def apply_distortion(
         return
     _warp_plane(frame.signal, warp)
     _warp_plane(frame.point_e, warp)
+
+
+def drawn_positions(
+    frame: SimFrame,
+    positions: NDArrayFloatType,
+    *,
+    random_seed: int,
+    distortion: OpticsDistortion | None,
+) -> NDArrayFloatType:
+    """Where the residual distortion draws point sources placed at given positions.
+
+    The warp reads each output pixel from a source position, so a source placed at ``s`` is
+    drawn at the output position ``p`` with ``source(p) = s``, found by fixed-point
+    iteration (the displacement is a small fraction of the distance it varies over).
+
+    Parameters:
+        frame: The frame, which gives the render grid and its margin.
+        positions: The sources' ``(v, u)`` positions before the warp, pixel centric on the
+            detector grid, as a ``(count, 2)`` array.
+        random_seed: The scene's ``random_seed``, which seeds the non-radial field.
+        distortion: The resolved distortion block, or None.
+
+    Returns:
+        The drawn positions, in the same coordinates and shape.
+    """
+    warp = _resolve_warp(
+        distortion, random_seed, margin=frame.margin, grid=frame.grid, camera_map=None
+    )
+    if warp is None:
+        return positions
+    factor = warp.factor
+    wanted = np.column_stack(
+        [(positions[:, axis] + 0.5) * factor - 0.5 + warp.margin for axis in range(2)]
+    )
+    drawn = wanted.copy()
+    for _ in range(_DRAWN_ITERATIONS):
+        source = np.empty((2, len(drawn)))
+        _radial_source(warp, drawn[:, 0] - warp.center_v, drawn[:, 1] - warp.center_u, source)
+        if warp.field_v is not None and warp.field_u is not None:
+            source[0] += ndimage.map_coordinates(warp.field_v, drawn.T, order=1, mode='nearest')
+            source[1] += ndimage.map_coordinates(warp.field_u, drawn.T, order=1, mode='nearest')
+        drawn += wanted - source.T
+    result: NDArrayFloatType = (drawn - warp.margin + 0.5) / factor - 0.5
+    return result
 
 
 def distortion_reach_px(

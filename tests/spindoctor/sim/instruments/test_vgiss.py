@@ -4,12 +4,15 @@ The four cameras are separate instruments that each state every optical key, and
 Voyager 2 camera's kernel is its recorded fit to real stars.
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
+from tests.spindoctor.sim.fictional_camera import catalog_dir_with
 from tests.spindoctor.sim.scenes import frame_scene
 
+from spindoctor.schema import SchemaError
 from spindoctor.sim.instruments.catalog import (
     INSTRUMENT_CONFIG_DIR,
     load_instrument_catalog,
@@ -81,7 +84,6 @@ _VOYAGER_OPTICAL_KEYS = (
     ('artifact_modes', 'shape_defaults', 'residual_image'),
     ('artifact_modes', 'shape_defaults', 'readout_dark'),
     ('artifact_modes', 'shape_defaults', 'reseau_scars'),
-    ('artifact_modes', 'shape_defaults', 'resample_texture'),
 )
 
 
@@ -107,20 +109,20 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
         load_instrument_catalog().entry('vgiss')
 
 
-# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, carried to GEOMED
-# pixels through the archive's resample at the frame's median stretch, bilinear blur
-# included: the core's two sigmas and angle (#1319) and the wing fraction with their
+# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, stretched to GEOMED
+# pixels at the frame's median stretch, without the archive's resample (the chain's raw grid
+# resamples): the core's two sigmas and angle (#1319) and the wing fraction with their
 # errors, and the wing's r0 and n.  The narrow angle wing is the fit to 12 images of 6 stars
 # (#1259), with r0 and n held, and the wing measured on 15 stars (#1490) does not replace it;
 # the wide angle wing is the earlier raw fit's, and the stacked profile of 82 stars
 # (#1490) does not replace it.  The core's errors are the frame bootstrap's, scaled by the stretch.
-_VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (1.039, 0.03), 'sigma_v': (0.813, 0.06)}
-_VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.4, 2.9
-_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
+_VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (0.896, 0.03), 'sigma_v': (0.619, 0.06)}
+_VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.2, 2.9
+_VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.093, 0.019
 _VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.350, 3.0
-_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (1.072, 0.04), 'sigma_v': (0.660, 0.04)}
-_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.9, 2.2
-_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.061
+_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (0.877, 0.04), 'sigma_v': (0.414, 0.04)}
+_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.7, 2.2
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.604, 0.061
 _VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.359, 5.0
 
 
@@ -173,3 +175,20 @@ def test_each_voyager_1_kernel_has_a_moffat_wing(name: str) -> None:
     kernel = resolve_psf_kernel(name)
     assert kernel is not None
     assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)
+
+
+def test_a_star_broadening_slope_that_is_not_positive_is_refused(tmp_path: Path) -> None:
+    """The broadening's slope is a positive number, as the schema states it."""
+    text = (INSTRUMENT_CONFIG_DIR / 'vgiss.yaml').read_text()
+    bad = text.replace('slope_px2_per_dn: 9.65e-4', 'slope_px2_per_dn: -1.0', 1)
+    assert bad != text
+    with pytest.raises(SchemaError, match=r'vidicon.star_broadening.slope_px2_per_dn'):
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'vgiss.yaml': bad}))
+
+
+@pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
+def test_a_voyager_1_entry_states_no_star_broadening(name: str) -> None:
+    """A Voyager 1 camera's point-source response is unmeasured, so its entry draws none."""
+    vidicon = load_instrument_catalog().entry(name).detector.vidicon
+    assert vidicon is not None
+    assert vidicon.star_broadening is None

@@ -20,7 +20,7 @@ from util.star_photometry.star_field import (
 )
 
 from spindoctor.sim.render.optics.psf import apply_psf
-from spindoctor.sim.render.radiance.stars import render_stars
+from spindoctor.sim.render.radiance.stars import CoreBroadening, render_stars
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth import Star
 
@@ -115,6 +115,46 @@ def test_a_kernel_star_is_the_simulators_render() -> None:
         oversample=OVERSAMPLE,
     )
     np.testing.assert_allclose(drawn, rendered, rtol=0.0, atol=1e-12)
+
+
+def test_a_broadened_kernel_star_is_the_simulators_render() -> None:
+    """A broadened star drawn for the fit equals the simulator's render of a broadened star.
+
+    The simulator spreads the deposit with the Gaussian before the kernel acts, so the kernel's
+    core and wing both convolve it; the broadening here has a variance of 1 px squared.
+    """
+    corner_v, corner_u = 10.37, 9.81
+    plane = np.zeros((SIZE * OVERSAMPLE, SIZE * OVERSAMPLE))
+    grid = RenderGrid((SIZE, SIZE), OVERSAMPLE)
+    render_stars(
+        plane,
+        [Star(name='S', v=corner_v, u=corner_u, vmag=0.0)],
+        0.0,
+        shift_u=0.0,
+        zero_point=1.0,
+        exposure_sec=1.0,
+        psf_sigma=1.0,
+        grid=grid,
+        broadening=CoreBroadening(peak_dn_per_flux=1.0, onset_peak_dn=0.0, slope_px2_per_dn=1.0),
+    )
+    apply_psf(
+        np.zeros_like(plane),
+        plane,
+        kernel=as_psf_kernel(KERNEL),
+        truncation_px=TRUNCATION_PX,
+        grid=grid,
+    )
+    rendered = plane.reshape(SIZE, OVERSAMPLE, SIZE, OVERSAMPLE).mean(axis=(1, 3))
+    drawn = kernel_star_image(
+        KERNEL,
+        SIZE,
+        corner_v - 0.5,
+        corner_u - 0.5,
+        truncation_px=TRUNCATION_PX,
+        oversample=OVERSAMPLE,
+        broadening_variance_px2=1.0,
+    )
+    np.testing.assert_allclose(drawn, rendered, rtol=0.0, atol=1e-4 * float(rendered.max()))
 
 
 def test_a_kernel_star_keeps_the_light_at_the_edge_of_its_response() -> None:

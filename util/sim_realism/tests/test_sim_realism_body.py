@@ -369,6 +369,18 @@ def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
 
 
+def test_a_matched_voyager_scene_carries_the_archive_despike() -> None:
+    """A Voyager GEOMED twin is despiked as the archive product is."""
+    scene = matched_scene('C1', 'sky', 'vgiss_2_nac', 0.48, size_vu=(1000, 1000))
+    assert scene['artifacts']['despike'] == {'probability': 1.0}
+
+
+def test_a_matched_cassini_scene_carries_no_voyager_archive_processing() -> None:
+    """The archive processing is the Voyager product's, so another camera's twin lacks it."""
+    scene = matched_scene('N1', 'sky', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
+    assert 'despike' not in scene['artifacts']
+
+
 def test_a_bias_subtracted_product_clips_at_the_full_scale_less_its_bias() -> None:
     """The level of a product with 542 DN subtracted is the 12-bit full scale less 542."""
     assert saturation_level('nhlorri', bias_subtracted_dn=542.0) == 4095.0 - 542.0
