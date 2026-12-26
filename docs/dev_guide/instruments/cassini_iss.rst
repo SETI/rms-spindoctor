@@ -2186,20 +2186,23 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
   1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
 - ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px from its unlit face, with the
-  observer 18 degrees from the ring plane, the Sun 3 degrees above it on the other side, and
+  observer 18 degrees from the ring plane, the Sun 26.7 degrees above it on the other side, and
   a phase of 156 degrees. The F ring lies 344 px outside the A ring's edge, and the Encke
   gap's central ringlet sits inside the gap. The F ring is the core, the two strands, and the
   three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside the
   core's centroid, drawn on the image alone: none of it is in the ring catalog or the
-  navigator's view. Its optical depths were solved on a render of ``f_ring_dusty_halo`` whose line of sight
-  meets the F ring core 49.5 degrees below the ring plane, with the Sun 26.7 degrees above
-  it, the angles of the measured frames, so its brightness here follows from them. At the Sun's 3 degrees the core's slant optical depth for sunlight is
-  6.3, and the core adds only 0.003 to the envelope's I/F of 0.035 at its centroid. The
-  stacked profile peaks at 9.5 times the A ring bulk's I/F of 0.0040, and the envelope at 8.9
-  times it. The core and each strand carry two kinks, whose amplitudes, widths, and
+  navigator's view. Its optical depths were solved on a render of ``f_ring_dusty_halo`` whose
+  line of sight meets the F ring core 49.5 degrees below the ring plane, with the Sun 26.7
+  degrees above it, the Sun elevation used here, so its brightness here follows from them.
+  Saturn's shadow ends about 123,700 km from the planet's center, short of the frame. The
+  stacked profile peaks at I/F 0.16, 4.0 times the A ring bulk's I/F of 0.041, and the
+  envelope peaks at 0.97 times it. The scene is shot through CL1+CL2 for 0.82 s, the median
+  exposure of the most common filter combination among real full-frame frames of the unlit
+  face at this ring opening, Sun elevation, and phase; the F ring's core clips in 1,616
+  pixels. The core and each strand carry two kinks, whose amplitudes, widths, and
   longitudes are illustrative. The edges bow 100 px across the frame. The edge fit lands
-  0.595 to 0.610 px off, mostly along them, at 16.3 to 16.7 times its reported sigma, on
-  every draw. It is a success at medium confidence on 11 draws and high confidence on 13.
+  0.598 to 0.607 px off, mostly along them, at 16.4 to 16.6 times its reported sigma, on
+  every draw. It is a success at medium confidence on 6 draws and high confidence on 18.
   The committed draw lands at the same error with the F ring and its kinks removed.
 - ``a_ring_low_opening`` draws the same cataloged edges, with an illustrative F ring
   and Encke ringlet of its own, at a ring opening of 2.5 degrees.
