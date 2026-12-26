@@ -37,6 +37,7 @@ __all__ = [
     'bodies_and_rings_layers',
     'composite_stack',
     'occlude_point_sources',
+    'point_source_transmission',
     'ring_screen_op',
 ]
 
@@ -356,6 +357,21 @@ def occlude_point_sources(plane: NDArrayFloatType, composite: Composite) -> None
         box = (halo_screen.box_v, halo_screen.box_u)
         plane[box] *= halo_screen.transmission[box]
     plane[composite.uncovered.box] *= composite.uncovered.fraction
+
+
+def point_source_transmission(composite: Composite, shape: tuple[int, int]) -> NDArrayFloatType:
+    """The fraction of a point source's light the foreground lets through, per pixel.
+
+    Parameters:
+        composite: The composite's record.
+        shape: The point-source plane's shape.
+
+    Returns:
+        The transmission, which :func:`occlude_point_sources` applies to a plane.
+    """
+    transmission = np.ones(shape, dtype=np.float64)
+    occlude_point_sources(transmission, composite)
+    return transmission
 
 
 def bodies_and_rings_layers(

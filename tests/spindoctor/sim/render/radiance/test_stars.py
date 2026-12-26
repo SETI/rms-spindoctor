@@ -44,9 +44,15 @@ _BROADENING = CoreBroadening(peak_dn_per_flux=1.0, onset_peak_dn=20.0, slope_px2
 _BROADENING_SIZE = 64
 
 
-def _one_star(flux: float, *, broadening: CoreBroadening | None, factor: int = 1) -> Any:
-    """The point-source plane of one star of ``flux`` at the middle of a 64 px frame."""
-    grid = RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE), factor=factor)
+def _one_star(
+    flux: float,
+    *,
+    broadening: CoreBroadening | None,
+    factor: int = 1,
+    size: int = _BROADENING_SIZE,
+) -> Any:
+    """The point-source plane of one star of ``flux`` at the middle of a square frame."""
+    grid = RenderGrid((size, size), factor=factor)
     plane = np.zeros(grid.shape)
     clear_star_caches()
     render_stars(
@@ -139,3 +145,85 @@ def test_a_voyager_2_camera_draws_its_broadening(instrument: str) -> None:
         entry.star_broadening.linear_peak_dn_per_s_vmag0
     )
     assert broadening.slope_px2_per_dn == entry.star_broadening.slope_px2_per_dn
+
+
+@pytest.mark.parametrize('instrument', ['vgiss_2_nac', 'vgiss_2_wac'])
+@pytest.mark.parametrize('factor', [1, 4])
+@pytest.mark.parametrize('peak_dn', [20.0, 100.0, 1000.0])
+def test_a_shipped_law_delivers_the_variance_it_requests(
+    instrument: str, factor: int, peak_dn: float
+) -> None:
+    """A star adds the law's variance along each axis, at every sampling and brightness."""
+    scene = typed_scene(frame_scene(instrument=instrument, size=64, seed=3))
+    broadening = compose._star_broadening(scene)
+    assert broadening is not None
+    flux = peak_dn / broadening.peak_dn_per_flux
+    requested = broadening.variance_px2(flux)
+    bare = _one_star(flux, broadening=None, factor=factor, size=96)
+    wide = _one_star(flux, broadening=broadening, factor=factor, size=96)
+    for axis in (0, 1):
+        added = (_variance_along(wide, axis) - _variance_along(bare, axis)) / factor**2
+        assert added == pytest.approx(requested, rel=1e-6, abs=1e-12)
+
+
+@pytest.mark.parametrize('variance', [0.01, 0.4, 2.0 / 3.0, 0.7, 3.0, 50.0])
+def test_the_broadening_kernel_has_the_requested_second_moment(variance: float) -> None:
+    """The taps sum to 1 and their second moment is the variance, at every size."""
+    taps = stars.broadening_kernel(variance)
+    offsets = np.arange(len(taps)) - (len(taps) - 1) // 2
+    assert float(taps.sum()) == pytest.approx(1.0, abs=1e-12)
+    assert float((taps * offsets**2).sum()) == pytest.approx(variance, rel=1e-9)
+
+
+def _bright_star_scene(*, star_v: float, star_u: float) -> tuple[Any, float]:
+    """A Voyager 2 scene of an opaque disc and one star bright enough to be broadened.
+
+    Returns:
+        The validated scene and the star's flux.
+    """
+
+    def params(vmag: float) -> dict[str, Any]:
+        """The scene's parameters, with the star at a magnitude."""
+        return frame_scene(
+            instrument='vgiss_2_nac',
+            size=96,
+            seed=3,
+            bodies=[disc_body(48.0, 48.0, 12.0, name='B', range_km=1.0e6)],
+            stars=[star_entry(star_v, star_u, vmag)],
+        )
+
+    typed = typed_scene(params(0.0))
+    broadening = compose._star_broadening(typed)
+    assert broadening is not None
+    zero_point, _domain = compose._star_zero_point(typed)
+    exposure = compose.resolve_integration_sec(typed)
+    # A star of a linear predicted peak of 2000 DN, which adds a few pixels squared.
+    flux = 2000.0 / broadening.peak_dn_per_flux
+    vmag = -2.5 * float(np.log10(flux / (zero_point * exposure)))
+    return validate_sim_params(params(vmag)), flux
+
+
+def _distance_from_disc(frame: Any, *, center: float) -> Any:
+    """Each plane pixel's distance from the disc's center, in detector pixels."""
+    vv, uu = np.indices(frame.point_e.shape)
+    factor = frame.grid.factor
+    return np.hypot(vv - center * factor - frame.margin, uu - center * factor - frame.margin) / (
+        factor
+    )
+
+
+def test_a_star_behind_an_opaque_body_lights_nothing_beyond_its_limb() -> None:
+    """The broadening spreads the light left after the body, so none falls outside the limb."""
+    scene, _flux = _bright_star_scene(star_v=48.0, star_u=48.0)
+    frame = stage_frame(scene)
+    compose_scene_radiance(frame)
+    outside = _distance_from_disc(frame, center=48.0) > 12.0 + 3.0
+    assert float(np.abs(frame.point_e[outside]).max()) == 0.0
+
+
+def test_a_star_beside_a_body_keeps_its_delivered_flux() -> None:
+    """A star in the open spreads all its light, some of it over the body's disc."""
+    scene, flux = _bright_star_scene(star_v=48.0, star_u=66.0)
+    frame = stage_frame(scene)
+    compose_scene_radiance(frame)
+    assert frame.point_e.sum() / frame.grid.block_size == pytest.approx(flux, rel=1e-9)
