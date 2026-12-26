@@ -2050,9 +2050,9 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
-  fit locks on 6 or 7 of 13 predicted stars at confidence 0.93, as on the real
-  frame, and the answer lands 0.02 to 0.26 px off over 24 draws, at medium or high
-  confidence. The two brightest stars peak at about 205 and 115 DN above the sky, against
+  fit locks on 6 of 13 predicted stars at confidence 0.93 on the committed draw, as on
+  the real frame, and the answer lands 0.05 to 0.21 px off over 24 draws, at medium or
+  high confidence. The two brightest stars peak at about 205 and 115 DN above the sky, against
   the 167 and 115 raw DN of the real frame. The scene turns on the despike. The brighter
   star reaches the vidicon's full scale on the raw grid after the core broadening (see
   Core broadening of bright stars), so it peaks above the real one.
