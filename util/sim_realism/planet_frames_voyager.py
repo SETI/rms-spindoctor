@@ -54,7 +54,7 @@ _HOST_COLUMN = {
     'NEPTUNE': 'INSTRUMENT_HOST_NAME',
 }
 _INDEX_COLUMNS = [
-    'VOLUME_ID',
+    'VOLUME_NAME',
     'FILE_SPECIFICATION_NAME',
     'INSTRUMENT_NAME',
     'FILTER_NAME',
@@ -109,7 +109,7 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         if image in info:
             continue
         host = str(iv[_HOST_COLUMN[body]][row]).replace('VOYAGER ', 'VG')
-        volume_id = str(iv['VOLUME_ID'][row]).strip()
+        volume_id = str(iv['VOLUME_NAME'][row]).strip()
         folder = str(spec).strip().rsplit('/', 1)[0]
         info[image] = {
             'product': f'{volume_id[:7]}xxx/{volume_id}/{folder}/{image}_GEOMED.IMG',

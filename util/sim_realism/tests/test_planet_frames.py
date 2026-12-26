@@ -345,7 +345,7 @@ def test_a_voyager_frame_with_a_calib_product_is_calibrated(
         **{k: v * 2 for k, v in _SUMMARY_VALUES.items()},
     )
     index = _table(
-        VOLUME_ID=['VGISS_5115'] * 3,
+        VOLUME_NAME=['VGISS_5115'] * 3,
         FILE_SPECIFICATION_NAME=[
             'DATA/C1XX/C100_CALIB.LBL',
             'DATA/C1XX/C100_RAW.LBL',
@@ -376,7 +376,7 @@ def test_a_voyager_frame_whose_summary_is_masked_is_dropped(
     )
     summary.column_masks['MINIMUM_INCIDENCE_ANGLE'][0] = True
     index = _table(
-        VOLUME_ID=['VGISS_8207'],
+        VOLUME_NAME=['VGISS_8207'],
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         INSTRUMENT_HOST_NAME=['VOYAGER 2'],
         INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
@@ -398,7 +398,7 @@ def test_a_voyager_disc_radius_comes_from_the_resolution_at_its_center(
         **_SUMMARY_VALUES,
     )
     index = _table(
-        VOLUME_ID=['VGISS_8207'],
+        VOLUME_NAME=['VGISS_8207'],
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         INSTRUMENT_HOST_NAME=['VOYAGER 2'],
         INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
@@ -591,7 +591,7 @@ def test_a_voyager_frame_carries_the_path_of_its_geomed_product(
         **_SUMMARY_VALUES,
     )
     index = _table(
-        VOLUME_ID=['VGISS_5115'],
+        VOLUME_NAME=['VGISS_5115'],
         FILE_SPECIFICATION_NAME=['DATA/C16XX/C1632653_RAW.LBL'],
         SPACECRAFT_NAME=['VOYAGER 1'],
         INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
