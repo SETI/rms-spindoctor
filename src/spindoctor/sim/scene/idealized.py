@@ -231,7 +231,7 @@ class IdealizedBody:
     the shape of a mesh body and its relief are not here, but its pose is: a real pipeline
     takes a body's orientation from SPICE.  A body's
     ``nav_override`` is this type too: it holds the values the navigator is given in place
-    of the body's, and each key it leaves out keeps the body's value, so no key is required
+    of the body's, and each key left out keeps the body's value, so no key is required
     there.
 
     Parameters:
