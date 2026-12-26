@@ -1093,8 +1093,8 @@ def filter_star_flux_scale(
             which dims the stars by :func:`resolve_optics_cover_factor` as well.
 
     Returns:
-        1.0 when the scene sets neither a filter nor the cover, else the throughput ratio times
-        the cover's factor.
+        1.0 when the scene leaves out the filter and the cover, else the throughput ratio
+        times the cover's factor.
 
     Raises:
         FilterCatalogError: As :func:`resolve_filter_throughput`, as

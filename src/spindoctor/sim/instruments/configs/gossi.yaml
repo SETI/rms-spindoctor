@@ -83,7 +83,7 @@ gossi:
     detector_model: ccd
     full_well_e: 108.0e+3  # published (~108k e-; 432k summed)
     # The surface scale comes from the filter table and the Sun distance under
-    # filters below, so the entry states neither signal_full_scale_e nor
+    # filters below, so the entry leaves out signal_full_scale_e and
     # exposure_ref_sec.
     # Published gain states ~1822/377/187/39 e-/DN; state 2 is the common
     # science state.

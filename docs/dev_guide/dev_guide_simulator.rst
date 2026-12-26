@@ -6468,8 +6468,8 @@ reference distance keeps the nominal scale its instrument entry declares
 (``signal_full_scale_e``). The filter
 also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: the
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
-haze whose block sets its own keys does not depend on the filter, and neither do star
-color or the PSF. A filter changes a body's photometry only by choosing, for a body whose
+haze whose block sets its own keys, star color, and the PSF do not depend on the
+filter. A filter changes a body's photometry only by choosing, for a body whose
 albedo-table row holds measured Minnaert curves at several wavelengths, the curve nearest
 the filter's wavelength (see :ref:`the Minnaert curves <sim-minnaert-curves>`).
 

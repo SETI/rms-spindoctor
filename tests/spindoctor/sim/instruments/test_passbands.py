@@ -197,7 +197,7 @@ def test_a_camera_without_passbands_gives_the_wavelength_its_entry_states(
 
 
 def test_a_camera_without_passbands_or_a_stated_wavelength_has_no_effective_wavelength() -> None:
-    """The generic entry has neither a passband table nor a stated wavelength."""
+    """The generic entry lacks a passband table and a stated wavelength."""
     assert effective_wavelength_nm(None, None) is None
 
 

@@ -562,7 +562,7 @@ entry. A scene states its distance with ``sun.distance_au``, or selects a body w
 out both takes Jupiter's, the entry's ``filters.default_sun_distance_body``, from SPICE at
 the scene's ``time`` when the scene states one and oops has the ephemeris loaded, and
 otherwise the mean in ``sun_distances.json``, 5.106 AU. Because the table and the Sun
-distance set the surface scale, the entry states neither ``signal_full_scale_e`` nor
+distance set the surface scale, the entry leaves out ``signal_full_scale_e`` and
 ``exposure_ref_sec``, and a scene may not set ``detector.exposure_ref_sec`` or
 ``detector.signal_full_scale_frac``. A scene without a filter at 5.2 AU deposits
 1.21e7 e-/s per I/F, the ``CLEAR`` entry.
