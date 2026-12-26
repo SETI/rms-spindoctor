@@ -348,8 +348,8 @@ def test_rotation_scene_recovers_planted_roll(path: Path) -> None:
     assert abs(recovered_deg - scene['offset_rotation_deg']) < ROLL_TOLERANCE_DEG
 
 
-# The body model withholds the limb of the mesh limb scene, so BodyLimbNav alone gives no
-# result there (#1604).
+# The body model withholds the limb of the mesh limb scene, so BodyLimbNav alone does not
+# return a result there (#1604).
 _LIMB_WITHHELD = ('planted_offset_limb_mesh',)
 _LIMB_PARAMS = [
     pytest.param(

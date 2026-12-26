@@ -1626,7 +1626,7 @@ _MESH_CENTER = (60.5, 70.5)
 _MESH_SEMI_AXES_PX = (26.0, 8.0, 20.0)
 # The largest share of the drawn body's pixels on which the predicted and drawn silhouettes
 # differ.  The drawn mask keeps every anti-aliased limb pixel, and the predicted one keeps
-# only the pixels the limb covers, so the two always differ by a rim; at the poses below the
+# only the pixels covered by the limb, so the two always differ by a rim; at the poses below the
 # measured shares are 0.084, 0.071, and 0.101.  A navigator that ignores the pose differs
 # on 0.42 and 0.94 of the pixels at the second and third pose.
 _MESH_MAX_SILHOUETTE_MISMATCH = 0.12

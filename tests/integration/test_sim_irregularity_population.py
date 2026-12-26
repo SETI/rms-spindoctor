@@ -1,9 +1,10 @@
 """The shape-lock veto over a population of irregular shapes and noise draws.
 
 The navigator has no shape model, so it predicts a mesh body as an ellipsoid with its
-axes along the mesh's.  The properties that hold across shapes are asserted here on ``planted_offset_irregular``
-(Janus, drawn as a mesh) at a mesh lumpiness of 0.7, a non-ellipsoidal relief of 8.75% of
-the radius RMS, for mesh seeds 0 to 12 on each of 5 noise draws: the scene's own draw
+axes along the mesh's.  The properties that hold across shapes are asserted here on
+``planted_offset_irregular`` (Janus, drawn as a mesh) at a mesh lumpiness of 0.7, a
+non-ellipsoidal relief of 8.75% of the radius RMS, for mesh seeds 0 to 12 on each of 5
+noise draws: the scene's own draw
 and four more, each drawn with the scene key ``noise_seed``, which redraws only the
 detector's per-frame noise.  Which shapes the veto catches moves with the noise, so a
 single draw cannot tell a weaker veto from an unlucky one.

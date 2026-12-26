@@ -13,8 +13,8 @@ frame and the prediction.
 The ellipsoid renderer reads the crater, scattering, texture, and transit keys, and a
 mesh body refuses them (:data:`~spindoctor.sim.scene.fields.MESH_UNSUPPORTED_KEYS`).
 The mesh renderer reads ``shading``, ``pose_scatter``, and ``pose_euler_deg``, and an
-ellipsoid body refuses them (:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the
-relief keys.
+ellipsoid body refuses them
+(:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the relief keys.
 
 The constants here are the defaults and limits the renderer and the scene editor read
 too, so each is written once.
@@ -266,8 +266,8 @@ class BodyPoseScatter:
     sigma_deg: NonNeg | None = optional(
         'truth',
         "The sigma, in degrees, of a seeded Gaussian added to each of the rendered mesh's "
-        'three Euler angles. The navigator orients its ellipsoid by the pose without the scatter. Zero turns the '
-        'scatter off.',
+        'three Euler angles. The navigator orients its ellipsoid by the pose without the '
+        'scatter. Zero turns the scatter off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=45.0, decimals=3, step=0.5),
     )
@@ -706,8 +706,7 @@ class Body(IdealizedBody):
     )
     shading: MeshShading | None = optional(
         'truth',
-        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between '
-        'vertices.',
+        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between vertices.',
         default=DEFAULT_SHADING,
     )
     pose_scatter: BodyPoseScatter | None = optional(

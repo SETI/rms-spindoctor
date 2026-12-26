@@ -30,7 +30,7 @@ detector:
 # centroid weights it, and the predicted centroid is pulled toward the disc center
 # while the image's night side is black.  BodyBlobNav alone lands 20.93 px off
 # on every one of the 24 draws sim_truth describes, 6.97 times its reported
-# sigma.  The disc correlation and the limb fit give no result.
+# sigma.  The disc correlation and the limb fit do not return a result.
 #
 # The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real
 # Hyperion frames nearest in phase, the peaks run 902 to 4,095 DN and none of the lit pixels
