@@ -31,24 +31,25 @@ agreement study, and a technique that answers confidently wrong corrupts the
 agreement statistic itself, so either the family closes before the study
 collects or the study leaves out every frame such a technique contributed to.
 
-### #949 — 2,812 Cassini frames timed one exposure late (Priority 2, upstream)
+### #949 — 427 Cassini cruise frames timed one exposure late (Priority 2, upstream)
 
-Cassini ISS frames are read through rms-host-cassini 0.1.1 (since #952),
-which starts each exposure at the label's `START_TIME`. On 2,812 of 443,177
-COISS frames that time equals `IMAGE_TIME`, the shutter-close time, so the
-frame's geometry is computed one whole exposure late (1200 s late for
-N1459611003_1): 2,385 frames with the shutter disabled, across COISS_1xxx
-and about 70 tour volumes, and 427 with it enabled, all on COISS_1001. The
-rms-oops 0.3.0 reader ended every exposure at `IMAGE_TIME` and timed them
-right. None of the 75 library frames is affected, so no test shows it.
+**Done (PR #1083).** SpinDoctor reads Cassini ISS frames through rms-host-cassini
+0.2.0 or later, which carries the fix for SETI/rms-host-cassini#3. Checked
+2026-12-10 with 0.2.0: W1294561143_1 ends at `IMAGE_TIME`, a 46 s exposure.
 
-The fix is upstream: SETI/rms-host-cassini#3, open. Until a fixed release
-ships, every navigation of those frames is at the wrong time, which matters
-for any full Cassini run. When it ships: raise the floor in
-`pyproject.toml`, confirm that N1459611003_1 and a COISS_1001 frame such as
-W1294561143_1 end at `IMAGE_TIME`, and re-navigate any of these frames
-navigated in the meantime. Their documents also fail the C-matrix reader's
-midtime check against documents written before the move.
+Release 0.1.1, read since #952, started each exposure at the label's
+`START_TIME`. On 427 COISS_1001 frames (1999 cruise) taken with the shutter
+enabled, that time equals `IMAGE_TIME`, the shutter-close time, so the frame's
+geometry was computed one whole exposure late (46 s late for W1294561143_1).
+The issue first counted 2,812 frames; the other 2,385 have the shutter disabled,
+and their labels define `START_TIME`, `STOP_TIME`, and `IMAGE_TIME` as all equal
+to the start of the exposure window, so 0.1.1 already timed them correctly.
+They are dark frames that record no scene. None of the 75 library frames is
+affected, so no test shows it.
+
+Any of the 427 frames navigated with 0.1.1 needs to be navigated again. Their
+documents also fail the C-matrix reader's midtime check against documents
+written before the move.
 
 The rotation work sits outside that ordering and has its own sequence: one
 convention about the image center first (#434), then wider distortion cohorts
@@ -641,6 +642,23 @@ Ring edges and the ring annulus:
 - **#760** — the WAC spoke movies of revs 199-201 navigate barely better than
   SPICE against the F ring bundle; partly fixed on the stack's code, and
   ISS_201RI_SPOKEMOV009, a limb case, remains (#789 refers to it).
+- **#1655** (Priority 2) — above 25 km/px of radial scale the Saturn ring
+  model emits one annulus and no edge, so RingEdgeNav never runs. The
+  limit rests on a 131-frame head-to-head whose wrong-when-accepted rates
+  rise as the scale gets finer, which points at the edge fit's wrong-edge
+  locks (#346, #373) rather than at the scale. Re-measure it after #822.
+- **#1643** — on the simulated 20 km/px ring scene RingEdgeNav recovers a
+  planted offset up to 24.2 px and fails beyond it, inside a search margin
+  of about 50 px; the cause is not isolated. Check it after #373.
+- **#1644** — the ring feature extent and the radius filter bound an edge
+  by its mean radius and eccentricity, leaving out the radial modes, and
+  test a point rather than the radial interval the edge sweeps.
+- **#1605** — a ring catalog edge carries one uncertainty, the base
+  orbit's `rms`; add optional uncertainties for `ae` and `long_peri` and
+  let the ring model turn them into a radial sigma that varies with
+  longitude.
+- **#1617** — extend #1605 to every orbit element of every edge, with the
+  published values and the source of each.
 
 Stars:
 
@@ -721,6 +739,11 @@ The visible limb (#789):
   4-9 px from every reference, with or without the visible-limb placement.
 - **#861** — Tethys' image limb sits 2-3 km inside its PCK ellipsoid; decide
   whether it is a size or a shape error and where a correction belongs.
+- **#1604** — the limb km-per-pixel scale averages off-silhouette samples
+  in as zero, so a limb pixel reads the scale times its coverage (about
+  0.63 on the simulator's camera-roll scenes). That inflates the limb
+  uncertainty that decides whether a limb arc is emitted, the per-vertex
+  sigmas, and the shape-error factor's residual fraction.
 
 ### #128 / #150 — Limb navigation redesign and the ~0.1 px systematic
 
@@ -1323,11 +1346,11 @@ value correctness is Track A #232.
 Product-correctness defects found by the #241 test suite, each pinned
 by a strict xfail in `tests/spindoctor/cli/backplanes/`:
 
-- **#251** — ring-won pixels carry no BODY_ID_MAP entry, so a
+- **#251** (**done**, PR #1602) — ring-won pixels carry no BODY_ID_MAP entry, so a
   rings-only image ships no ID map at all and viewer masking treats
   ring pixels as invalid. Needs an ID-source decision first (the dev
   guide's `bodn2c('SATURN_RINGS')` suggestion raises).
-- **#252** — an occluding ring never takes ownership of body planes or
+- **#252** (**done**, PR #1602) — an occluding ring never takes ownership of body planes or
   the ID map, against the dev guide's nearest-source rule; plausibly
   intentional (translucent rings), so this is a code-or-doc decision.
 - **#253** — the FITS sidecar lacks dev-guide-promised content
@@ -1361,9 +1384,9 @@ The machinery ships (`src/spindoctor/reproj/`, `sd_mosaic`,
 `sd_mosaic_display`). The open items are product correctness and
 photometry:
 
-- **#634** — every body reprojection and body mosaic records `sub_solar_lon`
-  and `sub_observer_lon` in west longitude while the grid they sit on is
-  east, and the same file says `lon_direction: east`. Nothing in the product
+- **#634** (**done**, PR #1600) — every body reprojection and body mosaic
+  records `sub_solar_lon` and `sub_observer_lon` in west longitude while the
+  grid they sit on is east, and the same file says `lon_direction: east`. Nothing in the product
   distinguishes the two, so a consumer reading them together is wrong by
   `360 - lon`.
 - **#638** — three read paths in `reproj/_serialization.py` call
@@ -2056,6 +2079,10 @@ asserts the generated half matches the registries.
   developer-guide rules require of every chapter. Decide whether the rule
   holds for every chapter or only where a class structure is the subject,
   then make the guides and the rule agree.
+- **#1610** — critique and rewrite the developer guide near the end of the
+  program. Chapters grew PR by PR and differ in detail, structure, and
+  currency; the simulator chapter alone is about 8,000 lines. Split a
+  chapter where its content divides; there is no line limit.
 - **#714** — Python source carries 332 em dashes and 23 arrows that the
   docstring rule prohibits in `.py` files, and no check gates them. The gate
   is the point; the sweep without one only resets the count.
