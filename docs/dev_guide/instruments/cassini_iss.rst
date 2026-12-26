@@ -2233,9 +2233,9 @@ code cannot cancel out of every simulated test.
 Turning a frame about the boresight slides a curved ring edge along itself by
 about the twist angle times the edge's radius of curvature on the sky. For the A
 ring at 10 km/px that is about 0.26 px, and the navigator's reported sigma leaves
-it out: with the twist removed, ``a_ring_edge_f_ring`` lands 0.039 px off. The
-twist is not what puts the other scenes above three sigma. Without it they still
-sit at 5.5 sigma (the saturated B ring), 25 sigma (the Keeler gap), 17 sigma (the
+it out. The twist is not what puts these scenes above three sigma. Without it
+they still sit at 28.5 sigma (the A ring edge beside the F ring), 5.5 sigma (the
+saturated B ring), 25 sigma (the Keeler gap), 17 sigma (the
 low opening), and 144 sigma (the hidden eccentricity). Where the along-edge answer
 is weakly determined, as at the Keeler gap, the twist moves it by more than a
 slide would, in a direction that depends on the twist's sign. Rendering and
