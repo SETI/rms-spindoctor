@@ -2306,7 +2306,10 @@ archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and replaces spikes (see
 :doc:`instruments/voyager_iss`). A camera that draws its frame on its raw grid applies
 these two before the losses, on the raw grid, where the archive does, and the stage resamples
-the frame to the camera's product grid between them and the losses.
+the frame to the camera's product grid between them and the losses. On the raw grid the scars
+sit at the raw columns of the positions table the scene sets. The resample leaves the product's
+border at the missing-data marker, and line garble and pixel spikes write only to covered
+pixels, so their truth records list the pixels they changed.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on

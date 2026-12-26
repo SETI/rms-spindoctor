@@ -1565,23 +1565,33 @@ and the table of reseau marks that anchors the resample. A full 1000 by 1000 fra
 the GEOMED grid and carried to the raw grid, drawn through the vidicon chain there, and
 resampled back. A scene whose frame is smaller than the product frame is drawn on its own grid.
 
-* *The map.* The 202 marks of the camera's table sit at one GEOMED and one raw position each, and
-  the map between the grids is piecewise linear over the triangulation of the marks, as the tool
-  that builds the table maps a frame's marks through its tiepoints. Its stretch matches the
-  tiepoint measurement (see GEOMED stretch): at the center, the median, and the 90th percentile
-  it is within 1% of ``voyager_geomed_stretch.json`` on all four cameras (median 1.179, 1.186, 1.174,
-  and 1.178 against 1.180, 1.186, 1.175, and 1.180). The archive's geometric correction also
-  fills the GEOMED area beyond the marks' hull, up to the raw frame's edge. On 12, 30, 23, and 28
+* *The map.* The 202 marks of the camera's table sit at one GEOMED and one raw position each.
+  The map between the grids is piecewise linear over one triangulation of the marks, which both
+  directions share, as the tool that builds the table maps a frame's marks through its
+  tiepoints. A triangulation of the marks alone joins distant marks along the frame's edges, and
+  17 to 22 of its triangles per camera reverse orientation on the other grid, which would fold
+  the map there. The triangulation therefore continues over a ring of anchor points 60 pixels
+  outside the GEOMED frame, placed on the raw grid by the thin-plate spline through the marks. No
+  triangle of the four cameras' meshes reverses orientation, and a point carried to the raw grid
+  and back returns to its place to 6e-13 pixel over the frame, edges included. A source near
+  each frame edge keeps its flux through the raw grid and back to within 2.1% (0.979 to 1.019
+  over 12 Gaussians of 1.5 pixel sigma on each camera). Its stretch matches the
+  tiepoint measurement (see GEOMED stretch): at the center and the median it is within 0.2% of
+  ``voyager_geomed_stretch.json`` on all four cameras, and at the 90th percentile within 1.3%
+  (median 1.180, 1.186, 1.174, and 1.178 against 1.180, 1.186, 1.175, and 1.180). The archive's
+  geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw frame's
+  edge. On 12, 30, 23, and 28
   frames whose raw calibrated product is lit at its edges (of 40 read per camera), the archive
   filled between 4,000 and 6,500 of the 81,300 pixels outside the frame's own tiepoint hull, and
-  the thin-plate spline through the marks, which the map uses there, misclassifies 215, 393, 394,
-  and 234 of them (medians; ``util/reseau/results/extension_check.json``). The raw frame
-  covers 91, 92, 90, and 90 percent of the GEOMED frame, and the rest is the product's resample
+  the thin-plate spline through each frame's own tiepoints, which the anchors take their places
+  from, misclassifies 215, 393, 394, and 234 of them (medians;
+  ``util/reseau/results/extension_check.json``). The raw frame
+  covers 90, 91, 89, and 90 percent of the GEOMED frame, and the rest is the product's resample
   border, which the simulator leaves at the missing-data marker (about 10% of a product, see
-  Units). Its width at the top, bottom, left, and right edges is 5, 11, 10, and 16 pixels for the
+  Units). Its width at the top, bottom, left, and right edges is 5, 12, 10, and 17 pixels for the
   Voyager 1 narrow angle camera against the medians of 3, 11, 10, and 16 on the camera's GEOMED
-  frames, 4, 13, 4, and 7 against 2, 12, 2, and 7 for the Voyager 1 wide angle camera, 10, 8, 10,
-  and 6 against 10, 8, 10, and 8 for the Voyager 2 narrow angle camera, and 0, 17, 11, and 21
+  frames, 4, 14, 5, and 8 against 2, 12, 2, and 7 for the Voyager 1 wide angle camera, 10, 9, 10,
+  and 6 against 10, 8, 10, and 8 for the Voyager 2 narrow angle camera, and 0, 17, 11, and 22
   against 0, 17, 10, and 21 for the Voyager 2 wide angle camera.
 * *Raw frame.* The downsample stage gives each raw pixel the mean of the oversampled planes over
   the pixel's footprint, a square of the pixel's stretch centered on its mapped place, so that
@@ -1885,15 +1895,13 @@ instead (see below), and the Voyager 1 entries leave it out, since their point-s
 response is unmeasured.
 
 *Core broadening of bright stars.* ``util/star_photometry/voyager_iss_star_broadening.py``
-(results in ``util/star_photometry/voyager_broadening/broadening.json``) adds a Gaussian
-variance to the kernel's core until the model's peak over its 3-pixel sum matches each Voyager 2
-star below 240 DN at its peak (the larger stars may be clipped). The model's peak over its
-sum falls as the core broadens until the 3-pixel aperture starts to shrink around it, and the
-inversion uses the falling branch. Of the 268 wide angle stars, 1 is left out as clipped and 13
-have a peak over their sum below the model's lowest value (a core flatter than any Gaussian
-broadening draws): 9 of 517 to 628 DN predicted and 4 that peak at 3 to 11 DN, where noise sets
-the ratio. The other 254 fit. Of the 43 narrow angle stars, 3 are left out, as clipped or
-with a nonpositive sum, and 40 fit.
+(results in ``util/star_photometry/voyager_broadening/broadening.json``) spreads a star's
+deposit with a Gaussian of added variance before the camera's whole raw kernel, core and wing,
+convolves it, as the simulator draws a star, until the model's peak over its 3-pixel sum matches
+each Voyager 2 star below 240 DN at its peak (the larger stars may be clipped). The model's peak
+over its sum falls as the spread grows, and the inversion uses the falling branch. Of the 268
+wide angle stars, 1 is left out as clipped and the other 267 fit. Of the 43 narrow angle stars,
+3 are left out, as clipped or with a nonpositive sum, and 40 fit.
 
 The added variance grows with the star's linear predicted peak above the sky, ``x``. The
 law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the stars' variances by
@@ -1913,34 +1921,35 @@ the slope.
    * - ``vgiss_2_nac``
      - 40
      - 10 +- 22
-     - 7.1e-4 +- 2.5e-4
-     - 9.82e-4
-     - 0.127 (0.135 over the 30 above the onset)
+     - 7.0e-4 +- 2.4e-4
+     - 9.65e-4
+     - 0.126 (0.134 over the 30 above the onset)
    * - ``vgiss_2_wac``
-     - 254
-     - 57.5 +- 25
-     - 3.54e-3 +- 7.6e-4
-     - 4.92e-3
-     - 0.257 (0.167 over the 22 above the onset)
+     - 267
+     - 40 +- 15
+     - 2.07e-3 +- 2.5e-4
+     - 2.88e-3
+     - 0.186 (0.123 over the 47 above the onset)
 
 The narrow angle onset is not distinguishable from zero. The median added variance of the
-wide angle stars at a median predicted peak of 145, 186, 290, 343, and 526 DN is 0.32, 0.41,
-0.80, 0.98, and 1.83 px\ :sup:`2`, against the law's 0.31, 0.46, 0.82, 1.01, and 1.66. The narrow
-angle stars at 74, 129, 289, 426, and 746 DN give 0.10, 0.15, 0.40, 0.38, and 0.68 against
-0.05, 0.08, 0.20, 0.30, and 0.52, so the law runs below the bright narrow angle stars' median
-by 0.03 to 0.2 px\ :sup:`2`, within the 0.13 px\ :sup:`2` scatter of single stars. Only 2
-wide angle stars that fit lie above 373 DN predicted, and the 9 bright stars left out lie
-above that, so the law is least constrained there.
+wide angle stars at a median predicted peak of 186, 290, 343, and 526 DN is 0.27, 0.49, 0.56,
+and 1.04 px\ :sup:`2`, against the law's 0.30, 0.52, 0.63, and 1.01. The narrow
+angle stars at 74, 129, 289, 426, and 746 DN give 0.10, 0.15, 0.40, 0.37, and 0.67 against
+0.04, 0.08, 0.19, 0.29, and 0.51, so the law runs below the bright narrow angle stars' median
+by 0.05 to 0.2 px\ :sup:`2`, within the 0.13 px\ :sup:`2` scatter of single stars. The 12
+wide angle stars above 373 DN predicted all lie at 517 to 628 DN, so the law is least
+constrained there.
 
 The star's light follows from the same fit. The wide angle stars between 100 and 700 DN
-predicted keep 0.91 to 0.95 of their linear light in 3 pixels, and 0.99 to 1.13 of the
+predicted keep 0.92 to 0.97 of their linear light in 3 pixels, and 0.99 to 1.13 of the
 catalog zero point's in 6 pixels: the light is spread. The narrow angle stars between 300
 and 700 DN predicted keep 0.78 to 0.81 in 3 pixels and 0.52 to 0.54 of the catalog zero
 point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
 
 The simulator draws the law on both Voyager 2 cameras. A star's deposit is spread by the
 Gaussian of the added variance before the optics kernel acts on it, so the star keeps
-its flux and its centroid and the variance adds to the kernel's core on both axes. The
+its flux and its centroid and the kernel convolves the spread deposit, core and wing together,
+as the fit models it. The
 vidicon chain then saturates, adds noise, and despikes the raw-grid frame as it does any frame.
 The star's ``x`` is its deposited flux, over the camera's clear-filter zero point, times the
 camera's linear peak rate, so it follows the star's magnitude, the exposure, and the scene's
@@ -1952,7 +1961,7 @@ measured point-source response, so their entries leave out the broadening and th
 keep the kernel's width.
 
 On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 205 and
-115 DN above the sky, against the real frame's 167 and 115 DN.
+116 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product that the
 calibrated and GEOMED products come from. ``PROCESSING.TXT`` of the volumes describes it
@@ -2029,15 +2038,19 @@ on the wide angle camera. The rule overstates the damage there.
 (results in ``util/vgiss_dn_scale/results/despike_simulated.json``). It renders full frames of
 identical stars on a grid at sub-pixel positions, stops the render where the despike acts,
 after the detector stage on the 800 by 800 raw grid, applies the camera's rule there, and
-measures each star before and after with the real measurement's tools. The fraction of stars
-with a changed pixel within 2.5 raw pixels is 0.53 and 0.61 at 15 to 30 and 30 to 60 DN above
-the sky on ``vgiss_2_wac`` (0.55 and 0.60 measured), and 0.51 and 0.72 on ``vgiss_2_nac``
-(0.67 measured at 30 to 60 DN). At 60 to 100 DN it is 0.59 on the wide angle camera and 0.81 on
-the narrow angle camera, and at 100 to 150 DN 0.54 and 0.76, which carries the rule's
+measures each star before and after with the real measurement's tools, at each star's
+fractional position carried through the optics' distortion and the camera's map to the raw
+grid. The levels of brightness reach median raw peaks of 12 to 124 DN on
+``vgiss_2_wac`` and 12 to 197 DN on ``vgiss_2_nac``, below the linear aim of 220 DN
+because a bright star's core broadens. The fraction of stars
+with a changed pixel within 2.5 raw pixels is 0.52 and 0.61 at 15 to 30 and 30 to 60 DN above
+the sky on ``vgiss_2_wac`` (0.55 and 0.60 measured), and 0.51 and 0.71 on ``vgiss_2_nac``
+(0.67 measured at 30 to 60 DN). At 60 to 100 DN it is 0.74 on the wide angle camera and 0.83 on
+the narrow angle camera, and at 100 to 150 DN 0.82 and 0.78, which carries the rule's
 overstatement for the brightest stars. The light a changed simulated star keeps within 6 raw
-pixels is 0.87 to 0.92 on both cameras, against the 0.72 to 0.88 and 0.59 to 0.75 kept by the
-measured wide and narrow angle stars, so the simulated stars lose less light to the step than
-the real stars do.
+pixels is 0.89 to 0.96 on the wide angle camera and 0.87 to 0.92 on the narrow angle camera,
+against the 0.72 to 0.88 and 0.59 to 0.75 kept by the measured wide and narrow angle stars, so
+the simulated stars lose less light to the step than the real stars do.
 
 The star zero points are not biased low by this damage. They are measured on the cleaned
 product, and the fit leaves out every star whose core the cleaning changed (see
@@ -2115,11 +2128,11 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
 (C1205021 and C1204825). Each is the spacecraft's distance at the frame's midtime.
 
 - ``vgiss_1_nac_disc``: a moon 197 px across at a phase of 32 degrees, after a
-  Voyager 1 frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.26 to
-  0.84 px off over 24 draws, at medium confidence, from the disc correlation, the
+  Voyager 1 frame of Ganymede at 0.24 s, offset 42 px. The answer lands 0.24 to
+  0.83 px off over 24 draws, at medium confidence, from the disc correlation, the
   limb fit, and the blob together. It lands toward the Sun, where the navigator's
   Lambert template meets the lunar-Lambert surface (see
-  :ref:`sim-photometric-laws`). On a Lambert surface it lands 0.04 to 0.58 px off.
+  :ref:`sim-photometric-laws`). On a Lambert surface it lands 0.06 to 0.58 px off.
 - ``vgiss_1_wac_saturn``: Saturn about 95 px across with its rings at an opening
   of 8.6 degrees, after two library frames at 7.68 s, offset 32 px. The scale,
   the ring radii, and the ring brightness follow the real frame, and the planet's
@@ -2127,26 +2140,26 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   navigate on the planet, and the navigator models the rings only as an annulus,
   which it flags spurious, so the scene marks no ring navigable. As on the real
   frame, the disc correlation passes its quality threshold and the limb fit
-  runs. Over 24 draws the answer lands 0.14 to 0.60 px off, at medium
+  runs. Over 24 draws the answer lands 0.16 to 0.59 px off, at medium
   confidence.
 - ``vgiss_2_nac_star_field``: the Pleiades field of the library frame C1205021 at
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
   fit locks on 6 of 13 predicted stars at confidence 0.93 on the committed draw, as on
   the real frame, and the answer lands 0.05 to 0.21 px off over 24 draws, at medium or
-  high confidence. The two brightest stars peak at about 205 and 115 DN above the sky, against
+  high confidence. The two brightest stars peak at about 205 and 116 DN above the sky, against
   the 167 and 115 raw DN of the real frame. The scene turns on the despike. The brighter
   star reaches the vidicon's full scale on the raw grid after the core broadening (see
   Core broadening of bright stars), so it peaks above the real one.
 - ``vgiss_2_wac_star_field``: a Scorpius field at 0.48 s, after a frame of the
   twist measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has
-  a V 4.5 companion, beta2 Scorpii, 1.1 px away. The pair peaks 24 DN above the
+  a V 4.5 companion, beta2 Scorpii, 1.1 px away. The pair peaks 31 DN above the
   simulated sky, against the real frame's 44. In a 6-pixel raw aperture the real
   pair holds 0.47 magnitude more than the camera's raw rate gives it. The stated
   zero point is 0.38 magnitude brighter than the raw rate, for the GEOMED area and
   the light outside the aperture (see Star zero points). The twist of +0.358 degrees
   moves the navigator's measured stars by 0.07 to 3.2 px, and their mean
   position by 1.6 px, so the answer lands 1.0 to 1.4 px off over 24 draws. Without the
-  twist it lands 0.16 px off.
+  twist it lands 0.15 px off.
 
 The two scenes with a disc are the slowest in the class. Each takes about a
 minute to render and navigate on a quiet machine and two to three minutes on a
@@ -2230,10 +2243,8 @@ Open items
   from light spread, so the broadening draws only the loss of peak and keeps each star's
   light. A simulated bright narrow angle star holds more light than a real one, and the V 3.86
   star of ``vgiss_2_nac_star_field`` reaches the vidicon's full scale on the raw grid.
-* The wide angle width law is least constrained above 373 DN predicted, where 2 stars fit. The
-  9 stars of 517 to 628 DN predicted that are left out have a peak over their 3-pixel sum
-  below the lowest a Gaussian broadening gives. The law adds 2.0 px\ :sup:`2` at 628 DN, and
-  the model's flattest core adds 4.0. The star elongation fits' ``x0`` of about 180 to 200 DN
+* The wide angle width law is least constrained above 373 DN predicted, where 12 stars fit, all
+  at 517 to 628 DN. The law adds 1.2 px\ :sup:`2` at 628 DN. The star elongation fits' ``x0`` of about 180 to 200 DN
   (wide angle) and 220 to 280 DN (narrow angle) for ``DN = x / (1 + x / x0)`` come from bins of
   2 to 13 stars that fit poorly.
 * The Voyager 1 cameras draw round stars: no Voyager 1 star frame locks well enough to
