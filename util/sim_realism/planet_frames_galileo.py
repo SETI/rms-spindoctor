@@ -1,0 +1,111 @@
+"""Read Galileo SSI frames of a giant planet from the PDS3 metadata tables.
+
+The Galileo SSI volumes ``GO_0002`` to ``GO_0023`` each carry a body summary table, one row
+for each body in each frame, and an index of the frame's label.  A planet's rows are those
+whose body is the planet.  The summary gives the disc's resolution at its center and the
+phase there, and masks the incidence and emission ranges when the frame does not show the
+disc's lit surface.  The camera returns an 800 by 800 pixel frame in full-frame mode; the
+index does not give the readout mode, so the width is 800 for every frame.  The archive
+holds only the raw edited records (``REDR``) of the camera: no product in I/F.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from filecache import FCPath
+from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
+
+__all__ = ['read_galileo_frames']
+
+_VOLUMES = [f'GO_{number:04d}' for number in range(2, 24)]
+_FRAME_PX = 800
+_INDEX_COLUMNS = [
+    'FILE_SPECIFICATION_NAME',
+    'FILTER_NAME',
+    'EXPOSURE_DURATION',
+    'IMAGE_TIME',
+]
+_SUMMARY_COLUMNS = [
+    'FILE_SPECIFICATION_NAME',
+    'BODY_NAME',
+    'MINIMUM_CENTER_RESOLUTION',
+    'MINIMUM_CENTER_PHASE_ANGLE',
+    'MINIMUM_INCIDENCE_ANGLE',
+    'MAXIMUM_INCIDENCE_ANGLE',
+    'MINIMUM_EMISSION_ANGLE',
+    'MAXIMUM_EMISSION_ANGLE',
+]
+
+
+def _stem(spec: object) -> str:
+    """The image ID of a file specification, ``C0346405900R`` for ``J0/OPNAV/C0346405900R.LBL``."""
+    return str(spec).strip().split('/')[-1].split('.')[0]
+
+
+def read_galileo_frames(metadata_root: str | Path | FCPath, body: str) -> list[PlanetFrame]:
+    """Read the Galileo SSI frames of a planet from the body summary tables and indexes.
+
+    Parameters:
+        metadata_root: The PDS3 ``metadata`` directory.
+        body: The planet, ``'JUPITER'``.
+
+    Returns:
+        One frame for each summary row of the planet with valid geometry.  The exposure is the
+        index's, in seconds.  The calibration is ``'raw_only'``: the archive's product is the
+        raw edited record, and the repository has no I/F calibration of the camera.
+    """
+    out: list[PlanetFrame] = []
+    for volume in _VOLUMES:
+        directory = FCPath(metadata_root) / 'GO_0xxx' / volume
+        label = directory / f'{volume}_body_summary.lbl'
+        if not label.exists():
+            continue
+        summary = read_table(label, _SUMMARY_COLUMNS)
+        index = read_table(directory / f'{volume}_index.lbl', _INDEX_COLUMNS)
+        iv = index.column_values
+        im = index.column_masks
+        info: dict[str, dict[str, Any]] = {}
+        for row, spec in enumerate(iv['FILE_SPECIFICATION_NAME']):
+            info[_stem(spec)] = {
+                'filter': str(iv['FILTER_NAME'][row]).strip(),
+                'time': str(iv['IMAGE_TIME'][row]).strip().rstrip('Z'),
+                'exposure': None
+                if im['EXPOSURE_DURATION'][row]
+                else float(iv['EXPOSURE_DURATION'][row]) / 1000.0,
+            }
+        values = summary.column_values
+        masks = summary.column_masks
+        for row, spec in enumerate(values['FILE_SPECIFICATION_NAME']):
+            image = _stem(spec)
+            if image not in info or str(values['BODY_NAME'][row]).strip() != body:
+                continue
+            if any(masks[c][row] for c in _SUMMARY_COLUMNS[2:]):
+                continue
+            resolution = float(values['MINIMUM_CENTER_RESOLUTION'][row])
+            if not resolution > 0.0 or not np.isfinite(resolution):
+                continue
+            got = info[image]
+            out.append(
+                PlanetFrame(
+                    mission='GOSSI',
+                    body=body,
+                    image_id=image,
+                    volume=volume,
+                    camera='SSI',
+                    filter_name=got['filter'],
+                    time=got['time'],
+                    exposure_s=got['exposure'],
+                    phase_deg=float(values['MINIMUM_CENTER_PHASE_ANGLE'][row]),
+                    radius_px=EQUATORIAL_RADIUS_KM[body] / resolution,
+                    frame_px=_FRAME_PX,
+                    min_incidence_deg=float(values['MINIMUM_INCIDENCE_ANGLE'][row]),
+                    max_incidence_deg=float(values['MAXIMUM_INCIDENCE_ANGLE'][row]),
+                    min_emission_deg=float(values['MINIMUM_EMISSION_ANGLE'][row]),
+                    max_emission_deg=float(values['MAXIMUM_EMISSION_ANGLE'][row]),
+                    calibration='raw_only',
+                )
+            )
+    return out

@@ -3643,10 +3643,11 @@ and the opposition surge is left out. Above 120 degrees the disc is as bright as
 degrees. The curve is a function of the phase alone. It sets the brightness of the disc,
 and the law sets its shape.
 
-The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn has a
-Minnaert curve (see the next paragraph). Every other body keeps its law with one normal
-albedo at every phase: Pallene, Epimetheus, Pan, Atlas, Prometheus, Calypso, Callirrhoe,
-Phoebe, Io, Europa, Ganymede, Callisto, and each body that is not a row of the table.
+The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn,
+Jupiter, Uranus, and Neptune have Minnaert curves (see the next paragraph). Every other body
+keeps its law with one normal albedo at every phase: Pallene, Epimetheus, Pan, Atlas,
+Prometheus, Calypso, Callirrhoe, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
+is not a row of the table.
 
 .. _sim-minnaert-curves:
 
@@ -3666,7 +3667,8 @@ camera gives the wavelength stated by its entry for the filter, a published valu
 with its source in the camera's instrument chapter. A scene that
 names no filter takes its camera's clear combination. The curve whose wavelength is nearest
 applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve.
+which for Saturn is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN``
+curve.
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3692,7 +3694,7 @@ disc for its phase or its filter. The suite turns warnings into errors, except t
 committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
 warning through.
 
-Saturn is the one body with curves, one for each of three passbands, the Cassini ISS
+Saturn has curves for three passbands, the Cassini ISS
 CL1+GRN, CL1+CL2 (the default), and CL1+BL1. A Saturn that states the default law takes the
 geometric-albedo derivation of the published 0.499. Saturn's reflectance and limb darkening
 vary with wavelength, so each passband has its own exponent and coefficients, measured on
@@ -3736,6 +3738,16 @@ combination in ``wa_effwl.tab`` of the Cassini ISS calibration volume. A narrow-
 scene's wavelength is that of its own passband, and it picks the nearest curve: through
 ``CL1+CL2`` it is 651 nm and takes the CL1+CL2 curve, and through ``CL1+GRN`` it is 569 nm
 and takes the CL1+GRN curve.
+
+Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
+filter (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter, ``CH4_JS``),
+with the filter's center wavelength as ``wavelength_nm``. Their ranges are short: Jupiter's
+``VIOLET``, ``GREEN``, ``ORANGE``, and ``CH4_JS`` curves cover about 12 to 71 degrees and its
+``CLEAR`` and ``BLUE`` curves 123 to 147 degrees, Uranus's cover 13.7 to 19.0 degrees as one
+bin, and Neptune's are one bin of about 14 to 15 degrees, a constant. A scene at a phase
+outside a curve's range takes the end value and issues the phase warning above, so a Uranus
+or Neptune scene at any other phase warns. The measured ranges, the runs left out, and the
+planets' exclusions are in :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

@@ -23,6 +23,22 @@
       "epoch_start": "2015-07-14",
       "samples": 2,
       "window": "the New Horizons flyby day"
+    },
+    {
+      "body": "URANUS",
+      "distance_au": 19.12237394772287,
+      "epoch_end": "1986-01-25",
+      "epoch_start": "1986-01-24",
+      "samples": 3,
+      "window": "the Voyager 2 flyby day"
+    },
+    {
+      "body": "NEPTUNE",
+      "distance_au": 30.213557622530992,
+      "epoch_end": "1989-08-26",
+      "epoch_start": "1989-08-25",
+      "samples": 2,
+      "window": "the Voyager 2 flyby day"
     }
   ],
   "satellites": {
@@ -36,6 +52,15 @@
       "IO",
       "METIS",
       "THEBE"
+    ],
+    "NEPTUNE": [
+      "DESPINA",
+      "GALATEA",
+      "LARISSA",
+      "NAIAD",
+      "PROTEUS",
+      "THALASSA",
+      "TRITON"
     ],
     "PLUTO": [
       "CHARON",
@@ -65,6 +90,21 @@
       "TELESTO",
       "TETHYS",
       "TITAN"
+    ],
+    "URANUS": [
+      "ARIEL",
+      "BELINDA",
+      "BIANCA",
+      "CRESSIDA",
+      "DESDEMONA",
+      "JULIET",
+      "MIRANDA",
+      "OBERON",
+      "PORTIA",
+      "PUCK",
+      "ROSALIND",
+      "TITANIA",
+      "UMBRIEL"
     ]
   },
   "spk_kernels": [

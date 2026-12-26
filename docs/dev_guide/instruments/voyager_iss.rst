@@ -1637,6 +1637,43 @@ across, and the photometric-law study leaves out moons under 10 px across (see
 body statistics (the limb peak, the rise width, the disc profile, and the law) are
 unchecked.
 
+.. _vgiss-giant-planet-photometry:
+
+**Giant-planet photometry.** The Minnaert curves of Jupiter, Uranus, and Neptune in the
+albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are measured
+on GEOMED products, read through ``ObsVoyagerISS``. The class converts a product to I/F by
+the ``REFLECTANCE_SCALING_FACTOR`` of its label, and raises ``ValueError`` when no label
+gives one; the measurement leaves such a frame out. The factor is 1.0e-4 for some frames and
+1.0e-5 for others, because the archive chose it from each frame's expected range (see
+``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as a 16-bit integer, so a frame
+with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc of Jupiter, Uranus, or Neptune is
+brighter than that in the clear, violet, blue, green, and orange filters, so the
+measurement masks every pixel at the clip, and a frame whose disc is clipped has too few
+pixels left to fit.
+
+The RAW product marks the pixels at the camera's full scale, 255 DN, and the measurement
+masks them too, after a dilation of one pixel. The RAW frame has 800 by 800 pixels and its
+reseau distortion, so its mask is moved onto the GEOMED grid by the frame's
+``*_GEOMA.TAB`` tiepoints. The output coordinates of the tiepoints are in GEOMED pixels,
+1-based, although the label's description scales them from the 800 pixel frame. Linear
+interpolation between the marks, and the nearest mark beyond them (the marks cover 92% of
+the frame), carries a CALIB image onto its own GEOMED product with a median ratio of 1.000
+and a root-mean-square difference of 0.6% where both are unclipped and moderately bright
+(tested on one Jupiter frame).
+
+The two-pass limb fit leaves a root-mean-square residual of 0.13 to 3.61 pixels (median 1.22)
+over the 197 frames of the curves of the three planets. The margin left out at the limb is 3.0 to 13.8 pixels (median 4.8)
+in those frames. Of the 1,076 frames measured, 475 failed the limb fit and 21 raised an error
+because the kernel set has no pointing of the spacecraft at their time. A frame's phase is
+the mean over its used pixels, and differs from the summary table's phase of the planet's
+center by up to 4.4 degrees for Jupiter's frames.
+
+The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on every
+planet and ``CH4_JS`` on Jupiter. The ultraviolet, sodium, and ``CH4_U`` filters are not
+measured. The center wavelengths of the measured filters, in the filter descriptions of the
+volumes, are 460, 480, 400, 585, 615, and 619 nm, and each is the same for both spacecraft and all four
+cameras.
+
 Image library and test coverage
 ===============================
 
