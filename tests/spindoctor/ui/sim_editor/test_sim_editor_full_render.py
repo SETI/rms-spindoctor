@@ -348,7 +348,7 @@ def test_editing_the_time_ends_on_the_full_render(qapp: QApplication) -> None:
     window._updater.immediate_update()
     row = window._general_panel.controls.all_rows()['time']
     row.set_check.click()
-    row.editor.setValue(315576066.184)
+    row.editor.setText('315576066.184')
     row.editor.editingFinished.emit()
     process_until(lambda: window.display.image_kind_label.text() == 'Full render')
     assert window.display.displayed_params == window.sim_params

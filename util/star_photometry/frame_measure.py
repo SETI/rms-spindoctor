@@ -79,12 +79,31 @@ __all__ = [
     'FrameInput',
     'MeasureParams',
     'deep_config',
+    'elongation_reason',
+    'fix_reason',
     'galactic_latitude',
     'measure_frame',
     'run_frames',
 ]
 
 FloatArray = NDArray[np.float64]
+
+#: The smallest number of agreeing stars of a frame's pointing fix that a fit may rest on.
+MIN_FIX_AGREE = 5
+
+#: The largest RMS of a pointing fix's agreeing stars that a fit may rest on (frame pixels).
+MAX_FIX_SPREAD_PX = 0.7
+
+#: Frames centered closer to the galactic plane than this (degrees) are left out of a fit:
+#: crowding and dust reddening bias their stars (operator ruling, #1334).
+MIN_GALACTIC_LATITUDE_DEG = 5.0
+
+#: A frame whose fitted stars' median ratio of major to minor PSF axis exceeds this is
+#: smeared, whatever the predicted motion says: the reconstructed attitude can miss a drift.
+MAX_ELONGATION = 1.5
+
+#: The fewest fitted stars the elongation test needs.
+MIN_ELONGATION_STARS = 3
 
 #: Offset between the navigator's pixel-corner coordinates and array-index coordinates.
 _CORNER_TO_INDEX = 0.5
@@ -251,6 +270,55 @@ def galactic_latitude(obs: ObsSnapshotInst) -> float:
     ra, dec = obs.center_ra_dec(apparent=False)
     center = SkyCoord(ra=ra * units.rad, dec=dec * units.rad, frame='icrs')
     return float(center.galactic.b.deg)
+
+
+def fix_reason(record: dict[str, Any]) -> str:
+    """Return why a frame's pointing fix cannot carry a star fit, or ``''`` when it can.
+
+    Parameters:
+        record: The frame's record from :func:`measure_frame`.
+
+    Returns:
+        ``'frame_budget_reached'`` for a frame whose catalog query reached its star budget,
+        ``'frame_near_galactic_plane'`` for a frame centered within
+        ``MIN_GALACTIC_LATITUDE_DEG`` of the galactic plane, ``'frame_fix_refused'`` for a
+        pointing fix refused or resting on fewer than ``MIN_FIX_AGREE`` stars,
+        ``'frame_fix_loose'`` for one whose agreeing stars spread more than
+        ``MAX_FIX_SPREAD_PX``, else ``''``.
+    """
+    if record['budget_reached']:
+        return 'frame_budget_reached'
+    if abs(record['galactic_latitude']) < MIN_GALACTIC_LATITUDE_DEG:
+        return 'frame_near_galactic_plane'
+    fix = record['fix']
+    if not fix['accepted'] or fix['n_agree'] < MIN_FIX_AGREE:
+        return 'frame_fix_refused'
+    if fix['spread_px'] > MAX_FIX_SPREAD_PX:
+        return 'frame_fix_loose'
+    return ''
+
+
+def elongation_reason(stars: list[dict[str, Any]]) -> str:
+    """Return ``'frame_elongated'`` for a frame whose stars are smeared, else ``''``.
+
+    A frame's stars are elongated when the median ratio of the fitted major to minor
+    axis, over at least ``MIN_ELONGATION_STARS`` stars, exceeds ``MAX_ELONGATION``: a
+    motion the predicted smear misses.
+
+    Parameters:
+        stars: The frame's star records, with their ``psf`` fits where measured.
+
+    Returns:
+        The reason, or ``''``.
+    """
+    axes = [
+        s['psf']['sigma_major'] / s['psf']['sigma_minor']
+        for s in stars
+        if s.get('psf') is not None and s['psf']['sigma_minor'] > 0.0
+    ]
+    if len(axes) >= MIN_ELONGATION_STARS and float(np.median(axes)) > MAX_ELONGATION:
+        return 'frame_elongated'
+    return ''
 
 
 def _identity_map(v: FloatArray, u: FloatArray) -> tuple[FloatArray, FloatArray]:

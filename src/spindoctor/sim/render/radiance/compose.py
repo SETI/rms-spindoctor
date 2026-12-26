@@ -165,7 +165,11 @@ def _star_zero_point(scene: Scene) -> tuple[float, str]:
     """
     instrument = scene.instrument
     zero_point, domain = resolve_star_flux_zero_point(instrument)
-    scale = filter_star_flux_scale(instrument, _scene_filter(scene))
+    scale = filter_star_flux_scale(
+        instrument,
+        _scene_filter(scene),
+        optics_cover=scene.detector is not None and bool(scene.detector.optics_cover),
+    )
     return zero_point * scale, domain
 
 
@@ -836,6 +840,7 @@ def _render_sky(
         diffuse_flux_per_px=float(declared_value(sky, 'diffuse_e_per_px')),
         grid=grid,
         psf_sigma=psf_sigma,
+        bright_limit_mag=sky.bright_limit_vmag,
         rotation_deg=float(declared_value(scene, 'offset_rotation_deg')),
         margin=margin,
         shift_v=shift[0],

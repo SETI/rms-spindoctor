@@ -84,22 +84,28 @@ MIN_CLIPPED_FRACTION = 0.01
 """The fraction of a disc's interior pixels at the full scale that makes it clipped."""
 
 
-def saturation_level(instrument: str) -> float:
+def saturation_level(instrument: str, *, bias_subtracted_dn: float = 0.0) -> float:
     """The full-scale level in cohort units, from the instrument entry.
 
     The level feeds the saturation statistics, the FOM 2 saturated-star filter, and,
-    on a raw-DN cohort, the test of a clipped disc.
+    on a raw-DN cohort, the test of a clipped disc.  A product that has had its bias
+    subtracted clips that much lower, so a real product is read at its own level and a
+    simulated one, which carries its bias pedestal, at the entry's.
 
     Parameters:
         instrument: The sim instrument a cohort is matched against.
+        bias_subtracted_dn: The bias, in DN, subtracted from the product: 0 for a
+            product that carries its bias, NaN for a bias-subtracted product whose
+            bias is unrecorded.
 
     Returns:
-        The entry's ``detector.saturation_dn`` for a ``raw_dn`` product; NaN for a
-        calibrated one, whose I/F units define no fixed level.
+        The entry's ``detector.saturation_dn`` less the bias subtracted, for a
+        ``raw_dn`` product; NaN for a calibrated one, whose I/F units define no fixed
+        level, and for a product whose subtracted bias is unknown.
     """
     if resolve_data_units(instrument) != 'raw_dn':
         return math.nan
-    return resolve_detector_defaults_native(instrument).saturation_dn
+    return resolve_detector_defaults_native(instrument).saturation_dn - bias_subtracted_dn
 
 
 @dataclass(frozen=True)

@@ -957,6 +957,73 @@ scales are not interchangeable.
 
 .. The per-filter throughput tables are tracked as issue #885.
 
+.. _vgiss-filter-wavelengths:
+
+**Filter wavelengths.** Each camera's entry states ``effective_wavelength_nm`` for each
+filter of its DN scale table, used by the simulator to choose a body's measured
+Minnaert curve by the nearest wavelength (see :ref:`the simulator guide
+<sim-minnaert-curves>`). The values are the center wavelengths of the filter
+descriptions carried by the four re-calibrated volumes: VGISS_5101, VGISS_6101,
+VGISS_7201, and VGISS_8201, in ``DOCUMENT/FILTERS/VG1_NA_<filter>.HTM``,
+``VG1_WA_<filter>.HTM``, ``VG2_NA_<filter>.HTM``, and ``VG2_WA_<filter>.HTM``. Each page
+lists a filter's "Minimum Wavelength", "Maximum Wavelength", and "Center Filter
+Wavelength", in microns, from Danielson et al. 1981 (J. Geophys. Res. 86, 8683). The
+four volumes give the same values, and the two spacecraft give the same value for each
+filter of a camera type. The value is the center of the page's limits, not an
+effective wavelength, and no file of the volumes gives an effective wavelength. The
+transmission tables of Danielson et al. 1981 (``DOCUMENT/REPORTS/DANIELSON_1981_TABLE4_VG1_NA.TAB``
+and its three siblings) are not weighted into one, so the simulator does not compute
+one.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Center (nm)
+     - Limits (micron)
+     - Cameras
+   * - ``CLEAR``
+     - 460
+     - 0.28 to 0.64
+     - all four
+   * - ``BLUE``
+     - 480
+     - 0.43 to 0.53
+     - all four
+   * - ``GREEN``
+     - 585
+     - 0.53 to 0.64
+     - all four
+   * - ``ORANGE``
+     - 615
+     - 0.59 to 0.64
+     - all four
+   * - ``VIOLET``
+     - 400
+     - 0.35 to 0.45
+     - all four
+   * - ``UV``
+     - 325
+     - 0.28 to 0.37
+     - ``vgiss_1_nac``, ``vgiss_2_nac``
+   * - ``CH4_JS``
+     - 619
+     - 0.614 to 0.624
+     - ``vgiss_1_wac``, ``vgiss_2_wac``
+   * - ``CH4_U``
+     - 540
+     - 0.536 to 0.546
+     - ``vgiss_2_wac``
+   * - ``SODIUM``
+     - 589
+     - 0.588 to 0.59
+     - ``vgiss_1_wac``
+
+The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
+which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every filter
+of each camera's DN scale table has a published value. A filter that has none keeps the
+curve of a scene without a wavelength, which is the clear one.
+
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real
 frames, and includes the blur of the archive's resampling to the GEOMED grid. The core
 is elliptical: ``sigma_u`` is the sigma along its first principal axis, which lies

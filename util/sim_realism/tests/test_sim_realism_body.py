@@ -25,6 +25,7 @@ from util.sim_realism.sim_realism_body import (
     EDGE_CLEARANCE_PX,
     disc_is_clipped,
     real_body,
+    saturation_level,
 )
 from util.sim_realism.sim_realism_scenes import (
     MATCHED_BODY_LAW,
@@ -366,3 +367,18 @@ def test_a_matched_ring_scene_states_saturns_sun_distance_at_the_catalog_epoch(
     """A matched ring scene pins its Sun distance, so the radiometry ignores the kernels."""
     scene = matched_scene('N1', scene_class, 'coiss_calib_nac', 0.5, size_vu=(256, 256))
     assert scene['sun']['distance_au'] == RING_EPOCH_SUN_DISTANCE_AU
+
+
+def test_a_bias_subtracted_product_clips_at_the_full_scale_less_its_bias() -> None:
+    """The level of a product with 542 DN subtracted is the 12-bit full scale less 542."""
+    assert saturation_level('nhlorri', bias_subtracted_dn=542.0) == 4095.0 - 542.0
+
+
+def test_a_product_that_carries_its_bias_clips_at_the_full_scale() -> None:
+    """A product that carries its bias clips at the camera's own full scale."""
+    assert saturation_level('nhlorri') == 4095.0
+
+
+def test_a_bias_subtracted_product_with_an_unrecorded_bias_has_no_level() -> None:
+    """The saturated fraction is left unmeasured when the subtracted bias is NaN."""
+    assert math.isnan(saturation_level('nhlorri', bias_subtracted_dn=math.nan))
