@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``2d9cccc9`` on 2026-12-25. A separate tool
+The current record was made at commit ``3c5c2782`` on 2026-12-25. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -1597,19 +1597,18 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
   LORRI star pair, with the simulated inlier residual tighter than the real
   one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
-  sides of the WAC and LORRI pairs, with residuals of 0.10 px simulated
-  against 0.26 px real on the WAC and 0.06 px against 0.12 px on LORRI --
-  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too, at
-  0.95 on 7 of 18 predicted stars real and 9 of 14 simulated, but there the
-  simulated inliers sit farther from their predictions (0.83 px against
-  0.39 px).
-- The Cassini ring pair agrees on residual size.  ``RingEdgeNav`` reports 0.71
-  on the real frame and 0.75 on its matched render.  Both fits leave a large
-  mean per-edge DT residual, ~28 px real and ~25 px simulated, so the render
-  reproduces the poor fit of this frame.  The simulated fit uses six edges and
-  the real one uses three, so the two residuals come from different edge sets.
+  sides of the WAC and LORRI pairs, with residuals of 0.12 px simulated
+  against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
+  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
+  at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
+  simulated inliers sit farther from their predictions (0.56 px against 0.40 px).
+- The Cassini ring pair agrees on confidence and on the size of the residual.
+  ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
+  both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
+  and 0.09 px simulated.  The simulated fit uses six edges and the real one uses
+  three, so the two residuals come from different edge sets.
 - Both limb pairs succeed on both sides, and on both the simulated fit is
-  the tighter.  On the NAC pair (0.67 real vs 0.80 sim) the DT RMS is 0.48
+  the tighter.  On the NAC pair (0.67 real vs 0.79 sim) the DT RMS is 0.51
   px simulated against 0.97 px real, and the simulated fit stops at its
   30-iteration limit without converging; on the WAC pair (0.76 real vs 0.81
   sim) it is 0.42 against 0.62 px.

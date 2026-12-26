@@ -7671,9 +7671,10 @@ such a star out of navigation.  The matched scene applies the test to every
 star, since in a dense field most stars overlap another: 14,265 of the 15,269 stars
 in and around W1580760393 do.  It tests up to 2,000 stars at a time in one
 geometry pass, which takes about a minute for the eight passes on W1580760393 (67
-seconds measured on 2026-12-25, with other heavy runs sharing the machine).  A field that has no catalog star inside the frame gives a matched
-frame without stars.  The catalogs and the SPICE kernels are deterministic, so
-the matched star scene is reproducible from the real frame.
+seconds measured on 2026-12-25, with other heavy runs sharing the machine).  A field
+that has no catalog star inside the frame gives a matched frame without stars.  The
+catalogs and the SPICE kernels are deterministic, so the matched star scene is
+reproducible from the real frame.
 
 The simulator's star brightness is not yet tied to a brightness scale measured on
 real star images.  A simulated star can come out fainter than a real star of the
@@ -8822,11 +8823,10 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 90 minutes with it: the
-committed record of 2026-12-25 took 52 minutes (3,099 seconds), with other heavy runs
+committed record of 2026-12-25 took 68 minutes (4,067 seconds), with other heavy runs
 sharing the machine.  ``--skip-law-study`` leaves the study out.
-That includes building the 19 star frames' catalog star lists, which takes
-about one minute (62 seconds measured on 2026-11-15, 45 of them on
-W1580760393).  The cost is
+That includes building the 19 star frames' catalog star lists, of which the
+hidden-star geometry passes alone take 67 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation
 pairs are a handful of frames per instrument, not a large share of the
