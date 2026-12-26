@@ -787,6 +787,10 @@ The rows and their sources are as follows. Every value is a geometric albedo.
 - **Saturn**, 0.499 in V (0.549 um): Mallama, Krobusek, and Pavlov (2017, Icarus),
   Table 7, with the wavelength from their Table 1. The row also carries a Minnaert curve
   measured on Cassini frames (see below), which a simulated Saturn disc takes.
+- **Jupiter** 0.538, **Uranus** 0.488, and **Neptune** 0.442, in V (0.549 um): Mallama,
+  Krobusek, and Pavlov (2017, Icarus), Table 7, with the wavelength from their Table 1. Each
+  row also carries Minnaert curves measured on Voyager frames (see
+  :ref:`below <config-body-jupiter-curves>`), which a simulated disc of the planet takes.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
   the Hubble Space Telescope at true opposition. That paper is the primary source and was
@@ -942,6 +946,185 @@ frame of the 0 to 15 degree bin has 70 percent of its disc saturated. The measur
 3.6 to 160.4 degrees. The summary tables list no frame above 163.7 degrees with a pixel lit
 under 85 degrees of incidence, and the frames from 161 to 163.7 degrees gave no measurement,
 because their crescent is too thin, saturates, or lost its limb fit.
+
+.. _config-body-jupiter-curves:
+
+.. Issue 1680 measured these curves, as issues 1672 and 1679 measured Saturn's.
+
+**Jupiter, Uranus, and Neptune curves.** The three rows carry Minnaert curves measured on
+the GEOMED products of Voyager 1 and 2 ISS frames, converted to I/F by the factor of each
+label (see the :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>`). A curve is
+measured for each filter, and frames of both spacecraft and all four cameras through one
+filter form one curve, because the filter's center wavelength in the filter descriptions of
+the Voyager volumes is the same for all of them: ``CLEAR`` 460 nm, ``BLUE`` 480 nm,
+``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS`` 619 nm (Jupiter
+only). The ultraviolet, sodium, and ``CH4_U`` filters and the LORRI camera are not
+measured. The frames are chosen from the geometry summary tables by the rules of Saturn's
+curves, with the same bins, the same limit of 5 frames per bin, a spacing of 10 minutes
+between the frames of a bin, and the same pixel limits: a limb margin of at most 15 px, a
+Minnaert fit residual of at most 0.25 in ln I/F, saturated pixels masked, and moons and their
+shadows masked. A curve holds the longest run of consecutive bins that each have 3 or more
+usable frames, and its measured range is the phases of the frames in that run. The renderer
+does not interpolate across a gap between runs. The ``GREEN`` curve is the default of each
+row, and a Voyager scene takes it, because the camera has no passband table in the
+simulator.
+
+Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
+degrees whose emission span is at least 1 (the source text of the row gives the count and
+the 16 to 84 percent range). The coefficients are fitted at that exponent. The measured
+curves are:
+
+.. list-table::
+   :widths: 10 14 8 20 8 14 26
+   :header-rows: 1
+
+   * - Planet
+     - Filter
+     - ``k``
+     - Bins
+     - Frames
+     - Measured range (degrees)
+     - Other runs measured and left out (degrees)
+   * - Jupiter
+     - ``CLEAR`` (460 nm)
+     - 0.8
+     - 3, 120 to 147.5 degrees
+     - 12
+     - 122.4 to 145.8
+     - none
+   * - Jupiter
+     - ``BLUE`` (480 nm)
+     - 1
+     - 3, 120 to 147.5 degrees
+     - 14
+     - 122.3 to 147.0
+     - 1.0 to 14.2 (1 bin), 48.0 to 54.0 (1 bin)
+   * - Jupiter
+     - ``VIOLET`` (400 nm)
+     - 0.88
+     - 5, 0 to 75 degrees
+     - 25
+     - 12.4 to 70.6
+     - 115.9 to 147.4 (4 bins)
+   * - Jupiter
+     - ``GREEN`` (585 nm)
+     - 0.98
+     - 5, 0 to 75 degrees
+     - 25
+     - 12.4 to 70.8
+     - 120.2 to 147.5 (3 bins)
+   * - Jupiter
+     - ``ORANGE`` (615 nm)
+     - 1
+     - 5, 0 to 75 degrees
+     - 24
+     - 12.4 to 71.2
+     - 114.9 to 126.4 (2 bins), 142.6 to 147.4 (1 bin)
+   * - Jupiter
+     - ``CH4_JS`` (619 nm)
+     - 0.99
+     - 5, 0 to 75 degrees
+     - 22
+     - 12.5 to 71.5
+     - 122.3 to 147.4 (3 bins)
+   * - Uranus
+     - ``BLUE`` (480 nm)
+     - 0.75
+     - 2, 0 to 30 degrees
+     - 8
+     - 13.7 to 19.0
+     - 145.0 to 145.1 (1 bin)
+   * - Uranus
+     - ``VIOLET`` (400 nm)
+     - 0.74
+     - 1, 15 to 30 degrees
+     - 5
+     - 15.7 to 19.0
+     - 145.0 to 145.1 (1 bin)
+   * - Uranus
+     - ``GREEN`` (585 nm)
+     - 0.76
+     - 1, 15 to 30 degrees
+     - 5
+     - 15.4 to 18.9
+     - 145.0 to 145.0 (1 bin)
+   * - Uranus
+     - ``ORANGE`` (615 nm)
+     - 0.78
+     - 2, 0 to 30 degrees
+     - 8
+     - 13.7 to 19.0
+     - 145.0 to 145.0 (1 bin)
+   * - Neptune
+     - ``CLEAR`` (460 nm)
+     - 0.74
+     - 1 (one bin)
+     - 5
+     - 14.0 to 15.0
+     - none
+   * - Neptune
+     - ``BLUE`` (480 nm)
+     - 0.75
+     - 1 (one bin)
+     - 10
+     - 13.9 to 15.1
+     - 135.3 to 136.7 (1 bin)
+   * - Neptune
+     - ``VIOLET`` (400 nm)
+     - 0.76
+     - 1 (one bin)
+     - 10
+     - 14.1 to 15.1
+     - 135.3 to 136.7 (1 bin)
+   * - Neptune
+     - ``GREEN`` (585 nm)
+     - 0.69
+     - 1 (one bin)
+     - 10
+     - 13.7 to 15.1
+     - 135.3 to 136.7 (1 bin)
+   * - Neptune
+     - ``ORANGE`` (615 nm)
+     - 0.65
+     - 1 (one bin)
+     - 10
+     - 13.8 to 15.3
+     - 135.3 to 136.7 (1 bin)
+
+The curves have these limits.
+
+- A frame's phase in a curve is the mean over its used pixels, which differs from the
+  summary table's phase of the planet's center by -3.0 to 6.7 degrees for Jupiter (the
+  median is 0.1), -1.6 to 2.4 for Uranus, and -0.2 to 1.4 for Neptune. The frames are
+  chosen from the tables, so the bins and ranges of a curve follow the measured phase, and a
+  run of bins is often shorter than the table's phases suggest.
+- Jupiter's frames cover two groups of phases. The ``VIOLET``, ``GREEN``, ``ORANGE``, and
+  ``CH4_JS`` runs of 12 to 71 degrees are the longest, so the curves hold those runs, and the
+  high-phase runs (115 to 148 degrees) are left out. The ``CLEAR`` and ``BLUE`` curves hold
+  only the high-phase run. Of the 19 ``CLEAR`` frames below 120 degrees that were measured
+  without an error, 18 failed a limit (14 left fewer than 1500 usable pixels, saturated
+  pixels included, and 4 failed the limb fit). The ``BLUE`` frames below 120 degrees leave
+  runs of one bin (1.0 to 14.2 and 48.0 to 54.0 degrees): 54 of the 70 frames failed a limit
+  (24 the limb fit and 30 the residual limit of 0.25 in ln I/F). The ``CLEAR`` exponent is
+  the free exponent of a single frame, 0.80.
+- Uranus has no ``CLEAR`` curve. Of its 101 measured ``CLEAR`` frames, 87 failed the limb
+  fit (in 30 of them over half the disc's pixels are saturated), and the 14 others do not
+  fill a bin of 3 frames. The curves of the other filters cover 13.7 to 19.0 degrees, the
+  phases of the approach, and the frames near 145 degrees (the departure) form runs of one
+  bin that the curves leave out.
+- Neptune's frames lie within 13.7 to 15.3 degrees of phase and near 136 degrees. The
+  curve of each of the five broad filters is a single bin of 13.9 to 15.1 degrees (the
+  edges follow the filter's frames), with the 10 frames of the filter in it (5 for
+  ``CLEAR``), and so is a constant. A Neptune scene at any other phase takes the end value
+  and issues the phase warning of the :ref:`simulator guide <sim-minnaert-curves>`. The
+  frames near 136 degrees are a second run of one bin and are left out.
+- The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
+
+Galileo SSI frames of Jupiter are left out because the archive holds them as raw DN only
+(see the :ref:`Galileo SSI chapter <gossi-jupiter-curve>`), and Cassini ISS frames of Jupiter
+are left out because their epoch lies before the SPICE kernel set (see the
+:ref:`Cassini ISS chapter <coiss-jupiter-frames>`). The LORRI frames have no run that spans
+a bin (see the :ref:`LORRI chapter <nhlorri-jupiter-curve>`).
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the
