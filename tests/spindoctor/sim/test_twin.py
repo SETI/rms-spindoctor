@@ -344,7 +344,7 @@ def test_a_bodyless_twin_states_the_spacecrafts_sun_distance(
     monkeypatch.setattr(
         twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
     )
-    monkeypatch.setattr(twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[]))
+    monkeypatch.setattr(twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[], sky_counts=None))
     monkeypatch.setattr(twin, 'bodies_on_detector', lambda *a, **k: [])
     monkeypatch.setattr(twin, 'undrawn_in_view', lambda *a, **k: [])
     monkeypatch.setattr(twin, 'on_axis_plate_scale_arcsec', lambda *a, **k: 1.0)
