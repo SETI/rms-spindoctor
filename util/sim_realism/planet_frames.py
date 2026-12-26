@@ -62,6 +62,7 @@ __all__ = [
     'BIN_EDGES_DEG',
     'EQUATORIAL_RADIUS_KM',
     'MIN_FRAMES_PER_BIN',
+    'MIN_RANGE_DEG',
     'PICKS_PER_BIN',
     'CoverageRow',
     'PlanetFrame',
@@ -109,6 +110,10 @@ PICKS_PER_BIN = 5
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
+
+MIN_RANGE_DEG = 15.0
+"""The least phase range, one bin's width, a curve's longest run must span for its phase
+dependence to be fitted."""
 
 CRESCENT_PHASE_DEG = 135.0
 
@@ -408,8 +413,8 @@ class CoverageRow:
         bins_enough: How many bins hold at least :data:`MIN_FRAMES_PER_BIN` frames.
         range_deg: The measured range the curve would carry, from :func:`measured_range`.
         run_bins: The bins in the run that gives that range.
-        thin: Whether the cell is too thin to fit a curve: it has fewer than two bins
-            in its run, or fewer than 5 frames.
+        thin: Whether the cell is too thin to fit a curve: its longest run spans less than
+            :data:`MIN_RANGE_DEG` of phase, or it has fewer than 5 frames picked.
         geometry_ok: How many frames of the group pass the geometry and exposure rules, whatever
             their calibration or epoch.
         runs: Every run of bins with enough frames, as the smallest phase, the largest phase,
@@ -495,7 +500,9 @@ def coverage_table(
                 bins_enough=enough,
                 range_deg=None if found is None else (found[0], found[1]),
                 run_bins=run,
-                thin=run < 2 or len(chosen_frames) < PICKS_PER_BIN,
+                thin=found is None
+                or found[1] - found[0] < MIN_RANGE_DEG
+                or len(chosen_frames) < PICKS_PER_BIN,
                 geometry_ok=geometry_ok,
                 runs=measured_runs(picks),
                 left_out=dict(left_out),

@@ -280,6 +280,14 @@ def test_a_group_with_two_bins_of_five_frames_is_not_thin() -> None:
     assert not rows[0].thin
 
 
+def test_a_group_whose_longest_run_spans_under_one_bin_is_thin() -> None:
+    """Two bins of frames within 2 degrees of the 15 degree edge give no phase dependence."""
+    phases = [13.0, 13.5, 14.0, 14.5, 14.9, 15.0, 15.2, 15.5, 15.8, 16.0]
+    rows, _ = coverage_table(_frames_at(phases), _WINDOWS)
+    assert rows[0].range_deg == (13.0, 16.0)
+    assert rows[0].thin
+
+
 def _table(**columns: list[Any]) -> SimpleNamespace:
     """A stand-in for a ``pdstable`` table with unmasked columns."""
     values = {name: np.array(column) for name, column in columns.items()}
