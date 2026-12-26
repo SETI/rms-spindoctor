@@ -176,15 +176,17 @@ vgiss_1_nac:
       # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
       # frame, which is then resampled by bilinear interpolation (the archive's own, see
       # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
-      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
-      # each at its GEOMED and its raw position in the table named here
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile.  The archive's
-      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
-      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
-      # The raw frame covers 91 percent of the GEOMED frame; the rest is the product's resample
-      # border, which takes the missing-data marker.  It is 5, 11, 10, and 16 pixels wide at the top,
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 5, 12, 10, and 17 pixels wide at the top,
       # bottom, left, and right edges, against the medians of 3, 11, 10, and 16 pixels in the
       # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
       # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
@@ -444,15 +446,17 @@ vgiss_1_wac:
       # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
       # frame, which is then resampled by bilinear interpolation (the archive's own, see
       # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
-      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
-      # each at its GEOMED and its raw position in the table named here
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile.  The archive's
-      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
-      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
-      # The raw frame covers 92 percent of the GEOMED frame; the rest is the product's resample
-      # border, which takes the missing-data marker.  It is 4, 13, 4, and 7 pixels wide at the top,
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 91 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 4, 14, 5, and 8 pixels wide at the top,
       # bottom, left, and right edges, against the medians of 2, 12, 2, and 7 pixels in the
       # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
       # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
@@ -743,16 +747,17 @@ vgiss_2_nac:
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance added to the kernel's core that gives the star's peak over
-      # its 3 px sum, and fits the added variance against the star's linear predicted peak x
+      # below 240 DN, the variance of the Gaussian the deposit is spread with before the whole
+      # kernel, core and wing, that gives the star's peak over its 3 px sum, and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
-      # 40 of the 43 stars fit; 3 are left out, as clipped or with a nonpositive sum.  Onset 10.0 +- 21.7 DN and
-      # slope 7.11e-4 +- 2.5e-4 raw px^2 per DN (bootstrap errors); the
-      # residual is 0.127 px^2 rms over the 40 stars and 0.135 over the 30 above the onset.  The slope is
+      # 40 of the 43 stars fit; 3 are left out, as clipped or with a nonpositive sum.  Onset 10.0 +- 21.6 DN and
+      # slope 6.99e-4 +- 2.4e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.126 px^2 rms over the 40 stars and 0.134 over the 30 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.381
-      # (slope_px2_per_dn 9.82e-4).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # (slope_px2_per_dn 9.65e-4).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
       # rate over its faint clear-filter stars (response.json).  The renderer spreads each star's
-      # deposit with a Gaussian of the added variance, which conserves its flux, before the
+      # deposit with a Gaussian of that variance, which conserves its flux, before the whole
+      # kernel convolves it, as the fit models it, and before the
       # saturation, noise, and despike of the chain; extended sources are not touched.
       # The narrow angle light deficit is not drawn: the light of its stars in 6 px falls to 0.52
       # to 0.54 of the catalog zero point's at a linear predicted peak of 300 to 700 DN and 0.29
@@ -761,7 +766,7 @@ vgiss_2_nac:
       star_broadening:
         linear_peak_dn_per_s_vmag0: 15515
         onset_peak_dn: 10.0
-        slope_px2_per_dn: 9.82e-4
+        slope_px2_per_dn: 9.65e-4
       # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
       # this camera's own RAW dark frames (shutter closed, low gain) with
       # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
@@ -784,15 +789,17 @@ vgiss_2_nac:
       # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
       # frame, which is then resampled by bilinear interpolation (the archive's own, see
       # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
-      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
-      # each at its GEOMED and its raw position in the table named here
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile.  The archive's
-      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
-      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
-      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
-      # border, which takes the missing-data marker.  It is 10, 8, 10, and 6 pixels wide at the top,
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
+      # The raw frame covers 89 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 10, 9, 10, and 6 pixels wide at the top,
       # bottom, left, and right edges, against the medians of 10, 8, 10, and 8 pixels in the
       # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
       # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
@@ -1086,21 +1093,22 @@ vgiss_2_wac:
       # a pointwise response does not describe it.  The star's core broadens instead.
       # util/star_photometry/voyager_iss_star_broadening.py (results in
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star peaking
-      # below 240 DN, the variance added to the kernel's core that gives the star's peak over
-      # its 3 px sum, and fits the added variance against the star's linear predicted peak x
+      # below 240 DN, the variance of the Gaussian the deposit is spread with before the whole
+      # kernel, core and wing, that gives the star's peak over its 3 px sum, and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
-      # 254 of the 268 stars fit; 1 is left out, as clipped, and 13 have a peak over their 3 px sum below the model's lowest value (a core flatter than any Gaussian broadening draws).  Onset 57.5 +- 24.8 DN and
-      # slope 3.54e-3 +- 7.6e-4 raw px^2 per DN (bootstrap errors); the
-      # residual is 0.257 px^2 rms over the 254 stars and 0.167 over the 22 above the onset.  The slope is
+      # 267 of the 268 stars fit; 1 is left out, as clipped.  Onset 40.0 +- 15.5 DN and
+      # slope 2.07e-3 +- 2.5e-4 raw px^2 per DN (bootstrap errors); the
+      # residual is 0.186 px^2 rms over the 267 stars and 0.123 over the 47 above the onset.  The slope is
       # carried to GEOMED pixels, the units of the kernel, by the area factor 1.391
-      # (slope_px2_per_dn 4.92e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
+      # (slope_px2_per_dn 2.88e-3).  linear_peak_dn_per_s_vmag0 is the camera's linear peak
       # rate over its faint clear-filter stars (response.json).  The renderer spreads each star's
-      # deposit with a Gaussian of the added variance, which conserves its flux, before the
+      # deposit with a Gaussian of that variance, which conserves its flux, before the whole
+      # kernel convolves it, as the fit models it, and before the
       # saturation, noise, and despike of the chain; extended sources are not touched.
       star_broadening:
         linear_peak_dn_per_s_vmag0: 1119
-        onset_peak_dn: 57.5
-        slope_px2_per_dn: 4.92e-3
+        onset_peak_dn: 40.0
+        slope_px2_per_dn: 2.88e-3
       # The vidicon read noise, in raw DN before the 8-bit digitization.  Measured 2026-12-25 on
       # this camera's own RAW dark frames (shutter closed, low gain) with
       # util/vgiss_dn_scale/measure_dn_scale.py --read-noise
@@ -1123,15 +1131,17 @@ vgiss_2_wac:
       # the vidicon chain above, the reseau scars, and the despike act on an 800 by 800 raw
       # frame, which is then resampled by bilinear interpolation (the archive's own, see
       # util/star_photometry/voyager_geomed_stretch.json) onto the 1000 by 1000 GEOMED grid.
-      # The map between the grids is piecewise linear over this camera's 202 reseau marks,
-      # each at its GEOMED and its raw position in the table named here
+      # The map between the grids is piecewise linear over one triangulation of this camera's 202
+      # reseau marks and a ring of anchor points 60 pixels outside the GEOMED frame, the marks
+      # each at their GEOMED and their raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile.  The archive's
-      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
-      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
+      # to within 0.2% at the center and the median and 1.3% at the 90th percentile.  The
+      # archive's geometric correction also fills the GEOMED area beyond the marks' hull, up to
+      # the raw frame's edge, so the anchors lie where the thin-plate spline through the marks
+      # puts them, and no triangle of the mesh folds.
       # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
-      # border, which takes the missing-data marker.  It is 0, 17, 11, and 21 pixels wide at the top,
+      # border, which takes the missing-data marker.  It is 0, 17, 11, and 22 pixels wide at the top,
       # bottom, left, and right edges, against the medians of 0, 17, 10, and 21 pixels in the
       # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
       # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,

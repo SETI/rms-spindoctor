@@ -180,7 +180,7 @@ def test_each_voyager_1_kernel_has_a_moffat_wing(name: str) -> None:
 def test_a_star_broadening_slope_that_is_not_positive_is_refused(tmp_path: Path) -> None:
     """The broadening's slope is a positive number, as the schema states it."""
     text = (INSTRUMENT_CONFIG_DIR / 'vgiss.yaml').read_text()
-    bad = text.replace('slope_px2_per_dn: 9.82e-4', 'slope_px2_per_dn: -1.0', 1)
+    bad = text.replace('slope_px2_per_dn: 9.65e-4', 'slope_px2_per_dn: -1.0', 1)
     assert bad != text
     with pytest.raises(SchemaError, match=r'vidicon.star_broadening.slope_px2_per_dn'):
         load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'vgiss.yaml': bad}))

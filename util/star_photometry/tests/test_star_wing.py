@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import scipy.ndimage
 from util.star_photometry.star_field import (
     QUANTIZATION_VARIANCE_DN2,
     fit_kernel_star,
@@ -45,6 +46,28 @@ def _cutout(center_v: float, center_u: float, *, flux: float = 1.0e5) -> np.ndar
     star = kernel_star_image(KERNEL, SIZE, center_v, center_u, truncation_px=TRUNCATION_PX)
     image: np.ndarray = flux * star + SKY_DN
     return image
+
+
+def test_a_broadened_star_is_the_kernel_convolved_with_the_spread() -> None:
+    """The spread convolves the whole kernel, core and wing: a Gaussian filter of the star."""
+    center = float(HALF_PX)
+    bare = kernel_star_image(KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX)
+    spread = kernel_star_image(
+        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_px=2.0
+    )
+    expected = scipy.ndimage.gaussian_filter(bare, 2.0, truncate=4.0, mode='constant')
+    assert float(np.abs(spread - expected).max()) < 0.02 * float(bare.max())
+
+
+def test_a_broadened_star_keeps_its_light_and_loses_its_peak() -> None:
+    """The spread conserves the star's flux while it lowers the peak."""
+    center = float(HALF_PX)
+    spread = kernel_star_image(
+        KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX, broadening_px=1.0
+    )
+    bare = kernel_star_image(KERNEL, SIZE, center, center, truncation_px=TRUNCATION_PX)
+    assert float(spread.sum()) == pytest.approx(float(bare.sum()), rel=1e-3)
+    assert float(spread.max()) < 0.7 * float(bare.max())
 
 
 def _star(v: float, u: float) -> dict[str, Any]:

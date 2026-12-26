@@ -10,19 +10,20 @@ light in its apertures falls much less (``voyager_iss_star_psf.py response`` wri
 of each camera to ``voyager_2_*_psf/response.csv``).  A core that broadens with the light kept
 draws that.  This tool measures it for each Voyager 2 camera.
 
-The model of a star is the camera's raw kernel (``voyager_2_*_shape/summary.json``, with the
-wing held) with an extra variance ``sigma_b ** 2`` added to both core sigmas, drawn as the
-simulator draws a star and measured as the real star is (``response_star``), at 48 random
-sub-pixel centers.  For each star whose peak is below the full scale, the ratio of its peak
-to its 3 px aperture sum gives the ``sigma_b`` that reproduces it.  The star's light kept is
-its aperture sum over the linear prediction and over the model's own aperture fraction at that
-``sigma_b``, which allows for the part of a broadened core that falls outside the aperture.
-Two linear predictions are used, because the rate that sets a star's linear flux differs
-between them: the median of the camera's linear stars in ``response.json``, in the same
-aperture (the 3 px sum), and the camera's catalog zero point, in the 6 px aperture, which is
-the rate drawn by the simulator (``star_flux.dn_per_s_vmag0``, over the GEOMED area factor and
-the aperture fraction of the kernel).  The brightness measure is the star's linear predicted
-peak above the sky, ``x``, from the first prediction.
+The model of a star is the camera's raw kernel (``voyager_2_*_shape/summary.json``, with the wing
+held) applied to a deposit spread by an isotropic Gaussian of variance ``sigma_b ** 2``, as the
+simulator draws a bright star: the Gaussian acts before the kernel, which convolves the spread
+deposit with its core and its wing together (``kernel_star_image``).  The star is measured as the
+real star is (``response_star``), at 48 random sub-pixel centers.  For each star whose peak is
+below the full scale, the ratio of its peak to its 3 px aperture sum gives the ``sigma_b`` that
+reproduces it.  The star's light kept is its aperture sum over the linear prediction and over the
+model's own aperture fraction at that ``sigma_b``, which allows for the part of a broadened core
+that falls outside the aperture.  Two linear predictions are used, because the rate that sets a
+star's linear flux differs between them: the median of the camera's linear stars in
+``response.json``, in the same aperture (the 3 px sum), and the camera's catalog zero point, in
+the 6 px aperture, which is the rate drawn by the simulator (``star_flux.dn_per_s_vmag0``, over
+the GEOMED area factor and the aperture fraction of the kernel).  The brightness measure is the
+star's linear predicted peak above the sky, ``x``, from the first prediction.
 
 The width law is fitted to the stars' added variances, ``sigma_b ** 2``, against ``x``: the
 variance is ``slope * max(x - onset, 0)``, with the onset and the slope fitted by least absolute
@@ -70,7 +71,7 @@ CAMERAS = {
 #: 8-bit full scale, which cuts its apertures, so it does not enter the measurement.
 UNCLIPPED_PEAK_DN = 240.0
 
-#: The extra core sigmas, in raw pixels, of the model's table, and the sub-pixel centers drawn.
+#: The broadening sigmas, in raw pixels, of the model's table, and the sub-pixel centers drawn.
 SIGMA_B_GRID = np.linspace(0.0, 2.5, 26)
 PHASES = 48
 
@@ -99,17 +100,16 @@ def raw_kernel(shape_dir: str) -> dict[str, float]:
 
 
 def model_table(kernel: dict[str, float]) -> np.ndarray:
-    """Phase-averaged peak, 3 px sum, and 6 px sum of a unit star, per extra core sigma."""
+    """Phase-averaged peak, 3 px sum, and 6 px sum of a unit star, per broadening sigma."""
     rng = np.random.default_rng(1)
     phases = rng.uniform(-0.5, 0.5, size=(PHASES, 2))
     table = []
     for sigma_b in SIGMA_B_GRID:
-        wide = dict(kernel)
-        wide['sigma_u'] = float(np.hypot(kernel['sigma_u'], sigma_b))
-        wide['sigma_v'] = float(np.hypot(kernel['sigma_v'], sigma_b))
         values = []
         for dv, du in phases:
-            image = 1e4 * kernel_star_image(wide, 41, 20 + dv, 20 + du, truncation_px=16)
+            image = 1e4 * kernel_star_image(
+                kernel, 41, 20 + dv, 20 + du, truncation_px=16, broadening_px=float(sigma_b)
+            )
             star = response_star(image, 20 + dv, 20 + du)
             assert star is not None
             values.append([star['peak_dn'], star['ap3_dn'], star['ap6_dn']])

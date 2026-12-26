@@ -64,11 +64,11 @@ class CoreBroadening:
     """The broadening of a bright star's core, drawn with the star's light kept.
 
     A bright star's peak reads below its linear value while its aperture light stays near
-    linear, which a Gaussian of added variance over the kernel's core reproduces.  The
-    added variance grows linearly with the star's linear predicted peak ``x`` above an onset:
-    ``slope * max(x - onset, 0)``.  The star's ``x`` follows from its deposited flux through
-    the measured rate of the camera's linear stars, so it follows the star's magnitude, the
-    exposure, and the scene's filter.
+    linear, which a Gaussian spread of the star's deposit before the whole kernel (core and
+    wing) reproduces.  The spread's variance grows linearly with the star's linear predicted
+    peak ``x`` above an onset: ``slope * max(x - onset, 0)``.  The star's ``x`` follows from
+    its deposited flux through the measured rate of the camera's linear stars, so it follows
+    the star's magnitude, the exposure, and the scene's filter.
 
     Parameters:
         peak_dn_per_flux: The linear predicted peak, in DN, per unit of the flux a star

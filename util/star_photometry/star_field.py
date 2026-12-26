@@ -861,6 +861,7 @@ def kernel_star_image(
     *,
     truncation_px: int,
     oversample: int = KERNEL_OVERSAMPLE,
+    broadening_px: float = 0.0,
 ) -> FloatArray:
     """Return a star of unit flux on a square grid, as the simulator renders it.
 
@@ -878,12 +879,20 @@ def kernel_star_image(
         center_u: The star's sample.
         truncation_px: The kernel's half-width in detector pixels.
         oversample: The render grid's oversampling.
+        broadening_px: The sigma, in detector pixels, of the isotropic Gaussian a bright
+            star's deposit is spread with before the kernel (the simulator's core
+            broadening), which the kernel's core and wing both convolve.  0 deposits the
+            bare point mass.
 
     Returns:
         The ``(size, size)`` image, summing to 1 when the star and the kernel lie wholly
         inside it.
     """
     response = _block_response(as_psf_kernel(kernel), int(truncation_px), int(oversample))
+    if broadening_px > 0.0:
+        response = scipy.ndimage.gaussian_filter(
+            response, broadening_px * oversample, truncate=4.0, mode='constant'
+        )
     middle = int(truncation_px) * int(oversample) + (oversample - 1) / 2.0
     index = np.arange(size, dtype=np.float64)
     iv = oversample * (index - center_v) + middle
