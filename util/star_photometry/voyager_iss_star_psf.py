@@ -804,6 +804,12 @@ def response_summary(stars: Sequence[dict[str, float]]) -> dict[str, Any]:
 def _main_response(args: argparse.Namespace) -> None:
     """Measure the raw stars of a ``fit`` run's ``stars.csv`` and write the response."""
     out_dir: Path = args.out_dir
+    fitted = json.loads((out_dir / 'summary.json').read_text())
+    if (fitted['camera'], fitted['filter']) != (args.camera, args.filter):
+        raise SystemExit(
+            f'{out_dir} holds the fit of {fitted["camera"]} {fitted["filter"]}, '
+            f'not {args.camera} {args.filter}'
+        )
     with open(out_dir / 'frames.csv', newline='') as handle:
         frames = {r['image_id']: r for r in csv.DictReader(handle)}
     with open(out_dir / 'stars.csv', newline='') as handle:

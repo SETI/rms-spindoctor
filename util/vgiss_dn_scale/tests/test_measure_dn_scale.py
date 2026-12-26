@@ -10,9 +10,11 @@ import pytest
 from util.vgiss_dn_scale.measure_dn_scale import (
     _camera_summary,
     _clipped_fit,
+    _dark_pairs,
     _fit_line,
     _pair_noise,
     _quantized_variance,
+    _spread_order,
     _unquantized_sigma,
     read_light_transfer,
 )
@@ -180,3 +182,54 @@ def test_read_light_transfer_refuses_luminances_that_do_not_increase(tmp_path: P
     path.write_bytes(_vicar(3, [0.0, 2.0, 0.0], np.zeros((4, 6, 3))))
     with pytest.raises(ValueError, match=r'FICOR77_BAD\.CAL'):
         read_light_transfer(path)
+
+
+def _dark_row(frame: str, directory: str) -> dict[str, Any]:
+    """An index row of a low-gain dark frame of one setting."""
+    return {
+        'host': 'VOYAGER 1',
+        'instrument': 'NARROW ANGLE CAMERA',
+        'target': 'DARK',
+        'gain': 'LOW',
+        'edit': '1:1',
+        'shutter': 'BODARK',
+        'scan': '1:1',
+        'volume': 'VGISS_5101',
+        'filter': 'CLEAR',
+        'exposure_sec': 0.48,
+        'frame': frame,
+        'path': Path(directory),
+    }
+
+
+def test_dark_pairs_count_sixty_frames_to_a_leading_clock_unit() -> None:
+    """C1603059 and C1603100 are one frame (48 s) apart, so they pair across directories."""
+    rows = [_dark_row('C1603059', '/a/C16030XX'), _dark_row('C1603100', '/a/C16031XX')]
+    pairs = _dark_pairs(rows)[('vgiss_1_nac', '1:1')]
+    assert [(f['path'], s['path']) for f, s in pairs] == [
+        (Path('/a/C16030XX'), Path('/a/C16031XX'))
+    ]
+
+
+def test_dark_pairs_leave_out_frames_far_apart_on_the_clock() -> None:
+    """Two frames 60 leading units (48 minutes) apart do not pair."""
+    rows = [_dark_row('C1603000', '/a/C16030XX'), _dark_row('C1603100', '/a/C16031XX')]
+    assert _dark_pairs(rows) == {}
+
+
+def test_dark_pairs_take_distinct_pairs_when_subsampling() -> None:
+    """Thirteen candidate pairs give twelve different pairs, not repeats of an index."""
+    rows = []
+    for k in range(13):
+        base = 16000 + 3 * k
+        rows += [_dark_row(f'C{base}00', f'/a/{k}'), _dark_row(f'C{base}01', f'/a/{k}')]
+    # Each volume-filter-exposure group yields one pair, so vary the exposure per pair.
+    for k in range(13):
+        rows[2 * k]['exposure_sec'] = rows[2 * k + 1]['exposure_sec'] = 0.48 + k
+    chosen = _dark_pairs(rows)[('vgiss_1_nac', '1:1')]
+    assert len({first['frame'] for first, _second in chosen}) == 12
+
+
+def test_spread_order_of_thirteen_repeats_indices() -> None:
+    """The order itself repeats indices, so a caller deduplicates before it limits."""
+    assert len(set(_spread_order(13)[:12])) < 12

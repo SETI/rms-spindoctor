@@ -5,12 +5,15 @@ from __future__ import annotations
 # The package applies its NumPy SIMD pin on import, so it comes before NumPy.
 import tests  # noqa: F401  # isort: skip
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from util.vgiss_dn_scale.measure_despike import (
     changed_pixels,
     feature_auc,
     fit_logistic,
+    frame_reseau_mask,
     margin,
     rule_probability,
 )
@@ -75,3 +78,16 @@ def test_feature_auc_of_an_uninformative_feature_is_half() -> None:
     """Interleaved changed and unchanged candidates give an AUC of one half."""
     feature = np.array([1.0, 2.0, 3.0, 4.0])
     assert feature_auc(feature, np.array([True, False, False, True])) == 0.5
+
+
+def test_feature_auc_gives_tied_candidates_one_half() -> None:
+    """Identical features cannot separate the classes, whatever order they are listed in."""
+    feature = np.full(6, 3.0)
+    assert feature_auc(feature, np.array([True, True, False, False, False, True])) == 0.5
+
+
+def test_frame_reseau_mask_reads_one_based_positions(tmp_path: Path) -> None:
+    """A mark at line 11, sample 21 of the archive centers on array index (10, 20)."""
+    (tmp_path / 'C0000000_RESLOC.TAB').write_text('1,11.0,21.0\n2,nan,nan\n3,-500.0,40.0\n')
+    mask = frame_reseau_mask(tmp_path, 'C0000000')
+    assert [bool(mask[10, 28]), bool(mask[10, 29])] == [True, False]

@@ -51,13 +51,13 @@ import argparse
 import csv
 import itertools
 import json
-import math
 import os
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import optimize
+from scipy import optimize, stats
+from util.star_photometry.voyager_iss_star_limits import reseau_mask
 from util.star_photometry.voyager_iss_star_psf import response_star
 from util.vgiss_dn_scale.measure_dn_scale import _read
 
@@ -109,21 +109,13 @@ def frame_path(holdings: Path, image_id: str) -> Path:
     return next(holdings.glob(f'volumes/VGISS_*xxx/VGISS_*/DATA/{image_id[:6]}XX/'))
 
 
-def reseau_mask(directory: Path, image_id: str) -> np.ndarray:
-    """The pixels within ``RESEAU_MASK_PX`` of a reseau mark of the frame."""
-    mask = np.zeros((SIZE, SIZE), dtype=bool)
-    with open(directory / f'{image_id}_RESLOC.TAB') as handle:
-        for row in csv.reader(handle):
-            if len(row) < 3:
-                continue
-            v, u = float(row[1]), float(row[2])
-            if math.isfinite(v) and math.isfinite(u):
-                iv, iu = round(v), round(u)
-                mask[
-                    max(iv - RESEAU_MASK_PX, 0) : iv + RESEAU_MASK_PX + 1,
-                    max(iu - RESEAU_MASK_PX, 0) : iu + RESEAU_MASK_PX + 1,
-                ] = True
-    return mask
+def frame_reseau_mask(directory: Path, image_id: str) -> np.ndarray:
+    """The pixels within ``RESEAU_MASK_PX`` of a reseau mark of the frame.
+
+    The archive's ``RESLOC.TAB`` counts lines and samples from 1.
+    """
+    marks = np.loadtxt(directory / f'{image_id}_RESLOC.TAB', delimiter=',', ndmin=2)[:, 1:3] - 1.0
+    return reseau_mask(marks, size=SIZE, radius_px=RESEAU_MASK_PX)
 
 
 def line_neighbors(image: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -177,11 +169,14 @@ def rule_probability(m: np.ndarray, rule: dict[str, float]) -> np.ndarray:
 
 
 def feature_auc(feature: np.ndarray, changed: np.ndarray) -> float:
-    """The probability that a changed candidate has a larger feature than an unchanged one."""
-    rank = np.argsort(np.argsort(feature))
+    """The probability that a changed candidate has a larger feature than an unchanged one.
+
+    Tied features share the average of their ranks, so a tie counts one half.
+    """
+    rank = stats.rankdata(feature)
     n_changed = int(changed.sum())
     n_other = changed.size - n_changed
-    return float((rank[changed].sum() - n_changed * (n_changed - 1) / 2) / (n_changed * n_other))
+    return float((rank[changed].sum() - n_changed * (n_changed + 1) / 2) / (n_changed * n_other))
 
 
 def _star_rows(
@@ -212,7 +207,9 @@ def _star_rows(
         core = np.hypot(gv - v, gu - u) <= STAR_CORE_PX
         if star['image_id'] not in probability:
             m = margin(raw)
-            probability[star['image_id']] = np.where(m > 0.0, rule_probability(m, rule), 0.0)
+            probability[star['image_id']] = np.where(
+                (m > 0.0) & (m < MAX_MARGIN_DN), rule_probability(m, rule), 0.0
+            )
         no_change = float(np.prod(1.0 - probability[star['image_id']][core]))
         rows.append(
             {
@@ -288,7 +285,7 @@ def _camera_summary(
             _read(folder, image_id, 'RAW').astype(float),
             _read(folder, image_id, 'CLEANED').astype(float),
         )
-        masks[image_id] = reseau_mask(folder, image_id)
+        masks[image_id] = frame_reseau_mask(folder, image_id)
     count = sum(changed_pixels(raw, cleaned).astype(int) for raw, cleaned in frames.values())
     blemish = (
         count >= BLEMISH_FRACTION * len(frames)

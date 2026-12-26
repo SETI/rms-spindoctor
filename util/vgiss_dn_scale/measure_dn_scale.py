@@ -119,6 +119,10 @@ LIGHT_TRANSFER_DN_SCALE = 8.0
 #: One tick of the flight data system clock, which numbers the frames (``C`` and 7 digits).
 FDS_TICK_SEC = 48.0
 
+#: The frames in one leading unit of a Voyager image number (its last two digits count 0 to 59;
+#: see ``_SCLK_MODULI`` in ``spindoctor.obs.obs_inst_voyager_iss``).
+FRAMES_PER_CLOCK_UNIT = 60
+
 #: Dark frames of one setting taken within this many seconds of each other form a pair.
 DARK_PAIR_MAX_GAP_SEC = 1800.0
 
@@ -574,6 +578,11 @@ def _pair_noise(first: np.ndarray, second: np.ndarray) -> dict[str, float]:
     }
 
 
+def _clock_frames(image_id: str) -> int:
+    """The frames since clock zero of an image number: 60 frames in each leading clock unit."""
+    return int(image_id[1:6]) * FRAMES_PER_CLOCK_UNIT + int(image_id[6:8])
+
+
 def _dark_pairs(
     rows: list[dict[str, Any]],
 ) -> dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]]:
@@ -602,20 +611,25 @@ def _dark_pairs(
     for key, members in sorted(groups.items()):
         members.sort(key=lambda r: r['frame'])
         for first, second in itertools.pairwise(members):
-            gap = FDS_TICK_SEC * abs(int(second['frame'][1:]) - int(first['frame'][1:]))
+            gap = FDS_TICK_SEC * (_clock_frames(second['frame']) - _clock_frames(first['frame']))
             if gap <= DARK_PAIR_MAX_GAP_SEC:
                 pairs[(key[0], key[1])].append((first, second))
                 break
     return {
-        k: [v[i] for i in _spread_order(len(v))[:MAX_DARK_PAIRS]] if len(v) > MAX_DARK_PAIRS else v
+        k: [v[i] for i in list(dict.fromkeys(_spread_order(len(v))))[:MAX_DARK_PAIRS]]
+        if len(v) > MAX_DARK_PAIRS
+        else v
         for k, v in pairs.items()
     }
 
 
-def _pair_job(job: tuple[str, str, Path, str, str]) -> dict[str, Any]:
-    """The noise of one pair of dark frames (a picklable wrapper for the worker pool)."""
-    camera, scan, directory, first, second = job
-    out = _pair_noise(_read(directory, first, 'RAW'), _read(directory, second, 'RAW'))
+def _pair_job(job: tuple[str, str, Path, str, Path, str]) -> dict[str, Any]:
+    """The noise of one pair of dark frames (a picklable wrapper for the worker pool).
+
+    The job holds each frame's own directory, since a pair can span two of them.
+    """
+    camera, scan, first_dir, first, second_dir, second = job
+    out = _pair_noise(_read(first_dir, first, 'RAW'), _read(second_dir, second, 'RAW'))
     return {'camera': camera, 'scan': scan, 'first': first, 'second': second, **out}
 
 
@@ -623,7 +637,7 @@ def _main_read_noise(holdings: Path, out_dir: Path) -> None:
     """Measure each camera's read noise on dark-frame pairs and write ``read_noise.json``."""
     rows, _skipped = _load_rows(holdings)
     jobs = [
-        (camera, scan, first['path'], first['frame'], second['frame'])
+        (camera, scan, first['path'], first['frame'], second['path'], second['frame'])
         for (camera, scan), pairs in sorted(_dark_pairs(rows).items())
         for first, second in pairs
     ]
@@ -859,7 +873,7 @@ def _main_response(holdings: Path, out_dir: Path) -> None:
                     np.median([e['median_predicted_dn'] for e in entries])
                 )
                 entry['saturated_fraction'] = float(
-                    np.mean([e['saturated_fraction'] for e in entries])
+                    sum(e['saturated_fraction'] * e['pixels'] for e in entries) / entry['pixels']
                 )
             bins.append(entry)
         cameras[camera] = {'frames': len(frames), 'bins': bins}
@@ -901,6 +915,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     holdings = Path(os.environ['PDS3_HOLDINGS_DIR'])
+    args.out_dir.mkdir(parents=True, exist_ok=True)
     if args.response:
         _main_response(holdings, args.out_dir)
         return
@@ -919,7 +934,6 @@ def main() -> None:
             row.update(_frame_fit(row))
             good += row['status'] == 'ok'
             chosen.append(row)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
     fields = [
         'camera',
         'filter',

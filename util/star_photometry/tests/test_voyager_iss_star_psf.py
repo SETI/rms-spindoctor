@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,6 +15,7 @@ from util.star_photometry.voyager_iss_star_psf import (
     RESEAU_CLEAR_PX,
     TRUNCATION_RAW_PX,
     _frame_reason,
+    _main_response,
     adopted_form,
     aperture_factor,
     aperture_ratio,
@@ -263,3 +267,11 @@ def test_response_summary_keeps_the_aperture_light_of_a_flux_conserving_star() -
     summary = response_summary(_response_rows(0.4))
     top = [b for b in summary['bins'] if b['stars']][-1]
     assert top['ap6_dn_over_predicted'] == pytest.approx(1.0, abs=0.02)
+
+
+def test_response_refuses_the_fit_of_another_camera(tmp_path: Path) -> None:
+    """A fit directory of the WAC is not measured as NAC."""
+    (tmp_path / 'summary.json').write_text(json.dumps({'camera': 'WAC', 'filter': 'CLEAR'}))
+    args = argparse.Namespace(out_dir=tmp_path, camera='NAC', filter='CLEAR')
+    with pytest.raises(SystemExit, match='fit of WAC CLEAR, not NAC CLEAR'):
+        _main_response(args)
