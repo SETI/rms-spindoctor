@@ -787,7 +787,12 @@ class FieldRow(QWidget):
         ):
             # Return pressed without a change keeps the loaded value in the author's form.
             return
-        if self.control.kind == 'number_or_text':
+        if self.control.kind == 'number_or_text' and isinstance(editor, QLineEdit):
             self._loaded_as_text = _reads_as_date(self._shown_value())
+            # Setting the text clears the box's undo history, so an undo cannot bring back
+            # text whose form the row has stopped following.
+            editor.blockSignals(True)
+            editor.setText(editor.text())
+            editor.blockSignals(False)
         self._loaded = None
         self.edited.emit()

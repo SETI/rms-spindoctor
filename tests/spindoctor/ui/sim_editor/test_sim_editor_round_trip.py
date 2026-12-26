@@ -1016,6 +1016,18 @@ def test_a_compact_date_ending_in_a_point_stays_a_date(
     assert model.sim_params[key] == '20080616.'
 
 
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_entered_time_cannot_be_undone(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Entering a time clears the box's undo history."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'undo.yaml', key, '20080615')
+    row.editor.selectAll()
+    row.editor.insert('86400')
+    row.editor.editingFinished.emit()
+    assert not row.editor.isUndoAvailable()
+
+
 def test_a_locale_decimal_comma_reads_as_seconds() -> None:
     """Seconds typed with a decimal comma read as a number where the comma is the point."""
     assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5
