@@ -326,23 +326,54 @@ def test_measure_image_smear_is_none_when_the_tails_differ_in_length() -> None:
     assert _measure(image)[:2] == (0.0, 0.0)
 
 
-def test_measure_image_smear_leaves_out_a_source_with_an_unread_pixel_in_its_stamp() -> None:
-    """A source whose stamp holds a pixel that was not read is not measured."""
+@pytest.mark.parametrize('flag', ['missing', 'saturated'])
+def test_measure_image_smear_leaves_out_a_source_with_a_flagged_pixel_in_its_stamp(
+    flag: str,
+) -> None:
+    """A source whose stamp holds an unread or saturated pixel is not measured."""
     image = _star_field(9)
-    missing = np.zeros(image.shape, dtype=bool)
-    missing[24, 25] = True
+    flagged = np.zeros(image.shape, dtype=bool)
+    flagged[24, 25] = True
     none = np.zeros(image.shape, dtype=bool)
-    _my, _mx, n_agree = measure_image_smear(
-        image, noise_sigma=1.0, saturated_mask=none, missing_mask=missing
+    my, mx, n_agree = measure_image_smear(
+        image,
+        noise_sigma=1.0,
+        saturated_mask=flagged if flag == 'saturated' else none,
+        missing_mask=flagged if flag == 'missing' else none,
     )
     assert n_agree == 11
+    assert my == pytest.approx(9.0, abs=1.5)
+    assert mx == pytest.approx(0.0, abs=0.5)
 
 
-def test_measure_image_smear_ignores_a_saturated_source() -> None:
-    """A source with a saturated pixel in its stamp is not measured."""
-    image = _star_field(9)
-    saturated = image > 0.0
-    none = np.zeros(image.shape, dtype=bool)
-    assert measure_image_smear(
-        image, noise_sigma=1.0, saturated_mask=saturated, missing_mask=none
-    ) == (0.0, 0.0, 0)
+def test_measure_image_smear_finds_a_streak_whose_brightest_pixel_is_at_one_end() -> None:
+    """A stamp centered on a streak's end cuts it, and a later peak at its middle measures it."""
+    image = _star_field(20)
+    for row in range(3):
+        for col in range(4):
+            image[20 + 55 * row, 20 + 45 * col] += 1.0
+    my, mx, n_agree = _measure(image)
+    assert n_agree == 12
+    assert my == pytest.approx(20.0, abs=0.5)
+    assert mx == pytest.approx(0.0, abs=0.01)
+
+
+def _gaussian_streak(image: np.ndarray, v0: float, u0: float, angle_deg: float) -> None:
+    """Add a 9 px streak of a 0.8 px Gaussian PSF starting at ``(v0, u0)`` to ``image``."""
+    vv, uu = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
+    dv, du = math.sin(math.radians(angle_deg)), math.cos(math.radians(angle_deg))
+    for step in np.arange(0.0, 9.0, 0.25):
+        v, u = v0 + step * dv, u0 + step * du
+        image += 3.0 * np.exp(-((vv - v) ** 2 + (uu - u) ** 2) / (2.0 * 0.8**2))
+
+
+def test_measure_image_smear_takes_the_largest_set_of_agreeing_axes() -> None:
+    """Five horizontal streaks still measure beside four at 70 degrees, which pull the mean."""
+    image = np.zeros((200, 200))
+    for index in range(9):
+        v0, u0 = 20 + 55 * (index // 4), 20 + 45 * (index % 4)
+        _gaussian_streak(image, v0, u0, 0.0 if index < 5 else 70.0)
+    my, mx, n_agree = _measure(image)
+    assert n_agree == 5
+    assert abs(mx) == pytest.approx(9.0, abs=0.5)
+    assert my == pytest.approx(0.0, abs=0.1)

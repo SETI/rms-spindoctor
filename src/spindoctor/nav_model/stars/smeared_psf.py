@@ -303,8 +303,8 @@ def measure_image_smear(
     connected to the peak above a fraction of it, with a width across the axis and wings
     on both sides, which a readout line lacks, have second moments whose major-minus-minor
     variance is ``length**2 / 12`` for a uniform streak, which gives the streak's length
-    and axis.  The frame's smear is the median length over the sources whose axes agree
-    with the mean axis, along the mean axis of those sources alone, and only when those
+    and axis.  The frame's smear is the median length over the largest set of sources
+    whose axes agree, along the mean axis of that set, and only when those
     lengths agree with each other: a real streak is one vector for every star, while a
     charge tail or a stray line gives each source its own length.
 
@@ -334,7 +334,17 @@ def measure_image_smear(
     is_peak = (excess == ndimage.maximum_filter(excess, size=window)) & (
         excess > _SMEAR_PEAK_SIGMA * noise_sigma
     )
-    peak_v, peak_u = np.nonzero(is_peak)
+    # A run of equal peak pixels, as integer DN make common, is one source, taken at the
+    # run's middle so that its stamp is centered on it.
+    peak_labels, n_peaks = ndimage.label(is_peak, structure=np.ones((3, 3), dtype=bool))
+    peak_ids = range(1, n_peaks + 1)
+    middles = np.rint(np.asarray(ndimage.center_of_mass(is_peak, peak_labels, peak_ids)))
+    firsts = np.asarray(ndimage.maximum_position(excess, peak_labels, peak_ids))
+    middles = middles.reshape(-1, 2).astype(np.int64)
+    firsts = firsts.reshape(-1, 2).astype(np.int64)
+    inside = peak_labels[middles[:, 0], middles[:, 1]] == np.arange(1, n_peaks + 1)
+    peak_v = np.where(inside, middles[:, 0], firsts[:, 0])
+    peak_u = np.where(inside, middles[:, 1], firsts[:, 1])
     order = np.argsort(-excess[peak_v, peak_u])
     half = _SMEAR_BOX_HALF_PX
     claimed = np.zeros(image.shape, bool)
@@ -355,12 +365,13 @@ def measure_image_smear(
         if labels[half, half] == 0:
             continue
         member = labels == labels[half, half]
+        # A source cut by the stamp's edge claims nothing, so a later peak on it whose
+        # stamp holds all of it is still measured.
+        if member[0].any() or member[-1].any() or member[:, 0].any() or member[:, -1].any():
+            continue
         claimed[box] |= member
         count = int(member.sum())
-        touches_box = (
-            member[0].any() or member[-1].any() or member[:, 0].any() or member[:, -1].any()
-        )
-        if count < _SMEAR_MIN_SOURCE_PIXELS or count > _SMEAR_MAX_STAMP_PIXELS or touches_box:
+        if count < _SMEAR_MIN_SOURCE_PIXELS or count > _SMEAR_MAX_STAMP_PIXELS:
             continue
         rows, cols = np.nonzero(member)
         weights = stamp[member]
@@ -377,17 +388,16 @@ def measure_image_smear(
             break
     if len(lengths) < _SMEAR_MIN_STARS:
         return 0.0, 0.0, len(lengths)
-    # An axis is a direction mod pi, so its mean is taken on the doubled angle.
+    # An axis is a direction mod pi, so axes are compared and averaged on the doubled
+    # angle.  The agreeing sources are the largest set within the tolerance of one
+    # source's axis, so sources on other axes do not pull the frame's axis away from it.
     axis_angles = np.asarray(axes)
-    mean_axis = 0.5 * math.atan2(
-        float(np.sin(2.0 * axis_angles).mean()), float(np.cos(2.0 * axis_angles).mean())
-    )
-    deviation = np.abs(np.angle(np.exp(2j * (axis_angles - mean_axis)))) / 2.0
-    agree = deviation <= _SMEAR_AXIS_TOLERANCE_RAD
+    deviations = np.abs(np.angle(np.exp(2j * (axis_angles[None, :] - axis_angles[:, None])))) / 2.0
+    agree_sets = deviations <= _SMEAR_AXIS_TOLERANCE_RAD
+    agree = agree_sets[int(np.argmax(agree_sets.sum(axis=1)))]
     n_agree = int(agree.sum())
     if n_agree < _SMEAR_MIN_STARS or n_agree < _SMEAR_MIN_AGREE_FRACTION * len(lengths):
         return 0.0, 0.0, len(lengths)
-    # The axis is taken again over the sources that agree, so the others do not pull it.
     mean_axis = 0.5 * math.atan2(
         float(np.sin(2.0 * axis_angles[agree]).mean()),
         float(np.cos(2.0 * axis_angles[agree]).mean()),

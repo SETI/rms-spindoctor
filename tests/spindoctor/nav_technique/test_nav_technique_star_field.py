@@ -2417,7 +2417,6 @@ def test_detect_image_sources_centers_a_two_sided_bleed_at_its_middle() -> None:
         isolation_min_valid_fraction=0.5,
         min_energy_fraction=0.75,
     )
-    near = [s for s in detected if abs(s.v - 40.0) < 1.5 and abs(s.u - 40.0) < 1.5]
-    assert len(near) == 1
-    assert near[0].v == pytest.approx(40.0, abs=0.1)
-    assert near[0].u == pytest.approx(40.0, abs=0.1)
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(40.0, abs=0.1)
+    assert detected[0].u == pytest.approx(40.0, abs=0.1)
