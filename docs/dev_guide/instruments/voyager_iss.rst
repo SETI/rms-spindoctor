@@ -1127,7 +1127,7 @@ GEOMED pixels by the median stretch over the frame (see GEOMED stretch below): 1
 narrow angle camera and 1.180 on the wide angle camera. The core's sigmas and ``r0`` are
 multiplied by the stretch, and ``w``, ``n``, and the angle are kept. The narrow angle core's sigmas
 are 0.896 and 0.619 pixel, with ``r0`` 2.350, and the wide angle core's are 0.877 and 0.414
-pixel, with ``r0`` 2.359. The kernel carries no resample: the simulator draws it on its
+pixel, with ``r0`` 2.359. The kernel leaves the resample out: the simulator draws it on its
 oversampled grid, integrates it over each raw pixel's footprint, draws the vidicon chain on the
 raw grid, and resamples the frame to the GEOMED grid by bilinear interpolation, which blurs the
 stars as the archive's resample does (see Raw grid below). The Voyager 1 kernels are estimates
