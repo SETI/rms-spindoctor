@@ -36,7 +36,6 @@ from spindoctor.sim.render.rings.placement import feature_spokes_seed, place_fea
 from spindoctor.sim.render.rings.plane import (
     GRID_STRIP_ROWS,
     BoxIndex,
-    RadialReach,
     RingDrawing,
     RingPlane,
     exact_radius_of,
@@ -180,7 +179,7 @@ def compose_features(
         The composed optical depth, with the boundaries and ramp bands the footprints
         integrate.
     """
-    reach = RadialReach.of(plane.r)
+    reach = plane.reach
     composed = ComposedTau(
         tau=np.zeros(drawing.shape, dtype=np.float64),
         ap_weighted=np.zeros(drawing.shape, dtype=np.float64),
@@ -493,7 +492,7 @@ def apply_propellers(
         drawing: The ring system's placement on the render grid.
         plane: The plane's coordinates at each pixel.
     """
-    reach = RadialReach.of(plane.r)
+    reach = plane.reach
     for moonlet in moonlets:
         propeller = moonlet.propeller
         if propeller is None:

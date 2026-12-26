@@ -80,6 +80,8 @@ class RingPlane:
             spans one render-grid pixel whatever the foreshortening direction.
         x: The ring-plane x coordinate per pixel.
         y: The ring-plane y coordinate per pixel.
+        reach: The smallest radius in each row and column, which bounds every
+            radial feature's box.
     """
 
     r: NDArrayFloatType
@@ -87,6 +89,7 @@ class RingPlane:
     radial_scale: NDArrayFloatType
     x: NDArrayFloatType
     y: NDArrayFloatType
+    reach: 'RadialReach'
 
 
 def ring_plane(drawing: RingDrawing) -> RingPlane:
@@ -129,7 +132,7 @@ def ring_plane(drawing: RingDrawing) -> RingPlane:
         )
         x[rows] = x_rows
         y[rows] = y_rows
-    return RingPlane(r=r, lam=lam, radial_scale=radial_scale, x=x, y=y)
+    return RingPlane(r=r, lam=lam, radial_scale=radial_scale, x=x, y=y, reach=RadialReach.of(r))
 
 
 def exact_radius_of(
