@@ -212,16 +212,17 @@ def read_table(
         columns: The column names to keep.
         widen_to_formats: Widen each column its ``FORMAT`` says is wider than its ``BYTES``
             (the Voyager ISS indexes declare ``EXPOSURE_DURATION`` 7 bytes for an ``F9.4``
-            field), through the label reader the cohort curation tools use.
+            field), through the label reader the cohort curation tools use.  A remote label is
+            retrieved to a local file for that reader first.
 
     Returns:
         The table, with ``column_values`` and ``column_masks``.
     """
     if widen_to_formats:
+        local = label.retrieve() if isinstance(label, FCPath) else label
+        assert isinstance(local, Path)
         return PdsTable(
-            label,
-            label_contents=_label_widened_to_formats(Path(str(label))),
-            columns=list(columns),
+            label, label_contents=_label_widened_to_formats(local), columns=list(columns)
         )
     return PdsTable(label, columns=list(columns))
 
@@ -301,8 +302,8 @@ def epoch_in_windows(
         return True
     if not time:
         return False
-    when = datetime.fromisoformat(time.rstrip('Z'))
-    return any(a <= when <= b for a, b in spans)
+    day = datetime.fromisoformat(time.rstrip('Z')).date()
+    return any(a.date() <= day <= b.date() for a, b in spans)
 
 
 def unusable_reason(
@@ -371,7 +372,9 @@ def _spread(
     chosen: list[int] = []
     for start in positions:
         index = start
-        while index < len(ordered) and any(gap(index, c) < min_spacing_s for c in chosen):
+        while index < len(ordered) and (
+            index in chosen or any(gap(index, c) < min_spacing_s for c in chosen)
+        ):
             index += 1
         if index < len(ordered):
             chosen.append(index)
@@ -542,7 +545,11 @@ def coverage_table(
         usable: list[PlanetFrame] = []
         for frame in items:
             reason = unusable_reason(frame, spans)
-            if reason in (None, 'spice', 'raw_only') and classify(frame) is not None:
+            if (
+                frame.exposure_s is not None
+                and frame.exposure_s > 0.0
+                and classify(frame) is not None
+            ):
                 geometry_ok += 1
             if reason is None:
                 usable.append(frame)
@@ -699,7 +706,6 @@ def build_curve(
     frames: Sequence[CurveFrame],
     *,
     initial_k: float = 0.85,
-    one_bin: bool = False,
     min_spacing_s: float = PICK_SPACING_S,
 ) -> Curve | None:
     """Fit a curve to the measured frames of one planet in one passband.
@@ -714,13 +720,14 @@ def build_curve(
     are: a frame within the spacing of one already taken waits, and fills a vacancy
     afterward, the one farthest in time from the bin's frames first.  A bin needs
     :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of consecutive
-    bins that have them.
+    bins that have them.  A run whose frames span less than :data:`MIN_RANGE_DEG` of phase
+    is pooled into one bin, whose edges are the smallest and largest phase of the frames (to
+    0.1 degree, outward; one rounding unit wider on each side when they coincide), since
+    its frames do not fit a phase dependence.
 
     Parameters:
         frames: The measured frames.
         initial_k: The exponent the frames are first tested at.
-        one_bin: Whether the curve pools the frames of its run into one bin, whose edges are
-            the smallest and largest phase of the frames (to 0.1 degree, outward).
         min_spacing_s: The least time between two frames of a bin, in seconds, kept when the
             bin's valid frames allow it.
 
@@ -771,10 +778,15 @@ def build_curve(
         for run in runs
     )
     longest = max(runs, key=len)
-    if one_bin:
-        members = [f for i in longest for f in by_bin[i]]
-        phases = [f.pixels.phase_deg for f in members]
-        groups = [(np.floor(min(phases) * 10) / 10, np.ceil(max(phases) * 10) / 10, members)]
+    members = [f for i in longest for f in by_bin[i]]
+    phases = [f.pixels.phase_deg for f in members]
+    groups: list[tuple[float, float, list[CurveFrame]]]
+    if max(phases) - min(phases) < MIN_RANGE_DEG:
+        low = round(float(np.floor(min(phases) * 10)) / 10, 1)
+        high = round(float(np.ceil(max(phases) * 10)) / 10, 1)
+        if high <= low:
+            low, high = round(low - 0.1, 1), round(high + 0.1, 1)
+        groups = [(low, high, members)]
     else:
         groups = [(BIN_EDGES_DEG[i], BIN_EDGES_DEG[i + 1], by_bin[i]) for i in longest]
     bins = tuple(

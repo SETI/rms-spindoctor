@@ -16,6 +16,7 @@ import util.sim_realism.planet_frames_cassini as cassini_module
 import util.sim_realism.planet_frames_galileo as galileo_module
 import util.sim_realism.planet_frames_newhorizons as lorri_module
 import util.sim_realism.planet_frames_voyager as voyager_module
+from filecache import FCPath
 from util.sim_realism.disc_profile import DiscPixels, LimbShift
 from util.sim_realism.planet_frames import (
     BIN_EDGES_DEG,
@@ -127,6 +128,13 @@ def test_a_mission_with_no_window_is_never_left_out_for_its_epoch() -> None:
 def test_a_time_outside_the_window_is_left_out() -> None:
     """A Voyager frame of 1981 lies outside the 1979 window."""
     assert not epoch_in_windows('VGISS', '1981-01-01T00:00:00', _WINDOWS)
+
+
+def test_the_last_day_of_a_window_is_covered_through_its_end() -> None:
+    """A time at 02:00 on the window's final calendar day is inside it."""
+    window = {'VGISS': [(datetime(1979, 4, 1), datetime(1979, 4, 9))]}
+    assert epoch_in_windows('VGISS', '1979-04-09T02:00:00', window)
+    assert not epoch_in_windows('VGISS', '1979-04-10T00:00:00', window)
 
 
 def test_a_frame_with_no_time_is_left_out_when_its_mission_has_a_window() -> None:
@@ -286,6 +294,18 @@ def test_the_geometry_count_includes_frames_the_calibration_and_epoch_rule_out()
     assert rows[0].frames == 0
 
 
+def test_the_geometry_count_leaves_out_a_frame_without_an_exposure_whatever_its_epoch() -> None:
+    """A frame outside the window and a frame with a zero exposure are not counted."""
+    frames = [
+        _frame(image_id='A', time='1981-01-01T00:00:00', exposure_s=None),
+        _frame(image_id='B', time='1981-01-01T00:00:00', exposure_s=0.0),
+        _frame(image_id='C', time='1981-01-01T00:00:00'),
+        _frame(image_id='D', exposure_s=0.0),
+    ]
+    rows, _ = coverage_table(frames, _WINDOWS)
+    assert rows[0].geometry_ok == 1
+
+
 def test_a_thin_group_is_flagged() -> None:
     """One frame in one bin is too thin to fit a curve."""
     rows, _ = coverage_table(_frames_at([1.0]), _WINDOWS)
@@ -366,43 +386,55 @@ def test_a_voyager_frame_with_a_calib_product_is_calibrated(
     assert frames['C200'].camera == 'VG2 ISSNA'
 
 
+_INDEX_LABEL = (
+    'PDS_VERSION_ID = PDS3\n'
+    'RECORD_TYPE = FIXED_LENGTH\n'
+    'RECORD_BYTES = 14\n'
+    'FILE_RECORDS = 1\n'
+    '^INDEX_TABLE = "index.tab"\n'
+    'OBJECT = INDEX_TABLE\n'
+    '  INTERCHANGE_FORMAT = ASCII\n'
+    '  ROWS = 1\n'
+    '  COLUMNS = 2\n'
+    '  ROW_BYTES = 14\n'
+    '  OBJECT = COLUMN\n'
+    '    NAME = FILTER_NAME\n'
+    '    DATA_TYPE = CHARACTER\n'
+    '    COLUMN_NUMBER = 1\n'
+    '    START_BYTE = 1\n'
+    '    BYTES = 2\n'
+    '    FORMAT = "A2"\n'
+    '  END_OBJECT = COLUMN\n'
+    '  OBJECT = COLUMN\n'
+    '    NAME = EXPOSURE_DURATION\n'
+    '    DATA_TYPE = ASCII_REAL\n'
+    '    COLUMN_NUMBER = 2\n'
+    '    START_BYTE = 4\n'
+    '    BYTES = 7\n'
+    '    FORMAT = "F9.4"\n'
+    '  END_OBJECT = COLUMN\n'
+    'END_OBJECT = INDEX_TABLE\n'
+    'END\n'
+)
+
+
 def test_a_voyager_exposure_is_read_at_its_formatted_width(tmp_path: Path) -> None:
     """An index label that gives ``BYTES = 7`` for an ``F9.4`` exposure still reads 0.0050."""
     label = tmp_path / 'index.lbl'
-    label.write_text(
-        'PDS_VERSION_ID = PDS3\n'
-        'RECORD_TYPE = FIXED_LENGTH\n'
-        'RECORD_BYTES = 14\n'
-        'FILE_RECORDS = 1\n'
-        '^INDEX_TABLE = "index.tab"\n'
-        'OBJECT = INDEX_TABLE\n'
-        '  INTERCHANGE_FORMAT = ASCII\n'
-        '  ROWS = 1\n'
-        '  COLUMNS = 2\n'
-        '  ROW_BYTES = 14\n'
-        '  OBJECT = COLUMN\n'
-        '    NAME = FILTER_NAME\n'
-        '    DATA_TYPE = CHARACTER\n'
-        '    COLUMN_NUMBER = 1\n'
-        '    START_BYTE = 1\n'
-        '    BYTES = 2\n'
-        '    FORMAT = "A2"\n'
-        '  END_OBJECT = COLUMN\n'
-        '  OBJECT = COLUMN\n'
-        '    NAME = EXPOSURE_DURATION\n'
-        '    DATA_TYPE = ASCII_REAL\n'
-        '    COLUMN_NUMBER = 2\n'
-        '    START_BYTE = 4\n'
-        '    BYTES = 7\n'
-        '    FORMAT = "F9.4"\n'
-        '  END_OBJECT = COLUMN\n'
-        'END_OBJECT = INDEX_TABLE\n'
-        'END\n'
-    )
+    label.write_text(_INDEX_LABEL)
     (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
     assert read_table(label, ['EXPOSURE_DURATION']).column_values['EXPOSURE_DURATION'][0] == 0.0
     widened = read_table(label, ['EXPOSURE_DURATION'], widen_to_formats=True)
     assert widened.column_values['EXPOSURE_DURATION'][0] == pytest.approx(0.005)
+
+
+def test_a_label_given_as_an_fcpath_is_widened_through_a_local_copy(tmp_path: Path) -> None:
+    """A label held in an ``FCPath`` reads its exposure at the formatted width too."""
+    label = tmp_path / 'index.lbl'
+    label.write_text(_INDEX_LABEL)
+    (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
+    table = read_table(FCPath(label), ['EXPOSURE_DURATION'], widen_to_formats=True)
+    assert table.column_values['EXPOSURE_DURATION'][0] == pytest.approx(0.005)
 
 
 def test_a_voyager_frame_whose_summary_is_masked_is_dropped(
@@ -621,6 +653,21 @@ def test_a_frame_without_a_time_keeps_no_spacing() -> None:
     assert [f.phase_deg for f in chosen] == [15.0, 16.0, 17.0, 18.0, 19.0]
 
 
+def test_a_frame_is_never_picked_twice_when_closely_timed_frames_precede_untimed_ones() -> None:
+    """Four frames share a time and five have none: the picks are five different frames."""
+    frames = [
+        _frame(
+            image_id=f'C{i}',
+            phase_deg=15.0 + 0.5 * i,
+            time='1979-03-01T00:00:00' if i < 4 else '',
+        )
+        for i in range(9)
+    ]
+    chosen = pick_frames(frames)[1][0]
+    assert len({f.image_id for f in chosen}) == len(chosen)
+    assert len(chosen) == PICKS_PER_BIN
+
+
 def test_a_voyager_frame_carries_the_path_of_its_geomed_product(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -732,18 +779,48 @@ def test_a_frame_over_the_limb_margin_limit_gives_way_to_a_backup() -> None:
     assert '15.0_5' in curve.bins[0].image_ids
 
 
-def test_a_one_bin_curve_pools_its_run_between_the_rounded_phase_limits() -> None:
+def test_a_run_spanning_under_15_degrees_pools_into_one_bin_between_the_rounded_limits() -> None:
     """Two bins' frames at 14.2 to 16.4 degrees form one bin, edges 14.2 and 16.4."""
     frames = [
         *(_curve_frame(f'a{i}', 14.2 + 0.3 * i, rank=i) for i in range(3)),
         *(_curve_frame(f'b{i}', 15.2 + 0.6 * i, rank=i) for i in range(3)),
     ]
-    curve = build_curve(frames, one_bin=True)
+    curve = build_curve(frames)
     assert curve is not None
     assert len(curve.bins) == 1
     assert curve.bins[0].frames == 6
     assert curve.bins[0].phase_min_deg == pytest.approx(14.2)
     assert curve.bins[0].phase_max_deg == pytest.approx(16.4)
+
+
+def test_a_run_spanning_5_degrees_across_two_bins_gives_one_bin() -> None:
+    """Frames at 12 to 17 degrees fall in two nominal bins and pool into one."""
+    frames = [
+        _curve_frame(f'f{i}', p, rank=i) for i, p in enumerate([12.0, 13.0, 14.0, 15.5, 16.0, 17.0])
+    ]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert [(b.phase_min_deg, b.phase_max_deg, b.frames) for b in curve.bins] == [(12.0, 17.0, 6)]
+
+
+def test_a_run_spanning_15_degrees_keeps_its_nominal_bins() -> None:
+    """Frames at 16 to 31 degrees span 15 degrees and keep the two 15 degree bins."""
+    frames = [*_bin_frames(15.0, 3), *_bin_frames(30.0, 3)]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert [(b.phase_min_deg, b.phase_max_deg) for b in curve.bins] == [(15.0, 30.0), (30.0, 45.0)]
+
+
+def test_frames_at_one_phase_give_a_pooled_bin_one_rounding_unit_each_side() -> None:
+    """Three frames at 15.1 degrees give a bin 15.0 to 15.2 that the curve accepts."""
+    frames = [_curve_frame(f'f{i}', 15.1, rank=i) for i in range(3)]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.bins[0].phase_min_deg < curve.bins[0].phase_max_deg
+    assert curve.bins[0].phase_min_deg == pytest.approx(15.0)
+    assert curve.bins[0].phase_max_deg == pytest.approx(15.2)
+    assert curve.measured_min_deg == pytest.approx(15.1)
+    assert curve.measured_max_deg == pytest.approx(15.1)
 
 
 def test_the_measured_range_runs_from_the_first_bins_least_to_the_last_bins_greatest() -> None:
