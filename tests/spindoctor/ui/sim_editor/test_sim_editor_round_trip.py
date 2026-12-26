@@ -971,8 +971,8 @@ def test_a_cleared_date_row_takes_seconds(
     """A row loaded with a date, cleared and set again, writes typed digits as seconds."""
     row = _load_time_scene(monkeypatch, model, tmp_path / 'cleared.yaml', key, '20080615')
     row.set_check.setChecked(False)
-    _type_time(row, '43200')
-    assert model.sim_params[key] == 43200.0
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == 20080616.0
 
 
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])
@@ -1031,3 +1031,9 @@ def test_an_entered_time_cannot_be_undone(
 def test_a_locale_decimal_comma_reads_as_seconds() -> None:
     """Seconds typed with a decimal comma read as a number where the comma is the point."""
     assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5
+
+
+def test_a_compact_date_with_a_decimal_comma_stays_a_date() -> None:
+    """A compact date typed with the locale's decimal comma, in a date row, is date text."""
+    value = field_row_module._number_or_text('20080616,5', point=',', dates_as_text=True)
+    assert value == '20080616.5'

@@ -166,7 +166,7 @@ def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False)
 
     Parameters:
         text: The text in a number-or-text control.
-        point: The locale's decimal point, read as a point.
+        point: The locale's decimal point, read as a point before the text is classified.
         dates_as_text: Whether a compact date accepted by the scene's date parser stays
             text, as for a row holding a date.
 
@@ -176,10 +176,11 @@ def _number_or_text(text: str, *, point: str = '.', dates_as_text: bool = False)
         for a refusal.
     """
     typed = text.strip()
-    if dates_as_text and _COMPACT_DATE.fullmatch(typed) and _reads_as_date(typed):
-        return typed
+    normalized = typed if point == '.' else typed.replace(point, '.')
+    if dates_as_text and _COMPACT_DATE.fullmatch(normalized) and _reads_as_date(normalized):
+        return normalized
     try:
-        return float(typed if point == '.' else typed.replace(point, '.'))
+        return float(normalized)
     except ValueError:
         return typed
 
