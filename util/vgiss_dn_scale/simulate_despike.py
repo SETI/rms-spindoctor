@@ -1,4 +1,4 @@
-"""Measure the archive despike's damage to the stars the simulator draws, on the raw grid.
+"""Measure the archive despike's damage to the stars drawn by the simulator, on the raw grid.
 
 Usage::
 
@@ -49,6 +49,7 @@ from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector import apply_detector
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.feature_loci import FeatureLoci
+from spindoctor.sim.render.optics.distortion import drawn_positions
 from spindoctor.sim.render.optics.stage import apply_optics
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.raw_grid import raw_grid_map
@@ -57,12 +58,15 @@ from spindoctor.sim.render.stages import SimFrame, downsample_to_detector, new_s
 from spindoctor.sim.render.telemetry.artifacts import apply_despike
 from spindoctor.sim.render.telemetry.loss import TelemetryContext
 from spindoctor.sim.scene.truth import Scene
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 
 #: The cameras measured.
 CAMERAS = ('vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac')
 
-#: The raw peaks above the sky, in DN, the levels of brightness aim for.
-TARGET_PEAKS_DN = (12.0, 20.0, 28.0, 40.0, 55.0, 80.0, 120.0)
+#: The raw peaks above the sky, in DN, the levels of brightness aim for, by the linear rule.  A
+#: bright star's core broadens, so its peak falls below the aim; the last two levels reach the
+#: bins of 100 DN and more on the cameras whose stars broaden most.
+TARGET_PEAKS_DN = (12.0, 20.0, 28.0, 40.0, 55.0, 80.0, 120.0, 160.0, 220.0)
 
 #: The total flux, in DN, of a star of the first render, which sets the scale of the levels.
 REFERENCE_TOTAL_DN = 300.0
@@ -80,6 +84,10 @@ GEOMED_SIZE_PX = 1000
 
 #: The exposure of the scenes, in seconds.
 EXPOSURE_SEC = 0.96
+
+#: The magnitude of the star of the scene that resolves a frame's grid and distortion, which
+#: do not depend on the star.
+REFERENCE_VMAG = 10.0
 
 
 def _scene(camera: str, vmag: float, positions: np.ndarray) -> dict[str, Any]:
@@ -103,10 +111,15 @@ def _scene(camera: str, vmag: float, positions: np.ndarray) -> dict[str, Any]:
     }
 
 
+def _new_frame(scene_dict: dict[str, Any]) -> SimFrame:
+    """The frame of a scene, before any stage has drawn on it."""
+    scene = parse(Scene, scene_dict, source='simulate_despike')
+    return new_sim_frame(settings=resolve_render_settings(scene), scene=scene)
+
+
 def _raw_frame(scene_dict: dict[str, Any]) -> SimFrame:
     """Render a scene through the detector stage, where its frame is on the raw grid."""
-    scene = parse(Scene, scene_dict, source='simulate_despike')
-    frame = new_sim_frame(settings=resolve_render_settings(scene), scene=scene)
+    frame = _new_frame(scene_dict)
     for stage in (compose_scene_radiance, apply_optics, downsample_to_detector, apply_detector):
         stage(frame)
     if frame.raw_grid is None:
@@ -114,13 +127,35 @@ def _raw_frame(scene_dict: dict[str, Any]) -> SimFrame:
     return frame
 
 
-def _positions(rng: np.random.Generator, marks_raw: np.ndarray, geo_to_raw: np.ndarray) -> Any:
-    """Grid positions at random sub-pixel offsets, less those beside a reseau mark."""
+def _positions(rng: np.random.Generator, camera: str) -> Any:
+    """Grid positions at random sub-pixel offsets, less those beside a reseau mark.
+
+    The scene places each star at a pixel corner coordinate.  The drawn star sits half a pixel
+    inside that, in pixel centric coordinates, moved by the residual distortion the scene's
+    optics draw and then carried to the raw grid through the camera's map, all at the star's
+    actual fractional position.
+
+    Parameters:
+        rng: The generator of the sub-pixel offsets.
+        camera: The instrument entry's name.
+
+    Returns:
+        The scene positions and the raw positions the stars are drawn at, of the stars the
+        raw frame covers.
+    """
+    rmap = raw_grid_map(camera, RAW_SIZE_PX, GEOMED_SIZE_PX)
     axis = np.arange(GRID_MARGIN_PX, 1000 - GRID_MARGIN_PX, GRID_SPACING_PX, dtype=np.float64)
     grid = np.array(list(itertools.product(axis, axis)))
     grid += rng.uniform(-0.5, 0.5, size=grid.shape)
-    raw = geo_to_raw[:, np.round(grid[:, 0]).astype(int), np.round(grid[:, 1]).astype(int)].T
-    near = np.hypot(*(raw[:, None, :] - marks_raw[None, :, :]).transpose(2, 0, 1)).min(axis=1)
+    frame = _new_frame(_scene(camera, REFERENCE_VMAG, grid[:1]))
+    drawn = drawn_positions(
+        frame,
+        grid - PIXEL_CENTER_TO_CORNER_PX,
+        random_seed=frame.scene.random_seed,
+        distortion=frame.settings.distortion,
+    )
+    raw = rmap.geo_to_raw_at(drawn)
+    near = np.hypot(*(raw[:, None, :] - rmap.marks_raw[None, :, :]).transpose(2, 0, 1)).min(axis=1)
     keep = np.isfinite(raw[:, 0]) & (near > RESEAU_CLEAR_PX)
     return grid[keep], raw[keep]
 
@@ -130,7 +165,7 @@ def _measure_level(
 ) -> tuple[list[dict[str, float]], int]:
     """Render one level and measure its stars before and after the despike."""
     rmap = raw_grid_map(camera, RAW_SIZE_PX, GEOMED_SIZE_PX)
-    positions, raw_positions = _positions(rng, rmap.marks_raw, rmap.geo_to_raw)
+    positions, raw_positions = _positions(rng, camera)
     frame = _raw_frame(_scene(camera, vmag, positions))
     assert frame.raw_grid is rmap
     dp = frame.settings.detector
@@ -145,7 +180,7 @@ def _measure_level(
         ),
         adversarial=False,
         binning=dp.binning,
-        mark_positions=rmap.marks_raw,
+        raw_grid=True,
     )
     assert ctx.calibration is not None
     after = frame.signal.copy()

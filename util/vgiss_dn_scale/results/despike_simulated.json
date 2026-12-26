@@ -4,92 +4,107 @@
   "levels": [
    {
     "vmag": 3.96,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 12.0
    },
    {
     "vmag": 3.41,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 20.0
    },
    {
     "vmag": 3.04,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 28.0
    },
    {
     "vmag": 2.65,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 39.5
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 38.99999999999999
    },
    {
     "vmag": 2.31,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 55.0
    },
    {
     "vmag": 1.9,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 80.0
    },
    {
     "vmag": 1.46,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 121.5
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 122.0
+   },
+   {
+    "vmag": 1.15,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 157.0
+   },
+   {
+    "vmag": 0.8,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 218.0
    }
   ],
   "stars": [
    {
     "low_dn": 0.0,
     "high_dn": 15.0,
-    "stars": 93,
-    "fraction_changed": 0.053763440860215055,
-    "median_ap6_kept_of_changed": 0.8636363636363636,
-    "median_peak_kept_of_changed": 0.6428571428571429
+    "stars": 94,
+    "fraction_changed": 0.06382978723404255,
+    "median_ap6_kept_of_changed": 0.8760958503798948,
+    "median_peak_kept_of_changed": 0.766025641025641
    },
    {
     "low_dn": 15.0,
     "high_dn": 30.0,
-    "stars": 160,
-    "fraction_changed": 0.1875,
-    "median_ap6_kept_of_changed": 0.8933025080566064,
+    "stars": 162,
+    "fraction_changed": 0.19135802469135801,
+    "median_ap6_kept_of_changed": 0.8903508771929824,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 30.0,
     "high_dn": 60.0,
-    "stars": 199,
-    "fraction_changed": 0.34673366834170855,
-    "median_ap6_kept_of_changed": 0.8920454545454546,
-    "median_peak_kept_of_changed": 0.8936170212765957
+    "stars": 200,
+    "fraction_changed": 0.33,
+    "median_ap6_kept_of_changed": 0.8943891557995882,
+    "median_peak_kept_of_changed": 0.9115067079463364
    },
    {
     "low_dn": 60.0,
     "high_dn": 100.0,
-    "stars": 117,
-    "fraction_changed": 0.358974358974359,
-    "median_ap6_kept_of_changed": 0.9137906241012367,
+    "stars": 119,
+    "fraction_changed": 0.3865546218487395,
+    "median_ap6_kept_of_changed": 0.9155214017893604,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 100.0,
     "high_dn": 150.0,
-    "stars": 89,
-    "fraction_changed": 0.3258426966292135,
-    "median_ap6_kept_of_changed": 0.9393939393939394,
+    "stars": 118,
+    "fraction_changed": 0.3050847457627119,
+    "median_ap6_kept_of_changed": 0.9337159803901789,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 150.0,
     "high_dn": 300.0,
-    "stars": 0
+    "stars": 162,
+    "fraction_changed": 0.2777777777777778,
+    "median_ap6_kept_of_changed": 0.9561891515994436,
+    "median_peak_kept_of_changed": 1.0
    }
   ]
  },
@@ -98,274 +113,316 @@
   "levels": [
    {
     "vmag": 3.98,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 12.0
    },
    {
     "vmag": 3.43,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 20.0
    },
    {
     "vmag": 3.06,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 27.0
    },
    {
     "vmag": 2.68,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 40.0
    },
    {
     "vmag": 2.33,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 54.0
    },
    {
     "vmag": 1.92,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 80.0
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 81.0
    },
    {
     "vmag": 1.48,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 116.0
+   },
+   {
+    "vmag": 1.17,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 156.0
+   },
+   {
+    "vmag": 0.83,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 212.0
    }
   ],
   "stars": [
    {
     "low_dn": 0.0,
     "high_dn": 15.0,
-    "stars": 93,
-    "fraction_changed": 0.043010752688172046,
-    "median_ap6_kept_of_changed": 0.8791666666666667,
-    "median_peak_kept_of_changed": 0.8333333333333333
+    "stars": 95,
+    "fraction_changed": 0.042105263157894736,
+    "median_ap6_kept_of_changed": 0.8751041956098916,
+    "median_peak_kept_of_changed": 0.7916666666666667
    },
    {
     "low_dn": 15.0,
     "high_dn": 30.0,
-    "stars": 170,
-    "fraction_changed": 0.17058823529411765,
-    "median_ap6_kept_of_changed": 0.8776595744680851,
+    "stars": 171,
+    "fraction_changed": 0.1695906432748538,
+    "median_ap6_kept_of_changed": 0.8764705882352941,
     "median_peak_kept_of_changed": 0.7586206896551724
    },
    {
     "low_dn": 30.0,
     "high_dn": 60.0,
-    "stars": 186,
-    "fraction_changed": 0.34946236559139787,
-    "median_ap6_kept_of_changed": 0.8839662447257384,
-    "median_peak_kept_of_changed": 0.9607843137254902
+    "stars": 193,
+    "fraction_changed": 0.35233160621761656,
+    "median_ap6_kept_of_changed": 0.8846315494536285,
+    "median_peak_kept_of_changed": 0.8799082100968894
    },
    {
     "low_dn": 60.0,
     "high_dn": 100.0,
-    "stars": 111,
-    "fraction_changed": 0.46846846846846846,
-    "median_ap6_kept_of_changed": 0.8972024759417767,
+    "stars": 113,
+    "fraction_changed": 0.4690265486725664,
+    "median_ap6_kept_of_changed": 0.8904899135446686,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 100.0,
     "high_dn": 150.0,
-    "stars": 91,
-    "fraction_changed": 0.3626373626373626,
-    "median_ap6_kept_of_changed": 0.9233193277310925,
+    "stars": 121,
+    "fraction_changed": 0.39669421487603307,
+    "median_ap6_kept_of_changed": 0.9189246211305035,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 150.0,
     "high_dn": 300.0,
-    "stars": 0
+    "stars": 162,
+    "fraction_changed": 0.38271604938271603,
+    "median_ap6_kept_of_changed": 0.9554769876378622,
+    "median_peak_kept_of_changed": 1.0
    }
   ]
  },
  "vgiss_2_nac": {
-  "reference_median_peak_dn": 53.0,
+  "reference_median_peak_dn": 51.0,
   "levels": [
    {
-    "vmag": 8.1,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "vmag": 8.06,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 12.0
    },
    {
-    "vmag": 7.55,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 20.0
+    "vmag": 7.5,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 21.0
    },
    {
-    "vmag": 7.18,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 28.0
+    "vmag": 7.14,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 29.0
    },
    {
-    "vmag": 6.79,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "vmag": 6.75,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 41.0
    },
    {
-    "vmag": 6.45,
-    "stars_drawn": 94,
-    "stars_measured": 94,
+    "vmag": 6.41,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 57.0
    },
    {
-    "vmag": 6.04,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 81.5
+    "vmag": 6.0,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 80.0
    },
    {
-    "vmag": 5.6,
-    "stars_drawn": 94,
-    "stars_measured": 94,
-    "median_peak_dn": 121.0
+    "vmag": 5.56,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 115.0
+   },
+   {
+    "vmag": 5.25,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 147.0
+   },
+   {
+    "vmag": 4.9,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 197.0
    }
   ],
   "stars": [
    {
     "low_dn": 0.0,
     "high_dn": 15.0,
-    "stars": 90,
-    "fraction_changed": 0.15555555555555556,
-    "median_ap6_kept_of_changed": 0.8775,
-    "median_peak_kept_of_changed": 0.8257575757575758
+    "stars": 85,
+    "fraction_changed": 0.17647058823529413,
+    "median_ap6_kept_of_changed": 0.8823529411764706,
+    "median_peak_kept_of_changed": 0.75
    },
    {
     "low_dn": 15.0,
     "high_dn": 30.0,
-    "stars": 151,
-    "fraction_changed": 0.5099337748344371,
-    "median_ap6_kept_of_changed": 0.8719512195121951,
-    "median_peak_kept_of_changed": 0.7368421052631579
+    "stars": 158,
+    "fraction_changed": 0.5063291139240507,
+    "median_ap6_kept_of_changed": 0.868118572292801,
+    "median_peak_kept_of_changed": 0.7142857142857143
    },
    {
     "low_dn": 30.0,
     "high_dn": 60.0,
-    "stars": 198,
-    "fraction_changed": 0.7222222222222222,
-    "median_ap6_kept_of_changed": 0.8692660550458715,
-    "median_peak_kept_of_changed": 0.7647058823529411
+    "stars": 201,
+    "fraction_changed": 0.7064676616915423,
+    "median_ap6_kept_of_changed": 0.8772125626566416,
+    "median_peak_kept_of_changed": 0.7825168918918919
    },
    {
     "low_dn": 60.0,
     "high_dn": 100.0,
-    "stars": 129,
-    "fraction_changed": 0.8062015503875969,
-    "median_ap6_kept_of_changed": 0.8730974663318878,
-    "median_peak_kept_of_changed": 0.7991368458910268
+    "stars": 131,
+    "fraction_changed": 0.8320610687022901,
+    "median_ap6_kept_of_changed": 0.8808139534883721,
+    "median_peak_kept_of_changed": 0.7777777777777778
    },
    {
     "low_dn": 100.0,
     "high_dn": 150.0,
-    "stars": 90,
-    "fraction_changed": 0.7555555555555555,
-    "median_ap6_kept_of_changed": 0.9125155933177007,
+    "stars": 146,
+    "fraction_changed": 0.7808219178082192,
+    "median_ap6_kept_of_changed": 0.9156492339535827,
     "median_peak_kept_of_changed": 1.0
    },
    {
     "low_dn": 150.0,
     "high_dn": 300.0,
-    "stars": 0
+    "stars": 134,
+    "fraction_changed": 0.5970149253731343,
+    "median_ap6_kept_of_changed": 0.9534319113871951,
+    "median_peak_kept_of_changed": 1.0
    }
   ]
  },
  "vgiss_2_wac": {
-  "reference_median_peak_dn": 41.0,
+  "reference_median_peak_dn": 40.0,
   "levels": [
    {
-    "vmag": 4.63,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "vmag": 4.61,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 12.0
    },
    {
-    "vmag": 4.08,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 20.0
+    "vmag": 4.05,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 21.0
    },
    {
-    "vmag": 3.71,
-    "stars_drawn": 93,
-    "stars_measured": 93,
+    "vmag": 3.69,
+    "stars_drawn": 95,
+    "stars_measured": 95,
     "median_peak_dn": 28.0
    },
    {
-    "vmag": 3.33,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 40.0
+    "vmag": 3.3,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 39.0
    },
    {
-    "vmag": 2.98,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 55.0
+    "vmag": 2.95,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 51.0
    },
    {
-    "vmag": 2.57,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 80.0
+    "vmag": 2.55,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 68.0
    },
    {
-    "vmag": 2.13,
-    "stars_drawn": 93,
-    "stars_measured": 93,
-    "median_peak_dn": 122.0
+    "vmag": 2.11,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 88.50000000000001
+   },
+   {
+    "vmag": 1.8,
+    "stars_drawn": 94,
+    "stars_measured": 94,
+    "median_peak_dn": 105.99999999999999
+   },
+   {
+    "vmag": 1.45,
+    "stars_drawn": 95,
+    "stars_measured": 95,
+    "median_peak_dn": 124.0
    }
   ],
   "stars": [
    {
     "low_dn": 0.0,
     "high_dn": 15.0,
-    "stars": 89,
-    "fraction_changed": 0.20224719101123595,
-    "median_ap6_kept_of_changed": 0.8823446327683615,
-    "median_peak_kept_of_changed": 0.5993589743589745
+    "stars": 88,
+    "fraction_changed": 0.22727272727272727,
+    "median_ap6_kept_of_changed": 0.884271978021978,
+    "median_peak_kept_of_changed": 0.6153846153846154
    },
    {
     "low_dn": 15.0,
     "high_dn": 30.0,
     "stars": 163,
-    "fraction_changed": 0.5276073619631901,
-    "median_ap6_kept_of_changed": 0.8922422422422422,
-    "median_peak_kept_of_changed": 0.7496807151979565
+    "fraction_changed": 0.5153374233128835,
+    "median_ap6_kept_of_changed": 0.8937820512820513,
+    "median_peak_kept_of_changed": 0.7777777777777778
    },
    {
     "low_dn": 30.0,
     "high_dn": 60.0,
-    "stars": 184,
-    "fraction_changed": 0.6141304347826086,
-    "median_ap6_kept_of_changed": 0.8799283154121864,
-    "median_peak_kept_of_changed": 0.725
+    "stars": 231,
+    "fraction_changed": 0.6147186147186147,
+    "median_ap6_kept_of_changed": 0.9008032952465123,
+    "median_peak_kept_of_changed": 0.7593692022263451
    },
    {
     "low_dn": 60.0,
     "high_dn": 100.0,
-    "stars": 123,
-    "fraction_changed": 0.5934959349593496,
-    "median_ap6_kept_of_changed": 0.9060975609756098,
-    "median_peak_kept_of_changed": 0.8695652173913043
+    "stars": 196,
+    "fraction_changed": 0.7448979591836735,
+    "median_ap6_kept_of_changed": 0.9402569841024849,
+    "median_peak_kept_of_changed": 0.9328582145536384
    },
    {
     "low_dn": 100.0,
     "high_dn": 150.0,
-    "stars": 92,
-    "fraction_changed": 0.5434782608695652,
-    "median_ap6_kept_of_changed": 0.9185758030246218,
+    "stars": 175,
+    "fraction_changed": 0.8171428571428572,
+    "median_ap6_kept_of_changed": 0.9555461473327689,
     "median_peak_kept_of_changed": 1.0
    },
    {

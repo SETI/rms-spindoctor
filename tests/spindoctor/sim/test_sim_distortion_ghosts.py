@@ -16,7 +16,7 @@ from scipy import ndimage
 from tests.spindoctor.sim.scenes import stage_frame
 
 from spindoctor.sim.render.optics import distortion as distortion_module
-from spindoctor.sim.render.optics.distortion import apply_distortion
+from spindoctor.sim.render.optics.distortion import apply_distortion, drawn_positions
 from spindoctor.sim.render.optics.ghosts import apply_ghosts
 from spindoctor.sim.scene.truth_optics import OpticsDistortion, OpticsGhost
 from spindoctor.sim.seeds import derive_effect_seed
@@ -69,6 +69,20 @@ def test_k1_warp_moves_a_corner_point_inward_by_the_prediction() -> None:
     predicted_v = center + rv * (1.0 - k1 * rho2)
     peak_v, _ = _peak(out)
     assert abs(peak_v - predicted_v) < 0.7
+
+
+def test_drawn_positions_follow_a_warped_star() -> None:
+    """A star at a fractional position is drawn where the warp puts its centroid."""
+    block = {'k1': 0.05, 'k2': 0.0, 'nonradial_rms_px': 0.3}
+    gv, gu = np.mgrid[0:64, 0:64].astype(np.float64)
+    star = np.array([[14.3, 47.6]])
+    frame = stage_frame({'random_seed': 7}, shape=(64, 64))
+    frame.signal[:] = np.exp(-((gv - star[0, 0]) ** 2 + (gu - star[0, 1]) ** 2) / 4.0)
+    distortion = OpticsDistortion(**block)
+    apply_distortion(frame, random_seed=7, distortion=distortion)
+    centroid = np.array([(frame.signal * gv).sum(), (frame.signal * gu).sum()]) / frame.signal.sum()
+    drawn = drawn_positions(frame, star, random_seed=7, distortion=distortion)
+    assert float(np.abs(drawn[0] - centroid).max()) < 0.05
 
 
 def test_nonradial_field_is_deterministic_per_seed() -> None:
