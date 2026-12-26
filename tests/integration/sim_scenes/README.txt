@@ -494,13 +494,15 @@ that is in the table and states none of its semi-axes takes the table's radii.  
 scene that draws two bodies at scales that disagree with the table, such as two_moons
 and unknown_moon_beside_body, gives each moon a name absent from the table.
 
-A polyhedral_mesh body refuses each of fifteen keys, which the mesh renderer
+A polyhedral_mesh body refuses each of sixteen keys, which the mesh renderer
 would silently ignore: the ellipsoid-only appearance keys atmosphere,
 photometric_law, minnaert_k, opposition_surge, albedo_texture, disc_texture,
 transits, crater_fill, crater_min_radius, crater_max_radius,
 crater_power_law_exponent, crater_relief_scale, and limb_roughness_rms, and
-sub_observer_lat_deg and sub_observer_lon_deg,
-since a mesh body is turned by its pose_euler_deg instead. A mesh body's
+rotation_z, sub_observer_lat_deg, and sub_observer_lon_deg,
+since a mesh body is turned by its pose_euler_deg instead. The same keys are refused in
+a mesh body's nav_override, where a planted orientation error is stated through
+nav_override.pose_euler_deg. A mesh body's
 appearance keys are shading, normal_albedo, limb_relief_rms,
 limb_relief_corr_deg, mesh_detail_octaves, and pose_scatter. The scene editor disables the controls
 for the refused keys on a mesh body. Switching a body to polyhedral_mesh in the

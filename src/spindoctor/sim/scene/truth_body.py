@@ -44,6 +44,7 @@ from spindoctor.sim.scene.fields import (
     MESH_UNSUPPORTED_KEYS,
     default_limb_roughness_rms,
     ellipsoid_unsupported_message,
+    mesh_override_unsupported_message,
     mesh_unsupported_message,
     value_or,
 )
@@ -796,6 +797,17 @@ class Body(IdealizedBody):
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(mesh_unsupported_message(refused), at=(), reads=refused)
+            override = self.nav_override
+            if override is not None:
+                ignored = [
+                    key for key in MESH_UNSUPPORTED_KEYS if getattr(override, key, None) is not None
+                ]
+                if ignored:
+                    raise RuleError(
+                        mesh_override_unsupported_message(ignored),
+                        at=('nav_override',),
+                        reads=[('nav_override', key) for key in ignored],
+                    )
         else:
             refused = [key for key in ELLIPSOID_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:

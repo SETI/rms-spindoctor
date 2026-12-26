@@ -163,9 +163,9 @@ _MESH_ONLY_KEYS = (
     'mesh_seed',
     *ELLIPSOID_UNSUPPORTED_KEYS,
 )
-# The keys read only for an ellipsoid body: the in-plane rotation, which a mesh's pose
-# replaces, and the keys that validation refuses on a mesh.
-_ELLIPSOID_ONLY_KEYS = ('rotation_z', *MESH_UNSUPPORTED_KEYS)
+# The keys read only for an ellipsoid body: the keys that validation refuses on a mesh,
+# the in-plane rotation among them.
+_ELLIPSOID_ONLY_KEYS = MESH_UNSUPPORTED_KEYS
 _MESH_REASON = 'A polyhedral_mesh body does not use this key.'
 _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
 # The keys of the scene's bodies whose controls hold names.
@@ -362,8 +362,9 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
 
     A key or block that the body's shape model does not draw, the Minnaert exponent
     under another law, the haze column's keys under a named haze model, and the
-    body-shape keys of a body without a name are not used.  The navigator's override holds
-    no mesh keys, because the navigator predicts every body as an ellipsoid.
+    body-shape keys of a body without a name are not used.  The navigator's override of a
+    mesh body holds no ellipsoid-only keys, because the navigator orients a mesh body by its
+    pose.
 
     Parameters:
         body: One entry of a scene's ``bodies`` list, which validation may refuse.
@@ -377,6 +378,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
     override = override if isinstance(override, Mapping) else {}
     if shape == 'polyhedral_mesh':
         _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='')
+        _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='nav_override.')
     else:
         _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix='')
     row = body_albedo_row(body.get('name'))

@@ -52,6 +52,7 @@ from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_star_catalog import SimStarCatalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import body_km_per_pixel, frame_rad_per_px
 from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
@@ -1693,6 +1694,26 @@ def test_a_mesh_pose_of_zero_orients_the_ellipsoid_as_an_unposed_body() -> None:
     unposed = _body_axes(parse_body(_AXES_BODY))
     for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
         assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_mesh_body_without_a_pose_has_the_axes_of_an_unposed_body() -> None:
+    """A mesh body that leaves its pose out takes the zero-pose axes."""
+    posed = _body_axes(parse_body(_MESH_AXES_BODY))
+    unposed = _body_axes(parse_body(_AXES_BODY))
+    for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
+        assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_pose_in_a_mesh_bodys_override_orients_the_navigators_axes() -> None:
+    """The navigator's ellipsoid for a mesh body takes the pose that nav_override states."""
+    scene = _mesh_pose_scene((0.0, 0.0, 0.0))
+    scene['bodies'][0]['nav_override'] = {'pose_euler_deg': [10.0, 35.0, 25.0]}
+    views = build_nav_params(parse_scene(scene)).bodies
+    assert views is not None
+    (view,) = views
+    expected = _body_axes(parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [10.0, 35.0, 25.0]}))
+    for axis, expected_axis in zip(_body_axes(view), expected, strict=True):
+        assert axis == pytest.approx(expected_axis)
 
 
 def test_the_axes_of_a_posed_mesh_body_stay_right_handed() -> None:

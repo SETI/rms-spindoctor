@@ -3875,14 +3875,16 @@ prediction consumes:
 The non-Lambert photometric laws, opposition surge, crater carving, limb
 roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of fifteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of sixteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
 ``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
-``limb_roughness_rms``, and the orientation keys ``sub_observer_lat_deg`` and
+``limb_roughness_rms``, and the orientation keys ``rotation_z``, ``sub_observer_lat_deg``, and
 ``sub_observer_lon_deg``, since a mesh body is turned by its ``pose_euler_deg``
-instead. The mesh renderer
+instead. The validator refuses the same keys in the ``nav_override`` of a mesh
+body, which orients the navigator's ellipsoid by the pose, so a planted
+orientation error there is stated through ``nav_override.pose_euler_deg``. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
 :mod:`spindoctor.sim.scene.fields`, and ``mesh_unsupported_message`` there

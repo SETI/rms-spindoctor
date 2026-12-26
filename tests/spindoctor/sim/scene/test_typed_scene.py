@@ -682,12 +682,12 @@ def test_a_ring_planet_that_breaks_a_rule_is_refused(
 def test_a_mesh_ring_planet_is_refused() -> None:
     """A ring planet drawn as a mesh is refused.
 
-    A mesh body refuses ``sub_observer_lat_deg`` by itself, so the scene leaves the key
-    out, and the shape rule is the first one broken by the planet.
+    A mesh body refuses ``sub_observer_lat_deg`` and ``rotation_z`` by themselves, so the
+    scene leaves them out, and the shape rule is the first one broken by the planet.
     """
     scene = _ring_planet_scene()
     body = scene['bodies'][0]
-    del body['sub_observer_lat_deg']
+    del body['sub_observer_lat_deg'], body['rotation_z']
     body['shape_model'] = 'polyhedral_mesh'
     message = 'probe: bodies[0].shape_model: the ring planet is drawn as an ellipsoid'
     with pytest.raises(SimSceneValidationError, match=re.escape(message)):

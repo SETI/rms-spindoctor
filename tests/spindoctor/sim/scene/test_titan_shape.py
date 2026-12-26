@@ -17,7 +17,7 @@ from spindoctor.sim.scene.validate import parse_scene
 
 def _titan_scene(**body_keys: Any) -> dict[str, Any]:
     """A scene whose only body carries the given keys."""
-    return body_scene(body={'range_km': 1.0e6, 'rotation_z': 160.0, **body_keys})
+    return body_scene(body={'range_km': 1.0e6, **body_keys})
 
 
 def test_a_titan_that_is_a_mesh_is_refused() -> None:
