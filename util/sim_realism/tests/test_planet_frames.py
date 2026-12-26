@@ -95,7 +95,7 @@ def test_a_disc_with_no_lit_pixel_below_incidence_75_is_not_whole() -> None:
 
 
 def test_a_small_disc_is_not_part() -> None:
-    """A disc under 150 px in radius is neither a whole-disc frame nor a part-disc frame."""
+    """A disc under 150 px in radius is not a whole-disc or a part-disc frame."""
     assert classify(_frame(radius_px=100.0, min_emission_deg=40.0)) is None
 
 
@@ -755,7 +755,7 @@ def test_the_measured_range_runs_from_the_first_bins_least_to_the_last_bins_grea
 
 
 def test_no_frames_give_no_curve() -> None:
-    """With no frame there is no curve."""
+    """Without frames there is no curve."""
     assert build_curve([]) is None
 
 
@@ -892,6 +892,6 @@ def test_a_moon_between_the_sun_and_the_planet_is_a_shadow_candidate(
 
 
 def test_a_moon_the_kernels_lack_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A moon with no kernel data is neither a front nor a shadow candidate."""
+    """A moon without kernel data is not a front or a shadow candidate."""
     _fake_spice(monkeypatch, {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0)})
     assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == ([], [])

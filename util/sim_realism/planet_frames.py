@@ -233,7 +233,7 @@ def classify(frame: PlanetFrame) -> str | None:
         frame: The frame.
 
     Returns:
-        ``'whole'``, ``'part'``, or ``'crescent'``, or None when the frame suits no class.
+        ``'whole'``, ``'part'``, or ``'crescent'``, or None when the frame fits none of them.
         A frame that fits two classes below 135 degrees is ``'whole'``.
     """
     if not frame.min_incidence_deg <= frame.max_incidence_deg:

@@ -453,7 +453,7 @@ def test_a_frame_without_a_limb_shift_is_left_out() -> None:
 
 
 def test_a_frame_with_no_fit_is_left_out_for_its_pixel_count() -> None:
-    """A frame with no fit has too few pixels."""
+    """A frame without a fit has too few pixels."""
     assert frame_limit_reason(_measured(), None) == 'few_pixels'
 
 

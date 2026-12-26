@@ -568,8 +568,8 @@ frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The Ju
 table holds 97 frames that meet the geometry rules of the frame selection, in three groups
 of phase: 70 whole-disc frames from 9.4 to 9.8 degrees, 3 crescent frames at 151.3 degrees,
 and 10 at 158.2 to 158.9 degrees. Each group lies in one phase bin of 15 degrees or less,
-with no bin beside it that has frames, so no run of bins spans 15 degrees and no group gives
-a phase dependence.
+and the bins beside each group hold no frames, so no run of bins spans 15 degrees and no
+group gives a phase dependence.
 
 Image library and test coverage
 ===============================
