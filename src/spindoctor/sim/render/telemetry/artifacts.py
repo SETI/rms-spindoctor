@@ -3,12 +3,10 @@
 Two families live here: the lossy DCT compression blockiness a codec plants on
 the transmitted signal before any packet loss, and the scars a ground pipeline's
 geometric correction leaves in an archive product.  The geometric-correction
-scars are two parameterized mechanics: reseau-removal patches, smoothed discs at
-the marks of a camera's reseau table (the mark count and disc radius set by the mode),
-and the resample texture, a smooth subpixel warp with an optional blank border
-and interpolated alternate lines.  The values that make either one match a
-particular camera's archive product come from that instrument's configuration
-entry.  Each mode renders onto a detector-grid DN image in place and returns its
+scar is one parameterized mechanic: reseau-removal patches, smoothed discs at
+the marks of a camera's reseau table (the mark count and disc radius set by the mode).
+The values that make it match a particular camera's archive product come from that
+instrument's configuration entry.  Each mode renders onto a detector-grid DN image in place and returns its
 realized geometry for the frame's truth record; each is a no-op when its
 per-frame ``probability`` draw does not fire (the stage-activation rule) and
 draws from its own seeded generator.

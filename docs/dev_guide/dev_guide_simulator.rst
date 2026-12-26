@@ -198,7 +198,7 @@ relative to ``sim/render/``):
    * - ``telemetry/artifacts.py``
      - Telemetry-stage artifacts beyond packet loss: lossy DCT compression
        blockiness and the scars of a ground pipeline's geometric correction
-       (reseau-removal patches at a camera's reseau marks and the resample texture).
+       (reseau-removal patches at a camera's reseau marks).
    * - ``feature_loci.py``
      - Navigation-feature loci (body / ring rows, limb and star pixels)
        extracted from the frame truth for adversarial artifact placement.
