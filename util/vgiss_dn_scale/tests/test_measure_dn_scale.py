@@ -122,7 +122,7 @@ def test_quantized_variance_of_wide_noise_adds_one_twelfth() -> None:
 
 
 def test_quantized_variance_of_no_noise_is_zero() -> None:
-    """Noise of zero sigma leaves nothing to digitize."""
+    """Digitizing noise of zero sigma gives zero variance."""
     assert _quantized_variance(0.0) == 0.0
 
 
