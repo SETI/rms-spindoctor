@@ -893,7 +893,9 @@ def _curve_frame(
     em = rng.uniform(5.0, 80.0, 3000)
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     iof = coefficient * mu0**k * mu ** (k - 1.0) * np.exp(rng.normal(0.0, 0.01, 3000))
-    pixels = DiscPixels(LimbShift(ok=True, n=100), margin, 1, 1, 0, phase, inc, em, iof)
+    pixels = DiscPixels(
+        LimbShift(ok=True, n=100), margin, 1, 1, 0, inc, em, np.full(3000, phase), iof
+    )
     return CurveFrame(name, rank, pixels, time_s)
 
 
@@ -972,17 +974,17 @@ def test_a_frame_over_the_limb_margin_limit_gives_way_to_a_backup() -> None:
 
 
 def test_a_run_spanning_under_15_degrees_pools_into_one_bin_between_the_rounded_limits() -> None:
-    """Two bins' frames at 14.2 to 16.4 degrees form one bin, edges 14.2 and 16.4."""
+    """Two bins' frames at 14.25 to 16.45 degrees form one bin, edges 14.2 and 16.5."""
     frames = [
-        *(_curve_frame(f'a{i}', 14.2 + 0.3 * i, rank=i) for i in range(3)),
-        *(_curve_frame(f'b{i}', 15.2 + 0.6 * i, rank=i) for i in range(3)),
+        *(_curve_frame(f'a{i}', 14.25 + 0.3 * i, rank=i) for i in range(3)),
+        *(_curve_frame(f'b{i}', 15.25 + 0.6 * i, rank=i) for i in range(3)),
     ]
     curve = build_curve(frames)
     assert curve is not None
     assert len(curve.bins) == 1
     assert curve.bins[0].frames == 6
     assert curve.bins[0].phase_min_deg == pytest.approx(14.2)
-    assert curve.bins[0].phase_max_deg == pytest.approx(16.4)
+    assert curve.bins[0].phase_max_deg == pytest.approx(16.5)
 
 
 def test_a_run_spanning_5_degrees_across_two_bins_gives_one_bin() -> None:
@@ -1004,15 +1006,15 @@ def test_a_run_spanning_15_degrees_keeps_its_nominal_bins() -> None:
 
 
 def test_frames_at_one_phase_give_a_pooled_bin_one_rounding_unit_each_side() -> None:
-    """Three frames at 15.1 degrees give a bin 15.0 to 15.2 that the curve accepts."""
-    frames = [_curve_frame(f'f{i}', 15.1, rank=i) for i in range(3)]
+    """Three frames at 15.5 degrees give a bin 15.4 to 15.6 that the curve accepts."""
+    frames = [_curve_frame(f'f{i}', 15.5, rank=i) for i in range(3)]
     curve = build_curve(frames)
     assert curve is not None
     assert curve.bins[0].phase_min_deg < curve.bins[0].phase_max_deg
-    assert curve.bins[0].phase_min_deg == pytest.approx(15.0)
-    assert curve.bins[0].phase_max_deg == pytest.approx(15.2)
-    assert curve.measured_min_deg == pytest.approx(15.1)
-    assert curve.measured_max_deg == pytest.approx(15.1)
+    assert curve.bins[0].phase_min_deg == pytest.approx(15.4)
+    assert curve.bins[0].phase_max_deg == pytest.approx(15.6)
+    assert curve.measured_min_deg == pytest.approx(15.5)
+    assert curve.measured_max_deg == pytest.approx(15.5)
 
 
 def test_the_measured_range_runs_from_the_first_bins_least_to_the_last_bins_greatest() -> None:
@@ -1206,3 +1208,60 @@ def test_the_shadow_is_tested_at_the_planets_light_time_epoch(
     monkeypatch.setattr(cspyce, 'spkpos', spkpos)
     _, shadow = moon_candidates(1000.0, 'JUPITER', 'VOYAGER 1', 71492.0)
     assert shadow == expected
+
+
+def _scattered_frame(name: str, rank: int, k: float, n_outliers: int, n: int) -> CurveFrame:
+    """A frame of ``n`` pixels at 20 degrees of phase, the first ``n_outliers`` far off the law.
+
+    The outliers are at 150 degrees of phase, so a mean over all the pixels differs from one
+    over those the fits keep.
+    """
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    inc = rng.uniform(5.0, 80.0, n)
+    em = rng.uniform(5.0, 80.0, n)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    log_iof = np.log(0.6 * mu0**k * mu ** (k - 1.0)) + rng.normal(0.0, 0.01, n)
+    log_iof[:n_outliers] += rng.choice([-0.4, 0.4], n_outliers)
+    phase = np.where(np.arange(n) < n_outliers, 150.0, 20.0)
+    pixels = DiscPixels(LimbShift(ok=True, n=100), 4.0, 1, 1, 0, inc, em, phase, np.exp(log_iof))
+    return CurveFrame(name, rank, pixels)
+
+
+def test_a_frames_bin_phase_is_the_mean_over_the_pixels_its_fit_keeps() -> None:
+    """Frames with outlying pixels at 150 degrees are binned at the 20 degrees of the rest."""
+    frames = [_scattered_frame(f'f{i}', i, 0.85, 300, 2500) for i in range(5)]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.bins[0].phases_deg == pytest.approx((20.0,) * 5)
+
+
+def test_a_free_exponent_from_a_fit_keeping_too_few_pixels_is_left_out_of_the_median() -> None:
+    """Frames whose free fit keeps 1,399 pixels give no exponent, though the fixed fit passes."""
+    frames = [_scattered_frame(f'g{i}', i, 0.65, 200, 1600) for i in range(5)]
+    assert build_curve(frames) is None
+
+
+def _polymath_values() -> tuple[Any, Any]:
+    """A polymath Scalar and Boolean of three values with the middle one masked."""
+    import polymath
+
+    mask = np.array([False, True, False])
+    return (
+        polymath.Scalar(np.radians(np.array([10.0, 20.0, 30.0])), mask=mask),
+        polymath.Boolean(np.array([True, True, True]), mask=mask),
+    )
+
+
+def test_a_masked_polymath_angle_is_nan_in_degrees() -> None:
+    """The masked middle angle is NaN and the others convert."""
+    angle, _ = _polymath_values()
+    degrees = voyager_module._degrees(angle)
+    assert degrees[0] == pytest.approx(10.0)
+    assert np.isnan(degrees[1])
+    assert degrees[2] == pytest.approx(30.0)
+
+
+def test_a_masked_polymath_boolean_is_false() -> None:
+    """The masked middle value of a Boolean is False and the others stay True."""
+    _, flags = _polymath_values()
+    assert voyager_module._boolean(flags).tolist() == [True, False, True]

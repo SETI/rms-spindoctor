@@ -514,9 +514,11 @@ def limb_shift(
 ) -> LimbShift:
     """Find the shift of the image's limb from the backplane's, over the whole frame.
 
-    Along the normal at points of the backplane's limb, the profile of the image is sampled
-    and its steepest drop going outward is the image's limb.  The offsets fit a shift
-    (``shift_u``, ``shift_v``) with outliers rejected.
+    Along the normal at the edge pixels of the backplane's disc, the profile of the image is
+    sampled and its steepest drop going outward is the image's limb.  Each drop is measured
+    from the backplane's subpixel boundary, the zero of the smoothed signed distance, not
+    from the edge pixel's center.  The offsets fit a shift (``shift_u``, ``shift_v``) with
+    outliers rejected.
 
     Parameters:
         iof: The image.
@@ -555,6 +557,8 @@ def limb_shift(
         if length < 1e-6:
             continue
         normal = -normal / length
+        # The predicted boundary lies this far outward of the pixel's center.
+        boundary = float(smooth[y, x]) / length
         along_v = y + normal[1] * steps
         along_u = x + normal[0] * steps
         if (
@@ -580,7 +584,7 @@ def limb_shift(
         before, here, after = slope[drop - 1], slope[drop], slope[drop + 1]
         denominator = before - 2 * here + after
         refine = 0.5 * (before - after) / denominator if denominator != 0 else 0.0
-        offsets.append(float(steps[drop] + refine * 0.25))
+        offsets.append(float(steps[drop] + refine * 0.25 - boundary))
         normals_x.append(float(normal[0]))
         normals_y.append(float(normal[1]))
     if len(offsets) < _MIN_LIMB_POINTS:
@@ -619,10 +623,10 @@ class DiscPixels:
         n_disc: The pixels the backplane puts on the planet.
         n_valid: The pixels that pass every mask.
         n_saturated: The planet pixels that are saturated.
-        phase_deg: The mean phase angle, in degrees, over the fit's pixels.
         inc: The incidence angle, in degrees, of every ``_DECIMATION``-th valid pixel
             in each direction.
         em: Their emission angles, in degrees.
+        phase: Their phase angles, in degrees.
         iof: Their I/F, from the image moved by the limb shift.
     """
 
@@ -631,9 +635,9 @@ class DiscPixels:
     n_disc: int
     n_valid: int
     n_saturated: int
-    phase_deg: float
     inc: NDArrayFloatType
     em: NDArrayFloatType
+    phase: NDArrayFloatType
     iof: NDArrayFloatType
 
 
@@ -724,17 +728,15 @@ def locate_disc_pixels(
     sub = np.zeros_like(valid)
     sub[::_DECIMATION, ::_DECIMATION] = True
     chosen = valid & sub
-    # The pixels fit_frame keeps: it also leaves out an emission of 88 degrees or more.
-    used = chosen & (em < _MAX_EMISSION_DEG)
     return DiscPixels(
         limb=shift,
         margin_px=margin,
         n_disc=int(disc.sum()),
         n_valid=int(valid.sum()),
         n_saturated=int((sat_c & disc).sum()),
-        phase_deg=float(np.mean(phase[used])) if used.any() else float('nan'),
         inc=inc[chosen],
         em=em[chosen],
+        phase=phase[chosen],
         iof=iof_c[chosen],
     )
 
@@ -752,6 +754,9 @@ class FrameFit:
         free_k: The exponent of that fit.
         x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the pixels
             the free fit keeps, 0 when they have one value and the fit has no slope.
+        free_n_pixels: The decimated pixels the free fit keeps after clipping.
+        phase_deg: The mean phase angle, in degrees, over the pixels the fixed-exponent fit
+            keeps.
         inc_p5: The 5th percentile of the incidence in degrees.
         inc_p95: The 95th percentile of the incidence in degrees.
         n_pixels: The decimated pixels the fixed-exponent fit keeps after clipping.
@@ -763,6 +768,8 @@ class FrameFit:
     free_coefficient: float
     free_k: float
     x_span: float
+    free_n_pixels: int
+    phase_deg: float
     inc_p5: float
     inc_p95: float
     n_pixels: int
@@ -791,7 +798,8 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
     under 88.  The fixed-exponent coefficient is the exponential of the mean of the
     logarithm of I/F over ``mu0**k * mu**(k - 1)`` after clipping at 3.5 robust standard
     deviations, and the free fit is the line ``ln(I/F) + ln(mu) = ln K + k ln(mu0 mu)``
-    with the same clip, repeated 5 times.
+    with the same clip, repeated 5 times.  The frame's phase is the mean over the pixels the
+    fixed-exponent fit keeps.
 
     Parameters:
         pixels: The frame's selected pixels.
@@ -805,6 +813,7 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
     if int(use.sum()) < MIN_FRAME_PIXELS:
         return None
     inc, em, iof = pixels.inc[use], pixels.em[use], pixels.iof[use]
+    phase = pixels.phase[use]
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     logs = np.log(iof / (mu0**k * mu ** (k - 1)))
     keep = _clip_mad(logs)
@@ -831,6 +840,8 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
         free_coefficient=float(np.exp(coef[0])),
         free_k=float(coef[1]) if ranked else 0.0,
         x_span=float(np.percentile(x_kept, 95) - np.percentile(x_kept, 5)) if ranked else 0.0,
+        free_n_pixels=int(kept.sum()),
+        phase_deg=float(np.mean(phase[keep])),
         inc_p5=float(np.percentile(inc, 5)),
         inc_p95=float(np.percentile(inc, 95)),
         n_pixels=int(keep.sum()),

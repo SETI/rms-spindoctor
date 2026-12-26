@@ -430,8 +430,9 @@ def test_a_frame_with_too_few_pixels_gives_no_fit() -> None:
     none = np.zeros_like(disc)
     pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
     few = DiscPixels(
-        pixels.limb, 3.0, 0, 0, 0, 30.0, pixels.inc[: MIN_FRAME_PIXELS - 1],
-        pixels.em[: MIN_FRAME_PIXELS - 1], pixels.iof[: MIN_FRAME_PIXELS - 1],
+        pixels.limb, 3.0, 0, 0, 0, pixels.inc[: MIN_FRAME_PIXELS - 1],
+        pixels.em[: MIN_FRAME_PIXELS - 1], pixels.phase[: MIN_FRAME_PIXELS - 1],
+        pixels.iof[: MIN_FRAME_PIXELS - 1],
     )  # fmt: skip
     assert fit_frame(few, 0.85) is None
 
@@ -443,7 +444,7 @@ def _measured(margin: float = 4.0, ok: bool = True, noise: float = 0.01) -> Disc
     em = rng.uniform(5.0, 80.0, 3000)
     mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
     iof = 0.6 * mu0**0.85 * mu**-0.15 * np.exp(rng.normal(0.0, noise, 3000))
-    return DiscPixels(LimbShift(ok=ok, n=100), margin, 1, 1, 0, 30.0, inc, em, iof)
+    return DiscPixels(LimbShift(ok=ok, n=100), margin, 1, 1, 0, inc, em, np.full(3000, 30.0), iof)
 
 
 def test_a_noiseless_frame_fits_its_true_coefficient() -> None:
@@ -455,9 +456,15 @@ def test_a_noiseless_frame_fits_its_true_coefficient() -> None:
     assert fit.free_k == pytest.approx(0.85, abs=1e-6)
 
 
-def _pixels_of(inc: np.ndarray, em: np.ndarray, iof: np.ndarray) -> DiscPixels:
-    """Pixels with the given angles and I/F, a good margin, and a limb result."""
-    return DiscPixels(LimbShift(ok=True, n=100), 4.0, 1, 1, 0, 30.0, inc, em, iof)
+def _pixels_of(
+    inc: np.ndarray, em: np.ndarray, iof: np.ndarray, phase: np.ndarray | None = None
+) -> DiscPixels:
+    """Pixels with the given angles and I/F, a good margin, and a limb result.
+
+    The phase is 30 degrees unless given.
+    """
+    phase = np.full(len(inc), 30.0) if phase is None else phase
+    return DiscPixels(LimbShift(ok=True, n=100), 4.0, 1, 1, 0, inc, em, phase, iof)
 
 
 def test_a_frame_whose_clip_keeps_too_few_pixels_gives_no_fit() -> None:
@@ -531,13 +538,13 @@ def test_a_fit_with_a_nonfinite_coefficient_or_residual_is_left_out() -> None:
     """A NaN coefficient or residual is a failed fit, whatever the limits would say of it."""
     pixels = _measured()
     for fit in (
-        FrameFit(0.85, math.nan, 0.01, 0.6, 0.85, 1.0, 5.0, 80.0, 3000),
-        FrameFit(0.85, 0.6, math.nan, 0.6, 0.85, 1.0, 5.0, 80.0, 3000),
+        FrameFit(0.85, math.nan, 0.01, 0.6, 0.85, 1.0, 3000, 30.0, 5.0, 80.0, 3000),
+        FrameFit(0.85, 0.6, math.nan, 0.6, 0.85, 1.0, 3000, 30.0, 5.0, 80.0, 3000),
     ):
         assert frame_limit_reason(pixels, fit) == 'fit_failed'
 
 
-def test_a_frame_phase_is_the_mean_over_the_pixels_the_fit_uses() -> None:
+def test_the_selected_pixels_carry_their_own_phases() -> None:
     """With the right of the disc saturated and its phase 30 degrees, the left's 90 remains."""
     iof, disc, (inc, em, _) = _frame_disc()
     phase = np.full(iof.shape, 30.0)
@@ -548,7 +555,8 @@ def test_a_frame_phase_is_the_mean_over_the_pixels_the_fit_uses() -> None:
     pixels = locate_disc_pixels(
         iof, disc, (inc, em, phase), hidden=none, shadowed=none, saturated=saturated
     )
-    assert pixels.phase_deg == pytest.approx(90.0)
+    assert np.all(pixels.phase == 90.0)
+    assert len(pixels.phase) == len(pixels.iof)
     assert float(np.median(phase[disc])) != pytest.approx(90.0)
 
 
@@ -581,3 +589,56 @@ def test_the_frame_boundary_is_not_taken_for_a_limb() -> None:
         edge_skip=40,
     )
     assert not found.ok
+
+
+def test_an_aligned_disc_fits_a_zero_shift() -> None:
+    """Identical image and backplane discs give a shift under 0.05 px, in both passes."""
+    iof, disc = _centered_discs(110.0)
+    none = np.zeros_like(disc)
+    first = limb_shift(iof, disc, none, half_window=64.0, sides=(0.8, 1.0), edge_skip=40)
+    second = limb_shift(iof, disc, none)
+    for found in (first, second):
+        assert found.ok
+        assert found.n_used == found.n
+        assert abs(found.shift_u) < 0.05
+        assert abs(found.shift_v) < 0.05
+
+
+def test_a_disc_moved_by_a_subpixel_amount_gives_that_shift() -> None:
+    """An image disc moved 0.3 px along the samples and -0.4 along the lines gives both."""
+    rows, cols = np.mgrid[0:400, 0:400]
+    disc = (cols - 200.0) ** 2 + (rows - 200.0) ** 2 <= 110.0**2
+    iof = np.where((cols - 200.3) ** 2 + (rows - 199.6) ** 2 <= 110.0**2, 0.5, 0.0)
+    found = limb_shift(iof, disc, np.zeros_like(disc))
+    assert found.ok
+    assert found.shift_u == pytest.approx(0.3, abs=0.05)
+    assert found.shift_v == pytest.approx(-0.4, abs=0.05)
+
+
+def test_a_frame_phase_is_the_mean_over_the_pixels_the_fixed_fit_keeps() -> None:
+    """1,800 pixels at 30 degrees fit the law and 200 at 150 degrees do not, so 30 remains."""
+    rng = np.random.default_rng(4)
+    inc = rng.uniform(5.0, 80.0, 2000)
+    em = rng.uniform(5.0, 80.0, 2000)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    iof = 0.6 * mu0**0.85 * mu**-0.15 * np.exp(rng.normal(0.0, 0.01, 2000))
+    iof[1800:] *= np.exp(np.tile([-1.5, 1.5], 100))
+    phase = np.where(np.arange(2000) < 1800, 30.0, 150.0)
+    fit = fit_frame(_pixels_of(inc, em, iof, phase), 0.85)
+    assert fit is not None
+    assert fit.n_pixels == 1800
+    assert fit.phase_deg == pytest.approx(30.0)
+
+
+def test_a_free_fit_that_keeps_too_few_pixels_is_counted_as_it_is() -> None:
+    """1,600 pixels of k 0.65 with 200 outliers: 1,577 keep at k 0.85 and 1,399 in the free fit."""
+    rng = np.random.default_rng(3)
+    inc = rng.uniform(5.0, 80.0, 1600)
+    em = rng.uniform(5.0, 80.0, 1600)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    log_iof = np.log(0.6 * mu0**0.65 * mu**-0.35) + rng.normal(0.0, 0.01, 1600)
+    log_iof[:200] += rng.choice([-0.4, 0.4], 200)
+    fit = fit_frame(_pixels_of(inc, em, np.exp(log_iof)), 0.85)
+    assert fit is not None
+    assert fit.n_pixels >= MIN_FRAME_PIXELS
+    assert fit.free_n_pixels < MIN_FRAME_PIXELS

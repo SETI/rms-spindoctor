@@ -66,7 +66,13 @@ import numpy as np
 from filecache import FCPath
 from pdstable import PdsTable
 from util.cohort_curation.pdsmeta import _label_widened_to_formats
-from util.sim_realism.disc_profile import DiscPixels, FrameFit, fit_frame, frame_limit_reason
+from util.sim_realism.disc_profile import (
+    MIN_FRAME_PIXELS,
+    DiscPixels,
+    FrameFit,
+    fit_frame,
+    frame_limit_reason,
+)
 
 __all__ = [
     'BIN_EDGES_DEG',
@@ -637,7 +643,9 @@ class Curve:
     Attributes:
         k: The exponent, the median free exponent of the frames below
             :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
-            :data:`FREE_K_MIN_SPAN` or more and a positive exponent, to 2 decimals.
+            :data:`FREE_K_MIN_SPAN` or more, a positive exponent, and at least
+            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels kept by the free
+            fit, to 2 decimals.
         k_frames: How many frames gave the exponent.
         k_spread: The 16th and 84th percentiles of those frames' exponents.
         bins: The bins of the longest run.
@@ -716,9 +724,10 @@ def build_curve(
     :func:`~util.sim_realism.disc_profile.frame_limit_reason`), and the first
     :data:`PICKS_PER_BIN` valid frames of each phase bin in rank order give the bin's
     coefficient, the median of their coefficients.  The bin is the one of the frame's
-    measured phase, and its frames are at least ``min_spacing_s`` apart in time when enough
-    are: a frame within the spacing of one already taken waits, and fills a vacancy
-    afterward, the one farthest in time from the bin's frames first.  A bin needs
+    phase, the mean over the pixels its fit at the curve's exponent keeps, and its frames are
+    at least ``min_spacing_s`` apart in time when enough are: a frame within the spacing of
+    one already taken waits, and fills a vacancy afterward, the one farthest in time from the
+    bin's frames first.  A bin needs
     :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of consecutive
     bins that have them.  A run whose frames span less than :data:`MIN_RANGE_DEG` of phase
     is pooled into one bin, whose edges are the smallest and largest phase of the frames (to
@@ -742,7 +751,8 @@ def build_curve(
         if reason is not None or fit is None:
             continue
         if (
-            item.pixels.phase_deg < FREE_K_MAX_PHASE_DEG
+            fit.phase_deg < FREE_K_MAX_PHASE_DEG
+            and fit.free_n_pixels >= MIN_FRAME_PIXELS
             and fit.x_span >= FREE_K_MIN_SPAN
             and fit.free_k > 0
         ):
@@ -760,8 +770,10 @@ def build_curve(
             fits[item.image_id] = fit
     candidates: dict[int, list[CurveFrame]] = defaultdict(list)
     for item in sorted(frames, key=lambda f: f.rank):
-        index = _bin_of(item.pixels.phase_deg)
-        if item.image_id in fits and index is not None:
+        if item.image_id not in fits:
+            continue
+        index = _bin_of(fits[item.image_id].phase_deg)
+        if index is not None:
             candidates[index].append(item)
     by_bin = {index: _spaced_members(items, min_spacing_s) for index, items in candidates.items()}
     good = sorted(i for i, items in by_bin.items() if len(items) >= MIN_FRAMES_PER_BIN)
@@ -775,15 +787,15 @@ def build_curve(
         return None
     run_ranges = tuple(
         (
-            min(f.pixels.phase_deg for i in run for f in by_bin[i]),
-            max(f.pixels.phase_deg for i in run for f in by_bin[i]),
+            min(fits[f.image_id].phase_deg for i in run for f in by_bin[i]),
+            max(fits[f.image_id].phase_deg for i in run for f in by_bin[i]),
             len(run),
         )
         for run in runs
     )
     longest = max(runs, key=len)
     members = [f for i in longest for f in by_bin[i]]
-    phases = [f.pixels.phase_deg for f in members]
+    phases = [fits[f.image_id].phase_deg for f in members]
     groups: list[tuple[float, float, list[CurveFrame]]]
     if max(phases) - min(phases) < MIN_RANGE_DEG:
         low = round(float(np.floor(min(phases) * 10)) / 10, 1)
@@ -800,7 +812,7 @@ def build_curve(
             coefficient=round(float(np.median([fits[f.image_id].coefficient for f in members])), 3),
             frames=len(members),
             image_ids=tuple(f.image_id for f in members),
-            phases_deg=tuple(f.pixels.phase_deg for f in members),
+            phases_deg=tuple(fits[f.image_id].phase_deg for f in members),
         )
         for low, high, members in groups
     )

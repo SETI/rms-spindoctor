@@ -314,16 +314,22 @@ class VoyagerMeasurement:
 
 
 def _boolean(values: Any) -> NDArrayBoolType:
-    """A backplane mask as a plain bool array, masked entries False."""
-    array = values.vals if hasattr(values, 'vals') else values
+    """A backplane mask as a plain bool array, masked entries False.
+
+    A polymath value is read through ``mvals`` so that its mask is kept.
+    """
+    array = values.mvals if hasattr(values, 'mvals') else values
     if np.ma.isMaskedArray(array):
         array = array.filled(False)
     return np.asarray(array, dtype=bool)
 
 
 def _degrees(values: Any) -> NDArrayFloatType:
-    """A backplane angle in degrees as a float array, NaN where masked."""
-    array = values.vals if hasattr(values, 'vals') else values
+    """A backplane angle in degrees as a float array, NaN where masked.
+
+    A polymath value is read through ``mvals`` so that its mask is kept.
+    """
+    array = values.mvals if hasattr(values, 'mvals') else values
     if np.ma.isMaskedArray(array):
         array = np.ma.filled(array.astype(float), np.nan)
     return np.asarray(np.degrees(np.asarray(array, dtype=float)))
