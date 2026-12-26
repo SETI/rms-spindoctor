@@ -221,8 +221,6 @@ def _obs_class_for(
         class _DriverSimObs(ObsSim):
             """ObsSim whose truth loader records its arguments and returns ``obs``."""
 
-            model_source = 'scene_view'
-
             @staticmethod
             def from_file_with_truth(
                 path: PathLike,
@@ -247,7 +245,6 @@ def _obs_class_for(
     class _DriverObs(HermeticObs):
         """HermeticObs whose from_file records its arguments and returns ``obs``."""
 
-        model_source = 'spice'
         calls: ClassVar[list[dict[str, Any]]] = from_file_calls
 
         @staticmethod

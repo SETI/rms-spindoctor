@@ -15,8 +15,6 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 class _Camera(ObsSnapshotInst):
     """An instrument whose label may be beside the image, as ``.LBL`` or else ``.XML``."""
 
-    model_source = 'spice'
-
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
         """Return the two candidate labels, in the order to try them.
@@ -32,8 +30,6 @@ class _Camera(ObsSnapshotInst):
 
 class _CameraWithoutLabels(ObsSnapshotInst):
     """An instrument that does not say where its labels are."""
-
-    model_source = 'spice'
 
 
 class _Response:
