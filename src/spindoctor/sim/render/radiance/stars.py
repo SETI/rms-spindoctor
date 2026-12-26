@@ -173,7 +173,7 @@ def _open_fraction(
     margin: int,
     block: int,
 ) -> float:
-    """The share of a bilinear deposit that a transmission map lets through.
+    """The share of a bilinear deposit let through by a transmission map.
 
     Parameters:
         transmission: The plane's transmission, on the render grid.
@@ -528,7 +528,7 @@ def deposit_late(
     Parameters:
         img: The point-source plane, whose light the foreground has already dimmed.
         late: The held deposits.
-        transmission: The plane's transmission, which the foreground dimmed it by.
+        transmission: The plane's transmission through the foreground.
         grid: The render grid of the plane.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
         broadening: The camera's broadening of a bright star's core.

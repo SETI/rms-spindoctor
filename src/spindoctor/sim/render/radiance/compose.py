@@ -192,7 +192,7 @@ def _star_zero_point(scene: Scene) -> tuple[float, str]:
 
 
 def _star_broadening(scene: Scene) -> CoreBroadening | None:
-    """The broadening of a bright star's core that the scene's camera draws.
+    """The broadening of a bright star's core drawn by the scene's camera.
 
     Parameters:
         scene: The typed scene.
@@ -335,7 +335,7 @@ def _occluded_point_sources(
     camera's broadening of a bright star is a detector response, so it spreads the light
     a star delivers: the plane is rendered with the broadened stars held back, dimmed, and
     then the held stars are deposited spread, each with the flux its bare deposit
-    leaves.  A star behind a body then lights nothing past the body's limb, and a star
+    leaves.  A star behind a body then leaves the sky past the body's limb dark, and a star
     beside it keeps all its delivered flux.
 
     Parameters:

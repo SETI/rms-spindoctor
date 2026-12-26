@@ -28,7 +28,7 @@ of each mark anchor the simulator's resample between the raw and GEOMED grids.  
 the frames read and each camera's spread of the marks about their medians.
 
 ``--check-extension`` measures how far the archive's GEOMED frames are filled beyond the marks'
-hull, which the simulator's map extends by a thin-plate spline
+hull, the region extended by the simulator's map with a thin-plate spline
 (:func:`spindoctor.sim.render.raw_grid.raw_grid_map`).  For each camera, over the same evenly
 spaced frames, it reads each ``*_GEOMED.IMG`` and records the width of the fill at each edge
 (the leading lines of the edge that hold one value), and compares the covered area of the

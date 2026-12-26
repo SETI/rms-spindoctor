@@ -262,7 +262,7 @@ VIDICON_CLEAR_FILTER = 'CLEAR'
 
 @dataclass(frozen=True)
 class RawGrid:
-    """The raw grid a vidicon camera is read out on, which the archive resamples.
+    """The raw grid a vidicon camera is read out on, resampled by the archive.
 
     A camera that states one has a full frame drawn through its vidicon chain and the
     archive's raw-grid steps on this grid, and then resampled to the frame's own grid
@@ -285,7 +285,7 @@ class StarBroadening:
     """The broadening of a bright star's core on a vidicon camera.
 
     A bright star's raw peak falls below its linear value while the light in its apertures
-    stays near linear, which a core that broadens with the star's brightness draws.  The
+    stays near linear, as drawn by a core that broadens with the star's brightness.  The
     renderer spreads a star's deposit with a Gaussian of added variance
     ``slope_px2_per_dn * max(x - onset_peak_dn, 0)``, where ``x`` is the star's linear
     predicted peak above the sky, ``linear_peak_dn_per_s_vmag0`` times the star's flux over the
