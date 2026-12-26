@@ -31,6 +31,7 @@ from scipy.ndimage import binary_dilation, map_coordinates
 from util.sim_realism.disc_profile import DiscPixels, locate_disc_pixels
 from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
 
+from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -192,11 +193,6 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
 _GEOMED_PX = 1000
 _RAW_SATURATED_DN = 255
 _CALIB_FULL_SCALE_DN = 32767
-_MOONS = {
-    'JUPITER': ['IO', 'EUROPA', 'GANYMEDE', 'CALLISTO', 'AMALTHEA', 'THEBE', 'ADRASTEA', 'METIS'],
-    'URANUS': ['MIRANDA', 'ARIEL', 'UMBRIEL', 'TITANIA', 'OBERON', 'PUCK'],
-    'NEPTUNE': ['TRITON', 'NEREID', 'PROTEUS', 'LARISSA', 'GALATEA', 'DESPINA', 'THALASSA'],
-}
 _MOON_RADIUS_KM = 2600.0
 _OBSERVER = {'VG1': 'VOYAGER 1', 'VG2': 'VOYAGER 2'}
 
@@ -249,7 +245,8 @@ def moon_candidates(
     The test is conservative: a moon of any size is taken as 2,600 km in radius.  A moon is
     a front candidate when it is nearer the camera than the planet and within the planet's
     angular radius plus its own.  It is a shadow candidate when it is on the Sun side of
-    the planet within the planet's radius plus its own of the planet-Sun axis.
+    the planet within the planet's radius plus its own of the planet-Sun axis.  The moons
+    are the planet's configured satellites.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
@@ -268,7 +265,7 @@ def moon_candidates(
     planet_range = float(np.linalg.norm(planet))
     front: list[str] = []
     shadow: list[str] = []
-    for moon in _MOONS[body]:
+    for moon in DEFAULT_CONFIG.satellites(body):
         try:
             pos, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', observer)
             rel, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', body)

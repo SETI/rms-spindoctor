@@ -504,13 +504,40 @@ def test_a_cassini_frame_reads_its_filter_pair_and_a_calendar_time(
         INSTRUMENT_MODE_ID=['FULL', 'SUM2'],
         FILTER_NAME=[('CL1', 'GRN'), ('CL1', 'GRN')],
         EXPOSURE_DURATION=[20.0, 20.0],
-        IMAGE_TIME=['2000-275T08:43:15.492', '2000-275T08:43:15.492'],
+        IMAGE_TIME=['2000-275T08:43:35.492', '2000-275T08:43:35.492'],
+        START_TIME=['2000-275T08:43:15.492', '2000-275T08:43:15.492'],
     )
     _fake_reader(monkeypatch, cassini_module, {'summary': summary, 'index': index})
     frames = read_cassini_frames(tmp_path, 'JUPITER')
     assert [f.filter_name for f in frames] == ['CL1+GRN']
     assert frames[0].exposure_s == pytest.approx(0.02)
     assert frames[0].time.startswith('2000-10-01T08:43:15')
+
+
+def test_a_cassini_frame_without_a_start_time_has_an_empty_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A masked start time leaves the frame's time empty, not the shutter close."""
+    volume = tmp_path / 'COISS_1xxx' / 'COISS_1001'
+    volume.mkdir(parents=True)
+    (volume / 'COISS_1001_jupiter_summary.lbl').touch()
+    summary = _table(
+        FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL'],
+        TARGET_NAME=['JUPITER'],
+        **_SUMMARY_VALUES,
+    )
+    index = _table(
+        FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL'],
+        INSTRUMENT_ID=['ISSWA'],
+        INSTRUMENT_MODE_ID=['FULL'],
+        FILTER_NAME=[('CL1', 'GRN')],
+        EXPOSURE_DURATION=[20.0],
+        IMAGE_TIME=['2000-275T08:43:35.492'],
+        START_TIME=['UNK'],
+    )
+    index.column_masks['START_TIME'][0] = True
+    _fake_reader(monkeypatch, cassini_module, {'summary': summary, 'index': index})
+    assert read_cassini_frames(tmp_path, 'JUPITER')[0].time == ''
 
 
 def test_a_cassini_summary_row_of_a_summed_mode_image_is_dropped(
@@ -1068,6 +1095,7 @@ def _fake_spice(
 ) -> None:
     """Make ``cspyce.spkpos`` return positions by target and observer, and refuse the rest."""
     import cspyce
+    import oops  # noqa: F401  (its first import builds cspyce aliases, which need the real spkpos)
 
     def spkpos(target: str, _et: float, _frame: str, _abcorr: str, observer: str) -> Any:
         try:
@@ -1137,3 +1165,20 @@ def test_a_moon_the_kernels_lack_is_skipped(monkeypatch: pytest.MonkeyPatch) -> 
     """A moon without kernel data is not a front or a shadow candidate."""
     _fake_spice(monkeypatch, {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0)})
     assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == ([], [])
+
+
+def test_every_configured_moon_of_a_planet_is_a_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Naiad, a configured Neptune moon the old list left out, can shadow the disc."""
+    _fake_spice(
+        monkeypatch,
+        {
+            ('NEPTUNE', 'VOYAGER 2'): (1e6, 0, 0),
+            ('SUN', 'NEPTUNE'): (-1e8, 0, 0),
+            ('NAIAD', 'VOYAGER 2'): (1e6, 2e4, 0),
+            ('NAIAD', 'NEPTUNE'): (-4e4, 2e4, 0),
+        },
+    )
+    _, shadow = moon_candidates(0.0, 'NEPTUNE', 'VOYAGER 2', 24764.0)
+    assert shadow == ['NAIAD']

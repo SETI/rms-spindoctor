@@ -27,7 +27,7 @@ _INDEX_COLUMNS = [
     'INSTRUMENT_MODE_ID',
     'FILTER_NAME',
     'EXPOSURE_DURATION',
-    'IMAGE_TIME',
+    'START_TIME',
 ]
 _SUMMARY_COLUMNS = [
     'FILE_SPECIFICATION_NAME',
@@ -80,7 +80,7 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
             info[_stem(spec)] = {
                 'camera': str(iv['INSTRUMENT_ID'][row]).strip(),
                 'filter': '+'.join(str(x).strip() for x in iv['FILTER_NAME'][row]),
-                'time': _iso(str(iv['IMAGE_TIME'][row]).strip()),
+                'time': '' if im['START_TIME'][row] else _iso(str(iv['START_TIME'][row]).strip()),
                 'exposure': None
                 if im['EXPOSURE_DURATION'][row]
                 else float(iv['EXPOSURE_DURATION'][row]) / 1000.0,
