@@ -147,7 +147,7 @@ vgiss_1_nac:
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
       # over the line fitted below 180 DN is 0.973, 0.951, and 0.942 at predicted 175-200,
-      # 200-225, and 225-250 DN, and 0.909 at 250-300 DN where 70% of the pixels sit at the 255 DN
+      # 200-225, and 225-250 DN, and 0.909 at 250-300 DN where 79% of the pixels sit at the 255 DN
       # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
       # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
       # draws none of it.
@@ -250,11 +250,11 @@ vgiss_1_nac:
       # its line neighbors by a margin m over the larger is changed with a probability that rises
       # to the plateau p_max, fitted by p_max / (1 + exp(-(m - m50_dn) / width_dn)).  The margin
       # along the line predicts a change better than the margin along the column (AUC 0.77
-      # horizontal against 0.63 vertical), and no threshold in DN separates the changed pixels
+      # horizontal against 0.64 vertical), and no threshold in DN separates the changed pixels
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
       # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
       # 1000 by 1000 grid.
-      despike: {p_max: 0.15, m50_dn: 5.32, width_dn: 0.78, max_margin_dn: 40.0}
+      despike: {p_max: 0.15, m50_dn: 5.30, width_dn: 0.79, max_margin_dn: 40.0}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 1 wide-angle camera.
@@ -385,7 +385,7 @@ vgiss_1_wac:
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
       # over the line fitted below 180 DN is 0.975, 0.963, and 0.942 at predicted 175-200,
-      # 200-225, and 225-250 DN, and 0.925 at 250-300 DN where 48% of the pixels sit at the 255 DN
+      # 200-225, and 225-250 DN, and 0.925 at 250-300 DN where 59% of the pixels sit at the 255 DN
       # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
       # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
       # draws none of it.
@@ -490,11 +490,11 @@ vgiss_1_wac:
       # its line neighbors by a margin m over the larger is changed with a probability that rises
       # to the plateau p_max, fitted by p_max / (1 + exp(-(m - m50_dn) / width_dn)).  The margin
       # along the line predicts a change better than the margin along the column (AUC 0.83
-      # horizontal against 0.81 vertical), and no threshold in DN separates the changed pixels
+      # horizontal against 0.80 vertical), and no threshold in DN separates the changed pixels
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
       # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
       # 1000 by 1000 grid.
-      despike: {p_max: 0.24, m50_dn: 6.81, width_dn: 0.91, max_margin_dn: 40.0}
+      despike: {p_max: 0.24, m50_dn: 6.78, width_dn: 0.91, max_margin_dn: 40.0}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 narrow-angle camera.
@@ -669,7 +669,7 @@ vgiss_2_nac:
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
       # over the line fitted below 180 DN is 0.989, 0.978, and 0.969 at predicted 175-200,
-      # 200-225, and 225-250 DN, and 0.947 at 250-300 DN where 41% of the pixels sit at the 255 DN
+      # 200-225, and 225-250 DN, and 0.947 at 250-300 DN where 78% of the pixels sit at the 255 DN
       # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
       # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
       # draws none of it.
@@ -689,7 +689,7 @@ vgiss_2_nac:
       # pair's per-line mean of the difference gives the line component and its remainder the
       # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
       # are the medians of 31 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
-      # from 0.60 to 0.61 DN for the pixel component and 0.02 to 0.03 DN for the line component.
+      # from 0.60 to 0.61 DN for the pixel component and 0.02 to 0.04 DN for the line component.
       # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
       # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
       # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 05 (VG2NINST.CAT).  Its low-gain
@@ -698,7 +698,7 @@ vgiss_2_nac:
       # with signal; high gain 2.7 DN (random, bench 1).  The report does not split the noise into
       # line and pixel parts, and these frames are dark, so the measurement sets the values.
       read_noise_line_dn: 0.03
-      read_noise_pixel_dn: 0.6
+      read_noise_pixel_dn: 0.61
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
@@ -778,11 +778,11 @@ vgiss_2_nac:
       # It acts along the line: a pixel above both its line neighbors by a margin m over the
       # larger is changed with a probability that rises to the plateau p_max, fitted by p_max / (1
       # + exp(-(m - m50_dn) / width_dn)).  The margin along the line predicts a change better than
-      # the margin along the column (AUC 0.85 horizontal against 0.79 vertical), and no threshold
+      # the margin along the column (AUC 0.85 horizontal against 0.80 vertical), and no threshold
       # in DN separates the changed pixels from the unchanged.  The fit covers margins of 3 to 40
       # DN, so a pixel at 40 DN or more is left alone.  The step acts on the raw 800 by 800 grid
       # and the simulator draws it on its 1000 by 1000 grid.
-      despike: {p_max: 0.495, m50_dn: 4.64, width_dn: 0.51, max_margin_dn: 40.0}
+      despike: {p_max: 0.508, m50_dn: 4.66, width_dn: 0.51, max_margin_dn: 40.0}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}
 
 # Voyager 2 wide-angle camera.
@@ -960,7 +960,7 @@ vgiss_2_wac:
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
       # over the line fitted below 180 DN is 0.981, 0.971, and 0.961 at predicted 175-200,
-      # 200-225, and 225-250 DN, and 0.949 at 250-300 DN where 86% of the pixels sit at the 255 DN
+      # 200-225, and 225-250 DN, and 0.949 at 250-300 DN where 90% of the pixels sit at the 255 DN
       # full scale.  The archive's calibration removes this (each FICOR77 file carries a ten-point
       # light-transfer table per pixel), so the calibrated product is linear in I/F and the chain
       # draws none of it.
@@ -980,7 +980,7 @@ vgiss_2_wac:
       # pair's per-line mean of the difference gives the line component and its remainder the
       # pixel component, each corrected for the 8-bit digitization of the two frames.  The values
       # are the medians of 25 pairs over scan rates 1:1 to 5:1; the medians of one scan rate run
-      # from 0.47 to 0.49 DN for the pixel component and 0.01 to 0.03 DN for the line component.
+      # from 0.47 to 0.50 DN for the pixel component and 0.01 to 0.09 DN for the line component.
       # Published, for comparison: Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
       # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
       # volumes), Table 4-9 and p. 4-129.  This camera is ISS S/N 04 (VG2WINST.CAT).  Its low-gain
@@ -1072,5 +1072,5 @@ vgiss_2_wac:
       # from the unchanged.  The fit covers margins of 3 to 40 DN, so a pixel at 40 DN or more is
       # left alone.  The step acts on the raw 800 by 800 grid and the simulator draws it on its
       # 1000 by 1000 grid.
-      despike: {p_max: 0.454, m50_dn: 5.59, width_dn: 0.54, max_margin_dn: 40.0}
+      despike: {p_max: 0.457, m50_dn: 5.60, width_dn: 0.54, max_margin_dn: 40.0}
       resample_texture: {warp_amp_px: 0.3, blank_border_px: 2, missing_line_interp: false}

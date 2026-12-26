@@ -1605,7 +1605,7 @@ median, and it counts only with 400 usable lines.
      - 0.61
    * - ``vgiss_2_nac``
      - 31
-     - 0.60
+     - 0.61
      - 0.03
      - 0.60 to 0.61
      - 0.67
@@ -1613,7 +1613,7 @@ median, and it counts only with 400 usable lines.
      - 25
      - 0.48
      - 0.02
-     - 0.47 to 0.49
+     - 0.47 to 0.50
      - 0.56
 
 Each entry takes the median over all of its pairs, which covers scan rates 1:1 to 5:1. The
@@ -1647,7 +1647,7 @@ the table, at 223 to 243 raw DN, holds 0.853 (``vgiss_1_nac``, 236 DN), 0.840
 on each camera's own frames, the raw DN over the DN predicted by the line fitted below
 180 DN to the frame's calibrated product, gives the following medians. They rest on
 144, 154, 144, and 171 frames, and the last row of each camera is mostly pixels at the 255 DN
-full scale (70%, 48%, 41%, and 86%), where the ratio is a lower bound.
+full scale (79%, 59%, 78%, and 90%), where the ratio is a lower bound.
 
 .. list-table::
    :header-rows: 1
@@ -1783,8 +1783,8 @@ than 1.5 DN. The reseau marks and the known blemishes are left out.
 The changed pixels are positive spikes against the neighbors on the line: a pixel that
 exceeds both is changed, and a negative spike is left alone. The margin over the larger
 neighbor on the line predicts a change better than the margin over the larger neighbor on
-the column (area under the ROC curve 0.85 against 0.79 on ``vgiss_2_nac``, 0.89 against 0.82
-on ``vgiss_2_wac``, 0.77 against 0.63 on ``vgiss_1_nac``, and 0.83 against 0.81 on
+the column (area under the ROC curve 0.85 against 0.80 on ``vgiss_2_nac``, 0.89 against 0.82
+on ``vgiss_2_wac``, 0.77 against 0.64 on ``vgiss_1_nac``, and 0.83 against 0.80 on
 ``vgiss_1_wac``). No threshold in DN separates the changed pixels from the unchanged: the
 fraction changed rises with the margin to a plateau of about half on the Voyager 2 cameras.
 The rule is the probability ``p_max / (1 + exp(-(m - m50_dn) / width_dn))`` that a pixel
@@ -1803,27 +1803,27 @@ margins from 3 to 40 DN. The fits are as follows.
      - ``width_dn``
    * - ``vgiss_1_nac``
      - 16
-     - 384 of 20,347
+     - 415 of 20,932
      - 0.15
-     - 5.32
-     - 0.78
+     - 5.30
+     - 0.79
    * - ``vgiss_1_wac``
      - 16
-     - 1,729 of 141,208
+     - 1,783 of 144,891
      - 0.24
-     - 6.81
+     - 6.78
      - 0.91
    * - ``vgiss_2_nac``
      - 9
-     - 731 of 9,175
-     - 0.495
-     - 4.64
+     - 763 of 9,496
+     - 0.508
+     - 4.66
      - 0.51
    * - ``vgiss_2_wac``
      - 43
-     - 3,002 of 139,488
-     - 0.454
-     - 5.59
+     - 3,050 of 142,526
+     - 0.457
+     - 5.60
      - 0.54
 
 The simulator applies the rule as the telemetry mode ``despike``, after ``reseau_scars``
@@ -1836,9 +1836,9 @@ GEOMED grid, whose interpolated pixels have smaller margins. The Voyager 1 rules
 the damage to a star. The star damage is checked on the Voyager 2 stars: the fraction of stars
 with a changed pixel within 2.5 raw pixels, observed against the rule's, is 0.55 against 0.46
 at 15 to 30 DN above the sky and 0.60 against 0.64 at 30 to 60 DN on the wide angle camera
-(47 and 25 stars), and 0.67 against 0.69 at 30 to 60 DN on the narrow angle camera (6
+(47 and 25 stars), and 0.67 against 0.70 at 30 to 60 DN on the narrow angle camera (6
 stars). The rule predicts more damage than observed for the brightest stars: 0.44 against
-0.72 at 60 to 100 DN (9 stars) and none observed against 0.86 at 100 to 150 DN (8 stars)
+0.72 at 60 to 100 DN (9 stars) and none observed against 0.85 at 100 to 150 DN (8 stars)
 on the wide angle camera. The rule overstates the damage there. The simulator draws less damage than the raw frames
 show: on a grid of identical stars on the GEOMED grid, the fraction of stars with a changed
 pixel within 2 pixels of the peak is 0.07 and 0.35 at peaks of about 16 and 26 DN above the sky on
