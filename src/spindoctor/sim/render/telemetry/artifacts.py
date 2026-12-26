@@ -228,6 +228,9 @@ def apply_despike(
     # A calibrated frame's DN come back through a float round trip, so a margin is compared
     # to its bounds within DESPIKE_TOLERANCE_DN: raw and calibrated frames cut at the same DN.
     chance[margin < float(cfg['min_margin_dn']) - DESPIKE_TOLERANCE_DN] = 0.0
+    # A spike is above both neighbors strictly, whatever the lower bound: a pixel level with
+    # a neighbor, a flat run, and a line's end pixel (padded with itself) are not spikes.
+    chance[margin <= DESPIKE_TOLERANCE_DN] = 0.0
     chance[neighbor_lost] = 0.0
     chance[margin >= float(cfg['max_margin_dn']) - DESPIKE_TOLERANCE_DN] = 0.0
     hit = rng.random(dn.shape) < chance
