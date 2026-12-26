@@ -1501,9 +1501,19 @@ resampled back. A scene whose frame is smaller than the product frame is drawn o
   that builds the table maps a frame's marks through its tiepoints. Its stretch matches the
   tiepoint measurement (see GEOMED stretch): at the center, the median, and the 90th percentile
   it is within 1% of ``voyager_geomed_stretch.json`` on all four cameras (median 1.179, 1.186, 1.174,
-  and 1.178 against 1.180, 1.186, 1.175, and 1.180). The raw frame covers 90, 91, 89, and 90
-  percent of the GEOMED frame, and the rest is the product's resample border, which the
-  simulator leaves at the missing-data marker (about 10% of a product, see Units).
+  and 1.178 against 1.180, 1.186, 1.175, and 1.180). The archive's geometric correction also
+  fills the GEOMED area beyond the marks' hull, up to the raw frame's edge. On 12, 30, 23, and 28
+  frames whose raw calibrated product is lit at its edges (of 40 read per camera), the archive
+  filled between 4,000 and 6,500 of the 81,300 pixels outside the frame's own tiepoint hull, and
+  the thin-plate spline through the marks, which the map uses there, misclassifies 215, 393, 394,
+  and 234 of them (medians; ``util/reseau/results/extension_check.json``). The raw frame
+  covers 91, 92, 90, and 90 percent of the GEOMED frame, and the rest is the product's resample
+  border, which the simulator leaves at the missing-data marker (about 10% of a product, see
+  Units). Its width at the top, bottom, left, and right edges is 5, 11, 10, and 16 pixels for the
+  Voyager 1 narrow angle camera against the medians of 3, 11, 10, and 16 on the camera's GEOMED
+  frames, 4, 13, 4, and 7 against 2, 12, 2, and 7 for the Voyager 1 wide angle camera, 10, 8, 10,
+  and 6 against 10, 8, 10, and 8 for the Voyager 2 narrow angle camera, and 0, 17, 11, and 21
+  against 0, 17, 10, and 21 for the Voyager 2 wide angle camera.
 * *Raw frame.* The downsample stage gives each raw pixel the mean of the oversampled planes over
   the pixel's footprint, a square of the pixel's stretch centered on its mapped place, so that
   no interpolation of the GEOMED grid blurs a star's core. A raw pixel keeps the DN the

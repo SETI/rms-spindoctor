@@ -180,10 +180,16 @@ vgiss_1_nac:
       # each at its GEOMED and its raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
-      # GEOMED frame; the rest is the product's resample border, which takes the
-      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
-      # its own grid.
+      # to within 1% at the center, the median, and the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
+      # The raw frame covers 91 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 5, 11, 10, and 16 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 3, 11, 10, and 16 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_1_nac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
@@ -428,10 +434,16 @@ vgiss_1_wac:
       # each at its GEOMED and its raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
-      # GEOMED frame; the rest is the product's resample border, which takes the
-      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
-      # its own grid.
+      # to within 1% at the center, the median, and the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
+      # The raw frame covers 92 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 4, 13, 4, and 7 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 2, 12, 2, and 7 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_1_wac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
@@ -747,10 +759,16 @@ vgiss_2_nac:
       # each at its GEOMED and its raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
-      # GEOMED frame; the rest is the product's resample border, which takes the
-      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
-      # its own grid.
+      # to within 1% at the center, the median, and the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
+      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 10, 8, 10, and 6 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 10, 8, 10, and 8 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_2_nac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
@@ -1066,10 +1084,16 @@ vgiss_2_wac:
       # each at its GEOMED and its raw position in the table named here
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv; util/reseau/build_reseau_positions.py).
       # It reproduces the tiepoint stretch of util/star_photometry/voyager_geomed_stretch.json
-      # to within 1% at the center, the median, and the 90th percentile, and the raw frame covers 89 to 91 percent of the
-      # GEOMED frame; the rest is the product's resample border, which takes the
-      # missing-data marker.  A scene whose frame is not the full 1000 by 1000 frame is drawn on
-      # its own grid.
+      # to within 1% at the center, the median, and the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge, so outside the hull the map is the thin-plate spline through the marks.
+      # The raw frame covers 90 percent of the GEOMED frame; the rest is the product's resample
+      # border, which takes the missing-data marker.  It is 0, 17, 11, and 21 pixels wide at the top,
+      # bottom, left, and right edges, against the medians of 0, 17, 10, and 21 pixels in the
+      # GEOMED frames read for this camera (40 frames spread through the PDS3 indexes of
+      # VGISS_5xxx to VGISS_8xxx; /seti/newnav/capped-run.sh util/reseau/build_reseau_positions.py --check-extension,
+      # written to util/reseau/results/extension_check.json).  A scene whose frame is not the
+      # full 1000 by 1000 frame is drawn on its own grid.
       raw_grid: {size_px: 800, positions: vgiss_2_wac}
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft

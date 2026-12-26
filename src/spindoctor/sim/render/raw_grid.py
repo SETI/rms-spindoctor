@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy import ndimage
-from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+from scipy.interpolate import LinearNDInterpolator, RBFInterpolator
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -41,11 +41,9 @@ class RawGridMap:
         raw_size: The raw grid's side, in pixels.
         geo_size: The GEOMED grid's side, in pixels.
         raw_to_geo: The GEOMED ``(v, u)`` position of each raw pixel center, as a
-            ``(2, raw_size, raw_size)`` array.  A pixel outside the marks' mesh takes the
-            position of the nearest point of it.
+            ``(2, raw_size, raw_size)`` array.
         geo_to_raw: The raw ``(v, u)`` position of each GEOMED pixel center, as a
-            ``(2, geo_size, geo_size)`` array, NaN where the pixel lies outside the marks'
-            mesh or off the raw grid.
+            ``(2, geo_size, geo_size)`` array, NaN where the pixel lies off the raw grid.
         stretch: The GEOMED pixels per raw pixel at each raw pixel, the square root of
             the area the raw pixel covers on the GEOMED grid.
         marks_raw: The raw ``(v, u)`` position of each reseau mark.
@@ -65,6 +63,27 @@ class RawGridMap:
         return covered
 
 
+def _map_points(
+    source: NDArrayFloatType, target: NDArrayFloatType, points: NDArrayFloatType
+) -> NDArrayFloatType:
+    """Map points through the marks: piecewise linear inside their hull, spline outside it.
+
+    Parameters:
+        source: The marks' positions on the grid the points are on, as a ``(marks, 2)`` array.
+        target: The marks' positions on the other grid.
+        points: The points to map, as a ``(count, 2)`` array.
+
+    Returns:
+        The points on the other grid, as a ``(count, 2)`` array.
+    """
+    mapped: NDArrayFloatType = LinearNDInterpolator(source, target)(points)
+    outside = np.isnan(mapped[:, 0])
+    if outside.any():
+        spline = RBFInterpolator(source, target, kernel='thin_plate_spline')
+        mapped[outside] = spline(points[outside])
+    return mapped
+
+
 @functools.cache
 def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
     """Build a camera's map from its reseau table.
@@ -79,18 +98,13 @@ def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
     """
     table = np.loadtxt(RESEAU_DIR / f'{name}.csv', delimiter=',', skiprows=1, ndmin=2)
     marks_geo, marks_raw = table[:, 1:3], table[:, 3:5]
-    to_raw = LinearNDInterpolator(marks_geo, marks_raw)
     gv, gu = np.mgrid[0:geo_size, 0:geo_size].astype(np.float64)
-    geo_to_raw = to_raw(np.column_stack([gv.ravel(), gu.ravel()])).T.reshape(2, geo_size, geo_size)
+    geo_to_raw = _map_points(marks_geo, marks_raw, np.column_stack([gv.ravel(), gu.ravel()]))
+    geo_to_raw = geo_to_raw.T.reshape(2, geo_size, geo_size)
     off_grid = (geo_to_raw < 0.0) | (geo_to_raw > raw_size - 1.0)
     geo_to_raw[:, off_grid.any(axis=0)] = np.nan
-    to_geo = LinearNDInterpolator(marks_raw, marks_geo)
-    nearest = NearestNDInterpolator(marks_raw, marks_geo)
     rv, ru = np.mgrid[0:raw_size, 0:raw_size].astype(np.float64)
-    raw_points = np.column_stack([rv.ravel(), ru.ravel()])
-    raw_to_geo = to_geo(raw_points)
-    outside = np.isnan(raw_to_geo[:, 0])
-    raw_to_geo[outside] = nearest(raw_points[outside])
+    raw_to_geo = _map_points(marks_raw, marks_geo, np.column_stack([rv.ravel(), ru.ravel()]))
     raw_to_geo = raw_to_geo.T.reshape(2, raw_size, raw_size)
     dv_dv, dv_du = np.gradient(raw_to_geo[0])
     du_dv, du_du = np.gradient(raw_to_geo[1])

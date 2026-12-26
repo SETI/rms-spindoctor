@@ -7,6 +7,7 @@ import tests  # noqa: F401  # isort: skip
 
 import numpy as np
 import pytest
+from scipy.spatial import Delaunay
 from tests.spindoctor.sim.scenes import settings_for, typed_scene
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
@@ -34,6 +35,37 @@ def test_the_map_stretches_the_raw_grid_as_the_tiepoints_do(rmap: RawGridMap) ->
 def test_the_raw_frame_covers_most_of_the_geomed_frame(rmap: RawGridMap) -> None:
     """The product's resample border is about a tenth of the frame."""
     assert float(rmap.covered.mean()) == pytest.approx(0.89, abs=0.03)
+
+
+def test_the_covered_area_reaches_beyond_the_marks_hull(rmap: RawGridMap) -> None:
+    """The archive fills GEOMED pixels outside the marks' hull, so the map covers some."""
+    table = np.loadtxt(RESEAU_DIR / 'vgiss_2_nac.csv', delimiter=',', skiprows=1)
+    gv, gu = np.mgrid[0:1000, 0:1000]
+    in_hull = Delaunay(table[:, 1:3]).find_simplex(np.column_stack([gv.ravel(), gu.ravel()])) >= 0
+    assert int(np.count_nonzero(rmap.covered.ravel() & ~in_hull)) > 4000
+
+
+@pytest.mark.parametrize(
+    ('edge', 'measured_px'), [('top', 10), ('bottom', 8), ('left', 10), ('right', 8)]
+)
+def test_the_uncovered_border_follows_the_archive_fill(
+    rmap: RawGridMap, edge: str, measured_px: int
+) -> None:
+    """Each edge's uncovered width is within 2 px of the measured median fill of the camera."""
+    covered = rmap.covered
+    lines = {
+        'top': covered,
+        'bottom': covered[::-1],
+        'left': covered.T,
+        'right': covered.T[::-1],
+    }[edge]
+    width = int(np.argmax(lines.any(axis=1)))
+    assert abs(width - measured_px) <= 2
+
+
+def test_a_raw_pixel_beyond_the_marks_hull_maps_past_the_marks(rmap: RawGridMap) -> None:
+    """The raw frame corner lands past the nearest mark (at 24.4 on the GEOMED line)."""
+    assert float(rmap.raw_to_geo[0, 0, 0]) < 14.0
 
 
 def test_a_raw_pixel_maps_to_its_marks_geomed_place(rmap: RawGridMap) -> None:

@@ -3,6 +3,7 @@
 Usage::
 
     python -m util.reseau.build_reseau_positions [--per-camera 40] [--out-dir DIR]
+    python -m util.reseau.build_reseau_positions --check-extension
 
 Each Voyager frame's archive products include ``*_RESLOC.TAB`` (the 202 reseau marks
 located in the raw 800 x 800 frame: mark number, line, sample, and a repeat of the
@@ -25,6 +26,17 @@ numbered as the archive numbers them, with the GEOMED array-index ``v_px`` and
 raw 800 x 800 frame, ``raw_v_px`` and ``raw_u_px`` (the same indexing).  The two positions
 of each mark anchor the simulator's resample between the raw and GEOMED grids.  The program prints
 the frames read and each camera's spread of the marks about their medians.
+
+``--check-extension`` measures how far the archive's GEOMED frames are filled beyond the marks'
+hull, which the simulator's map extends by a thin-plate spline
+(:func:`spindoctor.sim.render.raw_grid.raw_grid_map`).  For each camera, over the same evenly
+spaced frames, it reads each ``*_GEOMED.IMG`` and records the width of the fill at each edge
+(the leading lines of the edge that hold one value), and compares the covered area of the
+simulator's map with it.  On the frames whose raw calibrated product is lit at its edges
+(at least 90% of the pixels of the outer three lines nonzero), it also counts the pixels
+outside the frame's own tiepoint hull that the hull alone would leave uncovered but the archive
+filled, and the pixels the spline map covers wrongly.  The record is written to
+``util/reseau/results/extension_check.json``.
 """
 
 from __future__ import annotations
@@ -35,11 +47,16 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pdsparser
 import scipy.interpolate
 from util.star_photometry.voyager_iss_star_limits import voyager_frames
+from util.vgiss_dn_scale.measure_dn_scale import _read
+
+from spindoctor.sim.render.raw_grid import raw_grid_map
 
 REPO = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO / 'src/spindoctor/sim/instruments/reseau'
+CHECK_PATH = REPO / 'util/reseau/results/extension_check.json'
 
 #: The spacecraft digit and the camera name carried by the star-field frames, per entry.
 CAMERAS = {
@@ -123,12 +140,135 @@ def build(holdings: Path, per_camera: int) -> tuple[dict[str, np.ndarray], dict[
     return tables, record
 
 
+def _line_widths(lines: np.ndarray, *, lost: str) -> list[int]:
+    """The leading lines of each edge of a 2-D array that hold one value, or no covered pixel.
+
+    Parameters:
+        lines: The frame (``lost='constant'``) or the covered mask (``lost='uncovered'``).
+        lost: Which test marks a line as part of the border.
+
+    Returns:
+        The widths at the top, bottom, left, and right edges.
+    """
+
+    def is_border(line: np.ndarray) -> bool:
+        return bool(np.ptp(line) == 0) if lost == 'constant' else not bool(line.any())
+
+    widths = []
+    for edge in (lines, lines[::-1], lines.T, lines.T[::-1]):
+        count = 0
+        while count < edge.shape[0] and is_border(edge[count]):
+            count += 1
+        widths.append(count)
+    return widths
+
+
+def _read_geomed(path: str) -> np.ndarray:
+    """One ``*_GEOMED.IMG`` frame as 16-bit integers."""
+    label = pdsparser.PdsLabel.from_file(path.replace('.IMG', '.LBL'))
+    image = label['IMAGE']
+    offset = (int(label['^IMAGE_offset']) - 1) * int(label['RECORD_BYTES'])
+    shape = (int(image['LINES']), int(image['LINE_SAMPLES']))
+    return np.fromfile(path, dtype='<i2', offset=offset, count=shape[0] * shape[1]).reshape(shape)
+
+
+def check_extension(holdings: Path, per_camera: int) -> dict[str, object]:
+    """Compare the simulator's covered area with the archive's filled area, per camera.
+
+    Parameters:
+        holdings: The PDS3 holdings root.
+        per_camera: The most frames read per camera.
+
+    Returns:
+        The record: per camera, the frames read, the real fill widths per edge (median,
+        minimum, and maximum over frames), the simulator map's uncovered widths, and, on the lit
+        frames, the pixels outside the tiepoints' hull and the number of them that the
+        hull-only map and the spline map each misclassify.
+    """
+    record: dict[str, object] = {}
+    gv, gu = np.mgrid[0:1000, 0:1000].astype(np.float64)
+    points = np.column_stack([gv.ravel(), gu.ravel()])
+    for name, (spacecraft, camera) in CAMERAS.items():
+        frames = [
+            f
+            for f in voyager_frames(holdings, None, spacecraft=spacecraft)
+            if f.camera == camera and Path(f.path.replace('_GEOMED.IMG', '_GEOMA.TAB')).exists()
+        ]
+        frames.sort(key=lambda f: f.image_id)
+        picks = np.unique(np.linspace(0, len(frames) - 1, per_camera).round().astype(int))
+        widths: list[list[int]] = []
+        constant_rows: list[int] = []
+        hull_wrong: list[int] = []
+        spline_wrong: list[int] = []
+        outside_count: list[int] = []
+        for index in picks:
+            path = frames[index].path
+            frame = _read_geomed(path)
+            widths.append(_line_widths(frame, lost='constant'))
+            constant_rows.append(int(sum(np.ptp(row) == 0 for row in frame[1:-1])))
+            geoma = np.loadtxt(path.replace('_GEOMED.IMG', '_GEOMA.TAB'), delimiter=',')
+            ties = np.unique(geoma[:, 1:5], axis=0)
+            calib = _read(Path(path).parent, Path(path).name[:8], 'CALIB')
+            edges = [
+                calib[:3, 100:700],
+                calib[-3:, 100:700],
+                calib[100:700, :3],
+                calib[100:700, -3:],
+            ]
+            if min(float(np.mean(e != 0)) for e in edges) < 0.9:
+                continue
+            geo, raw = ties[:, 0:2] - 1.0, ties[:, 2:4] - 1.0
+            hull = scipy.interpolate.LinearNDInterpolator(geo, raw)(points)
+            outside = np.isnan(hull[:, 0])
+            filled = (frame != 0).ravel()[outside]
+            spline = scipy.interpolate.RBFInterpolator(geo, raw, kernel='thin_plate_spline')(
+                points[outside]
+            )
+            covered = np.all((spline >= 0.0) & (spline <= 799.0), axis=1)
+            outside_count.append(int(outside.sum()))
+            hull_wrong.append(int(filled.sum()))
+            spline_wrong.append(int((covered != filled).sum()))
+        table = np.array(widths)
+        sim = raw_grid_map(name, 800, 1000)
+        sim_widths = _line_widths(sim.covered, lost='uncovered')
+        record[name] = {
+            'frames': len(widths),
+            'lit_frames': len(spline_wrong),
+            'real_fill_width_px': {
+                edge: {
+                    'median': float(np.median(table[:, i])),
+                    'min': int(table[:, i].min()),
+                    'max': int(table[:, i].max()),
+                }
+                for i, edge in enumerate(('top', 'bottom', 'left', 'right'))
+            },
+            'real_constant_rows_median': float(np.median(constant_rows)),
+            'sim_uncovered_width_px': dict(
+                zip(('top', 'bottom', 'left', 'right'), sim_widths, strict=True)
+            ),
+            'sim_constant_rows': int(sim_widths[0] + sim_widths[1] - 2),
+            'outside_hull_pixels_median': float(np.median(outside_count))
+            if outside_count
+            else None,
+            'hull_only_wrong_median': float(np.median(hull_wrong)) if hull_wrong else None,
+            'spline_wrong_median': float(np.median(spline_wrong)) if spline_wrong else None,
+        }
+    return record
+
+
 def main() -> None:
     """Write the four tables and print the record of frames and spreads."""
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('--per-camera', type=int, default=40)
     parser.add_argument('--out-dir', type=Path, default=OUT_DIR)
+    parser.add_argument('--check-extension', action='store_true')
     args = parser.parse_args()
+    if args.check_extension:
+        result = check_extension(Path(os.environ['PDS3_HOLDINGS_DIR']), args.per_camera)
+        CHECK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CHECK_PATH.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return
     tables, record = build(Path(os.environ['PDS3_HOLDINGS_DIR']), args.per_camera)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in tables.items():
