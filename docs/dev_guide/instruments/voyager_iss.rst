@@ -1587,7 +1587,7 @@ resampled back. A scene whose frame is smaller than the product frame is drawn o
   from, misclassifies 215, 393, 394, and 234 of them (medians;
   ``util/reseau/results/extension_check.json``). The raw frame
   covers 90, 91, 89, and 90 percent of the GEOMED frame, and the rest is the product's resample
-  border, which the simulator leaves at the missing-data marker (about 10% of a product, see
+  border, left at the missing-data marker by the simulator (about 10% of a product, see
   Units). Its width at the top, bottom, left, and right edges is 5, 12, 10, and 17 pixels for the
   Voyager 1 narrow angle camera against the medians of 3, 11, 10, and 16 on the camera's GEOMED
   frames, 4, 14, 5, and 8 against 2, 12, 2, and 7 for the Voyager 1 wide angle camera, 10, 9, 10,
@@ -1960,7 +1960,7 @@ vidicon chain then saturates, adds noise, and despikes the raw-grid frame as it 
 The star's ``x`` is its deposited flux, over the camera's clear-filter zero point, times the
 camera's linear peak rate, so it follows the star's magnitude, the exposure, and the scene's
 filter. The ``star_broadening`` key of each Voyager 2 entry holds that rate, the onset,
-and the slope, which the entry states in GEOMED pixels squared, the units of the kernel
+and the slope, stated in GEOMED pixels squared, the units of the kernel
 (the raw slope times the GEOMED area factor of the camera's zero point). The discs, rings,
 and sky of a scene are extended sources and are not touched. The Voyager 1 cameras have no
 measured point-source response, so their entries leave out the broadening and their stars
