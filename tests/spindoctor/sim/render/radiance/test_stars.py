@@ -55,6 +55,14 @@ def test_clear_star_caches_empties_the_star_cache() -> None:
     assert stars._render_stars_cached.cache_info().currsize == 0
 
 
+def test_clear_star_caches_empties_the_broadening_kernel_cache() -> None:
+    """After a kernel is built, clearing leaves the broadening kernel cache empty."""
+    stars.broadening_kernel(0.5)
+    assert stars.broadening_kernel.cache_info().currsize > 0
+    clear_star_caches()
+    assert stars.broadening_kernel.cache_info().currsize == 0
+
+
 # The broadening of a bright star's core: the added variance is ``slope * max(x - onset, 0)`` for
 # the star's linear predicted peak ``x`` (here the flux itself), drawn with the flux kept.
 _BROADENING = CoreBroadening(peak_dn_per_flux=1.0, onset_peak_dn=20.0, slope_px2_per_dn=0.02)

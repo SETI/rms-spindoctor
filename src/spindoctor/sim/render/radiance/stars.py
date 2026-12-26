@@ -1008,5 +1008,6 @@ def render_stars(
 
 
 def clear_star_caches() -> None:
-    """Drop the cached star field (test/tooling helper)."""
+    """Drop the cached star field and broadening kernels (test/tooling helper)."""
     _render_stars_cached.cache_clear()
+    broadening_kernel.cache_clear()
