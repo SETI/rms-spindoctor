@@ -120,6 +120,7 @@ def _spot_scene(instrument: str, albedo_factor: float | None) -> dict[str, Any]:
     if albedo_factor is not None:
         body['albedo_texture'] = {
             'rms': 0.0,
+            'corr_km': 20.0,
             'spots': [
                 {
                     'lat_deg': 0.0,

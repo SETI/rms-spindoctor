@@ -76,14 +76,13 @@ binning, as a real frame's label states them. Each ellipsoid body sits at its ``
 along the ray through its pixel. Its km per pixel is then its range times the angular scale in
 radians per pixel. That scale is the plate scale in arcseconds per native pixel, times the binning,
 converted to radians.
-A named body that leaves out its range takes the range at which the body-shape table's
-mean radius spans the mean of its semi-axes in pixels. Any other body without a range sits at
-the range where one pixel spans 10 km, times ``1 + 0.001 n``, where n counts from 0 along the
-scene's full list of bodies. A body listed after a body with its own range therefore spans
-slightly more than 10 km per pixel, and a body that follows a withheld body keeps the range of
-its scene position, which the navigator's view states. A mesh body is not in oops, so one that is nearer than an ellipsoid body
-hides that body through its predicted outline: the production model drops the pixels and
-limb vertices that the mesh covers.
+Every body states its range, and the navigator's view carries it. Withholding a body from the
+navigator therefore leaves every other body at the range given by the scene. The oops
+ellipsoid takes the body's semi-axes in km, as the renderer draws them, so the navigator
+sees the radii stated by the scene and not a size recovered from pixels. A mesh body is
+not in oops, so one that is nearer than an ellipsoid body hides that body through its
+predicted outline: the production model drops the pixels and limb vertices covered by
+the mesh.
 
 A scene whose ``ring_system`` sets its ``planet`` and its ``range_km``, and is not
 edge-on, also has a ring plane in oops. The planet is the scene's ellipsoid body of that name,
@@ -193,9 +192,13 @@ Its fields:
 - ``name`` — body label used in metadata and the summary PNG.
 - ``center_v``, ``center_u`` — the body center, in pixel-corner coordinates (see
   :ref:`coordinate-systems`).
-- ``semi_a_px``, ``semi_b_px``, ``semi_c_px`` — the three semi-axes of the ellipsoid in
-  pixels, each half its width along that axis. ``semi_c_px`` defaults to
-  ``min(semi_a_px, semi_b_px)``
+- ``semi_a_km``, ``semi_b_km``, ``semi_c_km`` — the three semi-axes of the ellipsoid in
+  km, each half its width along that axis. If a body's name is in the body-shape table and
+  the body leaves out all three, it takes the table's radii: the table's first radius as
+  ``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. Any other body states
+  ``semi_a_km`` and ``semi_b_km``, and ``semi_c_km`` defaults to ``min(semi_a_km, semi_b_km)``
+  (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_km`). The pixel size is
+  the semi-axis over the km per pixel
   (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.semi_axes_px`), and an unset
   center is the frame center
   (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.center_vu`).
@@ -206,13 +209,10 @@ Its fields:
 - ``shape_model`` — ``ellipsoid`` (default) or ``polyhedral_mesh`` for an irregular body;
   a mesh reads ``mesh_lumpiness``, ``mesh_seed``, and ``pose_euler_deg`` (see
   :meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`).
-- ``range_km`` — the body's distance. Its km per pixel is the range times the frame's angular
-  scale. When the scene leaves it out, a body listed in the navigator's body-shape table with
-  ``radii_km`` takes the range at which the mean of the table's radii spans the mean of its semi-axes in
-  pixels: the scene draws that body at a size of its own choosing, and the range follows the
-  drawn size. Any other body takes the range at which one pixel spans 10 km times
-  ``1 + 0.001 n``, where n counts from 0 along the scene's full list of bodies. The km per
-  pixel feeds the limb emission rule and the blob's phase-irregularity factor.
+- ``range_km`` — the body's distance, stated by every body. Its km per pixel is the range
+  times the frame's angular scale, so the body's apparent radius in pixels is its radius in
+  km over that. The km per pixel feeds the limb emission rule and the blob's
+  phase-irregularity factor.
 
 A scene's ``nav_override`` for the body is overlaid onto these fields by the
 information-boundary filter before this model sees it, separating the render geometry
@@ -436,9 +436,8 @@ Call path traced through
    while the blob carries the shared detection-SNR reliability from the base class.
    Body-body occlusion is resolved from the sibling bodies' idealized geometry: each
    model instance receives the OTHER bodies of the same navigator view, and a
-   sibling occludes only when both bodies carry an explicit ``range_km`` and the
-   sibling's is strictly nearer -- the navigator-side mirror of the renderer's rule
-   that overlapping bodies must all declare their depth.  The disc template leaves out
+   sibling occludes only when its ``range_km`` is strictly nearer than this body's, the
+   navigator-side mirror of the renderer's depth order.  The disc template leaves out
    the pixels that a nearer sibling covers whole.  A pixel that it covers only in part
    keeps this body's light, since the image holds this body's share of that pixel, and
    the composite template gives it the share left open by the nearer body's coverage

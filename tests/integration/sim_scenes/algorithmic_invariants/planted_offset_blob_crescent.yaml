@@ -23,9 +23,10 @@ bodies:
     shape_model: ellipsoid
     center_v: 64.0
     center_u: 64.0
-    semi_a_px: 30.0
-    semi_b_px: 30.0
-    semi_c_px: 30.0
+    range_km: 769993.0549948165
+    semi_a_km: 138.59999999999997
+    semi_b_km: 138.59999999999997
+    semi_c_km: 138.59999999999997
 sun:
   illumination_angle: 18.0
   phase_angle: 120.0

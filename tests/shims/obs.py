@@ -183,6 +183,10 @@ class OopsSeam:
         """No bodies, as for a real frame."""
         return []
 
+    def body_km_per_pixel(self, body: Any) -> float:
+        """No scale: a real frame has no mesh bodies."""
+        return 0.0
+
     def body_view(self, body: Any) -> Any:
         """No view: a real frame has no mesh bodies."""
         return None

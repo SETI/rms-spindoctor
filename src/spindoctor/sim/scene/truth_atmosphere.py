@@ -2,7 +2,7 @@
 
 The whole block is truth: the navigator's predicted body keeps a hard limb at the
 reference radius, so the soft rendered limb is a designed mismatch.  The block gives
-either an explicit exponential column (``scale_height_px`` and ``tau_ref``, with the
+either an explicit exponential column (``scale_height_km`` and ``tau_ref``, with the
 optional phase function, reference altitude, detached shell, and albedo) or a named
 haze (``haze_model: titan``), which the renderer turns into the column's keys for the
 scene's filter.  The structure keys break the column's mirror symmetry about the
@@ -86,9 +86,9 @@ SharpnessGradient = Annotated[
 
 #: The column keys a named haze sets, which its block may not also set.
 HAZE_MODEL_KEYS: tuple[str, ...] = (
-    'scale_height_px',
+    'scale_height_km',
     'tau_ref',
-    'ref_altitude_px',
+    'ref_altitude_km',
     'g',
     'g2',
     'g2_fraction',
@@ -102,7 +102,7 @@ class BodyCloudBlob:
 
     Parameters:
         center_vu: The cloud center's offset from the body center, in pixels.
-        sigma_px: The Gaussian's standard deviation, in pixels.
+        sigma_km: The Gaussian's standard deviation, in km.
         amplitude: The brightness added at the cloud center.
     """
 
@@ -115,9 +115,9 @@ class BodyCloudBlob:
         when_absent='``[0, 0]``, the body center',
         label='Center offset v, u (px)',
     )
-    sigma_px: Positive = required(
+    sigma_km: Positive = required(
         'truth',
-        "The cloud's Gaussian standard deviation, in detector pixels.",
+        "The cloud's Gaussian standard deviation, in km at the body.",
     )
     amplitude: Float = required(
         'truth',
@@ -132,13 +132,13 @@ class BodyHazeColumn:
 
     Parameters:
         haze_model: A named haze in place of the column's keys.
-        scale_height_px: The haze's e-folding scale height, in pixels.
-        tau_ref: The tangent optical depth at ``ref_altitude_px``.
-        ref_altitude_px: The altitude ``tau_ref`` is stated at, in pixels.
+        scale_height_km: The haze's e-folding scale height, in km.
+        tau_ref: The tangent optical depth at ``ref_altitude_km``.
+        ref_altitude_km: The altitude ``tau_ref`` is stated at, in km.
         g: The asymmetry of the phase function's first term.
         g2: The asymmetry of the phase function's second term.
         g2_fraction: The share of the scattered light in the second term.
-        detached_px: The altitude of a detached haze shell, in pixels.
+        detached_km: The altitude of a detached haze shell, in km.
         albedo: The haze's single-scattering albedo.
     """
 
@@ -148,29 +148,28 @@ class BodyHazeColumn:
         'truth',
         "A published haze in place of the column's keys: ``titan`` takes Titan's haze, "
         "averaged over the scene filter's passband. A block that sets it sets none of "
-        '``scale_height_px``, ``tau_ref``, ``ref_altitude_px``, ``g``, ``g2``, '
-        '``g2_fraction``, ``albedo``, and ``detached_px``. The camera needs a passband '
+        '``scale_height_km``, ``tau_ref``, ``ref_altitude_km``, ``g``, ``g2``, '
+        '``g2_fraction``, ``albedo``, and ``detached_km``. The camera needs a passband '
         'table, and the filter may not see the methane bands.',
         when_absent='the column the other keys give',
     )
-    scale_height_px: Positive | None = optional(
+    scale_height_km: Positive | None = optional(
         'truth',
-        "The haze's e-folding scale height, in detector pixels.",
+        "The haze's e-folding scale height, in km.",
         when_absent='required unless haze_model is set',
     )
     tau_ref: NonNeg | None = optional(
         'truth',
-        'The tangent optical depth at ``ref_altitude_px``. Zero is a clear atmosphere, '
+        'The tangent optical depth at ``ref_altitude_km``. Zero is a clear atmosphere, '
         'which leaves the limb hard.',
         when_absent='required unless haze_model is set',
         label='Reference optical depth',
     )
-    ref_altitude_px: NonNeg | None = optional(
+    ref_altitude_km: NonNeg | None = optional(
         'truth',
-        'The altitude above the surface, in detector pixels, at which the tangent optical '
-        'depth is ``tau_ref``.',
+        'The altitude above the surface, in km, at which the tangent optical depth is ``tau_ref``.',
         default=0.0,
-        label='Reference altitude (px)',
+        label='Reference altitude (km)',
     )
     g: Asymmetry | None = optional(
         'truth',
@@ -192,13 +191,13 @@ class BodyHazeColumn:
         when_absent='no second term',
         label='Second term fraction',
     )
-    detached_px: Positive | None = optional(
+    detached_km: Positive | None = optional(
         'truth',
-        'The altitude above the surface, in detector pixels, of a detached haze shell: a '
+        'The altitude above the surface, in km, of a detached haze shell: a '
         'Gaussian bump one scale height wide in the tangent optical depth, adding '
         '``tau_ref`` at its peak. It shows only above the limb.',
         when_absent='no shell',
-        label='Detached shell altitude (px)',
+        label='Detached shell altitude (km)',
     )
     albedo: Unit | None = optional(
         'truth',
@@ -276,16 +275,16 @@ class BodyAtmosphere(BodyHazeColumn):
                     at='haze_model',
                     reads=('haze_model', *stated),
                 )
-            if self.detached_px is not None:
+            if self.detached_km is not None:
                 raise RuleError(
-                    "detached_px cannot join a haze_model: the shell's depth follows the "
+                    "detached_km cannot join a haze_model: the shell's depth follows the "
                     "column's reference depth, which would make it as opaque as Titan's "
                     'main haze',
-                    at='detached_px',
-                    reads=('haze_model', 'detached_px'),
+                    at='detached_km',
+                    reads=('haze_model', 'detached_km'),
                 )
             return
-        for key in ('scale_height_px', 'tau_ref'):
+        for key in ('scale_height_km', 'tau_ref'):
             if getattr(self, key) is None:
                 raise RuleError('required unless haze_model is set', at=key)
         if (self.g2 is None) != (self.g2_fraction is None):

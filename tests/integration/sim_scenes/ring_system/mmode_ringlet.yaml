@@ -51,9 +51,6 @@ bodies:
 - name: SATURN
   center_v: 511.181
   center_u: 511.386
-  semi_a_px: 217.456
-  semi_b_px: 241.072
-  semi_c_px: 241.072
   sub_observer_lat_deg: 65.0
   rotation_z: 165.0
   range_km: 41666290.855

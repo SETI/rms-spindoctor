@@ -49,9 +49,10 @@ bodies:
     pose_euler_deg: [10.0, 35.0, 0.0]
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 60.0
-    semi_b_px: 47.5
-    semi_c_px: 42.5
+    range_km: 461995.83299688995
+    semi_a_km: 166.32
+    semi_b_km: 131.67
+    semi_c_km: 117.80999999999999
 sun:
   illumination_angle: 25.0
   phase_angle: 120.0

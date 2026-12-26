@@ -5,14 +5,9 @@ and the ring system on the render grid, and :func:`composite_stack` paints them 
 the signal plane far to near.  Each body goes over the image by its coverage, after its
 own translucent halo, and the optical-depth ring system goes in pixel by pixel at its
 own depth between them.  :func:`ring_screen_op` builds the application of the ring
-screen to a set of pixels, and :func:`apply_screen_op` applies it.  The ``check_*``
-functions enforce the depth contract behind every ordering decision -- objects that
-overlap inside the frame must ALL carry an explicit scene ``range_km``, or their stacking
-would be a silent guess and the scene fails loudly.  An overlap confined to the render
-margin around the frame is exempt, so widening the margin leaves the set of refused
-scenes as it was.  :func:`occlude_point_sources` dims the stars
-behind the stack, and :func:`bodies_and_rings_layers` replays the stack class by class
-for differential smear.
+screen to a set of pixels, and :func:`apply_screen_op` applies it.
+:func:`occlude_point_sources` dims the stars behind the stack, and
+:func:`bodies_and_rings_layers` replays the stack class by class for differential smear.
 
 Everything here operates on placed and rendered geometry handed in by the radiance
 stage (placed bodies, painted masks, halo screens, ring maps); no scene mapping is read
@@ -31,7 +26,6 @@ from spindoctor.sim.render.rings.render import RingSystemMaps
 from spindoctor.sim.render.rings.shadows import RingShadowCaster
 from spindoctor.sim.render.roll import Pointing
 from spindoctor.sim.render.stages import SimFrame
-from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
@@ -41,9 +35,6 @@ __all__ = [
     'ScreenOp',
     'apply_screen_op',
     'bodies_and_rings_layers',
-    'check_depth_ambiguity',
-    'check_halo_ambiguity',
-    'check_ring_system_ambiguity',
     'composite_stack',
     'occlude_point_sources',
     'ring_screen_op',
@@ -114,170 +105,6 @@ def apply_screen_op(img: NDArrayFloatType, op: ScreenOp) -> None:
         strip[mask] = op.intensity[rows][mask] + op.transmission[rows][mask] * strip[mask]
 
 
-def check_depth_ambiguity(
-    painted_items: list[tuple[str, NDArrayBoolType, bool]],
-    item_label: str,
-    item_mask: NDArrayBoolType,
-    explicit_depth: bool,
-) -> None:
-    """Fail when overlapping bodies are stacked without explicit depths.
-
-    ``range_km`` is the compositing depth.  Two bodies whose painted pixels
-    overlap must both carry an explicit scene ``range_km``, or their stacking
-    order would be a silent guess; a scene that leaves it off an overlapping
-    body is malformed and fails loudly here.  Non-overlapping bodies need
-    no ranges: their paint order is unobservable.
-
-    Parameters:
-        painted_items: ``(label, painted mask, explicit range_km?)`` for
-            every body already painted, in render order.
-        item_label: Name of the body just painted.
-        item_mask: Pixels the body just painted.
-        explicit_depth: Whether the body carries an explicit ``range_km``.
-
-    Raises:
-        spindoctor.sim.scene.errors.SimSceneValidationError: If the new
-            object overlaps a painted one and either of the pair lacks an
-            explicit ``range_km``.
-    """
-    if not item_mask.any():
-        return
-    for other_label, other_mask, other_explicit in painted_items:
-        if explicit_depth and other_explicit:
-            continue
-        if np.any(item_mask & other_mask):
-            raise SimSceneValidationError(
-                f'objects {other_label!r} and {item_label!r} overlap but do not both '
-                f'carry an explicit range_km; set range_km on both to order them'
-            )
-
-
-def _halo_screens_overlap(screen_a: HaloScreen, screen_b: HaloScreen) -> bool:
-    """Whether two halo screens carry haze on any common pixel.
-
-    Each screen's mask is box-sized, so the test intersects the two bounding
-    boxes and compares the corresponding mask windows.
-
-    Parameters:
-        screen_a: One halo screen.
-        screen_b: The other halo screen.
-
-    Returns:
-        True when the screens' masked pixels intersect.
-    """
-    v_lo = max(screen_a.box_v.start, screen_b.box_v.start)
-    v_hi = min(screen_a.box_v.stop, screen_b.box_v.stop)
-    u_lo = max(screen_a.box_u.start, screen_b.box_u.start)
-    u_hi = min(screen_a.box_u.stop, screen_b.box_u.stop)
-    if v_lo >= v_hi or u_lo >= u_hi:
-        return False
-    window_a = screen_a.mask[
-        v_lo - screen_a.box_v.start : v_hi - screen_a.box_v.start,
-        u_lo - screen_a.box_u.start : u_hi - screen_a.box_u.start,
-    ]
-    window_b = screen_b.mask[
-        v_lo - screen_b.box_v.start : v_hi - screen_b.box_v.start,
-        u_lo - screen_b.box_u.start : u_hi - screen_b.box_u.start,
-    ]
-    return bool(np.any(window_a & window_b))
-
-
-def check_halo_ambiguity(
-    painted_items: list[tuple[str, NDArrayBoolType, bool]],
-    halo_check_items: list[tuple[str, bool, HaloScreen]],
-) -> None:
-    """Fail when a halo overlaps another body or halo without explicit depths.
-
-    A halo composites against everything it covers by its body's
-    ``range_km``, so an overlap ordered only by the positional default
-    ranges would be a silent guess exactly like an opaque overlap: a halo
-    that reaches another body's painted silhouette, or another body's halo,
-    requires an explicit scene ``range_km`` on both bodies.  A halo over
-    only the empty sky needs no range: its order is unobservable.
-
-    Parameters:
-        painted_items: ``(label, painted mask, explicit range_km?)`` for
-            every painted body.
-        halo_check_items: ``(body label, explicit range_km?, halo screen)``
-            for every atmospheric body, in render order.
-
-    Raises:
-        spindoctor.sim.scene.errors.SimSceneValidationError: If a halo
-            overlaps another body's paint or halo and either body lacks an
-            explicit ``range_km``.
-    """
-    for halo_label, halo_explicit, screen in halo_check_items:
-        if not screen.mask.any():
-            continue
-        box = (screen.box_v, screen.box_u)
-        for other_label, other_mask, other_explicit in painted_items:
-            if other_label == halo_label:
-                continue
-            if halo_explicit and other_explicit:
-                continue
-            if np.any(other_mask[box] & screen.mask):
-                raise SimSceneValidationError(
-                    f'the halo of body {halo_label!r} overlaps body {other_label!r} '
-                    f'but they do not both carry an explicit range_km; set range_km '
-                    f'on both to order them'
-                )
-    for index, (label_a, explicit_a, screen_a) in enumerate(halo_check_items):
-        for label_b, explicit_b, screen_b in halo_check_items[index + 1 :]:
-            if explicit_a and explicit_b:
-                continue
-            if _halo_screens_overlap(screen_a, screen_b):
-                raise SimSceneValidationError(
-                    f'the halos of bodies {label_a!r} and {label_b!r} overlap but '
-                    f'they do not both carry an explicit range_km; set range_km on '
-                    f'both to order them'
-                )
-
-
-def check_ring_system_ambiguity(
-    painted_items: list[tuple[str, NDArrayBoolType, bool]],
-    halo_check_items: list[tuple[str, bool, HaloScreen]],
-    ring_mask: NDArrayBoolType,
-) -> None:
-    """Fail when the ring system overlaps bodies or halos without depths.
-
-    The ring system always has a ``range_km``, so per-pixel depth ordering against a
-    body needs an explicit ``range_km`` on the body.  A body's translucent halo takes the
-    same rule: the ring interleaves with a halo by the two ranges, so a ring
-    over a halo ordered only by a positional default is the same ambiguity.
-
-    Parameters:
-        painted_items: ``(label, painted mask, explicit range_km?)`` for
-            every painted body.
-        halo_check_items: ``(body label, explicit range_km?, halo screen)``
-            for every atmospheric body, in render order.
-        ring_mask: Pixels where the ring system carries optical depth.
-
-    Raises:
-        spindoctor.sim.scene.errors.SimSceneValidationError: On any overlap
-            without a defined depth relation.
-    """
-    if not ring_mask.any():
-        return
-    for label, mask, explicit in painted_items:
-        if not np.any(mask & ring_mask):
-            continue
-        if not explicit:
-            raise SimSceneValidationError(
-                f'ring_system and body {label!r} overlap but the body carries no '
-                f'explicit range_km; set range_km on it to order them'
-            )
-    for halo_label, halo_explicit, screen in halo_check_items:
-        if halo_explicit:
-            continue
-        if not screen.mask.any():
-            continue
-        if np.any(ring_mask[screen.box_v, screen.box_u] & screen.mask):
-            raise SimSceneValidationError(
-                f'ring_system and the halo of body {halo_label!r} overlap but the '
-                f'body carries no explicit range_km; set range_km on it to order them'
-            )
-
-
 @dataclass(frozen=True)
 class PlacedBody:
     """A scene body placed on the render grid, ready to paint.
@@ -288,19 +115,16 @@ class PlacedBody:
             boresight shift, its lengths on the render grid, and its range set.
         truth: The values the body is drawn with, for the truth metadata, its center
             moved by the boresight shift.
-        explicit_range: Whether the scene states the body's range.
     """
 
     index: int
     body: LitBody
     truth: dict[str, Any]
-    explicit_range: bool
 
     @property
     def range_km(self) -> float:
-        """The body's range in km, the scene's or the positional default."""
-        assert self.body.range_km is not None
-        return self.body.range_km
+        """The body's range in km."""
+        return float(self.body.range_km)
 
 
 @dataclass
@@ -375,16 +199,6 @@ class _Stack:
         # pixel by pixel at its own depth: its pixels at or beyond a body's range go
         # in before that body, so the body covers them by its coverage.
         self.ring_pending: NDArrayBoolType | None = None if maps is None else maps.mask.copy()
-        # Painted-so-far tracking for the depth-ambiguity check: overlapping
-        # bodies must ALL carry an explicit scene range_km, or their stacking
-        # would be a silent guess.  Halos take the same treatment after the
-        # paint: a halo composites against its neighbors by range_km, so a halo
-        # that reaches another body, another halo, or the ring system without
-        # explicit ranges on both sides is the same silent guess.  Each halo's
-        # check entry carries its body's name and whether that body's range_km is
-        # explicit.
-        self.painted: list[tuple[str, NDArrayBoolType, bool]] = []
-        self.halo_checks: list[tuple[str, bool, HaloScreen]] = []
 
     def paint_ring(self, pixels: NDArrayBoolType) -> None:
         """Composite the ring screen over some pixels.
@@ -456,34 +270,19 @@ class _Stack:
             self.depth_map[body_mask] = placed.range_km
         composite.uncovered.multiply(body_info['coverage'])
         halo = body_info.get('halo')
-        frame_box = frame.frame_box
-        # The depth checks look at the frame alone, so whether a scene is valid
-        # does not depend on how far its optics carry light.
         if halo is not None:
             composite.halo_screens.append(halo)
-            self.halo_checks.append((name, placed.explicit_range, _halo_in_frame(halo, frame_box)))
-        frame_mask = body_mask[frame_box]
-        check_depth_ambiguity(self.painted, name, frame_mask, placed.explicit_range)
-        self.painted.append((name, frame_mask, placed.explicit_range))
 
     def finish(self) -> None:
-        """Check the halos, then composite the ring pixels nearer than every body.
+        """Composite the ring pixels nearer than every body.
 
         The ring pixels nearer than every body composite last.  The ring-mask truth is
         the ring pixels in front of the nearest body touching each pixel.
         """
-        # A halo composites against everything it covers by range_km, so its
-        # overlaps demand the same explicit depths the opaque overlaps do.
-        check_halo_ambiguity(self.painted, self.halo_checks)
         maps = self.composite.ring_maps
         if maps is None:
             return
         assert self.ring_pending is not None
-        check_ring_system_ambiguity(
-            self.painted,
-            self.halo_checks,
-            maps.mask[self.frame.frame_box],
-        )
         if self.ring_pending.any():
             self.paint_ring(self.ring_pending)
         assert self.depth_map is not None
@@ -501,12 +300,9 @@ def composite_stack(
 ) -> Composite:
     """Paint the placed bodies and the ring system into the signal plane, far to near.
 
-    The bodies go far to near by range.  A body without a scene range keeps the
-    positional default range, which is only a deterministic placement, never a depth
-    claim: overlapping bodies must all carry a scene range, or the paint raises.
-    Bodies at equal ranges paint in reverse scene order, so the earlier-listed body is
-    the nearer one, as in the near-to-far order.  A ring system with a range goes into
-    the stack pixel by pixel at its own depth, and one without goes in last.
+    The bodies go far to near by range.  Bodies at equal ranges paint in reverse scene
+    order, so the earlier-listed body is the nearer one, as in the near-to-far order.  The
+    ring system goes into the stack pixel by pixel at its own depth.
 
     Parameters:
         frame: The frame whose signal plane is painted in place.
@@ -518,10 +314,6 @@ def composite_stack(
 
     Returns:
         The composite's record for the truth and the per-class layers.
-
-    Raises:
-        spindoctor.sim.scene.errors.SimSceneValidationError: If overlapping objects do
-            not all carry a scene range.
     """
     by_range = sorted(bodies, key=lambda placed: placed.truth['range_km'])
     composite = Composite(
@@ -639,35 +431,3 @@ def _ring_shadow_on(composite: Composite, placed: PlacedBody) -> RingShadowCaste
     if caster is None or placed.body.name_at(placed.index).upper() != caster.planet_name:
         return None
     return caster
-
-
-def _halo_in_frame(halo: HaloScreen, frame_box: tuple[slice, slice]) -> HaloScreen:
-    """The frame's part of a halo screen drawn over the frame and its margin.
-
-    Parameters:
-        halo: The halo screen over the frame and its margin.
-        frame_box: The rows and columns of the screen's planes that hold the frame.
-
-    Returns:
-        The screen over the frame alone, its box clipped to the frame.
-    """
-    rows, cols = frame_box
-    box_v = slice(
-        min(max(halo.box_v.start, rows.start), rows.stop),
-        max(min(halo.box_v.stop, rows.stop), rows.start),
-    )
-    box_u = slice(
-        min(max(halo.box_u.start, cols.start), cols.stop),
-        max(min(halo.box_u.stop, cols.stop), cols.start),
-    )
-    mask = halo.mask[
-        box_v.start - halo.box_v.start : box_v.stop - halo.box_v.start,
-        box_u.start - halo.box_u.start : box_u.stop - halo.box_u.start,
-    ]
-    return HaloScreen(
-        emission=halo.emission[frame_box],
-        transmission=halo.transmission[frame_box],
-        box_v=slice(box_v.start - rows.start, box_v.stop - rows.start),
-        box_u=slice(box_u.start - cols.start, box_u.stop - cols.start),
-        mask=mask,
-    )

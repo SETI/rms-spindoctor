@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import give_bodies_a_range
 
 from spindoctor.sim.instruments.resolvers import resolve_psf_kernel
 from spindoctor.sim.instruments.schema import PowerLawWing
@@ -52,13 +53,15 @@ def _scene(exposure_sec: float, **extra: Any) -> dict[str, Any]:
                 'name': 'EUROPA',
                 'center_v': 300.0,
                 'center_u': 512.0,
-                'semi_a_px': 60.0,
-                'semi_b_px': 60.0,
-                'semi_c_px': 60.0,
+                'semi_a_km': 60.0,
+                'range_km': 166000.0,
+                'semi_b_km': 60.0,
+                'semi_c_km': 60.0,
             }
         ],
     }
     scene.update(extra)
+    give_bodies_a_range(scene)
     return scene
 
 

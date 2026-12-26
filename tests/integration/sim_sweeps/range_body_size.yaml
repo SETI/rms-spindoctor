@@ -1,6 +1,8 @@
 sweep_name: range_body_size
-# Body size shrinking from well-resolved to unnavigable.  Each value is the
-# sphere's semi-axis (its radius) in pixels, so the body is twice that across.
+# Body size shrinking from well-resolved to unnavigable.  Each value is the body's
+# range, which sets its size on the frame: Rhea's mean radius over the range and the
+# camera's angle per pixel is its apparent radius, 65, 45, 30, 20, 10, 6, 3, and 2 px
+# in order, so the body is twice that across.
 # The primary technique transitions BodyLimbNav -> BodyDiscCorrelateNav ->
 # BodyBlobNav as the disc and limb lose resolution.  The smallest body, 4 px
 # across, is below the 5 px BODY_BLOB emission floor and is meant to fail.  It
@@ -10,5 +12,15 @@ sweep_name: range_body_size
 # minimum background size.  This is the technique ladder the range regime
 # exercises.
 base_scene: phase_sweep_regular_body/regular_sphere_base.yaml
-parameters: [bodies.0.semi_a_px, bodies.0.semi_b_px, bodies.0.semi_c_px]
-values: [65.0, 45.0, 30.0, 20.0, 10.0, 6.0, 3.0, 2.0]
+parameters: [bodies.0.range_km]
+values:
+  [
+    1957674.65,
+    2827752.273,
+    4241628.409,
+    6362442.614,
+    12724885.23,
+    21208142.05,
+    42416284.09,
+    63624426.14,
+  ]
