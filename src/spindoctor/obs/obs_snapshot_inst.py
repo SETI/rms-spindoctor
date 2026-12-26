@@ -150,8 +150,6 @@ class HostLabel:
 class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
 
-    _abstract = True
-
     # True on a real frame whose pixels a simulated twin has replaced.  The twin loader
     # sets it; a manual-navigation library entry is operator truth for the real pixels,
     # which a twin does not hold.

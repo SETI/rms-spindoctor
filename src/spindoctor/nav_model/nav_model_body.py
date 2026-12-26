@@ -682,7 +682,6 @@ class NavModelBody(NavModelBodyBase):
     """
 
     _abstract = False
-    inputs = 'spice'
 
     def __init__(
         self,

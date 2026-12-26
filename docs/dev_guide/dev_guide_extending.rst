@@ -160,8 +160,7 @@ Adding a new instrument
 To add an instrument, implement a subclass of
 :class:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst` in ``src/spindoctor/obs/`` that
 provides :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.from_file` and
-any instrument-specific helpers, and that sets ``model_source = 'spice'`` so its
-images are navigated with the models built from SPICE geometry. Update the
+any instrument-specific helpers. Update the
 instrument registry in ``src/spindoctor/obs/__init__.py`` so datasets can resolve
 the instrument class.
 
@@ -171,8 +170,6 @@ the instrument class.
    from spindoctor.support.types import PathLike
 
    class ObsNewInstrument(ObsSnapshotInst):
-       model_source = 'spice'
-
        def __init__(self, obs, *, config=None, **kwargs):
            super().__init__(obs, config=config, **kwargs)
 
@@ -232,11 +229,10 @@ Adding a new NavModel
    :class:`~spindoctor.nav_model.nav_model.NavModel` (or from one of the abstract
    bases such as
    :class:`~spindoctor.nav_model.nav_model_body_base.NavModelBodyBase`).
-2. Set ``inputs`` in the class body: ``'spice'`` if the model works from SPICE
-   geometry and the catalogs, or ``'scene_view'`` if it reads a simulated scene's
-   ``obs.nav_params``. The model is built only for observations whose
-   ``model_source`` matches. A class that leaves it out raises ``TypeError`` as soon
-   as it is defined.
+2. Implement :meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`, which
+   says whether the model is built for an observation (the stars model applies when
+   the observation names a star catalog, the body model when it holds bodies in
+   oops).
 3. Implement :meth:`~spindoctor.nav_model.nav_model.NavModel.create_model`,
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features`, and
    :meth:`~spindoctor.nav_model.nav_model.NavModel.to_annotations`.
@@ -251,10 +247,12 @@ Adding a new NavModel
    from spindoctor.nav_model.nav_model import NavModel
 
    class NavModelNewFeature(NavModel):
-       inputs = 'spice'
-
        def __init__(self, name, obs, *, config=None):
            super().__init__(name, obs, config=config)
+
+       @classmethod
+       def applies_to(cls, obs) -> bool:
+           ...
 
        def create_model(self) -> None:
            ...

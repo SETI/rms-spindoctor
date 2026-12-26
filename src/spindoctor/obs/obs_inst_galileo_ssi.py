@@ -101,8 +101,6 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
     SSI image data.
     """
 
-    model_source = 'spice'
-
     filter: str
     """The filter, as the PDS3 label writes it; absent when no label gives one."""
 
