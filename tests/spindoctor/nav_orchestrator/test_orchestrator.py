@@ -124,6 +124,11 @@ class _FakeStarModel(NavModel):
 
     _abstract = True
 
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
+
     def __init__(self, obs: Any, *, feature_count: int = 1) -> None:
         super().__init__('stars', obs)
         self._feature_count = feature_count
@@ -170,6 +175,11 @@ class _FakeTitanModel(NavModel):
     """
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any, *, reliability: float = 0.0) -> None:
         super().__init__('titan:TITAN', obs)
@@ -222,6 +232,11 @@ class _FakeCoveringBodyModel(NavModel):
     """
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any) -> None:
         """Build the stand-in over an observation.
@@ -818,6 +833,11 @@ class _RaisingModel(NavModel):
 
     _abstract = True
 
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
+
     def __init__(self, obs: Any) -> None:
         super().__init__('raising', obs)
 
@@ -1254,6 +1274,11 @@ class _FakeBodyModel(NavModel):
     """Fake NavModel that emits one BODY_DISC + one BODY_BLOB for one body."""
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any, *, body_name: str = 'TestMoon') -> None:
         super().__init__('body:test', obs)

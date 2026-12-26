@@ -3,8 +3,10 @@ Navigation Models
 =================
 
 :class:`~spindoctor.nav_model.nav_model.NavModel` is the abstract base for
-predicted-scene generators. Each subclass implements three methods:
+predicted-scene generators. Each subclass implements four methods:
 
+- :meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to` — say whether the class
+  builds models for an observation (see below).
 - :meth:`~spindoctor.nav_model.nav_model.NavModel.create_model` — populate the model's
   internal state and :attr:`~spindoctor.nav_model.nav_model.NavModel.metadata` dict.
 - :meth:`~spindoctor.nav_model.nav_model.NavModel.to_features` — return a list of
@@ -17,18 +19,10 @@ predicted-scene generators. Each subclass implements three methods:
 Concrete subclasses self-register via ``__init_subclass__``; abstract
 bases set ``_abstract = True`` to opt out.
 
-A model predicts the scene from one of two kinds of input, and the class attribute
-``inputs`` says which. The models for real images set it to ``'spice'``: they work
-from SPICE geometry and the star, body, and ring catalogs. A model that reads the
-navigator's view of a simulated scene, ``obs.nav_params``, sets it to ``'scene_view'``.
-An observation states which one it can supply in
-``model_source``: ``'spice'`` for the real cameras and ``'scene_view'`` for
-:class:`~spindoctor.obs.obs_inst_sim.ObsSim`.
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` asks each class whether it
 applies to the observation by calling its
-:meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`. The default compares the
-class's ``inputs`` with the observation's ``model_source``, so only a class that overrides
-it has to check what kind of observation it was given. The body model does: it applies to
+:meth:`~spindoctor.nav_model.nav_model.NavModel.applies_to`, which every concrete class
+implements. The body model applies to
 any observation that holds bodies in oops, the body registry of the OOPS geometry library.
 A real camera does, and so does a simulated frame, whose observation registers every body of
 the scene there as an ellipsoid. A body drawn by the renderer as a mesh is registered as the
@@ -46,12 +40,9 @@ with an ``edge_wave`` is predicted as its sharp edge. Every ring system of a sce
 and its range, because the scene is refused otherwise. The production ring model navigates
 every ring system that a simulated frame holds in oops.
 
-Every concrete subclass sets ``inputs`` in its own class body; if it doesn't, defining
-the class raises ``TypeError``. Without this rule, a subclass that left ``inputs`` out
-would quietly inherit its parent's ``'spice'``.
-The production star model overrides the rule too: it applies to any observation that
-names a star catalog (``obs.star_catalog_names``), which a real frame does by its
-configuration and a simulated frame does when its scene has stars.
+The production star model applies to any observation that lists a star catalog
+(``obs.star_catalog_names``), which a real frame does by its configuration and a
+simulated frame does when its scene has stars.
 
 :func:`~spindoctor.nav_model.nav_model.build_models_for_obs` takes only the observation,
 and builds every model from the observation's own configuration, ``obs.config``. The class
