@@ -511,12 +511,13 @@ def test_centroid_fit_masked_refuses_a_center_pinned_at_the_box_bound() -> None:
     assert centroid_fit_masked(box, None, psf_sigma_px=2.0, ignored=ignored, max_core_px=7) is None
 
 
-def _bleeding_star(*, mirrored: bool) -> tuple[np.ndarray, np.ndarray]:
+def _bleeding_star(*, mirrored: bool, last: int = 10) -> tuple[np.ndarray, np.ndarray]:
     """Return an 11x7 box holding a clipped star at (3.3, 3.2) and a column bleed, and its clip.
 
     The bleed is a one-pixel clipped column running five rows below the core, with the
     unclipped skirt of 60 DN beside it; ``mirrored`` also runs it above the core, so the
     bleed is symmetric about the core and the star's center is the middle of the run.
+    ``last`` is the bleed's last row.
     """
     rows = np.arange(12, dtype=np.float64) - 0.5
     cols = np.arange(8, dtype=np.float64) - 0.5
@@ -524,7 +525,7 @@ def _bleeding_star(*, mirrored: bool) -> tuple[np.ndarray, np.ndarray]:
     share_v = np.diff(erf((rows - center_v) / (np.sqrt(2.0) * 0.5))) / 2.0
     share_u = np.diff(erf((cols - 3.2) / (np.sqrt(2.0) * 0.5))) / 2.0
     box = 3.0e5 * share_v[:, None] * share_u[None, :] + 20.0
-    first, last = (1, 10) if mirrored else (5, 10)
+    first = 1 if mirrored else 5
     box[first : last + 1, 3] = 3687.0
     for skirt in (2, 4):
         box[first : last + 1, skirt] = np.maximum(box[first : last + 1, skirt], 800.0)
@@ -546,6 +547,15 @@ def test_bleed_wake_is_the_narrow_run_past_the_core_and_its_skirt_row() -> None:
     _box, clipped = _bleeding_star(mirrored=False)
     wake = _bleed_wake(clipped)
     assert wake is not None
+    assert np.flatnonzero(wake.any(axis=1)).tolist() == [5, 6, 7, 8, 9, 10]
+
+
+def test_bleed_wake_takes_the_unclipped_skirt_row_after_the_run() -> None:
+    """A run that ends inside the box has the unclipped row after it in its wake."""
+    _box, clipped = _bleeding_star(mirrored=False, last=9)
+    wake = _bleed_wake(clipped)
+    assert wake is not None
+    assert not clipped[10].any()
     assert np.flatnonzero(wake.any(axis=1)).tolist() == [5, 6, 7, 8, 9, 10]
 
 
