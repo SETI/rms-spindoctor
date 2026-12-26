@@ -64,7 +64,6 @@ class NavModel(NavBase, ABC):
         for example) opt out by setting ``_abstract: ClassVar[bool] =
         True`` in the class body, and so does any class that is only ever
         constructed directly.
-
         """
         super().__init_subclass__(**kwargs)
         if cls.__dict__.get('_abstract', False):

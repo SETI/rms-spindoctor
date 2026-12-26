@@ -171,30 +171,6 @@ class OopsSeam:
         """The planet's ring plane name, as for a real frame."""
         return f'{planet.lower()}:ring'
 
-    def is_in_oops(self, body_name: str) -> bool:
-        """True: every body of a real frame is in oops."""
-        return True
-
-    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
-        """The oops range, as for a real frame."""
-        return oops_range_km
-
-    def unregistered_bodies(self) -> list[Any]:
-        """No bodies, as for a real frame."""
-        return []
-
-    def body_km_per_pixel(self, body: Any) -> float:
-        """No scale: a real frame has no mesh bodies."""
-        return 0.0
-
-    def body_view(self, body: Any) -> Any:
-        """No view: a real frame has no mesh bodies."""
-        return None
-
-    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[Any]:
-        """No bodies, as for a real frame."""
-        return []
-
     def candidate_bodies(self, config: Config) -> list[str]:
         """The closest planet and its satellites, by the real frame's own default."""
         return ObsSnapshotInst.candidate_bodies(cast(Any, self), config)

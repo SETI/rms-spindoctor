@@ -352,8 +352,6 @@ class ObsSim(ObsSnapshotInst):
     truth is a separate :class:`SimTruth`.
     """
 
-    """Its navigation models build from the scene's navigator view, ``nav_params``."""
-
     nav_params: NavigatorScene
     """The scene's navigator view, typed by the idealized types: all the navigator may
     read."""

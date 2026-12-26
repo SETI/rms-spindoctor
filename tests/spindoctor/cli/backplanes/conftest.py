@@ -45,9 +45,6 @@ class HermeticObs(ObsSnapshotInst):
     recorded on ``inventory_calls``.
     """
 
-    # Every concrete observation class must set this.  The backplane code under
-    # test builds no navigation models, so nothing reads it here.
-
     def __init__(
         self,
         snapshot: Snapshot,
