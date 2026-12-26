@@ -128,7 +128,6 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     'bodies.mesh_n_lon': 48,
     'bodies.mesh_seed': 3,
     'bodies.mesh_detail_octaves': 1,
-    'bodies.pose_euler_deg': [10.0, 20.0, 30.0],
     'bodies.shading': 'gouraud',
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
@@ -196,6 +195,9 @@ _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
 _TRUE_SEMI_A_KM = 15.0
 
+# The probe mesh body's pose, which the navigator's view carries to orient the ellipsoid.
+_POSE_EULER_DEG = [10.0, 20.0, 30.0]
+
 # The probe scene's body that is drawn but withheld from the navigator.
 _WITHHELD_BODY = 'HIDDEN'
 
@@ -228,7 +230,7 @@ def _truth_exercising_scene() -> dict[str, Any]:
                 'mesh_n_lon': _TRUTH_SAMPLES['bodies.mesh_n_lon'],
                 'mesh_seed': _TRUTH_SAMPLES['bodies.mesh_seed'],
                 'mesh_detail_octaves': _TRUTH_SAMPLES['bodies.mesh_detail_octaves'],
-                'pose_euler_deg': list(_TRUTH_SAMPLES['bodies.pose_euler_deg']),
+                'pose_euler_deg': list(_POSE_EULER_DEG),
                 'shading': _TRUTH_SAMPLES['bodies.shading'],
                 'pose_scatter': dict(_TRUTH_SAMPLES['bodies.pose_scatter']),
                 'anti_aliasing': _TRUTH_SAMPLES['bodies.anti_aliasing'],
@@ -485,6 +487,7 @@ def test_idealized_keys_survive_the_filter() -> None:
     assert nav.ring_epoch == 50.0
     assert nav.time == 100.0
     assert (nav.bodies or ())[0].range_km == 500000.0
+    assert (nav.bodies or ())[0].pose_euler_deg == tuple(_POSE_EULER_DEG)
     star = (nav.stars or ())[0]
     assert star.vmag == 4.0
     assert nav.ring_system is not None

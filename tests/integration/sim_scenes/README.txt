@@ -442,7 +442,8 @@ table also states semi_a_km and semi_b_km.  The geometry keys are what the navig
   mesh_detail_octaves  (polyhedral_mesh) the number of bands of higher
                        harmonic degrees, an integer (default 0)
   pose_euler_deg       (polyhedral_mesh) three intrinsic X, Y, Z Euler angles,
-                       in degrees (default [0, 0, 0])
+                       in degrees (default [0, 0, 0]); the navigator orients
+                       the body's ellipsoid by it
 
 The appearance keys are truth, which the navigator never sees:
 
@@ -508,8 +509,8 @@ names them; switching it back to ellipsoid in the same session restores them,
 and a saved mesh scene file doesn't carry them.
 
 The reverse holds too: an ellipsoid body, stated or by default, refuses
-shading, mesh_detail_octaves, and pose_scatter, which the ellipsoid
-renderer would silently ignore.  Switching a mesh body to ellipsoid in the
+shading, mesh_detail_octaves, pose_euler_deg, and pose_scatter, which the
+ellipsoid renderer would silently ignore.  Switching a mesh body to ellipsoid in the
 editor moves those keys out the same way, and switching back restores them.
 
 A body may also carry an optional nav_override mapping. The renderer ignores it
@@ -518,8 +519,9 @@ body from the body params with nav_override overlaid -- the channel that makes
 the navigation geometry diverge from the render geometry. It may set only the
 idealized body keys, and each value it sets must pass the check the same key
 passes on the body, so a center that isn't finite fails validation there too.
-The mesh keys and pose_euler_deg are not idealized: the navigator has no mesh,
-and predicts a polyhedral_mesh body as the ellipsoid of its semi-axes.
+The mesh keys are not idealized: the navigator has no mesh, and predicts a
+polyhedral_mesh body as the ellipsoid of its semi-axes.  pose_euler_deg is
+idealized, because the navigator orients that ellipsoid by it.
 The override never changes the center, so the predicted body stays at the
 unshifted position the planted offset is measured from.
 

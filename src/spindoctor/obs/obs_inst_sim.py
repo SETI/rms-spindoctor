@@ -65,6 +65,7 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.validate import validate_scene
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.shared.lighting import camera_frame_light
+from spindoctor.sim.shared.mesh import pose_body_axes
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -170,13 +171,18 @@ def _body_axes(body: IdealizedBody) -> tuple[Any, Any, Any]:
     """The body's pole, semi-axis b, and semi-axis c as unit vectors in the camera frame.
 
     The camera frame is x along u, y along v, z away from the
-    observer.  The pole starts on +v with semi-axis b on +u and semi-axis c toward the
+    observer.  A body with a ``pose_euler_deg`` is a mesh body, and the mesh renderer's
+    own rotation orients it (:func:`~spindoctor.sim.shared.mesh.pose_body_axes`).
+    Otherwise the pole starts on +v with semi-axis b on +u and semi-axis c toward the
     observer.  The sub-observer longitude turns the body about the pole, carrying the
     point below the observer from the end of semi-axis c toward the end of semi-axis b,
     the sub-observer latitude tips the pole toward the observer, and then the in-plane
     rotation turns all three about the line of sight, the same placement as the image
     renderer's.
     """
+    if body.pose_euler_deg is not None:
+        pose = body.pose_euler_deg
+        return pose_body_axes((float(pose[0]), float(pose[1]), float(pose[2])))
     lat = math.radians(body.sub_observer_lat_deg or 0.0)
     lon = math.radians(body.sub_observer_lon_deg or 0.0)
     rot = math.radians(body.rotation_z or 0.0)
@@ -233,7 +239,8 @@ def build_oops_geometry(
     :meth:`~spindoctor.sim.scene.idealized.NavigatorScene.body_range_km` gives, with the
     radii in km stated by the view or given by the body-shape table.  A body that the
     renderer draws as a mesh is registered the same way, as the ellipsoid of those radii,
-    because the navigator's view has neither a mesh nor a pose.  A scene with a ring system that
+    oriented by the mesh's pose, because the navigator's view has no mesh.  A scene with a
+    ring system that
     :func:`~spindoctor.obs.sim_oops_ring.ring_system_of` returns registers its ring plane
     at the ring system's range, along the line of sight through the ring center.  The
     planet that carries the ring sits at its own range along the line of sight through its

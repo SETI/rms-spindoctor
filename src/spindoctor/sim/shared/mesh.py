@@ -92,6 +92,29 @@ def _rotation_matrix(euler_deg: tuple[float, float, float]) -> NDArrayFloatType:
     return stable_matmul3(stable_matmul3(rz, ry), rx)
 
 
+def pose_body_axes(
+    pose_euler_deg: tuple[float, float, float],
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """The semi-axis directions of a posed body, as unit vectors in the camera frame.
+
+    :func:`render_polyhedral_body` scales the mesh's x axis by semi-axis b, its y axis
+    by semi-axis a (the pole), and its z axis by semi-axis c, and turns the result by the
+    pose.  The turned axes are the columns of the pose's rotation matrix.  The renderer's
+    depth axis points toward the camera, so the returned vectors, in a camera frame whose
+    x axis is u, y axis is v, and z axis points away from the observer, flip that
+    component.  A body whose pose is zero has its pole on +v, semi-axis b on +u, and
+    semi-axis c toward the observer.
+
+    Parameters:
+        pose_euler_deg: The body's orientation as intrinsic X, Y, Z Euler angles, in degrees.
+
+    Returns:
+        The pole (semi-axis a), semi-axis b, and semi-axis c directions.
+    """
+    rot = _rotation_matrix(pose_euler_deg) * np.array([1.0, 1.0, -1.0])[:, np.newaxis]
+    return rot[:, 1], rot[:, 0], rot[:, 2]
+
+
 def _as_float64(arr: NDArrayFloatType) -> NDArrayFloatType:
     """Return ``arr`` as a contiguous float64 array (typing helper)."""
     return np.ascontiguousarray(arr, dtype=np.float64)

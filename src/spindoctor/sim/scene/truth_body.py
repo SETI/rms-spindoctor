@@ -12,8 +12,8 @@ frame and the prediction.
 
 The ellipsoid renderer reads the crater, scattering, texture, and transit keys, and a
 mesh body refuses them (:data:`~spindoctor.sim.scene.fields.MESH_UNSUPPORTED_KEYS`).
-The mesh renderer reads ``shading`` and ``pose_scatter``, and an ellipsoid body refuses
-them (:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the
+The mesh renderer reads ``shading``, ``pose_scatter``, and ``pose_euler_deg``, and an
+ellipsoid body refuses them (:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the
 relief keys.
 
 The constants here are the defaults and limits the renderer and the scene editor read
@@ -266,7 +266,7 @@ class BodyPoseScatter:
     sigma_deg: NonNeg | None = optional(
         'truth',
         "The sigma, in degrees, of a seeded Gaussian added to each of the rendered mesh's "
-        'three Euler angles. The navigator predicts the catalog pose. Zero turns the '
+        'three Euler angles. The navigator orients its ellipsoid by the pose without the scatter. Zero turns the '
         'scatter off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=45.0, decimals=3, step=0.5),
@@ -526,7 +526,6 @@ class Body(IdealizedBody):
         mesh_n_lon: A mesh body's longitude divisions.
         mesh_seed: The seed of a mesh body's shape.
         mesh_detail_octaves: The higher-degree relief bands of a mesh body.
-        pose_euler_deg: A mesh body's orientation, in degrees.
         crater_fill: The fraction of the surface the craters cover.
         crater_min_radius: The smallest crater radius, a fraction of semi-axis a.
         crater_max_radius: The largest crater radius, a fraction of semi-axis a.
@@ -599,13 +598,6 @@ class Body(IdealizedBody):
         "The bands of higher harmonic degrees added to a mesh body's relief. The mesh "
         'needs more longitude divisions to show each band it adds.',
         default=0,
-    )
-    pose_euler_deg: tuple[Float, Float, Float] | None = optional(
-        'truth',
-        "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees.",
-        when_absent='``[0, 0, 0]``',
-        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
-        label='Pose Euler angles (deg)',
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -715,7 +707,7 @@ class Body(IdealizedBody):
     shading: MeshShading | None = optional(
         'truth',
         'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between '
-        "vertices. The navigator's predicted mesh is always shaded flat.",
+        'vertices.',
         default=DEFAULT_SHADING,
     )
     pose_scatter: BodyPoseScatter | None = optional(

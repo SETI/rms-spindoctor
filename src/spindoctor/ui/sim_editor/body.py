@@ -161,7 +161,6 @@ _MESH_ONLY_KEYS = (
     'mesh_n_lat',
     'mesh_n_lon',
     'mesh_seed',
-    'pose_euler_deg',
     *ELLIPSOID_UNSUPPORTED_KEYS,
 )
 # The keys read only for an ellipsoid body: the in-plane rotation, which a mesh's pose

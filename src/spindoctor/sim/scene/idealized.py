@@ -227,7 +227,8 @@ class IdealizedBody:
 
     These are the body's geometry, pose, lighting, and scale, which a real pipeline knows
     from SPICE and shape catalogs.  The navigator predicts every body as an ellipsoid, so
-    the shape of a mesh body, its relief, and its pose are not here.  A body's
+    the shape of a mesh body and its relief are not here, but its pose is: a real pipeline
+    takes a body's orientation from SPICE.  A body's
     ``nav_override`` is this type too: it holds the values the navigator is given in place
     of the body's, and each key it leaves out keeps the body's value, so no key is required
     there.
@@ -243,6 +244,7 @@ class IdealizedBody:
         sub_observer_lat_deg: The sub-observer latitude, in degrees.
         sub_observer_lon_deg: An ellipsoid body's turn about its pole, as the sub-observer
             longitude, in degrees.
+        pose_euler_deg: A mesh body's orientation, in degrees.
         range_km: The body's distance from the observer, in km.
         ellipsoid_rms_residual_km: The RMS deviation of the body's limb from its
             best-fit ellipsoid, in km, as the navigator's body definitions state it.
@@ -330,6 +332,15 @@ class IdealizedBody:
         default=0.0,
         editor=EditorHint(minimum=-360.0, maximum=360.0, decimals=1),
         label='Sub-observer longitude (deg)',
+    )
+    pose_euler_deg: tuple[Float, Float, Float] | None = optional(
+        'idealized',
+        "A mesh body's orientation, as intrinsic X, Y, and Z Euler angles in degrees. The "
+        "navigator orients the body's ellipsoid by it, with semi-axis b along the mesh's x "
+        'axis, semi-axis a along its y axis, and semi-axis c along its z axis.',
+        when_absent='``[0, 0, 0]``',
+        editor=EditorHint(minimum=0.0, maximum=360.0, decimals=1),
+        label='Pose Euler angles (deg)',
     )
     range_km: Positive | None = optional(
         'idealized',

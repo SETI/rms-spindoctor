@@ -277,7 +277,9 @@ predictions from the scene's published geometry through oops and share no outlin
 projection, or flux routine with the renderer, so a recovery test through them can detect an
 error in the renderer's. A body that the renderer draws as a polyhedral mesh is registered in
 oops as the ellipsoid of its semi-axes, because the navigator's view of the scene holds no
-mesh, relief, or pose. The navigator therefore predicts a mesh body as a smooth, unrotated
+mesh or relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
+as a real frame takes a body's orientation from the kernels, so the semi-axes lie along
+the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
 mismatch that a mesh scene measures. A body named in the body-shape table takes the table's
 radii, and a body the table does not hold takes the semi-axes in kilometers that the scene
@@ -311,7 +313,7 @@ catalog positions and magnitudes, and the per-star ``navigable`` flag.
 pointing offset and roll, the RNG realization, the noise and stray-light blocks,
 crater terrain and the limb-relief field, the surface photometric law and
 opposition surge, the albedo and disc textures and transiting moons and their
-shadows, the mesh shape, relief, tessellation, pose, shading mode, and per-frame pose scatter, the per-star PSF
+shadows, the mesh shape, relief, tessellation, shading mode, and per-frame pose scatter, the per-star PSF
 anomaly and planted catalog error, the background sky, the ``nav_override``
 channel, and the per-body ``navigable`` flag. **Test-only** keys are the
 scene's declared navigation outcome (the ``expected`` block), read only by the
@@ -2929,9 +2931,9 @@ production body model predicts an ellipsoid body as a Lambert disc, so every one
 plants a known model error the technique must survive. The default lunar-Lambert
 law is one of them below about 104 degrees phase, where it is not yet Lambert. The
 navigator predicts a
-mesh body as the ellipsoid of its semi-axes, because the mesh, its relief, and its pose
-are truth keys. A mesh body's shape, limb relief, ``shading``, and ``pose_scatter`` are
-among the errors it plants.
+mesh body as the ellipsoid of its semi-axes, oriented by the mesh's pose, because the
+mesh and its relief are truth keys while the pose is an idealized key. A mesh body's
+shape, limb relief, ``shading``, and ``pose_scatter`` are among the errors it plants.
 
 **The modules.** :func:`~spindoctor.sim.render.bodies.render.render_single_body` reads
 ``shape_model`` and sends the body to the mesh renderer or down the ellipsoid path,
@@ -3791,7 +3793,7 @@ Mesh shading, detail, relief, and pose scatter
 ----------------------------------------------
 
 The mesh renderer builds an irregular polyhedron that the navigator never sees: it predicts
-the ellipsoid of the body's semi-axes instead (the primitives live in the shared
+the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the primitives live in the shared
 :mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
 Each vertex sits at radius ``1 + mesh_lumpiness * h(u)`` along its unit direction
@@ -3866,8 +3868,8 @@ prediction consumes:
   body-fixed coordinates so the terrain rotates with the pose.
 - ``pose_scatter`` (truth): a seeded per-frame Gaussian perturbation
   (``sigma_deg`` per Euler axis) added to the *rendered* pose only. The
-  navigator predicts an unrotated ellipsoid, so the drawn rotation is a known-wrong
-  rotation state; the draw is recorded in the render truth as
+  navigator orients its ellipsoid by the pose without the scatter, so the drawn rotation
+  is a known-wrong rotation state; the draw is recorded in the render truth as
   ``pose_scatter_drawn_deg``.
 
 The non-Lambert photometric laws, opposition surge, crater carving, limb
@@ -3888,12 +3890,12 @@ builds the refusal. The sim editor reads the list: on a mesh body it grays out
 each of these keys, with the reason in its tooltip, and a key that the body sets
 stays set, with the refusal shown in the body's panel (see :ref:`sim-gui`).
 
-The reverse rule holds too. The validator rejects the three
-mesh-only appearance keys, ``shading``, ``mesh_detail_octaves``, and
-``pose_scatter``, on an ellipsoid body, including a body that doesn't state a
+The reverse rule holds too. The validator rejects the mesh-only
+keys ``shading``, ``mesh_detail_octaves``, ``pose_euler_deg``, and
+``pose_scatter`` on an ellipsoid body, including a body that doesn't state a
 ``shape_model``. The ellipsoid renderer would silently ignore them. That list is
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
-grays them out on an ellipsoid body, with the mesh's shape and pose keys.
+grays them out on an ellipsoid body, with the mesh's shape keys.
 
 Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
 paths (an oversampled scene already resolves the limb on its own grid).
@@ -5556,8 +5558,8 @@ facets on a large body.
 The truth-side body keys never reach the navigator, which predicts each body as
 described in :ref:`sim-body-renderer`. The ellipsoid renderer reads the crater,
 photometry, texture, transit, and ``atmosphere`` keys, and a ``polyhedral_mesh`` body
-refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading`` and
-``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
+refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading``,
+``pose_euler_deg``, and ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
 ``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,

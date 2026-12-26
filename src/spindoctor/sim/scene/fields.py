@@ -92,15 +92,16 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
 
 
 # Body keys only the polyhedral-mesh render path consumes: the rasterizer's
-# smooth-shading mode, the higher-degree relief bands added to the mesh, and the
-# per-frame pose error.  The ellipsoid renderer never reads them, so the
-# validator refuses all of them on an ellipsoid body (a body without a
-# shape_model is one).  The sim editor reads
+# smooth-shading mode, the higher-degree relief bands added to the mesh, the pose
+# (an ellipsoid body has its own orientation keys), and the per-frame pose error.
+# The ellipsoid renderer never reads them, so the validator refuses all of them on an
+# ellipsoid body (a body without a shape_model is one).  The sim editor reads
 # this table too: switching a body to an ellipsoid moves these keys out of the
 # scene.
 ELLIPSOID_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'shading',
     'mesh_detail_octaves',
+    'pose_euler_deg',
     'pose_scatter',
 )
 
