@@ -28,7 +28,7 @@ def _drawing(projection: RingProjection) -> RingDrawing:
 
 
 def test_an_orthographic_view_needs_no_exact_radius() -> None:
-    """The neighbor model is exact for an orthographic view, so the drawing carries None."""
+    """An orthographic view takes the neighbor model, so the drawing carries None."""
     assert exact_radius_of(_drawing(RingProjection(30.0, 0.0))) is None
 
 
