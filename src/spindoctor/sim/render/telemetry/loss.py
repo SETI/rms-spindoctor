@@ -51,7 +51,7 @@ from spindoctor.sim.render.detector.chain import keep_off_marker
 from spindoctor.sim.render.detector.params import CalibrationMap, ColumnIndex
 from spindoctor.sim.render.feature_loci import FeatureLoci, choose_pixels, choose_rows
 from spindoctor.sim.render.telemetry.lossless import block_bits, pair_cuts
-from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'TelemetryApplier',
@@ -91,9 +91,11 @@ class TelemetryContext:
         protect: The commanded truth window's ``(v0, v1, u0, u1)`` rectangle, which
             compression and the block and line losses leave clean, or None.  The
             ``truth_window`` applier sets it, ahead of every mode that reads it.
-        mark_positions: The reseau marks' ``(v, u)`` positions on the grid the frame is on, for
-            a frame on its camera's raw grid, or None for a frame on its product grid, where
-            the mode reads the camera's table.
+        raw_grid: Whether the frame is on its camera's raw grid, where the reseau mode reads
+            the raw columns of its positions table rather than the product-grid columns.
+        covered: Which pixels of the product grid the raw frame's resample covered, or None
+            where every pixel is covered.  The modes that write values of their own (line
+            garble, pixel spikes) leave an uncovered pixel at the missing-data marker.
     """
 
     marker_dn: float
@@ -103,7 +105,8 @@ class TelemetryContext:
     adversarial: bool
     binning: int
     protect: tuple[int, int, int, int] | None = None
-    mark_positions: NDArrayFloatType | None = None
+    raw_grid: bool = False
+    covered: NDArrayBoolType | None = None
 
 
 # A telemetry applier: it changes the frame in place and returns the mode's truth record.
@@ -725,7 +728,9 @@ def apply_line_garble(
     Reed-Solomon overflow).  The garbage stays inside the instrument's ADC word
     (``dn_ceiling``), so an 8-bit camera never carries a 12-bit garbage value.
     The garbage is drawn in transmitted DN; on a calibrated frame
-    (``calibration`` given) it is written as its I/F, kept off ``marker_dn``.
+    (``calibration`` given) it is written as its I/F, kept off ``marker_dn``.  On a frame
+    with an uncovered border the garbage fills only the covered pixels, the record's
+    ``garble_from`` is the first of them, and a line with none is omitted.
     """
     expected_events = float(cfg['expected_events'])
     size_v, size_u = signal.shape
@@ -737,10 +742,14 @@ def apply_line_garble(
     for row in rows.tolist():
         k = int(rng.integers(0, size_u))
         garbage = rng.uniform(0.0, ctx.dn_ceiling, size=size_u - k)
-        signal[row, k:] = _as_valid_frame(
-            garbage, ctx.calibration, ctx.marker_dn, columns=slice(k, None)
+        keep = np.ones(size_u - k, dtype=bool) if ctx.covered is None else ctx.covered[row, k:]
+        if not keep.any():
+            continue
+        columns = k + np.flatnonzero(keep)
+        signal[row, columns] = _as_valid_frame(
+            garbage[keep], ctx.calibration, ctx.marker_dn, columns=columns
         )
-        garbled.append({'row': int(row), 'garble_from': k})
+        garbled.append({'row': int(row), 'garble_from': int(columns[0])})
     return {'lines': garbled}
 
 
@@ -759,7 +768,8 @@ def apply_pixel_spikes(
     are bounded by ``dn_ceiling``, so an 8-bit camera never spikes above 255.
     Both act on the transmitted DN; on a calibrated frame (``calibration``
     given) the pixel's I/F is mapped back to DN first and the result written as
-    its I/F, kept off ``marker_dn``.
+    its I/F, kept off ``marker_dn``.  On a frame with an uncovered border the spikes fall
+    only on covered pixels, and the record lists the pixels changed.
     """
     expected_events = float(cfg['expected_events'])
     model = str(cfg['amplitude'])
@@ -770,12 +780,22 @@ def apply_pixel_spikes(
     vs, us = choose_pixels(ctx.loci, n, (size_v, size_u), rng, adversarial=ctx.adversarial)
     if model == 'bitflip':
         bits = (1 << rng.integers(0, _word_bits(ctx.dn_ceiling), size=vs.size)).astype(np.int64)
+        values = None
+    else:
+        bits = None
+        values = rng.uniform(0.0, ctx.dn_ceiling, size=vs.size)
+    # A pixel the resample left uncovered stays at the marker, and the record omits it.
+    if ctx.covered is not None:
+        keep = ctx.covered[vs, us]
+        vs, us = vs[keep], us[keep]
+        bits = None if bits is None else bits[keep]
+        values = None if values is None else values[keep]
+    if bits is not None:
         current = np.rint(_as_dn(signal[vs, us], ctx.calibration, columns=us)).astype(np.int64)
         flipped = np.minimum((current ^ bits).astype(np.float64), ctx.dn_ceiling)
         signal[vs, us] = _as_valid_frame(flipped, ctx.calibration, ctx.marker_dn, columns=us)
-    else:
-        draws = rng.uniform(0.0, ctx.dn_ceiling, size=vs.size)
-        signal[vs, us] = _as_valid_frame(draws, ctx.calibration, ctx.marker_dn, columns=us)
+    elif values is not None:
+        signal[vs, us] = _as_valid_frame(values, ctx.calibration, ctx.marker_dn, columns=us)
     pixels = [[int(v), int(u)] for v, u in zip(vs.tolist(), us.tolist(), strict=True)]
     return {'pixels': pixels}
 

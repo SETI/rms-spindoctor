@@ -108,18 +108,21 @@ def apply_compression_dct(
 
 
 @functools.cache
-def reseau_positions(name: str) -> NDArrayFloatType:
-    """The reseau mark positions of one camera on its archive product's grid.
+def reseau_positions(name: str, *, raw: bool = False) -> NDArrayFloatType:
+    """The reseau mark positions of one camera on its archive product's grid or its raw grid.
 
     Parameters:
         name: The table's name, the camera's instrument entry (``'vgiss_2_nac'``);
             its file is ``<name>.csv`` in :data:`RESEAU_DIR`.
+        raw: Whether to read the marks' raw-grid columns rather than the product-grid
+            columns.
 
     Returns:
         A ``(marks, 2)`` array of array-index ``(v, u)`` positions in numbered order.
     """
     table = np.loadtxt(RESEAU_DIR / f'{name}.csv', delimiter=',', skiprows=1, ndmin=2)
-    return np.asarray(table[:, 1:3], dtype=np.float64)
+    columns = slice(3, 5) if raw else slice(1, 3)
+    return np.asarray(table[:, columns], dtype=np.float64)
 
 
 def apply_reseau_scars(
@@ -143,8 +146,8 @@ def apply_reseau_scars(
         cfg: The resolved mode config (``probability``, ``positions``,
             ``patch_radius_px``, ``mark_count``).
         rng: The mode's seeded generator (for the activation draw).
-        ctx: The stage's shared context, whose mark positions, on a frame on its camera's raw
-            grid, replace the camera's table of the product grid.
+        ctx: The stage's shared context, which says whether the frame is on its camera's raw
+            grid, where the table's raw columns are the marks' positions.
 
     Returns:
         The realized scar geometry for the truth record.
@@ -155,11 +158,7 @@ def apply_reseau_scars(
     radius = int(cfg['patch_radius_px'])
     if radius <= 0:
         return {'active': False, 'marks': 0}
-    points = (
-        reseau_positions(str(cfg['positions']))
-        if ctx.mark_positions is None
-        else ctx.mark_positions
-    )
+    points = reseau_positions(str(cfg['positions']), raw=ctx.raw_grid)
     mark_count = int(cfg['mark_count'])
     if len(points) > mark_count:
         keep = np.linspace(0, len(points) - 1, mark_count).round().astype(int)

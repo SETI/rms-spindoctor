@@ -26,7 +26,7 @@ of transmission:
    this stage, and its ``reseau_scars`` and ``despike`` act first, on the raw grid, where
    the archive applies them.  The frame is then resampled to the product grid, which leaves
    the border the raw frame does not cover at the missing-data marker, and the other modes
-   act on the product grid.
+   act on the product grid; line garble and pixel spikes write only to covered pixels.
 
 After the loop come the missing-data markers: the generic per-pixel
 ``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an
@@ -156,13 +156,15 @@ def apply_telemetry(frame: SimFrame) -> None:
     # of the archive first, then the resample to the product grid, then the other modes.
     names = list(modes)
     rmap = frame.raw_grid
+    covered = None
     if rmap is not None:
         raw_names = [name for name in names if name in RAW_GRID_MODES]
         names = [name for name in names if name not in RAW_GRID_MODES]
-        apply_modes(raw_names, make_context(mark_positions=rmap.marks_raw))
+        apply_modes(raw_names, make_context(raw_grid=True))
         frame.signal = resample_to_geomed(frame.signal, rmap, fill=marker_dn)
         frame.raw_grid = None
-    apply_modes(names, make_context())
+        covered = rmap.covered
+    apply_modes(names, make_context(covered=covered))
 
     # The generic missing-data markers.
     _apply_missing_data_markers(frame, dp.missing_data_rate, marker_dn, random_seed)
