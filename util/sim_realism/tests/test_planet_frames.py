@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import zlib
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -14,10 +16,13 @@ import util.sim_realism.planet_frames_cassini as cassini_module
 import util.sim_realism.planet_frames_galileo as galileo_module
 import util.sim_realism.planet_frames_newhorizons as lorri_module
 import util.sim_realism.planet_frames_voyager as voyager_module
+from util.sim_realism.disc_profile import DiscPixels, LimbShift
 from util.sim_realism.planet_frames import (
     BIN_EDGES_DEG,
     PICKS_PER_BIN,
+    CurveFrame,
     PlanetFrame,
+    build_curve,
     classify,
     coverage_table,
     epoch_in_windows,
@@ -30,7 +35,12 @@ from util.sim_realism.planet_frames import (
 from util.sim_realism.planet_frames_cassini import read_cassini_frames
 from util.sim_realism.planet_frames_galileo import read_galileo_frames
 from util.sim_realism.planet_frames_newhorizons import read_lorri_frames
-from util.sim_realism.planet_frames_voyager import read_voyager_frames
+from util.sim_realism.planet_frames_voyager import (
+    measure_voyager_frame,
+    moon_candidates,
+    read_voyager_frames,
+    saturation_on_geomed_grid,
+)
 
 _WINDOWS = {'VGISS': [(datetime(1979, 1, 1), datetime(1979, 12, 31))]}
 
@@ -158,8 +168,17 @@ def test_a_frame_that_suits_no_class_is_left_out_for_geometry() -> None:
     assert unusable_reason(_frame(min_emission_deg=50.0), _WINDOWS) == 'geometry'
 
 
+def _hours_after_start(hours: float) -> str:
+    """An ISO time the given hours after 1979-03-01."""
+    return (datetime(1979, 3, 1) + timedelta(hours=hours)).isoformat()
+
+
 def _frames_at(phases: list[float], **changes: Any) -> list[PlanetFrame]:
-    return [_frame(image_id=f'C{i}', phase_deg=phase, **changes) for i, phase in enumerate(phases)]
+    """Frames at the phases, an hour apart in time."""
+    return [
+        _frame(image_id=f'C{i}', phase_deg=phase, time=_hours_after_start(i), **changes)
+        for i, phase in enumerate(phases)
+    ]
 
 
 def test_a_bin_takes_at_most_five_frames_spread_over_its_phase() -> None:
@@ -326,6 +345,7 @@ def test_a_voyager_frame_with_a_calib_product_is_calibrated(
         **{k: v * 2 for k, v in _SUMMARY_VALUES.items()},
     )
     index = _table(
+        VOLUME_ID=['VGISS_5115'] * 3,
         FILE_SPECIFICATION_NAME=[
             'DATA/C1XX/C100_CALIB.LBL',
             'DATA/C1XX/C100_RAW.LBL',
@@ -356,6 +376,7 @@ def test_a_voyager_frame_whose_summary_is_masked_is_dropped(
     )
     summary.column_masks['MINIMUM_INCIDENCE_ANGLE'][0] = True
     index = _table(
+        VOLUME_ID=['VGISS_8207'],
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         INSTRUMENT_HOST_NAME=['VOYAGER 2'],
         INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
@@ -377,6 +398,7 @@ def test_a_voyager_disc_radius_comes_from_the_resolution_at_its_center(
         **_SUMMARY_VALUES,
     )
     index = _table(
+        VOLUME_ID=['VGISS_8207'],
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         INSTRUMENT_HOST_NAME=['VOYAGER 2'],
         INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
@@ -510,3 +532,308 @@ def test_a_lorri_frame_takes_its_width_from_its_binning(
     assert frames['lor_1_sci'].frame_px == 1024
     assert frames['lor_2_sci'].frame_px == 256
     assert 'lor_3_sci' not in frames
+
+
+def test_picks_in_a_bin_are_at_least_ten_minutes_apart() -> None:
+    """Frames a minute apart in time in a 15 to 30 degree bin give picks 10 minutes apart."""
+    frames = [
+        _frame(
+            image_id=f'C{i}',
+            phase_deg=15.0 + 0.5 * i,
+            time=(datetime(1979, 3, 1) + timedelta(minutes=i * (1 if i < 20 else 30))).isoformat(),
+        )
+        for i in range(25)
+    ]
+    chosen = pick_frames(frames)[1][0]
+    times = sorted(datetime.fromisoformat(f.time) for f in chosen)
+    assert len(chosen) == PICKS_PER_BIN
+    assert all((b - a).total_seconds() >= 600.0 for a, b in pairwise(times))
+
+
+def test_picks_take_the_farthest_in_time_when_no_later_frame_is_far_enough() -> None:
+    """Ten frames within 10 minutes of each other still give five picks."""
+    frames = [
+        _frame(
+            image_id=f'C{i}',
+            phase_deg=15.0 + 0.5 * i,
+            time=(datetime(1979, 3, 1) + timedelta(seconds=30 * i)).isoformat(),
+        )
+        for i in range(10)
+    ]
+    chosen = pick_frames(frames)[1][0]
+    assert len({f.image_id for f in chosen}) == PICKS_PER_BIN
+
+
+def test_a_spacing_of_zero_picks_by_phase_alone() -> None:
+    """With no spacing, frames in one second give the evenly spread phases."""
+    frames = [
+        _frame(image_id=f'C{i}', phase_deg=15.0 + 0.5 * i, time='1979-03-01T00:00:00')
+        for i in range(9)
+    ]
+    chosen = pick_frames(frames, min_spacing_s=0.0)[1][0]
+    assert [f.phase_deg for f in chosen] == [15.0, 16.0, 17.0, 18.0, 19.0]
+
+
+def test_a_frame_without_a_time_keeps_no_spacing() -> None:
+    """Frames whose time is empty are picked by phase as if far apart."""
+    frames = [_frame(image_id=f'C{i}', phase_deg=15.0 + 0.5 * i, time='') for i in range(9)]
+    chosen = pick_frames(frames)[1][0]
+    assert [f.phase_deg for f in chosen] == [15.0, 16.0, 17.0, 18.0, 19.0]
+
+
+def test_a_voyager_frame_carries_the_path_of_its_geomed_product(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The volume and folder of the index row and the image ID give the GEOMED path."""
+    summary = _table(
+        FILE_SPECIFICATION_NAME=['DATA/C16XX/C1632653_RAW.LBL'],
+        TARGET_NAME=['JUPITER'],
+        **_SUMMARY_VALUES,
+    )
+    index = _table(
+        VOLUME_ID=['VGISS_5115'],
+        FILE_SPECIFICATION_NAME=['DATA/C16XX/C1632653_RAW.LBL'],
+        SPACECRAFT_NAME=['VOYAGER 1'],
+        INSTRUMENT_NAME=['WIDE ANGLE CAMERA'],
+        FILTER_NAME=['ORANGE'],
+        EXPOSURE_DURATION=[0.36],
+        IMAGE_TIME=['1979-03-03T10:03:47'],
+    )
+    _fake_reader(monkeypatch, voyager_module, {'summary': summary, 'index': index})
+    frame = read_voyager_frames(Path('.'), 'JUPITER')[0]
+    assert frame.product == 'VGISS_5xxx/VGISS_5115/DATA/C16XX/C1632653_GEOMED.IMG'
+
+
+def _curve_frame(
+    name: str, phase: float, *, rank: int = 0, k: float = 0.85, coefficient: float = 0.6,
+    margin: float = 4.0,
+) -> CurveFrame:  # fmt: skip
+    """A measured frame whose pixels follow Minnaert's law at ``k`` with a little scatter."""
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    inc = rng.uniform(5.0, 80.0, 3000)
+    em = rng.uniform(5.0, 80.0, 3000)
+    mu0, mu = np.cos(np.radians(inc)), np.cos(np.radians(em))
+    iof = coefficient * mu0**k * mu ** (k - 1.0) * np.exp(rng.normal(0.0, 0.01, 3000))
+    pixels = DiscPixels(LimbShift(ok=True, n=100), margin, 1, 1, 0, phase, inc, em, iof)
+    return CurveFrame(name, rank, pixels)
+
+
+def _bin_frames(low: float, count: int, **changes: Any) -> list[CurveFrame]:
+    """``count`` frames inside the bin that starts at ``low`` degrees, with their ranks."""
+    return [_curve_frame(f'{low}_{i}', low + 1.0 + i, rank=i, **changes) for i in range(count)]
+
+
+def test_a_curves_exponent_is_the_median_free_exponent_of_its_frames() -> None:
+    """Frames drawn with k = 0.7 give a curve with k = 0.7."""
+    curve = build_curve(_bin_frames(15.0, 3, k=0.7))
+    assert curve is not None
+    assert curve.k == pytest.approx(0.7)
+
+
+def test_a_bins_coefficient_is_the_median_of_its_frames() -> None:
+    """Frames of K 0.5, 0.6, and 0.9 give a bin value of 0.6."""
+    frames = [
+        _curve_frame(f'f{i}', 20.0 + i, rank=i, coefficient=c)
+        for i, c in enumerate([0.5, 0.6, 0.9])
+    ]
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.bins[0].coefficient == pytest.approx(0.6, abs=0.002)
+
+
+def test_a_bin_with_two_frames_is_not_in_the_curve() -> None:
+    """The bin of 2 frames lies outside the run of the bins that have 3."""
+    curve = build_curve([*_bin_frames(15.0, 3), *_bin_frames(30.0, 3), *_bin_frames(45.0, 2)])
+    assert curve is not None
+    assert [(b.phase_min_deg, b.phase_max_deg) for b in curve.bins] == [(15.0, 30.0), (30.0, 45.0)]
+
+
+def test_the_curve_takes_the_longest_run_of_bins_and_lists_every_run() -> None:
+    """Runs of 1 and 2 bins give the run of 2, and both runs are reported."""
+    curve = build_curve([*_bin_frames(15.0, 3), *_bin_frames(60.0, 3), *_bin_frames(75.0, 3)])
+    assert curve is not None
+    assert [b.phase_min_deg for b in curve.bins] == [60.0, 75.0]
+    assert [r[2] for r in curve.runs] == [1, 2]
+
+
+def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
+    """Seven valid frames in a bin leave the two of the highest rank out."""
+    curve = build_curve(_bin_frames(15.0, 7))
+    assert curve is not None
+    assert curve.bins[0].frames == PICKS_PER_BIN
+    assert curve.bins[0].image_ids == tuple(f'15.0_{i}' for i in range(5))
+
+
+def test_a_frame_over_the_limb_margin_limit_gives_way_to_a_backup() -> None:
+    """A frame with a 20 px margin is rejected and the sixth frame takes its place."""
+    frames = _bin_frames(15.0, 6)
+    frames[0] = _curve_frame('15.0_0', 16.0, rank=0, margin=20.0)
+    curve = build_curve(frames)
+    assert curve is not None
+    assert curve.rejected == {'15.0_0': 'poor_fit'}
+    assert '15.0_5' in curve.bins[0].image_ids
+
+
+def test_a_one_bin_curve_pools_its_run_between_the_rounded_phase_limits() -> None:
+    """Two bins' frames at 14.2 to 16.4 degrees form one bin, edges 14.2 and 16.4."""
+    frames = [
+        *(_curve_frame(f'a{i}', 14.2 + 0.3 * i, rank=i) for i in range(3)),
+        *(_curve_frame(f'b{i}', 15.2 + 0.6 * i, rank=i) for i in range(3)),
+    ]
+    curve = build_curve(frames, one_bin=True)
+    assert curve is not None
+    assert len(curve.bins) == 1
+    assert curve.bins[0].frames == 6
+    assert curve.bins[0].phase_min_deg == pytest.approx(14.2)
+    assert curve.bins[0].phase_max_deg == pytest.approx(16.4)
+
+
+def test_the_measured_range_runs_from_the_first_bins_least_to_the_last_bins_greatest() -> None:
+    """The range is the first bin's smallest and the last bin's largest phase."""
+    curve = build_curve([*_bin_frames(15.0, 3), *_bin_frames(30.0, 3)])
+    assert curve is not None
+    assert curve.measured_min_deg == 16.0
+    assert curve.measured_max_deg == 33.0
+
+
+def test_no_frames_give_no_curve() -> None:
+    """With no frame there is no curve."""
+    assert build_curve([]) is None
+
+
+def _affine_tiepoints(low: float = 1.0, high: float = 1000.0) -> np.ndarray:
+    """Reseau marks of a mapping from an 800 px raw frame to the 1000 px GEOMED grid."""
+    out = np.linspace(low, high, 11)
+    lines, samples = np.meshgrid(out, out, indexing='ij')
+    raw_lines = (lines - 0.5) / 1.25 + 0.5
+    raw_samples = (samples - 0.5) / 1.25 + 0.5
+    return np.column_stack([lines.ravel(), samples.ravel(), raw_lines.ravel(), raw_samples.ravel()])
+
+
+def test_a_saturated_block_lands_at_its_scaled_place_on_the_geomed_grid() -> None:
+    """A 20 px block at raw rows and columns 100 to 119 covers GEOMED 125 to 149."""
+    raw = np.zeros((800, 800), dtype=bool)
+    raw[100:120, 100:120] = True
+    mask = saturation_on_geomed_grid(raw, _affine_tiepoints())
+    assert mask.shape == (1000, 1000)
+    assert mask[137, 137]
+    assert not mask[100, 100]
+    assert not mask[500, 500]
+    assert 25 * 25 <= mask.sum() <= 28 * 28
+
+
+def test_a_pixel_outside_the_reseau_marks_takes_the_nearest_mark() -> None:
+    """Marks from 200 to 800 map the corner from the nearest mark, at raw 160."""
+    raw = np.zeros((800, 800), dtype=bool)
+    raw[150:170, 150:170] = True
+    mask = saturation_on_geomed_grid(raw, _affine_tiepoints(200.0, 800.0))
+    assert mask[5, 5]
+    assert not mask[900, 900]
+
+
+def _frame_of_product(**changes: Any) -> PlanetFrame:
+    """A Voyager frame with a product path."""
+    return _frame(product='VGISS_5xxx/VGISS_5115/DATA/C16XX/C1632653_GEOMED.IMG', **changes)
+
+
+def test_a_frame_whose_labels_give_no_if_factor_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The observation class raises ValueError without an I/F factor, and the frame is left out."""
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError('no label of the image gives an I/F factor; Voyager ISS images ...')
+
+    monkeypatch.setattr('spindoctor.obs.ObsVoyagerISS.from_file', staticmethod(refuse))
+    result = measure_voyager_frame(_frame_of_product(), Path('/volumes'))
+    assert result.reason == 'no_if_factor'
+    assert result.pixels is None
+
+
+def test_another_value_error_of_the_observation_class_is_not_hidden(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ValueError that is not about the I/F factor reaches the caller."""
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError('the label is damaged')
+
+    monkeypatch.setattr('spindoctor.obs.ObsVoyagerISS.from_file', staticmethod(refuse))
+    with pytest.raises(ValueError, match='the label is damaged'):
+        measure_voyager_frame(_frame_of_product(), Path('/volumes'))
+
+
+def _fake_spice(
+    monkeypatch: pytest.MonkeyPatch, positions: dict[tuple[str, str], tuple[float, float, float]]
+) -> None:
+    """Make ``cspyce.spkpos`` return positions by target and observer, and refuse the rest."""
+    import cspyce
+
+    def spkpos(target: str, _et: float, _frame: str, _abcorr: str, observer: str) -> Any:
+        try:
+            return np.array(positions[(target, observer)]), 0.0
+        except KeyError:
+            raise RuntimeError(f'no kernel data for {target}') from None
+
+    monkeypatch.setattr(cspyce, 'spkpos', spkpos)
+
+
+_PLANET = ('JUPITER', 'VOYAGER 1')
+_SUN = ('SUN', 'JUPITER')
+
+
+def test_a_moon_between_the_camera_and_the_planet_is_a_front_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A moon on the line to a planet 1e6 km away, at 5e5 km, may cover the disc."""
+    _fake_spice(
+        monkeypatch,
+        {
+            _PLANET: (1e6, 0, 0),
+            _SUN: (-1e8, 0, 0),
+            ('IO', 'VOYAGER 1'): (5e5, 0, 0),
+            ('IO', 'JUPITER'): (-5e5, 0, 0),
+        },
+    )
+    front, _ = moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0)
+    assert front == ['IO']
+
+
+def test_a_moon_beyond_the_planet_is_not_a_front_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A moon behind the planet cannot cover its disc."""
+    _fake_spice(
+        monkeypatch,
+        {
+            _PLANET: (1e6, 0, 0),
+            _SUN: (-1e8, 0, 0),
+            ('IO', 'VOYAGER 1'): (1.5e6, 0, 0),
+            ('IO', 'JUPITER'): (5e5, 0, 0),
+        },
+    )
+    front, _ = moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0)
+    assert front == []
+
+
+def test_a_moon_between_the_sun_and_the_planet_is_a_shadow_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A moon on the Sun's side within the planet's radius of the axis shadows the disc."""
+    _fake_spice(
+        monkeypatch,
+        {
+            _PLANET: (1e6, 0, 0),
+            _SUN: (-1e8, 0, 0),
+            ('IO', 'VOYAGER 1'): (1e6, 3e5, 0),
+            ('IO', 'JUPITER'): (-4e5, 3e4, 0),
+        },
+    )
+    _, shadow = moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0)
+    assert shadow == ['IO']
+
+
+def test_a_moon_the_kernels_lack_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A moon with no kernel data is neither a front nor a shadow candidate."""
+    _fake_spice(monkeypatch, {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0)})
+    assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == ([], [])

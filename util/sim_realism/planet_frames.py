@@ -4,13 +4,16 @@ The Minnaert curve of Saturn's row in the albedo table was measured on calibrate
 the disc, chosen from the geometry summary tables by the rules below.  This module applies
 the same rules to any planet and any mission whose holdings carry a summary table of the
 planet, so the curve of Jupiter, Uranus, or Neptune is measured on frames chosen the same
-way.  It reads the index and summary tables with ``pdstable`` and does not load an image.
+way.  It reads the index and summary tables with ``pdstable``; the measurement of a
+picked frame is in ``disc_profile`` and the mission reader.
 
 **Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above that the
 bins are 142.5 to 147.5, 147.5 to 152.5, and so on in steps of 5 degrees, with the first
 from 135 to 142.5, up to 162.5 degrees.  A curve takes at most 5 frames in each bin, and a
 bin needs at least 3 usable frames; a curve does not span an empty or thin bin, so it ends
-at the last frame of the run of bins that have enough.
+at the last frame of the run of bins that have enough.  The picks of a bin are at least
+:data:`PICK_SPACING_S` apart in time, since a run of frames minutes apart views one longitude
+under one lighting.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the center.
@@ -35,6 +38,11 @@ epoch inside the usable window of its mission's SPICE kernels
 (``util/cohort_curation/spice_coverage.json``).  A frame short of these is listed with the
 reason and is not counted.
 
+**The curve.**  :func:`build_curve` takes the frames measured by a mission's reader (the
+pixels of :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the
+exponent from the frames' free fits, the coefficient of each bin from its first 5 valid
+frames, and the longest run of bins that have 3.
+
 The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
 ``planet_frames_galileo``, and ``planet_frames_newhorizons``; each returns the frames of
 one planet as :class:`PlanetFrame` objects.  ``main`` runs the readers, forms the bins, and
@@ -57,6 +65,7 @@ from typing import Any
 import numpy as np
 from filecache import FCPath
 from pdstable import PdsTable
+from util.sim_realism.disc_profile import DiscPixels, FrameFit, fit_frame, frame_limit_reason
 
 __all__ = [
     'BIN_EDGES_DEG',
@@ -64,8 +73,13 @@ __all__ = [
     'MIN_FRAMES_PER_BIN',
     'MIN_RANGE_DEG',
     'PICKS_PER_BIN',
+    'PICK_SPACING_S',
     'CoverageRow',
+    'Curve',
+    'CurveBin',
+    'CurveFrame',
     'PlanetFrame',
+    'build_curve',
     'classify',
     'coverage_table',
     'epoch_in_windows',
@@ -107,6 +121,11 @@ BIN_EDGES_DEG = (
 
 PICKS_PER_BIN = 5
 """The most frames a curve takes in one bin."""
+
+PICK_SPACING_S = 600.0
+"""The least time, in seconds, between two frames picked in one bin.  A sequence of frames
+taken minutes apart views one longitude of the planet under one lighting, so the picks of a
+bin do not repeat it, as Saturn's picks did not."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
@@ -158,6 +177,8 @@ class PlanetFrame:
         calibration: How the measurement reads the frame's brightness: ``'iof_product'`` when
             the archive carries a product in I/F, ``'dn_product'`` when the archive carries
             a calibrated product in other units, and ``'raw_only'`` otherwise.
+        product: The path of the product the measurement loads, below the PDS3 ``volumes``
+            directory, or an empty string when the reader gives none.
     """
 
     mission: str
@@ -176,6 +197,7 @@ class PlanetFrame:
     min_emission_deg: float
     max_emission_deg: float
     calibration: str
+    product: str = ''
 
 
 def read_table(label: FCPath | Path, columns: Sequence[str]) -> PdsTable:
@@ -303,26 +325,62 @@ def _bin_of(phase: float) -> int | None:
     return None
 
 
-def _spread(items: Sequence[PlanetFrame], count: int) -> list[PlanetFrame]:
-    """Pick ``count`` frames evenly spaced along phase."""
+def _clock_s(frame: PlanetFrame) -> float | None:
+    """The frame's start time in seconds, None when the tables give none or an unreadable one."""
+    try:
+        return datetime.fromisoformat(frame.time.rstrip('Z')).timestamp()
+    except ValueError:
+        return None
+
+
+def _spread(
+    items: Sequence[PlanetFrame], count: int, min_spacing_s: float = 0.0
+) -> list[PlanetFrame]:
+    """Pick ``count`` frames evenly spaced along phase, at least ``min_spacing_s`` apart in time.
+
+    A frame whose time lies within the spacing of one already picked gives way to the next
+    frame in phase order.  When no later frame is far enough in time, the unpicked frame
+    farthest in time from the picks takes its place.  A frame without a readable time has no
+    spacing to keep.
+    """
     ordered = sorted(items, key=lambda f: (f.phase_deg, f.image_id))
     if len(ordered) <= count:
         return ordered
-    positions = np.linspace(0, len(ordered) - 1, count).round().astype(int)
-    return [ordered[int(i)] for i in sorted(set(positions.tolist()))]
+    positions = sorted(set(np.linspace(0, len(ordered) - 1, count).round().astype(int).tolist()))
+    if min_spacing_s <= 0.0:
+        return [ordered[i] for i in positions]
+    clock = [_clock_s(f) for f in ordered]
+
+    def gap(a: int, b: int) -> float:
+        ta, tb = clock[a], clock[b]
+        return float('inf') if ta is None or tb is None else abs(ta - tb)
+
+    chosen: list[int] = []
+    for start in positions:
+        index = start
+        while index < len(ordered) and any(gap(index, c) < min_spacing_s for c in chosen):
+            index += 1
+        if index < len(ordered):
+            chosen.append(index)
+        else:
+            unused = [i for i in range(len(ordered)) if i not in chosen]
+            chosen.append(max(unused, key=lambda i: min(gap(i, c) for c in chosen)))
+    return [ordered[i] for i in sorted(chosen)]
 
 
 def pick_frames(
-    frames: Iterable[PlanetFrame],
+    frames: Iterable[PlanetFrame], *, min_spacing_s: float = PICK_SPACING_S
 ) -> dict[int, tuple[list[PlanetFrame], list[PlanetFrame]]]:
     """Form the bins of a set of frames, one camera and filter, and pick each bin's frames.
 
     Parameters:
         frames: Frames that passed :func:`unusable_reason`, of one camera and filter.
+        min_spacing_s: The least time between two frames picked in a bin, in seconds.
 
     Returns:
-        By bin index (into :data:`BIN_EDGES_DEG`): the frames picked, at most 5 and spread
-        over the bin's phase, and every frame of the bin's rule.  A bin below 135 degrees uses
+        By bin index (into :data:`BIN_EDGES_DEG`): the frames picked, at most 5, spread
+        over the bin's phase and at least ``min_spacing_s`` apart in time (see
+        :func:`_spread`), and every frame of the bin's rule.  A bin below 135 degrees uses
         its whole-disc frames when it has 5 or more, otherwise whole-disc and part-disc
         frames.  A bin from 135 degrees uses crescent frames, and loose crescent frames when
         it has fewer than 5.  A bin without a usable frame is left out.
@@ -345,7 +403,7 @@ def pick_frames(
             if len(whole) < PICKS_PER_BIN:
                 rule = [f for f in items if kinds[id(f)] in ('whole', 'part')]
         if rule:
-            out[index] = (_spread(rule, PICKS_PER_BIN), rule)
+            out[index] = (_spread(rule, PICKS_PER_BIN, min_spacing_s), rule)
     return out
 
 
@@ -509,6 +567,176 @@ def coverage_table(
             )
         )
     return rows, selected
+
+
+@dataclass(frozen=True)
+class CurveFrame:
+    """One measured frame offered to a curve.
+
+    Attributes:
+        image_id: The frame's identifier.
+        rank: The frame's order in its bin's picks: the frames picked first, then the
+            backups in phase order.
+        pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
+            :mod:`util.sim_realism.disc_profile`.
+    """
+
+    image_id: str
+    rank: int
+    pixels: DiscPixels
+
+
+@dataclass(frozen=True)
+class CurveBin:
+    """One phase bin of a curve.
+
+    Attributes:
+        phase_min_deg: The bin's lower edge.
+        phase_max_deg: The bin's upper edge.
+        coefficient: The median coefficient K of the bin's frames, to 3 decimals.
+        frames: The frames the median is of.
+        image_ids: Those frames.
+        phases_deg: Their phases.
+    """
+
+    phase_min_deg: float
+    phase_max_deg: float
+    coefficient: float
+    frames: int
+    image_ids: tuple[str, ...]
+    phases_deg: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class Curve:
+    """A measured Minnaert curve of one planet in one passband.
+
+    Attributes:
+        k: The exponent, the median free exponent of the frames below
+            :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
+            :data:`FREE_K_MIN_SPAN` or more, to 2 decimals.
+        k_frames: How many frames gave the exponent.
+        k_spread: The 16th and 84th percentiles of those frames' exponents.
+        bins: The bins of the longest run.
+        measured_min_deg: The smallest phase of the first bin's frames.
+        measured_max_deg: The largest phase of the last bin's frames.
+        runs: Every run of bins with enough frames, as the smallest phase, the largest
+            phase, and the number of bins.
+        rejected: Each frame left out of the fits, with the reason.
+        residuals: The frames' rms in ln I/F at the curve's exponent, by image ID.
+    """
+
+    k: float
+    k_frames: int
+    k_spread: tuple[float, float]
+    bins: tuple[CurveBin, ...]
+    measured_min_deg: float
+    measured_max_deg: float
+    runs: tuple[tuple[float, float, int], ...]
+    rejected: dict[str, str]
+    residuals: dict[str, float]
+
+
+FREE_K_MAX_PHASE_DEG = 120.0
+"""The frames the curve's exponent is read from lie below this phase."""
+
+FREE_K_MIN_SPAN = 1.0
+"""A frame gives an exponent when its pixels span this much of ``ln(mu0 mu)``."""
+
+
+def build_curve(
+    frames: Sequence[CurveFrame], *, initial_k: float = 0.85, one_bin: bool = False
+) -> Curve | None:
+    """Fit a curve to the measured frames of one planet in one passband.
+
+    The exponent is read first: every frame that meets the limits at ``initial_k`` gives its
+    free exponent, and the curve's exponent is their median.  Every frame is then fitted at
+    that exponent, a frame that fails the limits there is left out (see
+    :func:`~util.sim_realism.disc_profile.frame_limit_reason`), and the first
+    :data:`PICKS_PER_BIN` valid frames of each phase bin in rank order give the bin's
+    coefficient, the median of their coefficients.  A bin needs :data:`MIN_FRAMES_PER_BIN`
+    frames, and the curve takes the longest run of consecutive bins that have them.
+
+    Parameters:
+        frames: The measured frames.
+        initial_k: The exponent the frames are first tested at.
+        one_bin: Whether the curve pools the frames of its run into one bin, whose edges are
+            the smallest and largest phase of the frames (to 0.1 degree, outward).
+
+    Returns:
+        The curve, or None when no frame or bin qualifies.
+    """
+    rejected: dict[str, str] = {}
+    free: list[float] = []
+    for item in frames:
+        fit = fit_frame(item.pixels, initial_k)
+        reason = frame_limit_reason(item.pixels, fit)
+        if reason is not None or fit is None:
+            continue
+        if item.pixels.phase_deg < FREE_K_MAX_PHASE_DEG and fit.x_span >= FREE_K_MIN_SPAN:
+            free.append(fit.free_k)
+    if not free:
+        return None
+    k = round(float(np.median(free)), 2)
+    fits: dict[str, FrameFit] = {}
+    for item in frames:
+        fit = fit_frame(item.pixels, k)
+        reason = frame_limit_reason(item.pixels, fit)
+        if reason is not None or fit is None:
+            rejected[item.image_id] = reason or 'few_pixels'
+        else:
+            fits[item.image_id] = fit
+    by_bin: dict[int, list[CurveFrame]] = defaultdict(list)
+    for item in sorted(frames, key=lambda f: f.rank):
+        index = _bin_of(item.pixels.phase_deg)
+        if item.image_id in fits and index is not None and len(by_bin[index]) < PICKS_PER_BIN:
+            by_bin[index].append(item)
+    good = sorted(i for i, items in by_bin.items() if len(items) >= MIN_FRAMES_PER_BIN)
+    runs: list[list[int]] = []
+    for index in good:
+        if runs and runs[-1][-1] == index - 1:
+            runs[-1].append(index)
+        else:
+            runs.append([index])
+    if not runs:
+        return None
+    run_ranges = tuple(
+        (
+            min(f.pixels.phase_deg for i in run for f in by_bin[i]),
+            max(f.pixels.phase_deg for i in run for f in by_bin[i]),
+            len(run),
+        )
+        for run in runs
+    )
+    longest = max(runs, key=len)
+    if one_bin:
+        members = [f for i in longest for f in by_bin[i]]
+        phases = [f.pixels.phase_deg for f in members]
+        groups = [(np.floor(min(phases) * 10) / 10, np.ceil(max(phases) * 10) / 10, members)]
+    else:
+        groups = [(BIN_EDGES_DEG[i], BIN_EDGES_DEG[i + 1], by_bin[i]) for i in longest]
+    bins = tuple(
+        CurveBin(
+            phase_min_deg=float(low),
+            phase_max_deg=float(high),
+            coefficient=round(float(np.median([fits[f.image_id].coefficient for f in members])), 3),
+            frames=len(members),
+            image_ids=tuple(f.image_id for f in members),
+            phases_deg=tuple(f.pixels.phase_deg for f in members),
+        )
+        for low, high, members in groups
+    )
+    return Curve(
+        k=k,
+        k_frames=len(free),
+        k_spread=(float(np.percentile(free, 16)), float(np.percentile(free, 84))),
+        bins=bins,
+        measured_min_deg=min(p for p in bins[0].phases_deg),
+        measured_max_deg=max(p for p in bins[-1].phases_deg),
+        runs=run_ranges,
+        rejected=rejected,
+        residuals={name: fit.rms for name, fit in fits.items()},
+    )
 
 
 def _readers() -> dict[str, Callable[[Path, str], list[PlanetFrame]]]:
