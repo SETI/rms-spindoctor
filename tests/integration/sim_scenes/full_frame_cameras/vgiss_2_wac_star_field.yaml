@@ -42,7 +42,7 @@ exposure_sec: 0.48
 # the star-field fit, locking on 3 stars by its wide-offset lock, 0.11 to 0.57
 # px off.  Without the roll the committed draw lands 0.15 px off, against 1.30
 # px with it.  That is the error held by the tolerance; a lost
-# twist still passes the tolerance and fails the baseline.
+# twist passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
   despike: {probability: 1.0}
