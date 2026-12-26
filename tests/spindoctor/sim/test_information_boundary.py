@@ -195,7 +195,7 @@ _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
 _TRUE_SEMI_A_KM = 15.0
 
-# The probe mesh body's pose, which the navigator's view carries to orient the ellipsoid.
+# The probe mesh body's pose, carried by the navigator's view to orient the ellipsoid.
 _POSE_EULER_DEG = [10.0, 20.0, 30.0]
 
 # The probe scene's body that is drawn but withheld from the navigator.

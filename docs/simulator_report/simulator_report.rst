@@ -2681,13 +2681,13 @@ below use a 64 by 128 tessellation so that no facets show (see
 
 The navigator has no shape model, so it predicts every body, a mesh body included, as an
 ellipsoid: the radii of the body-shape table for a named body, as defaults that semi-axes
-stated by the scene or its ``nav_override`` replace, or the semi-axes that the scene
-states for a body the table does not hold. The predicted ellipsoid has its axes along the mesh's, because the mesh's pose
+stated by the scene or its ``nav_override`` replace, or, for a body absent from the table,
+the semi-axes stated by the scene. The predicted ellipsoid has its axes along the mesh's, because the mesh's pose
 reaches the navigator as a body's orientation reaches it on a real frame, from the kernels.
 The body model also withholds the limb, terminator, and
 disc of a resolved body of the highly irregular shape class, as it does on a real frame. A
 mesh scene therefore measures how far the ellipsoid of a body's radii lies from the body
-that the image shows, and what the navigator does when the two disagree
+shown in the image, and what the navigator does when the two disagree
 (:doc:`/dev_guide/dev_guide_simulator`).
 
 .. list-table:: Mesh-body planted-offset recovery

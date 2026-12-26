@@ -1,7 +1,7 @@
 """Image-side polyhedral-mesh body rendering.
 
 The mesh primitives live in the shared :mod:`spindoctor.sim.shared.mesh`
-module, which the navigator never reads: it predicts the body as an ellipsoid.  On top
+module, unread by the navigator: it predicts the body as an ellipsoid.  On top
 of that shared geometry this image side adds its truth-key upgrades, none of which the
 navigator's prediction consumes:
 

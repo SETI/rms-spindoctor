@@ -163,7 +163,7 @@ _MESH_ONLY_KEYS = (
     'mesh_seed',
     *ELLIPSOID_UNSUPPORTED_KEYS,
 )
-# The keys read only for an ellipsoid body: the keys that validation refuses on a mesh,
+# The keys read only for an ellipsoid body: the keys refused by validation on a mesh,
 # the in-plane rotation among them.
 _ELLIPSOID_ONLY_KEYS = MESH_UNSUPPORTED_KEYS
 _MESH_REASON = 'A polyhedral_mesh body does not use this key.'

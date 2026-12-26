@@ -275,13 +275,13 @@ observation holds in oops, and the haze model for Titan. Every ring system of a 
 its planet and its range, so the scene is refused otherwise. The production models build their
 predictions from the scene's published geometry through oops and share no outline, ring
 projection, or flux routine with the renderer, so a recovery test through them can detect an
-error in the renderer's. A body that the renderer draws as a polyhedral mesh is registered in
+error in the renderer's. A body drawn by the renderer as a polyhedral mesh is registered in
 oops as the ellipsoid of its semi-axes, because the navigator's view of the scene leaves out
 the mesh and the relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
 as a real frame takes a body's orientation from the kernels, so the semi-axes lie along
 the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
 ellipsoid, and the difference between that prediction and the drawn mesh is the shape
-mismatch that a mesh scene measures. A body named in the body-shape table takes the table's
+mismatch measured by a mesh scene. A body named in the body-shape table takes the table's
 radii as defaults: semi-axes stated by the scene, on the body or in its ``nav_override``,
 take precedence, and a body the table does not hold takes the semi-axes in kilometers that
 the scene states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
@@ -483,7 +483,7 @@ side then reads the layout without asking which kind the feature is, and a kind 
 added later needs one entry in the builder's table. A body's mesh shape comes from
 :meth:`~spindoctor.sim.scene.truth_body.Body.mesh_spec`, a truth-side method that only
 the renderer calls, since the navigator's view leaves out the mesh. The renderer passes the
-truth-bearing objects, which extend the idealized ones that the navigator reads.
+truth-bearing objects, which extend the idealized ones read by the navigator.
 
 An ellipsoid body shows how far the sharing goes. The image-side ellipsoid renderer places
 the body on a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`,
@@ -492,7 +492,7 @@ projects each body onto its working grid and its detector grid (see
 :ref:`sim-shading-grids`), takes the surface normals from
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
 image from there, with relief, craters, photometric laws, and textures. The navigator's
-prediction comes from the body that the observation registers in oops, so the two sides
+prediction comes from the body registered by the observation in oops, so the two sides
 share no outline routine. For a smooth body they agree on which pixels the body covers,
 but each draws its own limb. A body drawn with relief is the deliberate exception: relief
 displaces its silhouette from the reference ellipsoid, so the pixels it covers differ from
@@ -3792,7 +3792,7 @@ being true.
 Mesh shading, detail, relief, and pose scatter
 ----------------------------------------------
 
-The mesh renderer builds an irregular polyhedron that the navigator never sees: it predicts
+The mesh renderer builds an irregular polyhedron hidden from the navigator: it predicts
 the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the primitives live in the shared
 :mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
@@ -3944,7 +3944,7 @@ the far body's disc is over 90 percent hidden, so its ``visible_lit_fraction`` c
 and its disc feature is dropped for low reliability. The far body's crescent still shows
 beside the near body's limb, and the disc template, which holds only the near body,
 leaves it out, so the crescent and the template bias pull the disc correlation 0.445 to
-0.452 px off. The limb fit runs on arcs that the image shows, and the robust Tukey
+0.452 px off. The limb fit runs on arcs shown in the image, and the robust Tukey
 biweight loss guards against a stray vertex. It lands 0.21 to 0.23 px off, but it flags
 itself spurious on every draw, and the disc correlation alone sets the answer. The deep
 scene holds that error to a band. All 24 draws of each scene are medium-tier
@@ -7352,8 +7352,7 @@ Which model navigates a simulated frame follows from what the scene states:
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
   navigable body that is named ``TITAN``, by its own name or after its ``nav_override``, and is
   a polyhedral mesh is refused when the scene loads. A body marked ``navigable: false`` is skipped.
-- Every ring system states its ``planet``, which is a body that the navigator is
-  given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
+- Every ring system states its ``planet``, which is a body given to the navigator (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
   refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
   oops. Its navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the

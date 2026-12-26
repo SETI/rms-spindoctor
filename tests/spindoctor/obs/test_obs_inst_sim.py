@@ -1705,7 +1705,7 @@ def test_a_mesh_body_without_a_pose_has_the_axes_of_an_unposed_body() -> None:
 
 
 def test_a_pose_in_a_mesh_bodys_override_orients_the_navigators_axes() -> None:
-    """The navigator's ellipsoid for a mesh body takes the pose that nav_override states."""
+    """The navigator's ellipsoid for a mesh body takes the pose stated in nav_override."""
     scene = _mesh_pose_scene((0.0, 0.0, 0.0))
     scene['bodies'][0]['nav_override'] = {'pose_euler_deg': [10.0, 35.0, 25.0]}
     views = build_nav_params(parse_scene(scene)).bodies

@@ -25,7 +25,7 @@ below).
 
 A simulated frame registers each body of its scene in oops as an ellipsoid, so this model
 predicts a simulated body as it predicts a real one, from the body-shape table or the scene's
-semi-axes in km. A body that the renderer draws as an irregular mesh is predicted as the
+semi-axes in km. A body drawn by the renderer as an irregular mesh is predicted as the
 ellipsoid of those semi-axes, because the navigator's shape model is the ellipsoid and
 holds no irregular mesh. The
 silhouette and annotation helpers live on

@@ -31,7 +31,7 @@ class's ``inputs`` with the observation's ``model_source``, so only a class that
 it has to check what kind of observation it was given. The body model does: it applies to
 any observation that holds bodies in oops, the body registry of the OOPS geometry library.
 A real camera does, and so does a simulated frame, whose observation registers every body of
-the scene there as an ellipsoid. A body that the renderer draws as a mesh is registered as the
+the scene there as an ellipsoid. A body drawn by the renderer as a mesh is registered as the
 ellipsoid of its semi-axes turned to the mesh's pose, because the navigator's view of the
 scene leaves out the mesh. A
 simulated frame therefore gets the production body model for every body inside the

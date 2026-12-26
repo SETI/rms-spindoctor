@@ -25,7 +25,7 @@ detector:
 # that scale reads 0.98 km/px where the frame's is 1.52 km/px, because it counts the
 # off-silhouette samples of each limb pixel as zero.  The limb uncertainty comes out at
 # 3.57 px, over the navigator's 3 px limit, so the model emits only the blob and a
-# terminator arc that the reliability gate drops.  An ellipsoid Janus of the same size
+# terminator arc dropped by the reliability gate.  An ellipsoid Janus of the same size
 # draws the same gate.  BodyLimbNav and BodyDiscCorrelateNav do not return a result on any
 # of the 24 draws sim_truth describes, so the scene does not exercise the mesh limb fit.
 # The blob carries the frame, a low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22
