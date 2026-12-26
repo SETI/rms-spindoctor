@@ -961,9 +961,11 @@ the Voyager volumes is the same for all of them: ``CLEAR`` 460 nm, ``BLUE`` 480 
 only). The ultraviolet, sodium, and ``CH4_U`` filters and the LORRI camera are not
 measured. The frames are chosen from the geometry summary tables by the rules of Saturn's
 curves, with the same bins, the same limit of 5 frames per bin, a spacing of 10 minutes
-between the frames of a bin, and the same pixel limits: a limb margin of at most 15 px, a
-Minnaert fit residual of at most 0.25 in ln I/F, saturated pixels masked, and moons and their
-shadows masked. A curve holds the longest run of consecutive bins that each have 3 or more
+between the exposure starts of the frames of a bin (the index time of a Voyager frame is the
+shutter close, so its start is that time less the exposure), and the same pixel limits: a
+limb margin of at most 15 px, a Minnaert fit residual of at most 0.25 in ln I/F, saturated
+pixels masked, and moons and their shadows masked. A frame is left out when the mask of a moon
+that could cover its disc, or shadow it, cannot be calculated. A curve holds the longest run of consecutive bins that each have 3 or more
 usable frames, and its measured range is the phases of the frames in that run. A run whose
 frames span less than 15 degrees of phase, the width of one bin, is pooled into a single bin
 whose edges are the smallest and largest phase of its frames, to 0.1 degree and outward, and

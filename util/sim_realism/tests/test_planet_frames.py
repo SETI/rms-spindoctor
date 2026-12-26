@@ -748,7 +748,7 @@ def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apar
 def test_a_voyager_frame_without_an_exposure_has_no_start_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no exposure the start cannot be found, and the frame carries no time."""
+    """When the exposure is missing the start cannot be found, and the frame's time is empty."""
     summary = _table(
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         TARGET_NAME=['NEPTUNE'],
@@ -773,7 +773,7 @@ def test_a_voyager_frame_without_an_exposure_has_no_start_time(
 def test_a_voyager_frame_carries_the_volume_of_its_own_index_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each frame names the volume that holds its products, not the cumulative volume."""
+    """Each frame carries the volume that holds its products, not the cumulative volume."""
     frames = _neptune_clear_frames(monkeypatch)
     assert frames['C0965109'].volume == 'VGISS_8202'
     assert frames['C0965121'].volume == 'VGISS_8203'

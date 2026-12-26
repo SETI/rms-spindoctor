@@ -335,10 +335,9 @@ def moon_masks(
 ) -> tuple[NDArrayBoolType, NDArrayBoolType, list[str]]:
     """The pixels where a candidate moon covers the disc or its shadow falls on it.
 
-    A moon the kernels cannot place is left out by :func:`moon_candidates` and is not a
-    candidate, so every moon here has a position.  A candidate whose backplane raises
-    leaves its pixels unmasked, and the failure is returned so that the caller rejects the
-    frame.
+    :func:`moon_candidates` leaves out a moon whose position the kernels cannot give, so
+    every moon here has a position.  A candidate whose backplane raises leaves its pixels
+    unmasked, and the failure is returned so that the caller rejects the frame.
 
     Parameters:
         backplane: The observation's ``Backplane``.
