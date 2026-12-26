@@ -957,6 +957,6 @@ def matched_scene(
     if instrument.startswith('vgiss_'):
         # Every Voyager frame of the cohort is a GEOMED product, despiked and resampled by the
         # archive.
-        scene['artifacts'].update(_ARCHIVE_PROCESSING_MODES)
+        scene['artifacts'].update(copy.deepcopy(_ARCHIVE_PROCESSING_MODES))
     validate_sim_params(scene)
     return scene

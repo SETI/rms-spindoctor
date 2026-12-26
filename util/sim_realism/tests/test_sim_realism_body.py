@@ -375,6 +375,14 @@ def test_a_matched_voyager_scene_carries_the_archive_despike() -> None:
     assert scene['artifacts']['despike'] == {'probability': 1.0}
 
 
+def test_matched_voyager_scenes_do_not_share_their_despike_settings() -> None:
+    """Changing one scene's despike probability leaves other scenes and later ones alone."""
+    first = matched_scene('C1', 'sky', 'vgiss_2_nac', 0.48, size_vu=(1000, 1000))
+    first['artifacts']['despike']['probability'] = 0.0
+    second = matched_scene('C2', 'sky', 'vgiss_2_nac', 0.48, size_vu=(1000, 1000))
+    assert second['artifacts']['despike'] == {'probability': 1.0}
+
+
 def test_a_matched_cassini_scene_carries_no_voyager_archive_processing() -> None:
     """The archive processing is the Voyager product's, so another camera's twin lacks it."""
     scene = matched_scene('N1', 'sky', 'coiss_calib_nac', 0.5, size_vu=(256, 256))
