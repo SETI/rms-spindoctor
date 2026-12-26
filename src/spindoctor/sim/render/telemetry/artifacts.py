@@ -235,7 +235,10 @@ def apply_despike(
     chance[margin >= float(cfg['max_margin_dn']) - DESPIKE_TOLERANCE_DN] = 0.0
     hit = rng.random(dn.shape) < chance
     hit &= signal != ctx.marker_dn  # a lost pixel is not a spike
-    mean_dn: NDArrayFloatType = 0.5 * (before + after)
+    # The archive's CLEANED products hold integer DN: the replacement is the neighbors' mean
+    # rounded to a whole DN (the measurement checks it to within half a DN, so a tie's rule is
+    # not measured).
+    mean_dn: NDArrayFloatType = np.rint(0.5 * (before + after))
     if ctx.calibration is None:
         signal[hit] = mean_dn[hit]
     else:

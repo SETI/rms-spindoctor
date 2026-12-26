@@ -975,6 +975,43 @@ def test_despike_replaces_nothing_level_with_a_neighbor_at_a_zero_margin() -> No
     assert signal.tolist() == [[10.0, 20.0, 20.0]]
 
 
+def test_despike_replaces_nothing_in_a_rising_run() -> None:
+    """A rising line has no pixel above both neighbors, and its end pixel is not a spike."""
+    signal = np.array([[10.0, 20.0, 50.0]])
+    record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
+    assert record['replaced'] == 0
+    assert signal.tolist() == [[10.0, 20.0, 50.0]]
+
+
+def test_despike_replaces_nothing_in_a_falling_run() -> None:
+    """A falling line has no pixel above both neighbors, and its end pixel is not a spike."""
+    signal = np.array([[50.0, 20.0, 10.0]])
+    record = _despike(signal, min_margin_dn=0.0, m50_dn=0.0, p_max=1.0)
+    assert record['replaced'] == 0
+    assert signal.tolist() == [[50.0, 20.0, 10.0]]
+
+
+def test_despike_rounds_the_replacement_to_a_whole_dn() -> None:
+    """The replacement is the neighbors' mean rounded to an integer DN, as the archive's is."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 9] = 18.2
+    signal[10, 11] = 22.4
+    _despike(signal)
+    assert signal[10, 10] == 20.0
+
+
+def test_despike_rounds_a_tie_to_a_whole_dn() -> None:
+    """Neighbors of 18 and 23 DN give a replacement of a whole DN within half a DN of 20.5."""
+    signal = np.full((_SIZE, _SIZE), 20.0)
+    signal[10, 10] = 50.0
+    signal[10, 9] = 18.0
+    signal[10, 11] = 23.0
+    _despike(signal)
+    assert float(signal[10, 10]).is_integer()
+    assert abs(float(signal[10, 10]) - 20.5) <= 0.5
+
+
 def test_despike_disabled_at_zero_probability() -> None:
     """A zero probability leaves the frame untouched."""
     signal = np.full((_SIZE, _SIZE), 20.0)
@@ -1013,6 +1050,17 @@ def test_despike_reads_dn_on_a_calibrated_frame() -> None:
     context = telemetry_context(calibration=calibration)
     apply_despike(signal, dict(_DESPIKE), np.random.default_rng(1), context)
     assert abs(float(signal[10, 10]) - 2.0) < 1e-9
+
+
+def test_despike_rounds_a_calibrated_replacement_to_a_whole_dn() -> None:
+    """A calibrated frame's replacement is a whole DN once read back through the calibration."""
+    from spindoctor.sim.render.detector.params import CalibrationMap
+
+    calibration = CalibrationMap(dn_per_if=659.0, bias_dn=20.0, dark_dn=0.0, sky_if=1.5 / 659.0)
+    signal = _calibrated_frame(calibration, 69.0, {(10, 10): 99.0, (10, 9): 68.2, (10, 11): 72.4})
+    _despike_calibrated(signal, calibration)
+    replaced = float(calibration.to_dn(signal)[10, 10])
+    assert abs(replaced - 70.0) < 1e-6
 
 
 def _calibrated_frame(
