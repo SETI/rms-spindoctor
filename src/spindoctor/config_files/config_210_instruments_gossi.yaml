@@ -121,14 +121,17 @@ instruments:
       # filters are too few to measure a color term of their own, so every filter takes
       # this one.
       color_term: -0.41
-      # The camera flew with a front aperture cover, a transparent annulus, through the Venus
-      # and Earth-1 encounters, to keep the optics clean during launch and early cruise; it was
-      # to be removed before the Gaspra encounter (Belton et al. 1992, Space Sci. Rev.).  The
-      # stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
-      # 1992 at the same settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6
-      # frames against -16.82 over 265 stars), the same within a weak check in RED, so the transmission
-      # is 10**(-0.4 * 1.46).  The paper does not state a transmission, and the archive does
-      # not give the date the cover came off.  The end time is the start of the Gaspra encounter's
+      # The camera flew with a deployable quartz dust cover over its front aperture, to protect
+      # the exterior optics from contamination early in the mission, and the cover was kept in
+      # place until just before the Gaspra encounter (NSSDCA experiment 1989-084B-10, after
+      # Belton et al. 1992, Space Sci. Rev. 60, 413).  The Earth-1 frames were corrected for the
+      # cover's transmission, aperture, and ghost images (Helfenstein et al. 1993, LPSC XXIV,
+      # 635, whose transmission functions are those of JPL D-5880).  The stars of the 1990
+      # frames, taken with the cover on, read 1.46 mag fainter than those of 1992 at the same
+      # settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6 frames against
+      # -16.82 over 265 stars), the same within a weak check in RED, so the transmission is
+      # 10**(-0.4 * 1.46).  None of these sources states a transmission, and none gives the
+      # date the cover came off.  The end time is the start of the Gaspra encounter's
       # attitude kernels, 1991-10-28; no kernel gives the pointing of a frame between
       # 1990-12-17 and then, so no frame that can be navigated lies in the interval where the
       # true date falls, and the choice of date changes none.
