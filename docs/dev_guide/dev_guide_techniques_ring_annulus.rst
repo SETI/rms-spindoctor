@@ -126,8 +126,17 @@ Restrictions and assumptions
 ----------------------------
 
 - The orchestrator must populate
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext` and
-  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`.
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_ext`,
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.sensor_mask_ext`, and
+  :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.missing_data_mask_ext`. Only
+  the pixels that were read take part in the correlation: no value of a lost line, of the
+  extended-FOV padding, or of an unreliable edge column reaches the result. The correlator
+  holds to this at every stage that sees the image. Its coarse levels blur the image from
+  the read pixels alone, each coarse pixel taking the mean of the read pixels under its
+  Gaussian, and count a coarse pixel as read where at least half of the Gaussian's weight
+  fell on read pixels. Its NCC sums run over read pixels, its sub-pixel refinement and
+  covariance use only read pixels. Changing the value of any unread pixel leaves the
+  result unchanged.
 - The composite template must have non-empty support in the search window. An empty
   template (every annulus off-frame) collapses the NCC to a constant; the spurious gate
   flags the result.
