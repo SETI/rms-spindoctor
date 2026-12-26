@@ -16,6 +16,7 @@ from util.star_photometry.newhorizons_lorri_star_psf import (
     CUTS,
     _cuts,
     _frame_cutouts,
+    _frame_stars,
     _gain_e_per_dn,
     _main_fit,
     _main_select,
@@ -54,6 +55,14 @@ def _star(v: float, u: float, **fields: Any) -> dict[str, Any]:
     }
     star.update(fields)
     return star
+
+
+@pytest.mark.parametrize('key', ['flux_big', 'max_dn', 'flux_big_sigma'])
+def test_non_finite_photometry_is_unmeasured(key: str) -> None:
+    """A NaN in the photometry leaves the star out as unmeasured, never as usable."""
+    record = {'stars': [_star(500.0, 500.0, **{key: float('nan')})]}
+    (star,) = _frame_stars(record)
+    assert _star_reason(star, [star], 1024, '1x1', CUTS) == 'unmeasured'
 
 
 @pytest.mark.parametrize(

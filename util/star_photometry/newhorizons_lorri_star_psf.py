@@ -53,6 +53,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import math
 import multiprocessing
 import os
 from collections import defaultdict
@@ -202,6 +203,11 @@ def lorri_psf_frames(holdings: Path, *, per_group: int, mode: str = MODE) -> lis
     return [f for f in lorri_frames(holdings, per_group) if f.mode == mode]
 
 
+def _is_finite(value: float | None) -> bool:
+    """Return whether a measured value is present and finite."""
+    return value is not None and math.isfinite(value)
+
+
 def _frame_stars(record: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a frame's star records with the derived values attached.
 
@@ -215,7 +221,8 @@ def _frame_stars(record: dict[str, Any]) -> list[dict[str, Any]]:
     for s in record.get('stars', []):
         star = dict(s)
         flux, sigma = star.get('flux_big'), star.get('flux_big_sigma')
-        star['_snr2r'] = flux / sigma if flux and sigma else 0.0
+        valid = _is_finite(flux) and _is_finite(sigma) and sigma > 0
+        star['_snr2r'] = flux / sigma if valid else 0.0
         stars.append(star)
     return stars
 
@@ -235,8 +242,10 @@ def _clean(star: dict[str, Any]) -> bool:
         and not star['smeared']
         and not star.get('saturated', True)
         and not star.get('no_data', False)
-        and star.get('flux_big') is not None
-        and star.get('max_dn') is not None
+        and _is_finite(star.get('flux_big'))
+        and _is_finite(star.get('max_dn'))
+        and _is_finite(star.get('flux_big_sigma'))
+        and star['flux_big_sigma'] > 0
     )
 
 
