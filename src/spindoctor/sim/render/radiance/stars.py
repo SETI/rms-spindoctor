@@ -30,7 +30,7 @@ integration time.
 """
 
 import copy
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol
@@ -215,7 +215,7 @@ def _deposit_point_mass(
     move_u: float = 0.0,
     margin: int = 0,
     block: int = 1,
-    variance: float = 0.0,
+    variance: float | Callable[[float], float] = 0.0,
     transmission: NDArrayFloatType | None = None,
 ) -> None:
     """Bilinearly deposit a point source's total flux at a sub-pixel position.
@@ -241,11 +241,13 @@ def _deposit_point_mass(
             on it.
         block: How many pixels of ``img`` a cell spans along each axis.
         variance: The variance, in cells squared, of the spread the deposit is drawn with
-            (:func:`broadening_kernel`), which conserves the total and the centroid.  0
-            deposits the bare point mass.
-        transmission: The plane's transmission on the render grid, which a spread deposit
-            applies to the flux it would deliver as a bare point mass, so that it spreads
-            the light left after the foreground.  None delivers all of it.
+            (:func:`broadening_kernel`), which conserves the total and the centroid, or a
+            function that gives it from the flux the deposit delivers.  0 deposits the
+            bare point mass.
+        transmission: The plane's transmission on the render grid, which the deposit
+            applies to the flux it would deliver as a bare point mass, so that it
+            delivers the light left after the foreground, spread by a variance given as a
+            function of that flux.  None delivers all of it.
     """
     track = float(stable_hypot(move_v, move_u))
     n_samples = 1 if track < 1e-9 else max(2, int(np.ceil(track)) + 1)
@@ -253,8 +255,7 @@ def _deposit_point_mass(
     weight = total / n_samples
     share = weight / (block * block)
     size_v, size_u = img.shape
-    taps = broadening_kernel(variance)
-    reach = (len(taps) - 1) // 2
+    samples = []
     for t in offsets:
         pos_v = v + t * move_v
         pos_u = u + t * move_u
@@ -262,16 +263,23 @@ def _deposit_point_mass(
         u0 = int(np.floor(pos_u))
         fv = pos_v - v0
         fu = pos_u - u0
+        if transmission is None:
+            open_fraction = 1.0
+        else:
+            open_fraction = _open_fraction(transmission, v0, u0, fv, fu, margin=margin, block=block)
+        samples.append((v0, u0, fv, fu, open_fraction))
+    if callable(variance):
+        delivered = weight * sum(sample[4] for sample in samples)
+        variance = variance(delivered)
+    taps = broadening_kernel(variance)
+    reach = (len(taps) - 1) // 2
+    for v0, u0, fv, fu, open_fraction in samples:
         if variance > 0.0:
-            if transmission is not None:
-                open_share = share * _open_fraction(
-                    transmission, v0, u0, fv, fu, margin=margin, block=block
-                )
-            else:
-                open_share = share
             weights_v = np.convolve([1.0 - fv, fv], taps)
             weights_u = np.convolve([1.0 - fu, fu], taps)
-            patch = np.kron(np.outer(weights_v, weights_u), np.ones((block, block))) * open_share
+            patch = np.kron(np.outer(weights_v, weights_u), np.ones((block, block))) * (
+                share * open_fraction
+            )
             lo_v = (v0 - reach) * block + margin
             lo_u = (u0 - reach) * block + margin
             cut_v, cut_u = max(0, -lo_v), max(0, -lo_u)
@@ -291,10 +299,11 @@ def _deposit_point_mass(
             uu = (u0 + du) * block + margin
             if not (0 <= vv < size_v and 0 <= uu < size_u):
                 continue
-            if block == 1:
-                img[vv, uu] += share * frac
+            cell = img[vv : vv + block, uu : uu + block]
+            if transmission is None:
+                cell += share * frac
             else:
-                img[vv : vv + block, uu : uu + block] += share * frac
+                cell += share * frac * transmission[vv : vv + block, uu : uu + block]
 
 
 class _PointDeposit(Protocol):
@@ -416,7 +425,8 @@ def point_deposit(
     delivers.  A star above the onset is therefore deposited in one of two ways: with
     ``late`` given, its deposit is appended to that list for the caller to make after the
     foreground has dimmed the plane (:func:`deposit_late`); with ``transmission`` given, it
-    deposits the flux its bare deposit would leave under that transmission.
+    deposits the flux its bare deposit would leave under that transmission, spread by the
+    variance of the width law at that flux, and bare when that flux is below the onset.
 
     Parameters:
         grid: The render grid of the plane.
@@ -443,6 +453,13 @@ def point_deposit(
     on_detector = _deposits_on_detector(grid, psf_sigma)
     if not on_detector and broadening is None:
         return _deposit_point_mass
+    # A variance in detector pixels squared is that many times as many cells squared on the
+    # render grid, whose cell is a render pixel; on the detector grid a cell is a detector pixel.
+    cells_squared = 1 if on_detector else grid.factor**2
+
+    def variance_in_cells(flux: float) -> float:
+        """The added variance of a star's broadening, in cells squared."""
+        return cells_squared * variance_of(flux)
 
     def deposit(
         img: NDArrayFloatType,
@@ -455,10 +472,18 @@ def point_deposit(
         margin: int = 0,
     ) -> None:
         """Deposit on the render or the detector grid, spread by the star's broadening."""
-        variance = variance_of(total)
-        if variance > 0.0 and late is not None:
-            late.append(LateDeposit(v, u, total, move_v, move_u))
-            return
+        variance: float | Callable[[float], float]
+        if late is not None:
+            # The flux the foreground leaves is no more than the flux the star carries, so a
+            # star below the onset is below it behind the foreground too.
+            if variance_of(total) > 0.0:
+                late.append(LateDeposit(v, u, total, move_v, move_u))
+                return
+            variance = 0.0
+        elif transmission is None:
+            variance = variance_in_cells(total)
+        else:
+            variance = variance_in_cells
         if not on_detector:
             _deposit_point_mass(
                 img,
@@ -468,7 +493,7 @@ def point_deposit(
                 move_v=move_v,
                 move_u=move_u,
                 margin=margin,
-                variance=variance * grid.factor**2,
+                variance=variance,
                 transmission=transmission,
             )
             return

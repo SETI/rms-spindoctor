@@ -1596,7 +1596,7 @@ resampled back. A scene whose frame is smaller than the product frame is drawn o
 * *Raw frame.* The downsample stage gives each raw pixel the mean of the oversampled planes over
   the pixel's footprint, a square of the pixel's stretch centered on its mapped place, so that
   no interpolation of the GEOMED grid blurs a star's core. A raw pixel keeps the DN the
-  GEOMED grid carries at that place, as the archive's resample keeps a pixel's DN. Stars are
+  GEOMED grid carries at that place, as the archive's resample keeps a pixel's DN. The planes carry a margin past the GEOMED frame that holds the footprints of the raw pixels the frame's edge maps beyond it: those footprints reach 0, 0, 0, and 7 GEOMED pixels past the frame on the Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras. Stars are
   drawn with the raw kernel (see PSF kernel), integrated over the raw pixel.
 * *Vidicon chain and archive steps.* The detector stage then runs the vidicon chain on the raw
   grid: the read noise, the banding, the residual image, the beam bend, and the 8-bit
@@ -1952,7 +1952,7 @@ point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
 The simulator draws the law on both Voyager 2 cameras. The broadening is the detector's
 response to the light a star delivers, so a star's deposit is spread after the planets and
 rings in front of it have dimmed it: a star behind a body lights nothing past the body's limb,
-and a star beside one keeps all its delivered light. The spread has the added variance, so
+and a star beside one keeps all its delivered light. The planes carry the bodies and rings past the frame as far as the spread of the brightest star the sky and the catalog hold reaches, which at the star field scenes' exposures is 29 pixels for the narrow angle camera and 14 for the wide angle camera, so a star beyond the frame's edge behind a body that passes the edge lights nothing. The spread has the added variance, so
 the star keeps its flux and its centroid and the kernel convolves the spread deposit, core
 and wing together, as the fit models it. A bright background star just outside the frame
 lights the frame's edge through its spread. The

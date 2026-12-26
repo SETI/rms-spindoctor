@@ -28,12 +28,12 @@ from spindoctor.sim.seeds import derive_effect_seed
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.types import NDArrayFloatType
 
-__all__ = ['clear_sky_caches', 'faint_sky_cutoff_mag', 'render_sky_counts']
+__all__ = ['SKY_BRIGHT_CUTOFF_MAG', 'clear_sky_caches', 'faint_sky_cutoff_mag', 'render_sky_counts']
 
 # The brightest magnitude the sky-count inverse-CDF samples down from.  A star
 # this bright is astronomically rare at the modeled counts (b > 0 weights the
 # distribution toward faint stars), so the exact value only bounds the sampler.
-_SKY_BRIGHT_CUTOFF_MAG = -2.0
+SKY_BRIGHT_CUTOFF_MAG = -2.0
 
 # The side of the square tiles the sky beyond the frame is drawn in, in detector
 # pixels.  Each tile draws from its own stream, so a star there stays the same
@@ -106,7 +106,7 @@ def _render_sky_counts_cached(
     # local-density multiplier.
     counted = 10.0 ** (a + b * faint_cutoff_mag)
     if bright_limit_mag is None:
-        bright_mag = _SKY_BRIGHT_CUTOFF_MAG
+        bright_mag = SKY_BRIGHT_CUTOFF_MAG
     else:
         bright_mag = bright_limit_mag
         if b != 0.0:

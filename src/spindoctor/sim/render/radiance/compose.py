@@ -66,12 +66,18 @@ from spindoctor.sim.render.radiance.compositing import (
     occlude_point_sources,
     point_source_transmission,
 )
-from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
+from spindoctor.sim.render.radiance.sky import (
+    SKY_BRIGHT_CUTOFF_MAG,
+    faint_sky_cutoff_mag,
+    render_sky_counts,
+)
 from spindoctor.sim.render.radiance.stars import (
     CoreBroadening,
     LateDeposit,
+    broadening_reach,
     deposit_late,
     render_stars,
+    total_flux_for_vmag,
 )
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
@@ -96,7 +102,12 @@ from spindoctor.sim.shared.ring_projection import RingProjection
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import MutableStar, NDArrayBoolType, NDArrayFloatType
 
-__all__ = ['compose_scene_radiance', 'place_scene_body', 'sky_star_faint_cutoff_mag']
+__all__ = [
+    'compose_scene_radiance',
+    'place_scene_body',
+    'sky_star_faint_cutoff_mag',
+    'star_broadening_margin_px',
+]
 
 
 @dataclass(frozen=True)
@@ -200,6 +211,34 @@ def _star_broadening(scene: Scene) -> CoreBroadening | None:
         onset_peak_dn=broadening.onset_peak_dn,
         slope_px2_per_dn=broadening.slope_px2_per_dn,
     )
+
+
+def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) -> int:
+    """How far past the frame a bright star's broadening carries its light, in detector pixels.
+
+    The foreground dims a star's light before the camera spreads it, so a plane that holds
+    the foreground the star sits behind must reach as far past the frame as the spread
+    does.  The reach is that of the brightest star the sky's counts and the catalog hold
+    (magnitude :data:`~spindoctor.sim.render.radiance.sky.SKY_BRIGHT_CUTOFF_MAG`) in the
+    scene's exposure and filter, plus the one cell of its bilinear deposit.
+
+    Parameters:
+        scene: The typed scene.
+        grid: The render grid of the planes.
+        psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+
+    Returns:
+        The reach, 0 for a camera that draws no broadening.
+    """
+    broadening = _star_broadening(scene)
+    if broadening is None:
+        return 0
+    zero_point, _domain = _star_zero_point(scene)
+    flux = total_flux_for_vmag(
+        SKY_BRIGHT_CUTOFF_MAG, zero_point=zero_point, exposure_sec=resolve_integration_sec(scene)
+    )
+    reach = broadening_reach(grid, psf_sigma, broadening, flux)
+    return 0 if reach <= 0.0 else math.ceil(grid.to_detector(reach)) + 1
 
 
 def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) -> float:

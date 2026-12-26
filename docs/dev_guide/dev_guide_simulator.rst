@@ -701,7 +701,8 @@ scene (:mod:`spindoctor.sim.render.pipeline`):
    * - Downsampling
      - :func:`~spindoctor.sim.render.stages.downsample_to_detector`
      - Cuts the frame out of the margin, then box-downsamples the oversampled
-       planes to the detector grid. A scene with an active PSF renders on a 4x
+       planes to the detector grid; a frame carried to a raw grid keeps the margin
+       until the raw pixels' footprints are averaged. A scene with an active PSF renders on a 4x
        oversampled grid and downsamples here; with no PSF the factor is 1 and
        the downsample is a no-op.
    * - Detector
@@ -1234,6 +1235,15 @@ from one side only. A ghost displaced 300 pixels on a 1024 x 1024 Cassini frame
 widens the margin to 362 pixels: the frame renders in 10.4 s, against 5.8 s with no
 margin, and takes about 400 MB more memory. A smear of 150 pixels widens it to 115
 pixels, and the frame renders in 8.2 s against 6.7 s.
+
+A camera that broadens a bright star's core adds the reach of that spread to the margin
+(:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
+spreads the light a star delivers, so the bodies and rings the star sits behind are drawn
+as far past the frame as the spread reaches, which is the spread of the brightest star
+the sky's counts and the catalog hold, at the scene's exposure and filter. A camera whose
+full frame is carried to a raw grid adds the reach of the raw pixels' footprints
+(:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
+keeps the margin until it has averaged them.
 
 Every source of light is drawn across the margin: bodies with their halos, the ring
 system, catalog stars, and the background sky. The sky stars of the margin draw from a

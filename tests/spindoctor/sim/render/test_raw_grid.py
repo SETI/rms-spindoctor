@@ -161,6 +161,41 @@ def test_integrating_a_constant_plane_keeps_the_constant(rmap: RawGridMap) -> No
     assert float(signal[400, 400]) == pytest.approx(7.0)
 
 
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_a_constant_plane_with_the_footprints_margin_integrates_to_one(camera: str) -> None:
+    """Every raw pixel of a constant-one plane that holds the footprints' reach is 1 to 1e-8."""
+    rmap = raw_grid_map(camera, 800, 1000)
+    side = 1000 + 2 * rmap.reach_px
+    plane = np.ones((side, side))
+    signal, _ = integrate_to_raw(plane, plane, rmap, factor=1, origin=rmap.reach_px)
+    assert float(np.abs(signal - 1.0).max()) < 1e-8
+
+
+@pytest.mark.parametrize('camera', CAMERAS)
+def test_a_constant_plane_with_the_footprints_margin_resamples_to_one(camera: str) -> None:
+    """Every covered GEOMED pixel of a constant-one plane resamples to 1."""
+    rmap = raw_grid_map(camera, 800, 1000)
+    side = 1000 + 2 * rmap.reach_px
+    plane = np.ones((side, side))
+    signal, _ = integrate_to_raw(plane, plane, rmap, factor=1, origin=rmap.reach_px)
+    back = resample_to_geomed(signal, rmap, fill=0.0)
+    assert float(np.abs(back[rmap.covered] - 1.0).max()) < 1e-8
+
+
+def test_a_plane_cut_to_the_frame_loses_the_light_past_it() -> None:
+    """Without the margin, the wide angle camera's edge pixels see none of the frame."""
+    rmap = raw_grid_map('vgiss_2_wac', 800, 1000)
+    plane = np.ones((1000, 1000))
+    signal, _ = integrate_to_raw(plane, plane, rmap, factor=1)
+    assert float(signal.min()) == 0.0
+
+
+def test_the_footprints_reach_is_the_distance_the_edge_pixels_map_past_the_frame() -> None:
+    """The reach of the four cameras' footprints, in whole GEOMED pixels."""
+    reach = {camera: raw_grid_map(camera, 800, 1000).reach_px for camera in CAMERAS}
+    assert reach == {'vgiss_1_nac': 0, 'vgiss_1_wac': 0, 'vgiss_2_nac': 0, 'vgiss_2_wac': 7}
+
+
 def test_integrating_a_point_plane_keeps_its_density(rmap: RawGridMap) -> None:
     """The point-source plane keeps its per-pixel value over a raw pixel too."""
     plane = np.full((1000, 1000), 3.0)
@@ -204,6 +239,24 @@ def test_the_downsample_carries_a_full_voyager_frame_to_its_raw_grid() -> None:
     frame = _full_frame('vgiss_2_nac', 1000)
     downsample_to_detector(frame)
     assert frame.signal.shape == (800, 800)
+
+
+def test_the_downsample_integrates_the_planes_margin_into_the_raw_frame() -> None:
+    """A wide angle frame that carries its footprints' margin leaves no raw pixel dark."""
+    params = {'instrument': 'vgiss_2_wac', 'random_seed': 7, 'size_v': 1000, 'size_u': 1000}
+    settings = settings_for(params)
+    margin = settings.grid.to_render_count(settings.margin_px)
+    side = 1000 + 2 * margin
+    frame = SimFrame(
+        signal=np.ones((side, side), dtype=np.float64),
+        point_e=np.zeros((side, side), dtype=np.float64),
+        settings=settings,
+        scene=typed_scene(params),
+        grid=RenderGrid((1000, 1000)),
+        margin=margin,
+    )
+    downsample_to_detector(frame)
+    assert float(np.abs(frame.signal - 1.0).max()) < 1e-8
 
 
 def test_the_downsample_records_the_map_of_a_raw_frame() -> None:

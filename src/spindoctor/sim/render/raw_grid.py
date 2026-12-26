@@ -24,7 +24,9 @@ GEOMED grid by bilinear interpolation, which is how the archive resamples.
 from __future__ import annotations
 
 import functools
+import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 from matplotlib.tri import LinearTriInterpolator, Triangulation
@@ -32,8 +34,12 @@ from scipy import ndimage
 from scipy.interpolate import RBFInterpolator
 from scipy.spatial import Delaunay
 
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
+
+if TYPE_CHECKING:
+    from spindoctor.sim.scene.truth import Scene
 
 __all__ = [
     'ANCHOR_MARGIN_PX',
@@ -42,6 +48,7 @@ __all__ = [
     'integrate_to_raw',
     'raw_grid_map',
     'resample_to_geomed',
+    'scene_raw_grid',
 ]
 
 # How far past the GEOMED frame the anchor ring sits.  A ring any farther makes the
@@ -83,6 +90,21 @@ class RawGridMap:
     nodes_geo: NDArrayFloatType
     nodes_raw: NDArrayFloatType
     triangles: NDArrayIntType
+
+    @property
+    def reach_px(self) -> int:
+        """How far the raw pixels' footprints reach past the GEOMED frame, in whole pixels.
+
+        The footprint of a raw pixel is the square, on the GEOMED grid, whose side is the
+        pixel's stretch, centered on its mapped position.  The raw frame's edge pixels
+        map outside the GEOMED frame on some cameras, so a plane that carries only the
+        GEOMED frame lacks the light their footprints cover.
+        """
+        center = self.raw_to_geo + 0.5
+        half = 0.5 * self.stretch
+        past_low = float(np.nanmax(half - center))
+        past_high = float(np.nanmax(center + half)) - self.geo_size
+        return max(0, math.ceil(max(past_low, past_high)))
 
     @property
     def covered(self) -> NDArrayBoolType:
@@ -155,6 +177,29 @@ def _anchors(geo_size: int) -> NDArrayFloatType:
     return np.array(ring)
 
 
+def scene_raw_grid(scene: Scene) -> RawGridMap | None:
+    """The raw-grid map of a scene's frame, when the camera draws it on its raw grid.
+
+    A camera whose vidicon chain states a raw grid has a full frame carried there: a scene
+    whose frame is not the camera's native product frame (a subframe) has no place on the
+    camera's raw grid and is drawn on its own grid.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The camera's map, or None for a frame drawn on its own grid.
+    """
+    entry = instrument_entry(scene.instrument)
+    vidicon = entry.detector.vidicon
+    if vidicon is None or vidicon.raw_grid is None:
+        return None
+    native = entry.native_frame_size_px
+    if (scene.size_v, scene.size_u) != (native, native):
+        return None
+    return raw_grid_map(vidicon.raw_grid.positions, vidicon.raw_grid.size_px, native)
+
+
 def clear_raw_grid_caches() -> None:
     """Drop the cached maps of the cameras' raw grids (test/tooling helper)."""
     raw_grid_map.cache_clear()
@@ -205,7 +250,9 @@ def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
     )
 
 
-def _footprint_means(plane: NDArrayFloatType, rmap: RawGridMap, *, factor: int) -> NDArrayFloatType:
+def _footprint_means(
+    plane: NDArrayFloatType, rmap: RawGridMap, *, factor: int, origin: int = 0
+) -> NDArrayFloatType:
     """Average a render plane over every raw pixel's footprint.
 
     The footprint is the square, on the GEOMED grid, whose side is the raw pixel's stretch,
@@ -213,9 +260,13 @@ def _footprint_means(plane: NDArrayFloatType, rmap: RawGridMap, *, factor: int) 
     area table, interpolated bilinearly at the footprint's corners.
 
     Parameters:
-        plane: The frame's render plane, ``factor`` render pixels per GEOMED pixel.
+        plane: The render plane, ``factor`` render pixels per GEOMED pixel, which holds the
+            GEOMED frame from render pixel ``origin`` on each axis.
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
+        origin: The render pixel of the plane that holds the GEOMED frame's first pixel's
+            corner, the margin the plane carries past the frame; 0 for a plane cut to the
+            frame.
 
     Returns:
         The raw-grid image.
@@ -224,7 +275,7 @@ def _footprint_means(plane: NDArrayFloatType, rmap: RawGridMap, *, factor: int) 
     table = np.zeros((size_v + 1, size_u + 1), dtype=np.float64)
     table[1:, 1:] = plane.cumsum(axis=0).cumsum(axis=1)
     half = 0.5 * rmap.stretch
-    centers = (rmap.raw_to_geo + 0.5) * factor
+    centers = (rmap.raw_to_geo + 0.5) * factor + origin
     reach = half * factor
     lo_v = np.clip(centers[0] - reach, 0.0, size_v)
     hi_v = np.clip(centers[0] + reach, 0.0, size_v)
@@ -247,25 +298,30 @@ def integrate_to_raw(
     rmap: RawGridMap,
     *,
     factor: int,
+    origin: int = 0,
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Carry the frame's render planes to the raw grid.
 
     A raw pixel takes the mean of each plane over its footprint, so a value keeps its DN
-    where the grids differ in pixel size, as the archive's resample keeps it.
+    where the grids differ in pixel size, as the archive's resample keeps it.  The planes
+    carry a margin past the frame that holds the footprints of the raw pixels the frame's
+    edge maps beyond (:attr:`RawGridMap.reach_px`).
 
     Parameters:
-        signal: The intensive-signal plane, cut to the frame, ``factor`` render pixels per
-            GEOMED pixel.
-        point_e: The point-source plane, cut and scaled the same way.
+        signal: The intensive-signal plane, ``factor`` render pixels per GEOMED pixel.
+        point_e: The point-source plane, scaled the same way.
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
+        origin: The render pixel of the planes that holds the GEOMED frame's first pixel's
+            corner, the margin the planes carry past the frame; 0 for planes cut to the
+            frame.
 
     Returns:
         The two planes on the raw grid.
     """
     return (
-        _footprint_means(signal, rmap, factor=factor),
-        _footprint_means(point_e, rmap, factor=factor),
+        _footprint_means(signal, rmap, factor=factor, origin=origin),
+        _footprint_means(point_e, rmap, factor=factor, origin=origin),
     )
 
 

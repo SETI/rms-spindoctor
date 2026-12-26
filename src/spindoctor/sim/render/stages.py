@@ -65,8 +65,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 import numpy as np
 
-from spindoctor.sim.instruments.catalog import instrument_entry
-from spindoctor.sim.render.raw_grid import RawGridMap, integrate_to_raw, raw_grid_map
+from spindoctor.sim.render.raw_grid import RawGridMap, integrate_to_raw, scene_raw_grid
 from spindoctor.sim.shared.ring import RingOrbit
 from spindoctor.support.types import NDArrayFloatType
 
@@ -463,35 +462,13 @@ def _covering_index_map(index_map: Any, factor: int) -> Any:
     return np.where(empty > best_count, np.asarray(0, dtype=dtype), best_label)
 
 
-def _frame_raw_grid(frame: SimFrame) -> RawGridMap | None:
-    """The raw-grid map of a frame the downsample stage carries to the camera's raw grid.
-
-    A camera whose vidicon chain states a raw grid has a full frame carried there: a scene
-    whose frame is not the camera's native product frame (a subframe) has no place on the
-    camera's raw grid and is drawn on its own grid.
-
-    Parameters:
-        frame: The frame about to be downsampled.
-
-    Returns:
-        The camera's map, or None for a frame drawn on its own grid.
-    """
-    entry = instrument_entry(frame.scene.instrument)
-    vidicon = entry.detector.vidicon
-    if vidicon is None or vidicon.raw_grid is None:
-        return None
-    native = entry.native_frame_size_px
-    if (frame.scene.size_v, frame.scene.size_u) != (native, native):
-        return None
-    return raw_grid_map(vidicon.raw_grid.positions, vidicon.raw_grid.size_px, native)
-
-
 def downsample_to_detector(frame: SimFrame) -> None:
     """Cut the frame out of the planes, then box-downsample it to the detector grid.
 
     The margin the planes carry past the frame (see :class:`SimFrame`) is dropped
-    first, so only the frame reaches the detector.  The box filter is a mean over
-    the ``factor**2`` subsamples, so the intensive ``signal`` passes through unchanged
+    first, so only the frame reaches the detector; a frame carried to the camera's raw
+    grid keeps it until the raw pixels' footprints have been averaged.  The box filter is
+    a mean over the ``factor**2`` subsamples, so the intensive ``signal`` passes through unchanged
     in level.  The pixel-space truth
     metadata (body/ring masks, the body index map, inventory bounding boxes,
     and star hit-test records) is returned to the detector grid alongside the
@@ -510,11 +487,10 @@ def downsample_to_detector(frame: SimFrame) -> None:
     """
     grid = frame.grid
     factor = grid.factor
-    rmap = _frame_raw_grid(frame)
+    rmap = scene_raw_grid(frame.scene)
     if rmap is not None:
-        box = frame.frame_box
         frame.signal, frame.point_e = integrate_to_raw(
-            frame.signal[box], frame.point_e[box], rmap, factor=factor
+            frame.signal, frame.point_e, rmap, factor=factor, origin=frame.margin
         )
         frame.margin = 0
         frame.raw_grid = rmap

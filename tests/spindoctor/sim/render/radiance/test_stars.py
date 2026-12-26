@@ -9,7 +9,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame, star_entry, typed_scene
+from tests.spindoctor.sim.scenes import (
+    disc_body,
+    frame_scene,
+    settings_for,
+    stage_frame,
+    star_entry,
+    typed_scene,
+)
 
 from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import (
@@ -18,7 +25,14 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.render.radiance import compose, stars
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
-from spindoctor.sim.render.radiance.stars import CoreBroadening, clear_star_caches, render_stars
+from spindoctor.sim.render.radiance.stars import (
+    CoreBroadening,
+    LateDeposit,
+    clear_star_caches,
+    deposit_late,
+    point_deposit,
+    render_stars,
+)
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth import Star
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -206,11 +220,12 @@ def _bright_star_scene(*, star_v: float, star_u: float) -> tuple[Any, float]:
     return validate_sim_params(params(vmag)), flux
 
 
-def _distance_from_disc(frame: Any, *, center: float) -> Any:
+def _distance_from_disc(frame: Any, *, center: float, center_u: float | None = None) -> Any:
     """Each plane pixel's distance from the disc's center, in detector pixels."""
     vv, uu = np.indices(frame.point_e.shape)
     factor = frame.grid.factor
-    return np.hypot(vv - center * factor - frame.margin, uu - center * factor - frame.margin) / (
+    center_u = center if center_u is None else center_u
+    return np.hypot(vv - center * factor - frame.margin, uu - center_u * factor - frame.margin) / (
         factor
     )
 
@@ -230,3 +245,89 @@ def test_a_star_beside_a_body_keeps_its_delivered_flux() -> None:
     frame = stage_frame(scene)
     compose_scene_radiance(frame)
     assert frame.point_e.sum() / frame.grid.block_size == pytest.approx(flux, rel=1e-9)
+
+
+def test_a_star_behind_an_opaque_body_that_passes_the_frame_lights_nothing() -> None:
+    """A star beyond the frame's edge, behind a body that passes the edge, adds no light.
+
+    The disc covers the star's whole broadened reach on the frame side, and the plane holds
+    the foreground as far past the frame as the spread reaches.
+    """
+    params = frame_scene(
+        instrument='vgiss_2_nac',
+        size=64,
+        seed=3,
+        bodies=[disc_body(5.0, 32.0, 12.0, name='B', range_km=1.0e6)],
+        stars=[star_entry(-0.5, 32.0, 1.0)],
+    )
+    scene = validate_sim_params(params)
+    frame = stage_frame(scene, margin_px=settings_for(scene).margin_px)
+    compose_scene_radiance(frame)
+    outside = _distance_from_disc(frame, center=5.0, center_u=32.0) > 12.0 + 3.0
+    assert frame.margin > 0
+    assert float(np.abs(frame.point_e[outside]).max()) == 0.0
+
+
+def _wac_broadening() -> CoreBroadening:
+    """The Voyager 2 wide angle camera's broadening."""
+    broadening = compose._star_broadening(
+        typed_scene(frame_scene(instrument='vgiss_2_wac', size=64, seed=3))
+    )
+    assert broadening is not None
+    return broadening
+
+
+def _held_star_plane(flux: float, transmission: float) -> Any:
+    """The plane of one held star of a flux behind a uniform screen's transmission."""
+    grid = RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE))
+    plane = np.zeros(grid.shape)
+    deposit_late(
+        plane,
+        [LateDeposit(32.3, 31.6, flux, 0.0, 0.0)],
+        np.full(grid.shape, transmission),
+        grid=grid,
+        psf_sigma=1.0,
+        broadening=_wac_broadening(),
+        margin=0,
+    )
+    return plane
+
+
+def test_a_star_behind_a_screen_that_dims_it_below_the_onset_is_not_broadened() -> None:
+    """A star predicted at 500 DN behind a 5% screen delivers 25 DN, below the 40 DN onset."""
+    broadening = _wac_broadening()
+    flux = 500.0 / broadening.peak_dn_per_flux
+    grid = RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE))
+    bare = np.zeros(grid.shape)
+    point_deposit(grid, 1.0, None)(bare, 32.3, 31.6, total=0.05 * flux)
+    assert _held_star_plane(flux, 0.05) == pytest.approx(bare, rel=1e-12, abs=1e-12)
+
+
+def test_a_star_behind_a_screen_is_spread_by_the_flux_it_delivers() -> None:
+    """A star predicted at 600 DN behind a half screen adds the law's variance at 300 DN."""
+    broadening = _wac_broadening()
+    flux = 600.0 / broadening.peak_dn_per_flux
+    bare = np.zeros((_BROADENING_SIZE, _BROADENING_SIZE))
+    point_deposit(RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE)), 1.0, None)(
+        bare, 32.3, 31.6, total=0.5 * flux
+    )
+    wide = _held_star_plane(flux, 0.5)
+    for axis in (0, 1):
+        assert _variance_along(wide, axis) - _variance_along(bare, axis) == pytest.approx(
+            broadening.variance_px2(0.5 * flux), rel=1e-6
+        )
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'reaches'),
+    [('vgiss_2_nac', True), ('vgiss_2_wac', True), ('vgiss_1_nac', False), ('coiss_nac', False)],
+)
+def test_only_a_camera_that_broadens_a_star_extends_the_planes_for_its_reach(
+    instrument: str, reaches: bool
+) -> None:
+    """The settings' margin holds the broadening's reach for a camera that draws one."""
+    params = frame_scene(instrument=instrument, size=64, seed=3)
+    scene = typed_scene(params)
+    margin = compose.star_broadening_margin_px(scene, RenderGrid((64, 64)), 0.0)
+    assert (margin > 0) is reaches
+    assert settings_for(params).margin_px >= margin
