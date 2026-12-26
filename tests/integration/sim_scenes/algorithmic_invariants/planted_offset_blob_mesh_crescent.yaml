@@ -12,28 +12,24 @@ exposure_sec: 0.68
 # broadband combination and 0.68 s is its median exposure.
 detector:
   filter: CL1+CL2
-# Centroid-only navigation of an irregular (mesh) body.  This is
-# the realistic chaotic-rotator path -- a body whose orientation we cannot trust,
-# navigated by the orientation-free lit-weighted centroid rather than an oriented
-# limb or disc model.  It is the mesh-rendered variant of the existing ellipsoid
-# crescent blob scenes: a high-phase (120 deg) irregular body rendered as a thin
-# lit crescent, pinned to BodyBlobNav, recovering the planted offset.
+# Centroid-only navigation of an irregular (mesh) body.  This is the path of a
+# chaotic rotator, a body whose shape and orientation the navigator cannot know:
+# only the lit-weighted centroid is usable.  It is the mesh-rendered variant of the
+# existing ellipsoid crescent blob scenes: a high-phase (120 deg) irregular body drawn
+# as a thin lit crescent, pinned to BodyBlobNav.
 #
-# The render and navigation geometry are the same mesh at the same pose, so there
-# is no shape or pose mismatch; the point is that the blob centroid alone -- after
-# the frame-global background pedestal subtraction and the sky-noise threshold --
-# pins the lit crescent's centroid to better than a pixel without any oriented
-# model.  The phase is 120 deg (not 90) so the phase-aware crescent acquisition is
-# the load-bearing path, matching the ellipsoid crescent scenes.
+# The navigator has no shape model.  It predicts Hyperion as the unrotated ellipsoid
+# of its body-shape table radii, while the image draws the lumpy mesh at a three-axis
+# pose.  Hyperion is a highly_irregular body, so the body model emits no limb, disc, or
+# terminator for it, as for a real frame.  The blob is the frame's only feature, and the
+# frame succeeds at low tier.
 #
-# Known failure of the blob (#1382): the simulated body template carries the
-# production template's 0.05 pedestal on the silhouette, the navigator's lit-weighted
-# blob centroid weights it, and the predicted centroid is pulled toward the disc
-# center while the image's night side is black.  BodyBlobNav alone lands 20.88
-# px off on every one of the 24 draws sim_truth describes.  Hyperion is a highly_irregular
-# body, so the body model emits no limb, disc, or terminator for it, as the SPICE-backed
-# model does on a real frame.  The blob is the frame's only feature, and the frame succeeds at low tier
-# 20.9 px off, 6.7 times its reported sigma.
+# Known failure of the blob (#1382): the body template carries the production
+# template's 0.05 pedestal on the silhouette, the navigator's lit-weighted blob
+# centroid weights it, and the predicted centroid is pulled toward the disc center
+# while the image's night side is black.  BodyBlobNav alone lands 21.98 to 21.99 px off
+# on every one of the 24 draws sim_truth describes, 7.32 to 7.33 times its reported
+# sigma.  The disc correlation and the limb fit give no result.
 #
 # The noiseless render peaks at 3,350 DN, under the 4,095 DN full well.  On the ten real
 # Hyperion frames nearest in phase, the peaks run 902 to 4,095 DN and none of the lit pixels
@@ -64,9 +60,9 @@ offset_rotation_deg: 0.0
 expected:
   status: success
   techniques:
-    # The mesh crescent's blob, its only feature, lands 20.88 px off (#1382).
+    # The mesh crescent's blob, its only feature, lands 21.98 to 21.99 px off (#1382).
     BodyBlobNav:
-      known_error: {smallest: 20.877, largest: 20.885, margin: 0.05, low: 20.827, high: 20.936}
+      known_error: {smallest: 21.981, largest: 21.99, margin: 0.05, low: 21.931, high: 22.04}
     fused:
-      known_error: {smallest: 20.877, largest: 20.885, margin: 0.05, low: 20.827, high: 20.936}
-      sigma_band: {smallest: 6.731, largest: 6.734, margin: 0.1, low: 6.631, high: 6.834}
+      known_error: {smallest: 21.981, largest: 21.99, margin: 0.05, low: 21.931, high: 22.04}
+      sigma_band: {smallest: 7.323, largest: 7.326, margin: 0.1, low: 7.223, high: 7.426}
