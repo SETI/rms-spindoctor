@@ -159,12 +159,12 @@ def test_a_frame_without_an_exposure_is_left_out() -> None:
 
 
 def test_a_frame_with_only_a_raw_product_is_left_out() -> None:
-    """A frame the archive does not calibrate is left out."""
+    """A frame without an archive calibration is left out."""
     assert unusable_reason(_frame(calibration='raw_only'), _WINDOWS) == 'raw_only'
 
 
 def test_a_frame_that_suits_no_class_is_left_out_for_geometry() -> None:
-    """A frame whose summary fits no class is left out last."""
+    """A frame whose summary matches none of the classes is left out last."""
     assert unusable_reason(_frame(min_emission_deg=50.0), _WINDOWS) == 'geometry'
 
 
@@ -300,7 +300,7 @@ def test_a_group_with_two_bins_of_five_frames_is_not_thin() -> None:
 
 
 def test_a_group_whose_longest_run_spans_under_one_bin_is_thin() -> None:
-    """Two bins of frames within 2 degrees of the 15 degree edge give no phase dependence."""
+    """Two bins of frames within 2 degrees of the 15 degree edge do not give a phase dependence."""
     phases = [13.0, 13.5, 14.0, 14.5, 14.9, 15.0, 15.2, 15.5, 15.8, 16.0]
     rows, _ = coverage_table(_frames_at(phases), _WINDOWS)
     assert rows[0].range_deg == (13.0, 16.0)

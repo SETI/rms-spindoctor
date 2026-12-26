@@ -305,7 +305,7 @@ def unusable_reason(
         ``'spice'`` when the epoch lies outside the kernels' usable window,
         ``'no_exposure'`` when the tables give a missing or non-positive exposure,
         ``'raw_only'`` when the archive has no product the measurement can calibrate,
-        ``'geometry'`` when the summary table fits no frame class, or None.
+        ``'geometry'`` when the summary table matches none of the frame classes, or None.
     """
     if not epoch_in_windows(frame.mission, frame.time, windows):
         return 'spice'

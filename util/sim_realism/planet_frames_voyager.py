@@ -46,7 +46,7 @@ _VOLUMES = {
     'NEPTUNE': 'VGISS_8xxx/VGISS_8999',
 }
 _FRAME_PX = 800
-# The index names the spacecraft in ``SPACECRAFT_NAME`` for Jupiter's volumes and in
+# The index gives the spacecraft in ``SPACECRAFT_NAME`` for Jupiter's volumes and in
 # ``INSTRUMENT_HOST_NAME`` for the other planets'.
 _HOST_COLUMN = {
     'JUPITER': 'SPACECRAFT_NAME',
