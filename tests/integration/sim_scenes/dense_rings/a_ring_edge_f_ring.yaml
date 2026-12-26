@@ -125,7 +125,7 @@ ring_system:
       width_km: 37.18
       navigable: true
       orbit: {a_km: 136484.91}
-    - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133574}}
+    - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133584}}
     - name: F_RING_CORE
       kind: ringlet
       tau: 0.3308
