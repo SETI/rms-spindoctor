@@ -20,11 +20,11 @@ exposure_sec: 1.2
 # of 120,000 to 145,000 km. Among 46 real frames in those windows (Cassini ISS PDS3 index
 # tables, gain state 2), CL1 + CL2 is the most common broadband combination and 1.2 s is
 # its median exposure.  The I/F figures below were measured on frames of 220 ms and 560 ms.
-# At 1.2 s the core reaches 6,300 DN before the detector clips it at 4095 DN, along all
-# 5,036 clipped pixels of the frame's width, so the calibrated core peak reads far
-# below the 0.106 to 0.170 measured.  Of 14 real frames of this class at 1.2 s, 13 clip at most 34 pixels and one
-# clips 2,787, so the scene's core is brighter than most frames at this exposure.  The
-# exposure is kept because it is the class median.
+# At 1.2 s the detector clips the core at 4095 DN along the frame's width, in 5,430 pixels,
+# so the calibrated core peak reads far below the 0.106 to 0.170 measured.  Of 14 real
+# frames of this class at 1.2 s, 13 clip at most 34 pixels and one clips 2,787, so the
+# scene's core is brighter than most frames at this exposure.  The exposure is kept because
+# it is the class median.
 #
 # Geometry and its source.  Calibrated Cassini NAC frames N1862691489 and N1870725911
 # (clear filters CL1+CL2, 12-bit, full frame; exposures 560 ms and 220 ms, of which the
