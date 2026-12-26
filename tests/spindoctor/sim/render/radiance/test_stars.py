@@ -12,7 +12,10 @@ import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, stage_frame, star_entry, typed_scene
 
 from spindoctor.sim.instruments.catalog import instrument_entry
-from spindoctor.sim.instruments.resolvers import resolve_star_flux_zero_point
+from spindoctor.sim.instruments.resolvers import (
+    resolve_integration_sec,
+    resolve_star_flux_zero_point,
+)
 from spindoctor.sim.render.radiance import compose, stars
 from spindoctor.sim.render.radiance.compose import compose_scene_radiance
 from spindoctor.sim.render.radiance.stars import CoreBroadening, clear_star_caches, render_stars
@@ -196,7 +199,7 @@ def _bright_star_scene(*, star_v: float, star_u: float) -> tuple[Any, float]:
     broadening = compose._star_broadening(typed)
     assert broadening is not None
     zero_point, _domain = compose._star_zero_point(typed)
-    exposure = compose.resolve_integration_sec(typed)
+    exposure = resolve_integration_sec(typed)
     # A star of a linear predicted peak of 2000 DN, which adds a few pixels squared.
     flux = 2000.0 / broadening.peak_dn_per_flux
     vmag = -2.5 * float(np.log10(flux / (zero_point * exposure)))

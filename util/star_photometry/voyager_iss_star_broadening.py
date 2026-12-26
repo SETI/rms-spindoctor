@@ -14,17 +14,18 @@ The model of a star is the camera's raw kernel (``voyager_2_*_shape/summary.json
 held) applied to a deposit spread by the simulator's discrete kernel of variance ``sigma_b ** 2``
 along each axis (``broadening_kernel``, whose second moment is the requested variance at every
 size), as the simulator draws a bright star: the spread acts before the kernel, which convolves
-the spread deposit with its core and its wing together (``kernel_star_image``).  The star is measured as the
-real star is (``response_star``), at 48 random sub-pixel centers.  For each star whose peak is
-below the full scale, the ratio of its peak to its 3 px aperture sum gives the ``sigma_b`` that
-reproduces it.  The star's light kept is its aperture sum over the linear prediction and over the
-model's own aperture fraction at that ``sigma_b``, which allows for the part of a broadened core
-that falls outside the aperture.  Two linear predictions are used, because the rate that sets a
-star's linear flux differs between them: the median of the camera's linear stars in
-``response.json``, in the same aperture (the 3 px sum), and the camera's catalog zero point, in
-the 6 px aperture, which is the rate drawn by the simulator (``star_flux.dn_per_s_vmag0``, over
-the GEOMED area factor and the aperture fraction of the kernel).  The brightness measure is the
-star's linear predicted peak above the sky, ``x``, from the first prediction.
+the spread deposit with its core and its wing together (``kernel_star_image``). The star is
+measured as the real star is (``response_star``), at 48 random sub-pixel centers. For each star
+whose peak is below the full scale, the ratio of its peak to its 3 px aperture sum gives the
+``sigma_b`` that reproduces it. The star's light kept is its aperture sum over the linear
+prediction and over the model's own aperture fraction at that ``sigma_b``, which allows for the
+part of a broadened core that falls outside the aperture. Two linear predictions are used, because
+the rate that sets a star's linear flux differs between them: the median of the camera's linear
+stars in ``response.json``, in the same aperture (the 3 px sum), and the camera's catalog zero
+point, in the 6 px aperture, which is the rate drawn by the simulator
+(``star_flux.dn_per_s_vmag0``, over the GEOMED area factor and the aperture fraction of the
+kernel). The brightness measure is the star's linear predicted peak above the sky, ``x``, from the
+first prediction.
 
 The width law is fitted to the stars' added variances, ``sigma_b ** 2``, against ``x``: the
 variance is ``slope * max(x - onset, 0)``, with the onset and the slope fitted by least absolute
