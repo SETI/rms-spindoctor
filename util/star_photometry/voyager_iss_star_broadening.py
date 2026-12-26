@@ -20,12 +20,23 @@ its aperture sum over the linear prediction and over the model's own aperture fr
 Two linear predictions are used, because the rate that sets a star's linear flux differs
 between them: the median of the camera's linear stars in ``response.json``, in the same
 aperture (the 3 px sum), and the camera's catalog zero point, in the 6 px aperture, which is
-the rate the simulator draws (``star_flux.dn_per_s_vmag0``, over the GEOMED area factor and
+the rate drawn by the simulator (``star_flux.dn_per_s_vmag0``, over the GEOMED area factor and
 the aperture fraction of the kernel).  The brightness measure is the star's linear predicted
 peak above the sky, ``x``, from the first prediction.
 
-Outputs in ``--out-dir``: ``broadening.json`` (per camera: the model's table, the stars, and
-the bins of ``x``).
+The width law is fitted to the stars' added variances, ``sigma_b ** 2``, against ``x``: the
+variance is ``slope * max(x - onset, 0)``, with the onset and the slope fitted by least absolute
+deviations, which the heavy tail of the faint stars' noisy ratios does not pull (``fit_law``).  A
+star whose peak over its sum lies below the model's lowest value (a core flatter than any
+Gaussian broadening gives, since the 3 px aperture shrinks around a very wide core) is left out
+of the fit, and counted.  The bootstrap over the stars gives the errors.
+
+The law is fitted in raw pixels squared.  The simulator's kernel is stated in GEOMED pixels,
+which are 1 / ``area`` ** 0.5 of a raw pixel, so the slope is carried over as ``slope * area``
+(``vgiss.yaml`` holds that value).
+
+Outputs in ``--out-dir``: ``broadening.json`` (per camera: the model's table, the stars, the bins
+of ``x``, and the fitted law).
 """
 
 from __future__ import annotations
@@ -66,8 +77,11 @@ PHASES = 48
 #: Edges of the bins of the linear predicted peak, in DN.
 X_EDGES = (0.0, 50.0, 100.0, 200.0, 300.0, 450.0, 700.0, 3000.0)
 
-#: Resamples of the bootstrap that gives the error of a bin's median.
+#: Resamples of the bootstrap that gives the error of a bin's median and of the law.
 BOOTSTRAP = 2000
+
+#: The trial onsets of the law's fit, in DN of linear predicted peak.
+ONSET_GRID = np.arange(0.0, 300.0, 2.5)
 
 
 def raw_kernel(shape_dir: str) -> dict[str, float]:
@@ -111,6 +125,77 @@ def _bootstrap_median(values: np.ndarray, rng: np.random.Generator) -> float:
     return float(np.median(draws, axis=1).std())
 
 
+def _slope_for_onset(x: np.ndarray, variance: np.ndarray, onset: float) -> tuple[float, float]:
+    """The least-absolute-deviation slope for one onset, and its summed absolute residual.
+
+    The model ``slope * t`` with ``t = max(x - onset, 0)`` has its summed absolute residual
+    minimized by the median of ``variance / t`` weighted by ``t``, over the stars above the
+    onset, and the stars at or below it contribute ``|variance|``.
+
+    Parameters:
+        x: The stars' linear predicted peaks.
+        variance: The stars' added variances.
+        onset: The trial onset.
+
+    Returns:
+        The slope and the summed absolute residual.
+    """
+    t = np.maximum(x - onset, 0.0)
+    above = t > 0.0
+    if not above.any():
+        return 0.0, float(np.abs(variance).sum())
+    ratios = variance[above] / t[above]
+    order = np.argsort(ratios)
+    weights = np.cumsum(t[above][order])
+    slope = float(ratios[order][np.searchsorted(weights, 0.5 * weights[-1])])
+    slope = max(slope, 0.0)
+    return slope, float(np.abs(variance - slope * t).sum())
+
+
+def _fit_onset_slope(x: np.ndarray, variance: np.ndarray) -> tuple[float, float]:
+    """The onset and slope of the width law that minimize the summed absolute residual."""
+    trials = [(onset, *_slope_for_onset(x, variance, onset)) for onset in ONSET_GRID]
+    onset, slope, _loss = min(trials, key=lambda trial: trial[2])
+    return float(onset), slope
+
+
+def fit_law(stars: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fit the width law to a camera's stars.
+
+    The added variance of a star is ``slope * max(x - onset, 0)``, in raw pixels squared, for
+    the star's linear predicted peak ``x`` in DN.
+
+    Parameters:
+        stars: The camera's fitted stars, each with ``x_peak_dn`` and ``sigma_b_px``.
+
+    Returns:
+        The onset, the slope, their bootstrap errors, the residuals, and the star count.
+    """
+    x = np.array([s['x_peak_dn'] for s in stars])
+    variance = np.array([s['sigma_b_px'] for s in stars]) ** 2
+    onset, slope = _fit_onset_slope(x, variance)
+    rng = np.random.default_rng(3)
+    draws = []
+    for _ in range(BOOTSTRAP):
+        pick = rng.integers(0, len(x), size=len(x))
+        draws.append(_fit_onset_slope(x[pick], variance[pick]))
+    draws_array = np.array(draws)
+    residual = variance - slope * np.maximum(x - onset, 0.0)
+    bright = x > onset
+    return {
+        'onset_peak_dn': onset,
+        'onset_peak_dn_error': float(draws_array[:, 0].std()),
+        'slope_px2_per_dn': slope,
+        'slope_px2_per_dn_error': float(draws_array[:, 1].std()),
+        'stars': len(x),
+        'stars_above_onset': int(bright.sum()),
+        'residual_rms_px2': float(np.sqrt(np.mean(residual**2))),
+        'residual_median_abs_px2': float(np.median(np.abs(residual))),
+        'residual_rms_above_onset_px2': float(np.sqrt(np.mean(residual[bright] ** 2))),
+        'residual_median_abs_above_onset_px2': float(np.median(np.abs(residual[bright]))),
+    }
+
+
 def measure_camera(camera: str, response_dir: str, shape_dir: str, area: float) -> dict[str, Any]:
     """Measure one camera's stars against the model.
 
@@ -132,17 +217,24 @@ def measure_camera(camera: str, response_dir: str, shape_dir: str, area: float) 
         'rate_dn_per_s_at_vmag0'
     ]
     ratio_table = table[:, 0] / table[:, 1]
+    # The peak over the 3 px sum falls as the core broadens until the aperture starts to shrink
+    # around it, and rises after; the inversion uses the falling branch.
+    branch = int(np.argmin(ratio_table)) + 1
     with open(HERE / response_dir / 'response.csv', newline='') as handle:
         rows = list(csv.DictReader(handle))
     stars = []
     clipped = 0
+    beyond_model = 0
     for row in rows:
         peak, ap3, ap6 = float(row['peak_dn']), float(row['ap3_dn']), float(row['ap6_dn'])
         if peak >= UNCLIPPED_PEAK_DN or ap3 <= 0.0:
             clipped += 1
             continue
+        if peak / ap3 < ratio_table[branch - 1]:
+            beyond_model += 1
+            continue
         linear = 10.0 ** (-0.4 * float(row['vmag'])) * float(row['texp'])
-        sigma_b = float(np.interp(-peak / ap3, -ratio_table, SIGMA_B_GRID))
+        sigma_b = float(np.interp(-peak / ap3, -ratio_table[:branch], SIGMA_B_GRID[:branch]))
         at = np.array([np.interp(sigma_b, SIGMA_B_GRID, table[:, i]) for i in range(3)])
         kept_ap3 = ap3 / (rates['ap3_dn'] * linear) / (at[1] / table[0, 1])
         stars.append(
@@ -176,8 +268,14 @@ def measure_camera(camera: str, response_dir: str, shape_dir: str, area: float) 
         ],
         'stars_in_response': len(rows),
         'stars_left_out_clipped_or_nonpositive': clipped,
+        'stars_left_out_beyond_model': beyond_model,
         'stars': stars,
         'bins': bins,
+        'law': {
+            **fit_law(stars),
+            'linear_peak_dn_per_s_vmag0': rates['peak_dn'],
+            'geomed_area_factor': area,
+        },
     }
 
 
@@ -190,7 +288,7 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / 'broadening.json').write_text(json.dumps(summary, indent=1) + '\n')
     for camera, result in summary.items():
-        print(camera)
+        print(camera, {k: round(float(v), 5) for k, v in result['law'].items()})
         for b in result['bins']:
             if b['stars']:
                 print(

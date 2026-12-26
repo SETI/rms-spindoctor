@@ -169,6 +169,7 @@
   ],
   "stars_in_response": 43,
   "stars_left_out_clipped_or_nonpositive": 3,
+  "stars_left_out_beyond_model": 0,
   "stars": [
    {
     "image_id": "C1205032",
@@ -609,7 +610,21 @@
     "kept_ap6_vs_catalog_rate_median": 0.2908978934220581,
     "kept_ap6_vs_catalog_rate_error": 0.029148379013066033
    }
-  ]
+  ],
+  "law": {
+   "onset_peak_dn": 10.0,
+   "onset_peak_dn_error": 21.714424029605297,
+   "slope_px2_per_dn": 0.0007107906341361383,
+   "slope_px2_per_dn_error": 0.00024563260354748827,
+   "stars": 40,
+   "stars_above_onset": 30,
+   "residual_rms_px2": 0.12658502162184032,
+   "residual_median_abs_px2": 0.02350817130361279,
+   "residual_rms_above_onset_px2": 0.13525483771754312,
+   "residual_median_abs_above_onset_px2": 0.032016491336380085,
+   "linear_peak_dn_per_s_vmag0": 15515.24945637477,
+   "geomed_area_factor": 1.381
+  }
  },
  "vgiss_2_wac": {
   "kernel_raw_px": {
@@ -781,6 +796,7 @@
   ],
   "stars_in_response": 268,
   "stars_left_out_clipped_or_nonpositive": 1,
+  "stars_left_out_beyond_model": 13,
   "stars": [
    {
     "image_id": "C1138153",
@@ -1072,15 +1088,6 @@
    },
    {
     "image_id": "C1205037",
-    "vmag": 2.84,
-    "x_peak_dn": 628.2435459063856,
-    "peak_dn": 195.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.0236923011228005,
-    "kept_ap6_vs_catalog_rate": 0.9334649744290401
-   },
-   {
-    "image_id": "C1205037",
     "vmag": 3.68,
     "x_peak_dn": 289.81978883074595,
     "peak_dn": 143.0,
@@ -1252,15 +1259,6 @@
    },
    {
     "image_id": "C1205207",
-    "vmag": 2.84,
-    "x_peak_dn": 628.2435459063856,
-    "peak_dn": 190.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 0.9689468065525798,
-    "kept_ap6_vs_catalog_rate": 0.9020043374922252
-   },
-   {
-    "image_id": "C1205207",
     "vmag": 3.68,
     "x_peak_dn": 289.81978883074595,
     "peak_dn": 138.0,
@@ -1339,15 +1337,6 @@
     "sigma_b_px": 0.6457607098600827,
     "kept_ap3_vs_linear_stars": 2.774915202730684,
     "kept_ap6_vs_catalog_rate": 6.239338131394029
-   },
-   {
-    "image_id": "C1205218",
-    "vmag": 3.68,
-    "x_peak_dn": 579.6395776614919,
-    "peak_dn": 185.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.0354922551685701,
-    "kept_ap6_vs_catalog_rate": 0.9616689865390875
    },
    {
     "image_id": "C1205218",
@@ -1573,15 +1562,6 @@
     "sigma_b_px": 0.0,
     "kept_ap3_vs_linear_stars": 1.685076282573053,
     "kept_ap6_vs_catalog_rate": 2.9469901370754212
-   },
-   {
-    "image_id": "C1205301",
-    "vmag": 2.74,
-    "x_peak_dn": 516.6415124655236,
-    "peak_dn": 179.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.1464404807949276,
-    "kept_ap6_vs_catalog_rate": 1.0648891094821273
    },
    {
     "image_id": "C1205301",
@@ -2449,15 +2429,6 @@
    },
    {
     "image_id": "C4162117",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 184.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.2107909440623454,
-    "kept_ap6_vs_catalog_rate": 1.2839088114465729
-   },
-   {
-    "image_id": "C4162117",
     "vmag": 5.42,
     "x_peak_dn": 29.18085684292349,
     "peak_dn": 17.0,
@@ -2494,15 +2465,6 @@
    },
    {
     "image_id": "C4162127",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 197.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.3212835720202565,
-    "kept_ap6_vs_catalog_rate": 1.2715452451141243
-   },
-   {
-    "image_id": "C4162127",
     "vmag": 5.42,
     "x_peak_dn": 29.18085684292349,
     "peak_dn": 19.0,
@@ -2518,15 +2480,6 @@
     "sigma_b_px": 0.5554733634571122,
     "kept_ap3_vs_linear_stars": 0.8963809946394147,
     "kept_ap6_vs_catalog_rate": 1.47420352624689
-   },
-   {
-    "image_id": "C4162127",
-    "vmag": 6.86,
-    "x_peak_dn": 7.746366487843666,
-    "peak_dn": 4.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.8859977621721222,
-    "kept_ap6_vs_catalog_rate": 2.77759464691853
    },
    {
     "image_id": "C4162127",
@@ -2629,15 +2582,6 @@
    },
    {
     "image_id": "C4162147",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 160.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.1500489234572109,
-    "kept_ap6_vs_catalog_rate": 1.2163847184001233
-   },
-   {
-    "image_id": "C4162147",
     "vmag": 5.85,
     "x_peak_dn": 19.638035465662014,
     "peak_dn": 11.0,
@@ -2674,15 +2618,6 @@
    },
    {
     "image_id": "C4162157",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 167.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.1269091060838266,
-    "kept_ap6_vs_catalog_rate": 1.1664549312883123
-   },
-   {
-    "image_id": "C4162157",
     "vmag": 5.85,
     "x_peak_dn": 19.638035465662014,
     "peak_dn": 11.0,
@@ -2716,24 +2651,6 @@
     "sigma_b_px": 0.5872653994329686,
     "kept_ap3_vs_linear_stars": 1.7957257424858273,
     "kept_ap6_vs_catalog_rate": 4.0270522985119355
-   },
-   {
-    "image_id": "C4162207",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 177.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.2345092568700644,
-    "kept_ap6_vs_catalog_rate": 1.2087763698878473
-   },
-   {
-    "image_id": "C4162207",
-    "vmag": 5.92,
-    "x_peak_dn": 18.41187594326769,
-    "peak_dn": 9.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.586978959238566,
-    "kept_ap6_vs_catalog_rate": 1.2229618927151644
    },
    {
     "image_id": "C4162207",
@@ -2833,24 +2750,6 @@
     "sigma_b_px": 0.0,
     "kept_ap3_vs_linear_stars": 0.5009628504431558,
     "kept_ap6_vs_catalog_rate": -1.4791671897825174
-   },
-   {
-    "image_id": "C4162227",
-    "vmag": 2.28,
-    "x_peak_dn": 526.1360258127443,
-    "peak_dn": 179.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.2200468710116992,
-    "kept_ap6_vs_catalog_rate": 1.2392097639369513
-   },
-   {
-    "image_id": "C4162227",
-    "vmag": 5.92,
-    "x_peak_dn": 18.41187594326769,
-    "peak_dn": 10.0,
-    "sigma_b_px": 2.5,
-    "kept_ap3_vs_linear_stars": 1.71922720584178,
-    "kept_ap6_vs_catalog_rate": 1.9703274938188762
    },
    {
     "image_id": "C4162841",
@@ -3190,74 +3089,88 @@
    {
     "low_dn": 0.0,
     "high_dn": 50.0,
-    "stars": 229,
+    "stars": 226,
     "sigma_b_px_median": 0.0,
-    "sigma_b_px_error": 0.00020694360546549275,
-    "kept_ap3_vs_linear_stars_median": 1.0090130436102258,
-    "kept_ap3_vs_linear_stars_error": 0.03289788504978262,
-    "kept_ap6_vs_catalog_rate_median": 1.2655781604390863,
-    "kept_ap6_vs_catalog_rate_error": 0.05961228963926695
+    "sigma_b_px_error": 0.0,
+    "kept_ap3_vs_linear_stars_median": 1.004292026431687,
+    "kept_ap3_vs_linear_stars_error": 0.03306573657012297,
+    "kept_ap6_vs_catalog_rate_median": 1.2552448887751004,
+    "kept_ap6_vs_catalog_rate_error": 0.0628376516451135
    },
    {
     "low_dn": 50.0,
     "high_dn": 100.0,
     "stars": 16,
     "sigma_b_px_median": 0.16771275447052877,
-    "sigma_b_px_error": 0.1267088538979617,
+    "sigma_b_px_error": 0.12768529658323688,
     "kept_ap3_vs_linear_stars_median": 1.0477584896011987,
-    "kept_ap3_vs_linear_stars_error": 0.04911023049193525,
+    "kept_ap3_vs_linear_stars_error": 0.05098217635926802,
     "kept_ap6_vs_catalog_rate_median": 1.2601346707641277,
-    "kept_ap6_vs_catalog_rate_error": 0.07846632713274715
+    "kept_ap6_vs_catalog_rate_error": 0.08059708611588956
    },
    {
     "low_dn": 100.0,
     "high_dn": 200.0,
     "stars": 5,
     "sigma_b_px_median": 0.5974524336575423,
-    "sigma_b_px_error": 0.05693731246646339,
+    "sigma_b_px_error": 0.05498998676913189,
     "kept_ap3_vs_linear_stars_median": 0.9535445648918762,
-    "kept_ap3_vs_linear_stars_error": 0.048798488299582776,
+    "kept_ap3_vs_linear_stars_error": 0.04583639013698104,
     "kept_ap6_vs_catalog_rate_median": 1.1271145855083355,
-    "kept_ap6_vs_catalog_rate_error": 0.05872228408608953
+    "kept_ap6_vs_catalog_rate_error": 0.06304174546554588
    },
    {
     "low_dn": 200.0,
     "high_dn": 300.0,
     "stars": 3,
     "sigma_b_px_median": 0.8934294652374659,
-    "sigma_b_px_error": 0.04376367720347705,
+    "sigma_b_px_error": 0.043745937437888946,
     "kept_ap3_vs_linear_stars_median": 0.9061126916302379,
-    "kept_ap3_vs_linear_stars_error": 0.017996837507186517,
+    "kept_ap3_vs_linear_stars_error": 0.01809172743402954,
     "kept_ap6_vs_catalog_rate_median": 1.0408281215664232,
-    "kept_ap6_vs_catalog_rate_error": 0.04180047897728303
+    "kept_ap6_vs_catalog_rate_error": 0.041280402336712825
    },
    {
     "low_dn": 300.0,
     "high_dn": 450.0,
     "stars": 2,
     "sigma_b_px_median": 0.9879874182972832,
-    "sigma_b_px_error": 0.05500712768853154,
+    "sigma_b_px_error": 0.055042331876773404,
     "kept_ap3_vs_linear_stars_median": 0.905057109354645,
-    "kept_ap3_vs_linear_stars_error": 0.0005539846610673536,
+    "kept_ap3_vs_linear_stars_error": 0.000552023760069967,
     "kept_ap6_vs_catalog_rate_median": 0.9918968527033377,
-    "kept_ap6_vs_catalog_rate_error": 0.018961947986237487
+    "kept_ap6_vs_catalog_rate_error": 0.018280120275835633
    },
    {
     "low_dn": 450.0,
     "high_dn": 700.0,
-    "stars": 12,
-    "sigma_b_px_median": 2.5,
-    "sigma_b_px_error": 0.031690015623802505,
-    "kept_ap3_vs_linear_stars_median": 1.136674793439377,
-    "kept_ap3_vs_linear_stars_error": 0.05854397009390864,
-    "kept_ap6_vs_catalog_rate_median": 1.1156720203852197,
-    "kept_ap6_vs_catalog_rate_error": 0.07733496948458556
+    "stars": 2,
+    "sigma_b_px_median": 1.3462171906547984,
+    "sigma_b_px_error": 0.10813116149727439,
+    "kept_ap3_vs_linear_stars_median": 0.9290217504784505,
+    "kept_ap3_vs_linear_stars_error": 0.002290892243429933,
+    "kept_ap6_vs_catalog_rate_median": 1.0158562115000003,
+    "kept_ap6_vs_catalog_rate_error": 0.022661969352885742
    },
    {
     "low_dn": 700.0,
     "high_dn": 3000.0,
     "stars": 0
    }
-  ]
+  ],
+  "law": {
+   "onset_peak_dn": 57.5,
+   "onset_peak_dn_error": 24.795387171810805,
+   "slope_px2_per_dn": 0.00353933608506707,
+   "slope_px2_per_dn_error": 0.0007555029440360379,
+   "stars": 254,
+   "stars_above_onset": 22,
+   "residual_rms_px2": 0.2573338135138435,
+   "residual_median_abs_px2": 0.0,
+   "residual_rms_above_onset_px2": 0.16704635536545215,
+   "residual_median_abs_above_onset_px2": 0.065045351988478,
+   "linear_peak_dn_per_s_vmag0": 1118.836988581657,
+   "geomed_area_factor": 1.391
+  }
  }
 }
