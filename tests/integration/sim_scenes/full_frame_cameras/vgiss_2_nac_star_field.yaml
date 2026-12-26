@@ -16,23 +16,20 @@ exposure_sec: 0.48
 # distortion residual.
 #
 # The camera's star zero point is measured on its own star frames (see the
-# instrument catalog).  The two brightest stars in the frame, V 3.86 and V
-# 4.28, peak 203 and 176 DN above the simulated sky, against the 167 and 115 raw
-# DN of the real frame.  The scene turns on the archive's despike (the camera's
-# measured rule), which replaces the clipped peak pixel of the brighter star by
-# the mean of its line neighbors: without it the peaks are 235 and 176 DN.  The
-# simulated vidicon does not broaden bright cores as the real one does (a real
-# star's peak falls to about a third of its linear value while its aperture
-# light stays near linear), and the camera's kernel, which carries the archive's
-# resample blur, lowers the peaks.  The scene states the Sun distance of C1205021,
-# 30.359 AU, the spacecraft's distance at the frame's midtime (Voyager 2 near
-# Neptune).  At this CLEAR frame's 0.48 s the camera's DN scale is 316 raw DN per
-# unit I/F at the 9.5 AU reference and 31.0 at that distance.  Before the despike,
-# the brightest star's peak pixel, 235 DN above the sky, reads 7.59 in I/F above
-# the sky, against 2.97 on the real frame, and sits at the camera's 255 DN clip,
-# 7.64 I/F at this scale (255 less the 20 DN bias, over 31.0 DN per I/F, plus the
-# 0.048 I/F sky residual).  That one pixel is clipped, so 235 DN is a lower bound
-# on that star's peak.
+# instrument catalog).  The chain draws the frame on the camera's 800 by 800 raw
+# grid, with the raw kernel, the read noise, the reseau scars, and the archive's
+# despike, and resamples it to the GEOMED grid by bilinear interpolation, the
+# archive's own.  The two brightest stars in the frame, V 3.86 and V 4.28, peak
+# about 208 and 124 DN above the simulated sky (the sky's median, at the scene's
+# 31.0 raw DN per unit I/F), against the 167 and 115 raw DN of the real frame.
+# The scene turns on the despike (the camera's measured rule).  The simulated
+# vidicon does not broaden bright cores as the real one does (a real star's peak
+# falls to about a third of its linear value while its aperture light stays near
+# linear), so the brighter star peaks above the real one.  The scene states the
+# Sun distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
+# midtime (Voyager 2 near Neptune).  At this CLEAR frame's 0.48 s the camera's DN
+# scale is 316 raw DN per unit I/F at the 9.5 AU reference and 31.0 at that
+# distance.
 #
 # The planted offset, 48.6 px, is the size of the real frame's offset (48.7 px)
 # turned to point mostly along -u.  The roll is the camera's measured mean
