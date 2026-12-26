@@ -450,6 +450,18 @@ _SUN_CAMERA = FICTIONAL_CAMERA.replace(
 )
 
 
+def test_a_cover_factor_needs_a_reference_sun_distance(tmp_path: Path) -> None:
+    """A filter table without a reference Sun distance refuses a cover factor."""
+    text = FICTIONAL_CAMERA.replace(
+        '    clear: CLEAR\n', '    clear: CLEAR\n    optics_cover_factor: {CLEAR: 0.4, RED: 0.4}\n'
+    )
+    assert text != FICTIONAL_CAMERA
+    with pytest.raises(SchemaError, match='optics_cover_factor needs a reference Sun distance'):
+        instrument_catalog.load_instrument_catalog(
+            config_dir=catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+        )
+
+
 @pytest.fixture
 def plain_camera(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A catalog whose fictional camera has a filter table without a reference Sun distance."""
@@ -879,7 +891,11 @@ def test_the_optics_cover_scales_the_surface_and_the_stars_by_the_report_ratio()
 @pytest.mark.parametrize(
     ('instrument', 'detector', 'message'),
     [
-        ('coiss_nac', {'optics_cover': True}, r"optics_cover is refused on instrument 'coiss_nac'"),
+        (
+            'coiss_nac',
+            {'optics_cover': False},
+            r"optics_cover is refused on instrument 'coiss_nac'",
+        ),
         (
             'gossi',
             {'optics_cover': True, 'detector_model': 'vidicon'},
@@ -891,6 +907,6 @@ def test_the_optics_cover_scales_the_surface_and_the_stars_by_the_report_ratio()
 def test_the_validator_refuses_the_optics_cover_where_it_has_no_effect(
     instrument: str, detector: dict[str, Any], message: str
 ) -> None:
-    """A camera without a stated cover, and the vidicon chain, refuse the cover."""
+    """A camera without a stated cover refuses the key even open; the vidicon chain too."""
     with pytest.raises(SimSceneValidationError, match=message):
         validate_sim_params(_scene(instrument, detector=detector))

@@ -2049,7 +2049,8 @@ The keys of an entry, all directly under the instrument's top-level key:
        distance at which the table holds, and the body whose distance is
        taken by a scene that states none), and optionally ``optics_cover_factor`` (each
        combination's rate with the camera's optics cover on over its rate with it
-       off, applied by a scene with ``detector.optics_cover``).
+       off, applied by a scene with ``detector.optics_cover``, and stated only with
+       ``reference_sun_distance_au``).
    * - ``effective_wavelength_nm``
      - no
      - The wavelength in nm of each filter, from a published source, keyed by the

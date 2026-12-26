@@ -569,12 +569,20 @@ class Filters:
     optics_cover_factor: dict[FilterCombination, Positive] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a table without a default Sun-distance body, a clear or polarizer error."""
+        """Refuse a table without a default Sun-distance body, a cover factor without a
+        reference Sun distance, or a clear or polarizer error."""
         if self.reference_sun_distance_au is not None and self.default_sun_distance_body is None:
             raise RuleError(
                 'a table with a reference Sun distance needs the default Sun-distance body',
                 at='default_sun_distance_body',
                 reads=('reference_sun_distance_au', 'default_sun_distance_body'),
+            )
+        if self.optics_cover_factor is not None and self.reference_sun_distance_au is None:
+            raise RuleError(
+                'a table with optics_cover_factor needs a reference Sun distance, which sets '
+                'the surface scale scaled by the cover',
+                at='optics_cover_factor',
+                reads=('optics_cover_factor', 'reference_sun_distance_au'),
             )
         table = 'throughput_e_per_s_per_if'
         if self.clear not in self.throughput_e_per_s_per_if:

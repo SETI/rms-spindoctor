@@ -167,10 +167,11 @@ def _check_optics_cover(
         source: The label that begins each error message.
 
     Raises:
-        SimSceneValidationError: If the scene closes the cover on a camera whose entry
-            states none, or renders through a chain that is not scaled by the cover.
+        SimSceneValidationError: If the scene sets the cover key, open or closed, on a
+            camera whose entry states none, or renders through a chain that is not scaled
+            by the cover.
     """
-    if not detector.optics_cover:
+    if detector.optics_cover is None:
         return
     model = detector.detector_model or defaults.detector_model
     reads = ['detector.optics_cover', 'instrument', 'detector.detector_model']
