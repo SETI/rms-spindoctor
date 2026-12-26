@@ -20,11 +20,13 @@ from filecache import FCPath
 from util.sim_realism.disc_profile import DiscPixels, LimbShift
 from util.sim_realism.planet_frames import (
     BIN_EDGES_DEG,
+    PICK_SPACING_S,
     PICKS_PER_BIN,
     CurveFrame,
     PlanetFrame,
     build_curve,
     classify,
+    clock_s,
     coverage_table,
     epoch_in_windows,
     measured_range,
@@ -40,6 +42,7 @@ from util.sim_realism.planet_frames_newhorizons import read_lorri_frames
 from util.sim_realism.planet_frames_voyager import (
     measure_voyager_frame,
     moon_candidates,
+    moon_masks,
     read_voyager_frames,
     saturation_on_geomed_grid,
 )
@@ -689,6 +692,168 @@ def test_a_voyager_frame_carries_the_path_of_its_geomed_product(
     _fake_reader(monkeypatch, voyager_module, {'summary': summary, 'index': index})
     frame = read_voyager_frames(Path('.'), 'JUPITER')[0]
     assert frame.product == 'VGISS_5xxx/VGISS_5115/DATA/C16XX/C1632653_GEOMED.IMG'
+
+
+def _neptune_clear_index() -> SimpleNamespace:
+    """The index rows of Neptune CLEAR C0965109 and C0965121, in different volumes."""
+    return _table(
+        VOLUME_NAME=['VGISS_8202', 'VGISS_8203'],
+        FILE_SPECIFICATION_NAME=[
+            'DATA/C09651XX/C0965109_RAW.LBL',
+            'DATA/C09651XX/C0965121_RAW.LBL',
+        ],
+        INSTRUMENT_HOST_NAME=['VOYAGER 2', 'VOYAGER 2'],
+        INSTRUMENT_NAME=['NARROW ANGLE CAMERA', 'NARROW ANGLE CAMERA'],
+        FILTER_NAME=['CLEAR', 'CLEAR'],
+        EXPOSURE_DURATION=[46.08, 2.88],
+        IMAGE_TIME=['1989-06-28T04:37:40', '1989-06-28T04:47:16'],
+    )
+
+
+def _neptune_clear_frames(monkeypatch: pytest.MonkeyPatch) -> dict[str, PlanetFrame]:
+    """The two frames of :func:`_neptune_clear_index`, by image ID."""
+    summary = _table(
+        FILE_SPECIFICATION_NAME=[
+            'DATA/C09651XX/C0965109_RAW.LBL',
+            'DATA/C09651XX/C0965121_RAW.LBL',
+        ],
+        TARGET_NAME=['NEPTUNE', 'NEPTUNE'],
+        **{k: v * 2 for k, v in _SUMMARY_VALUES.items()},
+    )
+    _fake_reader(monkeypatch, voyager_module, {'summary': summary, 'index': _neptune_clear_index()})
+    return {f.image_id: f for f in read_voyager_frames(Path('.'), 'NEPTUNE')}
+
+
+def test_a_voyager_frame_starts_its_exposure_before_the_index_image_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The index time is the shutter close, so the start is the time less the exposure."""
+    frames = _neptune_clear_frames(monkeypatch)
+    assert frames['C0965109'].time == '1989-06-28T04:36:53.920'
+    assert frames['C0965121'].time == '1989-06-28T04:47:13.120'
+
+
+def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apart_by_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The review's pair is 576 s apart at the shutter close and 619.2 s apart at the start."""
+    frames = _neptune_clear_frames(monkeypatch)
+    first, second = clock_s(frames['C0965109']), clock_s(frames['C0965121'])
+    assert first is not None
+    assert second is not None
+    assert second - first == pytest.approx(619.2)
+    assert second - first >= PICK_SPACING_S
+
+
+def test_a_voyager_frame_without_an_exposure_has_no_start_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no exposure the start cannot be found, and the frame carries no time."""
+    summary = _table(
+        FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
+        TARGET_NAME=['NEPTUNE'],
+        **_SUMMARY_VALUES,
+    )
+    index = _table(
+        VOLUME_NAME=['VGISS_8202'],
+        FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
+        INSTRUMENT_HOST_NAME=['VOYAGER 2'],
+        INSTRUMENT_NAME=['NARROW ANGLE CAMERA'],
+        FILTER_NAME=['CLEAR'],
+        EXPOSURE_DURATION=[0.0],
+        IMAGE_TIME=['1989-06-28T04:37:40'],
+    )
+    index.column_masks['EXPOSURE_DURATION'][0] = True
+    _fake_reader(monkeypatch, voyager_module, {'summary': summary, 'index': index})
+    frame = read_voyager_frames(Path('.'), 'NEPTUNE')[0]
+    assert frame.exposure_s is None
+    assert frame.time == ''
+
+
+def test_a_voyager_frame_carries_the_volume_of_its_own_index_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each frame names the volume that holds its products, not the cumulative volume."""
+    frames = _neptune_clear_frames(monkeypatch)
+    assert frames['C0965109'].volume == 'VGISS_8202'
+    assert frames['C0965121'].volume == 'VGISS_8203'
+
+
+class _MoonBackplane:
+    """A backplane stand-in whose moon masks are fixed arrays, or raise for some moons."""
+
+    def __init__(self, covered: dict[str, np.ndarray | None]) -> None:
+        self.covered = covered
+
+    def where_intercepted(self, moon: str) -> np.ndarray:
+        """The moon's mask, raising ``KeyError`` for a moon whose entry is None."""
+        mask = self.covered[moon]
+        if mask is None:
+            raise KeyError(moon)
+        return mask
+
+    def where_inside_shadow(self, _body: str, moon: str) -> np.ndarray:
+        """The moon's shadow mask, raising ``KeyError`` for a moon whose entry is None."""
+        return self.where_intercepted(moon)
+
+
+def test_moon_masks_join_the_masks_of_the_candidates() -> None:
+    """The front masks join in one array, the shadow masks in another, and none fails."""
+    io = np.zeros((4, 4), dtype=bool)
+    io[0, 0] = True
+    europa = np.zeros((4, 4), dtype=bool)
+    europa[1, 1] = True
+    hidden, shadowed, failed = moon_masks(
+        _MoonBackplane({'IO': io, 'EUROPA': europa}), 'JUPITER', ['IO'], ['EUROPA'], (4, 4)
+    )
+    assert hidden.sum() == 1
+    assert hidden[0, 0]
+    assert shadowed.sum() == 1
+    assert shadowed[1, 1]
+    assert failed == []
+
+
+def test_a_candidate_moon_whose_backplane_raises_is_reported_as_failed() -> None:
+    """A raising front and a raising shadow mask are both listed, and the others still apply."""
+    io = np.zeros((4, 4), dtype=bool)
+    io[0, 0] = True
+    backplane = _MoonBackplane({'IO': io, 'EUROPA': None, 'GANYMEDE': None})
+    hidden, _, failed = moon_masks(backplane, 'JUPITER', ['IO', 'EUROPA'], ['GANYMEDE'], (4, 4))
+    assert hidden[0, 0]
+    assert failed == ['front EUROPA', 'shadow GANYMEDE']
+
+
+def test_a_frame_whose_candidate_moon_mask_fails_is_rejected_with_the_moon_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The measurement stops with ``moon_mask_failed`` and lists the failed moon."""
+    import oops.backplane
+
+    shape = (4, 4)
+    ones = np.full(shape, 0.5)
+
+    class Backplane(_MoonBackplane):
+        def __init__(self, _obs: Any) -> None:
+            super().__init__({'IO': None})
+
+        def incidence_angle(self, _body: str) -> np.ndarray:
+            return ones
+
+        emission_angle = phase_angle = incidence_angle
+
+        def where_intercepted(self, moon: str) -> np.ndarray:
+            if moon == 'JUPITER':
+                return np.ones(shape, dtype=bool)
+            return super().where_intercepted(moon)
+
+    obs = SimpleNamespace(subfields={'if_scale': 1e-4}, data=ones, midtime=0.0)
+    monkeypatch.setattr('spindoctor.obs.ObsVoyagerISS.from_file', staticmethod(lambda *_a: obs))
+    monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
+    monkeypatch.setattr(voyager_module, 'moon_candidates', lambda *_a: (['IO'], []))
+    result = measure_voyager_frame(_frame_of_product(), Path('/volumes'))
+    assert result.reason == 'moon_mask_failed'
+    assert result.moons_failed == ('front IO',)
+    assert result.pixels is None
 
 
 def _curve_frame(

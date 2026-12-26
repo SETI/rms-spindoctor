@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,26 @@ _SUMMARY_COLUMNS = [
 _CAMERAS = {'NARROW ANGLE CAMERA': 'ISSNA', 'WIDE ANGLE CAMERA': 'ISSWA'}
 
 
+def _start_time(image_time: str, exposure_s: float | None) -> str:
+    """The exposure's start in ISO form: the index's shutter-close time less the exposure.
+
+    Parameters:
+        image_time: The index's ``IMAGE_TIME``, the time the shutter closed, in UTC.
+        exposure_s: The exposure in seconds, None when the index gives none.
+
+    Returns:
+        The start time to the millisecond, or an empty string when the exposure is missing
+        or the time is unreadable.
+    """
+    if exposure_s is None:
+        return ''
+    try:
+        close = datetime.fromisoformat(image_time)
+    except ValueError:
+        return ''
+    return (close - timedelta(seconds=exposure_s)).isoformat(timespec='milliseconds')
+
+
 def _stem(spec: Any) -> str:
     """The image ID of a product's file specification, ``C0896631`` for ``.../C0896631_RAW.LBL``."""
     return str(spec).strip().split('/')[-1].split('_')[0]
@@ -90,17 +111,22 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         One frame for each image the summary table lists with a valid resolution, phase, and
         incidence and emission ranges.  The camera is the spacecraft and the camera together
         (``VG2 ISSNA``).  The frame is ``'iof_product'`` when the index lists a CALIB product
-        for the image and ``'raw_only'`` otherwise.  The exposure and time are those of the
-        index, and ``product`` is the frame's GEOMED product below the ``volumes`` directory.
+        for the image and ``'raw_only'`` otherwise.  The exposure is that of the index.  The
+        index's image time is the shutter-close time, so the frame's ``time`` is the image
+        time less the exposure (empty when the exposure or time is unreadable).  ``volume``
+        is the volume of the index row, which holds the frame's products, and ``product`` is
+        the frame's GEOMED product below the ``volumes`` directory.
     """
     directory = FCPath(metadata_root) / _VOLUMES[body]
-    volume = _VOLUMES[body].split('/')[-1]
+    summary_volume = _VOLUMES[body].split('/')[-1]
     lowered = body.lower()
     summary = read_table(
-        directory / f'{volume}_{lowered}_summary.lbl', _SUMMARY_COLUMNS, widen_to_formats=True
+        directory / f'{summary_volume}_{lowered}_summary.lbl',
+        _SUMMARY_COLUMNS,
+        widen_to_formats=True,
     )
     index = read_table(
-        directory / f'{volume}_index.lbl',
+        directory / f'{summary_volume}_index.lbl',
         [*_INDEX_COLUMNS, _HOST_COLUMN[body]],
         widen_to_formats=True,
     )
@@ -117,14 +143,14 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         host = str(iv[_HOST_COLUMN[body]][row]).replace('VOYAGER ', 'VG')
         volume_id = str(iv['VOLUME_NAME'][row]).strip()
         folder = str(spec).strip().rsplit('/', 1)[0]
+        exposure = None if im['EXPOSURE_DURATION'][row] else float(iv['EXPOSURE_DURATION'][row])
         info[image] = {
+            'volume': volume_id,
             'product': f'{volume_id[:7]}xxx/{volume_id}/{folder}/{image}_GEOMED.IMG',
             'camera': f'{host} {_CAMERAS.get(str(iv["INSTRUMENT_NAME"][row]), "?")}',
             'filter': str(iv['FILTER_NAME'][row]).strip(),
-            'time': str(iv['IMAGE_TIME'][row]).strip(),
-            'exposure': None
-            if im['EXPOSURE_DURATION'][row]
-            else float(iv['EXPOSURE_DURATION'][row]),
+            'time': _start_time(str(iv['IMAGE_TIME'][row]).strip(), exposure),
+            'exposure': exposure,
         }
     values = summary.column_values
     masks = summary.column_masks
@@ -144,7 +170,7 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
                 mission='VGISS',
                 body=body,
                 image_id=image,
-                volume=volume,
+                volume=got['volume'],
                 camera=got['camera'],
                 filter_name=got['filter'],
                 time=got['time'],
@@ -268,12 +294,16 @@ class VoyagerMeasurement:
     """The result of measuring one Voyager frame.
 
     Parameters:
-        reason: Why the frame could not be measured, ``'no_if_factor'`` when no label gives
-            its I/F factor, or None.
+        reason: Why the frame could not be measured, or None.  ``'no_if_factor'`` when no
+            label gives its I/F factor, and ``'moon_mask_failed'`` when the backplane of a
+            moon that could cover the disc or shadow it raised, so that its pixels cannot be
+            masked.
         pixels: The selected pixels, None when ``reason`` is set.
         if_scale: The label's I/F factor.
         moons_front: The moons masked as in front of the disc.
         moons_shadow: The moons masked as shadowing the disc.
+        moons_failed: The moons whose mask could not be calculated, each as ``'front NAME'``
+            or ``'shadow NAME'``.
     """
 
     reason: str | None
@@ -281,6 +311,7 @@ class VoyagerMeasurement:
     if_scale: float | None = None
     moons_front: tuple[str, ...] = ()
     moons_shadow: tuple[str, ...] = ()
+    moons_failed: tuple[str, ...] = ()
 
 
 def _boolean(values: Any) -> NDArrayBoolType:
@@ -299,6 +330,43 @@ def _degrees(values: Any) -> NDArrayFloatType:
     return np.asarray(np.degrees(np.asarray(array, dtype=float)))
 
 
+def moon_masks(
+    backplane: Any, body: str, front: list[str], shadow: list[str], shape: tuple[int, ...]
+) -> tuple[NDArrayBoolType, NDArrayBoolType, list[str]]:
+    """The pixels where a candidate moon covers the disc or its shadow falls on it.
+
+    A moon the kernels cannot place is left out by :func:`moon_candidates` and is not a
+    candidate, so every moon here has a position.  A candidate whose backplane raises
+    leaves its pixels unmasked, and the failure is returned so that the caller rejects the
+    frame.
+
+    Parameters:
+        backplane: The observation's ``Backplane``.
+        body: The planet.
+        front: The moons that could cover the disc.
+        shadow: The moons whose shadow could fall on the disc.
+        shape: The image shape.
+
+    Returns:
+        The mask of pixels a moon covers, the mask of pixels a moon shadows, and the failed
+        masks, each as ``'front NAME'`` or ``'shadow NAME'``.
+    """
+    hidden = np.zeros(shape, dtype=bool)
+    shadowed = np.zeros(shape, dtype=bool)
+    failed: list[str] = []
+    for moon in front:
+        try:
+            hidden |= _boolean(backplane.where_intercepted(moon))
+        except Exception:
+            failed.append(f'front {moon}')
+    for moon in shadow:
+        try:
+            shadowed |= _boolean(backplane.where_inside_shadow(body, moon))
+        except Exception:
+            failed.append(f'shadow {moon}')
+    return hidden, shadowed, failed
+
+
 def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> VoyagerMeasurement:
     """Load a Voyager frame, mask it, and select the pixels of its Minnaert fit.
 
@@ -314,7 +382,8 @@ def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> VoyagerMeasureme
 
     Returns:
         The measurement, with ``reason`` ``'no_if_factor'`` when no label gives the I/F
-        factor.
+        factor and ``'moon_mask_failed'`` when the mask of a candidate moon cannot be
+        calculated.
     """
     from oops.backplane import Backplane
 
@@ -337,18 +406,15 @@ def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> VoyagerMeasureme
     disc = _boolean(backplane.where_intercepted(body))
     observer = _OBSERVER[frame.camera.split()[0]]
     front, shadow = moon_candidates(float(obs.midtime), body, observer, EQUATORIAL_RADIUS_KM[body])
-    hidden = np.zeros_like(disc)
-    shadowed = np.zeros_like(disc)
-    for moon in front:
-        try:
-            hidden |= _boolean(backplane.where_intercepted(moon))
-        except Exception:  # not in the kernels or out of view
-            continue
-    for moon in shadow:
-        try:
-            shadowed |= _boolean(backplane.where_inside_shadow(body, moon))
-        except Exception:  # not in the kernels or out of view
-            continue
+    hidden, shadowed, failed = moon_masks(backplane, body, front, shadow, disc.shape)
+    if failed:
+        return VoyagerMeasurement(
+            reason='moon_mask_failed',
+            if_scale=scale,
+            moons_front=tuple(front),
+            moons_shadow=tuple(shadow),
+            moons_failed=tuple(failed),
+        )
     from vicar import VicarImage
 
     raw_path = str(product).replace('_GEOMED.IMG', '_RAW.IMG')
