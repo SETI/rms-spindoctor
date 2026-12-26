@@ -4,12 +4,15 @@ The four cameras are separate instruments that each state every optical key, and
 Voyager 2 camera's kernel is its recorded fit to real stars.
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from ruamel.yaml import YAML
+from tests.spindoctor.sim.fictional_camera import catalog_dir_with
 from tests.spindoctor.sim.scenes import frame_scene
 
+from spindoctor.schema import SchemaError
 from spindoctor.sim.instruments.catalog import (
     INSTRUMENT_CONFIG_DIR,
     load_instrument_catalog,
@@ -172,3 +175,20 @@ def test_each_voyager_1_kernel_has_a_moffat_wing(name: str) -> None:
     kernel = resolve_psf_kernel(name)
     assert kernel is not None
     assert kernel.wing == MoffatWing(form='moffat', r0=2.0, n=3.0)
+
+
+def test_a_star_broadening_slope_that_is_not_positive_is_refused(tmp_path: Path) -> None:
+    """The broadening's slope is a positive number, as the schema states it."""
+    text = (INSTRUMENT_CONFIG_DIR / 'vgiss.yaml').read_text()
+    bad = text.replace('slope_px2_per_dn: 9.82e-4', 'slope_px2_per_dn: -1.0', 1)
+    assert bad != text
+    with pytest.raises(SchemaError, match=r'vidicon.star_broadening.slope_px2_per_dn'):
+        load_instrument_catalog(config_dir=catalog_dir_with(tmp_path, {'vgiss.yaml': bad}))
+
+
+@pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
+def test_a_voyager_1_entry_states_no_star_broadening(name: str) -> None:
+    """A Voyager 1 camera's point-source response is unmeasured, so its entry draws none."""
+    vidicon = load_instrument_catalog().entry(name).detector.vidicon
+    assert vidicon is not None
+    assert vidicon.star_broadening is None

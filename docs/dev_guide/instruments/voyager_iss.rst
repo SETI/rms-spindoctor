@@ -1138,10 +1138,10 @@ DN, with reduced chi-squares of 57.4 and 167.7 (57.4 and 176.6 with the wider co
 Optics do not widen a core as a star brightens, and one ``x0`` accounts for the
 widening across bins, so the growth is assigned to the vidicon's response. The
 measurement under Response at high signal puts the loss in the peak, with the aperture
-light near linear. The simulator draws a bright star's core at the faint width; that
-broadening is an open item below. The bins above 100 DN rest on 2 to 13 stars and fit poorly, so their ``x0``
-values show that the effect exists, and a later measurement of the response would
-replace them.
+light near linear. The simulator draws that broadening on the Voyager 2 cameras (see Core
+broadening of bright stars). The bins above 100 DN rest on 2 to 13 stars and fit poorly, so
+their ``x0`` values show that the effect exists, and a later measurement of the response
+would replace them.
 
 With the wing fraction held, the fainter and brighter halves of the fitted stars give a
 core sigma of 0.60 and 0.69 raw pixels on the narrow angle camera and 0.48 and 0.66 on
@@ -1799,25 +1799,79 @@ curve restores only a few percent at 240 DN, and a bright star's peak sits far b
 linear, so the peak is not a response the extended-source curve explains. The broadening also keeps
 most of the star's light, which a curve on each pixel's DN would remove. The entries
 therefore keep the vidicon chain linear on all four cameras, and each entry's
-comment states the measurement. A simulated bright star peaks above a real one; on the
-``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 208 and 124 DN above the
-sky, against the real frame's 167 and 115 DN.
+comment states the measurement. The Voyager 2 entries draw the star's core broadening
+instead (see below), and the Voyager 1 entries leave it out, since their point-source
+response is unmeasured.
 
 *Core broadening of bright stars.* ``util/star_photometry/voyager_iss_star_broadening.py``
 (results in ``util/star_photometry/voyager_broadening/broadening.json``) adds a Gaussian
 variance to the kernel's core until the model's peak over its 3-pixel sum matches each Voyager 2
-star below 240 DN at its peak (the larger stars are clipped). It then compares the star's light
-in 3 pixels with the linear-star rate, and in 6 pixels with the entry's catalog zero point. The
-broadening needed grows with brightness on both cameras. Of the 268 wide angle stars, 1 is left
-out and the rest fit. Of the 43 narrow angle stars, 3 are left out, as clipped or with a
-nonpositive sum. The wide angle stars between 100 and 450 DN predicted keep 0.91 to 0.95 of their
-linear light in 3 pixels, and 0.99 to 1.13 of the catalog zero point's in 6 pixels: the light
-looks spread. The narrow angle stars between 300 and 700 DN predicted keep 0.78 to 0.81 in 3
-pixels and 0.52 to 0.54 of the catalog zero point's in 6 pixels, the stars above 700 DN 0.42 and
-0.29. A broadened core cannot move that much light beyond 6 pixels, and the narrow angle
-catalog zero point and linear rate disagree by a factor of 1.67, so the aperture sums cannot
-separate light lost from light spread. The simulator therefore draws no broadening, on any
-camera, until that is settled, and the response of the Voyager 1 cameras is not measured.
+star below 240 DN at its peak (the larger stars may be clipped). The model's peak over its
+sum falls as the core broadens until the 3-pixel aperture starts to shrink around it, and the
+inversion uses the falling branch. Of the 268 wide angle stars, 1 is left out as clipped and 13
+have a peak over their sum below the model's lowest value (a core flatter than any Gaussian
+broadening draws): 9 of 517 to 628 DN predicted and 4 that peak at 3 to 11 DN, where noise sets
+the ratio. The other 254 fit. Of the 43 narrow angle stars, 3 are left out, as clipped or
+with a nonpositive sum, and 40 fit.
+
+The added variance grows with the star's linear predicted peak above the sky, ``x``. The
+law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the stars' variances by
+least absolute deviations, since the faint stars' ratios are noisy and carry a heavy tail,
+with bootstrap errors over the stars. Two parameters are what the data fix: the onset and
+the slope.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Camera
+     - Stars
+     - Onset (DN)
+     - Slope (raw px\ :sup:`2` per DN)
+     - Slope (GEOMED px\ :sup:`2` per DN)
+     - Residual rms (px\ :sup:`2`)
+   * - ``vgiss_2_nac``
+     - 40
+     - 10 +- 22
+     - 7.1e-4 +- 2.5e-4
+     - 9.82e-4
+     - 0.127 (0.135 over the 30 above the onset)
+   * - ``vgiss_2_wac``
+     - 254
+     - 57.5 +- 25
+     - 3.54e-3 +- 7.6e-4
+     - 4.92e-3
+     - 0.257 (0.167 over the 22 above the onset)
+
+The narrow angle onset is not distinguishable from zero. The median added variance of the
+wide angle stars at a median predicted peak of 145, 186, 290, 343, and 526 DN is 0.32, 0.41,
+0.80, 0.98, and 1.83 px\ :sup:`2`, against the law's 0.31, 0.46, 0.82, 1.01, and 1.66. The narrow
+angle stars at 74, 129, 289, 426, and 746 DN give 0.10, 0.15, 0.40, 0.38, and 0.68 against
+0.05, 0.08, 0.20, 0.30, and 0.52, so the law runs below the bright narrow angle stars' median
+by 0.03 to 0.2 px\ :sup:`2`, within the 0.13 px\ :sup:`2` scatter of single stars. Only 2
+wide angle stars that fit lie above 373 DN predicted, and the 9 bright stars left out lie
+above that, so the law is least constrained there.
+
+The star's light follows from the same fit. The wide angle stars between 100 and 700 DN
+predicted keep 0.91 to 0.95 of their linear light in 3 pixels, and 0.99 to 1.13 of the
+catalog zero point's in 6 pixels: the light is spread. The narrow angle stars between 300
+and 700 DN predicted keep 0.78 to 0.81 in 3 pixels and 0.52 to 0.54 of the catalog zero
+point's in 6 pixels, the stars above 700 DN 0.42 and 0.29.
+
+The simulator draws the law on both Voyager 2 cameras. A star's deposit is spread by the
+Gaussian of the added variance before the optics kernel acts on it, so the star keeps
+its flux and its centroid and the variance adds to the kernel's core on both axes. The
+vidicon chain then saturates, adds noise, and despikes the raw-grid frame as it does any frame.
+The star's ``x`` is its deposited flux, over the camera's clear-filter zero point, times the
+camera's linear peak rate, so it follows the star's magnitude, the exposure, and the scene's
+filter. The ``star_broadening`` key of each Voyager 2 entry holds that rate, the onset,
+and the slope, which the entry states in GEOMED pixels squared, the units of the kernel
+(the raw slope times the GEOMED area factor of the camera's zero point). The discs, rings,
+and sky of a scene are extended sources and are not touched. The Voyager 1 cameras have no
+measured point-source response, so their entries leave out the broadening and their stars
+keep the kernel's width.
+
+On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 205 and
+115 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product that the
 calibrated and GEOMED products come from. ``PROCESSING.TXT`` of the volumes describes it
@@ -1998,10 +2052,10 @@ scene sets 5.266 AU (C1630824), and the two Voyager 2 star field scenes set 30.3
   0.48 s, offset 49 px. With the camera's measured star zero point, the star-field
   fit locks on 6 or 7 of 13 predicted stars at confidence 0.93, as on the real
   frame, and the answer lands 0.02 to 0.26 px off over 24 draws, at medium or high
-  confidence. The two brightest stars peak at about 208 and 124 DN above the sky, against
-  the 167 and 115 raw DN of the real frame. The scene turns on the despike. The simulated
-  vidicon does not broaden a bright core as the real one does (see Response at high
-  signal), so the brighter star peaks above the real one.
+  confidence. The two brightest stars peak at about 205 and 115 DN above the sky, against
+  the 167 and 115 raw DN of the real frame. The scene turns on the despike. The brighter
+  star reaches the vidicon's full scale on the raw grid after the core broadening (see
+  Core broadening of bright stars), so it peaks above the real one.
 - ``vgiss_2_wac_star_field``: a Scorpius field at 0.48 s, after a frame of the
   twist measurement, offset 35 px. Its brightest star, beta1 Scorpii at V 2.6, has
   a V 4.5 companion, beta2 Scorpii, 1.1 px away. The pair peaks 24 DN above the
@@ -2085,15 +2139,22 @@ Open items
   it predicts.
 * The four simulator cameras carry the same distortion block, although each camera's
   optics are its own, and the two Voyager 1 cameras carry the estimated PSF kernel.
-* Draw the broadening of a bright star's core. A star peaking above about 60 DN reads
-  wider than the kernel. On the Voyager 2 cameras its peak falls to about a third of the
-  linear value at a predicted 400 to 1000 DN while its aperture light stays near linear
-  (see Response at high signal), so a curve on each pixel does not describe it, and a model
-  needs a core width that grows with the star's brightness, drawn with the light kept. The
-  star elongation fits' ``x0`` of about 180 to 200 DN (wide angle) and 220 to 280 DN (narrow
-  angle) for ``DN = x / (1 + x / x0)`` come from bins of 2 to 13 stars that fit poorly. The
-  Voyager 1 cameras have no star measurement. The simulated vidicon is linear to its full
-  scale, so a bright simulated star peaks above a real one.
+* Measure the Voyager 1 cameras' point-source response. Their entries leave out the
+  broadening of a bright star's core, because no star frame of either camera locks, and a
+  bright simulated star on them peaks above a real one.
+* The narrow angle light deficit is not drawn. The narrow angle stars between 300 and 700 DN
+  predicted hold 0.52 to 0.54 of the catalog zero point's light in 6 pixels, the stars above
+  700 DN hold 0.29, and the catalog zero point is 1.67 times the linear rate. A broadened core
+  cannot move that much light beyond 6 pixels, and the aperture sums cannot separate light lost
+  from light spread, so the broadening draws only the loss of peak and keeps each star's
+  light. A simulated bright narrow angle star holds more light than a real one, and the V 3.86
+  star of ``vgiss_2_nac_star_field`` reaches the vidicon's full scale on the raw grid.
+* The wide angle width law is least constrained above 373 DN predicted, where 2 stars fit. The
+  9 stars of 517 to 628 DN predicted that are left out have a peak over their 3-pixel sum
+  below the lowest a Gaussian broadening gives. The law adds 2.0 px\ :sup:`2` at 628 DN, and
+  the model's flattest core adds 4.0. The star elongation fits' ``x0`` of about 180 to 200 DN
+  (wide angle) and 220 to 280 DN (narrow angle) for ``DN = x / (1 + x / x0)`` come from bins of
+  2 to 13 stars that fit poorly.
 * The Voyager 1 cameras draw round stars: no Voyager 1 star frame locks well enough to
   measure an elongation (5 of 543 narrow angle frames, with one usable star, and none of
   130 wide angle frames).
@@ -2106,8 +2167,6 @@ Open items
   frames give 15 stars, which do not fix the wing's form, so the kernel keeps the core
   fit's wing. Short frames through other filters, or the frames accepted only by the width
   rule's looser pointing fix, would add stars.
-* Decide how a bright narrow angle star's core is drawn (see Core broadening of bright
-  stars).
 * Fill the outside of a simulated edited band as the archive does. The simulator
   writes the missing-data marker there. The edited GEOMED products that were read hold
   the calibration of zero raw DN there, and real edited bands of 400, 480, 544, and 88

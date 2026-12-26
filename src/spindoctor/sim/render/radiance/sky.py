@@ -16,6 +16,7 @@ from functools import lru_cache
 import numpy as np
 
 from spindoctor.sim.render.radiance.stars import (
+    CoreBroadening,
     deposit_reach,
     point_deposit,
     total_flux_for_vmag,
@@ -86,6 +87,7 @@ def _render_sky_counts_cached(
     margin: int,
     shift_v: float,
     shift_u: float,
+    broadening: CoreBroadening | None,
 ) -> NDArrayFloatType:
     """Internal cached function to compute the background-sky star field.
 
@@ -136,7 +138,7 @@ def _render_sky_counts_cached(
         margin=margin,
         shift=(shift_v, shift_u),
     )
-    deposit = point_deposit(grid, psf_sigma)
+    deposit = point_deposit(grid, psf_sigma, broadening)
     for mag, v, u in zip(mags.tolist(), vs.tolist(), us.tolist(), strict=True):
         total = total_flux_for_vmag(float(mag), zero_point=zero_point, exposure_sec=exposure_sec)
         deposit(plane, v, u, total=total * grid.block_size, margin=margin)
@@ -429,6 +431,7 @@ def render_sky_counts(
     margin: int = 0,
     shift_v: float = 0.0,
     shift_u: float = 0.0,
+    broadening: CoreBroadening | None = None,
 ) -> None:
     """Render the background-sky star field (and optional diffuse floor) in place.
 
@@ -469,6 +472,8 @@ def render_sky_counts(
             turns the field about the boresight.
         shift_u: U shift (render-grid units) applied to every star after the roll,
             the u component of the same R d.
+        broadening: The camera's broadening of a bright star's core, or None for a camera
+            that draws none (see :class:`~spindoctor.sim.render.radiance.stars.CoreBroadening`).
     """
     det_v, det_u = grid.detector_shape
     deg_per_px = float(pixel_scale_arcsec) / 3600.0
@@ -488,6 +493,7 @@ def render_sky_counts(
         margin=int(margin),
         shift_v=float(shift_v),
         shift_u=float(shift_u),
+        broadening=broadening,
     )
     point_plane += plane
     if diffuse_flux_per_px > 0.0:

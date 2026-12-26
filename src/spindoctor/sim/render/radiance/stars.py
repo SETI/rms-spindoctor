@@ -47,6 +47,7 @@ from spindoctor.support.types import MutableStar, NDArrayFloatType
 
 __all__ = [
     'STAR_COLOR_REFERENCE_BV',
+    'CoreBroadening',
     'clear_star_caches',
     'deposit_reach',
     'point_deposit',
@@ -56,6 +57,42 @@ __all__ = [
 
 #: The B-V at which a camera's star zero point is stated: a solar-color star.
 STAR_COLOR_REFERENCE_BV = 0.65
+
+
+@dataclass(frozen=True)
+class CoreBroadening:
+    """The broadening of a bright star's core, drawn with the star's light kept.
+
+    A bright star's peak reads below its linear value while its aperture light stays near
+    linear, which a Gaussian of added variance over the kernel's core reproduces.  The
+    added variance grows linearly with the star's linear predicted peak ``x`` above an onset:
+    ``slope * max(x - onset, 0)``.  The star's ``x`` follows from its deposited flux through
+    the measured rate of the camera's linear stars, so it follows the star's magnitude, the
+    exposure, and the scene's filter.
+
+    Parameters:
+        peak_dn_per_flux: The linear predicted peak, in DN, per unit of the flux a star
+            deposits (the camera's linear peak rate over its clear-filter zero point).
+        onset_peak_dn: The linear predicted peak, in DN, below which no variance is added.
+        slope_px2_per_dn: The added variance per DN above the onset, in detector pixels
+            squared.
+    """
+
+    peak_dn_per_flux: float
+    onset_peak_dn: float
+    slope_px2_per_dn: float
+
+    def sigma_px(self, flux: float) -> float:
+        """The sigma, in detector pixels, of the Gaussian a star of this flux is drawn with.
+
+        Parameters:
+            flux: The star's deposited flux, per detector pixel of area.
+
+        Returns:
+            The sigma, 0 for a star below the onset.
+        """
+        excess = self.peak_dn_per_flux * float(flux) - self.onset_peak_dn
+        return float(np.sqrt(self.slope_px2_per_dn * excess)) if excess > 0.0 else 0.0
 
 
 def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) -> float:
@@ -73,6 +110,23 @@ def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) 
     return float(float(zero_point) * 10.0 ** (-0.4 * float(vmag)) * float(exposure_sec))
 
 
+def _gaussian_taps(sigma: float) -> NDArrayFloatType:
+    """The normalized taps of a Gaussian at whole-cell offsets, out to four sigma.
+
+    Parameters:
+        sigma: The Gaussian's sigma, in cells.
+
+    Returns:
+        The taps, centered, summing to 1; a single tap of 1 for a sigma of 0.
+    """
+    if sigma <= 0.0:
+        return np.ones(1)
+    reach = int(np.ceil(4.0 * sigma))
+    offsets = np.arange(-reach, reach + 1, dtype=np.float64)
+    taps: NDArrayFloatType = np.exp(-0.5 * (offsets / sigma) ** 2)
+    return taps / taps.sum()
+
+
 def _deposit_point_mass(
     img: NDArrayFloatType,
     v: float,
@@ -83,6 +137,7 @@ def _deposit_point_mass(
     move_u: float = 0.0,
     margin: int = 0,
     block: int = 1,
+    blur: float = 0.0,
 ) -> None:
     """Bilinearly deposit a point source's total flux at a sub-pixel position.
 
@@ -106,6 +161,8 @@ def _deposit_point_mass(
             only the pixel each share lands on, so a deposit's weights do not depend
             on it.
         block: How many pixels of ``img`` a cell spans along each axis.
+        blur: The sigma, in cells, of a Gaussian the deposit is spread with, which conserves
+            the total and the centroid.  0 deposits the bare point mass.
     """
     track = float(stable_hypot(move_v, move_u))
     n_samples = 1 if track < 1e-9 else max(2, int(np.ceil(track)) + 1)
@@ -113,6 +170,8 @@ def _deposit_point_mass(
     weight = total / n_samples
     share = weight / (block * block)
     size_v, size_u = img.shape
+    taps = _gaussian_taps(blur)
+    reach = (len(taps) - 1) // 2
     for t in offsets:
         pos_v = v + t * move_v
         pos_u = u + t * move_u
@@ -120,6 +179,19 @@ def _deposit_point_mass(
         u0 = int(np.floor(pos_u))
         fv = pos_v - v0
         fu = pos_u - u0
+        if blur > 0.0:
+            weights_v = np.convolve([1.0 - fv, fv], taps)
+            weights_u = np.convolve([1.0 - fu, fu], taps)
+            patch = np.kron(np.outer(weights_v, weights_u), np.ones((block, block))) * share
+            lo_v = (v0 - reach) * block + margin
+            lo_u = (u0 - reach) * block + margin
+            cut_v, cut_u = max(0, -lo_v), max(0, -lo_u)
+            end_v, end_u = min(size_v, lo_v + patch.shape[0]), min(size_u, lo_u + patch.shape[1])
+            if end_v > lo_v + cut_v and end_u > lo_u + cut_u:
+                img[lo_v + cut_v : end_v, lo_u + cut_u : end_u] += patch[
+                    cut_v : end_v - lo_v, cut_u : end_u - lo_u
+                ]
+            continue
         for dv, du, frac in (
             (0, 0, (1.0 - fv) * (1.0 - fu)),
             (1, 0, fv * (1.0 - fu)),
@@ -187,7 +259,9 @@ def deposit_reach(grid: RenderGrid, psf_sigma: float) -> tuple[float, float]:
     return 1.0, 0.0
 
 
-def point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
+def point_deposit(
+    grid: RenderGrid, psf_sigma: float, broadening: CoreBroadening | None = None
+) -> _PointDeposit:
     """The deposit for point sources on a render grid, given the scene's PSF.
 
     A PSF blurs the render grid before the downsample, so a point mass is deposited
@@ -202,13 +276,48 @@ def point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
     Parameters:
         grid: The render grid of the plane.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
+        broadening: The camera's broadening of a bright star's core, or None for a camera
+            that draws none.  A star above its onset is deposited spread by the Gaussian of
+            the added variance, which conserves its flux.
 
     Returns:
         A deposit taking a pixel centric render-grid position, a flux carrying the
         grid's block weight, a drift in render pixels, and a margin in render pixels.
     """
+
+    def blur_of(total: float) -> float:
+        """The sigma of a star's broadening, in detector pixels."""
+        if broadening is None:
+            return 0.0
+        return broadening.sigma_px(total / grid.block_size)
+
     if not _deposits_on_detector(grid, psf_sigma):
-        return _deposit_point_mass
+        if broadening is None:
+            return _deposit_point_mass
+
+        def deposit_on_render(
+            img: NDArrayFloatType,
+            v: float,
+            u: float,
+            *,
+            total: float,
+            move_v: float = 0.0,
+            move_u: float = 0.0,
+            margin: int = 0,
+        ) -> None:
+            """Deposit on the render grid, spread by the star's broadening."""
+            _deposit_point_mass(
+                img,
+                v,
+                u,
+                total=total,
+                move_v=move_v,
+                move_u=move_u,
+                margin=margin,
+                blur=grid.to_render(blur_of(total)),
+            )
+
+        return deposit_on_render
 
     def deposit_on_detector(
         img: NDArrayFloatType,
@@ -230,6 +339,7 @@ def point_deposit(grid: RenderGrid, psf_sigma: float) -> _PointDeposit:
             move_u=grid.to_detector(move_u),
             margin=margin,
             block=grid.factor,
+            blur=blur_of(total),
         )
 
     return deposit_on_detector
@@ -534,6 +644,7 @@ def _render_stars_cached(
     catalog_scatter_seed: int,
     margin: int,
     smear_vu: tuple[float, float],
+    broadening: CoreBroadening | None,
 ) -> tuple[Any, ...]:
     """Internal cached function to compute star deposition.
 
@@ -552,7 +663,7 @@ def _render_stars_cached(
         placement=_star_placement(
             grid, rotation_deg=rotation_deg, shift_v=shift_v, shift_u=shift_u
         ),
-        deposit=point_deposit(grid, psf_sigma),
+        deposit=point_deposit(grid, psf_sigma, broadening),
         zero_point=zero_point,
         exposure_sec=exposure_sec,
         color_mag_per_bv=color_mag_per_bv,
@@ -600,6 +711,7 @@ def render_stars(
     catalog_scatter_seed: int = 0,
     margin: int = 0,
     smear_vu: tuple[float, float] = (0.0, 0.0),
+    broadening: CoreBroadening | None = None,
 ) -> tuple[NDArrayFloatType, list[MutableStar], list[dict[str, Any]]]:
     """Deposit catalog stars into the point-source plane. Returns (plane, list, info).
 
@@ -647,6 +759,9 @@ def render_stars(
         smear_vu: How far the camera's attitude carries every star across the frame over
             the exposure, ``(v, u)`` in detector pixels.  Each star renders as a streak
             of that length.
+        broadening: The camera's broadening of a bright star's core, or None for a camera
+            that draws none.  A star above its onset deposits spread by a Gaussian, with
+            its flux conserved.
     """
     if not stars_params:
         # Adding an all-zero deposit would leave the plane as it is, but would write
@@ -666,6 +781,7 @@ def render_stars(
         catalog_scatter_seed=catalog_scatter_seed,
         margin=margin,
         smear_vu=smear_vu,
+        broadening=broadening,
     )
     # Point deposits are added (never clipped) on the render grid; the optics
     # PSF spreads them and the detector conversion clips after the downsample.

@@ -52,6 +52,7 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.passbands import effective_wavelength_nm
 from spindoctor.sim.instruments.resolvers import (
     filter_star_flux_scale,
@@ -69,7 +70,7 @@ from spindoctor.sim.render.radiance.compositing import (
     occlude_point_sources,
 )
 from spindoctor.sim.render.radiance.sky import faint_sky_cutoff_mag, render_sky_counts
-from spindoctor.sim.render.radiance.stars import render_stars
+from spindoctor.sim.render.radiance.stars import CoreBroadening, render_stars
 from spindoctor.sim.render.rings.render import RingSystemMaps, render_ring_system
 from spindoctor.sim.render.rings.shadows import RingPlanet, Spheroid
 from spindoctor.sim.render.roll import Pointing, roll_body, scene_pointing
@@ -172,6 +173,28 @@ def _star_zero_point(scene: Scene) -> tuple[float, str]:
     zero_point, domain = resolve_star_flux_zero_point(instrument)
     scale = filter_star_flux_scale(instrument, _scene_filter(scene))
     return zero_point * scale, domain
+
+
+def _star_broadening(scene: Scene) -> CoreBroadening | None:
+    """The broadening of a bright star's core that the scene's camera draws.
+
+    Parameters:
+        scene: The typed scene.
+
+    Returns:
+        The broadening, or None for a camera that states none (a CCD, or a vidicon whose
+        response is not measured).
+    """
+    vidicon = instrument_entry(scene.instrument).detector.vidicon
+    if vidicon is None or vidicon.star_broadening is None:
+        return None
+    broadening = vidicon.star_broadening
+    clear_zero_point, _domain = resolve_star_flux_zero_point(scene.instrument)
+    return CoreBroadening(
+        peak_dn_per_flux=broadening.linear_peak_dn_per_s_vmag0 / clear_zero_point,
+        onset_peak_dn=broadening.onset_peak_dn,
+        slope_px2_per_dn=broadening.slope_px2_per_dn,
+    )
 
 
 def _nominal_read_noise(instrument: str | None, domain: str, *, binning: int) -> float:
@@ -318,6 +341,7 @@ def _render_point_sources(
         catalog_scatter_seed=streams.catalog_scatter,
         margin=frame.margin,
         smear_vu=(0.0, 0.0) if scene.star_smear is None else scene.star_smear,
+        broadening=_star_broadening(scene),
     )
     return star_list, star_info
 
@@ -858,6 +882,7 @@ def _render_sky(
         margin=margin,
         shift_v=shift[0],
         shift_u=shift[1],
+        broadening=_star_broadening(scene),
     )
 
 

@@ -1953,6 +1953,13 @@ The keys of an entry, all directly under the instrument's top-level key:
          stated.
        * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
          in place of ``calibrated_sky_if``.
+       * ``star_broadening``, optional: the broadening of a bright star's core, drawn
+         with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
+         magnitude-0 star would have per second through the clear filter if it kept the
+         faint stars' linear response), ``onset_peak_dn``, and ``slope_px2_per_dn`` (the
+         variance added per DN of linear predicted peak above the onset, in GEOMED pixels
+         squared). A camera whose point-source response is unmeasured leaves it out and
+         its stars keep the kernel's width.
 
        Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
