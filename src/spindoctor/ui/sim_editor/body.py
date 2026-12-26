@@ -381,6 +381,7 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         _reasons(reasons, _ELLIPSOID_ONLY_KEYS, _MESH_REASON, prefix='nav_override.')
     else:
         _reasons(reasons, _MESH_ONLY_KEYS, _ELLIPSOID_REASON, prefix='')
+        _reasons(reasons, ELLIPSOID_UNSUPPORTED_KEYS, _ELLIPSOID_REASON, prefix='nav_override.')
     row = body_albedo_row(body.get('name'))
     row_law = 'minnaert' if row is not None and row.minnaert_curves is not None else None
     if (body.get('photometric_law') or row_law or DEFAULT_PHOTOMETRIC_LAW) != 'minnaert':

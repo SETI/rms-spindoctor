@@ -150,6 +150,28 @@ def ellipsoid_unsupported_message(keys: Iterable[str]) -> str:
     )
 
 
+def ellipsoid_override_unsupported_message(keys: Iterable[str]) -> str:
+    """The sentence that refuses mesh-only keys in an ellipsoid body's ``nav_override``.
+
+    The scene validator raises it, prefixed with the scene source and the body's
+    label, when the ``nav_override`` of an ellipsoid body gives keys from
+    :data:`ELLIPSOID_UNSUPPORTED_KEYS` a value.
+
+    Parameters:
+        keys: The refused keys to name; the sentence lists them sorted.
+
+    Returns:
+        The sentence, such as ``"nav_override ['pose_euler_deg'] are not supported on
+        ellipsoid bodies (...)"``.
+    """
+    return (
+        f'nav_override {sorted(keys)} are not supported on ellipsoid bodies (the '
+        f'navigator orients an ellipsoid body by its rotation_z and sub-observer angles, '
+        f'so the override would be silently ignored); state a planted orientation error '
+        f'through nav_override.rotation_z'
+    )
+
+
 # The 'side' an edge or ramp takes when the key is absent.  An edge's default
 # 'in' fills every radius inward of its orbit (the sheet bounded by its outer
 # edge); a ramp's default 'out' rises outward from zero at its orbit.

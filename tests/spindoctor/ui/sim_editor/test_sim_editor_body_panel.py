@@ -209,6 +209,7 @@ def test_an_unset_normal_albedo_follows_the_law(
         ({'shape_model': 'polyhedral_mesh'}, 'atmosphere.tau_ref'),
         ({'shape_model': 'polyhedral_mesh', 'nav_override': {}}, 'nav_override.rotation_z'),
         ({}, 'mesh_seed'),
+        ({'nav_override': {}}, 'nav_override.pose_euler_deg'),
         ({}, 'minnaert_k'),
         ({'atmosphere': {'haze_model': 'titan'}}, 'atmosphere.tau_ref'),
     ],
