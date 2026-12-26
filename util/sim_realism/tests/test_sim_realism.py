@@ -734,6 +734,6 @@ def test_the_twin_is_read_at_the_full_scale_when_the_real_frame_is() -> None:
 
 
 def test_the_twin_saturated_fraction_is_left_out_with_the_real_one() -> None:
-    """A real frame whose bias level is unknown has a twin with no saturation level either."""
+    """A real frame whose bias level is unknown has a twin whose saturation level is unknown too."""
     record = FrameRecord('N1', 'limb', 'nhlorri', 0.1, 's', (0.0, 0.0), saturation_measured=False)
     assert np.isnan(twin_saturation_level(record))

@@ -34,7 +34,7 @@ selection also holds the ``sky_counts`` block (see
 frame's galactic latitude.  The two sources do not overlap: when a selection holds a
 ``sky_counts`` block, its catalog stars are the ones no fainter than
 :data:`TWIN_CATALOG_FAINT_LIMIT_VMAG`, and the block draws every star fainter than that,
-down to the cutoff.  A selection with no block keeps catalog stars down to the cutoff.
+down to the cutoff.  A selection without the block keeps catalog stars down to the cutoff.
 """
 
 from __future__ import annotations
