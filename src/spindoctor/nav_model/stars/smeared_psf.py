@@ -46,11 +46,16 @@ _SMEAR_EDGE_SIGMA = 4.0
 _SMEAR_BOX_HALF_PX = 14
 _SMEAR_PEAK_WINDOW_HALF_PX = 5
 _SMEAR_MAX_STAMP_PIXELS = 120
+# A source of fewer pixels than this has too few for its second moments to give an axis.
+_SMEAR_MIN_SOURCE_PIXELS = 5
 _SMEAR_MAX_STARS = 30
 # A star's wings reach the pixels on both sides of its stamp; a readout line's do not.
 _SMEAR_MIN_WING_RATIO = 0.02
 _SMEAR_MIN_STARS = 4
 _SMEAR_AXIS_TOLERANCE_RAD = math.radians(25.0)
+# The sources that agree on the axis are at least this fraction of those measured, so the
+# axis is the frame's and not that of a minority of tails or lines.
+_SMEAR_MIN_AGREE_FRACTION = 0.5
 # A line artifact runs across the whole stamp, so each row's and column's level is read from
 # this many pixels at both of its ends, beyond any streak, and removed.
 _SMEAR_LINE_BORDER_PX = 4
@@ -243,7 +248,10 @@ def _has_wings_both_sides(
     """Return whether a source's flux reaches the pixels on both sides of its streak.
 
     A star's point-spread function leaves a wing beside the streak on each side; a
-    readout line is one pixel thick and has at most a bias step on one side.
+    readout line is one pixel thick and has at most a bias step on one side.  The sides
+    are those of the flux-weighted axis through the source, and each holds the pixels
+    more than half a pixel from it, the source's own and those one beyond it, so a wing
+    bright enough to be part of the source still counts.
 
     Parameters:
         stamp: Background-subtracted stamp around the source.
@@ -256,11 +264,16 @@ def _has_wings_both_sides(
         source's.
     """
     rows, cols = np.nonzero(member)
-    center_v, center_u = float(rows.mean()), float(cols.mean())
-    ring = ndimage.binary_dilation(member, structure=np.ones((3, 3), bool)) & ~member
-    ring_v, ring_u = np.nonzero(ring)
-    along = (ring_v - center_v) * axis_v + (ring_u - center_u) * axis_u
-    across = (ring_u - center_u) * axis_v - (ring_v - center_v) * axis_u
+    flux = np.clip(stamp[member], 0.0, None)
+    total = float(flux.sum())
+    if total <= 0.0:
+        return False
+    center_v = float((rows * flux).sum()) / total
+    center_u = float((cols * flux).sum()) / total
+    reach = ndimage.binary_dilation(member, structure=np.ones((3, 3), bool))
+    reach_v, reach_u = np.nonzero(reach)
+    along = (reach_v - center_v) * axis_v + (reach_u - center_u) * axis_u
+    across = (reach_u - center_u) * axis_v - (reach_v - center_v) * axis_u
     span = float(np.abs((rows - center_v) * axis_v + (cols - center_u) * axis_u).max()) + 0.5
     source_level = float(stamp[member].mean())
     for side in (across > 0.5, across < -0.5):
@@ -268,7 +281,7 @@ def _has_wings_both_sides(
         if not beside.any():
             return False
         if (
-            float(stamp[ring_v[beside], ring_u[beside]].mean())
+            float(stamp[reach_v[beside], reach_u[beside]].mean())
             < _SMEAR_MIN_WING_RATIO * source_level
         ):
             return False
@@ -305,9 +318,15 @@ def measure_image_smear(
 
     Returns:
         ``(my, mx, n_stars)``: the smear vector in pixels, with ``my >= 0``, and the
-        number of sources that agree on it.  The vector is ``(0.0, 0.0)`` and the count
-        the number of sources measured when fewer than a handful agree or the length is
-        under ``MIN_MEASURED_SMEAR_PX``.
+        number of sources that agree on it.  The vector is ``(0.0, 0.0)`` when no smear
+        is measured, with this count:
+
+        - the number of sources measured, when under ``_SMEAR_MIN_STARS`` are measured,
+          or under ``_SMEAR_MIN_STARS`` or under ``_SMEAR_MIN_AGREE_FRACTION`` of them
+          agree on the axis;
+        - the number that agree, when their lengths spread by more than
+          ``_SMEAR_MAX_LENGTH_SPREAD`` of their median or the median is under
+          ``MIN_MEASURED_SMEAR_PX``.
     """
     background = float(np.median(image[~missing_mask])) if np.any(~missing_mask) else 0.0
     excess = np.where(missing_mask, 0.0, image - background)
@@ -333,17 +352,19 @@ def measure_image_smear(
         stamp = _remove_line_artifacts(excess[box])
         edge = max(_SMEAR_EDGE_FRACTION * stamp[half, half], _SMEAR_EDGE_SIGMA * noise_sigma)
         labels, _ = ndimage.label(stamp > edge)
+        if labels[half, half] == 0:
+            continue
         member = labels == labels[half, half]
         claimed[box] |= member
         count = int(member.sum())
         touches_box = (
             member[0].any() or member[-1].any() or member[:, 0].any() or member[:, -1].any()
         )
-        if count < 5 or count > _SMEAR_MAX_STAMP_PIXELS or touches_box:
+        if count < _SMEAR_MIN_SOURCE_PIXELS or count > _SMEAR_MAX_STAMP_PIXELS or touches_box:
             continue
         rows, cols = np.nonzero(member)
         weights = stamp[member]
-        cov = np.cov(np.vstack([rows, cols]), aweights=weights)
+        cov = np.cov(np.vstack([rows, cols]), aweights=weights, bias=True)
         eigenvalues, eigenvectors = np.linalg.eigh(cov)
         axis_v, axis_u = float(eigenvectors[0, 1]), float(eigenvectors[1, 1])
         if _cross_axis_sd(stamp, member, axis_v, axis_u) < _SMEAR_MIN_CROSS_SD_PX:
@@ -364,7 +385,7 @@ def measure_image_smear(
     deviation = np.abs(np.angle(np.exp(2j * (axis_angles - mean_axis)))) / 2.0
     agree = deviation <= _SMEAR_AXIS_TOLERANCE_RAD
     n_agree = int(agree.sum())
-    if n_agree < _SMEAR_MIN_STARS or n_agree < 0.5 * len(lengths):
+    if n_agree < _SMEAR_MIN_STARS or n_agree < _SMEAR_MIN_AGREE_FRACTION * len(lengths):
         return 0.0, 0.0, len(lengths)
     # The axis is taken again over the sources that agree, so the others do not pull it.
     mean_axis = 0.5 * math.atan2(

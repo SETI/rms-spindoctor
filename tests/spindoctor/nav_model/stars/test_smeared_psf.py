@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from scipy.special import erf
 
 from spindoctor.nav_model.stars.smeared_psf import (
     compute_smear_vector_px,
@@ -238,17 +239,19 @@ def _measure(image: np.ndarray) -> tuple[float, float, int]:
 
 
 def test_measure_image_smear_finds_a_vertical_streak() -> None:
-    """A field of 9-row streaks measures about 9 px along v."""
-    my, mx, _n = _measure(_star_field(9))
+    """A field of 9-row streaks measures about 9 px along v, from all 12 sources."""
+    my, mx, n_agree = _measure(_star_field(9))
     assert my == pytest.approx(9.0, abs=1.5)
     assert mx == pytest.approx(0.0, abs=0.5)
+    assert n_agree == 12
 
 
 def test_measure_image_smear_finds_a_horizontal_streak() -> None:
-    """A field of 7-column streaks measures about 7 px along u, with a positive v part."""
-    my, mx, _n = _measure(_star_field(7, horizontal=True))
+    """A field of 7-column streaks measures about 7 px along u, from all 12 sources."""
+    my, mx, n_agree = _measure(_star_field(7, horizontal=True))
     assert my == pytest.approx(0.0, abs=0.5)
     assert abs(mx) == pytest.approx(7.0, abs=1.5)
+    assert n_agree == 12
 
 
 def test_measure_image_smear_finds_streaks_narrower_than_a_pixel() -> None:
@@ -259,9 +262,26 @@ def test_measure_image_smear_finds_streaks_narrower_than_a_pixel() -> None:
         for col in range(4):
             v0, u0 = 20 + 55 * row, 20 + 45 * col
             image[v0 : v0 + 9, u0 - 2 : u0 + 3] = profile[None, :]
-    my, mx, _n = _measure(image)
-    assert my == pytest.approx(9.0, abs=1.5)
+    my, mx, n_agree = _measure(image)
+    # The population second moment of nine uniform rows is (9**2 - 1) / 12.
+    assert my == pytest.approx(math.sqrt(80.0), abs=0.01)
+    assert mx == pytest.approx(0.0, abs=0.01)
+    assert n_agree == 12
+
+
+def test_measure_image_smear_finds_narrow_streaks_off_the_column_center() -> None:
+    """Streaks of a 0.4 px PSF 0.2 px off a column, one wing within the source, still measure."""
+    edges = np.arange(-2.5, 3.0, 1.0)
+    profile = 100.0 * np.diff(erf((edges - 0.2) / (math.sqrt(2.0) * 0.4))) / 2.0
+    image = np.zeros((200, 200))
+    for row in range(3):
+        for col in range(4):
+            v0, u0 = 20 + 55 * row, 20 + 45 * col
+            image[v0 : v0 + 9, u0 - 2 : u0 + 3] = profile[None, :]
+    my, mx, n_agree = _measure(image)
+    assert my == pytest.approx(9.0, abs=0.5)
     assert mx == pytest.approx(0.0, abs=0.5)
+    assert n_agree == 12
 
 
 def test_measure_image_smear_takes_the_axis_of_the_agreeing_sources() -> None:
@@ -304,6 +324,18 @@ def test_measure_image_smear_is_none_when_the_tails_differ_in_length() -> None:
         length = 4 + (index * 5) % 7
         image[v0 - 2 : v0 + 3, u0 : u0 + length] = profile[:, None]
     assert _measure(image)[:2] == (0.0, 0.0)
+
+
+def test_measure_image_smear_leaves_out_a_source_with_an_unread_pixel_in_its_stamp() -> None:
+    """A source whose stamp holds a pixel that was not read is not measured."""
+    image = _star_field(9)
+    missing = np.zeros(image.shape, dtype=bool)
+    missing[24, 25] = True
+    none = np.zeros(image.shape, dtype=bool)
+    _my, _mx, n_agree = measure_image_smear(
+        image, noise_sigma=1.0, saturated_mask=none, missing_mask=missing
+    )
+    assert n_agree == 11
 
 
 def test_measure_image_smear_ignores_a_saturated_source() -> None:

@@ -346,9 +346,13 @@ def test_to_features_skips_when_smear_exceeds_max() -> None:
 
 
 def _streak_image(length: int) -> np.ndarray:
-    """Return a 128 x 128 image of eight stars drawn as vertical streaks of ``length`` rows."""
+    """Return a 128 x 128 image of seven stars drawn as vertical streaks of ``length`` rows.
+
+    The stars lie at least a smear stamp's half-width from every edge, so each is measured;
+    a one-pixel column of ``length`` rows beside them is a line artifact.
+    """
     image = np.zeros((128, 128))
-    for v0, u0 in [(10, 10), (10, 40), (10, 70), (10, 100), (60, 10), (60, 40), (60, 70)]:
+    for v0, u0 in [(20, 20), (20, 50), (20, 80), (20, 110), (70, 20), (70, 50), (70, 80)]:
         image[v0 : v0 + length, u0 - 2 : u0 + 3] = np.array([4.0, 40.0, 100.0, 40.0, 4.0])
     image[100 : 100 + length, 100] = 100.0
     return image

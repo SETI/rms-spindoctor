@@ -339,7 +339,7 @@ class NavModelStars(NavModel):
                 eff_mag = min(eff_mag, mag_limit)
             snr_eff = SNR_REF * (2.512 ** (mag_limit - eff_mag))
             snr_eff = max(snr_eff, SNR_FLOOR)
-            move_v, move_u = frame_move or (star.move_v, star.move_u)
+            move_v, move_u = (star.move_v, star.move_u) if frame_move is None else frame_move
             smear_len = smear_length_px(move_v, move_u)
             # Per the design's "max_smear" gate -- stars with a smear longer
             # than the per-instrument cap are unfittable even with the
