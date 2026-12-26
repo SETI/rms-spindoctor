@@ -1,17 +1,10 @@
 """Shared ellipsoid geometry and shading for the simulator's two sides.
 
-The image-side ellipsoid renderer (``spindoctor.sim.render.bodies.ellipsoid``) and the
-navigator's simulated body and haze-envelope models (``spindoctor.nav_model.simulated``)
-place an ellipsoid on a pixel grid through one projection, :func:`project_ellipsoid`,
-and take its surface normals from :func:`ellipsoid_image_normals`.  With shared
-conventions the planted scene error is the only error in a recovery measurement;
-independent implementations would each carry their own conventions and any delta
-between them would contaminate the measurement as an unknown systematic.
-
-The navigator draws only the outline of an ellipsoid, through
-:func:`ellipsoid_coverage`, as an occluder of a mesh body or of the haze envelope.  The
-image side composes its own image from the same projection and normals, adding relief,
-craters, photometric laws, and textures, so the two sides never share a finished limb.
+The image-side ellipsoid renderer (``spindoctor.sim.render.bodies.ellipsoid``) places an
+ellipsoid on a pixel grid through one projection, :func:`project_ellipsoid`, and takes its
+surface normals from :func:`ellipsoid_image_normals`.  The image side composes its image
+from that projection and those normals, adding relief, craters, photometric laws, and
+textures.
 
 These helpers take explicit geometry arguments only.  They never read a
 scene parameter mapping, so they cannot carry truth-side information across
@@ -38,7 +31,6 @@ from spindoctor.support.types import NDArrayFloatType
 __all__ = [
     'EllipsoidGeometry',
     'EllipsoidProjection',
-    'ellipsoid_coverage',
     'ellipsoid_emission_cosines',
     'ellipsoid_image_normals',
     'lambert_from_normals',
@@ -979,32 +971,3 @@ def lambert_from_normals(
     illum_strength = np.where(visible_hemisphere, np.clip(cos_incidence, 0.0, 1.0), 0.0)
 
     return cast(NDArrayFloatType, illum_strength)
-
-
-def ellipsoid_coverage(projection: EllipsoidProjection) -> NDArrayFloatType:
-    """The share of each pixel that an ellipsoid's outline covers, lit or not.
-
-    The share is the fraction of the pixel's ``aa_scale`` by ``aa_scale`` subpixels
-    whose centers lie strictly inside the limb: 1 inside the disc, a fraction on the
-    limb, and 0 off the body.  The pixels where it is above 0 form the silhouette, night
-    side included.  The coverage of the mesh renderer has the same meaning.
-
-    Parameters:
-        projection: The ellipsoid's projection onto its grid, whose dimensions must
-            be multiples of ``aa_scale``, as :func:`project_ellipsoid` builds them.
-
-    Returns:
-        The coverage in [0, 1] on the grid the caller stated the geometry on: the
-        projection's grid divided by ``aa_scale`` along each axis.
-    """
-    # The inside test stays boolean until the block mean, so the supersampled grid is
-    # never copied to float64.
-    inside = projection.ellipse_dist_sq < 1.0
-    scale = projection.aa_scale
-    if scale == 1:
-        return inside.astype(np.float64)
-    rows, cols = inside.shape
-    coverage: NDArrayFloatType = inside.reshape(rows // scale, scale, cols // scale, scale).mean(
-        axis=(1, 3), dtype=np.float64
-    )
-    return coverage

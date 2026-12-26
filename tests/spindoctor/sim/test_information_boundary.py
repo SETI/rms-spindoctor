@@ -122,10 +122,16 @@ _TRUTH_SAMPLES: dict[str, Any] = {
         'sector_sharpness_gradient': 0.5,
         'cloud_blobs': [{'center_vu': [-4.0, 3.0], 'sigma_km': 2.5, 'amplitude': 0.35}],
     },
+    'bodies.shape_model': 'polyhedral_mesh',
+    'bodies.mesh_lumpiness': 0.4,
+    'bodies.mesh_n_lat': 24,
+    'bodies.mesh_n_lon': 48,
+    'bodies.mesh_seed': 3,
+    'bodies.mesh_detail_octaves': 1,
     'bodies.shading': 'gouraud',
     'bodies.pose_scatter': {'sigma_deg': 2.0},
     'bodies.anti_aliasing': 0.7,
-    'bodies.nav_override': {'mesh_lumpiness': 0.0},
+    'bodies.nav_override': {'semi_a_km': 17.0},
     'bodies.navigable': False,
     'stars.catalog_error_v': 1.2,
     'stars.catalog_error_u': -0.8,
@@ -183,12 +189,14 @@ _TRUTH_SAMPLES: dict[str, Any] = {
     ],
 }
 
-# The true (rendered) values nav_override hides from the navigator.
 # The atmosphere block that names a published haze instead of stating its column;
 # the explicit sample above cannot carry it, since a block may not do both.
 _NAMED_HAZE_SAMPLE: dict[str, Any] = {'haze_model': 'titan'}
 
-_TRUE_MESH_LUMPINESS = 0.4
+_TRUE_SEMI_A_KM = 15.0
+
+# The probe mesh body's pose, which the navigator's view carries to orient the ellipsoid.
+_POSE_EULER_DEG = [10.0, 20.0, 30.0]
 
 # The probe scene's body that is drawn but withheld from the navigator.
 _WITHHELD_BODY = 'HIDDEN'
@@ -210,15 +218,19 @@ def _truth_exercising_scene() -> dict[str, Any]:
         'bodies': [
             {
                 'name': 'LUMPY',
-                'shape_model': 'polyhedral_mesh',
+                'shape_model': _TRUTH_SAMPLES['bodies.shape_model'],
                 'center_v': 40.0,
                 'center_u': 40.0,
-                'semi_a_km': 15.0,
+                'semi_a_km': _TRUE_SEMI_A_KM,
                 'semi_b_km': 13.0,
                 'semi_c_km': 13.0,
                 'range_km': 500000.0,
-                'mesh_lumpiness': _TRUE_MESH_LUMPINESS,
-                'mesh_seed': 3,
+                'mesh_lumpiness': _TRUTH_SAMPLES['bodies.mesh_lumpiness'],
+                'mesh_n_lat': _TRUTH_SAMPLES['bodies.mesh_n_lat'],
+                'mesh_n_lon': _TRUTH_SAMPLES['bodies.mesh_n_lon'],
+                'mesh_seed': _TRUTH_SAMPLES['bodies.mesh_seed'],
+                'mesh_detail_octaves': _TRUTH_SAMPLES['bodies.mesh_detail_octaves'],
+                'pose_euler_deg': list(_POSE_EULER_DEG),
                 'shading': _TRUTH_SAMPLES['bodies.shading'],
                 'pose_scatter': dict(_TRUTH_SAMPLES['bodies.pose_scatter']),
                 'anti_aliasing': _TRUTH_SAMPLES['bodies.anti_aliasing'],
@@ -465,7 +477,7 @@ def test_nav_override_is_overlaid_not_exposed() -> None:
     """The navigator sees the believed value; the true value never crosses."""
     nav = _nav(_truth_exercising_scene())
     body = (nav.bodies or ())[0]
-    assert body.mesh_lumpiness == 0.0
+    assert body.semi_a_km == _TRUTH_SAMPLES['bodies.nav_override']['semi_a_km']
     assert not hasattr(body, 'nav_override')
 
 
@@ -475,6 +487,7 @@ def test_idealized_keys_survive_the_filter() -> None:
     assert nav.ring_epoch == 50.0
     assert nav.time == 100.0
     assert (nav.bodies or ())[0].range_km == 500000.0
+    assert (nav.bodies or ())[0].pose_euler_deg == tuple(_POSE_EULER_DEG)
     star = (nav.stars or ())[0]
     assert star.vmag == 4.0
     assert nav.ring_system is not None

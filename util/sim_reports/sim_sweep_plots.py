@@ -19,10 +19,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from tests.integration.checkout_guard import require_checkout_package
 
-from spindoctor.sim.scene.io import load_sim_scene
-
 _RESULTS_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_sweeps' / 'results'
-_SCENES_ROOT = Path(__file__).parents[2] / 'tests' / 'integration' / 'sim_scenes'
 _FIGURES_ROOT = Path(__file__).parent.parent.parent / 'docs' / 'simulator_report' / '_figures'
 
 # Technique -> (fine sweep, wide sweep, marker, label) for the offset figures.
@@ -47,13 +44,6 @@ def _load(name: str) -> list[dict[str, Any]]:
 def _all_ran(names: list[str]) -> bool:
     """Whether every named sweep has a result, so a figure drawing them is whole."""
     return all((_RESULTS_ROOT / f'{name}.json').is_file() for name in names)
-
-
-def _base_mesh_seed(name: str) -> int:
-    """Return the first body's ``mesh_seed`` in a sweep result's base scene."""
-    base = json.loads((_RESULTS_ROOT / f'{name}.json').read_text())['base_scene']
-    scene = load_sim_scene(_SCENES_ROOT / base)
-    return int(scene['bodies'][0]['mesh_seed'])
 
 
 def _xy(
@@ -147,75 +137,6 @@ def _rotation_figure() -> None:
     ax.grid(True, ls=':', alpha=0.5)
     fig.tight_layout()
     fig.savefig(_FIGURES_ROOT / 'rotation_accuracy.png', dpi=110)
-    plt.close(fig)
-
-
-def _mesh_irregularity_figure() -> None:
-    """Plot the shape-mismatch centroid bias and confidence vs mesh relief.
-
-    The navigator predicts the smooth (zero-relief) limit of the rendered mesh,
-    so each step widens a pure shape mismatch, the regime the
-    ``phase_irregularity_factor`` term is meant to capture.  The sweep walks one
-    mesh realization (the base scene's ``mesh_seed``), so the curves are that
-    shape's recovered-offset error and fused confidence; the title names the
-    seed.
-    """
-    rows = _load('irregularity_shape_mismatch')
-    xs, errs = _xy(rows, 'offset_error_px')
-    if not xs:
-        return
-    conf_x = [r['value'] for r in rows if r.get('confidence') is not None]
-    conf_y = [r['confidence'] for r in rows if r.get('confidence') is not None]
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.plot(xs, errs, marker='o', ms=5, lw=1.3, color='tab:red', label='offset error')
-    ax.set_xlabel('rendered mesh lumpiness L (non-ellipsoidal RMS = L / 8 of the radius)')
-    ax.set_ylabel('recovered-offset error (px)', color='tab:red')
-    ax.tick_params(axis='y', labelcolor='tab:red')
-    ax.grid(True, ls=':', alpha=0.5)
-    if conf_x:
-        ax2 = ax.twinx()
-        ax2.plot(conf_x, conf_y, marker='s', ms=5, lw=1.3, color='tab:blue', label='confidence')
-        ax2.set_ylabel('fused confidence', color='tab:blue')
-        ax2.tick_params(axis='y', labelcolor='tab:blue')
-    seed = _base_mesh_seed('irregularity_shape_mismatch')
-    ax.set_title(f'Shape mismatch (one realization, mesh_seed {seed}): bias and confidence')
-    fig.tight_layout()
-    fig.savefig(_FIGURES_ROOT / 'mesh_irregularity.png', dpi=110)
-    plt.close(fig)
-
-
-def _mesh_pose_figure() -> None:
-    """Plot mesh-limb degradation as the predicted pose leaves the true pose.
-
-    The rendered mesh pose is fixed; the navigator's predicted pose is walked
-    away from it.  The pinned limb's recovered-offset error grows with the
-    disagreement and then the technique self-flags spurious (no point plotted),
-    the navigator declining to trust a confidently-wrong limb.
-    """
-    rows = _load('pose_disagreement')
-    if not rows:
-        return
-    true_pose = rows[0]['value']
-    failed = [r['value'] - true_pose for r in rows if r.get('offset_error_px') is None]
-    if len(failed) == len(rows):
-        return
-    # A failed step is a NaN, which breaks the line there: no segment is drawn
-    # through a pose at which the limb returned no fix.
-    xs = [r['value'] - true_pose for r in rows]
-    ys = [float('nan') if r.get('offset_error_px') is None else r['offset_error_px'] for r in rows]
-    fig, ax = plt.subplots(figsize=(7.5, 4.8))
-    ax.plot(xs, ys, marker='^', ms=6, lw=1.3, color='tab:green', label='limb solved')
-    for x in failed:
-        ax.axvline(x, color='tab:gray', ls='--', alpha=0.6)
-    if failed:
-        ax.axvline(failed[0], color='tab:gray', ls='--', alpha=0.6, label='limb spurious (no fix)')
-    ax.set_xlabel('predicted-pose disagreement (deg from true pose)')
-    ax.set_ylabel('limb recovered-offset error (px)')
-    ax.set_title('Mesh-limb degradation under pose disagreement')
-    ax.grid(True, ls=':', alpha=0.5)
-    ax.legend(fontsize=8, loc='best')
-    fig.tight_layout()
-    fig.savefig(_FIGURES_ROOT / 'mesh_pose_disagreement.png', dpi=110)
     plt.close(fig)
 
 
@@ -410,8 +331,6 @@ def generate_plots() -> list[Path]:
     )
     _star_regime_figure()
     _rotation_figure()
-    _mesh_irregularity_figure()
-    _mesh_pose_figure()
     _mismatch_axes_figure()
     _ring_opening_angle_figure()
     return sorted(_FIGURES_ROOT.glob('*.png'))

@@ -44,8 +44,8 @@ MAX_LIMB_ROUGHNESS_RMS = 0.01
 # surface texture, the ellipsoid-frame atmosphere halo (whose geometry is
 # built from rotation_z / sub_observer_lat_deg around the ellipse, which a mesh's
 # arbitrary Euler pose and lumpy limb do not follow), and the ellipsoid's
-# sub-observer latitude and longitude (a mesh body is turned by its Euler pose
-# instead).  A mesh body giving one of these a value would silently render
+# in-plane rotation and sub-observer latitude and longitude (a mesh body is turned by
+# its Euler pose instead).  A mesh body giving one of these a value would silently render
 # without it, so the validator refuses
 # all of them on a mesh body.  A mesh body's appearance vocabulary is shading,
 # limb_relief_*, mesh_detail_octaves, and pose_scatter.  The sim editor reads this
@@ -65,6 +65,7 @@ MESH_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'crater_power_law_exponent',
     'crater_relief_scale',
     'limb_roughness_rms',
+    'rotation_z',
     'sub_observer_lat_deg',
     'sub_observer_lon_deg',
 )
@@ -87,21 +88,43 @@ def mesh_unsupported_message(keys: Iterable[str]) -> str:
     return (
         f'{sorted(keys)} are not supported on polyhedral_mesh bodies (the mesh '
         f'renderer would silently ignore them); a mesh body carries the shading, '
-        f'limb_relief_*, mesh_detail_octaves, and pose_scatter appearance keys'
+        f'limb_relief_*, mesh_detail_octaves, and pose_scatter appearance keys, and '
+        f'its orientation comes from pose_euler_deg'
+    )
+
+
+def mesh_override_unsupported_message(keys: Iterable[str]) -> str:
+    """The sentence that refuses ellipsoid-only keys in a mesh body's ``nav_override``.
+
+    The scene validator raises it, prefixed with the scene source and the body's
+    label, when the ``nav_override`` of a ``polyhedral_mesh`` body gives keys from
+    :data:`MESH_UNSUPPORTED_KEYS` a value.
+
+    Parameters:
+        keys: The refused keys to name; the sentence lists them sorted.
+
+    Returns:
+        The sentence, such as ``"nav_override ['rotation_z'] are not supported on
+        polyhedral_mesh bodies (...)"``.
+    """
+    return (
+        f'nav_override {sorted(keys)} are not supported on polyhedral_mesh bodies (the '
+        f'navigator orients a mesh body by its pose, so the override would be silently '
+        f'ignored); state a planted orientation error through nav_override.pose_euler_deg'
     )
 
 
 # Body keys only the polyhedral-mesh render path consumes: the rasterizer's
-# smooth-shading mode, the higher-degree relief bands added to the mesh, and the
-# per-frame pose error.  The ellipsoid renderer never reads them, so the
-# validator refuses all of them on an ellipsoid body (a body without a
-# shape_model is one).  The navigator's own mesh, when a nav_override
-# makes it one, takes its geometry from that override.  The sim editor reads
+# smooth-shading mode, the higher-degree relief bands added to the mesh, the pose
+# (an ellipsoid body has its own orientation keys), and the per-frame pose error.
+# The ellipsoid renderer never reads them, so the validator refuses all of them on an
+# ellipsoid body (a body without a shape_model is one).  The sim editor reads
 # this table too: switching a body to an ellipsoid moves these keys out of the
 # scene.
 ELLIPSOID_UNSUPPORTED_KEYS: tuple[str, ...] = (
     'shading',
     'mesh_detail_octaves',
+    'pose_euler_deg',
     'pose_scatter',
 )
 
@@ -124,6 +147,28 @@ def ellipsoid_unsupported_message(keys: Iterable[str]) -> str:
         f'{sorted(keys)} are not supported on ellipsoid bodies (the ellipsoid '
         f'renderer would silently ignore them); set shape_model: polyhedral_mesh '
         f'to use them'
+    )
+
+
+def ellipsoid_override_unsupported_message(keys: Iterable[str]) -> str:
+    """The sentence that refuses mesh-only keys in an ellipsoid body's ``nav_override``.
+
+    The scene validator raises it, prefixed with the scene source and the body's
+    label, when the ``nav_override`` of an ellipsoid body gives keys from
+    :data:`ELLIPSOID_UNSUPPORTED_KEYS` a value.
+
+    Parameters:
+        keys: The refused keys to name; the sentence lists them sorted.
+
+    Returns:
+        The sentence, such as ``"nav_override ['pose_euler_deg'] are not supported on
+        ellipsoid bodies (...)"``.
+    """
+    return (
+        f'nav_override {sorted(keys)} are not supported on ellipsoid bodies (the '
+        f'navigator orients an ellipsoid body by its rotation_z and sub-observer angles, '
+        f'so the override would be silently ignored); state a planted orientation error '
+        f'through nav_override.rotation_z'
     )
 
 

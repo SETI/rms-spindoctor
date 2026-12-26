@@ -7,21 +7,14 @@ through a scene-supplied pose and rasterizes the shaded silhouette.  It is
 sim-only: the body's orientation is ground truth from the scene, not from
 SPICE.
 
-This module is deliberately shared between the image-side renderer
-(``spindoctor.sim.render.bodies.mesh``) and the navigator-side predicted-body
-renderer (``spindoctor.nav_model.simulated.body``): the mesh shape,
-pose, and rasterization conventions are idealized information both sides may
-know, and sharing one implementation guarantees that a scene's planted
-geometry error (via ``nav_override``) is the only difference between the
-rendered and the predicted silhouette.  Every function takes explicit
-geometry arguments; none reads the scene, so no truth-side information can
-cross the boundary here.  A body's :class:`MeshBodySpec` comes from
-:meth:`spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`, which reads only
-its idealized mesh keys.
+The image-side renderer (``spindoctor.sim.render.bodies.mesh``) draws a mesh body
+through this module.  The navigator never sees a mesh: it predicts the body as an
+ellipsoid.  Every function takes explicit geometry arguments; none reads the scene.  A
+body's :class:`MeshBodySpec` comes from
+:meth:`spindoctor.sim.scene.truth_body.Body.mesh_spec`.
 
-The output contract matches the ellipsoid renderers (``render_ellipsoid_body`` on
-the image side, and ``ellipsoid_coverage`` on the
-navigator side): a ``(size_v, size_u)`` brightness in [0, 1], lit by the same
+The output contract matches the ellipsoid renderer (``render_ellipsoid_body``):
+a ``(size_v, size_u)`` brightness in [0, 1], lit by the same
 Lambertian convention so a mesh body and an ellipsoid body can be compared directly,
 and the silhouette beside it.  The night side renders black, so the brightness does
 not mark the silhouette.
@@ -34,7 +27,6 @@ from functools import lru_cache
 import numpy as np
 
 from spindoctor.sim.shared.body_view import (
-    WHOLE_GRID_PX,
     BodyView,
     view_axis_depth,
     view_project,
@@ -98,6 +90,29 @@ def _rotation_matrix(euler_deg: tuple[float, float, float]) -> NDArrayFloatType:
     ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]], dtype=np.float64)
     rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], dtype=np.float64)
     return stable_matmul3(stable_matmul3(rz, ry), rx)
+
+
+def pose_body_axes(
+    pose_euler_deg: tuple[float, float, float],
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """The semi-axis directions of a posed body, as unit vectors in the camera frame.
+
+    :func:`render_polyhedral_body` scales the mesh's x axis by semi-axis b, its y axis
+    by semi-axis a (the pole), and its z axis by semi-axis c, and turns the result by the
+    pose.  The turned axes are the columns of the pose's rotation matrix.  The renderer's
+    depth axis points toward the camera, so the returned vectors, in a camera frame whose
+    x axis is u, y axis is v, and z axis points away from the observer, flip that
+    component.  A body whose pose is zero has its pole on +v, semi-axis b on +u, and
+    semi-axis c toward the observer.
+
+    Parameters:
+        pose_euler_deg: The body's orientation as intrinsic X, Y, Z Euler angles, in degrees.
+
+    Returns:
+        The pole (semi-axis a), semi-axis b, and semi-axis c directions.
+    """
+    rot = _rotation_matrix(pose_euler_deg) * np.array([1.0, 1.0, -1.0])[:, np.newaxis]
+    return rot[:, 1], rot[:, 0], rot[:, 2]
 
 
 def _as_float64(arr: NDArrayFloatType) -> NDArrayFloatType:
@@ -917,30 +932,6 @@ def _mesh_vertex_images(
     if bool(np.any(depth <= _NEAR_PLANE_FRACTION * view.focal)):
         return None
     return view_project(view, verts[:, 1], verts[:, 0], verts[:, 2], cos_rz=cos_rz, sin_rz=sin_rz)
-
-
-def mesh_perspective_reach_px(
-    semi_axes_px: tuple[float, float, float], spec: MeshBodySpec, view: BodyView
-) -> float:
-    """Return how far a mesh body's image reaches from its center's image in perspective.
-
-    A mesh with every vertex ahead of the camera has its image inside the hull of its
-    projected vertices, whatever the camera's distance from the body's center.
-
-    Parameters:
-        semi_axes_px: Per-axis ``(a, b, c)`` half-sizes in pixels.
-        spec: The mesh shape and pose.
-        view: The camera, in the same pixels as ``semi_axes_px``.
-
-    Returns:
-        The largest distance of a projected vertex from the center's image, plus a pixel, or
-        :data:`~spindoctor.sim.shared.body_view.WHOLE_GRID_PX` when a vertex is at or
-        behind the near plane.
-    """
-    images = _mesh_vertex_images(semi_axes_px, spec, view)
-    if images is None:
-        return WHOLE_GRID_PX
-    return float(np.max(stable_hypot(images[1], images[0]))) + 1.0
 
 
 def mesh_perspective_extents_px(
