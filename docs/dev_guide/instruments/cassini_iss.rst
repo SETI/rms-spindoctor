@@ -2191,9 +2191,9 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   gap's central ringlet sits inside the gap. The F ring is the core, the two strands, and the
   three-Gaussian dust envelope of ``f_ring_dusty_halo`` with a third strand 42 km inside the
   core's centroid, drawn on the image alone: none of it is in the ring catalog or the
-  navigator's view. Its optical depths were solved at the geometry of the measured frames, a
-  ring opening of 49.5 degrees and a Sun elevation of 26.7 degrees, so its brightness here
-  follows from them. At the Sun's 3 degrees the core's slant optical depth for sunlight is
+  navigator's view. Its optical depths were solved on a render of ``f_ring_dusty_halo`` whose line of sight
+  meets the F ring core 49.5 degrees below the ring plane, with the Sun 26.7 degrees above
+  it, the angles of the measured frames, so its brightness here follows from them. At the Sun's 3 degrees the core's slant optical depth for sunlight is
   6.3, and the core adds only 0.003 to the envelope's I/F of 0.035 at its centroid. The
   stacked profile peaks at 9.5 times the A ring bulk's I/F of 0.0040, and the envelope at 8.9
   times it. The core and each strand carry two kinks, whose amplitudes, widths, and
