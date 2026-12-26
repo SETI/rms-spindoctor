@@ -25,14 +25,29 @@ detector:
 # catalog uses after 2013-08.  All three are navigable.
 #
 # Structure the navigator does not know about, none of it in the catalog:
-# - the F ring at 140,224 km, its core's semimajor axis rounded from Bosh et
-#   al. (2002, Icarus 157, 57), 3,454 km (345 px) outside the A ring's edge.
-#   The core's eccentricity, about 350 km in ae, moves it nearer or farther
-#   around the ring; this scene draws it at its mean distance.  The core is
-#   20 km wide at tau 0.5; three strands 10 km wide at tau 0.05 sit 115 km
-#   inside and 70 and 155 km outside it, in a 500 km envelope at tau 0.01.
-#   These widths and depths are illustrative, not measured.  The strands and
-#   the envelope scatter like dust (albedo 0.9, g = +0.6).
+# - the F ring, drawn as the measured structure of f_ring_dusty_halo: a core 12.8 km wide
+#   at tau 0.3308 (albedo 0.9, g = +0.35), two strands (a 25 km FWHM envelope 90 km inside
+#   the core and a 13 km FWHM envelope 85 km outside it), and a dust envelope of three
+#   Gaussians (118, 360, and 1,360 km FWHM, at tau 0.01075, 0.00382, and 0.00051, centered
+#   32.7 km outside, 173.6 km inside, and 510.3 km inside the core), all at albedo 0.9 and
+#   g = +0.6.  Every F-ring feature is flagged navigable: false, so none of it is in
+#   the catalog or in the navigator's view; it is drawn on the image alone.  The core's
+#   semimajor axis is 140,209.6624 km, the orbit radius of f_ring_dusty_halo, so that the
+#   strands and the envelope keep the offsets from the core at which they were measured
+#   there; it lies 3,439.25 km (344 px) outside the A ring's edge.  (The issue that asked for
+#   this scene gives 140,220 km; this scene takes the value of f_ring_dusty_halo.)  The
+#   core's eccentricity, about 350 km in ae, moves it nearer or farther around the ring;
+#   this scene draws it at the fixed orbit radius.  The widths and optical depths are those
+#   of f_ring_dusty_halo, where they were measured on two calibrated frames of the unlit
+#   face at phase 156 deg and its comment gives their derivation and what the simulator
+#   does not draw.
+#   Photometry.  Those optical depths were solved so that the rendered I/F matches the
+#   frames at phase 156 deg, and one phase fixes only the product albedo x P(g) x tau,
+#   with g a choice.  This scene shows the lit face at phase 35 deg with the same albedo,
+#   g, and tau, so the brightness of the F ring here rests on the chosen g and was not
+#   measured at this geometry.  A different g would change the drawn brightness at this
+#   phase by the ratio of the phase functions at 35 deg.  The rendered core peaks near 300
+#   DN above a sky level of 17 DN, against 2,643 DN in the A ring's bulk.
 # - the Encke gap's central ringlet on Pan's orbit, 133,584 km: 20 km wide,
 #   tau 0.05, dusty like the strands, with illustrative width and depth.
 # The A ring itself is a uniform sheet at tau 0.5 inside its edge.
@@ -48,9 +63,11 @@ detector:
 # draws and high tier on 6, with RingEdgeNav the only technique in the consensus.  It lands 0.628 to
 # 0.634 px from the planted offset at 17.6 to 17.8 times the reported sigma.  The reported sigma
 # does not cover the error.  Removing the planted twist does not remove it: on the committed draw
-# the answer then lands 0.821 px off at 28.5 times the reported sigma.  The measurement covers the
-# committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws
-# (the noise seeds do not repeat the random seeds, because the random seed draws only the detector
+# the answer then lands 0.821 px off at 28.5 times the reported sigma.  The F ring does not pull the
+# fit: each of the 24 draws lands at the same error, sigma, confidence, and tier as the same frame
+# drawn with an F ring of a 20 km core at tau 0.5, three 10 km strands, and a 500 km envelope, to
+# every digit compared.  The measurement covers the committed seed, random_seed 101, 202, ...,
+# 1515, and noise_seed 2101 to 2808: 24 distinct draws (the noise seeds do not repeat the random seeds, because the random seed draws only the detector
 # noise).  The error band puts each end max(0.05 px, a fifth of the spread) outside the measured
 # range: [0.577, 0.685] px.  The sigma band puts each end max(0.1, a fifth of the spread) outside
 # the measured range, in sigma units, which is the 0.1 floor here: [17.506, 17.884].  The confidence
@@ -109,11 +126,49 @@ ring_system:
       navigable: true
       orbit: {a_km: 136484.91}
     - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133574}}
-    - {kind: ringlet, tau: 0.01, width_km: 500, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 139973.7}}
-    - {kind: ringlet, tau: 0.5, width_km: 20, albedo: 0.9, orbit: {a_km: 140213.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140103.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140288.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140373.7}}
+    - name: F_RING_CORE
+      kind: ringlet
+      tau: 0.3308
+      width_km: 12.7991
+      albedo: 0.9
+      phase_g: 0.35
+      navigable: false
+      orbit: {a_km: 140209.6624}
+    - kind: envelope
+      tau: 0.00886
+      fwhm_km: 24.9992
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140120.0648}
+    - kind: envelope
+      tau: 0.00747
+      fwhm_km: 13.2004
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140295.0609}
+    - kind: envelope
+      tau: 0.01075
+      fwhm_km: 117.7976
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140242.362}
+    - kind: envelope
+      tau: 0.00382
+      fwhm_km: 359.99
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140036.068}
+    - kind: envelope
+      tau: 0.00051
+      fwhm_km: 1359.9625
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 139699.377}
 offset_v: 27.63
 offset_u: -12.41
 offset_rotation_deg: 0.0115

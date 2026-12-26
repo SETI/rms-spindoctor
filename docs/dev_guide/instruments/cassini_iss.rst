@@ -2181,9 +2181,13 @@ of 0.0115 degrees, with roll fitting off as the camera ships.
   through CL1+CL2 for 0.56 s, the median exposure of real frames of the unlit face of
   the C to A rings at this ring opening, Sun elevation, and phase. The edge fit lands
   1.591 to 1.617 px off at 30.2 to 32.1 times its reported sigma.
-- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 345 px
-  outside the A ring's edge and the Encke gap's central ringlet inside the gap.
-  Neither pulls the fit.
+- ``a_ring_edge_f_ring`` draws the outer A ring at 10 km/px with the F ring 344 px
+  outside the A ring's edge and the Encke gap's central ringlet inside the gap. The F
+  ring is the core, two strands, and three-Gaussian dust envelope of
+  ``f_ring_dusty_halo``, drawn on the image alone: none of it is in the ring catalog or
+  the navigator's view. Its brightness at this lit-face phase of 35 degrees rests on
+  the g chosen for that scene, which was fitted at 156 degrees. Neither the F ring nor
+  the ringlet pulls the fit.
 - ``a_ring_low_opening`` draws the same rings at a ring opening of 2.5 degrees.
   The edges become nested hairpins about the ansa, and along their arms the
   rings' radial direction is squeezed to about a twentieth of its length. The
