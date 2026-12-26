@@ -378,9 +378,9 @@ smear. When the median predicted smear of the frame's stars is under 1.5 px
 (``_NEGLIGIBLE_PREDICTED_SMEAR_PX``),
 :func:`~spindoctor.nav_model.stars.smeared_psf.measure_image_smear` measures the smear from
 the frame's own bright sources, and that one vector replaces every star's predicted smear.
-It is carried wherever a predicted smear is read: the smear-aware kernel, the ``max_smear``
-cut, and the CRLB covariance, and through the emitted features the isolation radii and the
-matcher of the star techniques. A predicted smear of 1.5 px or more stays authoritative.
+It is carried where a predicted smear is read: the ``max_smear`` cut, the CRLB covariance,
+and the smear length of the emitted features, from which the star techniques set their
+isolation radii and their matcher's cohort. A predicted smear of 1.5 px or more stays authoritative.
 
 The measurement takes the local maxima (over an 11 x 11 window) of the image less the
 median of its read pixels that rise above 15 noise sigma, brightest first; a run of equal

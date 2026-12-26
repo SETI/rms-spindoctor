@@ -67,7 +67,8 @@ its label says it is not windowed.
 :meth:`~spindoctor.obs.obs_inst_newhorizons_lorri.ObsNewHorizonsLORRI.extfov_window_mask`
 gives a sensor mask of the whole array to such a frame, to a frame that has no numbered window
 keyword, and to one whose science windows all lie outside the array. Otherwise it unites
-the windows on the array and leaves out the housekeeping header. The union is the frame's
+the windows on the array, leaving out the housekeeping header's window entry (a science
+window that overlaps the header keeps those pixels). The union is the frame's
 sensor mask. The image classifier counts missing data only inside that mask, and the
 techniques treat the pixels outside it as missing. The single ``WINDOWX``, ``WINDOWY``,
 ``WINDOWW``, and ``WINDOWH`` keywords hold only the last window, so they are not read.

@@ -104,9 +104,10 @@ Public fields (autodocumented at :doc:`/api_reference/api_nav_orchestrator`):
   the sensor is not centered on the padding's zeros. The context builds the mask on first use
   and keeps it, so every reader gets that one array; it equals the unread mask that the
   orchestrator's image read hands to the filter, the noise estimate, the cosmic-ray mask, and
-  the derivative images. The polyline vertices that the DT
-  techniques fit are removed where the gradient is not valid there, so no vertex is fitted on
-  or beside an unread pixel.
+  the derivative images. A polyline vertex of the DT techniques counts only on a pixel
+  read with its eight neighbors
+  (:func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask`), so no vertex is fitted
+  on or beside an unread pixel.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.image_classifier` — the
   :class:`~spindoctor.nav_orchestrator.image_classifier_result.NavImageClassifierResult` verdict.
 - :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.provenance` — per-image

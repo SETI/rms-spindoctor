@@ -14,15 +14,18 @@ the pipeline:
 numerical helpers — coarse integer cross-correlation, polarity filtering, Tukey biweight
 weights, Levenberg-Marquardt sub-pixel refinement, and an information-matrix-to-covariance
 helper — and lets each technique assemble its own vertex / normal / sigma arrays before calling
-in. A vertex counts at an offset only if its shifted position lands on a pixel whose
-gradient was measured, which
-:func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask` marks: a pixel that was read,
-with every pixel of its gradient stencil read. The test is made at each offset the fit
+in. A vertex counts at an offset only if its shifted position lands on a pixel that
+:func:`~spindoctor.nav_technique.dt_fitting.read_gradient_mask` marks: a pixel read with its
+eight neighbors, so that the 3 x 3 gradient stencil touched only read pixels. The derivative
+images can still hold a zero gradient at such a pixel, where the smoothing before the
+stencil found too little read weight (see
+:doc:`/dev_guide/dev_guide_techniques_image_derivatives`). The test is made at each offset the fit
 evaluates, not once at the model position, because a ring edge predicted in the padding lies on
 the sensor at the offset that is the answer. The coarse searches, the Levenberg-Marquardt
 residuals, the competing-basin scan, and the gradient-ridge stage take the mask as ``read_mask``.
 A score that is a sum is divided by the number of counted vertices, a step that moves vertices
-on or off the valid pixels is compared by its cost per unit of weight, and a technique's inlier
+on or off the valid pixels is compared by the weighted cost over the vertices counted at both
+poses (a trial sharing none of them is rejected), and a technique's inlier
 and polarity-rejection fractions are taken over the vertices counted at the answer. Its minimum
 inlier count applies to the same vertices.
 

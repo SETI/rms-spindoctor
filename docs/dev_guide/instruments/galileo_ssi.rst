@@ -252,11 +252,18 @@ aperture, kept in place until just before the Gaspra encounter (NSSDCA experimen
 stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
 1992 at the same settings: through CLEAR at 10K, a median zero point of -15.35 over 51
 stars on 6 frames against -16.82 over 265 stars, the same within a weak check through
-RED. No source states the cover's transmission, so ``star_photometry.aperture_cover``
-gives the measured one, 0.2606 (:math:`10^{-0.4 \times 1.46}`), and an end time of
-1991-10-28, the start of the Gaspra encounter's attitude kernels. A frame whose exposure
-starts before the end time has its predicted star signal, and so its limit, multiplied by
-the transmission. No source gives the date the cover came off, but no kernel gives the
+RED. The ground calibration measured the camera with its protective optics cover on, and
+through CLEAR at gain state 2 it gives 0.3874 of the cover-off sensitivity, 1.03 mag
+(:ref:`Optics cover <gossi-optics-cover>` below). The calibration report says early flight
+data may be taken with the cover still in place, so its cover is most likely the flight
+cover, but the stars read 0.43 mag fainter than the ground ratio predicts. Dust collected
+on the cover in flight, which Helfenstein et al. report as blemishes on the Earth-1
+frames, may account for some of the difference; the cause is not established. The
+navigator follows the stars: ``star_photometry.aperture_cover`` gives the transmission they
+measure, 0.2606 (:math:`10^{-0.4 \times 1.46}`), and an end time of 1991-10-28, the start
+of the Gaspra encounter's attitude kernels. A frame whose exposure starts before the end
+time has its predicted star signal multiplied by the transmission, which makes its limit
+1.46 mag brighter. No source gives the date the cover came off, but no kernel gives the
 pointing of a frame between 1990-12-17 and the end time, so the choice of date within that
 interval affects none of the frames that can be navigated.
 
@@ -271,8 +278,8 @@ smear (:doc:`/dev_guide/dev_guide_navigation_models_star`). Klaasen et al. (1999
 line-spread FWHM of 1.39 px through CLEAR, a sigma of 0.59. On a summed frame it is
 0.40 px, the median of 21 unsaturated stars on 9 summed frames (16th to 84th percentile
 0.28 to 0.54). The camera block's
-own ``star_psf_sigma`` holds the full-frame value for the simulator, which reads it
-there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
+own ``star_psf_sigma`` is the simulator's full-frame width, 0.65 px, which the navigator
+does not read; the simulator takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
 ``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
@@ -646,8 +653,7 @@ leaves out ``filters.optics_cover_factor`` refuses the key, and so does a scene 
 renders this camera through the vidicon chain. The
 entry does not say which frames of the mission were taken with the cover closed, so a
 scene for such a frame sets the key. A closed cover dims a ``CLEAR`` star by 1.03 mag,
-and whether the 1990 cruise frames, which read 1.3 mag fainter than the 1992 frames, were
-taken with the cover closed is not established.
+and the 1990 cruise frames were taken with the cover on (see **Aperture cover** above).
 
 .. _gossi-filter-wavelengths:
 
