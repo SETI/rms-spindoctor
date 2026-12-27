@@ -112,7 +112,7 @@ vgiss_1_nac:
     # apart) over its 5 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by raw or CALIB Voyager frames, read before the resampling.
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -381,7 +381,7 @@ vgiss_1_wac:
     # apart) over its 9 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by raw or CALIB Voyager frames, read before the resampling.
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -706,7 +706,7 @@ vgiss_2_nac:
     # apart) over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by raw or CALIB Voyager frames, read before the resampling.
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -1062,7 +1062,7 @@ vgiss_2_wac:
     # apart) over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by raw or CALIB Voyager frames, read before the resampling.
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure

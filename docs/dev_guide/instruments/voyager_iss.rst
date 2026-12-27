@@ -758,13 +758,9 @@ thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level above the floor
 is higher than the real one on three cameras and lower on ``vgiss_1_wac`` (see the
-table).
-On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles
-per pixel that stands about 20 times above the local median. It comes from the 8-pixel
-vertical banding on the raw grid, and the real frames' clean tiles lack it. Each camera's
-simulated sky-spectrum curve lies 0.083 (``vgiss_1_nac``, 5 frames), 0.17
-(``vgiss_1_wac``, 9), 0.075 (``vgiss_2_nac``, 8), and 0.17 (``vgiss_2_wac``, 7 real and 8
-simulated) real IQRs from its real curve.
+table). Each camera's simulated sky-spectrum curve lies 0.083 (``vgiss_1_nac``, 5
+frames), 0.17 (``vgiss_1_wac``, 9), 0.075 (``vgiss_2_nac``, 8), and 0.17 (``vgiss_2_wac``,
+7 real and 8 simulated) real IQRs from its real curve.
 
 .. Measuring these inputs on real frames is #1738.
 
