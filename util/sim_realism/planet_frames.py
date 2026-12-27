@@ -150,7 +150,8 @@ MEASUREMENT_RULE = (
     'Each bin lists its picks first, then its backups in order of phase (ties by image '
     f'identifier), at most {MAX_BACKUPS_PER_BIN} backups.  Measure a bin from rank 0 in rank '
     'order and, while fewer than 5 of the measured frames pass the limits of '
-    '`frame_limit_reason`, measure the next ranked frames, one for each frame short; stop '
+    "`frame_limit_reason` at the curve's final exponent, measure the next ranked frames, one "
+    'for each frame short; stop '
     'when the bin has 5 that pass or its list ends.  The bins the list carries are those of '
     f'at least {MIN_FRAMES_PER_BIN} candidate frames.'
 )
