@@ -251,6 +251,18 @@ hits() {
     return 0
 }
 
+# text_hits PATTERN STREAM  -- like hits, over "path:line:text" records, matching the text
+# only: a word in the path ("pr-names.md") is not a word in the prose. The whole record
+# is kept for the report. A leading (?i) moves in front of the record prefix.
+text_hits() {
+    local pat="$1" stream="$2" flags=''
+    if [[ "$pat" == '(?i)'* ]]; then
+        flags='(?i)'
+        pat="${pat#'(?i)'}"
+    fi
+    hits "${flags}^[^:]*:[0-9]+:.*?(?:${pat})" "$stream"
+}
+
 # Patterns shared by the documentation checks and --diff.
 
 # Words that end in "-s" without being a verb in the present, for the checks that take
@@ -404,15 +416,11 @@ HONEST_MSG='"honest" judges a value -- say what the value is or what it measures
 # so is a word right after a dot or right before "(", which is code ("datetime.now()").
 HISTORY='(?i)(?<!\.)\b(?:now|already|still|no\s+longer|unchanged|new(?!\s+horizons\b)|legacy)\b'
 HISTORY+='(?!\()'
-# Matched against the text of a "path:line:text" record, never its path.
-HISTORY_RECORD="(?i)^[^:]*:[0-9]+:.*?${HISTORY#(?i)}"
 HISTORY_MSG='history or process word -- describe the current state, without "now", "already", "still", "no longer", "unchanged", "new", or "legacy"'
 
 # "Nothing" and "neither" state a fact by its negation. Saying what does happen is
 # usually clearer.
 HIDDEN_NEGATION='(?i)\b(?:nothing|neither)\b'
-# Matched against the text of a "path:line:text" record, never its path.
-HIDDEN_NEGATION_RECORD="(?i)^[^:]*:[0-9]+:.*?${HIDDEN_NEGATION#(?i)}"
 HIDDEN_NEGATION_MSG='"nothing" or "neither" hides a negation -- say what does happen, or use "not"'
 
 plural() { [[ "$1" -eq 1 ]] && echo category || echo categories; }
@@ -543,17 +551,17 @@ fi
 
 if [[ -n "$DIFF_BASE" || -n "$BODY_FILE" ]]; then
     SHOW_WARNINGS=1
-    report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$ADDED")"
-    report WARNING "$VERB_NONE_MSG" "$(hits "$VERB_NONE" "$ADDED")"
-    report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$ADDED")"
-    report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$ADDED")"
-    report WARNING "$OBJECT_CLAUSE_MSG" "$(hits "$OBJECT_CLAUSE" "$ADDED")"
-    report WARNING "$X_NOT_Y_MSG" "$(hits "$X_NOT_Y" "$ADDED")"
-    report WARNING "$TRAILING_NEGATION_MSG" "$(hits "$TRAILING_NEGATION" "$ADDED")"
-    report WARNING "$HONEST_MSG" "$(hits "$HONEST" "$ADDED")"
+    report WARNING "$VERB_NO_MSG" "$(text_hits "$VERB_NO" "$ADDED")"
+    report WARNING "$VERB_NONE_MSG" "$(text_hits "$VERB_NONE" "$ADDED")"
+    report WARNING "$NAMES_VERB_MSG" "$(text_hits "$NAMES_VERB" "$ADDED")"
+    report WARNING "$SAYS_SO_MSG" "$(text_hits "$SAYS_SO" "$ADDED")"
+    report WARNING "$OBJECT_CLAUSE_MSG" "$(text_hits "$OBJECT_CLAUSE" "$ADDED")"
+    report WARNING "$X_NOT_Y_MSG" "$(text_hits "$X_NOT_Y" "$ADDED")"
+    report WARNING "$TRAILING_NEGATION_MSG" "$(text_hits "$TRAILING_NEGATION" "$ADDED")"
+    report WARNING "$HONEST_MSG" "$(text_hits "$HONEST" "$ADDED")"
     changed=$(printf '%s\n%s\n' "$ADDED" "$ADDED_DOCS")
-    report WARNING "$HISTORY_MSG" "$(hits "$HISTORY_RECORD" "$changed")"
-    report WARNING "$HIDDEN_NEGATION_MSG" "$(hits "$HIDDEN_NEGATION_RECORD" "$changed")"
+    report WARNING "$HISTORY_MSG" "$(text_hits "$HISTORY" "$changed")"
+    report WARNING "$HIDDEN_NEGATION_MSG" "$(text_hits "$HIDDEN_NEGATION" "$changed")"
     finish
 fi
 

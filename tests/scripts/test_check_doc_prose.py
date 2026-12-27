@@ -7,6 +7,7 @@ it is placed in the scratch repository's ``scripts/`` directory.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -66,6 +67,28 @@ def _require_bash_and_pcre_grep() -> None:
         pytest.skip('grep does not support -P')
 
 
+_GIT_LOCATION_VARIABLES = (
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_COMMON_DIR',
+)
+
+
+def _clean_env() -> dict[str, str]:
+    """Return the environment without the variables that point git at a repository.
+
+    A caller such as a git hook exports these, and ``git -C`` does not override them, so
+    the scratch repository's commands would otherwise act on the caller's repository.
+
+    Returns:
+        A copy of the environment.
+    """
+    return {k: v for k, v in os.environ.items() if k not in _GIT_LOCATION_VARIABLES}
+
+
 def _git(repo: Path, *args: str) -> str:
     """Run git in the scratch repository.
 
@@ -92,6 +115,7 @@ def _git(repo: Path, *args: str) -> str:
         capture_output=True,
         text=True,
         check=True,
+        env=_clean_env(),
     )
     return completed.stdout
 
@@ -151,6 +175,8 @@ def scratch_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
         doc.write(_ADDED_DOC)
     (repo / 'body.md').write_text(_BODY)
     (repo / 'new-body.md').write_text('The summary is plain.\n')
+    for name in ('pr-names.md', 'honest-review.md'):
+        (repo / name).write_text('The summary is plain.\n')
     _git(repo, 'add', 'example.py', 'docs/index.rst')
     _git(repo, 'commit', '-q', '-m', 'add')
     return repo, base
@@ -165,6 +191,7 @@ def diff_report(scratch_repo: tuple[Path, str]) -> dict[str, list[str]]:
         capture_output=True,
         text=True,
         check=True,
+        env=_clean_env(),
     )
     return _sections(completed.stdout)
 
@@ -178,6 +205,7 @@ def body_report(scratch_repo: tuple[Path, str]) -> dict[str, list[str]]:
         capture_output=True,
         text=True,
         check=True,
+        env=_clean_env(),
     )
     return _sections(completed.stdout)
 
@@ -269,6 +297,7 @@ def test_body_history_ignores_the_file_name(
         capture_output=True,
         text=True,
         check=True,
+        env=_clean_env(),
     )
     assert _listed(_sections(completed.stdout), _HISTORY) == []
 
@@ -286,5 +315,20 @@ def test_body_resolves_relative_path_from_caller(scratch_repo: tuple[Path, str],
         text=True,
         check=True,
         cwd=caller,
+        env=_clean_env(),
     )
     assert any('matches none' in line for line in _listed(_sections(completed.stdout), _VERB_NONE))
+
+
+@pytest.mark.parametrize('name', ['pr-names.md', 'honest-review.md'])
+def test_body_ignores_the_file_name(scratch_repo: tuple[Path, str], name: str) -> None:
+    """A word in the description's file name is not a word in its text."""
+    repo, _base = scratch_repo
+    completed = subprocess.run(
+        ['bash', str(repo / 'scripts' / 'check-doc-prose.sh'), '--body', str(repo / name)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=_clean_env(),
+    )
+    assert _sections(completed.stdout) == {}
