@@ -698,8 +698,8 @@ def test_the_f_ring_and_the_e_ring_are_named() -> None:
     ]
 
 
-def test_a_view_of_the_g_ring_alone_names_it() -> None:
-    """A frame aimed at the G ring, with no radius inside the F ring's limit, names it."""
+def test_a_view_of_the_g_ring_alone_lists_it() -> None:
+    """A frame aimed at the G ring, with no radius inside the F ring's limit, lists it."""
     lines = undrawn_rings(np.array([166800.0, 167500.0]), drawn=[], reasons={})
     assert lines == ['the G ring (166,000 to 173,000 km)']
 
