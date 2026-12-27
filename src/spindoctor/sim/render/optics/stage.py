@@ -35,11 +35,11 @@ The first four steps move light sideways, so a pixel at the frame edge receives 
 from beyond it.  They run on planes that extend past the frame by a margin as wide as
 the four reach together (:func:`optics_margin_px`), which the radiance stage fills with
 the scene beyond the frame edge.  Each step treats the planes as dark beyond the margin,
-which no light the frame receives comes from.  Stray light is defined over the frame.
-No later step spreads it, so it is added to the frame alone.  A camera drawn on its raw
-grid is the exception.  Its raw pixels read the planes over footprints that reach past
-the frame (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), so the field also
-covers that reach and continues the frame's own field there.
+because the frame does not receive any light from there.  Stray light is defined over the
+frame.  No later step spreads it, so it is added to the frame alone.  A camera drawn on
+its raw grid is the exception.  Its raw pixels read the planes over footprints that reach
+past the frame (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), so the field
+also covers that reach and continues the frame's own field there.
 """
 
 import math

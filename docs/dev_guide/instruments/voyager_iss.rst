@@ -1611,7 +1611,7 @@ on its own grid.
   beyond the marks' hull, up to the raw frame's edge. On 12, 30, 23, and 28 frames whose
   raw calibrated product is lit at its edges (of 40 read per camera), the archive filled
   between 4,000 and 6,500 of the 81,300 pixels outside the frame's own tiepoint hull. The
-  check fits a thin-plate spline to each frame's own tiepoints, the way the simulator fits
+  check fits a thin-plate spline to each frame's own tiepoints, as the simulator fits
   one to the marks to place its anchors. That spline misclassifies 215, 393, 394, and 234
   of those pixels (medians; ``util/reseau/results/extension_check.json``). The raw frame
   covers 90, 91, 89, and 90 percent of the GEOMED frame, and the rest is the product's
@@ -1946,7 +1946,7 @@ response is unmeasured.
 
 *Core broadening of bright stars.* ``util/star_photometry/voyager_iss_star_broadening.py``
 (results in ``util/star_photometry/voyager_broadening/broadening.json``) measures how much
-a bright star's core widens. The tool models each star the way the simulator draws it. The
+a bright star's core widens. The tool models each star as the simulator draws it. The
 deposit is spread by a discrete kernel of the added variance, and the camera's whole raw
 kernel, core and wing, then convolves it. For each Voyager 2 star whose raw peak plus sky
 is below 240 DN, the tool finds the variance whose model peak over 3-pixel sum matches the
