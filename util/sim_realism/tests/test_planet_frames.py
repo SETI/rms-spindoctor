@@ -523,7 +523,7 @@ def test_a_cassini_frame_reads_its_filter_pair_and_a_calendar_time(
 def test_a_cassini_frame_without_a_start_time_has_an_empty_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A masked start time leaves the frame's time empty, not the shutter close."""
+    """A masked start time leaves the frame's time empty instead of taking the shutter close."""
     volume = tmp_path / 'COISS_1xxx' / 'COISS_1001'
     volume.mkdir(parents=True)
     (volume / 'COISS_1001_jupiter_summary.lbl').touch()
@@ -806,7 +806,7 @@ def test_a_voyager_frame_without_an_exposure_has_no_start_time(
 def test_a_voyager_frame_carries_the_volume_of_its_own_index_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each frame carries the volume that holds its products, not the cumulative volume."""
+    """Each frame carries the volume holding its products instead of the cumulative volume."""
     frames = _neptune_clear_frames(monkeypatch)
     assert frames['C0965109'].volume == 'VGISS_8202'
     assert frames['C0965121'].volume == 'VGISS_8203'
