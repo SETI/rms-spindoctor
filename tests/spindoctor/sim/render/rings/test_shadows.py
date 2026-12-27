@@ -147,6 +147,31 @@ def test_scene_sun_for_an_elevation_reaches_it_off_axis_orthographic() -> None:
     assert sun.elevation_deg == pytest.approx(2.0, abs=1e-9)
 
 
+def test_off_axis_orthographic_solve_keeps_an_attainable_boresight_phase() -> None:
+    """A phase angle both openings allow comes back as asked for a center off the axis.
+
+    Both openings at 30 deg allow a phase angle from 0 to 120 deg.  A center 1000 pixels
+    off the axis at 0.0001 rad per pixel turns the Sun 5.7 deg, and the 40 deg asked for is
+    the boresight's, at the wanted elevation in the center's frame.
+    """
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=30.0,
+        opening_deg_sun=30.0,
+        phase_angle_deg=40.0,
+        axis_du=1000.0,
+        rad_per_px=0.0001,
+    )
+    turned_illumination, turned_phase = body_light(
+        illumination, phase, offset_v_px=0.0, offset_u_px=1000.0, rad_per_px=0.0001
+    )
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=turned_illumination, phase_angle_deg=turned_phase),
+        ring_frame(RingProjection(30.0, 0.0)),
+    )
+    assert phase == pytest.approx(40.0, abs=1e-9)
+    assert sun.elevation_deg == pytest.approx(30.0, abs=1e-9)
+
+
 def test_a_sun_20_degrees_up_shadows_one_stretch_of_the_a_rings_middle_radius() -> None:
     """Saturn's shadow covers about 40 degrees of the A ring's middle radius, on the far side.
 

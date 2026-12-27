@@ -152,15 +152,44 @@ def camera_frame_light(
             phase_angle=math.radians(phase_deg),
         )
     )
-    if rad_per_px != 0.0 and (offset_v_px != 0.0 or offset_u_px != 0.0):
-        vector = _tilt_to_observer(
-            vector,
-            offset_v_px=offset_v_px,
-            offset_u_px=offset_u_px,
-            rad_per_px=rad_per_px,
-            inverse=True,
-        )
-    return float(vector[0]), float(vector[1]), float(vector[2])
+    return camera_frame_vector(
+        (float(vector[0]), float(vector[1]), float(vector[2])),
+        offset_v_px=offset_v_px,
+        offset_u_px=offset_u_px,
+        rad_per_px=rad_per_px,
+    )
+
+
+def camera_frame_vector(
+    vector: tuple[float, float, float],
+    *,
+    offset_v_px: float,
+    offset_u_px: float,
+    rad_per_px: float,
+) -> tuple[float, float, float]:
+    """A direction in a body's observer frame, turned into the camera frame.
+
+    Parameters:
+        vector: The (v, u, z) components of the direction in the observer frame of the body,
+            whose z axis is the line from the body to the observer.
+        offset_v_px: The body center's offset from the frame center along v, in pixels.
+        offset_u_px: The body center's offset from the frame center along u, in pixels.
+        rad_per_px: The angle one pixel subtends at the body, in radians.
+
+    Returns:
+        The (v, u, z) components of the direction in the camera frame, whose z axis is the
+        boresight; the vector itself when the body stands on the boresight.
+    """
+    if rad_per_px == 0.0 or (offset_v_px == 0.0 and offset_u_px == 0.0):
+        return vector
+    turned = _tilt_to_observer(
+        np.array(vector, dtype=np.float64),
+        offset_v_px=offset_v_px,
+        offset_u_px=offset_u_px,
+        rad_per_px=rad_per_px,
+        inverse=True,
+    )
+    return float(turned[0]), float(turned[1]), float(turned[2])
 
 
 def in_plane_light_direction(illumination_angle: float) -> tuple[float, float]:

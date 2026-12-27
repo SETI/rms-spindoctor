@@ -5717,8 +5717,10 @@ the function takes the camera's distance and the ring center's offset from the o
 (``distance``, ``axis_dv``, and ``axis_du``), because that offset turns the ring pole in the
 camera's frame. For an orthographic view the function takes the camera's angle per pixel and the
 same offset (``rad_per_px``, ``axis_dv``, and ``axis_du``): the renderer turns the stated Sun
-for the center's offset as it does a body's, and the function returns the boresight Sun that
-turns into the one at the wanted elevation. A face-on ring whose center stands off the axis needs a phase angle equal to
+for the center's offset as it does a body's, so the function turns the ring pole back into the
+boresight's frame and solves there: the phase angle it returns is the boresight's, equal to the
+one asked for whenever the geometry can reach it, and the Sun it returns turns into the one at the
+wanted elevation. A face-on ring whose center stands off the axis needs a phase angle equal to
 the angle between the optical axis and the pole to stand the Sun on the pole. A phase angle
 the geometry cannot reach is moved to its nearer end, and the function returns the one it
 used.
