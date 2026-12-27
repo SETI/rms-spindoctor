@@ -24,6 +24,7 @@ from util.sim_realism.sim_realism import (
     FrameRecord,
     InstrumentComparison,
     _aggregate,
+    _border_marker,
     _frame_samples_real,
     discover_cohort,
     pool_frame_pairs,
@@ -41,6 +42,7 @@ from util.sim_realism.sim_realism_sky import (
     TABLE_LEVEL_EXCLUDED_REASON,
     CodeStepModel,
     SkyPairStatus,
+    _dark_sky_ceiling_level,
     code_step_model,
     pair_sky,
 )
@@ -541,6 +543,59 @@ def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_lev
     add_sky_samples(frame, kept)
     assert len(frame.curves['sky_psd']) == 1
     assert np.array_equal(frame.curves['sky_psd'][0][1], inside_power)
+
+
+def _tiled_sky_frame(kept_means: list[float], bad_mean: float) -> tuple[FrameSamples, np.ndarray]:
+    """A frame with kept sky patches and two tiles, one whose brightest cell is at ``bad_mean``.
+
+    Returns:
+        The frame and the power of its good tile.
+    """
+    kept = [_grid_patch(64, 32 * i, mean=m) for i, m in enumerate(kept_means)]
+    good = tuple(_grid_patch(v, u, mean=kept_means[0]) for v in (0, 32) for u in (0, 32))
+    bad = (*good[:3], _grid_patch(32, 32, mean=bad_mean))
+    good_power = np.linspace(1.0, 0.0, 16)
+    sky = FrameSky(
+        patches=kept,
+        floor=0.0,
+        psd_freq=np.linspace(0.0, 0.5, 16),
+        psd_tiles=[(good, good_power), (bad, np.ones(16))],
+    )
+    return FrameSamples(sky=sky), good_power
+
+
+@pytest.mark.parametrize('limit', ['dark_sky_ceiling', 'code_step'])
+def test_a_tile_cell_beyond_the_ceiling_or_code_step_stays_out_of_the_sky_spectrum(
+    limit: str,
+) -> None:
+    """A tile cell within the kept scatter but beyond the ceiling or the code step is refused."""
+    ceiling = _dark_sky_ceiling_level('coiss_calib_nac')
+    assert ceiling is not None
+    if limit == 'dark_sky_ceiling':
+        # Kept means end at the ceiling, whose band reaches 5.9e-5 past it.
+        kept_means = [ceiling + 2e-5 * (i - 4) for i in range(5)]
+        bad_mean = ceiling + 3e-5
+        code_steps = None
+    else:
+        # Kept means are at levels of 21 to 25 DN, whose band reaches 6.5e-4 past the
+        # bias; a cell at 26.2 DN lies in the 5 DN steps.
+        kept_means = [_REF + 1e-4 * (i + 1) for i in range(5)]
+        bad_mean = _REF + 6.2e-4
+        code_steps = replace(
+            _step_model(1.0),
+            levels=np.concatenate([np.arange(0.0, 26.0), np.arange(30.0, 100.0, 5.0)]),
+        )
+        assert not code_steps.allows(_grid_patch(0, 0, mean=bad_mean))
+    real, good_power = _tiled_sky_frame(kept_means, bad_mean)
+    sim, _ = _tiled_sky_frame(kept_means, bad_mean)
+    pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=code_steps)
+    assert len(real.curves['sky_psd']) == 1
+    assert np.array_equal(real.curves['sky_psd'][0][1], good_power)
+
+
+def test_a_calibrated_frame_that_is_not_resampled_has_no_border_marker() -> None:
+    """A Cassini calibrated frame has no resample border, so its lost lines stay covered."""
+    assert _border_marker(None, 'coiss_calib_nac') is None  # type: ignore[arg-type]
 
 
 def _scattered_sky_frame() -> np.ndarray:

@@ -18,6 +18,7 @@ from spindoctor.support.image_class import missing_data_mask
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
+    'BORDER_MIN_WIDTH_PX',
     'DynamicRangeStats',
     'covered_pixel_mask',
     'frame_dynamic_range',
@@ -27,6 +28,10 @@ __all__ = [
 # The factor from the median absolute deviation to the standard deviation of a normal
 # distribution.
 _MAD_TO_SIGMA = 1.4826
+
+# The thinnest a resample border is, in pixels.  The border of a Voyager GEOMED frame is
+# at least 10 px thick on every side, and a lost line or a truncated line is 1 or 2 px.
+BORDER_MIN_WIDTH_PX = 3
 
 # Percentiles reported for the signal distribution of each frame.
 SIGNAL_PERCENTILES: tuple[float, ...] = (1.0, 5.0, 25.0, 50.0, 75.0, 95.0, 99.0)
@@ -53,17 +58,20 @@ def covered_pixel_mask(image: NDArrayFloatType, marker_value: float | None) -> N
     """The pixels of a frame outside its resample border.
 
     A product resampled onto a geometric grid fills the part of the grid the raw frame
-    does not cover with the camera's missing-data marker, as a connected region that
-    reaches the frame's edge.  Marker pixels inside the frame, such as lost lines and
-    dropouts, don't reach the edge and stay covered.  A frame without a border loses
-    no pixel.
+    does not cover with the camera's missing-data marker, as a connected region at least
+    :data:`BORDER_MIN_WIDTH_PX` thick that reaches the frame's edge.  Marker pixels inside
+    the frame, such as lost lines and dropouts, don't reach the edge and stay covered.  A
+    lost line or a truncated line that does reach the edge is thinner than the border, so
+    it stays covered too.  The border is found by an opening of the marker region, which
+    removes every run thinner than the border before the regions that reach the edge are
+    chosen.
 
     Parameters:
         image: 2-D frame.
         marker_value: The camera's missing-data marker, possibly NaN, or None for a
-            product whose marker value is also valid data (raw detector counts, where
-            0 DN is a real reading).  Such a frame has no border, and every pixel
-            is covered.
+            product without a resample border: raw detector counts, where 0 DN is a real
+            reading, and a calibrated product that is not resampled.  Every pixel of
+            such a frame is covered.
 
     Returns:
         A boolean array, False on the border.
@@ -71,7 +79,10 @@ def covered_pixel_mask(image: NDArrayFloatType, marker_value: float | None) -> N
     arr = np.asarray(image, dtype=np.float64)
     if marker_value is None:
         return np.ones(arr.shape, dtype=bool)
-    labels, _count = ndimage.label(missing_data_mask(arr, marker_value))
+    thick = ndimage.binary_opening(
+        missing_data_mask(arr, marker_value), structure=np.ones((BORDER_MIN_WIDTH_PX,) * 2)
+    )
+    labels, _count = ndimage.label(thick)
     edge = np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
     touching = np.unique(edge[edge > 0])
     return np.asarray(~np.isin(labels, touching))

@@ -133,3 +133,14 @@ def test_the_covered_mask_drops_only_the_marker_region_at_the_edge() -> None:
 def test_a_frame_without_the_marker_loses_no_pixel() -> None:
     """A frame carrying no pixel at the marker is wholly covered."""
     assert covered_pixel_mask(np.full((8, 8), 3.0), 0.0).all()
+
+
+def test_a_full_width_missing_row_and_a_truncated_row_stay_covered() -> None:
+    """Lost lines that reach the edge are thinner than the border, so the frame keeps them."""
+    image = _bordered_frame()
+    image[40, :] = 0.0
+    image[50, 45:] = 0.0
+    mask = covered_pixel_mask(image, 0.0)
+    assert mask[40, 10:70].all()
+    assert mask[50, 45:70].all()
+    assert int(np.count_nonzero(~mask)) == 80 * 80 - 60 * 60

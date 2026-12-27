@@ -113,7 +113,7 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.catalog import realism_cohort_instruments
+from spindoctor.sim.instruments.catalog import instrument_entry, realism_cohort_instruments
 from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
 )
@@ -550,15 +550,24 @@ def twin_saturation_level(record: FrameRecord) -> float:
 def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None:
     """The marker whose edge-touching region is a frame's resample border, if it has one.
 
+    A real frame and its twin share the matched sim instrument, so the two sides are
+    judged alike.  The product has a border when the camera is read out on a raw grid
+    that the archive resamples (the simulator's raw-grid map, which the camera states in
+    its vidicon chain; the real frame is that archive product).
+
     Parameters:
         obs: The observation, whose camera block states the missing-data marker.
         instrument: The matched sim instrument name.
 
     Returns:
-        The camera's marker for a calibrated product, whose marker pixels are filler.
-        None for raw counts, where a pixel at the marker value is a valid reading.
+        The camera's marker for a calibrated product resampled from a raw grid.  None
+        for a product without a resample border: raw counts, where a pixel at the marker
+        value is a valid reading, and a calibrated frame the archive does not resample.
     """
     if resolve_data_units(instrument) != 'calibrated_if':
+        return None
+    vidicon = instrument_entry(instrument).detector.vidicon
+    if vidicon is None or vidicon.raw_grid is None:
         return None
     return missing_data_marker(obs.inst_config)
 
