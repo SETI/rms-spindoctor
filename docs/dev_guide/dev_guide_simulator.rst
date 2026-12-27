@@ -6874,7 +6874,8 @@ into the next region. The generator therefore draws the measured regions alone a
 them again. This second pass reads the sky away from every region in view, including the
 omitted ones, because an omitted region lights the real frame. A region that fails the
 second pass is dropped, and its reason states that it failed in the second pass. There is
-no third pass. When the first pass measures no region, there is no second pass either.
+no third pass. When the first pass does not measure any region, there is no second pass
+either.
 
 **Known biases.**
 
