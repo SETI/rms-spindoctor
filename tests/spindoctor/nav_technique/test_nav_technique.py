@@ -15,6 +15,7 @@ from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     ROTATION_UNOBSERVABLE_VARIANCE,
     NavTechnique,
+    abstained_motion_at,
     add_model_error_floor,
     add_size_scaled_model_error,
     boresight_extfov_vu,
@@ -287,7 +288,7 @@ def test_convert_abstained_shift_restates_the_shift_about_the_boresight() -> Non
     """A shift measured at its feature becomes the offset about the boresight."""
     theta = float(np.deg2rad(2.0))
     result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
-    converted = convert_abstained_shift(result, theta, (100.0, 100.0))
+    converted = convert_abstained_shift(result, theta, (100.0, 100.0), rotation_variance=0.0)
     pivot = np.array([300.0, 100.0])
     boresight = np.array([100.0, 100.0])
     by_feature = pivot + np.array([2.0, -1.0])
@@ -295,10 +296,68 @@ def test_convert_abstained_shift_restates_the_shift_about_the_boresight() -> Non
     assert by_convention == pytest.approx(by_feature)
 
 
+def test_convert_abstained_shift_carries_the_angle_variance_across_the_lever() -> None:
+    """An uncertain angle widens the converted offset along the pivot's arc.
+
+    With the angle 0 and variance ``s2``, the offset about the boresight moves by
+    ``dR^T/dtheta (s + L)`` per radian, which for the pivot 200 px from the boresight
+    along v and the shift (2, -1) is (-1, -202) px.
+    """
+    result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
+    converted = convert_abstained_shift(result, 0.0, (100.0, 100.0), rotation_variance=1.0e-4)
+    assert converted.covariance_px2[1, 1] == pytest.approx(1.0 + 202.0**2 * 1.0e-4)
+
+
+def test_convert_abstained_shift_keeps_the_angle_unobservable() -> None:
+    """The converted result still reports no angle of its own."""
+    result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
+    converted = convert_abstained_shift(result, 0.0, (100.0, 100.0), rotation_variance=1.0e-4)
+    assert converted.covariance_px2[2, 2] == ROTATION_UNOBSERVABLE_VARIANCE
+
+
+def test_abstained_motion_at_is_the_motion_of_the_point() -> None:
+    """The reported motion is where the fitted turn and shift take the point."""
+    theta = float(np.deg2rad(3.0))
+    pivot = np.array([120.0, 80.0])
+    point = np.array([60.0, 140.0])
+    shift = np.array([1.5, -2.0])
+    motion, _covariance = abstained_motion_at(
+        (1.5, -2.0),
+        np.eye(3) * 1.0e-6,
+        rotation_rad=theta,
+        pivot_vu=(120.0, 80.0),
+        point_vu=(60.0, 140.0),
+    )
+    moved = _turn(theta) @ (point - pivot) + pivot + shift
+    assert np.asarray(motion) == pytest.approx(moved - point)
+
+
+def test_abstained_motion_at_carries_the_angle_variance_across_the_lever() -> None:
+    """An angle uncertainty moves the point by its distance from the pivot.
+
+    With the pivot 50 px from the point along u and only the angle uncertain, a turn by
+    ``theta`` moves the point by ``50 theta`` along v.
+    """
+    covariance = np.zeros((3, 3))
+    covariance[2, 2] = 1.0e-4
+    _motion, restated = abstained_motion_at(
+        (0.0, 0.0), covariance, rotation_rad=0.0, pivot_vu=(100.0, 150.0), point_vu=(100.0, 100.0)
+    )
+    assert restated[0, 0] == pytest.approx(2500.0 * 1.0e-4)
+
+
+def test_abstained_motion_at_reports_the_angle_unobservable() -> None:
+    """The restated covariance carries the unobservable sentinel in its angle slot."""
+    _motion, restated = abstained_motion_at(
+        (0.0, 0.0), np.eye(3), rotation_rad=0.0, pivot_vu=(0.0, 0.0), point_vu=(10.0, 0.0)
+    )
+    assert restated[2, 2] == ROTATION_UNOBSERVABLE_VARIANCE
+
+
 def test_convert_abstained_shift_leaves_a_solver_result_alone() -> None:
     """A result that fitted its own angle is already about the boresight."""
     result = _rolled_result(abstained_pivot_vu=None, rotation_rad=0.01)
-    assert convert_abstained_shift(result, 0.03, (100.0, 100.0)) is result
+    assert convert_abstained_shift(result, 0.03, (100.0, 100.0), rotation_variance=0.0) is result
 
 
 def test_refuse_rotation_at_limit_marks_an_angle_at_the_limit_spurious() -> None:
@@ -340,3 +399,21 @@ def test_outline_angle_variance_ratio_measures_an_ellipse() -> None:
     expected = float(1.0 / np.sum(turn**2) / shift_variance)
     ratio = outline_angle_variance_ratio(vertices, normals, np.ones(360), (100.0, 100.0))
     assert ratio == pytest.approx(expected, rel=1e-9)
+
+
+def test_outline_angle_variance_ratio_finds_a_near_circle_arc_as_poor_as_the_whole() -> None:
+    """Half of a nearly round ellipse, turned about its own vertices' mean, fixes no angle.
+
+    About that pivot a shift reproduces most of the turn, so the turn and the shift trade
+    against each other.  The ratio is taken against the shift variances with the angle
+    held fixed, so the trade cannot hide in them, and the half arc comes out no better
+    than the whole ellipse turned about its center.
+    """
+    vertices, normals = ellipse_polyline((100.0, 100.0), 30.0, 29.4, 360)
+    whole = outline_angle_variance_ratio(vertices, normals, np.ones(360), (100.0, 100.0))
+    half = vertices[:, 1] > 100.0
+    pivot = (float(vertices[half, 0].mean()), float(vertices[half, 1].mean()))
+    ratio = outline_angle_variance_ratio(
+        vertices[half], normals[half], np.ones(int(half.sum())), pivot
+    )
+    assert ratio > whole

@@ -31,7 +31,7 @@ from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_orchestrator.nav_result import NavResult
 from spindoctor.nav_orchestrator.orchestrator import (
     NavOrchestrator,
-    _agreed_rotation_rad,
+    _agreed_rotation,
     read_image,
 )
 from spindoctor.nav_orchestrator.provenance import Provenance
@@ -1977,7 +1977,20 @@ def test_agreed_rotation_is_the_solvers_weighted_angle() -> None:
         replace(_pass1_result('_SolverA', 1.0e-6), rotation_rad=0.02),
         replace(_pass1_result('_SolverB', 2.0e-6), rotation_rad=0.05),
     ]
-    assert _agreed_rotation_rad(solvers, 5.0) == pytest.approx(0.03)
+    agreed = _agreed_rotation(solvers, 5.0)
+    assert agreed is not None
+    assert agreed[0] == pytest.approx(0.03)
+
+
+def test_agreed_rotation_variance_is_the_inverse_of_the_summed_weights() -> None:
+    """The agreed angle's variance combines the solvers' variances by inverse sum."""
+    solvers = [
+        replace(_pass1_result('_SolverA', 1.0e-6), rotation_rad=0.02),
+        replace(_pass1_result('_SolverB', 2.0e-6), rotation_rad=0.05),
+    ]
+    agreed = _agreed_rotation(solvers, 5.0)
+    assert agreed is not None
+    assert agreed[1] == pytest.approx(1.0 / (1.0e6 + 0.5e6))
 
 
 def test_agreed_rotation_sets_an_at_edge_solver_aside() -> None:
@@ -1986,7 +1999,9 @@ def test_agreed_rotation_sets_an_at_edge_solver_aside() -> None:
         replace(_pass1_result('_Interior', 1.0e-6), rotation_rad=0.01),
         replace(_pass1_result('_AtEdge', 1.0e-6), rotation_rad=0.04, at_edge=True),
     ]
-    assert _agreed_rotation_rad(solvers, 5.0) == pytest.approx(0.01)
+    agreed = _agreed_rotation(solvers, 5.0)
+    assert agreed is not None
+    assert agreed[0] == pytest.approx(0.01)
 
 
 def test_agreed_rotation_needs_an_uncertainty_inside_the_limit() -> None:
@@ -1994,7 +2009,7 @@ def test_agreed_rotation_needs_an_uncertainty_inside_the_limit() -> None:
     unobservable = replace(
         _pass1_result('_Unobservable', ROTATION_UNOBSERVABLE_VARIANCE), rotation_rad=0.0
     )
-    assert _agreed_rotation_rad([unobservable], 5.0) is None
+    assert _agreed_rotation([unobservable], 5.0) is None
 
 
 def _navigate_fixed(

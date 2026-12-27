@@ -33,6 +33,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing-only import
 __all__ = [
     'ROTATION_UNOBSERVABLE_VARIANCE',
     'NavTechnique',
+    'abstained_motion_at',
     'add_model_error_floor',
     'add_size_scaled_model_error',
     'boresight_extfov_vu',
@@ -237,6 +238,55 @@ def shift_about_pivot(
     return (float(shift[0]), float(shift[1]))
 
 
+def abstained_motion_at(
+    shift_vu: tuple[float, float],
+    covariance: NDArrayFloatType,
+    *,
+    rotation_rad: float,
+    pivot_vu: tuple[float, float],
+    point_vu: tuple[float, float],
+) -> tuple[tuple[float, float], NDArrayFloatType]:
+    """Restate a turn-then-shift fit as the motion of one point, with the angle left out.
+
+    A fit that turns by ``R`` about ``P`` and then shifts by ``s`` moves the point ``Q``
+    by ``s + (I - R) (P - Q)`` (:func:`shift_about_pivot`).  That motion is what a
+    technique reports when it leaves the angle out: an edge fit whose outline a turn
+    barely moves cannot tell the turn from a shift, but it measures how far a point
+    moved whose motion a turn does not change, such as the center of a round body.
+    The motion's covariance carries the fit's ``(3, 3)`` covariance through the same
+    relation, and the returned ``(3, 3)`` holds it in the shift block with the angle
+    unobservable (:func:`embed_rotation_unobservable`).
+
+    Parameters:
+        shift_vu: The shift ``s`` the fit found after its turn about ``pivot_vu``.
+        covariance: The fit's ``(3, 3)`` covariance of ``(s_v, s_u, theta)``.
+        rotation_rad: The fitted angle in radians, from ``+v`` toward ``+u``.
+        pivot_vu: The pivot ``P`` the fit turned about.
+        point_vu: The point ``Q`` whose motion is reported.
+
+    Returns:
+        The motion of ``point_vu`` and its ``(3, 3)`` covariance with the angle
+        unobservable.
+
+    Raises:
+        ValueError: if ``covariance`` is not ``(3, 3)``.
+    """
+    cov = np.asarray(covariance, np.float64)
+    if cov.shape != (3, 3):
+        raise ValueError(f'covariance must be a (3, 3) array; got shape {cov.shape}')
+    motion = shift_about_pivot(shift_vu, rotation_rad, from_pivot_vu=pivot_vu, to_pivot_vu=point_vu)
+    lever = np.asarray(pivot_vu, np.float64) - np.asarray(point_vu, np.float64)
+    cos_t = math.cos(rotation_rad)
+    sin_t = math.sin(rotation_rad)
+    d_rotation = np.array([[-sin_t, -cos_t], [cos_t, -sin_t]], np.float64)
+    jacobian = np.zeros((2, 3), np.float64)
+    jacobian[:, :2] = np.eye(2)
+    jacobian[:, 2] = -d_rotation @ lever
+    motion_covariance = jacobian @ cov @ jacobian.T
+    motion_covariance = 0.5 * (motion_covariance + motion_covariance.T)
+    return motion, embed_rotation_unobservable(motion_covariance)
+
+
 def offset_about_boresight(
     shift_vu: tuple[float, float],
     covariance: NDArrayFloatType,
@@ -299,6 +349,8 @@ def convert_abstained_shift(
     result: NavTechniqueResult,
     rotation_rad: float,
     boresight_vu: tuple[float, float],
+    *,
+    rotation_variance: float,
 ) -> NavTechniqueResult:
     """Convert a result that did not fit an angle to the boresight convention.
 
@@ -306,28 +358,43 @@ def convert_abstained_shift(
     its ``abstained_pivot_vu``.  Under a roll by ``R`` that point moves by the shift
     ``s`` the technique reports, and the feature turns about it, so the result is the
     turn-then-shift motion about that pivot and :func:`offset_about_boresight` converts
-    it with the angle the solvers agreed on.  The result keeps its own angle, ``0.0``,
-    and its unobservable rotation variance; only the shift and its covariance change.
-    A result whose ``abstained_pivot_vu`` is ``None`` comes back unchanged.
+    it with the angle the solvers agreed on.  The angle's own uncertainty moves the
+    converted offset by the pivot's distance from the boresight times the angle, so
+    ``rotation_variance`` is carried into the shift covariance along with the shift's
+    own.  The result keeps its own angle, ``0.0``, and its unobservable rotation
+    variance; only the shift and its covariance change.  A result whose
+    ``abstained_pivot_vu`` is ``None`` comes back unchanged.
 
     Parameters:
         result: A technique result.
-        rotation_rad: The angle pass 1 agreed on, in radians.
+        rotation_rad: The angle to convert with, in radians: the one pass 1 agreed on,
+            or ``0.0`` when no technique measured one.
         boresight_vu: The boresight, extended frame, pixel centric.
+        rotation_variance: The variance of ``rotation_rad`` in square radians: the
+            agreed angle's, or the square of the camera's ``max_rotation_deg`` when no
+            technique measured one.
 
     Returns:
         The converted result, or ``result`` itself.
     """
     if result.abstained_pivot_vu is None:
         return result
-    offset, covariance = offset_about_boresight(
+    covariance = np.zeros((3, 3), np.float64)
+    covariance[:2, :2] = np.asarray(result.covariance_px2, np.float64)[:2, :2]
+    covariance[2, 2] = rotation_variance
+    offset, converted = offset_about_boresight(
         result.offset_px,
-        result.covariance_px2,
+        covariance,
         rotation_rad=rotation_rad,
         pivot_vu=result.abstained_pivot_vu,
         boresight_vu=boresight_vu,
     )
-    return dataclasses.replace(result, offset_px=offset, covariance_px2=covariance)
+    shift_covariance = 0.5 * (converted[:2, :2] + converted[:2, :2].T)
+    return dataclasses.replace(
+        result,
+        offset_px=offset,
+        covariance_px2=embed_rotation_unobservable(shift_covariance),
+    )
 
 
 def refuse_rotation_at_limit(
@@ -389,11 +456,17 @@ def outline_angle_variance_ratio(
     ``theta`` about the pivot moves it by ``theta n . perp(x - P)``.  From those motions
     and the vertices' weights, the fit's information matrix in shift and angle is
     formed, and its inverse is the shape of the fit's covariance.  The ratio of that
-    inverse's angle variance to the mean of its two shift variances is returned:
-    multiplied by a shift variance in square pixels, it gives the angle variance in
-    square radians that the same outline carries.  The ratio depends only on the
-    outline's geometry and the relative weights.  An outline that a turn barely moves,
-    such as a circle about its own center, gives a large ratio.
+    inverse's angle variance to the mean of the two shift variances with the angle held
+    fixed is returned: multiplied by a shift variance in square pixels, it gives the
+    angle variance in square radians that the same outline carries.  The shift
+    variances are taken with the angle fixed because the residual they scale is a
+    shift-sized misplacement of each vertex.  The marginal shift variances would
+    include the trade between the shift and the turn, and on an outline whose turn a
+    shift nearly reproduces, such as an arc of a circle turned about a point off its
+    center, both variances grow together and their ratio stays small however poorly
+    the angle is fixed.  The ratio depends only on the outline's geometry and the
+    relative weights.  An outline that a turn barely moves, such as a circle about its
+    own center, gives a large ratio.
 
     Parameters:
         vertices_vu: ``(N, 2)`` vertex positions in pixels.
@@ -414,7 +487,8 @@ def outline_angle_variance_ratio(
     if not eigenvalues[-1] > 0.0 or eigenvalues[0] <= 1e-12 * eigenvalues[-1]:
         return math.inf
     shape = np.linalg.inv(information)
-    return float(shape[2, 2]) / (0.5 * float(shape[0, 0] + shape[1, 1]))
+    fixed_angle_shift_variance = 0.5 * (1.0 / information[0, 0] + 1.0 / information[1, 1])
+    return float(shape[2, 2]) / float(fixed_angle_shift_variance)
 
 
 def edge_offset_angle_variance(
