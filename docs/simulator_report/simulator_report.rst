@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``6e0cf2d0`` on 2026-12-26. A separate tool
+The current record was made at commit ``46218d98`` on 2026-12-26. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -1385,48 +1385,43 @@ amplitude defaults to 0 and its wavenumber to 8.  A scene sets either one. Of th
 filter listed without a value has too few frames or bodies for a fit, though its frames may be
 measured.  That is different from a measured amplitude of 0.
 
-The headline reading: each matched star frame now holds the catalog stars
-of its real frame's field, and the simulated star cutouts number 45, from 14
-of the matched frames, against 57 real cutouts from 12 frames.  The record
-before (2026-11-07) had 32 simulated cutouts, drawn from a made-up magnitude
-ladder.  The simulator draws NAC stars fainter than real stars of the same
-catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On those 45
-cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
-and 1.66 px real (W1/IQR 0.87 and 0.35).  The kernel is the tuned one.  The isolated
-stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
-2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
-sides.  This comparison counts a spike only where no other spike of its frame lies
-within 6 px, and is a separate measurement from the committed record cited above,
-whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
-Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
-comes from the catalog's fitted cosmic-ray terms (see the measured-transients
-known gap).  Limb rise widths differ in the
-like-for-like pool (co-populated-strata medians 2.57 sim vs 2.59 px
-real, W1/IQR 0.15) with per-stratum divergences from 0.21 to 0.92.  The
-simulated limb measures narrower than the real one in five of the eight strata,
-by 0.001 to 0.50 px, and wider in three, by 0.19 to 0.46 px: the 100-400 and
-over 400 px bodies at low phase (2.82 and 3.49 px against 2.63 and 3.09 px) and
-the over 400 px bodies at 60 to 120 degrees phase (3.04 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law, which
-keeps more of the brightness near the limb than Lambert's does and so steepens the
-rise.  Ring-edge widths
-differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The sky-noise
-distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
-simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky enter it, and the split by
-downlink format remains (the table's first footnote).  The record doesn't
-separate the causes of the differences in limb width.  Limb content may
-contribute (real topography, the smooth law's approximation), and so may
-the rendered PSF: the simulated star cutouts are wider than the
-real ones at both EE50 and EE80.  The curve *shapes* agree
-closer than the scalar samples: the density-W1 of the frame-averaged
-curves is 0.05 for the sky power spectrum, 0.09 for the star radial
-profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
-(axis units over the real IQR; ``curve_divergences`` in the summary).
-The sky power spectrum's distance fell from 0.29 in the 2026-11-07
-record.  A tile's spectrum enters only when its brightest patch lies within the
-patch-to-patch scatter of the brightest kept sky patch (1.4826 times the median absolute
-deviation of the kept patches' means) and each of its four patches passes the instrument's
-dark-sky ceiling and, on a companded frame, the code step test.  That keeps ring and limb
-light out of the spectrum.
+The headline reading: each matched star frame now holds the catalog stars of its real
+frame's field, and the simulated star cutouts number 45, from 14 of the matched frames,
+against 57 real cutouts from 12 frames.  The record before (2026-11-07) had 32 simulated
+cutouts, drawn from a made-up magnitude ladder.  The simulator draws NAC stars fainter
+than real stars of the same catalog magnitude.  The record rates FOM 2 as supported on the
+NAC.  On those 45 cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px,
+against 0.80 and 1.66 px real (W1/IQR 0.87 and 0.35).  The kernel is the tuned one.  The
+isolated stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6,
+against 2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
+sides.  This comparison counts a spike only where no other spike of its frame lies within
+6 px, and is a separate measurement from the committed record cited above, whose
+stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The Cassini ISS chapter
+<coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share comes from
+the catalog's fitted cosmic-ray terms (see the measured-transients known gap).  Limb rise
+widths differ in the like-for-like pool (co-populated-strata medians 2.57 sim vs 2.59 px
+real, W1/IQR 0.15) with per-stratum divergences from 0.21 to 0.92.  The simulated limb
+measures narrower than the real one in five of the eight strata, by 0.001 to 0.50 px, and
+wider in three, by 0.19 to 0.46 px: the 100-400 and over 400 px bodies at low phase (2.82
+and 3.49 px against 2.63 and 3.09 px) and the over 400 px bodies at 60 to 120 degrees
+phase (3.04 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law,
+which keeps more of the brightness near the limb than Lambert's does and so steepens the
+rise.  Ring-edge widths differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The
+sky-noise distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
+simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky
+enter it, and the split by downlink format remains (the table's first footnote).  The
+record doesn't separate the causes of the differences in limb width.  Limb content may
+contribute (real topography, the smooth law's approximation), and so may the rendered PSF:
+the simulated star cutouts are wider than the real ones at both EE50 and EE80.  The curve
+*shapes* agree closer than the scalar samples: the density-W1 of the frame-averaged curves
+is 0.05 for the sky power spectrum, 0.09 for the star radial profile, 0.09 for the limb
+profile, and 0.09 for the ring radial profile (axis units over the real IQR;
+``curve_divergences`` in the summary). The sky power spectrum's distance fell from 0.29 in
+the 2026-11-07 record.  A tile's spectrum enters only when its brightest patch is no more
+than the patch-to-patch scatter above the brightest kept sky patch.  The scatter is 1.4826
+times the median absolute deviation of the kept patches' means.  Each of the tile's four
+patches must also pass the instrument's dark-sky ceiling and, on a companded frame, the
+code step test.  That keeps most ring and limb light out of the spectrum.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured
