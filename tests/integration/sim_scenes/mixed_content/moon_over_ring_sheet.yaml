@@ -14,21 +14,21 @@ exposure_sec: 0.12
 detector:
   filter: CL1+CL2
 # A moon in front of a ring sheet on a full Cassini NAC frame, modeled on the image library's
-# ring_plus_body frames (moons 50 to 90 px across over a ring sheet with a gap, such as Pan in
-# the Encke gap or Mimas over the Huygens region).  The rings are the Huygens region of
-# huygens_gap_catalog at 9.05 km/px (range 1,508,000 km, B = 25): the B ring's outer edge,
-# the Huygens gap (40 px wide), and the cataloged ringlets and gaps of the Cassini Division,
-# with the A ring's inner edge in the lower part of the frame.  The edges cross the whole frame
-# as gently curved arcs.  Mimas, from the body-shape table's radii at a range of 1,000,000 km,
-# is 68 px across, nearer than the rings, and sits over the Huygens gap, where it hides part
-# of both its edges.  The ring edges fix the offset across the arcs, and only their slight
-# curvature fixes it along them.  The moon fixes it in both directions.
-# Saturn is the ring system's planet, 6,661 px in equatorial radius, centered 4,565 px above
-# and 6,432 px to the left of the frame.  Only the rings and the moon are in the frame.
-# The moon is lit by the scene's one Sun, at illumination 91.42022 and phase 40 degrees, the
-# Sun the rings were built from.  The pointing error is the size real NAC frames carry,
-# pointing down and to the left.  The twist is the NAC's measured 0.0115 degrees, unfit, as
-# the camera ships.
+# ring_plus_body frames (moons 50 to 90 px across over a ring sheet with a gap, such as Pan in the
+# Encke gap or Mimas over the Huygens region).  The rings are the Huygens region of
+# huygens_gap_catalog at 9.05 km/px (range 1,508,000 km, B = 25): the B ring's outer edge, the
+# Huygens gap (40 px wide), and the cataloged ringlets and gaps of the Cassini Division, with the A
+# ring's inner edge in the lower part of the frame.  The edges cross the whole frame as gently
+# curved arcs.  Mimas, from the body-shape table's radii at a range of 1,000,000 km, is 68 px
+# across, nearer than the rings, and sits over the Huygens gap, where it hides part of both its
+# edges.  The ring edges fix the offset across the arcs, and only their slight curvature fixes it
+# along them.  The moon fixes it in both directions.  Saturn is the ring system's planet, 6,661 px
+# in equatorial radius, centered 4,565 px above and 6,432 px to the left of the frame.  Only the
+# rings and the moon are in the frame.  The scene's one Sun lights the moon and the rings.  It is 20
+# degrees above the ring plane, on the observer's side, and its phase at the optical axis is 40
+# degrees.  The ring center lies 3.01 degrees off the axis, and the phase seen from it is 37.5
+# degrees.  The pointing error is the size real NAC frames carry, pointing down and to the left.
+# The twist is the NAC's measured 0.0115 degrees, unfit, as the camera ships.
 bodies:
 - name: MIMAS
   center_v: 450.0

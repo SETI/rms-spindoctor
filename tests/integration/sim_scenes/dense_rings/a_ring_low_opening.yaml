@@ -28,16 +28,15 @@ detector:
 # all with illustrative widths and depths.  The A ring is a uniform sheet
 # at tau 0.5.
 #
-# Geometry: B = +2.5 deg to the observer and +12 deg to the Sun (the lit
-# face), phase 40 deg.  At this opening each ring is a thin ellipse, its
-# minor axis sin(B) = 0.044 of its major axis, so the edges in the frame
-# are nested hairpins about the ansa: an edge's radius of curvature on the
-# sky at the ansa is a sin^2(B), 26 px for the A ring's edge, and its arms
-# run nearly along the line of nodes, the ring's radial direction squeezed
-# by sin(B) across them.  The frame spans ring longitudes -44 to +40 deg,
-# and most of it is sky.  The faint F ring brightens at this opening,
-# because a ring's slant optical depth grows as 1/sin(B).  The A ring reads
-# about 2,600 DN at the exposure, under the 4095 DN full well.  The planted twist,
+# Geometry: B = +2.5 deg to the observer and +12 deg to the Sun (the lit face).  The phase at the
+# optical axis, which phase_angle states, is 40 deg.  The ring center lies 4.68 deg off the axis,
+# and the phase seen from it is 35.5 deg.  At this opening each ring is a thin ellipse, its minor
+# axis sin(B) = 0.044 of its major axis, so the edges in the frame are nested hairpins about the
+# ansa: an edge's radius of curvature on the sky at the ansa is a sin^2(B), 26 px for the A ring's
+# edge, and its arms run nearly along the line of nodes, the ring's radial direction squeezed by
+# sin(B) across them.  The frame spans ring longitudes -44 to +40 deg, and most of it is sky.  The
+# faint F ring brightens at this opening, because a ring's slant optical depth grows as 1/sin(B).
+# The A ring reads about 2,600 DN at the exposure, under the 4095 DN full well.  The planted twist,
 # +0.0115 deg, is the NAC's measured twist, with roll fitting off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10

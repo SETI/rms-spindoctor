@@ -35,12 +35,13 @@ ring_epoch: 252460865.184
 # inner edge on the same orbit (drawn, not navigable), and a tau 0.1 Cassini Division
 # sheet that the gaps empty.  The Strange ringlet is 1.8 km wide, under a pixel.
 #
-# Geometry: B = +18 deg to the observer and +10 deg to the Sun (the lit face), phase 40
-# deg, node 9 deg, with the frame centered on the ansa at 118,030 km, where the edges
-# cross the frame diagonally as arcs that bow by about 12 px.  The view is
-# perspective, from the system's range of 333,000 km with the optical axis through the
-# frame center, so the ring center lies about 20 deg off the axis (59,000 px at a focal
-# length of 166,500 px) and the radial scale changes across the frame.
+# Geometry: B = +18 deg to the observer and +10 deg to the Sun (the lit face), node 9 deg,
+# with the frame centered on the ansa at 118,030 km, where the edges cross the frame
+# diagonally as arcs that bow by about 12 px.  The phase at the optical axis, which
+# phase_angle states, is 40 deg.  The view is perspective, from the system's range of
+# 333,000 km with the optical axis through the frame center, so the ring center lies about
+# 19.5 deg off the axis (59,000 px at a focal length of 166,500 px), the phase seen from it is
+# 21.1 deg, and the radial scale changes across the frame.
 # The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting off as
 # the camera ships.
 #

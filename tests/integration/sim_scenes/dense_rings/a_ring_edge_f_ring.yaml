@@ -108,22 +108,19 @@ detector:
 # scattering of the light crossing it.  A different g would change it by the ratio of the
 # phase functions at 156 deg (0.43 for g = -0.3 against 1.00 for g = 0).
 #
-# Geometry: the observer is 18 deg below the ring plane (B = -18 deg) and the Sun 26.7 deg above
-# it, on the other side, so the observer sees the unlit face as in the measured frames; the
-# phase is 156 deg.  The Sun's elevation is the measured frames' 26.7 deg, the geometry at which
-# every F ring optical depth was solved.  With the Sun and the observer on opposite sides, the
-# phase can range from the sum of the two elevations, 44.7 deg, to 180 deg less their
-# difference, 171.3 deg, so 156 deg is reachable.  The keys agree: sub_observer_lat_deg and
-# opening_deg_obs are both -18, and the sun block's illumination_angle of 62.73243 deg and
-# phase_angle of 156 deg put the Sun 26.7000 deg above the ring plane, the value the
-# renderer's ring frame gives and sun_for_ring_elevation returns for them at the ring
-# center's offset from the optical axis.  The renderer's own view cosine puts the line of sight 17.8 to 18.1 deg above the ring plane
-# along the A ring's edge and 17.8 to 17.9 deg along the F ring's core.  The geometric phase
-# there is 160.0 to 160.2 deg; the stated 156 deg is the optical axis's, and the renderer's phase
-# function takes the stated value everywhere.  Saturn's shadow, cast at the Sun's 26.7 deg
-# elevation, ends about 123,700 km from Saturn's center (the renderer's shadow function, for
-# Saturn's radii of 60,268 and 54,364 km), short of the Encke gap at 133,423 km, so Saturn's shadow
-# does not fall in the frame.  Ring longitudes run -7.2 to +7.2 deg from
+# Geometry: the observer is 18 deg below the ring plane (B = -18 deg) and the Sun is 26.7 deg
+# above it, on the other side, so the observer sees the unlit face as in the measured frames.
+# The Sun's elevation is the measured frames' 26.7 deg, the geometry at which every F ring
+# optical depth was solved.  sub_observer_lat_deg and opening_deg_obs are both -18.  The phase
+# at the optical axis, which phase_angle states, is 156 deg.  With the Sun and the observer on
+# opposite sides of the plane, the phase at the ring center can range from the sum of the two
+# elevations, 44.7 deg, to 180 deg less their difference, 171.3 deg, so 156 deg is reachable.
+# The ring center lies 4.69 deg off the axis, and the phase seen from it is 151.8 deg.  Along
+# the A ring's edge and the F ring's core in the frame the phase is 155.8 to 156.2 deg, and the
+# line of sight is 17.8 to 18.1 deg from the ring plane.  Saturn's shadow, cast at the Sun's
+# 26.7 deg elevation, ends about 123,800 km from Saturn's center, for Saturn's radii of 60,268
+# and 54,364 km.  That is short of the Encke gap at 133,423 km, so Saturn's shadow does not
+# fall in the frame.  Ring longitudes run -7.2 to +7.2 deg from
 # the node at the frame's corners, with node_deg 0 (no roll; Saturn's rotation_z is 180
 # deg).  The ring's ansa lies a quarter of the way down the frame,
 # where the arcs curve most, with a radius of curvature of about 1,300 px.  Every edge is a

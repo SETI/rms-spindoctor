@@ -36,8 +36,9 @@ exposure_sec: 0.01
 # reported sigma.  RingAnnulusNav lands 0.11 px off.  The simulated rings are about
 # 4 times too faint against Saturn (#895).
 #
-# Saturn and the rings are lit by the scene's one Sun, at illumination 271.7442 and phase
-# 30 degrees, the Sun the rings were built from.
+# The scene's one Sun lights Saturn and the rings.  It is 18 degrees above the ring plane, on the
+# observer's side, and its phase at the optical axis is 30 degrees.  The ring center lies
+# 0.10 degrees off the axis, so the phase seen from it is 30.04 degrees.
 #
 # The planet shades with the Minnaert law of exponent 0.85 and the measured coefficient of
 # Saturn's row in the albedo table, which the navigator's Lambert template does not match

@@ -49,18 +49,13 @@ exposure_sec: 1.2
 # View.  The camera is a pinhole 432,987 km from the ring center, which lies at row 42,570,
 # far below the frame and 14.2 deg off the optical axis.  The ring plane's opening angle at
 # the ring center, opening_deg_obs and the planet's sub_observer_lat_deg, is -35.2452 deg.
-# Those values put the measured frames' angles at the core, where the frames measured
-# them: in the renderer's own geometry
-# (ring_view_cosine and ring_sun) the line of sight to the core meets the ring plane at
-# 49.50 deg (emission angle 40.50 deg, mu 0.760), the Sun stands 26.70 deg above the plane
-# (incidence angle 63.30 deg) on the other side from the observer, and the radial scale is
-# 2.593 km/px at the core and 2.600 km/px at the frame center.  The sun block's phase
-# angle, 156 deg, is the angle at the optical axis, and it is the one the renderer's phase
-# function takes at every pixel; the angle between the Sun and the line of sight to the core
-# is 155.915 deg (body_light at the core's offset of 267 px, 6 microradians per px), because
-# the core lies 0.092 deg off the optical axis.  The Sun's 26.70 deg
-# elevation is the one sun_for_ring_elevation returns for the ring center's offset from the
-# optical axis, which turns the ring pole in the camera's frame.
+# That value puts the measured frames' angles at the core, where the frames measured them.
+# The line of sight to the core meets the ring plane at 49.50 deg (emission angle 40.50 deg,
+# mu 0.760).  The Sun is 26.70 deg above the plane (incidence angle 63.30 deg), on the other
+# side of the plane from the observer.  The radial scale is 2.593 km/px at the core and
+# 2.600 km/px at the frame center.  The phase at the optical axis, which phase_angle states,
+# is 156 deg.  The core lies 0.092 deg off the axis (267 px at 6 microradians per px), so the
+# phase seen at the core is 155.9 deg.
 #
 # Features.  Every I/F below is the peak of the stacked profile of the two frames above
 # the sky, measured the same way on the rendered frame; the tau values were iterated until
@@ -119,8 +114,8 @@ exposure_sec: 1.2
 # The camera is 432,987 km from its center, the distance at which the radial scale at the
 # frame center is 2.6 km/px.  The ring center is at row 42,570, below the frame.  Saturn's limb
 # lies far outside it.  Saturn's shadow, cast at the Sun's 26.7 deg elevation, ends about
-# 123,800 km from its center (the renderer's shadow function, for Saturn's radii of 60,268
-# and 54,364 km), short of the core at 140,209.6624 km.  No shadow falls in the frame.
+# 123,800 km from its center, for Saturn's radii of 60,268 and 54,364 km.  That is short of
+# the core at 140,209.6624 km, so no shadow falls in the frame.
 #
 # Measured outcome: success at high tier on every draw (confidence 0.95).  The technique
 # results are the three star techniques.  StarFieldFromCatalogNav lands 0.011 to 0.032 px

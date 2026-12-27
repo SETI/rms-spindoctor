@@ -48,10 +48,11 @@ detector:
 #   the gap's outer edge.  Making both navigable would add a separate failure
 #   (#1152) that would mix with the hidden eccentricity this scene holds.
 #
-# Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit
-# face), phase 40 deg, frame longitudes -3.3 to +3.0 deg, so the edges are
-# curved arcs.  The planted twist, +0.0115 deg, is the NAC's measured
-# twist, with roll fitting off as the camera ships.
+# Geometry: B = +14 deg to the observer and +20 deg to the Sun (the lit face).  The phase at the
+# optical axis, which phase_angle states, is 40 deg.  The ring center lies 14.72 deg off the axis,
+# and the phase seen from it is 25.7 deg.  The frame longitudes are -3.3 to +3.0 deg, so the edges
+# are curved arcs.  The planted twist, +0.0115 deg, is the NAC's measured twist, with roll fitting
+# off as the camera ships.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 2
 # km/px over the NAC's plate scale.  It fails on every draw (confidence 0).  RingEdgeNav

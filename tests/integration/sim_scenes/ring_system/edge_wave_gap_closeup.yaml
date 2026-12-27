@@ -9,7 +9,7 @@ exposure_sec: 0.26
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
 # scene's pixel scale of about 2 km per pixel, ring opening of 50 degrees, Sun elevation
 # of 50 degrees (the Sun and the observer on the same side of the ring plane), and phase
-# of 0 degrees. The windows are a factor of 2 in pixel scale, plus or minus 180 degrees
+# of 12.33 degrees.  The windows are a factor of 2 in pixel scale, plus or minus 180 degrees
 # in phase, and 24 degrees in each ring angle. The frames cover ring radii of 74,000 to
 # 137,000 km. Among 116 real frames in those windows (Cassini ISS PDS3 index tables,
 # gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s is its
@@ -39,9 +39,10 @@ bodies:
   sub_observer_lat_deg: 50.0
   rotation_z: 150.0
   range_km: 333333.0
-# The Sun stands 50 degrees above the ring plane, the observer's elevation, at a phase of
-# 12.3254 degrees from the optical axis.  The ring center is off the axis, so a Sun that stood
-# behind the camera, along the axis, would stand at another elevation above the plane.
+# The Sun is 50 degrees above the ring plane like the observer, on the observer's side, so it
+# lights the face the observer sees.  Its phase at the optical axis, which phase_angle states, is
+# 12.3254 degrees.  The ring center lies 16.52 degrees off the axis, and the phase seen from the
+# ring center is 9.87 degrees.
 sun:
   illumination_angle: 341.9527
   phase_angle: 12.3254
