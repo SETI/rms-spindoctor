@@ -319,6 +319,17 @@ def test_the_catalogs_phases_are_turned_into_the_scenes_longitudes() -> None:
     assert turned['outer_orbit']['ae_km'] == plain['outer_orbit']['ae_km']
 
 
+def test_a_view_that_barely_overlaps_a_region_draws_no_sheet_of_it() -> None:
+    """A view whose widened span overlaps the B ring by 0.00001 km draws no sheet of it."""
+    features = ring_features_for_view(
+        time=_TIME,
+        radii_km=(91650.00001, 91750.00001),
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        config=DEFAULT_CONFIG,
+    ).features
+    assert not [f for f in features if f['name'].startswith('SHEET-B')]
+
+
 def test_a_breathing_modes_phase_is_not_a_longitude() -> None:
     """A mode of number 0 keeps its phase when the origin turns."""
     kwargs: dict[str, Any] = {

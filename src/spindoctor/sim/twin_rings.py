@@ -629,7 +629,7 @@ def _sheet_features(
 
     Returns:
         The sheets, the one at the higher albedo first; empty when the table is zero across
-        the sheet.
+        the sheet or the sheet has fewer than two distinct serialized offsets.
     """
     base = float(orbit['a_km'])
     inside = (radius > low) & (radius < high)
@@ -640,6 +640,9 @@ def _sheet_features(
     distinct = [0] + [i for i in range(1, len(radii)) if offsets[i] > offsets[i - 1]]
     radii = radii[distinct]
     offsets = [offsets[i] for i in distinct]
+    if len(offsets) < 2:
+        # A view that overlaps the sheet by less than the serialized precision has no profile.
+        return []
     levels = np.interp(radii, radius, tau)
     if float(levels.max()) <= 0.0:
         return []
