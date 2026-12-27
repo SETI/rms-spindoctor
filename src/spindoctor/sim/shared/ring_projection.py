@@ -448,11 +448,13 @@ def ring_view_axes(
     """The ring-plane frame's axes in the frame seen along the line of sight to the center.
 
     That frame is ``(p, q, w)``: ``p`` along ``+u`` and ``q`` along ``-v`` (up the image)
-    as they appear at the ring center, and ``w`` toward the observer.  It is the frame in
-    which the opening angle and node angle are defined, so the angle between the Sun and
-    the observer at the ring center, the phase angle, is measured in it.  A perspective
-    view shares it with the orthographic one: the ring center's offset from the optical
-    axis does not turn it.
+    as they appear at the ring center, and ``w`` toward the observer.  The opening angle and
+    the node angle are defined in this frame.  An orthographic view places its rings and its
+    Sun in this frame.  Its phase angle is therefore the phase angle at the ring center.  A
+    perspective view places them in the camera axes of its sight rays
+    (:func:`ring_camera_axes`).  Those axes turn with the ring center's offset from the
+    optical axis.  The phase angle of a perspective view is the phase angle at the optical
+    axis.
 
     Parameters:
         projection: The view, of which only the opening angle and the node angle are read.
