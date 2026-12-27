@@ -3756,9 +3756,13 @@ Uranus has no ``CLEAR`` curve, so a ``CLEAR`` scene of Uranus takes the nearest 
 cover about 12 to 54 degrees, its ``VIOLET`` curve 116 to 148.5 degrees, its ``CLEAR``
 curve 123 to 147 degrees, and its ``BLUE`` curve 123 to 142 degrees. Each Uranus and
 Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1 degrees, and
-Neptune's about 14 to 15 degrees. A scene at a phase outside a curve's range takes the end
-value and issues the phase warning above, so a Uranus or Neptune scene at any other phase
-warns. The measured ranges, the runs left out, and the frames not measured are in
+Neptune's about 14 to 15 degrees. Jupiter carries one more curve, measured on New Horizons
+LORRI frames, with the LORRI pivot wavelength, 607.62 nm, as ``wavelength_nm``. It is a
+single bin from 9.4 to 9.9 degrees, a constant. A scene at a phase outside a curve's range
+takes the end value and issues the phase warning above, so a Uranus or Neptune scene at
+any other phase warns. So does a scene of Jupiter that takes the LORRI curve, outside the
+curve's measured range of 9.41 to 9.83 degrees. The measured ranges, the runs left out,
+and the frames not measured are in
 :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry

@@ -1672,16 +1672,19 @@ The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.81 pixels 
 out at the limb is 3.0 to 14.8 pixels (median 3.8). The fit fails when the limb normals
 leave one coordinate of the shift unresolved, as for a limb that crosses the frame in a
 nearly straight arc. Of the 1,129 frames measured, 543 failed the limb fit. Another 21
-raised an error because the kernel set has no pointing of the spacecraft at their time. A
-frame's phase is the mean over the pixels kept by its fit. For Jupiter's frames it differs
-from the summary table's phase at the planet's center by up to 4.4 degrees.
+raised an error because the kernel set has no pointing of the spacecraft at their time.
+For each of the other 1,108 frames, the kernels give every satellite's position at both
+times of the candidate-moon test. A frame's phase is the mean over the pixels kept by its
+fit. For Jupiter's frames it differs from the summary table's phase at the planet's center
+by up to 4.4 degrees.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. Uranus's ``CLEAR`` frames were measured, but
-Uranus has no ``CLEAR`` curve. The ultraviolet, sodium, and ``CH4_U`` filters are not
-measured. The filter descriptions of the volumes give the center wavelengths of the
-measured filters as 460, 480, 400, 585, 615, and 619 nm. Each value is the same for both
-spacecraft and all four cameras.
+Uranus has no ``CLEAR`` curve, because no phase bin holds 3 of them that meet the frame
+limits. The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter
+descriptions of the volumes give the center wavelengths of the measured filters as 460,
+480, 400, 585, 615, and 619 nm. Each value is the same for both spacecraft and all four
+cameras.
 
 Image library and test coverage
 ===============================

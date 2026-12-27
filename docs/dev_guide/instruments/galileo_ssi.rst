@@ -774,6 +774,10 @@ frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame 
 - ``IR-8890``: 23 frames at 51.4 to 155.8 degrees;
 - ``VIOLET``: 21 frames at 143.8 to 156.0 degrees.
 
+A scene of Jupiter takes the row's curve nearest its filter's wavelength. Through
+``CLEAR``, or without a filter, the wavelength is 611 nm, so the scene takes Jupiter's
+LORRI curve (607.62 nm).
+
 Image library and test coverage
 ===============================
 

@@ -563,19 +563,43 @@ width, the disc profile, and the law) are unchecked.
 
 .. _nhlorri-jupiter-curve:
 
-**Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on LORRI
-frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The disc
-measurement reads only Voyager ISS products (``planet_frames_voyager``), so the LORRI
-frames were not measured. The frame selection still reads the Jupiter summary table, and
-97 of its frames meet the geometry rules. They fall in three groups of phase:
+**Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
+on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
+wavelength is the pivot wavelength in the FITS header of each product, 607.62 nm, so a
+LORRI scene of Jupiter takes this curve. The curve is a single pooled bin from 9.4 to 9.9
+degrees of phase. It holds 5 frames of the whole disc, at phases of 9.41 to 9.83 degrees,
+with an exponent ``k`` of 0.94 and a coefficient ``K`` of 0.748. A scene at any other
+phase takes this value and issues the phase warning.
+
+The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
+Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
+Control Document in the volume (05310-SOCINST-01, March 2017, page 45):
+``I/F = pi r**2 DN / (t RSOLAR F)``. Here ``t`` is the exposure, ``r`` is Jupiter's
+distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot wavelength (176
+erg/cm²/s/Å, from the same page), and ``RSOLAR`` is the FITS header's conversion from DN/s
+per pixel to the radiance of a target with a solar spectrum. The image host attaches this
+conversion to each observation as its I/F calibration. The header also gives ``RJUPITER``,
+the conversion for a target with Jupiter's spectrum. The document prescribes it for the
+radiance of a Jupiter-like target. The curve uses ``RSOLAR``, the solar-normalized I/F
+attached by the image host. For these frames ``RSOLAR`` is 266,400 and ``RJUPITER``
+234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), so the conversion by ``RJUPITER`` would give a
+``K`` 1.135 times as large.
+
+The product's quality map flags each pixel saturated in the level 1 data. The measurement
+masks those pixels, grown by one pixel, and the pixels flagged by the map as calibration
+defects. None of the 5 frames of the curve has a saturated pixel on the disc.
+
+The frame selection reads the Jupiter summary table, and 97 of its frames meet the
+geometry rules. They fall in three groups of phase:
 
 - 79 frames from 2.9 to 9.8 degrees, 70 of the whole disc and 9 of part of it;
 - 3 crescent frames at 151.3 degrees;
 - 15 crescent frames at 158.2 to 158.9 degrees, 10 by the strict crescent rule and 5 by
   the looser one.
 
-Each group lies in a single phase bin. A curve measured on the frames near 9 degrees would
-be a single pooled bin, a constant, as each Uranus and Neptune curve is.
+Each group lies in a single phase bin. The first 5 frames measured near 9 degrees all
+meet the frame limits. The 13 crescent frames measured do not fill a bin with 3 frames
+that meet the limits, and 12 of them failed the limb fit.
 
 Image library and test coverage
 ===============================
