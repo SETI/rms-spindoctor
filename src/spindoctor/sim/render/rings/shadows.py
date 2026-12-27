@@ -59,7 +59,7 @@ from spindoctor.sim.render.rings.profiles import (
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_ring import RingMoonlet
 from spindoctor.sim.shared.body_view import BodyView, view_axes
-from spindoctor.sim.shared.lighting import illumination_vector
+from spindoctor.sim.shared.lighting import camera_frame_light, illumination_vector
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_camera_axes,
@@ -244,6 +244,7 @@ def sun_for_ring_elevation(
     distance: float | None = None,
     axis_dv: float = 0.0,
     axis_du: float = 0.0,
+    rad_per_px: float = 0.0,
 ) -> tuple[float, float]:
     """Return a scene Sun that stands at a given elevation above a ring plane.
 
@@ -257,6 +258,11 @@ def sun_for_ring_elevation(
     directions that give the elevation at the phase angle, the one at the larger
     illumination angle, counted from the direction of the pole's image, is returned.
 
+    An orthographic view lights an off-axis system with the Sun the renderer turns for the
+    center's angular offset (see :func:`~spindoctor.sim.shared.lighting.body_light`).  With
+    ``rad_per_px`` and the center's offset given, the angles returned are the boresight
+    Sun that turns into the solved one there.
+
     Parameters:
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
@@ -266,10 +272,12 @@ def sun_for_ring_elevation(
             is also the focal length in pixels; None for an orthographic view.
         axis_dv: The ring center's v minus the optical axis's v, in pixels.
         axis_du: The ring center's u minus the optical axis's u, in pixels.
+        rad_per_px: The angle one pixel subtends, in radians.  It is read only for an
+            orthographic view, where 0 puts the center on the boresight.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in
-        [0, 360), and the phase angle used.
+        [0, 360), and the phase angle used.  Both are the boresight Sun's.
     """
     projection = RingProjection(
         opening_deg_obs, node_deg, distance=distance, axis_dv=axis_dv, axis_du=axis_du
@@ -280,6 +288,36 @@ def sun_for_ring_elevation(
     smallest = abs(pole_angle - sun_angle)
     largest = min(pole_angle + sun_angle, 360.0 - pole_angle - sun_angle)
     phase = min(max(phase_angle_deg, smallest), largest)
+    illumination, phase = _elevation_sun(pole, opening_deg_sun, phase)
+    if distance is not None or rad_per_px == 0.0 or (axis_dv == 0.0 and axis_du == 0.0):
+        return illumination, phase
+    # The renderer turns the boresight Sun for the center's offset; undo that turn.
+    v, u, z = camera_frame_light(
+        illumination,
+        phase,
+        offset_v_px=axis_dv,
+        offset_u_px=axis_du,
+        rad_per_px=rad_per_px,
+    )
+    boresight_phase = math.degrees(math.acos(max(-1.0, min(1.0, z))))
+    if math.hypot(v, u) < 1e-12:
+        return illumination, boresight_phase
+    return math.degrees(math.atan2(u, -v)) % 360.0, boresight_phase
+
+
+def _elevation_sun(
+    pole: tuple[float, float, float], opening_deg_sun: float, phase: float
+) -> tuple[float, float]:
+    """Return the illumination angle and phase angle of the Sun at an elevation.
+
+    Parameters:
+        pole: The ring pole in the camera frame.
+        opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
+        phase: The phase angle to use, in degrees, already within reach.
+
+    Returns:
+        ``(illumination_angle, phase_angle)`` in degrees.
+    """
     if phase == 0.0:
         return 0.0, 0.0
     sin_phase = math.sin(math.radians(phase))

@@ -27,6 +27,7 @@ from spindoctor.sim.render.rings.shadows import (
 )
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import project_ellipsoid
+from spindoctor.sim.shared.lighting import body_light
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
     ring_camera_axes,
@@ -121,6 +122,29 @@ def test_scene_sun_for_an_elevation_reaches_it_off_axis() -> None:
         ring_frame(view),
     )
     assert sun.elevation_deg == pytest.approx(90.0, abs=1e-9)
+
+
+def test_scene_sun_for_an_elevation_reaches_it_off_axis_orthographic() -> None:
+    """An orthographic solve inverts the turn the renderer makes for the center's offset.
+
+    The renderer lights an off-axis orthographic system with the boresight Sun turned by
+    :func:`body_light`, so the solved boresight Sun must turn into the Sun at the wanted
+    elevation.  A center 1000 pixels below the axis at 0.00006 rad per pixel turns the Sun 3.4 deg.
+    """
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=2.0,
+        opening_deg_sun=2.0,
+        axis_dv=1000.0,
+        rad_per_px=0.00006,
+    )
+    turned_illumination, turned_phase = body_light(
+        illumination, phase, offset_v_px=1000.0, offset_u_px=0.0, rad_per_px=0.00006
+    )
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=turned_illumination, phase_angle_deg=turned_phase),
+        ring_frame(RingProjection(2.0, 0.0)),
+    )
+    assert sun.elevation_deg == pytest.approx(2.0, abs=1e-9)
 
 
 def test_a_sun_20_degrees_up_shadows_one_stretch_of_the_a_rings_middle_radius() -> None:
