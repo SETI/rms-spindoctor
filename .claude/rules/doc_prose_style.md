@@ -51,7 +51,8 @@ Prose review at <full head sha>: pass
 
 The comment goes on to list each declined finding and the reason it was declined. A
 later push that changes prose needs another reading of the changed lines, and
-another comment at its head. The second reading adds to the opener's reading of the
+another comment at its head. An edit to the description after the reading needs
+another reading of the changed description, and another comment. The second reading adds to the opener's reading of the
 whole diff and does not replace it.
 
 These rules apply to the prose of every file in the diff, as listed above, and the
