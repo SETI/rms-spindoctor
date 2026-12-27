@@ -181,7 +181,7 @@ vgiss_1_nac:
       # on the RAW product and 0.51 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
       # lowest third of raw sky levels to 0.55 DN in the highest (raw levels 7 to 27 DN), and the
-      # chain draws no term that grows with the level.
+      # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -253,7 +253,7 @@ vgiss_1_nac:
     # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
     # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # holds no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
+    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
     # 2-sigma upper bound on the amplitude is 0.0082 DN over 383 windows of 37 dark frames and
     # 0.0081 DN over 465 windows of 69 lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
@@ -469,7 +469,7 @@ vgiss_1_wac:
       # on the RAW product and 0.61 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.48 DN in the
       # lowest third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the
-      # chain draws no term that grows with the level.
+      # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.54
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -542,7 +542,7 @@ vgiss_1_wac:
     # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
     # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # holds no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
+    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
     # 2-sigma upper bound on the amplitude is 0.014 DN over 287 windows of 40 dark frames and 0.024
     # DN over 528 windows of 77 lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
@@ -834,7 +834,7 @@ vgiss_2_nac:
       # on the RAW product and 0.62 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.59 DN in the
       # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 9 to 36 DN), and the
-      # chain draws no term that grows with the level.
+      # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -906,7 +906,7 @@ vgiss_2_nac:
     # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
     # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # holds no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
+    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
     # 2-sigma upper bound on the amplitude is 0.012 DN over 89 windows of 37 dark frames and 0.0095
     # DN over 162 windows of 60 lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
@@ -1197,7 +1197,7 @@ vgiss_2_wac:
       # on the RAW product and 0.55 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.50 DN in the
       # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 10 to 48 DN), and the
-      # chain draws no term that grows with the level.
+      # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.02
       read_noise_pixel_dn: 0.48
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1270,7 +1270,7 @@ vgiss_2_wac:
     # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
     # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # holds no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
+    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
     # 2-sigma upper bound on the amplitude is 0.011 DN over 299 windows of 40 dark frames and 0.013
     # DN over 368 windows of 71 lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb

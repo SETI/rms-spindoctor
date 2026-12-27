@@ -59,7 +59,7 @@ def test_the_vertical_difference_sees_a_line_offset_the_horizontal_one_cancels()
 
 
 def test_a_pair_variance_with_no_noise_gives_zero_sigma() -> None:
-    """A constant block holds no noise, by either estimate."""
+    """A constant block has no noise, by either estimate."""
     assert sigma_from_pair_variance(0.0) == (0.0, 0.0)
 
 
