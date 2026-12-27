@@ -1932,10 +1932,10 @@ degrees, lies 0.09 px outside its silhouette and the other, Tethys at 111 degree
 front of Rhea; with the vertices whose tracks cross Rhea's disc left out, the arc that
 remains gives too imprecise an offset, so the realism match leaves it out.
 
-**Frames in the photometric-law study.** The 27 Saturnian discs the photometric-law study
-measures, of 37 in all, come from the cohort's calibrated Cassini frames of Saturn's
-moons, 26 narrow angle and one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the default
-body law rests on these frames (see :ref:`sim-photometric-laws`).
+**Frames in the photometric-law study.** Of the 37 discs measured by the photometric-law
+study, 27 come from the cohort's calibrated Cassini frames of Saturn's moons: 26 narrow
+angle and one wide angle, of Rhea (see :ref:`sim-realism-law-study`). The choice of the
+default body law rests on these frames (see :ref:`sim-photometric-laws`).
 
 .. _coiss-filter-survey-frames:
 

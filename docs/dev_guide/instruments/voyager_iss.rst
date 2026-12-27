@@ -528,18 +528,18 @@ analysis is per camera too: the realism match, the field-of-view distortion, and
 rotation each use one camera's frames. No simulator entry holds a rotation value today.
 Each entry is read with the block of its own camera in the ``voyager_iss`` section of the
 navigator configuration: ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and
-``vgiss_2_wac``. The realism match compares each camera with its own library frames: 5 for
-``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``. A library sidecar for a Voyager frame
-gives its spacecraft (``VG1`` or ``VG2``) beside the mission and the camera, so the match
-can tell the four cameras apart. The entry states ``data_units: calibrated_if``, the units
-of the GEOMED product and of each camera's block, so a simulated frame is in I/F.
+``vgiss_2_wac``. The realism match compares each camera only with its own library frames.
+A library sidecar for a Voyager frame gives its spacecraft (``VG1`` or ``VG2``) beside the
+mission and the camera, so the match can tell the four cameras apart. The entry states
+``data_units: calibrated_if``, the units of the GEOMED product and of each camera's block,
+so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
 (the 2026-12-27 record in ``util/sim_realism/realism_results/``): 5 frames for
 ``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
-The record leaves out the one Titan frame, whose matched scene would draw a hard-limbed
-body that the production body model leaves out. Each matched scene sets its frame's own
-Sun distance, and the vidicon DN scale follows it.
+The record leaves out the one Titan frame. Its matched scene would draw Titan as a
+hard-limbed body, and the production body model leaves Titan out. Each matched scene
+sets its frame's own Sun distance, and the vidicon DN scale follows it.
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
@@ -548,9 +548,9 @@ simulated distribution is displaced by about one real interquartile range. The p
 counts are simulated over real. The sky and signal statistics are supported on
 ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac`` (8 or more frames), and limited on
 ``vgiss_1_nac``. The near-floor fraction and the p95 - p50 spread are taken from the
-frames of the longest exposure stratum only (5 s and longer), which holds 5 frames for ``vgiss_1_wac``,
-2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and none for ``vgiss_1_nac``, so they carry
-no W1/IQR.
+frames of the longest exposure stratum only (5 s and longer). That stratum holds 5 frames
+for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
+``vgiss_1_nac``. These two statistics have no W1/IQR.
 
 .. list-table::
    :header-rows: 1
@@ -707,25 +707,42 @@ no W1/IQR.
      - --
      - --
 
-* Two statistics sit well away from the real frames. The constant-row fraction has a
-  W1/IQR of 3.3 on ``vgiss_1_wac`` and 3.2 on ``vgiss_2_nac``, and the sky level above
-  the floor has 3.6 on ``vgiss_2_wac``.
+* Of the statistics in the table, two sit well away from the real frames. The
+  constant-row fraction has a W1/IQR of 3.3 on ``vgiss_1_wac`` and 3.2 on
+  ``vgiss_2_nac``, and the sky level above the floor has 3.6 on ``vgiss_2_wac``.
 * On these frames the constant rows are the rows of the product's resample border.
 * The realism match finds its own stars. They are not the stars used by the PSF fit (see
   PSF kernel below). The median EE50 is 1.28 px simulated and 1.17 px real on
   ``vgiss_1_nac`` (5 and 12 stars), 1.08 and 1.47 on ``vgiss_1_wac`` (28 and 26), 1.15
   and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.52 and 1.44 on ``vgiss_2_wac`` (18 and
   18).
-* The star-field fit on the diagnostic frame of each camera locks on the real frame at
-  confidence 0.95 on 7 of 17 predicted stars (``vgiss_1_nac``), 0.94 on 7 of 15
-  (``vgiss_1_wac``), and 0.95 on 7 of 19 (``vgiss_2_nac``), and does not lock on
-  ``vgiss_2_wac`` (0 of 5). On the matched frame it locks at 0.95 on 8 of 12
-  (``vgiss_1_wac``), 0.94 on 8 of 8 (``vgiss_2_nac``), and 0.60 on 3 of 4
-  (``vgiss_2_wac``), and does not lock on ``vgiss_1_nac`` (1 of 7).
+* Each camera has one diagnostic frame: the first star-dominated frame of its cohort,
+  which the full navigator navigates on both the real and the matched side. The table
+  below gives the star-field fit's confidence on that frame and its inliers among the
+  predicted stars.
 
-The sky noise differs by camera. The real narrow angle frames' sky is 3.5e-4 I/F on
-``vgiss_1_nac`` and 3.1e-3 on ``vgiss_2_nac``, and the real wide angle frames' is
-1.1e-4 on ``vgiss_1_wac`` and 1.3e-3 on ``vgiss_2_wac``.
+.. list-table::
+   :header-rows: 1
+   :widths: 20 40 40
+
+   * - Camera
+     - Real frame
+     - Matched frame
+   * - ``vgiss_1_nac``
+     - 0.95, 7 of 17 stars
+     - does not lock, 1 of 7 stars
+   * - ``vgiss_1_wac``
+     - 0.94, 7 of 15 stars
+     - 0.95, 8 of 12 stars
+   * - ``vgiss_2_nac``
+     - 0.95, 7 of 19 stars
+     - 0.94, 8 of 8 stars
+   * - ``vgiss_2_wac``
+     - does not lock, 0 of 5 stars
+     - 0.60, 3 of 4 stars
+
+The real frames' median sky noise differs by camera by a factor of about 30 (see the
+table).
 The read noise of each simulated camera is measured on that camera's raw dark frames (see
 Read noise below), and the realism match does not set it. The real frames are resampled
 from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
@@ -739,16 +756,15 @@ covered pixels are those outside the product's resample border, the zero-valued 
 least 3 pixels thick that reaches the frame's edge. A lost line or a truncated line is
 thinner than that and stays covered.
 
-The remaining offsets are measured differences. The simulated sky level, the darkest
-quarter of the frame's patches, is 1.5e-3 I/F against 1.1e-3 real on ``vgiss_1_nac``,
-2.9e-4 against 4.5e-4 on ``vgiss_1_wac``, 1.5e-2 against 1.3e-2 on ``vgiss_2_nac``, and
-3.7e-3 against 3.5e-3 on ``vgiss_2_wac``. The sky noise differences are stated above.
+The remaining offsets are measured differences. The simulated sky level above the floor
+is higher than the real one on three cameras and lower on ``vgiss_1_wac`` (see the
+table).
 On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles
 per pixel that stands about 20 times above the local median. It comes from the 8-pixel
-vertical banding on the raw grid, and the real frames' clean tiles lack it. The sky
-spectrum curves of the four cameras are 0.083 (``vgiss_1_nac``, 5 frames), 0.17
+vertical banding on the raw grid, and the real frames' clean tiles lack it. Each camera's
+simulated sky-spectrum curve lies 0.083 (``vgiss_1_nac``, 5 frames), 0.17
 (``vgiss_1_wac``, 9), 0.075 (``vgiss_2_nac``, 8), and 0.17 (``vgiss_2_wac``, 7 real and 8
-simulated) of the real IQR from the real curves.
+simulated) real IQRs from its real curve.
 
 .. Measuring these inputs on real frames is #1738.
 
@@ -1916,11 +1932,11 @@ and at most 0.03% of those pixels are exactly 0.
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
 pixels it lands on, with no diffusion (see :ref:`sim-detector-stage`). The
-catalog rate is a retained zero. The cohort
-measures a mean per-frame transient spike fraction, with the stationary spikes set apart,
-of 2.93e-4, 2.37e-4, 1.34e-5, and 1.9e-5 on the Voyager 1 narrow angle, Voyager 1 wide
-angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras, mostly interpolated away
-by the reseau-anchored resampling, so it can't say how many hits the target took.
+catalog rate is a retained zero. The cohort measures a mean per-frame transient spike
+fraction of 2.93e-4, 2.37e-4, 1.34e-5, and 1.9e-5 on the Voyager 1 narrow angle, Voyager
+1 wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras, with stationary
+spikes set apart. The reseau-anchored resampling interpolates most hits away, so the
+fraction cannot say how many hits the target took.
 
 **Read noise.** Each entry's ``read_noise_line_dn`` and ``read_noise_pixel_dn`` are
 measured on that camera's own raw dark frames, before any resample, by ``--read-noise`` of
@@ -2325,14 +2341,14 @@ cameras.
 
 **Body statistics.** The photometric-law study leaves out moons under 10 px across (see
 :ref:`sim-realism-law-study`). Of the cohort's calibrated Voyager frames, ten show a moon
-at least that large, and each gives one disc: three from each wide angle camera and two from
-each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
-default law's disc-profile check has a verdict for two of the four cameras. On the Voyager 1
-wide angle camera the twins' exponents differ from the real ones by a median of +0.053
+at least that large, and each gives one disc: three from each wide angle camera and two
+from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
+default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.053
 over three discs below 60 degrees, within the band of 0.234. On the Voyager 2 wide angle
 camera they differ by -0.163 over three discs at 60 to 120 degrees, outside the band of
-0.064. Each narrow angle camera has two discs, too few for a verdict. The
-limb peak has no verdict for any Voyager camera, because no bin holds three of its limbs.
+0.064. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
 ===============================
