@@ -7135,13 +7135,13 @@ The generator lists each part of the rings in view and left out of the twin, one
 - the E ring, from 180,000 to 480,000 km;
 - another planet's rings, as a whole, since no optical-depth profile is stored for them.
 
-Each span is checked on its own, so a frame aimed at the G ring alone lists the G ring. A
-ring-plane radius outside every span, such as one beyond the E ring, adds no line. The D
-ring's inner edge and the F ring's limit are oops's constants. The G and E rings' spans
-come from NASA's Saturnian Rings Fact Sheet, since oops has no constant for either. The F ring lies
-outside the table, and the production model does not navigate on it. Leaving it out
-therefore changes only light outside the navigator's model, and the navigator's prediction
-is the same.
+Each span is checked on its own, so a frame aimed at the G ring alone lists the G ring.
+Each line needs a ring-plane radius inside its own span, so a radius beyond the E ring is
+left out. The D ring's inner edge and the F ring's limit are oops's constants. The G and E
+rings' spans come from NASA's Saturnian Rings Fact Sheet, since oops has no constant for
+either. The F ring lies outside the table, and the production model does not navigate on
+it. Leaving it out therefore changes only light outside the navigator's model, and the
+navigator's prediction is the same.
 
 .. _sim-detector-block:
 

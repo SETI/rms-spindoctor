@@ -954,8 +954,8 @@ def undrawn_rings(
         inside the table's first radius.  The next is the span from the A ring's outer
         edge to the F ring's outer limit, which holds the F ring.  The last two are the G
         ring and the E ring, each over its own span.  Each part is checked on its own, so
-        a frame aimed at the G ring alone lists the G ring.  A radius outside every span,
-        such as one far beyond the E ring, adds no line.
+        a frame aimed at the G ring alone lists the G ring.  Each line needs a radius
+        inside its own span, so a radius far beyond the E ring is left out.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
 
