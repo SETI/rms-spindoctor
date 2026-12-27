@@ -472,12 +472,14 @@ run_docs_build() {
     fi
 
     local codespell_failed=false
-    print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills; then
-        print_success "codespell passed"
-    else
-        print_error "codespell failed"
-        codespell_failed=true
+    if [ "$RUN_MARKDOWN" != true ]; then
+        print_info "Running codespell (typos and British spellings)..."
+        if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills; then
+            print_success "codespell passed"
+        else
+            print_error "codespell failed"
+            codespell_failed=true
+        fi
     fi
 
     if [ "$RUN_MARKDOWN" != true ]; then
