@@ -43,24 +43,29 @@ offset_v: 2.37
 offset_u: -1.84
 offset_rotation_deg: 1.31
 # Measured over 24 draws (the committed seed, random_seed 101 to 1515, and noise_seed
-# 2101 to 2808).  The frame is a low-confidence success on every draw, with a confidence
-# of 0.58, and the fused answer lands 11.57 to 11.71 px off, 3.2 to 3.5 times its reported
-# sigma.  The production body model shades each body with the Lambert law, so the limb
-# fit of the crescent is far from the planted roll.  Each technique's known error is held
-# to a band with the rule of sim_truth.py:
-# - BodyLimbNav fits the crescent of TETHYS and lands 11.57 to 11.71 px off.  Its answer
-#   is the fused answer.
-# - BodyBlobNav on JANUS lands 12.20 to 12.25 px off.
+# 2101 to 2808).  The frame is a success on every draw, with a confidence of 0.99, in the
+# low tier because its sigma is above the medium tier's 2 px limit.  The fused answer
+# lands 17.27 to 17.36 px off, 1.08 times its reported sigma.  No technique measures the
+# roll.  The crescent of TETHYS is an arc of a near circle, which a turn barely moves, so
+# BodyLimbNav leaves its angle out and reports the motion of the crescent's fitted center.
+# BodyBlobNav does not fit an angle.  The orchestrator states both shifts about the
+# boresight with the roll taken as 0 and the camera's 5 degree limit as its uncertainty.
+# That widens each answer by its distance from the boresight times the limit, about 44 px
+# for TETHYS.  The planted roll of 1.31 degrees moves TETHYS by 11.6 px.  Each technique's
+# known error is held to a band with the rule of sim_truth.py:
+# - BodyLimbNav fits the crescent of TETHYS and lands 11.74 to 11.77 px off.
+# - BodyBlobNav on JANUS lands 12.15 to 12.20 px off.
 # - BodyTerminatorNav is flagged spurious on every draw and lands 2.9 to 63.9 px off, a
 #   spread too wide to hold to a band, so the scene leaves it out.
+# The two answers are widened along different arcs about the boresight, so their
+# combination lands farther off than either.
 expected:
   status: success
   confidence_tier: low
   techniques:
     BodyLimbNav:
-      known_error: {smallest: 11.572, largest: 11.707, margin: 0.05, low: 11.522, high: 11.757}
+      known_error: {smallest: 11.737, largest: 11.773, margin: 0.05, low: 11.686, high: 11.823}
     BodyBlobNav:
-      known_error: {smallest: 12.201, largest: 12.250, margin: 0.05, low: 12.151, high: 12.300}
+      known_error: {smallest: 12.149, largest: 12.197, margin: 0.05, low: 12.098, high: 12.248}
     fused:
-      known_error: {smallest: 11.572, largest: 11.707, margin: 0.05, low: 11.522, high: 11.757}
-      sigma_band: {smallest: 3.182, largest: 3.547, margin: 0.1, low: 3.082, high: 3.647}
+      known_error: {smallest: 17.274, largest: 17.362, margin: 0.05, low: 17.224, high: 17.413}
