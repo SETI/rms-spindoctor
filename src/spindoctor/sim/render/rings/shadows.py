@@ -241,14 +241,19 @@ def sun_for_ring_elevation(
     opening_deg_sun: float,
     node_deg: float = 0.0,
     phase_angle_deg: float = 0.0,
+    distance: float | None = None,
+    axis_dv: float = 0.0,
+    axis_du: float = 0.0,
 ) -> tuple[float, float]:
     """Return a scene Sun that stands at a given elevation above a ring plane.
 
-    The Sun's angle from the observer's direction is at least the gap between the two
-    opening angles and at most 180 degrees less their sum: the angles at which the Sun
-    stands in the plane through the line of sight and the ring pole, on the observer's
-    side of the pole and on the far side.  A phase angle outside that range is moved to
-    its nearer end, so the Sun always stands at the wanted elevation.  Of the two
+    The elevation is the one the renderer draws in the view the arguments describe.  The
+    view is the one :func:`ring_frame` takes: an orthographic one by default, and a
+    perspective one when ``distance`` is given, whose ring pole the center's offset from the
+    optical axis turns.  The Sun's angle from the observer's direction is at least the gap
+    between the pole's angle from that direction and the Sun's angle from the pole, and at
+    most the smaller of their sum and its supplement.  A phase angle outside that range is
+    moved to its nearer end, so the Sun always stands at the wanted elevation.  Of the two
     directions that give the elevation at the phase angle, the one at the larger
     illumination angle, counted from the direction of the pole's image, is returned.
 
@@ -257,23 +262,34 @@ def sun_for_ring_elevation(
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
         phase_angle_deg: The wanted phase angle, in degrees.
+        distance: The camera's distance from the ring center, in ring-plane pixels, which
+            is also the focal length in pixels; None for an orthographic view.
+        axis_dv: The ring center's v minus the optical axis's v, in pixels.
+        axis_du: The ring center's u minus the optical axis's u, in pixels.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in
         [0, 360), and the phase angle used.
     """
-    smallest = abs(opening_deg_obs - opening_deg_sun)
-    largest = 180.0 - abs(opening_deg_obs + opening_deg_sun)
+    projection = RingProjection(
+        opening_deg_obs, node_deg, distance=distance, axis_dv=axis_dv, axis_du=axis_du
+    )
+    pole = ring_frame(projection).pole
+    pole_angle = math.degrees(math.acos(max(-1.0, min(1.0, pole[2]))))
+    sun_angle = 90.0 - opening_deg_sun
+    smallest = abs(pole_angle - sun_angle)
+    largest = min(pole_angle + sun_angle, 360.0 - pole_angle - sun_angle)
     phase = min(max(phase_angle_deg, smallest), largest)
     if phase == 0.0:
         return 0.0, 0.0
     sin_phase = math.sin(math.radians(phase))
-    reach = sin_phase * math.cos(math.radians(opening_deg_obs))
-    need = math.sin(math.radians(opening_deg_sun)) - math.cos(math.radians(phase)) * math.sin(
-        math.radians(opening_deg_obs)
-    )
+    reach = sin_phase * math.hypot(pole[0], pole[1])
+    need = math.sin(math.radians(opening_deg_sun)) - math.cos(math.radians(phase)) * pole[2]
     ratio = 1.0 if reach == 0.0 else max(-1.0, min(1.0, need / reach))
-    return (math.degrees(math.acos(ratio)) - node_deg) % 360.0, phase
+    # The Sun's image-plane direction, counted from +u toward the pole's image, is
+    # ``acos(ratio)`` off it; the illumination angle is counted from the top of the frame.
+    image_angle = math.degrees(math.atan2(pole[1], pole[0]) - math.acos(ratio))
+    return (90.0 - image_angle) % 360.0, phase
 
 
 @dataclass(frozen=True)

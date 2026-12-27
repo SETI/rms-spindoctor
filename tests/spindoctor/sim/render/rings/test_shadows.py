@@ -102,6 +102,27 @@ def test_scene_sun_for_an_elevation_reaches_it() -> None:
     assert sun.elevation_deg == pytest.approx(-10.5, abs=1e-9)
 
 
+def test_scene_sun_for_an_elevation_reaches_it_off_axis() -> None:
+    """The scene Sun solved for a perspective view stands at the elevation that view draws.
+
+    A face-on ring whose center stands off the optical axis has a pole tilted toward the
+    camera's axes, so the solve for the on-axis view lands at a lower elevation.
+    """
+    view = RingProjection(90.0, 0.0, distance=500.0, axis_dv=200.0, axis_du=-150.0)
+    illumination, phase = sun_for_ring_elevation(
+        opening_deg_obs=90.0,
+        opening_deg_sun=90.0,
+        distance=500.0,
+        axis_dv=200.0,
+        axis_du=-150.0,
+    )
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=illumination, phase_angle_deg=phase),
+        ring_frame(view),
+    )
+    assert sun.elevation_deg == pytest.approx(90.0, abs=1e-9)
+
+
 def test_a_sun_20_degrees_up_shadows_one_stretch_of_the_a_rings_middle_radius() -> None:
     """Saturn's shadow covers about 40 degrees of the A ring's middle radius, on the far side.
 
