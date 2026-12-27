@@ -21,7 +21,7 @@ condition that ends it.*
 
 ## Goal
 
-The simulator twins most real images, on all five cameras (Cassini NAC, Cassini WAC, Voyager, Galileo SSI, and LORRI), so that navigation accuracy can be measured on known truth and the navigator's thresholds set from it. A twin is a simulated frame built from a real frame's geometry and contents, with a planted offset that the navigator has to recover. #918 builds twins, and Phase 6 checks that simulated error predicts real error. The plan builds toward a utility that takes a real image and recreates it in the simulator from its oops-derived contents, for every supported camera, as realistic as the accuracy check requires.
+The simulator twins most real images, on every supported camera (Cassini ISS, Voyager ISS, Galileo SSI, and New Horizons LORRI), so that navigation accuracy can be measured on known truth and the navigator's thresholds set from it. A twin is a simulated frame built from a real frame's geometry and contents, with a planted offset that the navigator has to recover. #918 builds twins, and Phase 6 checks that simulated error predicts real error. The plan builds toward a utility that takes a real image and recreates it in the simulator from its oops-derived contents, for every supported camera, as realistic as the accuracy check requires.
 
 **Priority rule.** Work that lets a class of frames be twinned, or that moves a navigation result on a twin, comes first. Small changes to rendered intensity, and support for features that few frames need, come after it or are deferred. Each open row carries its priority, and a row that leaves the active work moves to the Deferred section with its reason.
 
@@ -32,7 +32,7 @@ The code that produces the frames should look designed rather than accreted:
 - one implementation of each effect
 - one path for each body type
 - modules split by concern, never at the line limit
-- no special cases, compatibility layers, or tests of behavior that no longer exists
+- no special cases, compatibility layers, or tests of deleted behavior
 - documentation that describes the code as it is
 
 Phases 1b, 2 (#1011, #1012), 2a, 3b, and 8 carry that work. The other phases follow it as they go.
