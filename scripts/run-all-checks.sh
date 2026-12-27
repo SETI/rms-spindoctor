@@ -354,9 +354,9 @@ run_code_checks() {
 }
 
 # Scan the documentation and the .claude/ rules and skills.  Many .claude/ files have
-# unwrapped paragraphs, and all of them have a YAML front-matter header.  They get
-# their own configuration (MD013 off, front matter on), used only for them, and a
-# recursive scan.  Both scans run, so one report shows every finding.
+# unwrapped paragraphs, and the rule and SKILL.md files have a YAML front-matter
+# header.  They get their own configuration (MD013 off, front matter on), used only
+# for them, and a recursive scan.  Both scans run, so one report shows every finding.
 run_pymarkdown() {
     local rc=0
     python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1

@@ -10,19 +10,20 @@ This rule governs the words in every `.rst` and `.md` file under `docs/`, plus
 (which governs the developer guide). Where this rule and those overlap, this one
 governs the sentence and that one governs the outline.
 
-`scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
-before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
-it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
-`--diff BASE` reads each line added by a branch since it left `BASE`, in every
-file except the documentation files above and `plans/`. It runs the heuristic
-checks for the rules that apply to every file (listed below) on those lines. Those
-lines are the docstrings, comments, and messages, along with the code around them.
-It also reads the lines added to the documentation files for words that tell history and for "nothing" and
-"neither". `--body FILE` runs the same checks over a pull request description saved
-in `FILE`. Run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`,
-where `<base>` is the pull request's target branch (usually `main`), before
-opening the pull request and before its second reading. The rest of this rule is a
-review checklist -- a human or a model has to read the prose to apply it.
+`scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it before
+claiming a documentation change is done; `scripts/run-all-checks.sh` runs it too.
+`--warnings` adds the heuristic tier, whose hits a person has to judge. `--diff BASE`
+reads each line added by a branch since it left `BASE`, in every file except the
+documentation files above and `plans/`. It runs the heuristic checks for the rules
+that apply to every file (listed below) on those lines. Those lines are the
+docstrings, comments, and messages, along with the code around them. It also reads
+the lines added to the documentation files for words that tell history and for
+"nothing" and "neither". `--body FILE` runs the same checks over a pull request
+description saved in `FILE`. Run
+`scripts/check-doc-prose.sh --diff origin/<base> --body <file>`, where `<base>` is
+the pull request's target branch (usually `main`), before opening the pull request
+and before its second reading. The rest of this rule is a review checklist -- a
+human or a model has to read the prose to apply it.
 
 Before a pull request opens, read its whole diff aloud, or as if aloud, and rewrite
 any passage that does not sound like a person wrote it. The whole diff means every
@@ -38,28 +39,28 @@ section 8, and no script can do it for you.
 
 A second reading follows. The reader, a person or a model briefed by the
 `prose-review` skill, has none of the pull request's history. The reading comes after
-the code has converged and before a merge is asked for. The reader reads every added or changed
-passage and the pull request's description against this rule, and checks each
-number and physical term against the code. The reader reports each finding with a
-suggested rewrite, and leaves the files as they are. The person who opened the pull
-request settles each finding, by fixing it or by declining it with a reason, and
-then posts a comment on the pull request:
+the code has converged and before a merge is asked for. The reader reads every added
+or changed passage and the pull request's description against this rule, and checks
+each number and physical term against the code. The reader reports each finding with
+a suggested rewrite, and leaves the files as they are. The person who opened the pull
+request settles each finding, by fixing it or by declining it with a reason, and then
+posts a comment on the pull request:
 
 ```text
 Prose review at <full head sha>: pass
 ```
 
 The comment goes on to list each declined finding and the reason it was declined. A
-later push that changes prose needs another reading of the changed lines, and
-another comment at its head. An edit to the description after the reading needs
-another reading of the changed description, and another comment. The second reading adds to the opener's reading of the
-whole diff and does not replace it.
+later push that changes prose needs another reading of the changed lines, and another
+comment at its head. An edit to the description after the reading needs another
+reading of the changed description, and another comment. The second reading adds to
+the opener's reading of the whole diff and does not replace it.
 
 These rules apply to the prose of every file in the diff, as listed above, and the
 second reading covers all of it:
 
 - in section 2, the X-not-Y test and the verb + "no", verb + "none", "only",
-  current-state, names, "says so", "honest", and object-clause rules;
+  current-state, names, "honest", "says so", and object-clause rules;
 - the clarity rules: physical terms and code names in section 3; one idea per
   sentence, purpose before mechanism, plain word order, worked examples, sentences
   read twice, scene and configuration comments, and parameter descriptions in
@@ -174,6 +175,17 @@ sense: "a file named `X`", "named after the class that implements it".
 `scripts/check-doc-prose.sh --warnings` flags the likely verb uses. It flags some
 nouns and misses some verbs, so read each hit before changing it, and do not take a
 clean run to mean none are left.
+
+### The "honest" rule
+
+Do not write "honest", "honestly", "honesty", or "dishonest" to judge a value, a
+number, or a field. The word says that the writer approves of the value and does not
+say what the value is. Say what the value is or what it measures: that it is
+computed from the surviving inliers alone, or that the axis is flagged as
+unobservable.
+
+`scripts/check-doc-prose.sh --warnings` flags each use. Read each hit before
+changing it.
 
 ### The "says so" rule
 

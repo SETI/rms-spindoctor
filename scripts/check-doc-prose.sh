@@ -110,7 +110,7 @@ if [[ -n "$DIFF_BASE" && ${#FILES[@]} -gt 0 ]]; then
     exit 1
 fi
 # A relative --body path is read from the caller's directory. By this point the
-# script has moved to its repository root.
+# script has changed directory to its repository root.
 if [[ -n "$BODY_FILE" && "$BODY_FILE" != /* ]]; then
     BODY_FILE="$CALLER_DIR/$BODY_FILE"
 fi

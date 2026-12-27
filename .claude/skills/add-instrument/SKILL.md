@@ -15,8 +15,8 @@ instrument is registered under one lower-case name (`coiss`, `gossi`, `nhlorri`,
    in `_INST_NAME_TO_OBS_CLASS_MAPPING` in `src/spindoctor/obs/__init__.py`.
    `ObsInst`, a base class of `ObsSnapshotInst`, declares these abstract, so the
    class cannot be instantiated without them:
-   - `camera`: a property returning the camera's name, `NAC` or `WAC` for a
-     multi-camera instrument, or the single camera's name (`SSI`, `LORRI`).
+   - `camera`: a property returning the camera's name: `NAC` or `WAC` for a
+     multi-camera instrument, and the one camera's name (`SSI`, `LORRI`) otherwise.
      `get_public_metadata` reads it rather than repeating a literal.
    - `from_file(path, *, config, extfov_margin_vu, label, **_kwargs)`: a static
      method that reads the image through the mission's `host_*` package.
@@ -68,51 +68,59 @@ instrument is registered under one lower-case name (`coiss`, `gossi`, `nhlorri`,
    `report_common.py`, a section name in `report_sections.py`, and a chart color
    in `report_charts.py`; search `src` for an existing instrument's name to
    find any other.
-6. To simulate the camera, add a top-level entry `<sim_camera>:` to the mission's
-   file `src/spindoctor/sim/instruments/configs/<inst>.yaml` (for example
-   `coiss.yaml` holds `coiss_nac`, `coiss_wac`, `coiss_calib_nac`, and
-   `coiss_calib_wac`), or start that file if the mission has none. A scene selects
-   the camera by setting its `instrument` key to this top-level key. The file's name
-   does not matter, and only `.yaml` files are read. A key defined in two files
-   fails the load. Put the camera's provenance header as a comment above its key,
-   and indent every key below under it. The simulator's code does not need to
-   change. Point `navigator: {section, detector}` at the camera's block from step 3
-   (`section` is the section name, such as `galileo_ssi`; `detector` is the camera's
-   block key, and is omitted when the section is itself the block). If that block
-   has `star_photometry`, also give `navigator.star_photometry_states`, keyed by
-   each binning in `readout_modes`. Each entry gives the readout mode as the block's
-   `min_detectable_dn` table spells it, and the key of the block's `gain` table for
-   each of the camera's gain states. A camera without gain states lists its one
-   state as `0`; `coiss.yaml` and `vgiss.yaml` show both kinds. Without the entry,
-   the star limit of a simulated frame cannot be read, and navigating the frame
-   fails. State `data_units` (`raw_dn` or `calibrated_if`) with the value that block
-   has; the load fails if they differ. State the `detector` block (CCD electron
-   chain, or a `vidicon` sub-map), `readout_modes` (binning 1 at least),
-   `native_frame_size_px` for binned modes, `star_flux` (exactly one of
-   `e_per_s_vmag0` for a CCD and `dn_per_s_vmag0` for a vidicon),
-   `sky_pixel_scale_arcsec`, `psf` (with `truncation_px`), and
-   `artifact_modes.offered`; add `filters` (canonical upper-case keys),
-   `downlink_tables`, `shape_defaults`, `unavailable_reasons`,
-   `instrument_defaults`, `distortion_residual`, and `realism_cohort` as the camera
-   needs. Give each value's provenance as a plain-language YAML comment (source,
-   date, frames). Do not cite a plan section number. A second product of the same
-   camera (for example calibrated) uses `base: <raw name>` and states only what
-   differs, which for a calibrated product includes `data_units: calibrated_if`; a
-   `null` removes an inherited key. Write exponents with a sign (`1.0e+7`). If the
-   camera's real frames carry commanded settings needed by the realism match, add a
-   label reader in a mission-named
-   `util/sim_realism/sim_realism_frames_<mission>.py` that calls
-   `register_frame_settings_reader` when imported (see
-   `sim_realism_frames_voyager.py`). Run `tests/spindoctor/sim/instruments/` and
-   `tests/spindoctor/sim/test_navigator_star_values.py`. They confirm that the entry
-   loads and that its units match its navigator block's. For a raw-DN block without
-   `star_photometry`, they also confirm that the block's DN zero point agrees with
-   the simulator's within the digits written in the block. For a block with
-   `star_photometry`, they confirm that every binning and gain state is spelled with
-   keys held by the block's tables, and that each spelled gain is within 10% of the
-   simulator's gain for that state. No test compares the two zero points of such a
-   block. The simulator developer guide's "Instrument files" section lists every
-   key.
+6. To simulate the camera, add the camera's entry to the simulator's instrument files:
+   - The entry and its file. Add a top-level entry `<sim_camera>:` to the mission's
+     file `src/spindoctor/sim/instruments/configs/<inst>.yaml` (for example
+     `coiss.yaml` holds `coiss_nac`, `coiss_wac`, `coiss_calib_nac`, and
+     `coiss_calib_wac`), or start that file if the mission has none. A scene selects
+     the camera by setting its `instrument` key to this top-level key. The file's name
+     does not matter, and only `.yaml` files are read. A key defined in two files
+     fails the load. Put the camera's provenance header as a comment above its key,
+     and indent every key below under it. The simulator's code does not need to
+     change.
+   - The link to the navigator. Point `navigator: {section, detector}` at the
+     camera's block from step 3 (`section` is the section name, such as
+     `galileo_ssi`; `detector` is the camera's block key, and is omitted when the
+     section is itself the block). If that block has `star_photometry`, also give
+     `navigator.star_photometry_states`, keyed by each binning in `readout_modes`.
+     Each entry has a `mode`, spelled as in the block's `min_detectable_dn` table,
+     and `gain_states`, which maps each of the camera's gain states to a key of the
+     block's `gain` table. A camera without gain states lists its one state as `0`.
+     `coiss.yaml` shows a camera with gain states, and `vgiss.yaml` one without.
+     Without the entry, the star limit of a simulated frame cannot be read, and
+     navigating the frame fails. State `data_units` (`raw_dn` or `calibrated_if`),
+     with the same value as that block's `data_units`. The load fails if the two
+     differ.
+   - The required and optional keys. State the `detector` block (CCD electron
+     chain, or a `vidicon` sub-map), `readout_modes` (binning 1 at least),
+     `native_frame_size_px` for binned modes, `star_flux` (exactly one of
+     `e_per_s_vmag0` for a CCD and `dn_per_s_vmag0` for a vidicon),
+     `sky_pixel_scale_arcsec`, `psf` (with `truncation_px`), and
+     `artifact_modes.offered`. Add `filters` (canonical upper-case keys),
+     `downlink_tables`, `shape_defaults`, `unavailable_reasons`,
+     `instrument_defaults`, `distortion_residual`, and `realism_cohort` as the camera
+     needs. Give each value's provenance as a plain-language YAML comment (source,
+     date, frames). Do not cite a plan section number. Write exponents with a sign
+     (`1.0e+7`).
+   - A second product of the same camera. A second product (for example calibrated)
+     uses `base: <raw name>` and states only what differs, which for a calibrated
+     product includes `data_units: calibrated_if`. A `null` removes an inherited key.
+   - The realism reader. If the camera's real frames carry commanded settings needed
+     by the realism match, add a label reader in a mission-named
+     `util/sim_realism/sim_realism_frames_<mission>.py` that calls
+     `register_frame_settings_reader` when imported (see
+     `sim_realism_frames_voyager.py`).
+   - The tests. Run `tests/spindoctor/sim/instruments/` and
+     `tests/spindoctor/sim/test_navigator_star_values.py`. They confirm that the
+     entry loads and that its units match its navigator block's. For a raw-DN block
+     without `star_photometry`, they also confirm that the block's DN zero point
+     agrees with the simulator's within the digits written in the block. For a block
+     with `star_photometry`, they confirm that every binning and gain state is
+     spelled with keys held by the block's tables. For a block whose star flux is in
+     electrons, they also confirm that each spelled gain is within 10% of the
+     simulator's gain for that state. No test compares the two zero points of a block
+     with `star_photometry`. The simulator developer guide's "Instrument files"
+     section lists every key.
 7. Add a chapter to each guide, copied from the `_template.rst` beside it:
    `docs/user_guide/instruments/<module>.rst` and
    `docs/dev_guide/instruments/<module>.rst`, where `<module>` is the observation
