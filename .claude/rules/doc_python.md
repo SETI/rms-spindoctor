@@ -31,8 +31,9 @@ and build requirements without repeating them.
 ## 2. Prose Conventions
 
 - One space between a sentence-ending period and the next sentence.
-- American spelling, not British: `center` not `centre`, `color` not `colour`,
-  `normalize` not `normalise`. Enforced by `codespell`; see the allow-list in
+- American spelling, not British: `center` not `centre`, `color` not `colour`, <!-- codespell:ignore centre,colour: examples of the spelling the rule bans -->
+  `normalize` not `normalise`. <!-- codespell:ignore normalise: example of the banned spelling -->
+  Enforced by `codespell`; see the allow-list in
   `pyproject.toml` for the terms of art it is told to accept. A line that needs
   a word the gate is right to flag -- a test whose subject is the misspelling,
   an external API name -- carries an inline `codespell:ignore <word>` with the
@@ -68,17 +69,17 @@ A single `conf.py` configures the whole tree. It MUST:
 - Derive the version from installed package metadata (e.g.
   `importlib.metadata.version`) rather than hard-coding a version string.
 - Enable, at minimum, these extensions:
-    - `sphinx.ext.autodoc` — pull API docs from docstrings.
-    - `sphinx.ext.napoleon` — parse Google-style docstrings.
-    - `sphinx.ext.linkcode` — link each documented object to its source lines
-      in the hosted repository, at the commit being built, through a
-      `linkcode_resolve` function in `conf.py`.
-    - `sphinx.ext.intersphinx` — cross-link to the docs of Python and key
-      third-party dependencies; populate `intersphinx_mapping` accordingly.
-    - `myst_parser` — include Markdown files (the `README`).
-    - A diagram extension (e.g. `sphinxcontrib.mermaid`) when the guides use
-      diagrams; configure it for headless/client-side rendering so CI needs no
-      browser.
+  - `sphinx.ext.autodoc` — pull API docs from docstrings.
+  - `sphinx.ext.napoleon` — parse Google-style docstrings.
+  - `sphinx.ext.linkcode` — link each documented object to its source lines
+    in the hosted repository, at the commit being built, through a
+    `linkcode_resolve` function in `conf.py`.
+  - `sphinx.ext.intersphinx` — cross-link to the docs of Python and key
+    third-party dependencies; populate `intersphinx_mapping` accordingly.
+  - `myst_parser` — include Markdown files (the `README`).
+  - A diagram extension (e.g. `sphinxcontrib.mermaid`) when the guides use
+    diagrams; configure it for headless/client-side rendering so CI needs no
+    browser.
 - Set `source_suffix` to include both `.rst` and `.md`.
 - Configure Napoleon for Google-style docstrings (`napoleon_google_docstring`,
   `napoleon_use_param`, `napoleon_use_rtype`).
@@ -108,16 +109,16 @@ A single `conf.py` configures the whole tree. It MUST:
 
 - EVERY mention of a code object in narrative prose MUST use the appropriate
   Sphinx cross-reference role so it links to the API reference:
-    - `:class:`~package.module.Class``
-    - `:meth:`~package.module.Class.method``
-    - `:func:`~package.module.func``
-    - `:mod:`package.module``
-    - `:attr:`~package.module.Class.attr``
-    - `:data:`~package.module.NAME``
+  - `:class:`~package.module.Class``
+  - `:meth:`~package.module.Class.method``
+  - `:func:`~package.module.func``
+  - `:mod:`package.module``
+  - `:attr:`~package.module.Class.attr``
+  - `:data:`~package.module.NAME``
   Use `:doc:` to link other documentation pages and `:ref:` for labeled
   sections.
 - Bare CamelCase or `module.symbol` text in prose is a violation, even when
-  wrapped in inline literals. Inline literals (`` `` ``) are for YAML/JSON
+  wrapped in inline literals. Inline literals (double backticks) are for YAML/JSON
   keys, file paths, CLI tokens, environment variables, and shell snippets —
   not for API symbols.
 - Cross-references are NOT required (and should be omitted) inside

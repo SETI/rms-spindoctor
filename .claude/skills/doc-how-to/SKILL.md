@@ -39,7 +39,7 @@ them consistent and link between them rather than duplicating detail.
 
 ## 3. Structure
 
-```markdown
+````markdown
 # How To [Action]
 
 [1-3 sentence introduction explaining purpose and value.]
@@ -53,9 +53,11 @@ them consistent and link between them rather than duplicating detail.
 ## Steps
 
 1. Import the module:
+
    ```python
    from package import SomeClass
    ```
+
 2. [Action]. You should see [result].
 3. [Action].
 
@@ -70,7 +72,7 @@ them consistent and link between them rather than duplicating detail.
 ## Additional Information
 
 [Tips, performance notes, or links to related guides.]
-```
+````
 
 ## 4. Converting Technical Content
 

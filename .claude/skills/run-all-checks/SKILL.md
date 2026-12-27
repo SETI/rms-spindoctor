@@ -36,22 +36,23 @@ Run from **project root** with the project **virtual environment activated** (e.
 # Type check (mypy)
 /seti/newnav/capped-run.sh python -m mypy src tests
 
-# Tests (pytest); pin the BLAS/OpenMP threads first, and use -n 4 beside
-# another heavy run
+# Tests (pytest); pin the BLAS/OpenMP threads first, never use -n auto, and use
+# 4 workers beside another heavy run (heavy_slot.sh exports HEAVY_WORKERS)
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-/seti/newnav/capped-run.sh python -m pytest tests -q -n 8 --dist=loadfile
+/seti/newnav/capped-run.sh python -m pytest tests -q -n "${HEAVY_WORKERS:-4}" --dist=loadfile
 ```
 
-The run-all-checks script runs these in sequence; use the script’s `-c` option to run only code checks, `-i` to include the integration tests, and `-P` to include the PostgreSQL tests.
+The run-all-checks script exports the thread pins and runs pytest with `-n "${HEAVY_WORKERS:-4}" --dist=loadfile`; use the script’s `-c` option to run only code checks, `-i` to include the integration tests, and `-P` to include the PostgreSQL tests.
 
 ### Text (codespell, PyMarkdown, documentation prose)
 
 ```bash
-# Spelling: typos and British spellings
-/seti/newnav/capped-run.sh python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
+# Spelling: typos and British spellings (--check-hidden reads .claude, which codespell skips otherwise)
+/seti/newnav/capped-run.sh python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
 
-# Markdown lint
-/seti/newnav/capped-run.sh python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md
+# Markdown lint: the documentation, then the rules and skills with their own configuration
+/seti/newnav/capped-run.sh python -m pymarkdown scan docs/ README.md CONTRIBUTING.md
+/seti/newnav/capped-run.sh python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude
 
 # Documentation prose rules
 /seti/newnav/capped-run.sh ./scripts/check-doc-prose.sh
@@ -91,14 +92,14 @@ Set `VENV` or `VENV_PATH` to point to the virtual environment if it is not at `.
 
 ## Execution Workflow
 
-```
+```text
 Check Progress:
 - [ ] Ruff check (src, tests)
 - [ ] Ruff format --check
 - [ ] Mypy (src, tests)
 - [ ] Pytest (tests)
 - [ ] codespell (src, tests, docs, util, experiments, scripts, plans, README, CONTRIBUTING, .claude)
-- [ ] PyMarkdown scan (docs/, .claude/, README, CONTRIBUTING)
+- [ ] PyMarkdown scan (docs/, README, CONTRIBUTING; .claude/ with .claude/pymarkdown.json)
 - [ ] Documentation prose check (scripts/check-doc-prose.sh)
 - [ ] Sphinx build (docs/) with SPHINXOPTS="-W"
 - [ ] All errors fixed
@@ -118,11 +119,11 @@ Common error types:
 
 | Check   | Error pattern              | Typical fix                    |
 |---------|----------------------------|--------------------------------|
-| /seti/newnav/capped-run.sh ruff    | `F401` unused import       | Remove import                  |
-| /seti/newnav/capped-run.sh ruff    | `ARG001` unused argument   | Prefix with `_` or add noqa    |
-| /seti/newnav/capped-run.sh mypy    | `error: Name "X" not defined` | Add import or fix typo      |
-| /seti/newnav/capped-run.sh pytest  | `FAILED` / `ERROR`        | Fix test or code under test   |
-| /seti/newnav/capped-run.sh pymarkdown | Rule ID + message       | Fix Markdown style/structure   |
+| ruff    | `F401` unused import       | Remove import                  |
+| ruff    | `ARG001` unused argument   | Prefix with `_` or add noqa    |
+| mypy    | `error: Name "X" not defined` | Add import or fix typo      |
+| pytest  | `FAILED` / `ERROR`        | Fix test or code under test   |
+| pymarkdown | Rule ID + message       | Fix Markdown style/structure   |
 | codespell | `word ==> correction`   | Fix the spelling. If the word is genuinely right here, add it to `ignore-words-list` in `pyproject.toml` (with a comment saying why) or mark that line `codespell:ignore <word>` |
 | sphinx  | `WARNING: duplicate object` | Add `:no-index:` or fix refs |
 | sphinx  | `reference target not found` | Fix the reference, or add the package to `intersphinx_mapping` |

@@ -23,6 +23,7 @@
 #
 # Environment:
 #   VENV or VENV_PATH  Path to virtualenv (default: $PROJECT_ROOT/venv)
+#   HEAVY_WORKERS      pytest-xdist worker count (default 4; heavy_slot.sh exports it)
 #
 # Code checks (run from project root with venv activated):
 #   - ruff check (src, tests)
@@ -32,7 +33,7 @@
 #
 # Documentation checks:
 #   - Sphinx build (docs/)
-#   - PyMarkdown scan (docs/, root *.md, .claude/)
+#   - PyMarkdown scan (docs/, root *.md; .claude/ with .claude/pymarkdown.json)
 #
 # Exit codes:
 #   0 - All checks passed
@@ -310,7 +311,11 @@ run_code_checks() {
     fi
     # loadfile keeps every test of one file on one worker, so setup shared by a
     # file's tests is built once; the default scheduling builds it on every worker.
-    if python -m pytest tests -q --cov -n auto --dist=loadfile "${pytest_marker_args[@]}"; then
+    # The BLAS/OpenMP thread pins stop each worker from spawning its own threads, and
+    # the worker count is never "auto": 8 when no other heavy run is going and 4 when
+    # one is, which heavy_slot.sh chooses and exports as HEAVY_WORKERS.
+    export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+    if python -m pytest tests -q --cov -n "${HEAVY_WORKERS:-4}" --dist=loadfile "${pytest_marker_args[@]}"; then
         print_success "Pytest passed"
     else
         print_error "Pytest failed"
@@ -345,6 +350,17 @@ run_code_checks() {
     return 0
 }
 
+# Scan the documentation and the .claude/ rules and skills.  The .claude/ files are
+# written with unwrapped paragraphs and carry a YAML front-matter header, so they get
+# their own configuration (MD013 off, front matter on) and a recursive scan; the
+# configuration applies to nothing else.  Both scans run, so one report shows every finding.
+run_pymarkdown() {
+    local rc=0
+    /seti/newnav/capped-run.sh python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1
+    /seti/newnav/capped-run.sh python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude || rc=1
+    return $rc
+}
+
 # Function to run Markdown lint only (PyMarkdown)
 run_markdown_checks() {
     local check_name="Markdown Lint (PyMarkdown)"
@@ -372,7 +388,7 @@ run_markdown_checks() {
     local prose_failed=false
 
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
+    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
@@ -380,7 +396,7 @@ run_markdown_checks() {
     fi
 
     print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
-    if python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md; then
+    if run_pymarkdown; then
         print_success "PyMarkdown scan passed"
     else
         print_error "PyMarkdown scan failed"
@@ -455,7 +471,7 @@ run_docs_build() {
 
     local codespell_failed=false
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
+    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
@@ -464,7 +480,7 @@ run_docs_build() {
 
     if [ "$RUN_MARKDOWN" != true ]; then
         print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
-        if python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md; then
+        if run_pymarkdown; then
             print_success "PyMarkdown scan passed"
         else
             print_error "PyMarkdown scan failed"

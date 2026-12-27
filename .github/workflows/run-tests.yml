@@ -46,11 +46,12 @@ jobs:
 
       - name: PyMarkdown
         run: |
-          pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md
+          pymarkdown scan docs/ README.md CONTRIBUTING.md
+          pymarkdown --config .claude/pymarkdown.json scan -r .claude
 
       - name: Codespell
         run: |
-          codespell src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
+          codespell --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
 
   # A pull request tests the oldest supported Python only; the merge queue, pushes to main,
   # the weekly run, and a manual run test all four, so a version-specific failure stops the
