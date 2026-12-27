@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from spindoctor.schema import Bool, NonNeg, NonNegInt, PositiveInt, Unit
+from spindoctor.schema import Bool, NonNeg, NonNegInt, PositiveInt, Str, Unit
 from spindoctor.sim.artifact_modes.params import (
     AT_LEAST_ONE,
     COUNT_PARAM,
@@ -538,36 +538,35 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
     ),
     telemetry_mode(
         'reseau_scars',
-        # Generic fallbacks for the lattice spacing, the scar radius, and the
-        # number of marks the lattice is thinned to; a camera's config states
-        # its own as shape defaults.
+        # The camera's own table of mark positions, the scar radius, and the number
+        # of marks kept; a camera's config states its own as shape defaults.
         ModeParam(
-            'spacing_px',
-            PositiveInt,
-            46,
+            'positions',
+            Str,
+            None,
             description=(
-                'The spacing, in pixels, between neighboring marks of the triangular lattice.'
+                "The name of the camera's table of reseau mark positions on its "
+                'archive product grid.'
             ),
+            absent='the camera must state it',
         ),
         ModeParam(
             'patch_radius_px',
             PositiveInt,
             4,
-            description='The half-width, in pixels, of the smoothed square patch at each mark.',
+            description='The radius, in pixels, of the smoothed disc at each mark.',
         ),
         ModeParam(
             'mark_count',
             PositiveInt,
             202,
             description=(
-                'The most marks kept: a lattice with more points is thinned evenly '
-                'over the frame to this many, and one with fewer keeps them all.'
+                'The most marks kept: a table with more marks is thinned evenly '
+                'over its numbering to this many, and one with fewer keeps them all.'
             ),
         ),
         slot=16,
-        summary=(
-            'Smoothed patches at the points of a triangular lattice, where marks were removed.'
-        ),
+        summary=("Smoothed discs at the camera's reseau marks, where the marks were removed."),
         activation=PROBABILITY,
         activation_semantics='per-frame probability the reseau-removal scars are applied',
     ),

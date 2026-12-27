@@ -44,27 +44,28 @@ from spindoctor.sim.scene.truth_echo import declarable_truth_paths
 from spindoctor.sim.scene.truth_sky import sky_counts_law
 from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
-from spindoctor.ui.sim_editor.body import body_ranges_km
 
 # Two bodies, an ellipsoid and a mesh, that set few keys and leave every sub-block
 # empty.  Each body sets its axes so that it is drawn.  The mesh body sets a center
 # away from the frame center, because two overlapping bodies need ranges to order them.
 _EMPTY_BLOCK_BODIES: list[dict[str, Any]] = [
     {
-        'semi_a_px': 20.0,
-        'semi_b_px': 15.0,
+        'semi_a_km': 20.0,
+        'range_km': 1.0e6,
+        'semi_b_km': 15.0,
         'opposition_surge': {},
-        'albedo_texture': {'spots': [{}]},
+        'albedo_texture': {'corr_km': 120.0, 'spots': [{}]},
         'disc_texture': {'storms': [{}]},
-        'transits': [{'moon': {}, 'shadow': {}}],
-        'atmosphere': {'scale_height_px': 8.0, 'tau_ref': 1.0},
+        'transits': [{'moon': {'radius_km': 30.0}, 'shadow': {'radius_km': 30.0}}],
+        'atmosphere': {'scale_height_km': 8.0, 'tau_ref': 1.0},
         'nav_override': {},
     },
     {
         'center_v': 40.0,
         'center_u': 40.0,
-        'semi_a_px': 20.0,
-        'semi_b_px': 15.0,
+        'semi_a_km': 20.0,
+        'range_km': 1.0e6,
+        'semi_b_km': 15.0,
         'shape_model': 'polyhedral_mesh',
         'pose_scatter': {},
     },
@@ -130,67 +131,33 @@ def test_loading_a_scene_leaves_it_unchanged(qapp: QApplication) -> None:
 _RING_GEOMETRY: dict[str, Any] = {'opening_deg_obs': 90.0}
 
 
-# The first body sits at the frame center with no range, so the renderer draws it at
-# its default range of 1; the second sits apart from it.
-_UNSET_RANGE_BODY: dict[str, Any] = {'semi_a_px': 10.0, 'semi_b_px': 10.0}
 _APART_BODY: dict[str, Any] = {
-    'semi_a_px': 10.0,
-    'semi_b_px': 10.0,
+    'semi_a_km': 10.0,
+    'semi_b_km': 10.0,
+    'range_km': 1.0e6,
     'center_v': 40.0,
     'center_u': 40.0,
 }
 
 
 def test_an_added_body_skips_a_bodys_range(qapp: QApplication) -> None:
-    """A body added beside one whose range is 1 km takes the next whole range."""
-    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [{**_APART_BODY, 'range_km': 1.0}]}
+    """A body added beside one at a million km takes the next whole range."""
+    scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [dict(_APART_BODY)]}
     validate_sim_params(copy.deepcopy(scene), source='ranged scene')
     model = _loaded(scene)
     model.object_tabs.add_body()
-    assert model.sim_params['bodies'][1]['range_km'] == 2.0
+    assert model.sim_params['bodies'][1]['range_km'] == 1000001.0
 
 
-def test_an_unset_range_counts_toward_the_duplicate_warning(qapp: QApplication) -> None:
-    """A body whose unset range resolves to another body's range raises the warning."""
-    unset_scene = {**_FRAME_300_BY_400, 'random_seed': 42, 'bodies': [_UNSET_RANGE_BODY]}
-    resolved = body_ranges_km(unset_scene)[0]
+def test_a_repeated_range_raises_the_duplicate_warning(qapp: QApplication) -> None:
+    """Two bodies at one range raise the warning."""
     scene = {
-        **unset_scene,
-        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': resolved}],
+        **_FRAME_300_BY_400,
+        'random_seed': 42,
+        'bodies': [{**_APART_BODY, 'center_v': 200.0}, dict(_APART_BODY)],
     }
     validate_sim_params(copy.deepcopy(scene), source='duplicate range scene')
     assert _loaded(scene).object_tabs.warning_label.text() == 'Warning: duplicate body ranges'
-
-
-def test_unresolved_ranges_do_not_raise_the_duplicate_warning(qapp: QApplication) -> None:
-    """Two bodies without ranges in a refused scene are not duplicates of each other."""
-    scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY}],
-    }
-    model = _loaded(scene)
-    model.sim_params['size_u'] = MIN_FRAME_SIZE_PX - 1
-    model.object_tabs.rebuild()
-    assert model.object_tabs.warning_label.text() == ''
-
-
-def test_a_new_plate_scale_reorders_the_body_tabs(qapp: QApplication) -> None:
-    """The tabs stay nearest-first when an edit of the plate scale moves a body's range."""
-    scene = {
-        **_FRAME_300_BY_400,
-        'random_seed': 42,
-        'bodies': [_UNSET_RANGE_BODY, {**_APART_BODY, 'range_km': 1.5e6}],
-    }
-    model = _loaded(scene)
-    tabs = model.object_tabs
-    first = tabs.tab_widget.tabText(tabs.tab_index('body', 0))
-    assert tabs.tab_index('body', 1) < tabs.tab_index('body', 0)
-    row = model._general_panel.fov_row
-    row.set_check.setChecked(True)
-    row.editor.setValue(0.5)
-    assert tabs.tab_widget.tabText(tabs.tab_index('body', 0)) == first
-    assert tabs.tab_index('body', 0) < tabs.tab_index('body', 1)
 
 
 def test_adding_a_ring_to_a_ring_system_without_features(qapp: QApplication) -> None:

@@ -87,11 +87,11 @@ def test_orbit_mapping_parses_modes_and_edge_wave() -> None:
     """The shared parser reads the idealized orbit block with its defaults."""
     orbit = _ring_orbit(
         {
-            'a_px': 40.0,
-            'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 70.0}],
+            'a_km': 40.0,
+            'modes': [{'m': 2, 'amp_km': 1.5, 'peri_deg': 70.0}],
             'edge_wave': {
-                'amp_px': 1.0,
-                'wavelength_px': 8.0,
+                'amp_km': 1.0,
+                'wavelength_km': 8.0,
                 'edge_wave_damping_deg': 30.0,
                 'lam0_deg': 90.0,
             },
@@ -109,13 +109,13 @@ def test_scaled_orbit_scales_radial_quantities_only() -> None:
     """Oversampling scales radii and radial amplitudes; angles are untouched."""
     orbit = _ring_orbit(
         {
-            'a_px': 40.0,
-            'ae_px': 2.0,
+            'a_km': 40.0,
+            'ae_km': 2.0,
             'long_peri_deg': 15.0,
-            'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 70.0}],
+            'modes': [{'m': 2, 'amp_km': 1.5, 'peri_deg': 70.0}],
             'edge_wave': {
-                'amp_px': 1.0,
-                'wavelength_px': 8.0,
+                'amp_km': 1.0,
+                'wavelength_km': 8.0,
                 'edge_wave_damping_deg': 30.0,
                 'lam0_deg': 90.0,
             },
@@ -275,9 +275,28 @@ def _probe(tau_map: NDArrayFloatType, radius: int) -> float:
     return float(tau_map[48, 48 + radius])
 
 
+_RANGE_AT_1_KM_PER_PIXEL = 1.0 / resolve_frame_rad_per_px('coiss_nac', 1)
+
+
+def test_an_edge_radius_in_km_is_one_pixel_per_km_at_a_range_of_one_km_per_pixel() -> None:
+    """An edge at 20 km is 20 px out where a pixel spans 1 km."""
+    feature = {'kind': 'edge', 'tau': 1.5, 'side': 'in', 'orbit': {'a_km': 20.0}}
+    tau_map = _tau_map([feature], range_km=_RANGE_AT_1_KM_PER_PIXEL)
+    assert _probe(tau_map, 18) == pytest.approx(1.5, rel=1e-12)
+    assert _probe(tau_map, 22) == 0.0
+
+
+def test_an_edge_radius_in_km_is_half_as_many_pixels_at_a_range_of_two_km_per_pixel() -> None:
+    """The same edge at 20 km is 10 px out where a pixel spans 2 km."""
+    feature = {'kind': 'edge', 'tau': 1.5, 'side': 'in', 'orbit': {'a_km': 20.0}}
+    tau_map = _tau_map([feature], range_km=_RANGE_AT_2_KM_PER_PIXEL)
+    assert _probe(tau_map, 8) == pytest.approx(1.5, rel=1e-12)
+    assert _probe(tau_map, 12) == 0.0
+
+
 def test_edge_kind_side_in_carries_tau_inside() -> None:
     """side 'in': tau for r <= r_edge, zero outside, one-pixel transition."""
-    tau_map = _tau_map([{'kind': 'edge', 'tau': 1.5, 'side': 'in', 'orbit': {'a_px': 20.0}}])
+    tau_map = _tau_map([{'kind': 'edge', 'tau': 1.5, 'side': 'in', 'orbit': {'a_km': 20.0}}])
     assert _probe(tau_map, 10) == pytest.approx(1.5, rel=1e-12)
     assert _probe(tau_map, 18) == pytest.approx(1.5, rel=1e-12)
     assert _probe(tau_map, 22) == 0.0
@@ -290,14 +309,14 @@ def test_edge_kind_side_in_carries_tau_inside() -> None:
 
 def test_edge_kind_side_out_carries_tau_outside() -> None:
     """side 'out': tau for r >= r_edge, zero inside."""
-    tau_map = _tau_map([{'kind': 'edge', 'tau': 0.8, 'side': 'out', 'orbit': {'a_px': 20.0}}])
+    tau_map = _tau_map([{'kind': 'edge', 'tau': 0.8, 'side': 'out', 'orbit': {'a_km': 20.0}}])
     assert _probe(tau_map, 30) == pytest.approx(0.8, rel=1e-12)
     assert _probe(tau_map, 10) == 0.0
 
 
 def test_edge_kind_defaults_to_side_in() -> None:
     """An unstated side is 'in' (a sheet bounded by its outer edge)."""
-    tau_map = _tau_map([{'kind': 'edge', 'tau': 0.8, 'orbit': {'a_px': 20.0}}])
+    tau_map = _tau_map([{'kind': 'edge', 'tau': 0.8, 'orbit': {'a_km': 20.0}}])
     assert _probe(tau_map, 10) == pytest.approx(0.8, rel=1e-12)
     assert _probe(tau_map, 30) == 0.0
 
@@ -315,7 +334,7 @@ def _ramp_probe_tau(tau_center: float, slope: float) -> float:
 
 def test_ramp_rises_linearly_outward() -> None:
     """side 'out': tau * (r - a)/w across the band, zero outside it."""
-    feature = {'kind': 'ramp', 'tau': 1.0, 'width_px': 20.0, 'side': 'out', 'orbit': {'a_px': 10.0}}
+    feature = {'kind': 'ramp', 'tau': 1.0, 'width_km': 20.0, 'side': 'out', 'orbit': {'a_km': 10.0}}
     tau_map = _tau_map([feature])
     assert _probe(tau_map, 15) == pytest.approx(_ramp_probe_tau(0.25, 0.05), rel=1e-9, abs=0.0)
     assert _probe(tau_map, 25) == pytest.approx(_ramp_probe_tau(0.75, 0.05), rel=1e-9, abs=0.0)
@@ -325,7 +344,7 @@ def test_ramp_rises_linearly_outward() -> None:
 
 def test_ramp_side_in_mirrors_the_profile() -> None:
     """side 'in': tau at the orbit edge falling to zero across the band."""
-    feature = {'kind': 'ramp', 'tau': 1.0, 'width_px': 20.0, 'side': 'in', 'orbit': {'a_px': 10.0}}
+    feature = {'kind': 'ramp', 'tau': 1.0, 'width_km': 20.0, 'side': 'in', 'orbit': {'a_km': 10.0}}
     tau_map = _tau_map([feature])
     assert _probe(tau_map, 15) == pytest.approx(_ramp_probe_tau(0.75, 0.05), rel=1e-9, abs=0.0)
     assert _probe(tau_map, 25) == pytest.approx(_ramp_probe_tau(0.25, 0.05), rel=1e-9, abs=0.0)
@@ -336,9 +355,9 @@ def _wave_feature(tau: float, wavelength: float, damping: float) -> dict[str, An
     return {
         'kind': 'wave',
         'tau': tau,
-        'wavelength_px': wavelength,
-        'density_wave_damping_px': damping,
-        'orbit': {'a_px': 12.0},
+        'wavelength_km': wavelength,
+        'density_wave_damping_km': damping,
+        'orbit': {'a_km': 12.0},
     }
 
 
@@ -365,7 +384,7 @@ def test_wave_is_exactly_zero_upstream_of_the_launch_radius() -> None:
 
 def test_wave_negative_lobes_subtract_from_a_sheet() -> None:
     """A trough carved into a carrying sheet lowers the composed tau."""
-    sheet = {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': {'a_px': 5.0}}
+    sheet = {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': {'a_km': 5.0}}
     tau, wavelength, damping = 0.4, 8.0, 16.0
     tau_map = _tau_map([sheet, _wave_feature(tau, wavelength, damping)])
     # x = 6 px: sin(3*pi/2) = -1, a full trough.
@@ -388,26 +407,29 @@ def test_standalone_wave_clips_at_zero_tau() -> None:
 
 
 def _envelope_feature(**shape: Any) -> dict[str, Any]:
-    """A tau 2 envelope centered at orbit radius 20 px, with the shape keys ``shape``."""
-    return {'kind': 'envelope', 'tau': 2.0, 'orbit': {'a_px': 20.0}, **shape}
+    """A tau 2 envelope centered at orbit radius 20 km, with the shape keys ``shape``."""
+    return {'kind': 'envelope', 'tau': 2.0, 'orbit': {'a_km': 20.0}, **shape}
 
 
 def test_gaussian_envelope_peaks_at_its_tau_on_the_orbit() -> None:
     """A Gaussian envelope's optical depth at its orbit radius is ``tau``."""
-    tau_map = _tau_map([_envelope_feature(fwhm_px=10.0)])
+    tau_map = _tau_map([_envelope_feature(fwhm_km=10.0)])
     assert _probe(tau_map, 20) == pytest.approx(2.0, rel=1e-9)
 
 
 def test_gaussian_envelope_halves_at_half_its_fwhm() -> None:
     """A Gaussian envelope falls to half its peak half a FWHM from the orbit, on both sides."""
-    tau_map = _tau_map([_envelope_feature(fwhm_px=10.0)])
+    tau_map = _tau_map([_envelope_feature(fwhm_km=10.0)])
     assert _probe(tau_map, 25) == pytest.approx(1.0, rel=1e-9)
     assert _probe(tau_map, 15) == pytest.approx(1.0, rel=1e-9)
 
 
 def test_gaussian_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
     """A Gaussian given in km at 2 km per pixel halves 5 px from the orbit."""
-    tau_map = _tau_map([_envelope_feature(fwhm_km=20.0)], range_km=_RANGE_AT_2_KM_PER_PIXEL)
+    tau_map = _tau_map(
+        [{**_envelope_feature(fwhm_km=20.0), 'orbit': {'a_km': 40.0}}],
+        range_km=_RANGE_AT_2_KM_PER_PIXEL,
+    )
     assert _probe(tau_map, 25) == pytest.approx(1.0, rel=1e-9)
 
 
@@ -415,7 +437,7 @@ def test_gaussian_envelope_is_exactly_zero_beyond_eight_sigma() -> None:
     """The Gaussian is cut at eight standard deviations, where it is 1e-14 of its peak."""
     sigma = 2.0
     fwhm = sigma * 2.0 * math.sqrt(2.0 * math.log(2.0))
-    tau_map = _tau_map([_envelope_feature(fwhm_px=fwhm)])
+    tau_map = _tau_map([_envelope_feature(fwhm_km=fwhm)])
     assert _probe(tau_map, 20 + 15) > 0.0
     assert _probe(tau_map, 20 + 17) == 0.0
 
@@ -426,8 +448,8 @@ def test_envelope_is_unchanged_by_a_transparent_edge_inside_its_pixel() -> None:
     The envelope is narrower than a pixel, so sampling it at the cells of a cut pixel
     instead of its center would change its optical depth.
     """
-    envelope = _envelope_feature(fwhm_px=0.5)
-    edge = {'kind': 'edge', 'tau': 1e-12, 'side': 'out', 'orbit': {'a_px': 20.0}}
+    envelope = _envelope_feature(fwhm_km=0.5)
+    edge = {'kind': 'edge', 'tau': 1e-12, 'side': 'out', 'orbit': {'a_km': 20.0}}
     alone = _probe(_tau_map([envelope]), 20)
     with_edge = _probe(_tau_map([envelope, edge]), 20)
     assert with_edge == pytest.approx(alone, rel=1e-9)
@@ -436,9 +458,9 @@ def test_envelope_is_unchanged_by_a_transparent_edge_inside_its_pixel() -> None:
 def test_tabulated_envelope_interpolates_between_its_samples() -> None:
     """A table is linear between samples, scaled so its largest level is ``tau``."""
     profile = [
-        {'offset_px': -4.0, 'level': 0.0},
-        {'offset_px': 0.0, 'level': 5.0},
-        {'offset_px': 4.0, 'level': 0.0},
+        {'offset_km': -4.0, 'level': 0.0},
+        {'offset_km': 0.0, 'level': 5.0},
+        {'offset_km': 4.0, 'level': 0.0},
     ]
     tau_map = _tau_map([_envelope_feature(profile=profile)])
     assert _probe(tau_map, 22) == pytest.approx(1.0, rel=1e-9)
@@ -452,14 +474,17 @@ def test_tabulated_envelope_in_km_is_scaled_by_the_ring_system_scale() -> None:
         {'offset_km': 0.0, 'level': 5.0},
         {'offset_km': 8.0, 'level': 0.0},
     ]
-    tau_map = _tau_map([_envelope_feature(profile=profile)], range_km=_RANGE_AT_2_KM_PER_PIXEL)
+    tau_map = _tau_map(
+        [{**_envelope_feature(profile=profile), 'orbit': {'a_km': 40.0}}],
+        range_km=_RANGE_AT_2_KM_PER_PIXEL,
+    )
     assert _probe(tau_map, 22) == pytest.approx(1.0, rel=1e-9)
     assert _probe(tau_map, 18) == pytest.approx(1.0, rel=1e-9)
 
 
 def test_tabulated_envelope_is_zero_outside_its_samples() -> None:
     """A table draws nothing past its first and last offsets."""
-    profile = [{'offset_px': -4.0, 'level': 1.0}, {'offset_px': 4.0, 'level': 1.0}]
+    profile = [{'offset_km': -4.0, 'level': 1.0}, {'offset_km': 4.0, 'level': 1.0}]
     tau_map = _tau_map([_envelope_feature(profile=profile)])
     assert _probe(tau_map, 15) == 0.0
     assert _probe(tau_map, 16) == pytest.approx(2.0, rel=1e-9)
@@ -481,71 +506,41 @@ def _envelope_scene(profile: list[dict[str, float]]) -> dict[str, Any]:
 
 def test_envelope_table_refuses_offsets_that_do_not_increase() -> None:
     """A table whose offsets repeat or fall is refused, with its offsets in the message."""
-    scene = _envelope_scene([{'offset_px': 4.0, 'level': 1.0}, {'offset_px': 4.0, 'level': 0.5}])
+    scene = _envelope_scene([{'offset_km': 4.0, 'level': 1.0}, {'offset_km': 4.0, 'level': 0.5}])
     with pytest.raises(SimSceneValidationError, match=r'offsets that increase.*\[4\.0, 4\.0\]'):
-        validate_sim_params(scene)
-
-
-def test_envelope_table_refuses_a_sample_with_both_offsets() -> None:
-    """A sample that gives its offset in pixels and in km is refused."""
-    scene = _envelope_scene(
-        [{'offset_px': -4.0, 'offset_km': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}]
-    )
-    with pytest.raises(SimSceneValidationError, match='exactly one of offset_px and offset_km'):
-        validate_sim_params(scene)
-
-
-def test_envelope_table_refuses_samples_in_mixed_units() -> None:
-    """A table whose samples mix pixel and km offsets is refused."""
-    scene = _envelope_scene([{'offset_px': -4.0, 'level': 0.0}, {'offset_km': 4.0, 'level': 1.0}])
-    with pytest.raises(SimSceneValidationError, match='the same way'):
         validate_sim_params(scene)
 
 
 def test_envelope_table_refuses_a_negative_level() -> None:
     """A negative optical depth in a table is refused."""
-    scene = _envelope_scene([{'offset_px': -4.0, 'level': -0.1}, {'offset_px': 4.0, 'level': 0.5}])
+    scene = _envelope_scene([{'offset_km': -4.0, 'level': -0.1}, {'offset_km': 4.0, 'level': 0.5}])
     with pytest.raises(SimSceneValidationError, match='level'):
         validate_sim_params(scene)
 
 
 def test_envelope_table_refuses_a_single_sample() -> None:
     """A table needs two samples to interpolate between."""
-    scene = _envelope_scene([{'offset_px': 0.0, 'level': 1.0}])
+    scene = _envelope_scene([{'offset_km': 0.0, 'level': 1.0}])
     with pytest.raises(SimSceneValidationError, match='at least 2 samples'):
         validate_sim_params(scene)
 
 
 def test_envelope_table_refuses_levels_that_are_all_zero() -> None:
     """A table with no level above 0 is refused, which also guards the peak division."""
-    scene = _envelope_scene([{'offset_px': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 0.0}])
+    scene = _envelope_scene([{'offset_km': -4.0, 'level': 0.0}, {'offset_km': 4.0, 'level': 0.0}])
     with pytest.raises(SimSceneValidationError, match='level above 0'):
         validate_sim_params(scene)
 
 
 def test_envelope_table_refuses_a_sample_with_no_offset() -> None:
-    """A sample that gives neither offset_px nor offset_km is refused."""
-    scene = _envelope_scene([{'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}])
-    with pytest.raises(SimSceneValidationError, match='exactly one of offset_px and offset_km'):
-        validate_sim_params(scene)
-
-
-def test_envelope_refuses_both_gaussian_widths() -> None:
-    """An envelope that gives both fwhm_px and fwhm_km is refused."""
-    scene = ring_frame_scene(
-        size=128,
-        seed=7,
-        ring_system={
-            'geometry': {'opening_deg_obs': 30.0},
-            'features': [_envelope_feature(fwhm_px=10.0, fwhm_km=20.0)],
-        },
-    )
-    with pytest.raises(SimSceneValidationError, match='this feature sets 2'):
+    """A sample that gives no offset_km is refused."""
+    scene = _envelope_scene([{'level': 0.0}, {'offset_km': 4.0, 'level': 1.0}])
+    with pytest.raises(SimSceneValidationError, match='offset_km'):
         validate_sim_params(scene)
 
 
 def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
-    """An envelope that gives both fwhm_px and a profile is refused."""
+    """An envelope that gives both fwhm_km and a profile is refused."""
     scene = ring_frame_scene(
         size=128,
         seed=7,
@@ -553,18 +548,18 @@ def test_envelope_refuses_a_gaussian_width_and_a_table_together() -> None:
             'geometry': {'opening_deg_obs': 30.0},
             'features': [
                 _envelope_feature(
-                    fwhm_px=10.0,
-                    profile=[{'offset_px': -4.0, 'level': 0.0}, {'offset_px': 4.0, 'level': 1.0}],
+                    fwhm_km=10.0,
+                    profile=[{'offset_km': -4.0, 'level': 0.0}, {'offset_km': 4.0, 'level': 1.0}],
                 )
             ],
         },
     )
-    with pytest.raises(SimSceneValidationError, match='exactly one of fwhm_px'):
+    with pytest.raises(SimSceneValidationError, match='exactly one of fwhm_km'):
         validate_sim_params(scene)
 
 
 def test_envelope_refuses_having_no_shape_key() -> None:
-    """An envelope that gives none of fwhm_px, fwhm_km, and profile is refused."""
+    """An envelope that omits both fwhm_km and profile is refused."""
     scene = ring_frame_scene(
         size=128,
         seed=7,
@@ -583,9 +578,9 @@ def test_envelope_refuses_having_no_shape_key() -> None:
 
 
 def test_orbit_error_displaces_the_rendered_feature() -> None:
-    """delta_a_px moves the drawn band; the catalog orbit stays where it was."""
-    feature = {'kind': 'ringlet', 'tau': 1.0, 'width_px': 4.0, 'orbit': {'a_px': 15.0}}
-    planted = dict(feature, orbit_error={'delta_a_px': 5.0})
+    """delta_a_km moves the drawn band; the catalog orbit stays where it was."""
+    feature = {'kind': 'ringlet', 'tau': 1.0, 'width_km': 4.0, 'orbit': {'a_km': 15.0}}
+    planted = dict(feature, orbit_error={'delta_a_km': 5.0})
     catalog = _tau_map([feature])
     errored = _tau_map([planted])
     # The catalog band spans radii 15-19; the planted error moves it to 20-24.
@@ -599,8 +594,8 @@ def test_orbit_error_rotates_the_pericenter() -> None:
     feature = {
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 3.0,
-        'orbit': {'a_px': 15.0, 'ae_px': 6.0, 'long_peri_deg': 0.0},
+        'width_km': 3.0,
+        'orbit': {'a_km': 15.0, 'ae_km': 6.0, 'long_peri_deg': 0.0},
     }
     rotated = dict(feature, orbit_error={'delta_long_peri_deg': 180.0})
     base = _tau_map([feature])
@@ -610,8 +605,8 @@ def test_orbit_error_rotates_the_pericenter() -> None:
             {
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 3.0,
-                'orbit': {'a_px': 15.0, 'ae_px': 6.0, 'long_peri_deg': 180.0},
+                'width_km': 3.0,
+                'orbit': {'a_km': 15.0, 'ae_km': 6.0, 'long_peri_deg': 180.0},
             }
         ]
     )
@@ -620,19 +615,19 @@ def test_orbit_error_rotates_the_pericenter() -> None:
 
 
 def test_orbit_error_ae_clamps_at_a_circular_edge() -> None:
-    """A negative delta_ae_px larger than the catalog ae renders a circle."""
+    """A negative delta_ae_km larger than the catalog ae renders a circle."""
     feature = {
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 3.0,
-        'orbit': {'a_px': 15.0, 'ae_px': 2.0},
-        'orbit_error': {'delta_ae_px': -5.0},
+        'width_km': 3.0,
+        'orbit': {'a_km': 15.0, 'ae_km': 2.0},
+        'orbit_error': {'delta_ae_km': -5.0},
     }
     circular = {
         'kind': 'ringlet',
         'tau': 1.0,
-        'width_px': 3.0,
-        'orbit': {'a_px': 15.0, 'ae_px': 0.0},
+        'width_km': 3.0,
+        'orbit': {'a_km': 15.0, 'ae_km': 0.0},
     }
     np.testing.assert_allclose(_tau_map([feature]), _tau_map([circular]), atol=1e-12)
 
@@ -676,8 +671,8 @@ def test_m_mode_peri_lives_in_the_ring_plane_frame() -> None:
     feature = {
         'kind': 'ringlet',
         'tau': 1.5,
-        'width_px': width,
-        'orbit': {'a_px': a, 'modes': [{'m': 2, 'amp_px': amp, 'peri_deg': peri}]},
+        'width_km': width,
+        'orbit': {'a_km': a, 'modes': [{'m': 2, 'amp_km': amp, 'peri_deg': peri}]},
     }
     maps = render_ring_mapping(
         (_SIZE, _SIZE),

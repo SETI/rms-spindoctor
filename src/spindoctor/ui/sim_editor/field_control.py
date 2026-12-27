@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import QDoubleSpinBox, QGridLayout, QSpinBox, QWidget
 from spindoctor.schema import NonNeg, NonNegInt, Positive, PositiveInt, Unit
 from spindoctor.sim.scene.declare import (
     EditorHint,
+    EditorTextHint,
     FieldDeclaration,
     FloatWithin,
     IntWithin,
@@ -52,9 +53,10 @@ __all__ = [
 ]
 
 #: The kinds of generated control: a check box, a list of choices, a number, a whole
-#: number, a fixed number of numbers, a line of text, or a flag (a key written true or
-#: left out, set by its row's check box alone).
-ControlKind = Literal['bool', 'choice', 'flag', 'float', 'int', 'list', 'text']
+#: number, a fixed number of numbers, a line of text, a line of text that is a number
+#: when it reads as one (a time, in TDB seconds or an ISO date), or a flag (a key written
+#: true or left out, set by its row's check box alone).
+ControlKind = Literal['bool', 'choice', 'flag', 'float', 'int', 'list', 'number_or_text', 'text']
 
 # The decimal places of a number control unless its field's hint states its decimals
 # or a step.  A control shows a value with its trailing zeros dropped, so these set only the
@@ -229,6 +231,9 @@ class FieldControl:
         else:
             ending = f'When the scene leaves this key out, it gets {self.absent_text}.'
         head = describe_key(self.label, self.path or self.key, self.declaration.description)
+        hint = self.declaration.editor
+        if isinstance(hint, EditorTextHint):
+            ending = f'Type TDB seconds or text such as {hint.example}.\n\n{ending}'
         return f'{head}\n\n{ending}'
 
     @property
@@ -248,6 +253,8 @@ class FieldControl:
             return False
         if self.kind == 'text':
             return ''
+        if self.kind == 'number_or_text':
+            return 0.0
         if self.kind == 'list':
             # Zero when the range holds it, as for a center offset, else the nearest limit.
             item = min(max(0.0, self.minimum), self.maximum)
@@ -497,12 +504,12 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
         base = members[0]
     base, extras = _split_annotated(base)
     extras = outer + extras
+    hint = declared.editor
+    if isinstance(hint, EditorTextHint):
+        # A key written as a number or as text, such as a time, is one line of text.
+        return FieldControl(key, 'number_or_text', declared, label)
     if typing.get_origin(base) in (typing.Union, types.UnionType):
-        # A time is a number or an ISO date-time string, and the editor edits its number.
-        kinds = [_split_annotated(member)[0] for member in typing.get_args(base)]
-        if set(kinds) == {float, str}:
-            base, more = _split_annotated(typing.get_args(base)[kinds.index(float)])
-            extras += more
+        return None
     if typing.get_origin(base) is Literal:
         return FieldControl(key, 'choice', declared, label, choices=typing.get_args(base))
     choices = _choice_values(extras)
@@ -520,7 +527,7 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
     if items is not None:
         item_type, length = items
         item_base, item_extras = _split_annotated(item_type)
-        number = _number_control(item_base, item_extras, declared.editor)
+        number = _number_control(item_base, item_extras, hint)
         if number is None:
             return None
         item_kind, low, high, decimals, step = number
@@ -536,7 +543,7 @@ def field_control(item: dataclasses.Field[Any], annotation: Any) -> FieldControl
             length=length,
             item_kind=item_kind,
         )
-    number = _number_control(base, extras, declared.editor)
+    number = _number_control(base, extras, hint)
     if number is None:
         return None
     kind, low, high, decimals, step = number

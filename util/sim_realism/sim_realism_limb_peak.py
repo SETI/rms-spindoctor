@@ -54,6 +54,7 @@ from oops import Body, Meshgrid
 from oops.backplane import Backplane
 from oops.surface.ellipsoid import Ellipsoid
 from polymath import Pair
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism.limb_peak import (
     MIN_FIT_VERTICES,
     fit_limb_peak_offset,
@@ -463,7 +464,7 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
 
     A matched limb scene holds one sphere.  Its center is a pixel-corner position, so
     its pixel-centric center lies half a pixel lower on each axis, and its silhouette is
-    the circle of radius ``semi_a_px`` around that center.  Only the lit half of the
+    the circle of the semi-axis ``semi_a_km`` around that center.  Only the lit half of the
     circle has an edge to measure.  At the limb point in the direction ``r`` from the
     center, the cosine of the solar incidence is ``sin(phase)`` times the component of
     ``r`` along the direction the light comes from in the image (``illumination_angle``
@@ -487,8 +488,11 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     if len(bodies) != 1:
         raise ValueError(f'a matched limb scene holds one body, not {len(bodies)}')
     body = bodies[0]
-    radius = float(body['semi_a_px'])
-    if float(body['semi_b_px']) != radius or float(body['semi_c_px']) != radius:
+    km_per_px = float(body['range_km']) * frame_rad_per_px(scene)
+    radius = float(body['semi_a_km']) / km_per_px
+    if float(body['semi_b_km']) != float(body['semi_a_km']) or float(body['semi_c_km']) != float(
+        body['semi_a_km']
+    ):
         raise ValueError(f'the matched body {body["name"]!r} is not a sphere')
     margin_v, margin_u = obs.extfov_margin_vu
     center = np.array(

@@ -27,6 +27,7 @@ from util.sim_realism.sim_realism import (
     _frame_samples_real,
     discover_cohort,
     pool_frame_pairs,
+    twin_saturation_level,
 )
 from util.sim_realism.sim_realism_frames_cassini import cassini_frame_settings
 from util.sim_realism.sim_realism_limb_peak import (
@@ -177,6 +178,31 @@ def test_a_binned_wide_angle_ring_frame_keeps_its_camera_outside_saturn(image_id
     assert scene['ring_system']['range_km'] >= 1.5 * max(radii_km)
 
 
+def test_a_star_twin_holds_the_background_stars_of_its_sky_block() -> None:
+    """The twin's scene carries the sky block, as a valid scene, and a copy of it."""
+    block = {'galactic_latitude_deg': 40.0, 'bright_limit_vmag': 16.0}
+    scene = matched_scene(
+        'N123',
+        'star_dominated',
+        'coiss_calib_nac',
+        1.2,
+        size_vu=_NAC_FULL,
+        stars=_STARS,
+        sky_counts=block,
+    )
+    validate_sim_params(scene)
+    assert scene['sky_counts'] == block
+    assert scene['sky_counts'] is not block
+
+
+def test_a_star_twin_without_a_sky_block_holds_no_background_stars() -> None:
+    """A twin whose cutoff does not pass the catalog's limit leaves the block out."""
+    scene = matched_scene(
+        'N123', 'star_dominated', 'coiss_calib_nac', 1.2, size_vu=_NAC_FULL, stars=_STARS
+    )
+    assert 'sky_counts' not in scene
+
+
 def test_matched_scene_is_deterministic() -> None:
     """The same image_id yields byte-identical scene dicts."""
     a = matched_scene(
@@ -282,7 +308,7 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
             body.pop(key, None)
         body['shape_model'] = shape_model
     obs = ObsSim.from_file('/tmp/sim_realism_limb_twin.yaml', sim_params=scene)
-    image, features, metadata = prepare_frame_features(obs, only_models=['body:*', 'body_sim:*'])
+    image, features, metadata = prepare_frame_features(obs, only_models=['body:*'])
     model = twin_body_model(metadata, body['name'])
     samples = extract_feature_samples(
         image,
@@ -301,10 +327,10 @@ def _limb_twin_samples(shape_model: str) -> tuple[str, FrameSamples]:
 
 @pytest.mark.parametrize(
     ('shape_model', 'model_name'),
-    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body_sim:REALISM_BODY')],
+    [('ellipsoid', 'body:REALISM_BODY'), ('polyhedral_mesh', 'body:REALISM_BODY')],
 )
 def test_a_twin_of_either_body_kind_gives_limb_samples(shape_model: str, model_name: str) -> None:
-    """An ellipsoid twin's limb model is body:NAME and a mesh twin's is body_sim:NAME."""
+    """An ellipsoid twin and a mesh twin both have the limb model body:NAME."""
     model, samples = _limb_twin_samples(shape_model)
     limb_kinds = [kind for kind in samples.samples if kind.startswith('limb_width_')]
     assert model == model_name
@@ -699,3 +725,15 @@ def test_a_cassini_frame_is_lossy_only_when_its_label_says_so(
         frame, image_id='N0000000000', instrument='coiss_calib_nac', image_path='unused'
     )
     assert settings.lossy_compression is lossy
+
+
+def test_the_twin_is_read_at_the_full_scale_when_the_real_frame_is() -> None:
+    """A real frame with a measured saturated fraction has a twin read at the camera's level."""
+    record = FrameRecord('N1', 'limb', 'nhlorri', 0.1, 's', (0.0, 0.0))
+    assert twin_saturation_level(record) == 4095.0
+
+
+def test_the_twin_saturated_fraction_is_left_out_with_the_real_one() -> None:
+    """A real frame whose bias level is unknown has a twin whose saturation level is unknown too."""
+    record = FrameRecord('N1', 'limb', 'nhlorri', 0.1, 's', (0.0, 0.0), saturation_measured=False)
+    assert np.isnan(twin_saturation_level(record))

@@ -21,7 +21,7 @@ from spindoctor.sim.render.bodies.mesh import render_single_mesh_body
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.boundary import build_nav_params
-from spindoctor.sim.scene.validate import parse_body, parse_scene
+from spindoctor.sim.scene.validate import parse_scene
 from spindoctor.sim.shared.mesh import (
     MeshBodyRender,
     make_irregular_mesh,
@@ -122,7 +122,7 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     render_single_mesh_body(
         img,
-        parse_body(body),
+        lit_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,
@@ -141,9 +141,9 @@ def _render_mesh_body(body: dict[str, Any]) -> NDArrayFloatType:
 _MESH_SPHERE: dict[str, Any] = {
     'name': 'LUMP',
     'shape_model': 'polyhedral_mesh',
-    'semi_a_px': _RADIUS,
-    'semi_b_px': _RADIUS,
-    'semi_c_px': _RADIUS,
+    'semi_a_km': _RADIUS,
+    'semi_b_km': _RADIUS,
+    'semi_c_km': _RADIUS,
     'mesh_lumpiness': 0.0,
     'mesh_n_lat': 48,
     'mesh_n_lon': 96,
@@ -193,9 +193,9 @@ def _pose_scatter_scene(
         'pose_euler_deg': pose_override if pose_override is not None else [10.0, 35.0, 0.0],
         'center_v': 110.0,
         'center_u': 110.0,
-        'semi_a_px': 75.0,
-        'semi_b_px': 55.0,
-        'semi_c_px': 47.5,
+        'semi_a_km': 75.0,
+        'semi_b_km': 55.0,
+        'semi_c_km': 47.5,
     }
     if sigma_deg > 0.0:
         body['pose_scatter'] = {'sigma_deg': sigma_deg}
@@ -226,7 +226,7 @@ def test_pose_scatter_draw_is_returned_with_the_body_info() -> None:
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     _, info = render_single_mesh_body(
         img,
-        parse_body(body),
+        lit_body(body),
         center_v=_CENTER,
         center_u=_CENTER,
         semi_a_px=_RADIUS,
@@ -284,9 +284,9 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
     body_params: dict[str, Any] = {
         'name': 'LUMPY',
         'shape_model': 'polyhedral_mesh',
-        'semi_a_px': 12.0,
-        'semi_b_px': 10.0,
-        'semi_c_px': 9.0,
+        'semi_a_km': 12.0,
+        'semi_b_km': 10.0,
+        'semi_c_km': 9.0,
         'mesh_lumpiness': 0.3,
         'mesh_seed': 5,
         'anti_aliasing': 1.0,
@@ -302,7 +302,7 @@ def test_mesh_anti_aliasing_suppressed_on_oversampled_grid(
     )
     img_os = np.zeros((128, 128), dtype=np.float64)
     scaled = dict(body_params)
-    for axis_key in ('semi_a_px', 'semi_b_px', 'semi_c_px'):
+    for axis_key in ('semi_a_km', 'semi_b_km', 'semi_c_km'):
         scaled[axis_key] = float(cast(float, scaled[axis_key])) * 2
     body_render.render_single_body(
         img_os,

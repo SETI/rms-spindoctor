@@ -433,19 +433,19 @@ def test_shared_modules_import_only_neutral_simulator_modules() -> None:
     )
 
 
-def test_neutral_guard_flags_a_render_import_in_a_simulated_model() -> None:
-    """The neutral-import scanner flags a simulated model importing the driver."""
+def test_neutral_guard_flags_a_render_import_in_a_navigator_model() -> None:
+    """The neutral-import scanner flags a navigator model importing the driver."""
     imports = _non_neutral_sim_imports(
-        'from spindoctor.sim.render import driver\n', package='spindoctor.nav_model.simulated'
+        'from spindoctor.sim.render import driver\n', package='spindoctor.nav_model'
     )
     assert imports == [(1, 'spindoctor.sim.render.driver')]
 
 
-def test_neutral_guard_flags_a_truth_type_import_in_a_simulated_model() -> None:
-    """The neutral-import scanner flags a simulated model importing a truth scene type."""
+def test_neutral_guard_flags_a_truth_type_import_in_a_navigator_model() -> None:
+    """The neutral-import scanner flags a navigator model importing a truth scene type."""
     imports = _non_neutral_sim_imports(
         'from spindoctor.sim.scene.truth_body import Body\n',
-        package='spindoctor.nav_model.simulated',
+        package='spindoctor.nav_model',
     )
     assert imports == [(1, 'spindoctor.sim.scene.truth_body.Body')]
 

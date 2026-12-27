@@ -39,7 +39,6 @@ narrative below the diagram describes each group in turn.
 
       class ObsSnapshotInst {
           <<abstract>>
-          +model_source$
           +from_file(path, *, config=None, extfov_margin_vu=None)*
       }
 
@@ -49,7 +48,7 @@ narrative below the diagram describes each group in turn.
           +name
           +obs
           +metadata
-          +inputs$
+          +applies_to(obs)$ bool
           +create_model()*
           +to_features(context)* list[NavFeature]
           +to_annotations(context)* Annotations
@@ -69,12 +68,6 @@ narrative below the diagram describes each group in turn.
       }
 
       class NavModelBody {
-          +create_model()
-          +to_features(context)
-          +to_annotations(context)
-      }
-
-      class NavModelBodySimulated {
           +create_model()
           +to_features(context)
           +to_annotations(context)
@@ -231,7 +224,6 @@ narrative below the diagram describes each group in turn.
       NavModel <|-- NavModelTitan
 
       NavModelBodyBase <|-- NavModelBody
-      NavModelBodyBase <|-- NavModelBodySimulated
       NavModelRingsBase <|-- NavModelRings
 
       NavTechnique <|-- StarUniqueMatchNav
@@ -381,9 +373,9 @@ predicted-scene generators. Subclasses implement three methods:
   :attr:`~spindoctor.nav_orchestrator.nav_result.NavResult.annotations`.
 
 Concrete subclasses self-register via ``__init_subclass__`` unless they
-opt out with ``_abstract = True``. Each one also sets ``inputs`` to
-``'spice'`` or ``'scene_view'``, and is built only for observations whose
-``model_source`` matches (see :doc:`dev_guide_navigation_models`). The class method
+opt out with ``_abstract = True``. Each one implements the class method
+``applies_to(obs)``, which decides whether it is built for an observation (see
+:doc:`dev_guide_navigation_models`). The class method
 ``instances_for_obs(obs)`` is the per-class hook that
 ``build_models_for_obs`` iterates. Today's concrete subclasses are
 :class:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars` (catalog-driven
@@ -391,9 +383,7 @@ star navigation, one instance per observation),
 :class:`~spindoctor.nav_model.nav_model_body.NavModelBody` (catalog-driven
 per-body silhouette navigation),
 :class:`~spindoctor.nav_model.nav_model_rings.NavModelRings` (catalog-driven
-per-planet ring navigation, on a simulated frame too), the simulated-image sibling
-:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-(rendered from operator-supplied parameters for a polyhedral mesh body), and
+per-planet ring navigation, on a simulated frame too), and
 :class:`~spindoctor.nav_model.nav_model_titan.NavModelTitan` (active whenever
 Titan is in the extended FOV and among the candidate bodies; emits the haze-envelope
 geometry a solar-symmetry fit needs). A real frame draws its candidates from the

@@ -30,7 +30,7 @@ stars (:func:`raw_star_cutouts`).  The kernel is then fitted with
 Usage::
 
     python -m util.star_photometry.voyager_iss_star_limits OUT.jsonl [--per-group 5]
-        [--workers 4] [--limit N] [--only ID ...]
+        [--workers 4] [--limit N] [--only ID ...] [--max-stars N]
     python -m util.star_photometry.voyager_iss_star_limits CUTS.npz --raw-cutouts-from OUT.jsonl
         [--workers 4]
 """
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import json
 import math
 import multiprocessing
@@ -78,6 +79,7 @@ __all__ = [
     'frame_raw_cutouts',
     'geoma_map',
     'geomed_stretch',
+    'geomed_stretch_grid',
     'main',
     'measure',
     'raw_star_cutouts',
@@ -577,11 +579,35 @@ def cleaned_cores(raw: FloatArray, cleaned: FloatArray, raw_vu: FloatArray) -> N
     return flags
 
 
-def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
-    """Return the GEOMED pixels per raw pixel at a GEOMED position.
+def geomed_stretch_grid(mapping: GeomaMap, v: FloatArray, u: FloatArray) -> FloatArray:
+    """Return the GEOMED pixels per raw pixel at GEOMED positions.
 
     The stretch is one over the square root of the area a GEOMED pixel covers in the raw
     frame, from the map's derivatives one pixel either side.
+
+    Parameters:
+        mapping: The GEOMED-to-raw map.
+        v: The GEOMED lines.
+        u: The GEOMED samples, of the same shape.
+
+    Returns:
+        The stretch at each position, NaN where the map is undefined.
+    """
+    flat_v, flat_u = np.ravel(v), np.ravel(u)
+
+    def raw(dv: float, du: float) -> FloatArray:
+        return mapping(np.column_stack([flat_v + dv, flat_u + du]))
+
+    jac_v = (raw(1.0, 0.0) - raw(-1.0, 0.0)) / 2.0
+    jac_u = (raw(0.0, 1.0) - raw(0.0, -1.0)) / 2.0
+    area = np.abs(jac_v[:, 0] * jac_u[:, 1] - jac_v[:, 1] * jac_u[:, 0])
+    with np.errstate(divide='ignore'):
+        stretch = np.where(area > 0.0, 1.0 / np.sqrt(area), np.nan)
+    return stretch.reshape(np.shape(v))
+
+
+def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
+    """Return the GEOMED pixels per raw pixel at one GEOMED position.
 
     Parameters:
         mapping: The GEOMED-to-raw map.
@@ -589,14 +615,9 @@ def geomed_stretch(mapping: GeomaMap, v: float, u: float) -> float:
         u: The GEOMED sample.
 
     Returns:
-        The stretch, or NaN where the map is undefined.
+        The stretch (:func:`geomed_stretch_grid`), or NaN where the map is undefined.
     """
-    points = np.array([[v + 1, u], [v - 1, u], [v, u + 1], [v, u - 1]], dtype=np.float64)
-    raw = mapping(points)
-    jac_v = (raw[0] - raw[1]) / 2.0
-    jac_u = (raw[2] - raw[3]) / 2.0
-    area = abs(jac_v[0] * jac_u[1] - jac_v[1] * jac_u[0])
-    return float(1.0 / math.sqrt(area)) if area > 0 else math.nan
+    return float(geomed_stretch_grid(mapping, np.array([v]), np.array([u]))[0])
 
 
 @dataclass(frozen=True)
@@ -1017,7 +1038,7 @@ def _core_positions(stars: list[dict[str, Any]], *, width_stars: bool) -> FloatA
     return np.array(positions, dtype=np.float64)
 
 
-def measure(frame: FrameInput) -> dict[str, Any]:
+def measure(frame: FrameInput, *, max_stars: int = DEEP_MAX_STARS) -> dict[str, Any]:
     """Measure one Voyager ISS frame (the pool worker).
 
     Each measured star's record also carries ``core_cleaned``: whether the archive's
@@ -1030,11 +1051,13 @@ def measure(frame: FrameInput) -> dict[str, Any]:
 
     Parameters:
         frame: The frame.
+        max_stars: The catalog's star budget; a frame whose search reaches it is marked
+            ``budget_reached``.
 
     Returns:
         The frame's record.
     """
-    config = deep_config(DEEP_MAX_STARS)
+    config = deep_config(max_stars)
     obs = ObsVoyagerISS.from_file(frame.path, config=config)
     cleaned = _image(frame.path.replace(_GEOMED, _CLEANED))
     mapping = geoma_map(Path(frame.path.replace(_GEOMED, _GEOMA)))
@@ -1085,6 +1108,12 @@ def main() -> None:
     parser.add_argument('--only', nargs='*', default=[], help='Measure only these image IDs')
     parser.add_argument('--list', action='store_true', help='Print the sample and stop')
     parser.add_argument(
+        '--max-stars',
+        type=int,
+        default=DEEP_MAX_STARS,
+        help='The catalog star budget (a frame whose search reaches it is marked budget_reached)',
+    )
+    parser.add_argument(
         '--width-summary',
         action='store_true',
         help='Print the star-width summary of the OUT records and stop',
@@ -1112,7 +1141,9 @@ def main() -> None:
         for f in frames:
             print(f.image_id, f.camera, f.filter_name, f.texp, f.mode, f.extra['target'])
         return
-    run_frames(frames, measure, args.out, workers=args.workers)
+    run_frames(
+        frames, functools.partial(measure, max_stars=args.max_stars), args.out, workers=args.workers
+    )
 
 
 if __name__ == '__main__':

@@ -23,9 +23,7 @@ bodies:
   - name: RHEA
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 45.0
-    semi_b_px: 45.0
-    semi_c_px: 45.0
+    range_km: 2827752.2726721624
 sun:
   illumination_angle: 25.0
   phase_angle: 30.0

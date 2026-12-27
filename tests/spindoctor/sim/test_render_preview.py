@@ -22,9 +22,9 @@ def _scene() -> dict[str, Any]:
         'name': 'B',
         'center_v': 30.3,
         'center_u': 22.6,
-        'semi_a_px': 13.0,
-        'semi_b_px': 12.0,
-        'semi_c_px': 12.0,
+        'semi_a_km': 13.0,
+        'semi_b_km': 12.0,
+        'semi_c_km': 12.0,
     }
     return frame_scene(
         size=(64, 48),

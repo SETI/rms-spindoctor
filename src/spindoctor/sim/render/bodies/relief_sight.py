@@ -158,7 +158,7 @@ class _SightLines:
         view: The unit direction toward the observer, its ``x`` and ``z`` components
             in the field's frame (its ``y`` component is 0).  Used when ``rays`` is None.
         rays: The lines of sight, each with its own direction, or None for lines all
-            /seti/newnav/capped-run.sh parallel to ``view``.
+            parallel to ``view``.
     """
 
     def __init__(

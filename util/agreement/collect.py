@@ -5,7 +5,7 @@ pipeline in-process and writes one JSON line per scene: the planted
 (offset_v, offset_u) truth, the scene's geometry angles, and every
 per-technique result from each configured run.  Single-body compositions
 navigate once with every model; the multi_body composition navigates once
-per body (``only_models='body_sim:<NAME>'``) so each body contributes its
+per body (``only_models='body:<NAME>'``) so each body contributes its
 own limb/disc estimates; ring-bearing compositions add a blob-only run
 (``only_techniques=['BodyBlobNav']``) to supply an extra estimator that
 never touches the shared gradient/DT products.
@@ -119,8 +119,8 @@ def _runs_for_family(family: str) -> list[dict[str, Any]]:
     """
     if family == 'multi_body':
         return [
-            {'key': 'body:RHEA', 'only_models': 'body_sim:RHEA', 'only_techniques': '*'},
-            {'key': 'body:DIONE', 'only_models': 'body_sim:DIONE', 'only_techniques': '*'},
+            {'key': 'body:RHEA', 'only_models': 'body:RHEA', 'only_techniques': '*'},
+            {'key': 'body:DIONE', 'only_models': 'body:DIONE', 'only_techniques': '*'},
         ]
     runs: list[dict[str, Any]] = [{'key': 'full', 'only_models': '*', 'only_techniques': '*'}]
     if 'ring' in family:

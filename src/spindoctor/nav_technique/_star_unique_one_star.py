@@ -142,7 +142,7 @@ def lone_star_hypotheses(
         peak_factor: Factor below the expected peak at which a star is absent.
         absent_stars_needed: Absent stars that refute an offset.
         box_half_px: Half-width of the box :func:`source_peak` searches.
-        missing_mask_ext: ``True`` where a pixel of the extended field of view is missing.
+        missing_mask_ext: ``True`` where a pixel of the extended field of view is unread.
         max_background_spread: Largest ratio of a source's background spread to its peak
             when the background is not clear sky.
         max_peak_per_snr: Largest peak per unit of predicted SNR, in the image's units,
@@ -158,7 +158,9 @@ def lone_star_hypotheses(
         others = [f for f in ranked if f is not star]
         for source_vu in found:
             offset_vu = (source_vu[0] - pred_v, source_vu[1] - pred_u)
-            peak = source_peak(image_ext, source_vu, box_half_px=box_half_px)
+            peak = source_peak(
+                image_ext, source_vu, box_half_px=box_half_px, missing_mask_ext=missing_mask_ext
+            )
             scale = None if snr <= 0.0 or photometry_saturated(star) else peak / snr
             absent = absent_stars(
                 image_ext,
@@ -193,6 +195,7 @@ def lone_star_hypotheses(
                         max_spread_ratio=max_background_spread,
                         noise_sigma=noise_sigma,
                         box_half_px=box_half_px,
+                        missing_mask_ext=missing_mask_ext,
                     ),
                     refutation=refutation,
                 )

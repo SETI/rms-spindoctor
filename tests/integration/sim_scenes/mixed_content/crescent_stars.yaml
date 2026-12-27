@@ -35,6 +35,10 @@ exposure_sec: 0.68
 # The pointing error is the size real NAC frames carry, halved for the summed pixels
 # and pointing down and to the right, and the twist is the NAC's measured 0.0115
 # degrees, unfit, as the camera ships.
+#
+# Tethys takes the body-shape table's radii by name, and its range, 737,493 km, puts the
+# disc's mean radius at the 60 px (summed pixels) spanned by a 504 km radius at the
+# former range of 700,000 km.
 artifacts:
   instrument_defaults: true
 detector:
@@ -44,11 +48,8 @@ bodies:
   - name: TETHYS
     center_v: 290.0
     center_u: 230.0
-    semi_a_px: 60.0
-    semi_b_px: 60.0
-    semi_c_px: 60.0
     normal_albedo: 0.234
-    range_km: 700000.0
+    range_km: 737493.0
 sun:
   illumination_angle: 250.0
   phase_angle: 135.0

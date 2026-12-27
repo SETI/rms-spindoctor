@@ -19,7 +19,6 @@ import pytest
 from spindoctor.sim.shared.body_view import BodyView, sight_turn
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
-    ellipsoid_coverage,
     ellipsoid_emission_cosines,
     ellipsoid_image_normals,
     project_ellipsoid,
@@ -290,19 +289,6 @@ def test_normals_are_unit_length_at_every_pixel() -> None:
     normal_v, normal_u, normal_z = ellipsoid_image_normals(_tilted_body())
     length = np.sqrt(normal_v**2 + normal_u**2 + normal_z**2)
     np.testing.assert_allclose(length, 1.0, rtol=0.0, atol=1e-12)
-
-
-def test_coverage_is_the_share_of_subpixels_inside_the_limb() -> None:
-    """A limb pixel's coverage is the share of its 4 by 4 subpixel centers inside the limb.
-
-    The radius-10 circle is centered at (16.0, 16.5), so its right limb runs through the
-    middle of column 26 on row 16: the subpixel centers at u = 26.125 and 26.375 lie
-    inside it, and those at 26.625 and 26.875 outside, on each of the four subrows.
-    """
-    projection = project_ellipsoid(
-        (32, 32), (16.0, 16.5), 10.0, semi_b_px=10.0, semi_c_px=10.0, anti_aliasing=1.0
-    )
-    assert float(ellipsoid_coverage(projection)[16, 26]) == 0.5
 
 
 def test_an_emission_cosine_follows_the_pixels_line_of_sight_off_the_body() -> None:

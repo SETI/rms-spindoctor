@@ -82,7 +82,7 @@ from spindoctor.config import DEFAULT_CONFIG, Config
 from spindoctor.config.sections_rings import RingCatalog, RingFeatureEntry, RingModeEntry
 from spindoctor.schema import Layer
 from spindoctor.sim.scene.idealized_ring import IdealizedRingFeatureEntry, IdealizedRingSystem
-from spindoctor.sim.shared.ring import RingOrbit, ring_length_px, ring_orbit
+from spindoctor.sim.shared.ring import RingOrbit, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.support.time import et_to_utc, utc_to_et
 
@@ -450,8 +450,8 @@ def _feature_entry(
         """
         if block is None:
             return None
-        sigma_a = ring_length_px(block.sigma_a_px, block.sigma_a_km, km_per_pixel=km_per_pixel)
-        sigma_ae = ring_length_px(block.sigma_ae_px, block.sigma_ae_km, km_per_pixel=km_per_pixel)
+        sigma_a = None if block.sigma_a_km is None else block.sigma_a_km / km_per_pixel
+        sigma_ae = None if block.sigma_ae_km is None else block.sigma_ae_km / km_per_pixel
         if sigma_a is None and sigma_ae is None and block.sigma_long_peri_deg is None:
             return None
         peri_px = abs(edge_orbit.ae) * math.radians(float(block.sigma_long_peri_deg or 0.0))
@@ -612,8 +612,8 @@ def scene_ring_occlusion_config(
         km_per_pixel: The ring system's scale, in km per ring-plane pixel.
 
     Returns:
-        A new configuration made of ``config``'s overrides, with the same override files
-        reported, and a layer that sets ``sky.titan.navigation.ring_occlusion_radii_km``.
+        A new configuration holding every layer of ``config``, with the same override files
+        reported, and then a layer that sets ``sky.titan.navigation.ring_occlusion_radii_km``.
     """
     inner = math.inf
     outer = -math.inf
@@ -628,4 +628,4 @@ def scene_ring_occlusion_config(
         {'sky': {'titan': {'navigation': {'ring_occlusion_radii_km': list(annulus)}}}},
         'scene ring extent',
     )
-    return Config(overrides=(*config._overrides, layer), override_paths=config.override_paths)
+    return config.with_layer(layer)

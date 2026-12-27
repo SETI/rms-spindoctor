@@ -111,9 +111,10 @@ bodies:
   - name: IAPETUS
     center_v: 560.0
     center_u: 430.0
-    semi_a_px: 126.0
-    semi_b_px: 126.0
-    semi_c_px: 126.0
+    range_km: 971552.0835801773
+    semi_a_km: 734.5
+    semi_b_km: 734.5
+    semi_c_km: 734.5
     normal_albedo: 0.178
 sun:
   illumination_angle: 250.0

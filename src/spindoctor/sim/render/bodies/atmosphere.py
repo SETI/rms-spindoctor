@@ -276,20 +276,21 @@ class AtmosphereSpec:
 
 
 def atmosphere_spec_from_block(
-    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid
+    atmosphere: BodyAtmosphere | None, *, grid: RenderGrid, km_per_pixel: float
 ) -> AtmosphereSpec | None:
     """Build an :class:`AtmosphereSpec` from a body's ``atmosphere`` block.
 
     Returns None when the body carries no atmosphere, so a body without the
-    block never enters the haze path.  Pixel lengths are scaled to the render
-    grid through ``grid``, as the body's axes are.  An optional key that
-    the block leaves out takes its default.  A block that sets a haze model is
+    block never enters the haze path.  The block's km lengths divide by the km spanned by one
+    render pixel, as the body's axes do.  An optional key left out of
+    the block takes its default.  A block that sets a haze model is
     resolved into the column's keys first (see
     :func:`~spindoctor.sim.render.bodies.titan_haze.resolve_model_atmosphere`).
 
     Parameters:
         atmosphere: One body's ``atmosphere`` block, or None.
         grid: The render grid the haze is drawn on.
+        km_per_pixel: The km spanned by one render pixel at the body.
 
     Returns:
         The spec on the render grid, or None for a body without an atmosphere.
@@ -300,19 +301,19 @@ def atmosphere_spec_from_block(
     """
     if atmosphere is None:
         return None
-    if atmosphere.scale_height_px is None or atmosphere.tau_ref is None:
+    if atmosphere.scale_height_km is None or atmosphere.tau_ref is None:
         raise ValueError('a named haze is resolved into its column before it is drawn')
-    detached = atmosphere.detached_px
+    detached = atmosphere.detached_km
     return AtmosphereSpec(
-        scale_height_px=grid.to_render(atmosphere.scale_height_px),
+        scale_height_px=atmosphere.scale_height_km / km_per_pixel,
         tau_ref=atmosphere.tau_ref,
-        ref_altitude_px=grid.to_render(value_or(atmosphere.ref_altitude_px, 0.0)),
+        ref_altitude_px=value_or(atmosphere.ref_altitude_km, 0.0) / km_per_pixel,
         g=value_or(atmosphere.g, 0.0),
         g2=value_or(atmosphere.g2, 0.0),
         g2_fraction=value_or(atmosphere.g2_fraction, 0.0),
-        detached_px=(grid.to_render(detached) if detached is not None else None),
+        detached_px=(detached / km_per_pixel if detached is not None else None),
         albedo=value_or(atmosphere.albedo, DEFAULT_HAZE_ALBEDO),
-        structure=haze_structure_from_block(atmosphere, grid=grid),
+        structure=haze_structure_from_block(atmosphere, grid=grid, km_per_pixel=km_per_pixel),
     )
 
 
@@ -611,9 +612,8 @@ def apply_atmosphere(
     multiple = _multiple_table(spec, phase_angle)
     # The whole disc carries haze, because the column down to the surface is never
     # zero, and the halo reaches as far out as the detached shell does.
-    size_v, size_u = out.shape
     box = HazeBox.around(
-        (size_v, size_u),
+        out.shape,
         center_v=center_v,
         center_u=center_u,
         geometry=EllipsoidGeometry(
@@ -635,7 +635,6 @@ def apply_atmosphere(
     bands = HazeBands.of(box, outline_box)
     if not bands.disc.any() and not bands.above_limb.any():
         return _clear_layers(out, emission, transmission)
-
     columns = HazeColumns.build(
         spec,
         box,
@@ -644,15 +643,8 @@ def apply_atmosphere(
         r_mean=r_mean,
         illumination_angle=illumination_angle,
     )
-    out_box = out[box.rows, box.cols]
-    emission_box = emission[box.rows, box.cols]
-    if bands.disc.any():
-        columns.disc(out_box, outline_box, bands.disc)
-    if bands.above_limb.any():
-        columns.above_limb(
-            out_box, outline_box, (emission_box, transmission[box.rows, box.cols]), bands
-        )
-    columns.structure(out_box, outline_box, emission_box)
+    layers = (out[box.rows, box.cols], emission[box.rows, box.cols])
+    _evaluate_haze(columns, bands, outline_box, (*layers, transmission[box.rows, box.cols]))
     return AtmosphereLayers(
         disc=out,
         halo=HaloScreen(
@@ -663,6 +655,30 @@ def apply_atmosphere(
             mask=bands.halo,
         ),
     )
+
+
+def _evaluate_haze(
+    columns: HazeColumns,
+    bands: HazeBands,
+    outline_box: NDArrayFloatType,
+    layers: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> None:
+    """Evaluate the haze over the disc, above the limb, and as disc-side structure.
+
+    Parameters:
+        columns: The haze columns of the body's bounding box.
+        bands: The box's pixels by compositing role.
+        outline_box: The fraction of each pixel the body's solid outline covers, over
+            the box.
+        layers: The box's views of the disc radiance, the halo screen's emission, and the
+            halo screen's transmission; each is updated in place.
+    """
+    out_box, emission_box, transmission_box = layers
+    if bands.disc.any():
+        columns.disc(out_box, outline_box, bands.disc)
+    if bands.above_limb.any():
+        columns.above_limb(out_box, outline_box, (emission_box, transmission_box), bands)
+    columns.structure(out_box, outline_box, emission_box)
 
 
 def _clear_layers(

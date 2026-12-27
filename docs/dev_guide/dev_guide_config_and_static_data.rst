@@ -842,24 +842,24 @@ scene that renders such a body at another phase angle follows the law. The oppos
 of a scene is normalized to 1 at zero phase. The geometric albedo is therefore reproduced
 only at zero phase.
 
-**Minnaert curves.** A row may carry a ``minnaert_curve`` block, a
-:class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve`, in place of a phase
-curve. A row carries one or the other. Its keys are the Minnaert exponent ``minnaert_k``, a
-list of phase bins, the smallest and largest phase the frames measured, the band, the
-wavelength, and the citation. Each bin holds its phase range, the coefficient ``K`` (the
-disc's I/F at normal incidence and emission, the law's coefficient), and the number of
-frames behind it. A load refuses a block with no bin, a bin whose lower edge is not below
-its upper edge, bins that overlap, and a measured range that does not lie in the first and
-last bins. A body that is a row with a curve and leaves its law out draws the Minnaert law
-at the curve's exponent, with ``K`` linear in phase between the bin centers. Outside the
-centers of the first and last bins, ``K`` holds the end bin's value inside the measured
-range. A phase outside the measured range is refused (see :ref:`the simulator guide <sim-minnaert-curves>`), since
-the curve is not extended beyond the frames. A body that states its own law other than the
-curve's, or its own ``normal_albedo``, is drawn as stated. The curve is used unchanged in
-every filter and on every camera, whatever its own band.
+**Minnaert curves.** A row may carry a ``minnaert_curves`` list, in place of a phase
+curve. A row carries one or the other. The list has one
+:class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve` for each passband. A curve's
+keys are the Minnaert exponent ``minnaert_k``, a list of phase bins, the smallest and largest
+phase the frames measured, the band, the effective wavelength ``wavelength_nm`` of the
+passband the frames were taken in, the ``cameras`` the frames come from, the citation, and
+``default``. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at normal
+incidence and emission, the law's coefficient), and the number of frames behind it. A load
+refuses a list with no curve, a curve with no bin, a bin whose lower edge is not below its
+upper edge, bins that overlap, a measured range that does not lie in the first and last bins,
+two curves of one wavelength, and a list in which the number of curves that set ``default`` is
+not one. A scene takes the curve whose ``wavelength_nm`` is nearest the effective wavelength
+of its camera and filter, and the default curve when its camera or filter has none (see the
+:ref:`simulator guide <sim-minnaert-curves>`). The ``cameras`` key records provenance and
+does not choose the curve.
 
-Saturn's curve is the disc photometry measured in issue 1672 on Cassini ISS frames of the
-planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
+Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
+of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
 degrees. The first 45 frames, 5 for each bin to 135 degrees, are wide-angle frames of the
 whole disc. The other 22 are narrow-angle and wide-angle frames of a lit crescent, chosen
 from the geometry summary tables for a phase of at least 118 degrees and pixels lit under 85

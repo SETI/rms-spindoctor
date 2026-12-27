@@ -33,7 +33,7 @@ from spindoctor.sim.instruments.navigator_link import (
     scene_camera_block,
 )
 from spindoctor.sim.instruments.resolvers import (
-    default_sun_distance_body,
+    default_sun_distance_body_or_none,
     has_surface_scale,
     resolve_frame_rad_per_px,
 )
@@ -368,7 +368,7 @@ def sun_effective_values(scene: Mapping[str, Any]) -> dict[str, Any]:
         )
         return {
             'distance_au': distance_au,
-            'distance_body': distance_body or default_sun_distance_body(typed.instrument),
+            'distance_body': distance_body or default_sun_distance_body_or_none(typed.instrument),
         }
     except (SimSceneValidationError, ValueError):
         return {}

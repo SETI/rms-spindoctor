@@ -24,8 +24,9 @@ bodies:
     normal_albedo: 0.47
     center_v: 104.5
     center_u: 64.5
-    semi_a_px: 0.4
-    semi_b_px: 0.4
+    range_km: 1666651.634187915
+    semi_a_km: 4.0
+    semi_b_km: 4.0
     navigable: false
 sun:
   illumination_angle: 20.0

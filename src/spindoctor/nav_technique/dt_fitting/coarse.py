@@ -2,12 +2,12 @@
 
 The first stage of the shared DT pipeline -- render the model polyline to a
 binary mask, find the best integer shift against the image edge mask, and
-classify each vertex by gradient polarity.
+classify each vertex by gradient polarity.  The search repeated over model
+rotations is in :mod:`~spindoctor.nav_technique.dt_fitting.coarse_rotation`.
 """
 
 import math
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import cast
 
 import numpy as np
@@ -15,7 +15,6 @@ import numpy as np
 from spindoctor.nav_technique.dt_fitting.constants import (
     DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 )
-from spindoctor.nav_technique.dt_fitting.transforms import _rotate_directions, _rotate_vertices
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -25,18 +24,9 @@ __all__ = [
     'coarse_ncc_search',
     'coarse_ncc_search_scored',
     'coarse_polarity_search_scored',
-    'coarse_search_over_rotation',
     'edge_strength_score',
     'polarity_filter',
-    'rotation_seed_angles_rad',
 ]
-
-_COARSE_SHIFT_SPACING_PX = 1.0
-"""Spacing of the integer coarse search's shift grid, in pixels.
-
-The rotation seed's angle grid is sized against it; see
-:func:`rotation_seed_angles_rad`.
-"""
 
 
 def _validate_search_window(search_window_vu: tuple[int, int]) -> tuple[int, int]:
@@ -92,12 +82,78 @@ class CoarseSearchResult:
             detected edge underneath it.
         rotation_rad: The model rotation, in radians about the search's pivot,
             at which ``offset_vu`` was found.  ``0.0`` from every plain search;
-            :func:`coarse_search_over_rotation` sets it to the winning angle.
+            :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation`
+            sets it to the winning angle.
+        read_share: With a read mask, the share of the model that counts at
+            ``offset_vu``: the vertices that count over all the vertices or, for a
+            search over the rasterized model, the pixels that count over all its
+            pixels; ``0.0`` from a search without one.
+        max_read_share: With a read mask, the largest such share at any shift the
+            search scored; ``0.0`` from a search without one.
     """
 
     offset_vu: tuple[int, int]
     score: float
     rotation_rad: float = 0.0
+    read_share: float = 0.0
+    max_read_share: float = 0.0
+
+
+def _best_supported_shift(
+    shifts: list[tuple[int, float, int, int]],
+    min_support_fraction: float,
+    n_points: int,
+    *,
+    min_read_share: float = 0.0,
+) -> tuple[int, int, float, float, float]:
+    """Pick the winning shift among those with enough counted vertices.
+
+    With a read mask the minimum support is a fraction of the largest number of vertices
+    that count at any shift of the window, which is known only after every shift is seen,
+    so a search records ``(count, score, dv, du)`` for each shift it scores and this
+    picks the winner afterward.  A shift is eligible if its count is at least
+    ``min_support_fraction`` times the largest count and at least ``min_read_share``
+    of the model's points; the highest score wins, ties going to the smaller
+    ``(|dv| + |du|, |dv|, dv, du)``.
+
+    Parameters:
+        shifts: ``(count, score, dv, du)`` for every shift with a counted vertex.
+        min_support_fraction: The fraction of the largest count a shift needs.
+        n_points: The number of points in the model the counts are taken over.
+        min_read_share: The smallest share of the ``n_points`` that must count at a
+            shift for it to be eligible.
+
+    Returns:
+        ``(dv, du, score, read_share, max_read_share)``: the winner, the share of the
+        model that counts at it, and the largest share at any shift;
+        ``(0, 0, -1.0, 0.0, 0.0)`` when ``shifts`` is empty.
+    """
+    best_dv = 0
+    best_du = 0
+    best_score = -1.0
+    best_count = 0
+    best_key = (math.inf, math.inf, math.inf, math.inf)
+    if not shifts:
+        return best_dv, best_du, best_score, 0.0, 0.0
+    max_count = max(count for count, _, _, _ in shifts)
+    min_support = max(min_support_fraction * float(max_count), min_read_share * float(n_points))
+    for count, score, dv, du in shifts:
+        if float(count) < min_support:
+            continue
+        key = (abs(dv) + abs(du), abs(dv), dv, du)
+        if score > best_score or (score == best_score and key < best_key):
+            best_score = score
+            best_key = key
+            best_dv = dv
+            best_du = du
+            best_count = count
+    return (
+        best_dv,
+        best_du,
+        best_score,
+        float(best_count) / float(n_points),
+        float(max_count) / float(n_points),
+    )
 
 
 def coarse_ncc_search(
@@ -105,6 +161,7 @@ def coarse_ncc_search(
     polyline_mask: NDArrayBoolType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
 ) -> tuple[int, int]:
     """Return the integer offset that maximizes the normalized overlap of two masks.
@@ -123,7 +180,8 @@ def coarse_ncc_search(
     because it fully cancels the in-bounds-count advantage, at the cost of
     over-rewarding shifts with very few surviving vertices.  That failure
     mode is closed by the minimum-support guard: a shift whose in-bounds
-    vertex fraction falls below ``min_support_fraction`` is ineligible, so a
+    vertex fraction falls below ``min_support_fraction`` is ineligible (with a read
+    mask, the fraction is of the most vertices that count at any shift), so a
     perfect score on a handful of edge-pixel stragglers cannot beat a dense
     well-supported match (see :data:`DEFAULT_COARSE_MIN_SUPPORT_FRACTION`).
 
@@ -137,11 +195,19 @@ def coarse_ncc_search(
             ``edge_mask``.  Must have the same shape as ``edge_mask``.
         search_window_vu: ``(margin_v, margin_u)`` non-negative integers
             bounding the search range in v and u.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
         min_support_fraction: Minimum fraction of the polyline's vertices
-            that must remain in bounds after a candidate shift for that
-            shift to be eligible.  The zero shift keeps every mask vertex
-            in bounds, so with any value at most 1.0 at least one candidate
-            is always eligible when the window includes the origin.
+            that must count after a candidate shift for that shift to be
+            eligible.  Without ``read_mask`` the fraction is of every vertex, and the
+            zero shift keeps every mask vertex in bounds, so with any value at most
+            1.0 at least one candidate is always eligible when the window includes the
+            origin.  With ``read_mask`` it is of the largest number of vertices that
+            count at any shift of the window, so a polyline lying mostly on unread
+            pixels still has eligible shifts.
 
     Returns:
         ``(dv, du)`` integer offset pair at the peak.
@@ -157,6 +223,7 @@ def coarse_ncc_search(
         edge_mask,
         polyline_mask,
         search_window_vu,
+        read_mask=read_mask,
         min_support_fraction=min_support_fraction,
     ).offset_vu
 
@@ -166,7 +233,9 @@ def coarse_ncc_search_scored(
     polyline_mask: NDArrayBoolType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Run :func:`coarse_ncc_search` and also report the winning peak's score.
 
@@ -180,7 +249,13 @@ def coarse_ncc_search_scored(
         edge_mask: See :func:`coarse_ncc_search`.
         polyline_mask: See :func:`coarse_ncc_search`.
         search_window_vu: See :func:`coarse_ncc_search`.
+        read_mask: See :func:`coarse_ncc_search`.
         min_support_fraction: See :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the model's pixels
+            that must count at a shift for it to be eligible, on top of
+            ``min_support_fraction``;
+            :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation`
+            passes its floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak offset and its match
@@ -221,6 +296,7 @@ def coarse_ncc_search_scored(
     # can score a perfect 1.0 from a few edge-pixel stragglers; requiring
     # at least this many survivors keeps such shifts out of the running.
     min_support = min_support_fraction * float(poly_vs.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -233,11 +309,15 @@ def coarse_ncc_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = poly_us + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 # Too few vertices survive this shift for the match
                 # fraction to be trustworthy; the candidate is ineligible.
                 continue
@@ -249,13 +329,26 @@ def coarse_ncc_search_scored(
             # more vertices in bounds.  This is not the binary NCC (which
             # would divide by ``sqrt(sv.size)``); see the docstring.
             score = float(edge_f[sv, su].sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
+    read_share = max_read_share = 0.0
+    if read_mask is not None:
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, poly_vs.size, min_read_share=min_read_share
+        )
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=max(best_score, 0.0),
+        read_share=read_share,
+        max_read_share=max_read_share,
+    )
 
 
 def coarse_polarity_search_scored(
@@ -265,7 +358,9 @@ def coarse_polarity_search_scored(
     normals_vu: NDArrayFloatType,
     search_window_vu: tuple[int, int],
     *,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by polarity-weighted edge overlap.
 
@@ -330,9 +425,19 @@ def coarse_polarity_search_scored(
             internally.
         search_window_vu: ``(margin_v, margin_u)`` non-negative integers
             bounding the search range in v and u.
-        min_support_fraction: Minimum fraction of the polyline's vertices
-            that must remain in bounds after a candidate shift for that
-            shift to be eligible.  See :func:`coarse_ncc_search`.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
+        min_support_fraction: Minimum fraction of the vertices that must count after a
+            candidate shift for that shift to be eligible, taken of the largest number
+            that count at any shift of the window when ``read_mask`` is given.  See
+            :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the vertices that must
+            count at a shift for it to be eligible, on top of ``min_support_fraction``;
+            :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation`
+            passes its floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its
@@ -380,7 +485,8 @@ def coarse_polarity_search_scored(
     unit_n_u = norms[:, 1] / safe_len
     grad_v_img = image_gradient_vu[:, :, 0]
     grad_u_img = image_gradient_vu[:, :, 1]
-    min_support = min_support_fraction * float(n_vertices)
+    min_support = min_support_fraction * float(base_v.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -393,11 +499,15 @@ def coarse_polarity_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = base_u + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 continue
             on_edge = edge_mask[sv, su]
             gv = grad_v_img[sv, su]
@@ -409,13 +519,26 @@ def coarse_polarity_search_scored(
             cos_theta = (unit_n_v[valid] * gv + unit_n_u[valid] * gu) / safe_grad
             weight = np.where(on_edge, np.maximum(cos_theta, 0.0), 0.0)
             score = float(weight.sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=max(best_score, 0.0))
+    read_share = max_read_share = 0.0
+    if read_mask is not None:
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, base_v.size, min_read_share=min_read_share
+        )
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=max(best_score, 0.0),
+        read_share=read_share,
+        max_read_share=max_read_share,
+    )
 
 
 @dataclass(frozen=True)
@@ -510,13 +633,14 @@ def edge_strength_score(
     offset_vu: tuple[int, int],
     *,
     valid_mask: NDArrayBoolType | None = None,
+    read_mask: NDArrayBoolType | None = None,
 ) -> float:
     """Return the edge-strength score of one integer shift.
 
     The same quantity :func:`coarse_edge_strength_search_scored` maximizes: the
     sum over model vertices landing on a counted edge pixel of ``|g . n|``,
-    divided by the total vertex count.  A caller uses it to ask how strong the
-    edges under a seed chosen some other way are, against the strongest the
+    divided by the number of vertices that count at the shift.  A caller uses it to ask
+    how strong the edges under a seed chosen some other way are, against the strongest the
     search window offers.
 
     Parameters:
@@ -526,6 +650,8 @@ def edge_strength_score(
         normals_vu: ``(N, 2)`` model normals, either sign, any length.
         offset_vu: ``(dv, du)`` integer shift to score.
         valid_mask: Optional ``(H, W)`` mask of pixels whose edges may count.
+        read_mask: Optional ``(H, W)`` mask of valid pixels; the score is taken over the
+            vertices that land on one at the shift.
 
     Returns:
         The score, ``0.0`` for an empty polyline.
@@ -544,13 +670,17 @@ def edge_strength_score(
     shifted_v = terms.base_v + int(offset_vu[0])
     shifted_u = terms.base_u + int(offset_vu[1])
     valid = (shifted_v >= 0) & (shifted_v < height) & (shifted_u >= 0) & (shifted_u < width)
+    if read_mask is not None:
+        valid &= read_mask[np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)]
+    if not valid.any():
+        return 0.0
     sv = shifted_v[valid]
     su = shifted_u[valid]
     projected = (
         terms.unit_n_v[valid] * terms.strength_v[sv, su]
         + terms.unit_n_u[valid] * terms.strength_u[sv, su]
     )
-    return float(np.abs(projected).sum()) / float(n_vertices)
+    return float(np.abs(projected).sum()) / float(sv.size)
 
 
 def coarse_edge_strength_search_scored(
@@ -561,7 +691,9 @@ def coarse_edge_strength_search_scored(
     search_window_vu: tuple[int, int],
     *,
     valid_mask: NDArrayBoolType | None = None,
+    read_mask: NDArrayBoolType | None = None,
     min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
+    min_read_share: float = 0.0,
 ) -> CoarseSearchResult:
     """Integer coarse search scored by the strength of the edges the model lands on.
 
@@ -581,9 +713,9 @@ def coarse_edge_strength_search_scored(
     polarity-blind (a ring edge can be brighter on either side), the projection
     discounts an edge crossing the model at an angle, and the magnitude lets
     the cataloged step outweigh any number of faint texture edges.  The score
-    of a shift is the sum of those weights divided by the total vertex count,
-    so a shift that pushes model vertices off the image or off ``valid_mask``
-    simply loses their contribution.
+    of a shift is the sum of those weights divided by the number of vertices that count,
+    so a shift that pushes model vertices off the image or off ``read_mask`` simply
+    leaves them out of the count.
 
     ``valid_mask`` excludes pixels whose gradient is not a property of the
     scene: the boundary between the sensor and the zero-padded margin of the
@@ -591,8 +723,9 @@ def coarse_edge_strength_search_scored(
     parallel to it would otherwise lock onto the frame border.
 
     Eligibility and tie-breaking follow :func:`coarse_ncc_search`: a shift that
-    keeps fewer than ``min_support_fraction`` of the vertices inside the array
-    is skipped, and ties go to the smaller ``(|dv| + |du|, |dv|, dv, du)``.
+    counts fewer than ``min_support_fraction`` of the vertices
+    (of the most that count at any shift, with a read mask) is skipped, and ties go to
+    the smaller ``(|dv| + |du|, |dv|, dv, du)``.
     The reported :attr:`CoarseSearchResult.score` is the winning shift's
     plain per-vertex match fraction (the fraction of its in-bounds vertices
     on a detected edge pixel that ``valid_mask`` admits; a vertex on an
@@ -615,9 +748,18 @@ def coarse_edge_strength_search_scored(
             bounding the search range in v and u.
         valid_mask: Optional ``(H, W)`` boolean mask of pixels whose edges may
             contribute; ``None`` admits every pixel.
-        min_support_fraction: Minimum fraction of the vertices that must stay
-            inside the array for a shift to be eligible.  See
-            :func:`coarse_ncc_search`.
+        read_mask: Optional ``(H, W)`` mask of valid pixels (see
+            :func:`read_gradient_mask`).  A vertex counts at a shift only if it lands on
+            a valid pixel there; the score is taken over the counted vertices and the
+            minimum support applies to their number.  ``None`` counts every vertex
+            inside the array.
+        min_support_fraction: Minimum fraction of the vertices that must count for a
+            shift to be eligible, taken of the largest number that count at any shift of
+            the window when ``read_mask`` is given.  See :func:`coarse_ncc_search`.
+        min_read_share: With ``read_mask``, the smallest share of the vertices that must
+            count at a shift for it to be eligible, on top of ``min_support_fraction``;
+            :func:`~spindoctor.nav_technique.dt_fitting.coarse_search_over_rotation`
+            passes its floor shared by every angle.
 
     Returns:
         :class:`CoarseSearchResult` with the peak integer offset and its plain
@@ -642,7 +784,8 @@ def coarse_edge_strength_search_scored(
     base_v, base_u = terms.base_v, terms.base_u
     unit_n_v, unit_n_u = terms.unit_n_v, terms.unit_n_u
     strength_v, strength_u = terms.strength_v, terms.strength_u
-    min_support = min_support_fraction * float(n_vertices)
+    min_support = min_support_fraction * float(base_v.size)
+    shifts: list[tuple[int, float, int, int]] = []
     best_dv = 0
     best_du = 0
     best_score = -1.0
@@ -655,165 +798,47 @@ def coarse_edge_strength_search_scored(
         for du in range(-margin_u, margin_u + 1):
             shifted_u = base_u + du
             valid = valid_v & (shifted_u >= 0) & (shifted_u < width)
+            if read_mask is not None:
+                valid &= read_mask[
+                    np.clip(shifted_v, 0, height - 1), np.clip(shifted_u, 0, width - 1)
+                ]
             if not valid.any():
                 continue
             sv = shifted_v[valid]
             su = shifted_u[valid]
-            if float(sv.size) < min_support:
+            if read_mask is None and float(sv.size) < min_support:
                 continue
             projected = unit_n_v[valid] * strength_v[sv, su] + unit_n_u[valid] * strength_u[sv, su]
-            score = float(np.abs(projected).sum()) / float(n_vertices)
+            score = float(np.abs(projected).sum()) / float(sv.size)
+            if read_mask is not None:
+                shifts.append((int(sv.size), score, dv, du))
+                continue
             key = (abs(dv) + abs(du), abs(dv), dv, du)
             if score > best_score or (score == best_score and key < best_key):
                 best_score = score
                 best_key = key
                 best_dv = dv
                 best_du = du
+    read_share = max_read_share = 0.0
+    if read_mask is not None:
+        best_dv, best_du, best_score, read_share, max_read_share = _best_supported_shift(
+            shifts, min_support_fraction, base_v.size, min_read_share=min_read_share
+        )
     if best_score < 0.0:
-        return CoarseSearchResult(offset_vu=(0, 0), score=0.0)
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.0, max_read_share=max_read_share)
     win_v = base_v + best_dv
     win_u = base_u + best_du
     in_bounds = (win_v >= 0) & (win_v < height) & (win_u >= 0) & (win_u < width)
+    if read_mask is not None:
+        in_bounds &= read_mask[np.clip(win_v, 0, height - 1), np.clip(win_u, 0, width - 1)]
     counted = edge_mask if valid_mask is None else edge_mask & valid_mask
     match_fraction = float(counted[win_v[in_bounds], win_u[in_bounds]].mean())
-    return CoarseSearchResult(offset_vu=(best_dv, best_du), score=match_fraction)
-
-
-def rotation_seed_angles_rad(
-    vertices_vu: NDArrayFloatType,
-    pivot_vu: tuple[float, float],
-    max_rotation_rad: float,
-) -> tuple[float, ...]:
-    """Return the model rotations the rotation-aware coarse search tries.
-
-    The integer search places the model on a grid of whole pixels, so its seed
-    already carries up to half a pixel of rounding.  Turning the model by an angle
-    ``a`` about the pivot moves a vertex at distance ``r`` from it by ``r * a``.
-    The angle step is therefore one pixel of turn at the farthest vertex, ``1 /
-    r_max`` radians: the grid angle nearest the true rotation is then within half
-    a step of it, which moves the farthest vertex by at most half a pixel and
-    every other vertex by less.  The angle grid's error is then no larger than the
-    shift grid's.  A coarser step would let the angle grid, not the shift
-    grid, set the seed's error; a finer one would cost more searches for a seed
-    the shift grid still rounds to a pixel.
-
-    The grid spans ``[-max_rotation_rad, +max_rotation_rad]`` in ``2 n + 1``
-    equal steps, with ``n = ceil(max_rotation_rad * r_max / 1 px)``, so the step
-    is at most one pixel of turn and both limits are tried.  The angles come back
-    ordered by size, zero first and each negative angle before its positive
-    twin, which is the order the search breaks ties in.
-
-    Parameters:
-        vertices_vu: ``(N, 2)`` model vertex positions.
-        pivot_vu: ``(v, u)`` point the model turns about.
-        max_rotation_rad: Largest rotation the fit may report, in radians.
-
-    Returns:
-        The angles in radians, starting with ``0.0``.  Only ``(0.0,)`` when the
-        limit is zero or every vertex sits on the pivot.
-
-    Raises:
-        ValueError: if ``vertices_vu`` is not ``(N, 2)`` or ``max_rotation_rad``
-            is negative or not finite.
-    """
-    verts = np.asarray(vertices_vu, np.float64)
-    if verts.ndim != 2 or verts.shape[1] != 2:
-        raise ValueError(f'vertices_vu must have shape (N, 2); got {verts.shape}')
-    if not (math.isfinite(max_rotation_rad) and max_rotation_rad >= 0.0):
-        raise ValueError(f'max_rotation_rad must be finite and >= 0; got {max_rotation_rad!r}')
-    if verts.shape[0] == 0:
-        return (0.0,)
-    lever_arm_px = float(np.hypot(verts[:, 0] - pivot_vu[0], verts[:, 1] - pivot_vu[1]).max())
-    n_steps = math.ceil(max_rotation_rad * lever_arm_px / _COARSE_SHIFT_SPACING_PX)
-    angles = [0.0]
-    for k in range(1, n_steps + 1):
-        angle = max_rotation_rad * k / n_steps
-        angles.extend((-angle, angle))
-    return tuple(angles)
-
-
-def coarse_search_over_rotation(
-    vertices_vu: NDArrayFloatType,
-    normals_vu: NDArrayFloatType,
-    pivot_vu: tuple[float, float],
-    *,
-    max_rotation_rad: float,
-    shape_vu: tuple[int, int],
-    min_support_fraction: float = DEFAULT_COARSE_MIN_SUPPORT_FRACTION,
-    search: Callable[[NDArrayFloatType, NDArrayFloatType], CoarseSearchResult],
-) -> CoarseSearchResult:
-    """Run a coarse search at each angle of the rotation grid and keep the best.
-
-    With rotation fitting on, a twisted frame moves the angle-0 coarse peak away
-    from the true shift, and the Levenberg-Marquardt trust region then holds the
-    fit near that wrong seed.  This search turns the model (vertices about
-    ``pivot_vu``, normals with them) to each angle of
-    :func:`rotation_seed_angles_rad`, runs ``search`` on the turned model, and
-    keeps the smallest angle whose score ties the best one.  The angle-0 search
-    receives the arrays unchanged, so its result is exactly the plain search's.
-
-    The scores are comparable across angles because each is a match fraction over
-    the same model vertices.  A match fraction ``s`` counted over the ``n``
-    distinct pixels the model covers carries a binomial counting noise of
-    ``sqrt(s (1 - s) / n)``: turning the model changes which pixels the rounding
-    hits, and that alone moves the score by about this much.  A score within one
-    such standard error of the best is therefore a tie.  The margin is never less
-    than ``1 / n``, one pixel's worth of score, because the binomial term vanishes at
-    a perfect score while one pixel can still flip.  On a model whose angle is
-    unobservable, such as a circle about its center, every angle ties and the
-    angle-0 seed is kept; on a frame with no rotation the angle-0 seed is kept
-    unless another angle beats it by more than the noise.
-
-    A turned model can lose vertices off the frame, and a search that counts only
-    the survivors can score a small fragment of the model perfectly.  A turned angle
-    is therefore a candidate only if at least ``min_support_fraction`` of the
-    ORIGINAL model's vertices still round to a pixel inside ``shape_vu``; angle 0
-    is always a candidate.
-
-    Parameters:
-        vertices_vu: ``(N, 2)`` model vertex positions.
-        normals_vu: ``(N, 2)`` model normals.
-        pivot_vu: ``(v, u)`` point the model turns about; the refinement must turn
-            the model about the same point.
-        max_rotation_rad: Largest rotation the fit may report, in radians.
-        shape_vu: ``(H, W)`` of the image the search runs on.
-        min_support_fraction: Smallest fraction of the original vertices a turned
-            model must keep inside ``shape_vu`` to be a candidate, in ``[0, 1]``.
-        search: The technique's own integer search, called with the turned
-            vertices and normals.
-
-    Returns:
-        The winning :class:`CoarseSearchResult`, with ``rotation_rad`` set to the
-        angle it was found at.
-    """
-    angles = rotation_seed_angles_rad(vertices_vu, pivot_vu, max_rotation_rad)
-    # The grid starts at angle 0, searched on the arrays as given.
-    results = [search(vertices_vu, normals_vu)]
-    if len(angles) == 1:
-        return results[0]
-    n_vertices = float(len(vertices_vu))
-    for angle in angles[1:]:
-        turned = _rotate_vertices(vertices_vu, pivot_vu, angle)
-        rows = np.rint(turned[:, 0])
-        cols = np.rint(turned[:, 1])
-        n_kept = np.count_nonzero(
-            (rows >= 0) & (rows < shape_vu[0]) & (cols >= 0) & (cols < shape_vu[1])
-        )
-        if n_kept < min_support_fraction * n_vertices:
-            continue
-        results.append(
-            replace(
-                search(turned, _rotate_directions(normals_vu, angle)),
-                rotation_rad=angle,
-            )
-        )
-    best_score = max(result.score for result in results)
-    n_pixels = len(np.unique(np.rint(np.asarray(vertices_vu, np.float64)), axis=0))
-    # A mean of unit-bounded terms can round a hair above 1.0; the binomial needs [0, 1].
-    margin_score = min(best_score, 1.0)
-    tie_margin = max(math.sqrt(margin_score * (1.0 - margin_score) / n_pixels), 1.0 / n_pixels)
-    # The grid is ordered by angle size, so the first tie is the smallest angle.
-    return next(result for result in results if result.score >= best_score - tie_margin)
+    return CoarseSearchResult(
+        offset_vu=(best_dv, best_du),
+        score=match_fraction,
+        read_share=read_share,
+        max_read_share=max_read_share,
+    )
 
 
 def build_polyline_mask(

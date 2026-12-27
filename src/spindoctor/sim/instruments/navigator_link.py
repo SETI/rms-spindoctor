@@ -381,8 +381,8 @@ def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Confi
         nav_params: The navigator's view of the scene.
 
     Returns:
-        ``config`` when no body sets an attribute, otherwise a new configuration made of
-        ``config``'s overrides and the layer.
+        ``config`` when no body sets an attribute, otherwise a new configuration holding
+        every layer of ``config`` and then the layer of body attributes.
     """
     entries: dict[str, dict[str, Any]] = {}
     for body in nav_params.bodies or []:
@@ -396,6 +396,5 @@ def scene_body_shape_config(config: Config, nav_params: NavigatorScene) -> Confi
         entries[str(body.name).upper()] = entry
     if not entries:
         return config
-    # This per-run layer should move to Config.with_layer when that exists (#1426).
     layer = Layer({'sky': {'bodies': {'shape': entries}}}, 'scene body-shape attributes')
-    return Config(overrides=(*config._overrides, layer))
+    return config.with_layer(layer)

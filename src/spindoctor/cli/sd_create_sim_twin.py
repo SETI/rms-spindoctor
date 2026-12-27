@@ -180,10 +180,11 @@ def write_twin(
         path = output_dir / f'{image_name}.yaml'
         save_sim_scene(twin.scene, path)
         MAIN_LOGGER.info(
-            '%s: wrote %s (%d stars, planted offset (%.3f, %.3f))',
+            '%s: wrote %s (%d stars, %d bodies, planted offset (%.3f, %.3f))',
             image_name,
             path.as_posix(),
             len(twin.scene['stars']),
+            len(twin.scene.get('bodies', [])),
             offset[0],
             offset[1],
         )

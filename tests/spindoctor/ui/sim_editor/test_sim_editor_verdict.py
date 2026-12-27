@@ -152,9 +152,10 @@ def _set_offscreen_body_scene(model: Any) -> None:
                     'name': 'RHEA',
                     'center_v': 64.0,
                     'center_u': 118.0,
-                    'semi_a_px': 3.0,
-                    'semi_b_px': 3.0,
-                    'semi_c_px': 3.0,
+                    'semi_a_km': 3.0,
+                    'range_km': 1.0e6,
+                    'semi_b_km': 3.0,
+                    'semi_c_km': 3.0,
                 }
             ],
             'sun': {'illumination_angle': 0.0, 'phase_angle': 0.0},
@@ -453,37 +454,6 @@ def test_a_refusal_drops_the_running_verdict(model: Any, gated: _GatedSummary) -
     _wait_for_verdict(model)
     assert model.display.units_label.text() == (
         "scene would be refused: sim_params: unknown keys: ['unknown_probe_key']"
-    )
-
-
-def _two_overlapping_bodies(model: Any) -> None:
-    """Put two bodies on one center without a range, a scene refused only by the render."""
-    body = {
-        'center_v': 64.0,
-        'center_u': 64.0,
-        'semi_a_px': 10.0,
-        'semi_b_px': 10.0,
-        'semi_c_px': 10.0,
-    }
-    model.sim_params.update(
-        {
-            'size_v': 128,
-            'size_u': 128,
-            'sun': {'illumination_angle': 0.0, 'phase_angle': 0.0},
-            'bodies': [{**body, 'name': 'BODY1'}, {**body, 'name': 'BODY2'}],
-        }
-    )
-
-
-@pytest.mark.parametrize('redraws', [1, 2])
-def test_a_scene_the_render_refuses_shows_the_refusal(model: Any, redraws: int) -> None:
-    """Each redraw of a scene refused only by the render shows the refusal in the status bar."""
-    _two_overlapping_bodies(model)
-    for _ in range(redraws):
-        model.display.update_image()
-    assert model.display.units_label.text() == (
-        "scene would be refused: objects 'BODY2' and 'BODY1' overlap but do not both carry "
-        'an explicit range_km; set range_km on both to order them'
     )
 
 

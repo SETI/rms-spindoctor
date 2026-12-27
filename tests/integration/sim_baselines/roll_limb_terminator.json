@@ -1,8 +1,8 @@
 {
-  "confidence": 0.5809031334792345,
+  "confidence": 0.5813656721204143,
   "confidence_rank": "low",
-  "offset_du_px": 3.068048538255793,
-  "offset_dv_px": 12.871793761871121,
+  "offset_du_px": 3.104993254090144,
+  "offset_dv_px": 12.923915891256964,
   "scene_name": "roll_limb_terminator",
   "status": "success"
 }

@@ -28,13 +28,18 @@ import numpy as np
 import pytest
 from oops import Meshgrid
 from oops.backplane import Backplane
+from oops.body import Body as OopsBody
 from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
+from tests.packaged_sections import NavConfigWith
+from tests.shims import bare_nav_context
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
+from spindoctor.feature.feature_type import NavFeatureType
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.rings.ring_feature import RingFeature
 from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
 from spindoctor.nav_model.stars.conflicts import _check_one_star
@@ -46,13 +51,15 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_star_catalog import SimStarCatalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import body_km_per_pixel, frame_rad_per_px
 from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import scene_readout
 from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
-from spindoctor.sim.scene.validate import parse_scene
+from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
@@ -73,8 +80,9 @@ def _body_scene() -> dict[str, Any]:
                 'name': 'PEBBLE',
                 'center_v': _SIZE / 2.0,
                 'center_u': _SIZE / 2.0,
-                'semi_a_px': 20.0,
-                'semi_b_px': 15.0,
+                'semi_a_km': 20.0,
+                'semi_b_km': 15.0,
+                'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
     }
@@ -337,14 +345,6 @@ def test_a_block_without_photometry_or_a_noise_value_is_refused(key: str) -> Non
         obs.star_max_usable_vmag()
 
 
-def test_a_named_body_without_a_table_entry_gets_the_default_scale() -> None:
-    """A body the shape table lacks spans 10 km per pixel when no body states a scale."""
-    obs = ObsSim.from_file('/tmp/scale.json', sim_params=_body_scene())
-    inventory = obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']
-    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
-    assert km_per_pixel == pytest.approx(10.0)
-
-
 def test_a_stated_range_sets_the_bodys_scale() -> None:
     """A body at a range of 3 km per pixel over the plate scale spans 3 km per pixel."""
     scene = _body_scene()
@@ -355,37 +355,24 @@ def test_a_stated_range_sets_the_bodys_scale() -> None:
     assert km_per_pixel == pytest.approx(3.0)
 
 
-def test_an_unnamed_body_gets_the_default_scale() -> None:
-    """A body with no name has no table entry, so it spans 10 km per pixel."""
+def test_the_oops_ellipsoid_holds_the_scene_radii_in_km() -> None:
+    """The oops body has the km of the scene's semi-axes, c, b, and a along x, y, and z."""
     scene = _body_scene()
-    del scene['bodies'][0]['name']
-    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
-    inventory = obs.inventory(['SIM-BODY-1'], return_type='full')['SIM-BODY-1']
-    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
-    assert km_per_pixel == pytest.approx(10.0)
+    scene['bodies'][0].update(semi_a_km=600.0, semi_b_km=400.0, semi_c_km=300.0, range_km=2.0e6)
+    obs = ObsSim.from_file('sim://oops_radii', sim_params=scene)
+    surface = cast(Any, OopsBody).lookup(obs.oops_surface_key('PEBBLE')).surface
+    assert tuple(float(radius) for radius in surface.radii) == (300.0, 400.0, 600.0)
 
 
-def test_a_named_body_in_the_shape_table_takes_the_scale_of_its_table_radii() -> None:
-    """RHEA drawn with semi-axes 20, 15, 15 px spans the mean of its table radii."""
+def test_the_oops_radius_is_the_rendered_semi_axis_times_the_km_per_pixel() -> None:
+    """A sphere's reported radius in km is its drawn radius in pixels times its km per pixel."""
     scene = _body_scene()
-    scene['bodies'][0]['name'] = 'RHEA'
-    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
-    inventory = obs.inventory(['RHEA'], return_type='full')['RHEA']
-    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
-    assert km_per_pixel == pytest.approx((765.0 + 763.1 + 762.4) / 3.0 / (50.0 / 3.0))
-
-
-def test_an_oblate_body_takes_its_scale_from_the_means() -> None:
-    """SATURN's mean radius over its mean semi-axis gives 677.1 km per pixel."""
-    scene = _body_scene()
-    # A stated albedo keeps Saturn's measured curve, which has no value at phase 0, out of it.
-    scene['bodies'][0].update(
-        name='SATURN', semi_a_px=80.3, semi_b_px=89.0, semi_c_px=89.0, normal_albedo=0.5
-    )
-    obs = ObsSim.from_file('/tmp/scale.json', sim_params=scene)
-    inventory = obs.inventory(['SATURN'], return_type='full')['SATURN']
-    km_per_pixel = float(cast(Any, obs.fov).uv_scale.vals[0]) * float(inventory['range'])
-    assert km_per_pixel == pytest.approx((60268.0 * 2 + 54364.0) / (80.3 + 89.0 * 2))
+    scene['bodies'][0].update(semi_a_km=500.0, semi_b_km=500.0, semi_c_km=500.0, range_km=2.0e6)
+    obs = ObsSim.from_file('sim://oops_radius', sim_params=scene)
+    typed = parse_scene(scene, source='probe')
+    km_per_pixel = body_km_per_pixel(typed, 0, scene_readout(typed))
+    drawn_px = (typed.bodies or ())[0].semi_axes_px(km_per_pixel)[0]
+    assert obs.oops_radius_km('PEBBLE') == pytest.approx(drawn_px * km_per_pixel, rel=1e-9)
 
 
 def test_each_body_spans_its_range_times_the_plate_scale() -> None:
@@ -403,23 +390,12 @@ def test_each_body_spans_its_range_times_the_plate_scale() -> None:
         assert scale * float(inventory['range']) == pytest.approx(range_km * rad_per_px)
 
 
-def test_body_range_is_the_range_oops_holds() -> None:
-    """A body's model range is its scene range, which is the distance oops holds it at."""
-    scene = _body_scene()
-    body = cast(list[dict[str, Any]], scene['bodies'])[0]
-    body['range_km'] = 2.0e6
-    obs = ObsSim.from_file('sim://range', sim_params=scene)
-    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
-    assert obs.body_range_km('PEBBLE', oops_range) == 2.0e6
-    assert oops_range == pytest.approx(2.0e6)
-
-
 def test_the_production_models_incidence_follows_the_scene_sun() -> None:
     """A body that leaves its light unset is lit from the scene Sun, as the renderer lights it."""
     scene = _body_scene()
     scene['sun'] = {'illumination_angle': 90.0, 'phase_angle': 50.0}
     body = cast(list[dict[str, Any]], scene['bodies'])[0]
-    body.update(semi_b_px=20.0)
+    body.update(semi_b_km=20.0)
     obs = ObsSim.from_file('sim://sun_incidence', sim_params=scene)
     bp = Backplane(
         obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(_SIZE / 2.0,) * 2, limit=(_SIZE / 2.0,) * 2)
@@ -655,7 +631,14 @@ def test_a_star_behind_a_body_is_marked_as_a_body_conflict() -> None:
     """Production's conflict check runs on a simulated frame's bodies."""
     scene = _star_scene()
     scene['bodies'] = [
-        {'name': 'PEBBLE', 'center_v': 40.5, 'center_u': 10.5, 'semi_a_px': 8.0, 'semi_b_px': 8.0}
+        {
+            'name': 'PEBBLE',
+            'center_v': 40.5,
+            'center_u': 10.5,
+            'semi_a_km': 8.0,
+            'semi_b_km': 8.0,
+            'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
+        }
     ]
     obs = ObsSim.from_file('sim://hidden_star', sim_params=scene)
     model = NavModelStars('stars', obs)
@@ -711,20 +694,24 @@ def _ring_scene(name: str, **ring_keys: Any) -> dict[str, Any]:
     return scene
 
 
+def _scene_km(scene: dict[str, Any], pixels: float) -> float:
+    """The length in km of ``pixels`` ring-plane pixels at the scene's ring system range."""
+    rad_per_px = resolve_frame_rad_per_px(scene['instrument'], int(scene['detector']['binning']))
+    return pixels * float(scene['ring_system']['range_km']) * rad_per_px
+
+
 def _nominal_edges_px(ring_system: dict[str, Any], km_per_pixel: float) -> list[float]:
     """Each feature's circular edge radii, in ring-plane pixels."""
     edges: list[float] = []
     for feature in ring_system['features']:
         orbit = feature['orbit']
-        a_px = orbit['a_px'] if 'a_px' in orbit else orbit['a_km'] / km_per_pixel
-        if 'width_px' in feature:
-            width = float(feature['width_px'])
-        elif 'width_km' in feature:
+        a_km = float(orbit['a_km']) / km_per_pixel
+        if 'width_km' in feature:
             width = float(feature['width_km']) / km_per_pixel
         else:
-            edges.append(float(a_px))
+            edges.append(float(a_km))
             continue
-        edges += [a_px - width / 2.0, a_px + width / 2.0]
+        edges += [a_km - width / 2.0, a_km + width / 2.0]
     return edges
 
 
@@ -867,9 +854,9 @@ def test_a_ring_system_sits_at_its_range_and_matches_the_renderers_perspective()
             'name': 'SATURN',
             'center_v': 9743.98,
             'center_u': -57776.427,
-            'semi_a_px': 30000.0,
-            'semi_b_px': 30000.0,
-            'semi_c_px': 30000.0,
+            'semi_a_km': 30000.0,
+            'semi_b_km': 30000.0,
+            'semi_c_km': 30000.0,
             'sub_observer_lat_deg': 18.0,
             'rotation_z': 171.0,
             'range_km': 333000.0,
@@ -901,9 +888,9 @@ def test_an_off_axis_perspective_planet_and_ring_share_a_center_and_a_pole() -> 
             'name': 'SATURN',
             'center_v': 9743.98,
             'center_u': -57776.427,
-            'semi_a_px': 30000.0,
-            'semi_b_px': 30000.0,
-            'semi_c_px': 30000.0,
+            'semi_a_km': 30000.0,
+            'semi_b_km': 30000.0,
+            'semi_c_km': 30000.0,
             'sub_observer_lat_deg': 18.0,
             'rotation_z': 171.0,
             'range_km': 333000.0,
@@ -938,14 +925,15 @@ def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective
         'sky_pixel_scale_arcsec': math.degrees(1 / 400.0) * 3600.0,
     }
     center = size / 2.0 + 80.0
+    km_per_pixel = scene['ring_system']['range_km'] / 200.0
     scene['bodies'] = [
         {
             **scene['bodies'][0],
             'center_v': center,
             'center_u': center,
-            'semi_a_px': 40.0,
-            'semi_b_px': 80.0,
-            'semi_c_px': 80.0,
+            'semi_a_km': 40.0 * km_per_pixel,
+            'semi_b_km': 80.0 * km_per_pixel,
+            'semi_c_km': 80.0 * km_per_pixel,
         }
     ]
     scene['ring_system']['geometry'].update(center_v=center, center_u=center)
@@ -968,13 +956,13 @@ def test_a_body_that_is_not_the_ring_planet_sits_at_its_range_along_its_line_of_
         'sub_observer_lat_deg': 18.0,
         'rotation_z': 171.0,
         'center_u': -57776.427,
-        'semi_a_px': 30000.0,
-        'semi_b_px': 30000.0,
-        'semi_c_px': 30000.0,
+        'semi_a_km': 30000.0,
+        'semi_b_km': 30000.0,
+        'semi_c_km': 30000.0,
         'range_km': 333000.0,
     }
-    moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_px=8.0)
-    moon.update(semi_b_px=8.0, semi_c_px=8.0, range_km=200.0)
+    moon = dict(planet, name='MIMAS', center_v=-20000.0, center_u=30000.0, semi_a_km=8.0)
+    moon.update(semi_b_km=8.0, semi_c_km=8.0, range_km=200.0)
     scene['bodies'] = [planet, moon]
     obs = ObsSim.from_file('sim://line_of_sight', sim_params=scene)
     body_id = obs._oops_names['MIMAS'].body
@@ -1004,10 +992,10 @@ def _centered_face_on_scene() -> dict[str, Any]:
             'name': 'R',
             'kind': 'ringlet',
             'tau': 1.0,
-            'width_px': 10.0,
+            'width_km': 10.0 * 1000.0,
             'orbit': {
-                'a_px': 150.0,
-                'ae_px': 0.0,
+                'a_km': 150.0 * 1000.0,
+                'ae_km': 0.0,
                 'long_peri_deg': 0.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -1016,9 +1004,9 @@ def _centered_face_on_scene() -> dict[str, Any]:
     scene['bodies'][0].update(
         center_v=256.0,
         center_u=256.0,
-        semi_a_px=20.0,
-        semi_b_px=20.0,
-        semi_c_px=20.0,
+        semi_a_km=20.0,
+        semi_b_km=20.0,
+        semi_c_km=20.0,
         sub_observer_lat_deg=90.0,
         range_km=ring_range_km,
     )
@@ -1099,10 +1087,10 @@ def test_an_off_center_face_on_ring_stays_within_the_edge_tolerance() -> None:
             'name': 'R',
             'kind': 'ringlet',
             'tau': 1.0,
-            'width_px': 1.0,
+            'width_km': _scene_km(scene, 1.0),
             'orbit': {
-                'a_px': 5000.0,
-                'ae_px': 0.0,
+                'a_km': _scene_km(scene, 5000.0),
+                'ae_km': 0.0,
                 'long_peri_deg': 0.0,
                 'rate_peri_deg_per_day': 0.0,
             },
@@ -1133,9 +1121,9 @@ def test_a_body_other_than_the_ring_planet_sits_at_its_own_range() -> None:
             'name': 'MIMAS',
             'center_v': 100.0,
             'center_u': 100.0,
-            'semi_a_px': 5.0,
-            'semi_b_px': 5.0,
-            'semi_c_px': 5.0,
+            'semi_a_km': 5.0,
+            'semi_b_km': 5.0,
+            'semi_c_km': 5.0,
             'range_km': 5.6e6,
         }
     )
@@ -1176,17 +1164,6 @@ def test_the_star_renderer_and_oops_use_the_same_overridden_scale() -> None:
     assert rendered == pytest.approx(math.radians(6.0 / 3600.0), rel=1e-12)
 
 
-def test_a_named_body_without_a_range_sits_where_its_table_radii_span_its_axes() -> None:
-    """RHEA with semi-axes 20, 15, 15 px has the range at which its mean radius spans 50/3 px."""
-    scene = _body_scene()
-    scene['bodies'][0]['name'] = 'RHEA'
-    obs = ObsSim.from_file('sim://table_range', sim_params=scene)
-    expected = (
-        (765.0 + 763.1 + 762.4) / 3.0 / (50.0 / 3.0 * resolve_frame_rad_per_px('coiss_nac', 1))
-    )
-    assert obs.nav_params.body_range_km(0) == pytest.approx(expected)
-
-
 def test_a_ring_system_spans_its_range_times_the_plate_scale() -> None:
     """A ring system at 1.0e7 km on a binned WAC frame has that range times the scale."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', range_km=1.0e7)
@@ -1210,38 +1187,6 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
 
 
-@pytest.mark.parametrize(
-    ('offset_v', 'offset_u'),
-    [(20.0, 0.0), (0.0, 15.0), (-12.0, 0.0), (0.0, -18.0), (20.0, -15.0)],
-    ids=['down', 'right', 'up', 'left', 'down-left'],
-)
-def test_the_navigator_body_view_follows_the_scene_projection(
-    offset_v: float, offset_u: float
-) -> None:
-    """A body of the scene is seen through the focal length of the plate scale, off the axis."""
-    scene = _body_scene()
-    scene['detector'] = {'sky_pixel_scale_arcsec': 500.0}
-    scene['bodies'][0]['center_v'] = _SIZE / 2.0 + offset_v
-    scene['bodies'][0]['center_u'] = _SIZE / 2.0 + offset_u
-    scene['camera_projection'] = 'perspective'
-    obs = ObsSim.from_file('sim://body_view', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    view = obs.body_view(obs.nav_params.bodies[0])
-    assert view is not None
-    assert view.focal == pytest.approx(1.0 / obs.nav_params.rad_per_px())
-    assert view.axis_dv == offset_v
-    assert view.axis_du == offset_u
-
-
-def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
-    """A scene that asks for the orthographic drawing leaves its bodies without a view."""
-    scene = _body_scene()
-    scene['camera_projection'] = 'orthographic'
-    obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    assert obs.body_view(obs.nav_params.bodies[0]) is None
-
-
 def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
     """A radius-40 sphere 80 px off the axis at focal length 200 spans one set of columns.
 
@@ -1262,9 +1207,10 @@ def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_l
                 'name': 'BALL',
                 'center_v': size / 2.0,
                 'center_u': size / 2.0 + 80.0,
-                'semi_a_px': 40.0,
-                'semi_b_px': 40.0,
-                'semi_c_px': 40.0,
+                'semi_a_km': 40.0,
+                'semi_b_km': 40.0,
+                'semi_c_km': 40.0,
+                'range_km': 200.0,
             }
         ],
     }
@@ -1344,7 +1290,11 @@ def _wave_scene() -> dict[str, Any]:
     feature = next(f for f in scene['ring_system']['features'] if f.get('navigable'))
     feature['orbit'] = {
         **feature['orbit'],
-        'edge_wave': {'amp_px': 1.0, 'wavelength_px': 6.0, 'edge_wave_damping_deg': 30.0},
+        'edge_wave': {
+            'amp_km': _scene_km(scene, 1.0),
+            'wavelength_km': _scene_km(scene, 6.0),
+            'edge_wave_damping_deg': 30.0,
+        },
     }
     return scene
 
@@ -1399,7 +1349,7 @@ def test_a_ring_with_a_large_eccentricity_gets_an_annulus_of_its_true_extent() -
     features = [dict(f) for f in scene['ring_system']['features']]
     for feature in features:
         if feature['name'] == 'B_RING':
-            feature['orbit'] = {**feature['orbit'], 'ae_px': 120.0}
+            feature['orbit'] = {**feature['orbit'], 'ae_km': _scene_km(scene, 120.0)}
     scene['ring_system'] = {**scene['ring_system'], 'features': features}
     obs = ObsSim.from_file('sim://eccentric', sim_params=scene)
     inner_km, outer_km = obs.config.sky.titan.navigation.ring_occlusion_radii_km
@@ -1440,14 +1390,19 @@ def test_the_scene_catalog_puts_each_edge_where_the_renderers_orbit_puts_it() ->
         if feature.get('navigable'):
             feature['orbit'] = {
                 **feature['orbit'],
-                'ae_px': 10.0,
+                'ae_km': _scene_km(scene, 10.0),
                 'long_peri_deg': 30.0,
                 'rate_peri_deg_per_day': 0.8,
                 'modes': [
-                    {'m': 3, 'amp_px': 0.7, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 2.0},
+                    {
+                        'm': 3,
+                        'amp_km': _scene_km(scene, 0.7),
+                        'peri_deg': 20.0,
+                        'pattern_speed_deg_per_day': 2.0,
+                    },
                     {
                         'm': 60,
-                        'amp_px': 12.0,
+                        'amp_km': _scene_km(scene, 12.0),
                         'peri_deg': 20.0,
                         'pattern_speed_deg_per_day': 2000.0,
                     },
@@ -1572,6 +1527,30 @@ def test_a_twin_is_marked_and_given_the_callers_margin(monkeypatch: pytest.Monke
     assert loads == [(0, 0)]
 
 
+def test_a_quarter_turn_about_the_pole_points_semi_axis_b_at_the_observer() -> None:
+    """Turned 90 degrees about its pole, a body seen equator-on faces the observer with b."""
+    body = parse_body(
+        {'semi_a_km': 20.0, 'semi_b_km': 30.0, 'range_km': 1.0, 'sub_observer_lon_deg': 90.0}
+    )
+    assert np.allclose(_body_axes(body)[1], [0.0, 0.0, -1.0], atol=1.0e-12)
+
+
+def test_the_axes_of_a_body_turned_about_its_pole_stay_right_handed() -> None:
+    """Pole cross semi-axis b is semi-axis c for a body tipped, turned, and rotated."""
+    body = parse_body(
+        {
+            'semi_a_km': 20.0,
+            'semi_b_km': 30.0,
+            'range_km': 1.0,
+            'rotation_z': 25.0,
+            'sub_observer_lat_deg': -35.0,
+            'sub_observer_lon_deg': 140.0,
+        }
+    )
+    pole, axis_b, axis_c = _body_axes(body)
+    assert np.allclose(np.cross(pole, axis_b), axis_c, atol=1.0e-12)
+
+
 _TWIN_BAND = {'smallest': 1.0, 'largest': 1.2, 'margin': 0.05, 'low': 0.95, 'high': 1.25}
 
 
@@ -1623,3 +1602,123 @@ def test_an_instrument_config_setting_turns_the_fit_on_for_a_twin(
     """The scene's ``instrument_config.fit_camera_rotation`` reaches the twin's camera block."""
     real = _load_twin(monkeypatch, twin_fit=False, instrument_config={'fit_camera_rotation': True})
     assert real.inst_config.fit_camera_rotation
+
+
+def test_a_configured_radii_override_reaches_every_navigator_reader(
+    nav_config_with: NavConfigWith,
+) -> None:
+    """A named body's radii come from the active configuration, as oops holds them too."""
+    config = nav_config_with(
+        {'sky': {'bodies': {'shape': {'RHEA': {'radii_km': [90.0, 80.0, 70.0]}}}}}
+    )
+    scene = _body_scene()
+    body = scene['bodies'][0]
+    body['name'] = 'RHEA'
+    del body['semi_a_km']
+    del body['semi_b_km']
+    obs = ObsSim.from_file('sim://radii_override', sim_params=scene, config=config)
+    view = (obs.nav_params.bodies or ())[0]
+    assert (view.semi_a_km, view.semi_b_km, view.semi_c_km) == (70.0, 90.0, 80.0)
+
+
+_MESH_SIZE = 128
+_MESH_CENTER = (60.5, 70.5)
+# Semi-axes a, b, and c, in pixels, of a body whose outline changes a good deal with its pose.
+_MESH_SEMI_AXES_PX = (26.0, 8.0, 20.0)
+# The largest share of the drawn body's pixels on which the predicted and drawn silhouettes
+# differ.  The drawn mask keeps every anti-aliased limb pixel, and the predicted one keeps
+# only the pixels covered by the limb, so the two always differ by a rim; at the poses below the
+# measured shares are 0.084, 0.071, and 0.101.  A navigator that ignores the pose differs
+# on 0.42 and 0.94 of the pixels at the second and third pose.
+_MESH_MAX_SILHOUETTE_MISMATCH = 0.12
+
+
+def _mesh_pose_scene(pose: tuple[float, float, float]) -> dict[str, Any]:
+    """A smooth mesh body, a triaxial ellipsoid, drawn at ``pose`` without a planted offset."""
+    range_km = 1.0e6
+    km_per_px = range_km * resolve_frame_rad_per_px('coiss_nac', 1)
+    semi_a, semi_b, semi_c = (px * km_per_px for px in _MESH_SEMI_AXES_PX)
+    body = {
+        'name': 'MESHY',
+        'center_v': _MESH_CENTER[0],
+        'center_u': _MESH_CENTER[1],
+        'semi_a_km': semi_a,
+        'semi_b_km': semi_b,
+        'semi_c_km': semi_c,
+        'range_km': range_km,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+        'pose_euler_deg': list(pose),
+    }
+    return frame_scene(size=_MESH_SIZE, exposure_sec=1.0, bodies=[body])
+
+
+@pytest.mark.parametrize('pose', [(0.0, 0.0, 0.0), (10.0, 35.0, 0.0), (40.0, -20.0, 70.0)], ids=str)
+def test_the_navigators_ellipsoid_has_the_drawn_meshs_silhouette(
+    pose: tuple[float, float, float],
+) -> None:
+    """The disc the body model predicts for a smooth mesh body lies where the mesh is drawn."""
+    scene = _mesh_pose_scene(pose)
+    _image, meta = render_scene(scene)
+    drawn = meta['body_mask_map']['MESHY']
+    obs = ObsSim.from_file('sim://mesh_pose', sim_params=scene)
+    margin_v, margin_u = int(obs.extfov_margin_v), int(obs.extfov_margin_u)
+    image_ext = np.zeros(obs.extdata_shape_vu, dtype=np.float64)
+    image_ext[margin_v : margin_v + _MESH_SIZE, margin_u : margin_u + _MESH_SIZE] = np.asarray(
+        obs.data
+    )
+    (model,) = NavModelBody.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    model.create_model()
+    (disc,) = [
+        feature
+        for feature in model.to_features(bare_nav_context(obs, image_ext))
+        if feature.feature_type == NavFeatureType.BODY_DISC
+    ]
+    assert disc.template_mask is not None
+    predicted = np.zeros(obs.extdata_shape_vu, dtype=bool)
+    box_v, box_u = disc.geometry.bbox_extfov_vu[:2]
+    mask = disc.template_mask
+    predicted[box_v : box_v + mask.shape[0], box_u : box_u + mask.shape[1]] = mask
+    predicted = predicted[margin_v : margin_v + _MESH_SIZE, margin_u : margin_u + _MESH_SIZE]
+    mismatch = int(np.logical_xor(predicted, drawn).sum()) / int(drawn.sum())
+    assert mismatch < _MESH_MAX_SILHOUETTE_MISMATCH
+
+
+_AXES_BODY = {'semi_a_km': 20.0, 'semi_b_km': 30.0, 'range_km': 1.0}
+_MESH_AXES_BODY = _AXES_BODY | {'shape_model': 'polyhedral_mesh'}
+
+
+def test_a_mesh_pose_of_zero_orients_the_ellipsoid_as_an_unposed_body() -> None:
+    """A mesh body at pose zero has the axes of an ellipsoid body at no turn."""
+    posed = _body_axes(parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [0.0, 0.0, 0.0]}))
+    unposed = _body_axes(parse_body(_AXES_BODY))
+    for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
+        assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_mesh_body_without_a_pose_has_the_axes_of_an_unposed_body() -> None:
+    """A mesh body that leaves its pose out takes the zero-pose axes."""
+    posed = _body_axes(parse_body(_MESH_AXES_BODY))
+    unposed = _body_axes(parse_body(_AXES_BODY))
+    for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
+        assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_pose_in_a_mesh_bodys_override_orients_the_navigators_axes() -> None:
+    """The navigator's ellipsoid for a mesh body takes the pose stated in nav_override."""
+    scene = _mesh_pose_scene((0.0, 0.0, 0.0))
+    scene['bodies'][0]['nav_override'] = {'pose_euler_deg': [10.0, 35.0, 25.0]}
+    views = build_nav_params(parse_scene(scene)).bodies
+    assert views is not None
+    (view,) = views
+    expected = _body_axes(parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [10.0, 35.0, 25.0]}))
+    for axis, expected_axis in zip(_body_axes(view), expected, strict=True):
+        assert axis == pytest.approx(expected_axis)
+
+
+def test_the_axes_of_a_posed_mesh_body_stay_right_handed() -> None:
+    """Pole cross semi-axis b is semi-axis c for a mesh body at a pose."""
+    pole, axis_b, axis_c = _body_axes(
+        parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [10.0, 35.0, 25.0]})
+    )
+    assert np.allclose(np.cross(pole, axis_b), axis_c, atol=1.0e-12)

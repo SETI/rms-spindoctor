@@ -29,7 +29,7 @@ def test_every_ring_feature_kind_has_a_layout() -> None:
 def test_layout_lengths_are_in_the_callers_unit() -> None:
     """A band's width is its ring-plane pixel width times the caller's scale."""
     feature = typed_ring_feature(
-        {'kind': 'ringlet', 'tau': 1.0, 'width_px': 2.5, 'orbit': {'a_px': 10.0}}
+        {'kind': 'ringlet', 'tau': 1.0, 'width_km': 2.5, 'orbit': {'a_km': 10.0}}
     )
     assert ring_feature_layout(feature, scale=3.0, km_per_pixel=1.0).width == 7.5
 
@@ -54,9 +54,9 @@ def test_both_sides_read_the_same_layout() -> None:
     feature = {
         'kind': 'ramp',
         'tau': 0.5,
-        'width_px': 4.0,
+        'width_km': 4.0,
         'side': 'in',
-        'orbit': {'a_px': 20.0},
+        'orbit': {'a_km': 20.0},
         'navigable': True,
     }
     scene = typed_scene(
@@ -88,10 +88,10 @@ def test_the_system_reach_includes_the_radial_modes() -> None:
                 {
                     'kind': 'ringlet',
                     'tau': 1.0,
-                    'width_px': 1.0,
+                    'width_km': 1.0,
                     'orbit': {
-                        'a_px': 90.0,
-                        'modes': [{'m': 2, 'amp_px': 20.0, 'peri_deg': 0.0}],
+                        'a_km': 90.0,
+                        'modes': [{'m': 2, 'amp_km': 20.0, 'peri_deg': 0.0}],
                     },
                 }
             ],
@@ -111,10 +111,10 @@ def test_the_system_reach_includes_the_outward_reach_of_a_tabulated_envelope() -
                 {
                     'kind': 'envelope',
                     'tau': 0.1,
-                    'orbit': {'a_px': 10.0},
+                    'orbit': {'a_km': 10.0},
                     'profile': [
-                        {'offset_px': 0.0, 'level': 1.0},
-                        {'offset_px': 190.0, 'level': 0.5},
+                        {'offset_km': 0.0, 'level': 1.0},
+                        {'offset_km': 190.0, 'level': 0.5},
                     ],
                 }
             ],
@@ -134,10 +134,10 @@ def test_the_system_reach_includes_the_height_of_an_inclination_mode() -> None:
                 {
                     'kind': 'ringlet',
                     'tau': 1.0,
-                    'width_px': 1.0,
+                    'width_km': 1.0,
                     'orbit': {
-                        'a_px': 90.0,
-                        'inclination_modes': [{'m': 1, 'amp_px': 1.0, 'node_deg': 0.0}],
+                        'a_km': 90.0,
+                        'inclination_modes': [{'m': 1, 'amp_km': 1.0, 'node_deg': 0.0}],
                     },
                 }
             ],
@@ -164,7 +164,7 @@ def test_the_system_reach_of_an_outward_edge_is_unbounded() -> None:
         {
             'geometry': {'opening_deg_obs': 1.0},
             'features': [
-                {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': {'a_px': 5.0}},
+                {'kind': 'edge', 'tau': 1.0, 'side': 'out', 'orbit': {'a_km': 5.0}},
             ],
             'range_km': 1.0e6,
         }

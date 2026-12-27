@@ -8,7 +8,7 @@ regime, from clean well-resolved frames through the failure cliff:
                 (BodyDiscCorrelateNav; irregular-mesh shape mismatch,
                 surface truth on the regular ellipsoids)
 - limb        : large body partially off-frame, low phase (BodyLimbNav;
-                pose-disagreement and shape-mismatch slices)
+                irregular-mesh shape mismatch)
 - terminator  : high-phase crescent (BodyTerminatorNav)
 - blob        : small / distant body (BodyBlobNav; irregular slice)
 - ring       : 1-2 catalog ringlets around Saturn at a scale below the
@@ -45,8 +45,8 @@ fitted on every blob row, with the regular moons' factors sitting near
 zero.
 
 Every scene carries a planted (offset_v, offset_u) ground truth. The noise
-level, feature sizes/counts, and the model-error axes (mesh lumpiness vs an
-ellipsoidal nav prediction, predicted-pose error) are drawn from ranges wide
+level, feature sizes/counts, and the model-error axis (mesh lumpiness vs an
+ellipsoidal nav prediction) is drawn from ranges wide
 enough that each technique's diagnostics span healthy to broken -- the spread
 a logistic calibration fit needs on both label classes.
 
@@ -120,6 +120,13 @@ FAMILIES = (
 # a zero irregularity factor.
 _NAC_RAD_PER_PX = resolve_frame_rad_per_px('coiss_nac', 1)
 """The angle one pixel of the Cassini narrow-angle camera spans, in radians."""
+
+
+def _km_per_px(body: dict[str, Any]) -> float:
+    """The km spanned by one pixel at a body that states its range, on the narrow-angle camera."""
+    return float(body['range_km']) * _NAC_RAD_PER_PX
+
+
 _REGULAR_BODIES = ('MIMAS', 'ENCELADUS', 'TETHYS', 'DIONE', 'RHEA')
 _IRREGULAR_BODIES = ('HYPERION', 'PHOEBE', 'JANUS', 'EPIMETHEUS')
 
@@ -275,7 +282,7 @@ def _ellipsoid_truth_axes(rng: random.Random, body: dict[str, Any]) -> None:
     if rng.random() < _BODY_ALBEDO_TEXTURE_FRAC:
         body['albedo_texture'] = {
             'rms': rng.uniform(0.05, 0.30),
-            'corr_px': rng.uniform(5.0, 30.0),
+            'corr_km': rng.uniform(5.0, 30.0) * _km_per_px(body),
         }
 
 
@@ -284,8 +291,8 @@ def _mesh_truth_axes(rng: random.Random, body: dict[str, Any]) -> None:
 
     These are the limb-relief field, gouraud shading, and pose scatter; the mesh
     renderer takes no photometric law, surge, or texture.  Every key drawn here is a
-    truth key the boundary filter strips: the navigator predicts the smooth
-    flat-shaded mesh at the catalog pose.
+    truth key the boundary filter strips: the navigator predicts the ellipsoid of the
+    body's semi-axes.
 
     Parameters:
         rng: Scene-local random generator.
@@ -305,7 +312,6 @@ def _catalog_body(
     center_u: float,
     radius: float,
     irregular_fraction: float,
-    pose_error_deg: float = 0.0,
 ) -> dict[str, Any]:
     """A named catalog moon drawn at its apparent radius.
 
@@ -326,8 +332,8 @@ def _catalog_body(
     An irregular moon renders as a polyhedral mesh with ``mesh_lumpiness`` 3x the
     body's fractional RMS residual (a non-ellipsoidal RMS of ``lumpiness / 8``, so 3/8
     of the residual; 8x would match it) and draws the mesh truth axes
-    (:func:`_mesh_truth_axes`).  The navigator predicts the smooth (zero-relief) mesh,
-    so the shape error it cannot model scales with the same residual-over-radius ratio
+    (:func:`_mesh_truth_axes`).  The navigator predicts the ellipsoid of the body's
+    semi-axes, so the shape error it cannot model scales with the same residual-over-radius ratio
     the ``max_phase_irregularity_factor`` confidence term consumes.  The fit uses
     every blob row; the regular moons' factors sit near zero.
 
@@ -337,9 +343,6 @@ def _catalog_body(
         center_u: Body center column in image coordinates (px).
         radius: Apparent body radius (px): semi-axis a, half the body's width.
         irregular_fraction: Probability of drawing an irregular-catalog body.
-        pose_error_deg: Pose error applied to the navigator's predicted body (deg):
-            added to the second Euler angle of a mesh, or to ``rotation_z`` of an
-            ellipsoid.
 
     Returns:
         A sim ``bodies`` entry dict ready for the scene parameter file.
@@ -361,27 +364,24 @@ def _catalog_body(
     # The catalog mean radius is the arithmetic mean of the three radii, so the drawn
     # body's mean radius in pixels is taken the same way.
     mean_radius_px = radius * (1.0 + b_fraction + c_fraction) / 3.0
+    km_per_px = mean_radius_km / mean_radius_px
     body: dict[str, Any] = {
         'name': name,
         'center_v': center_v,
         'center_u': center_u,
-        'semi_a_px': radius,
-        'semi_b_px': radius * b_fraction,
-        'semi_c_px': radius * c_fraction,
-        'range_km': mean_radius_km / mean_radius_px / _NAC_RAD_PER_PX,
+        'semi_a_km': radius * km_per_px,
+        'semi_b_km': radius * b_fraction * km_per_px,
+        'semi_c_km': radius * c_fraction * km_per_px,
+        'range_km': km_per_px / _NAC_RAD_PER_PX,
     }
     if irregular:
         pose = [rng.uniform(0.0, 60.0), rng.uniform(0.0, 60.0), 0.0]
-        nav_override: dict[str, Any] = {'mesh_lumpiness': 0.0}
-        if pose_error_deg != 0.0:
-            nav_override['pose_euler_deg'] = [pose[0], pose[1] + pose_error_deg, pose[2]]
         body.update(
             {
                 'shape_model': 'polyhedral_mesh',
                 'mesh_lumpiness': 3.0 * rms_residual_km / mean_radius_km,
                 'mesh_seed': rng.randrange(2**31),
                 'pose_euler_deg': pose,
-                'nav_override': nav_override,
             }
         )
         _mesh_truth_axes(rng, body)
@@ -396,8 +396,6 @@ def _catalog_body(
                 'sub_observer_lat_deg': rng.uniform(0.0, 60.0),
             }
         )
-        if pose_error_deg != 0.0:
-            body['nav_override'] = {'rotation_z': rotation_z + pose_error_deg}
         _ellipsoid_truth_axes(rng, body)
     return body
 
@@ -463,6 +461,7 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
             # shadow disc sits a few pixels from the moon along a random
             # displacement (projected sun-moon-disc geometry), the sharp
             # dark circle the disc correlation can mistake for a crater.
+            km_per_px = _km_per_px(body)
             moon_radius = radius * rng.uniform(0.10, 0.25)
             dv = rng.uniform(-0.5, 0.5) * radius
             du = rng.uniform(-0.5, 0.5) * radius
@@ -473,13 +472,13 @@ def gen_disc(rng: random.Random) -> dict[str, Any]:
                     'moon': {
                         'dv_px': dv,
                         'du_px': du,
-                        'radius_px': moon_radius,
+                        'radius_km': moon_radius * km_per_px,
                         'albedo_factor': rng.uniform(0.6, 1.4),
                     },
                     'shadow': {
                         'dv_px': dv + shadow_sep * math.sin(shadow_angle),
                         'du_px': du + shadow_sep * math.cos(shadow_angle),
-                        'radius_px': moon_radius * rng.uniform(0.9, 1.1),
+                        'radius_km': moon_radius * rng.uniform(0.9, 1.1) * km_per_px,
                         'darkness': rng.uniform(0.5, 0.95),
                     },
                 }
@@ -510,17 +509,12 @@ def gen_limb(rng: random.Random) -> dict[str, Any]:
     displacement = rng.uniform(0.0, radius * 0.9)
     center_v = size / 2 + displacement * math.sin(theta)
     center_u = size / 2 + displacement * math.cos(theta)
-    # A pose-error slice keeps the "confidently wrong limb" failure mode
-    # in the cohort (the trained-away pose-disagreement scenario, where the body
-    # is predicted at a different orientation than it was rendered at).
-    pose_error = rng.uniform(2.0, 35.0) if rng.random() < 0.2 else 0.0
     body = _catalog_body(
         rng,
         center_v=center_v,
         center_u=center_u,
         radius=radius,
         irregular_fraction=0.4,
-        pose_error_deg=pose_error,
     )
     params['bodies'] = [body]
     params['sun'] = {'illumination_angle': illumination, 'phase_angle': phase}
@@ -666,8 +660,8 @@ def _ring_feature(
                 orbit['modes'] = [*orbit.get('modes', []), mode]
     if rng.random() < _RING_EDGE_WAVE_FRAC:
         edge_wave = {
-            'amp_px': rng.uniform(0.5, 2.5),
-            'wavelength_px': rng.uniform(6.0, 20.0),
+            'amp_km': rng.uniform(0.5, 2.5) * km_per_px,
+            'wavelength_km': rng.uniform(6.0, 20.0) * km_per_px,
             'edge_wave_damping_deg': math.degrees(rng.uniform(0.3, 1.5)),
             'lam0_deg': rng.uniform(0.0, 360.0),
         }
@@ -1001,6 +995,8 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
     # Titan's published haze, an opaque column that hides the surface; this campaign
     # does not sweep the haze column as an axis, so no explicit column keys are drawn.
     atmosphere: dict[str, Any] = {'haze_model': 'titan'}
+    range_km = _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX
+    km_per_px = _TITAN_RADIUS_KM / r_solid_px
     if rng.random() < _TITAN_CLOUD_FRAC:
         blobs = []
         for _ in range(rng.randint(1, 4)):
@@ -1009,7 +1005,7 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             blobs.append(
                 {
                     'center_vu': [radius * math.sin(angle), radius * math.cos(angle)],
-                    'sigma_px': r_solid_px * rng.uniform(0.05, 0.20),
+                    'sigma_km': r_solid_px * rng.uniform(0.05, 0.20) * km_per_px,
                     'amplitude': rng.choice((-1.0, 1.0)) * rng.uniform(0.10, 0.35),
                 }
             )
@@ -1030,9 +1026,9 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             'shape_model': 'ellipsoid',
             'center_v': center,
             'center_u': center,
-            'semi_a_px': r_solid_px,
-            'semi_b_px': r_solid_px,
-            'semi_c_px': r_solid_px,
+            'semi_a_km': _TITAN_RADIUS_KM,
+            'semi_b_km': _TITAN_RADIUS_KM,
+            'semi_c_km': _TITAN_RADIUS_KM,
             # The structure keys split hemispheres on the body-frame first
             # axis; this roll puts that split line along the sun axis, which
             # is what makes ns_asymmetry_amplitude the affine control the
@@ -1040,7 +1036,7 @@ def gen_titan(rng: random.Random) -> dict[str, Any]:
             # renderer's 10 degree equatorial blend band, since a continuous
             # blend must match the two halves on the split line itself.
             'rotation_z': illumination_deg - 90.0,
-            'range_km': _TITAN_RADIUS_KM / r_solid_px / _NAC_RAD_PER_PX,
+            'range_km': range_km,
             'atmosphere': atmosphere,
         }
     ]

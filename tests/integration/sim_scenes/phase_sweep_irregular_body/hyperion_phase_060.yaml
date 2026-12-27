@@ -24,9 +24,10 @@ bodies:
     pose_euler_deg: [10.0, 35.0, 0.0]
     center_v: 64.0
     center_u: 64.0
-    semi_a_px: 42.0
-    semi_b_px: 30.0
-    semi_c_px: 26.0
+    range_km: 707136.4790768725
+    semi_a_km: 178.2
+    semi_b_km: 127.28571428571429
+    semi_c_km: 110.31428571428572
 # The stated 9.4751 AU is SPICE's distance of SATURN from the Sun at the scene's time.
 # It keeps the render independent of the SPICE kernels that are loaded.
 sun:

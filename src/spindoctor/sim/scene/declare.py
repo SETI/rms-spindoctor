@@ -32,6 +32,7 @@ __all__ = [
     'Asymmetry',
     'Boundary',
     'EditorHint',
+    'EditorTextHint',
     'FieldDeclaration',
     'FloatWithin',
     'IntWithin',
@@ -181,6 +182,21 @@ class EditorHint:
 
 
 @dataclass(frozen=True)
+class EditorTextHint:
+    """The scene editor's text control for a key written as a number or as text.
+
+    The control keeps what the author typed, so a number stays a number and text stays
+    text.  The scene's own check of the key reads the typed value, and the editor shows
+    that check's reason when it refuses it.
+
+    Parameters:
+        example: A value of the text form, shown in the control's tooltip.
+    """
+
+    example: str
+
+
+@dataclass(frozen=True)
 class FieldDeclaration:
     """What a scene field declares besides its type and range.
 
@@ -194,8 +210,8 @@ class FieldDeclaration:
             fixed default.
         when_absent: What leaving the key out means, for a key whose absence means
             something else, such as the camera's own value.
-        editor: The scene editor's numeric control for the key, or None for a key the
-            editor sets some other way.
+        editor: The scene editor's numeric or text control for the key, or None for a key
+            the editor sets some other way.
         label: The scene editor's label for the key, with its unit, or None for the
             label :func:`editor_label` derives from the key's name.
     """
@@ -204,7 +220,7 @@ class FieldDeclaration:
     description: str
     default: float | str | bool | None = None
     when_absent: str | None = None
-    editor: EditorHint | None = None
+    editor: EditorHint | EditorTextHint | None = None
     label: str | None = None
 
     def __post_init__(self) -> None:
@@ -232,7 +248,7 @@ def required(
     boundary: Boundary,
     description: str,
     *,
-    editor: EditorHint | None = None,
+    editor: EditorHint | EditorTextHint | None = None,
     label: str | None = None,
 ) -> Any:
     """Declare a key every scene sets.
@@ -240,7 +256,7 @@ def required(
     Parameters:
         boundary: The key's boundary class.
         description: What the key means.
-        editor: The editor's control for the key, if it has a numeric one.
+        editor: The editor's control for the key, if it has a numeric or text one.
         label: The editor's label for the key, when the one derived from its name
             reads poorly.
 
@@ -257,7 +273,7 @@ def optional(
     *,
     default: float | str | bool | None = None,
     when_absent: str | None = None,
-    editor: EditorHint | None = None,
+    editor: EditorHint | EditorTextHint | None = None,
     label: str | None = None,
 ) -> Any:
     """Declare a key a scene may leave out.
@@ -270,7 +286,7 @@ def optional(
         default: The value a scene that leaves the key out gets.
         when_absent: What leaving the key out means, for a key with no one default
             value, such as ``"the camera's value"``.
-        editor: The editor's control for the key, if it has a numeric one.
+        editor: The editor's control for the key, if it has a numeric or text one.
         label: The editor's label for the key, when the one derived from its name
             reads poorly.
 

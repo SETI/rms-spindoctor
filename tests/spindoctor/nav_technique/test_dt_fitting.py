@@ -24,11 +24,13 @@ from spindoctor.nav_technique.dt_fitting import (
     coarse_ncc_search_scored,
     coarse_polarity_search_scored,
     coarse_search_over_rotation,
+    counted_vertices_at_pose,
     find_secondary_dt_minimum,
     gradient_ridge_refine,
     information_matrix_to_covariance,
     lm_subpixel_refine,
     polarity_filter,
+    read_gradient_mask,
     rotation_seed_angles_rad,
     tukey_biweight_weights,
 )
@@ -1174,6 +1176,56 @@ def test_gradient_ridge_refine_recovers_subpixel_translation() -> None:
     assert result.iterations >= 1
 
 
+def test_ridge_normal_distances_ignores_a_false_peak_at_the_read_boundary() -> None:
+    """A monotone readable gradient beside unread pixels has no ridge, so no valid vertex."""
+    from spindoctor.nav_technique.dt_fitting.ridge import _ridge_normal_distances
+
+    magnitude = np.zeros((9, 12), np.float64)
+    magnitude[:, 5], magnitude[:, 6], magnitude[:, 7] = 10.0, 9.0, 8.0
+    read_mask = np.zeros(magnitude.shape, bool)
+    read_mask[:, 5:] = True
+    t_samples = np.arange(-2.0, 2.01, 0.5)
+    kwargs = {
+        'vertices_vu': np.array([[4.0, 6.0]]),
+        'normals_vu': np.array([[0.0, 1.0]]),
+        'pivot_vu': (4.0, 6.0),
+        'gradient_magnitude': magnitude,
+        'dv': 0.0,
+        'du': 0.0,
+        'dtheta': 0.0,
+        't_samples': t_samples,
+        'sample_step_px': 0.5,
+    }
+    _, _, valid_unmasked = _ridge_normal_distances(read_mask=None, **kwargs)  # type: ignore[arg-type]
+    _, _, valid_masked = _ridge_normal_distances(read_mask=read_mask, **kwargs)  # type: ignore[arg-type]
+    assert valid_unmasked[0]
+    assert not valid_masked[0]
+
+
+def test_ridge_normal_distances_keeps_a_peak_at_the_span_end_only_when_asked() -> None:
+    """A ridge beyond the sampled span gives a turn its direction but not a residual."""
+    from spindoctor.nav_technique.dt_fitting.ridge import _ridge_normal_distances
+
+    magnitude = np.tile(np.arange(12.0), (9, 1))
+    kwargs = {
+        'vertices_vu': np.array([[4.0, 5.0]]),
+        'normals_vu': np.array([[0.0, 1.0]]),
+        'pivot_vu': (4.0, 5.0),
+        'gradient_magnitude': magnitude,
+        'dv': 0.0,
+        'du': 0.0,
+        'dtheta': 0.0,
+        't_samples': np.arange(-2.0, 2.01, 0.5),
+        'sample_step_px': 0.5,
+        'read_mask': np.ones(magnitude.shape, bool),
+    }
+    t_star, _, valid_residual = _ridge_normal_distances(**kwargs)  # type: ignore[arg-type]
+    _, _, valid_turned = _ridge_normal_distances(require_interior_peak=False, **kwargs)  # type: ignore[arg-type]
+    assert not valid_residual[0]
+    assert valid_turned[0]
+    assert t_star[0] > 0.0
+
+
 def test_gradient_ridge_refine_returns_ridge_refine_result_type() -> None:
     """The helper returns the documented dataclass."""
     shape = (96, 96)
@@ -1252,6 +1304,59 @@ def test_gradient_ridge_refine_recovers_small_rotation() -> None:
     # exercises the rotation Jacobian path without diverging.
     assert result.offset_vu[0] == pytest.approx(0.0, abs=0.05)
     assert result.offset_vu[1] == pytest.approx(0.0, abs=0.05)
+
+
+def _ridge_refine_with_vertex_zero_poisoned(
+    monkeypatch: pytest.MonkeyPatch, *, poison_current: bool
+) -> RidgeRefineResult:
+    """Run a rotation ridge refine with vertex 0's turned samples made invalid.
+
+    Each iteration calls the ridge sampler three times: at the current pose, then turned
+    each way.  The turned calls report vertex 0 invalid with a boundary distance, as a
+    turned stencil on unread pixels does; with ``poison_current`` the current call does
+    too, which leaves vertex 0 out of the fit entirely.
+    """
+    from spindoctor.nav_technique.dt_fitting import ridge
+
+    real = ridge._ridge_normal_distances
+    calls = [0]
+
+    def poisoned(**kwargs: object) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        t_star, norms, valid = real(**kwargs)  # type: ignore[arg-type]
+        call = calls[0]
+        calls[0] += 1
+        if poison_current or call % 3 != 0:
+            t_star = t_star.copy()
+            valid = valid.copy()
+            t_star[0] = -1.75
+            valid[0] = False
+        return t_star, norms, valid
+
+    monkeypatch.setattr(ridge, '_ridge_normal_distances', poisoned)
+    shape = (128, 128)
+    grad_mag = _gradient_magnitude_for_circle(shape, 24.0)
+    vertices, outward_normals = _build_circle_polyline((65.0, 64.5), 24.0, 96)
+    return gradient_ridge_refine(
+        vertices_vu=vertices,
+        normals_vu=-outward_normals,
+        sigma_normal_per_vertex_px=np.full(vertices.shape[0], 0.5, dtype=np.float64),
+        gradient_magnitude=grad_mag,
+        initial_offset_vu=(-0.8, -0.3),
+        fit_rotation=True,
+        pivot_vu=(40.0, 64.0),
+        pivot_distance_px=24.0,
+    )
+
+
+def test_gradient_ridge_refine_leaves_out_a_vertex_whose_turned_samples_are_invalid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A vertex with no valid turned sample has no rotation derivative, so it is left out."""
+    turned_only = _ridge_refine_with_vertex_zero_poisoned(monkeypatch, poison_current=False)
+    left_out = _ridge_refine_with_vertex_zero_poisoned(monkeypatch, poison_current=True)
+    assert turned_only.applied is True
+    assert turned_only.offset_vu == pytest.approx(left_out.offset_vu, abs=1e-12)
+    assert turned_only.rotation_rad == pytest.approx(left_out.rotation_rad, abs=1e-12)
 
 
 @pytest.mark.parametrize(
@@ -1393,6 +1498,30 @@ def test_find_secondary_dt_minimum_exclude_radius_hides_converged_basin() -> Non
     assert basin.distance_px == pytest.approx(math.sqrt(26.0))
 
 
+def test_find_secondary_dt_minimum_reports_a_basin_when_most_of_the_polyline_is_unread() -> None:
+    """A polyline read over under half its length still reports a planted rival basin."""
+    dt = _two_line_dt((100, 100), u1=30, u2=50)
+    vertices = _vertical_polyline(30.0, 20, 80)
+    # Rows 20-39 are read: 20 of 60 vertices, under the half the whole polyline would need.
+    read_mask = np.ones(dt.shape, bool)
+    read_mask[40:, :] = False
+    # A distance at the unread rows that would cost every shift, so the zero cost below
+    # holds only if the unread vertices are left out.
+    dt[40:, :] = 50.0
+    basin = find_secondary_dt_minimum(
+        dt,
+        vertices,
+        converged_offset_vu=(0.0, 0.0),
+        search_window_vu=(2, 40),
+        exclude_radius_px=5.0,
+        min_support_fraction=0.5,
+        read_mask=read_mask,
+    )
+    assert basin is not None
+    assert basin.offset_vu == (0, 20)
+    assert basin.cost_px == pytest.approx(0.0)
+
+
 def test_find_secondary_dt_minimum_empty_polyline_returns_none() -> None:
     """An empty polyline yields no basin verdict."""
     dt = _two_line_dt((50, 50), u1=10, u2=30)
@@ -1452,6 +1581,57 @@ def test_coarse_ncc_search_scored_empty_polyline_scores_zero() -> None:
 # ---------------------------------------------------------------------------
 # polarity_rejected_count
 # ---------------------------------------------------------------------------
+
+
+def test_lm_subpixel_refine_does_not_walk_onto_unread_pixels_to_drop_vertices() -> None:
+    """A step that moves vertices onto unread pixels is judged on the vertices left.
+
+    Half the model lies 1 px off the edge, beside unread pixels; the least-squares
+    pose splits the difference at du = -0.5.  A step past it leaves those vertices
+    unread, and does not improve on the vertices still counted.
+    """
+    edge = np.zeros((80, 80), dtype=bool)
+    edge[:, 30] = True
+    on_edge = np.stack([np.arange(20.0, 40.0), np.full(20, 30.0)], axis=-1)
+    off_edge = np.stack([np.arange(40.0, 60.0), np.full(20, 31.0)], axis=-1)
+    read_mask = np.ones(edge.shape, dtype=bool)
+    read_mask[40:60, :31] = False
+    result = lm_subpixel_refine(
+        vertices_vu=np.concatenate([on_edge, off_edge]),
+        normals_vu=np.tile(np.array([0.0, 1.0]), (40, 1)),
+        sigma_normal_per_vertex_px=np.ones(40),
+        image_edge_dt=distance_transform_edt(~edge),
+        use_polarity=False,
+        read_mask=read_mask,
+    )
+    assert result.inlier_count == 40
+    assert result.offset_vu[1] == pytest.approx(-0.5, abs=0.01)
+
+
+def test_lm_subpixel_refine_does_not_tally_a_vertex_unread_at_the_seed_as_rejected() -> None:
+    """A vertex on unread pixels at the seed is not counted as a polarity rejection.
+
+    The model lies 2 px short of an edge bright to its right; the lower half of it starts
+    on unread pixels, so the seed has no gradient to classify it by, and the fit carries
+    it onto the read edge.
+    """
+    edge = np.zeros((80, 80), dtype=bool)
+    edge[:, 30] = True
+    read_mask = np.ones(edge.shape, dtype=bool)
+    read_mask[40:60, 26:30] = False
+    gradient = np.zeros((80, 80, 2), dtype=np.float64)
+    gradient[:, 26:34, 1] = 1.0
+    gradient[~read_mask] = 0.0
+    result = lm_subpixel_refine(
+        vertices_vu=np.stack([np.arange(20.0, 60.0), np.full(40, 28.0)], axis=-1),
+        normals_vu=np.tile(np.array([0.0, 1.0]), (40, 1)),
+        sigma_normal_per_vertex_px=np.ones(40),
+        image_edge_dt=distance_transform_edt(~edge),
+        image_gradient_vu=gradient,
+        use_polarity=True,
+        read_mask=read_mask,
+    )
+    assert result.polarity_rejected_count == 0
 
 
 def test_lm_subpixel_refine_reports_polarity_rejected_count() -> None:
@@ -1673,7 +1853,7 @@ def test_coarse_search_over_rotation_recovers_a_planted_rotation() -> None:
         pivot,
         max_rotation_rad=math.radians(5.0),
         shape_vu=shape,
-        search=lambda v, _n: coarse_ncc_search_scored(
+        search=lambda v, _n, _floor: coarse_ncc_search_scored(
             edge_mask, build_polyline_mask(v, shape), (6, 6)
         ),
     )
@@ -1692,7 +1872,7 @@ def test_coarse_search_over_rotation_keeps_angle_zero_within_the_counting_noise(
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.52)
 
@@ -1717,9 +1897,39 @@ def test_coarse_search_over_rotation_ties_one_pixel_below_a_perfect_score() -> N
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.998 if len(calls) == 1 else 1.0)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(10, 10),
+        min_support_fraction=0.0,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_over_rotation_takes_its_tie_margin_from_the_part_read() -> None:
+    """The counting noise is that of the pixels read, not of the whole model.
+
+    Each angle reads 20 of the model's 400 pixels, so the margin is one pixel in 20,
+    and angle 0 at 0.951 ties the turned angles' perfect score.
+    """
+    vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
+        calls.append(1)
+        return CoarseSearchResult(
+            offset_vu=(1, 1),
+            score=0.951 if len(calls) == 1 else 1.0,
+            read_share=0.05,
+            max_read_share=0.05,
+        )
 
     result = coarse_search_over_rotation(
         vertices,
@@ -1738,7 +1948,7 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
     vertices = np.stack([np.zeros(400), np.arange(-200.0, 200.0)], axis=-1)
     calls: list[int] = []
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         calls.append(1)
         return CoarseSearchResult(offset_vu=(1, 1), score=0.50 if len(calls) == 1 else 0.60)
 
@@ -1755,13 +1965,102 @@ def test_coarse_search_over_rotation_takes_the_smallest_angle_beyond_the_noise()
     assert result.rotation_rad == angles[1]
 
 
+def test_coarse_search_over_rotation_holds_every_angle_to_one_read_support_floor() -> None:
+    """A turn that leaves few vertices read loses to angle 0, whatever its score.
+
+    Angle 0 reads 160 of 181 vertices at its answer; each turned angle reads 63, all of
+    them matched, which is under half the largest share any angle reads.
+    """
+    vertices = np.stack([np.zeros(181), np.arange(-90.0, 91.0)], axis=-1)
+    calls: list[int] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
+        calls.append(1)
+        if len(calls) == 1:
+            return CoarseSearchResult(
+                offset_vu=(0, 0), score=0.88, read_share=160 / 181, max_read_share=1.0
+            )
+        return CoarseSearchResult(
+            offset_vu=(0, 0), score=1.0, read_share=63 / 181, max_read_share=63 / 181
+        )
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(500, 500),
+        min_support_fraction=0.5,
+        search=search,
+    )
+    assert len(calls) > 1
+    assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_over_rotation_searches_an_angle_again_at_the_shared_floor() -> None:
+    """An angle whose own winner reads too little keeps a shift of it that reads enough.
+
+    Angle 0's first search picks a shift reading 0.3 of the model, below the shared floor
+    of half the 1.0 a turned angle reads, while another of its shifts reads 0.5.  Searched
+    again at that floor, angle 0 offers the 0.5 shift, whose score of 0.95 beats the
+    turned angles' 0.8 by more than the counting noise.
+    """
+    vertices = np.stack([np.zeros(181), np.arange(-90.0, 91.0)], axis=-1)
+    floors: list[float] = []
+
+    def search(_v: np.ndarray, _n: np.ndarray, floor: float) -> CoarseSearchResult:
+        floors.append(floor)
+        if len(floors) == 1:
+            return CoarseSearchResult(
+                offset_vu=(0, 0), score=1.0, read_share=0.3, max_read_share=0.5
+            )
+        if floor > 0.0:
+            return CoarseSearchResult(
+                offset_vu=(1, 0), score=0.95, read_share=0.5, max_read_share=0.5
+            )
+        return CoarseSearchResult(offset_vu=(0, 0), score=0.8, read_share=1.0, max_read_share=1.0)
+
+    result = coarse_search_over_rotation(
+        vertices,
+        np.zeros_like(vertices),
+        (0.0, 0.0),
+        max_rotation_rad=0.05,
+        shape_vu=(500, 500),
+        min_support_fraction=0.5,
+        search=search,
+    )
+    assert result.rotation_rad == 0.0
+    assert result.offset_vu == (1, 0)
+    assert floors[-1] == pytest.approx(0.5)
+
+
+def test_coarse_ncc_search_reports_its_read_share_over_the_model_pixels() -> None:
+    """Two vertices on one pixel count once, so the share is of the rasterized model.
+
+    The model has four vertices on three pixels; the read mask leaves two of those
+    pixels read, so the search reads two thirds of the model.
+    """
+    edge_mask = np.zeros((20, 20), dtype=bool)
+    edge_mask[10, 5:8] = True
+    vertices = np.array([[10.0, 5.0], [10.0, 5.2], [10.0, 6.0], [10.0, 7.0]])
+    read_mask = np.ones((20, 20), dtype=bool)
+    read_mask[10, 7] = False
+    result = coarse_ncc_search_scored(
+        edge_mask,
+        build_polyline_mask(vertices, edge_mask.shape),
+        (0, 0),
+        read_mask=read_mask,
+    )
+    assert result.read_share == pytest.approx(2.0 / 3.0)
+
+
 def test_coarse_search_over_rotation_searches_angle_zero_on_the_given_arrays() -> None:
     """The angle-0 search receives the caller's arrays, so it is the plain search."""
     vertices = np.array([[0.0, 100.0], [0.0, -100.0]])
     normals = np.zeros_like(vertices)
     received: list[np.ndarray] = []
 
-    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         received.append(v)
         return CoarseSearchResult(offset_vu=(0, 0), score=0.5)
 
@@ -1788,7 +2087,7 @@ def test_coarse_search_over_rotation_rejects_a_turned_fragment_of_the_model() ->
     vertices = np.stack([np.full(20, 5.0), cols], axis=-1)
     fragments: list[int] = []
 
-    def search(v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         rows, cols_ = np.rint(v[:, 0]), np.rint(v[:, 1])
         n_in = np.count_nonzero((rows >= 0) & (rows < 100) & (cols_ >= 0) & (cols_ < 100))
         if n_in < 10:
@@ -1812,7 +2111,7 @@ def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
     """A best score a hair above 1.0 gives a zero binomial margin, not a domain error."""
     vertices = np.stack([np.zeros(400), np.arange(0.0, 400.0)], axis=-1)
 
-    def search(_v: np.ndarray, _n: np.ndarray) -> CoarseSearchResult:
+    def search(_v: np.ndarray, _n: np.ndarray, _floor: float) -> CoarseSearchResult:
         return CoarseSearchResult(offset_vu=(0, 0), score=1.0000000000000002)
 
     result = coarse_search_over_rotation(
@@ -1825,3 +2124,31 @@ def test_coarse_search_over_rotation_clamps_a_score_rounded_above_one() -> None:
         search=search,
     )
     assert result.rotation_rad == 0.0
+
+
+def test_coarse_search_finds_the_shift_when_less_than_half_the_polyline_is_read() -> None:
+    """The minimum support is of what the read pixels can hold, not the whole polyline."""
+    shape = (60, 60)
+    polyline = np.zeros(shape, bool)
+    polyline[30, 5:56] = True
+    edges = np.zeros(shape, bool)
+    edges[33, :21] = True
+    # A longer decoy edge on the unread columns, three rows the other way, wins only if the
+    # unread pixels are scored.
+    edges[27, 21:] = True
+    read_mask = np.zeros(shape, bool)
+    read_mask[:, :21] = True
+    result = coarse_ncc_search_scored(edges, polyline, (5, 5), read_mask=read_mask)
+    assert result.offset_vu == (3, 0)
+
+
+def test_a_vertex_counts_at_the_pose_where_it_lands_on_a_valid_pixel() -> None:
+    """A vertex on or beside an unread pixel does not count there, and does at a shift."""
+    unread = np.zeros((20, 40), dtype=bool)
+    unread[:, 20] = True
+    read_mask = read_gradient_mask(unread)
+    vertices = np.array([[10.0, 10.0], [10.0, 20.0], [10.0, 21.0], [10.0, 30.0]])
+    here = counted_vertices_at_pose(vertices, (10.0, 20.0), (0.0, 0.0), 0.0, read_mask)
+    shifted = counted_vertices_at_pose(vertices, (10.0, 20.0), (0.0, -9.0), 0.0, read_mask)
+    assert here.tolist() == [True, False, False, True]
+    assert shifted.tolist() == [True, True, True, False]

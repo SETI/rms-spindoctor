@@ -22,6 +22,20 @@ from spindoctor.schema import SchemaError
 from spindoctor.sim.instruments.catalog import load_instrument_catalog
 
 
+def _kernel_with_angle(angle: float, *, sigma_v: float = 0.7) -> str:
+    """An entry on the generic base whose kernel's core is turned by ``angle`` degrees.
+
+    Parameters:
+        angle: The core's angle.
+        sigma_v: The core's second sigma, which with ``sigma_u`` of 1.2 sets the axis ratio.
+    """
+    kernel = (
+        f'{{sigma_v: {sigma_v}, sigma_u: 1.2, w: 0.1, angle_deg: {angle}, '
+        f'wing: {{form: moffat, r0: 2.0, n: 3.0}}}}'
+    )
+    return f'base: generic\npsf: {{truncation_px: 16, kernel: {kernel}}}\n'
+
+
 def _kernel_with_wing(wing: str | None) -> str:
     """An entry on the generic base whose 16 px PSF window holds a kernel with ``wing``.
 
@@ -197,6 +211,22 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         {'cam.yaml': camera_config(_kernel_with_wing('{r0: 2.0, n: 3.0}'))},
         r"^cam\.yaml: cam: psf\.kernel\.wing: missing required keys: \['form'\]",
         'psf-wing-without-a-form',
+    ),
+    (
+        {'cam.yaml': camera_config(_kernel_with_angle(120.0))},
+        r'^cam\.yaml: cam: psf\.kernel\.angle_deg: expected a number of at most 90, got 120\.0',
+        'psf-kernel-angle-past-90-degrees',
+    ),
+    (
+        {'cam.yaml': camera_config(_kernel_with_angle(-90.0))},
+        r'^cam\.yaml: cam: psf\.kernel\.angle_deg: expected a number greater than -90, '
+        r'got -90\.0',
+        'psf-kernel-angle-of-minus-90-degrees',
+    ),
+    (
+        {'cam.yaml': camera_config(_kernel_with_angle(-14.0, sigma_v=0.0))},
+        r'^cam\.yaml: cam: psf\.kernel\.sigma_v: expected a positive number, got 0\.0',
+        'psf-kernel-core-axis-of-zero-so-no-axis-ratio',
     ),
     (
         {'cam.yaml': camera_config(_kernel_with_wing(None))},
@@ -570,8 +600,8 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 'base: vgiss_1_nac\ndetector: {extra_integration_sec: 1.0e-3}\n'
             )
         },
-        r'^cam\.yaml: cam: detector\.extra_integration_sec: a vidicon detector does not scale '
-        r'its signal by the exposure, so it cannot take an extra integration time',
+        r'^cam\.yaml: cam: detector\.extra_integration_sec: a vidicon detector takes its '
+        r'exposure through the DN scale of its chain, so it cannot take an extra integration time',
         'extra-integration-on-a-vidicon',
     ),
     (
@@ -613,8 +643,8 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
                 'base: vgiss_1_nac\ndetector: {shutter_offset_sec: [1.0e-3]}\n'
             )
         },
-        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a vidicon detector does not scale '
-        r'its signal by the exposure, so it cannot take a shutter offset',
+        r'^cam\.yaml: cam: detector\.shutter_offset_sec: a vidicon detector takes its '
+        r'exposure through the DN scale of its chain, so it cannot take a shutter offset',
         'shutter-offset-on-a-vidicon',
     ),
     (
@@ -652,6 +682,26 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
         {'cam.yaml': camera_config('base: vgiss_1_nac\nreadout_modes: {2: {}}\n')},
         r'^cam\.yaml: cam: readout_modes\.2: the vidicon DN chain has no binned readout',
         'binned-vidicon',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                'base: vgiss_1_nac\nreadout_modes: {1: {signal_full_scale_frac: 0.5}}\n'
+            )
+        },
+        r'^cam\.yaml: cam: readout_modes\.1\.signal_full_scale_frac: a detector with a vidicon '
+        r'chain takes its signal scale from the DN scale of its chain',
+        'vidicon-readout-mode-signal-scale-frac',
+    ),
+    (
+        {
+            'cam.yaml': camera_config(
+                'base: vgiss_1_nac\nreadout_modes: {1: {calibrated_sky_if: 0.5}}\n'
+            )
+        },
+        r'^cam\.yaml: cam: readout_modes\.1\.calibrated_sky_if: a detector with a vidicon '
+        r'chain takes its sky pedestal from calibrated_sky_dn of its chain',
+        'vidicon-readout-mode-sky-if',
     ),
     (
         {'cam.yaml': camera_config(camera_with('  1: {}', '  2: {}'))},

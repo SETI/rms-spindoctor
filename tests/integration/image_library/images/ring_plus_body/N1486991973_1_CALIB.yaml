@@ -29,9 +29,17 @@ ground_truth:
     fields, which predicts more stars in this frame than the old rule
     of thumb did; the star techniques now lead the answer, which stays
     within tolerance (0.69 px in v and 0.77 px in u from truth).
+
+    Re-pinned 2026-12-24 (operator decision, PR #1694):
+    confidence_tier high -> medium. The answer is unchanged, (6.88, 9.47)
+    px with a 0.26 px sigma. RingAnnulusNav now correlates over read
+    pixels only and returns a non-spurious result at (-5, 11) px from a
+    ridge that is flat along v. The ensemble excludes it as an outlier,
+    and the disagreement penalty lowers the confidence from 0.946 to
+    0.662 (#1706).
 expected:
   status: success
-  confidence_tier: high
+  confidence_tier: medium
   primary_technique: StarFieldFromCatalogNav
   techniques_must_run:
   - BodyLimbNav

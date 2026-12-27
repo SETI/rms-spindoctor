@@ -91,6 +91,7 @@ def test_auto_match_reads_the_configured_upsample_factor(
     stand_in = SimpleNamespace(
         _config=upsample_override_config,
         _img_ext=np.zeros((8, 8)),
+        _data_mask_ext=np.ones((8, 8), dtype=bool),
         _model_img_ext=np.zeros((8, 8)),
         _model_mask_ext=np.zeros((8, 8), dtype=bool),
         _obs=MagicMock(),

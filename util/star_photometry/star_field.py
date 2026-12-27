@@ -808,7 +808,8 @@ def as_psf_kernel(kernel: Mapping[str, float]) -> PsfKernel:
     other holds a Moffat wing, with ``r0`` and ``n``.
 
     Parameters:
-        kernel: ``sigma_v``, ``sigma_u``, and ``w``, with the wing's keys.
+        kernel: ``sigma_v``, ``sigma_u``, and ``w``, with the wing's keys, and the core's
+            ``angle_deg`` when it is not 0.
 
     Returns:
         The kernel.
@@ -828,6 +829,7 @@ def as_psf_kernel(kernel: Mapping[str, float]) -> PsfKernel:
         sigma_u=float(kernel['sigma_u']),
         w=float(kernel['w']),
         wing=wing,
+        angle_deg=float(kernel.get('angle_deg', 0.0)),
     )
 
 

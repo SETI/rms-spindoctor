@@ -43,9 +43,8 @@ deployment:
     # the image level.
     #
     # Technique and model keys are the snake_case form of the class name with the
-    # NavTechnique / NavModel prefix, a trailing Nav, and a trailing Simulated
-    # removed, so TitanHazeNav is "titan_haze" and both NavModelBody and
-    # NavModelBodySimulated are "body".
+    # NavTechnique / NavModel prefix and a trailing Nav removed, so TitanHazeNav is
+    # "titan_haze" and NavModelBody is "body".
     techniques: {}
     models: {}
 

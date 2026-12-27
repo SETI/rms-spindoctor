@@ -4,7 +4,7 @@ instrument: gossi
 size_v: 800
 size_u: 800
 random_seed: 3
-exposure_sec: 0.1592
+exposure_sec: 0.0034245
 # A Galileo SSI frame of a whole moon, lossy-compressed and missing compression
 # slices, over the camera's whole chain with its fitted cosmic rays.
 #
@@ -43,6 +43,10 @@ exposure_sec: 0.1592
 # rendered the committed scene, with every artifact drawn, and took the mean of the
 # pixels above 50 DN as the disc level.  It multiplied the exposure by 128 DN over
 # the measured level and repeated that until the level read 127.99 DN, at 0.1592 s.
+# The camera's CLEAR rate at 5.2 AU sets the scale of a scene without a filter (#1701),
+# 46.5 times the earlier nominal one at Jupiter's mean distance, so the same level
+# reads at 3.4245 ms: the script above, run at the new scale, gives 127.99 DN at that
+# exposure.  At 0.1592 s the disc saturates over 95% of its area.
 # instrument_defaults turns on the camera's whole chain, cosmic rays at their
 # fitted rate among it.  The scene plants the measured Galileo sky noise,
 # 0.96 DN, in place of the catalog's read noise, because simulated Galileo skies
@@ -81,9 +85,7 @@ bodies:
   - name: IO
     center_v: 600.0
     center_u: 260.0
-    semi_a_px: 200.0
-    semi_b_px: 200.0
-    semi_c_px: 200.0
+    range_km: 897028.3272349489
 sun:
   illumination_angle: 120.0
   phase_angle: 47.0

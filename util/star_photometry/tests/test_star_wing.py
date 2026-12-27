@@ -14,13 +14,19 @@ from util.star_photometry.star_field import (
 )
 from util.star_photometry.star_wing import (
     HALF_PX,
+    MIN_BOOTSTRAP,
     RING_RADII_PX,
     SKY_INNER_PX,
     SKY_OUTER_PX,
     StarProfile,
     _replace_outliers,
     _sky,
+    finite_or_none,
+    fit_kernel_to_stack,
     model_curves,
+    registration_widening,
+    ring_axis_floor,
+    stack_profiles,
     star_profile,
     wing_level_and_slope,
 )
@@ -151,14 +157,16 @@ def test_sky_clip_ignores_contamination_that_inflates_the_std() -> None:
     assert len(annulus) > 2000
     image[tuple(annulus[0])] = 4000.0
     image[tuple(annulus[-1])] = 250.0
-    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    everywhere = np.ones(image.shape, dtype=bool)
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX), valid=everywhere)
     assert variance == pytest.approx(0.25, abs=0.01)
 
 
 def test_a_flat_sky_keeps_the_quantization_variance() -> None:
     """A sky that reads one DN level everywhere still has a positive pixel variance."""
     image = np.full((SIZE, SIZE), 100.0)
-    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX))
+    everywhere = np.ones(image.shape, dtype=bool)
+    _, variance, _ = _sky(image, float(HALF_PX), float(HALF_PX), valid=everywhere)
     assert variance == pytest.approx(QUANTIZATION_VARIANCE_DN2)
 
 
@@ -168,6 +176,136 @@ def test_a_pixel_on_the_reference_radius_is_not_replaced() -> None:
     image = 1.0e5 * model
     image[HALF_PX, HALF_PX + 4] += 1.0e4
     _, replaced = _replace_outliers(
-        image, 1.0e5 * model, float(HALF_PX), float(HALF_PX), sky_var=1.0, gain_e_per_dn=GAIN
+        image,
+        1.0e5 * model,
+        float(HALF_PX),
+        float(HALF_PX),
+        sky_var=1.0,
+        gain_e_per_dn=GAIN,
+        valid=np.ones(image.shape, dtype=bool),
     )
     assert not replaced.any()
+
+
+def test_an_unusable_patch_takes_its_rings_level() -> None:
+    """A patch outside the valid mask, too faint to stand out, leaves the rings as they were."""
+    star = _star(500.3, 499.8)
+    clean = _cutout(HALF_PX + 0.3, HALF_PX - 0.2)
+    marked = clean.copy()
+    patch = (slice(HALF_PX + 9, HALF_PX + 14), slice(HALF_PX - 2, HALF_PX + 3))
+    marked[patch] -= 1.0
+    valid = np.ones(marked.shape, dtype=bool)
+    valid[patch] = False
+    common = {'image_id': 'N1', 'gain_e_per_dn': GAIN, 'kernel': KERNEL}
+    reference = star_profile(clean, star, truncation_px=TRUNCATION_PX, **common)
+    masked = star_profile(marked, star, truncation_px=TRUNCATION_PX, valid=valid, **common)
+    assert reference is not None
+    assert masked is not None
+    np.testing.assert_allclose(masked.rings, reference.rings, rtol=1e-3, atol=1e-9)
+
+
+def test_an_undefined_diagnostic_serializes_as_null() -> None:
+    """A NaN inside a summary becomes None, and a finite value is kept."""
+    summary = finite_or_none({'slope': float('nan'), 'level': [1.5, float('inf')]})
+    assert summary == {'slope': None, 'level': [1.5, None]}
+
+
+def test_registration_error_widens_kernel_stars() -> None:
+    """Measuring about centers displaced by 1 px raises a kernel star's EE80."""
+    profiles = [_profile(0.3, -0.2)]
+    _, at_center = registration_widening(KERNEL, profiles, 0.0, truncation_px=TRUNCATION_PX)
+    _, displaced = registration_widening(KERNEL, profiles, 1.0, truncation_px=TRUNCATION_PX)
+    assert displaced > at_center + 0.1
+
+
+def test_the_stack_fit_recovers_a_planted_kernel() -> None:
+    """Stars drawn with a kernel fit back to that kernel's wing fraction."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, _, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
+    )
+    assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)
+
+
+def _three_frames() -> list[StarProfile]:
+    """Return three noise-free stars, each on its own frame."""
+    profiles = [_profile(dv, du) for dv, du in ((0.3, -0.2), (-0.1, 0.4), (0.0, 0.1))]
+    return [StarProfile(**{**p.__dict__, 'image_id': f'N{k}'}) for k, p in enumerate(profiles)]
+
+
+def test_one_frame_gives_no_bootstrap_error() -> None:
+    """Stars of a single frame cannot give a frame-bootstrap uncertainty."""
+    profiles = [_profile(0.3, -0.2), _profile(-0.1, 0.4)]
+    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 1, 20'):
+        stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+
+
+def test_too_few_draws_give_no_bootstrap_error() -> None:
+    """Fewer resamples than the least number refuse the bootstrap."""
+    with pytest.raises(ValueError, match='a bootstrap needs 2 frames and 20 draws: 3, 19'):
+        stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP - 1)
+
+
+def test_a_stack_with_a_zero_error_is_not_fitted() -> None:
+    """A ring uncertainty of zero refuses the kernel fit."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.zeros_like(stack.rings)
+    with pytest.raises(ValueError, match='the stack needs finite, positive uncertainties'):
+        fit_kernel_to_stack(
+            profiles, stack, w_ee, w_rings, start=KERNEL, truncation_px=TRUNCATION_PX
+        )
+
+
+def test_the_ring_axis_floor_comes_from_the_measured_uncertainties() -> None:
+    """The floor is a tenth of the 5th percentile of the positive uncertainties."""
+    stack, _w_ee, _w_rings = stack_profiles(_three_frames(), n_boot=MIN_BOOTSTRAP)
+    stack.rings_err = np.array([0.0, 1e-3, 2e-3, 4e-3, 8e-3, float('nan')])
+    assert ring_axis_floor(stack) == pytest.approx(np.percentile([1e-3, 2e-3, 4e-3, 8e-3], 5) / 10)
+
+
+def test_a_fit_holds_the_starting_cores_aspect() -> None:
+    """The fitted kernel keeps the starting kernel's ratio of sigma_v to sigma_u."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {'sigma_v': 0.8, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, _, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
+    )
+    assert kernel['sigma_v'] / kernel['sigma_u'] == pytest.approx(0.8 / 0.6)
+
+
+def test_a_circular_start_gives_a_circular_kernel() -> None:
+    """A start with equal sigmas gives a fitted kernel with equal sigmas."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {'sigma_v': 0.6, 'sigma_u': 0.6, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, _, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX
+    )
+    assert kernel['sigma_v'] == kernel['sigma_u']
+
+
+def test_a_held_core_keeps_its_sigmas_and_fits_the_wing() -> None:
+    """A held core keeps the starting sigmas, omits the sigma error, and fits the wing."""
+    profiles = _three_frames()
+    stack, w_ee, w_rings = stack_profiles(profiles, n_boot=MIN_BOOTSTRAP)
+    stack.ee_err = np.full_like(stack.ee, 1e-4)
+    stack.rings_err = np.abs(stack.rings) * 1e-3 + 1e-9
+    start = {**KERNEL, 'w': 0.2, 'r0': 4.0, 'n': 3.5}
+    kernel, errors, _ = fit_kernel_to_stack(
+        profiles, stack, w_ee, w_rings, start=start, truncation_px=TRUNCATION_PX, hold_core=True
+    )
+    assert kernel['sigma_v'] == pytest.approx(KERNEL['sigma_v'])
+    assert kernel['sigma_u'] == pytest.approx(KERNEL['sigma_u'])
+    assert 'sigma' not in errors
+    assert kernel['w'] == pytest.approx(KERNEL['w'], abs=0.01)

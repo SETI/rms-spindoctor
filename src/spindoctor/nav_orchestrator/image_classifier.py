@@ -67,8 +67,8 @@ class NavImageClassifier:
                 if ``None``, every pixel is treated as sensor data.
             missing_mask: Optional boolean mask of the missing pixels, of the same
                 shape as ``image``.  The orchestrator supplies it because it fills
-                the missing pixels, the calibrated-IF ``NaN`` marker among them,
-                before this call, so they can no longer be found by their value.
+                the missing pixels, a ``NaN`` marker among them, before this call,
+                so they can no longer be found by their value.
                 When ``None`` the classifier finds them itself from
                 ``missing_data_marker_dn`` (using ``np.isnan`` when the marker is
                 itself ``NaN``).
@@ -113,12 +113,12 @@ class NavImageClassifier:
         noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         # Low-order brightness-ramp score over the 2-D frame (the block-median
         # affine fit needs spatial structure, so it runs on the image array
-        # rather than the flattened sensor selection).  The sensor mask keeps
-        # extfov padding out of the plane fit -- otherwise the zero-filled
-        # border biases the score and can suppress it below the ensemble's
-        # scattered-light threshold on full-frame images.  Recorded on every
-        # verdict; the ensemble reads it when resolving disc/limb correlations.
-        background_gradient = background_gradient_score(image, sensor_mask)
+        # rather than the flattened sensor selection).  Only the pixels read keep
+        # their place in the block medians: the zero-filled extfov padding would
+        # bias the plane fit, and so would the missing pixels, whose lines the fit
+        # would read as a step to the fill.  Recorded on every verdict; the
+        # ensemble reads it when resolving disc/limb correlations.
+        background_gradient = background_gradient_score(image, read_mask)
         image_class = decide_image_class(statistics, self.thresholds)
         # A clean image may carry advisory flags.
         flags: list[ImageFlag] = []

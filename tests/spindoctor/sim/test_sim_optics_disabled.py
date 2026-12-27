@@ -24,7 +24,14 @@ def _base_scene(**extra: Any) -> dict[str, Any]:
         noise=quiet_noise(),
         detector=zero_bias(),
         bodies=[
-            {'name': 'B', 'center_v': 30.0, 'center_u': 30.0, 'semi_a_px': 10.0, 'semi_b_px': 10.0}
+            {
+                'name': 'B',
+                'center_v': 30.0,
+                'center_u': 30.0,
+                'semi_a_km': 10.0,
+                'range_km': 166000.0,
+                'semi_b_km': 10.0,
+            }
         ],
         stars=[star_entry(12.0, 48.0, 0.0)],
         **extra,
@@ -78,14 +85,13 @@ def test_zero_amplitude_stray_light_contributes_nothing() -> None:
     assert np.array_equal(plain, inert)
 
 
-def test_absent_spk_error_contributes_nothing() -> None:
-    """No spk_error block leaves geometry unshifted."""
+def test_a_zero_spk_error_contributes_nothing() -> None:
+    """A zero-vector spk_error leaves geometry unshifted."""
     plain, _ = render_scene(_base_scene())
-    # A body already carries a default range; adding a zero-vector spk_error is inert.
     scene = _base_scene()
-    scene['bodies'][0]['range_km'] = 100000.0
-    with_range, _ = render_scene(scene)
-    assert np.array_equal(plain, with_range)
+    scene['spk_error'] = {'dv_px': 0.0, 'du_px': 0.0, 'reference_range_km': 100000.0}
+    with_zero, _ = render_scene(scene)
+    assert np.array_equal(plain, with_zero)
 
 
 def test_psf_block_activates_blur() -> None:

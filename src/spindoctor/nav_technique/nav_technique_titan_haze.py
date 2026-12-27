@@ -400,7 +400,7 @@ class TitanHazeNav(NavTechnique):
                 types.  Only the first haze feature is consumed; a frame
                 carries at most one hazy body.
             context: Per-image NavContext.  Reads ``image_ext``,
-                ``sensor_mask_ext``, ``obs.extfov_margin_vu``, and
+                ``sensor_mask_ext``, ``missing_data_mask_ext``, ``obs.extfov_margin_vu``, and
                 ``fit_camera_rotation``.
 
         Returns:
@@ -446,7 +446,7 @@ class TitanHazeNav(NavTechnique):
             arc_params = nav_config.arc
             symmetry, arc, offset_vu, recentered = fit_titan_center(
                 np.asarray(context.image_ext, np.float64),
-                np.asarray(context.sensor_mask_ext, bool),
+                ~context.unread_mask_ext,
                 geometry.predicted_center_vu,
                 contaminant_mask=geometry.contaminant_mask,
                 theta0_rad=geometry.sun_angle_rad,

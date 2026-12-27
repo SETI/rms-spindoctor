@@ -24,7 +24,10 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   the saturation DN does not make unread lines look overexposed.
 - ``missing_frac`` — fraction of pixels matching the per-instrument missing-data marker:
   pixels exactly equal to the marker, or, when a camera
-  block sets the marker to ``NaN``, pixels for which ``np.isnan`` holds.
+  block sets the marker to ``NaN``, pixels for which ``np.isnan`` holds. It counts every
+  missing sensor pixel, those on unread lines included, and is the value published by the
+  classifier; the refusal uses ``scattered_missing_frac`` below, which leaves the unread
+  lines out.
 - ``unread_line_frac`` — fraction of the sensor's lines (rows) on which every sensor
   pixel is missing. A readout that stopped early leaves its last lines unread, and a
   group of lines lost on the way to the ground leaves those lines unread. The missing
@@ -33,6 +36,9 @@ The classifier evaluates a few cheap statistics over the sensor pixels:
   such as the line ends a compressor cut.
 - ``noise_sigma`` — robust MAD-based noise sigma over the sensor pixels that were read.
   The missing pixels are left out, since their values are fill.
+- ``background_gradient_score`` — the amplitude of a plane fitted to block medians of the
+  sensor, over the residual scatter of the fit. The block medians take the pixels that were
+  read only.
 
 The decision tree is order-sensitive:
 
@@ -72,8 +78,12 @@ Restrictions and assumptions
   ``ImageQualityThresholds`` configured for a different instrument will mis-classify
   exposures.
 - The classifier reads pixel statistics over the *sensor* mask only; extfov padding is
-  excluded. When the caller passes ``sensor_mask=None`` every pixel is treated as sensor
-  data.
+  excluded, and so is the area outside a windowed frame's commanded window, so the
+  missing share is the missing pixels inside the window over the pixels inside it. A
+  window whose missing pixels are scattered over more than the limit declines the frame
+  (the refusal tests the scattered missing share, which leaves out the unread lines); the
+  unsent border does not. When the caller passes ``sensor_mask=None`` every pixel is treated
+  as sensor data.
 - A line is a row of the image, as a readout sends it. A row counts as unread only when
   every one of its sensor pixels is missing; a row that keeps any read pixel is read, and
   its missing pixels count toward the scattered share. A row without sensor pixels, in

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from tests.spindoctor.nav_technique.conftest import (
@@ -20,6 +22,7 @@ from tests.spindoctor.nav_technique.conftest import (
 )
 
 from spindoctor.feature.feature import NavFeature
+from spindoctor.nav_orchestrator.image_derivatives import compute_all_image_derivatives
 from spindoctor.nav_orchestrator.nav_context import NavContext
 from spindoctor.nav_technique import nav_technique_body_limb
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
@@ -882,3 +885,78 @@ def test_body_limb_nav_clean_fit_has_small_raw_rms_not_spurious(
     assert isinstance(result.diagnostics, BodyLimbDiagnostics)
     assert raw_rms < SPURIOUS_DT_FLOOR_PX
     assert result.spurious is False
+
+
+def test_body_limb_nav_ignores_the_values_of_unread_pixels(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """Garbage at lost lines crossing the limb leaves the whole result bit-identical.
+
+    Every DT technique reads the shared derivatives and the unread mask alone, so one
+    technique stands for the three.
+    """
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    vertices, outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    feature = make_limb_feature('moonA', vertices=vertices, outward_normals=outward)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[68:72, :] = True
+    unread[:, 127:129] = True
+    results = []
+    for garbage in (0.0, 1.0e12, -1.0e12):
+        garbled = np.where(unread, garbage, image)
+        gradient, edge_dt, gradient_vu = compute_all_image_derivatives(
+            garbled, 1.0, unread_mask=unread
+        )
+        context = replace(
+            make_nav_context(garbled),
+            missing_data_mask_ext=unread,
+            image_gradient_ext=gradient,
+            image_edge_dt_ext=edge_dt,
+            image_gradient_vu_ext=gradient_vu,
+        )
+        results.append(BodyLimbNav().navigate([feature], context))
+    # The lost lines remove limb samples; the masked fit lands about 0.1 px off on each
+    # axis, so recovery is looser than the unmasked 0.05.  Lost lines running along the
+    # limb move the fit about 0.1 px; issue #1713 tracks that bias.
+    assert results[0].offset_px[0] == pytest.approx(1.5, abs=0.15)
+    assert results[0].offset_px[1] == pytest.approx(2.5, abs=0.15)
+    assert results[0].spurious is False
+    assert np.isfinite(results[0].covariance_px2).all()
+    assert results[0].offset_px == results[1].offset_px
+    assert results[0].offset_px == results[2].offset_px
+    assert np.array_equal(results[0].covariance_px2, results[1].covariance_px2)
+    assert np.array_equal(results[0].covariance_px2, results[2].covariance_px2)
+
+
+def test_body_limb_nav_reports_only_the_bodies_whose_arcs_count(
+    disc_image: DiscImageFactory,
+    circle_polyline: CirclePolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A body whose limb lies wholly on unread pixels is not reported as covered."""
+    image = disc_image((200, 200), (100.0, 100.0), 30.0)
+    read_vertices, read_outward = circle_polyline((98.5, 97.5), 30.0, 120)
+    unread_vertices, unread_outward = circle_polyline((30.0, 170.0), 10.0, 40)
+    unread = np.zeros(image.shape, dtype=bool)
+    unread[10:51, 150:191] = True
+    image = np.where(unread, 0.0, image)
+    gradient, edge_dt, gradient_vu = compute_all_image_derivatives(image, 1.0, unread_mask=unread)
+    context = replace(
+        make_nav_context(image),
+        missing_data_mask_ext=unread,
+        image_gradient_ext=gradient,
+        image_edge_dt_ext=edge_dt,
+        image_gradient_vu_ext=gradient_vu,
+    )
+    result = BodyLimbNav().navigate(
+        [
+            make_limb_feature('moonA', vertices=read_vertices, outward_normals=read_outward),
+            make_limb_feature('moonB', vertices=unread_vertices, outward_normals=unread_outward),
+        ],
+        context,
+    )
+    assert result.source_bodies == frozenset({'moonA'})

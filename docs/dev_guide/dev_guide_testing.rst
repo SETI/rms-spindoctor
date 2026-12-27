@@ -410,14 +410,9 @@ tests need none of the archive environment above.
    * - Irregular-shape population (``test_sim_irregularity_population.py``)
      - integration (``sim_integration``)
      - nothing
-     - Over 13 irregular shapes at the irregularity sweep's extreme step, each on
-       five noise draws, the shape-lock veto still declines some of the frames.
+     - Over 13 irregular shapes at a mesh lumpiness of 0.7, each on five noise
+       draws, the shape-lock veto still declines some of the frames.
        Heavier -- it navigates 65 frames.
-   * - Pose behavioral (``test_sim_irregular_pose.py``)
-     - integration (``sim_integration``)
-     - nothing
-     - On a wrong-pose irregular body the limb degrades far off while the
-       pose-free blob stays accurate (asserted per technique).
    * - Real-image structural (``test_image_library.py``)
      - default
      - nothing

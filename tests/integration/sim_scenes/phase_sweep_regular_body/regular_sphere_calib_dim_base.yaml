@@ -25,9 +25,7 @@ bodies:
   - name: RHEA
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 45.0
-    semi_b_px: 45.0
-    semi_c_px: 45.0
+    range_km: 2827752.2726721624
     normal_albedo: 0.03
     # The sweep this scene drives varies one setting, so the body shades with the
     # navigator's own Lambert law and the floor carries no photometric mismatch.

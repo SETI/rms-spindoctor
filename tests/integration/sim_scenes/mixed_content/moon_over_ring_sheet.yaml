@@ -33,16 +33,13 @@ bodies:
 - name: MIMAS
   center_v: 450.0
   center_u: 330.0
-  semi_a_px: 34.633
-  semi_b_px: 32.783
-  semi_c_px: 31.767
+  semi_a_km: 207.79987424831657
+  semi_b_km: 196.69977413110507
+  semi_c_km: 190.60371914781487
   range_km: 1000000.0
 - name: SATURN
   center_v: -4619.722
   center_u: -6605.568
-  semi_a_px: 6008.4
-  semi_b_px: 6660.92
-  semi_c_px: 6660.92
   sub_observer_lat_deg: 25.0
   rotation_z: 180.0
   range_km: 1508000.0

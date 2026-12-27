@@ -1,11 +1,13 @@
 import math
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import host_galileo
 import numpy as np
 import pytest
 from filecache import FCPath
+from oops.cadence import Cadence
 from tests.config import REQUIRES_EXTERNAL_DATA, URL_GALILEO_SSI_IO_01
 from tests.packaged_sections import packaged_camera
 from tests.spindoctor.host_stand_ins import HostCall, host_snapshot, place_planets_without_kernels
@@ -15,6 +17,7 @@ from tests.spindoctor.public_metadata_galileo_ssi import GALILEO_SSI_PUBLIC_META
 import spindoctor.obs.obs_inst_galileo_ssi as obstgossi
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.obs_inst_galileo_ssi import ObsGalileoSSI
+from spindoctor.support.time import utc_to_et
 
 # The marker is applied per test rather than module-wide: the tests of the star gate and
 # of clock counts fetch nothing, so they run even where the external trees are absent.
@@ -49,14 +52,22 @@ def test_a_galileo_twin_states_the_gain_state_number_of_the_labels_gain_mode(
     gain: str, state: int
 ) -> None:
     """Each ``GAIN_MODE_ID`` maps to the gain state number of the ``gossi`` instrument."""
-    settings = _star_obs(gain=gain).twin_frame_settings()
-    assert settings.gain_state == state
-    assert settings.filter_name is None
+    assert _star_obs(gain=gain).twin_frame_settings().gain_state == state
 
 
 def test_a_galileo_twin_states_no_gain_for_a_label_without_a_known_one() -> None:
     """A label whose gain mode is not one of the camera's leaves the gain state unstated."""
     assert _star_obs(gain='7K').twin_frame_settings().gain_state is None
+
+
+def test_a_galileo_twin_states_the_labels_filter() -> None:
+    """The label's filter is the twin's, spelled as the ``gossi`` filter table keys it."""
+    assert _star_obs(filter_name='IR-7560').twin_frame_settings().filter_name == 'IR-7560'
+
+
+def test_a_galileo_twin_states_no_filter_for_a_label_without_one() -> None:
+    """A label that gives no filter leaves the twin's filter unstated."""
+    assert _star_obs(filter_name=None).twin_frame_settings().filter_name is None
 
 
 @REQUIRES_EXTERNAL_DATA
@@ -87,6 +98,30 @@ def test_ten_times_the_exposure_deepens_the_limit_by_two_and_a_half_magnitudes()
     """The limit moves with the exposure by 2.5 log10 of its ratio."""
     deeper = _star_obs(texp=10.0).star_max_usable_vmag() - _star_obs().star_max_usable_vmag()
     assert deeper == pytest.approx(2.5, abs=1e-9)
+
+
+def _star_limit_starting(utc: str) -> float:
+    """Return the star limit of a frame whose exposure starts at a UTC time."""
+    start = utc_to_et(utc)
+    obs = _star_obs()
+    obs.cadence = cast(Cadence, SimpleNamespace(time=(start, start + 1.0), midtime=start + 0.5))
+    return obs.star_max_usable_vmag()
+
+
+def test_a_frame_before_the_aperture_cover_came_off_reads_its_stars_dimmer() -> None:
+    """A frame of 1990 sees stars 1.46 mag fainter than the same settings after the cover."""
+    dimmer = _star_limit_starting('1990-11-30') - _star_limit_starting('1992-12-03')
+    assert dimmer == pytest.approx(2.5 * math.log10(0.2606), abs=1e-9)
+
+
+def test_a_frame_starting_at_the_aperture_cover_end_time_has_no_cover() -> None:
+    """The end time is the first instant without the cover."""
+    assert _star_limit_starting('1991-10-28') == _star_limit_starting('1992-12-03')
+
+
+def test_a_frame_just_before_the_aperture_cover_end_time_has_the_cover() -> None:
+    """A frame that starts a second before the end time is read through the cover."""
+    assert _star_limit_starting('1991-10-27 23:59:59') < _star_limit_starting('1991-10-28')
 
 
 def test_the_gain_item_selects_the_gain_state() -> None:
@@ -149,7 +184,7 @@ def test_a_label_without_a_known_telemetry_format_is_refused() -> None:
         _star_obs(tlmfmt='XYZ').star_max_usable_vmag()
 
 
-@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.65), ('AI8', 0.40)])
+@pytest.mark.parametrize(('tlmfmt', 'expected'), [('HCM', 0.40), ('AI8', 0.40)])
 def test_the_star_width_is_each_readout_modes_own(tlmfmt: str, expected: float) -> None:
     """The star PSF has the sigma of the frame's readout mode, in its own pixels."""
     assert _star_obs(tlmfmt=tlmfmt).star_psf_sigma() == pytest.approx(expected, abs=1e-12)
@@ -227,3 +262,65 @@ def test_a_galileo_ssi_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A Galileo SSI image file's label has the image's name and the suffix .LBL."""
     image = FCPath('volume/data/C0368211900R.IMG')
     assert ObsGalileoSSI.label_files(image) == (FCPath('volume/data/C0368211900R.LBL'),)
+
+
+def _cut_out_obs(label: dict[str, Any]) -> ObsGalileoSSI:
+    """Build a bare 800 x 800 observation with the label items given."""
+    return bare_observation(
+        ObsGalileoSSI,
+        label,
+        _data_shape_vu=(800, 800),
+        _extfov_margin_vu=(5, 5),
+        _extdata=np.zeros((810, 810)),
+    )
+
+
+def test_the_window_mask_is_the_cut_out_window() -> None:
+    """``{97, 1, 104, 800}`` is lines 97 to 200 of every sample: 104 rows of 800."""
+    mask = _cut_out_obs({'CUT_OUT_WINDOW': [97, 1, 104, 800]}).extfov_window_mask()
+    assert int(mask.sum()) == 104 * 800
+
+
+def test_the_window_mask_counts_the_first_line_from_one() -> None:
+    """Line 97 is array row 96, the window's first row."""
+    mask = _cut_out_obs({'CUT_OUT_WINDOW': [97, 1, 104, 800]}).extfov_window_mask()
+    assert mask[5 + 95 : 5 + 98, 5].tolist() == [False, True, True]
+
+
+def test_a_label_without_a_window_gives_the_whole_frame() -> None:
+    """A label with no ``CUT_OUT_WINDOW`` describes a whole frame."""
+    mask = _cut_out_obs({}).extfov_window_mask()
+    expected = np.zeros((810, 810), dtype=bool)
+    expected[5:805, 5:805] = True
+    assert np.array_equal(mask, expected)
+
+
+def test_the_window_of_a_summed_frame_is_counted_in_its_400_array() -> None:
+    """``{66, 113, 136, 208}`` on a 400 x 400 summed frame is a 136 x 208 block of that array.
+
+    The label of a summed frame (``HIS``) still reads 800 lines of 800 samples, and its
+    window's lines 66 to 201 and samples 113 to 320 are where the frame's data lie in the
+    400 x 400 array.
+    """
+    obs = bare_observation(
+        ObsGalileoSSI,
+        {'CUT_OUT_WINDOW': [66, 113, 136, 208]},
+        _data_shape_vu=(400, 400),
+        _extfov_margin_vu=(5, 5),
+        _extdata=np.zeros((410, 410)),
+    )
+    mask = obs.extfov_window_mask()
+    assert int(mask.sum()) == 136 * 208
+    assert mask[5 + 65, 5 + 112]
+    assert not mask[5 + 64, 5 + 112]
+    assert not mask[5 + 65, 5 + 111]
+    assert mask[5 + 200, 5 + 319]
+    assert not mask[5 + 201, 5 + 319]
+
+
+@pytest.mark.parametrize(('height', 'expected'), [(400, (175, 175)), (800, (350, 350))])
+def test_the_search_margin_of_a_summed_frame_is_half_that_of_a_full_one(
+    height: int, expected: tuple[int, int]
+) -> None:
+    """A summed frame covers twice the angle per pixel, so it searches half the pixels."""
+    assert packaged_camera('galileo_ssi').extfov_margin_for(height) == expected

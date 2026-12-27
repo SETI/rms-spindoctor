@@ -35,16 +35,16 @@ body's ``rotation_z`` pose and sub-observer latitude, bands follow the planet's 
 and the lat-lon synthesis grid's polar pinch sits at the foreshortened limb points on
 the pole axis rather than anywhere on the disc face.
 
-The commanded albedo correlation length is ``corr_px`` in *detector pixels
-on the disc*: it is converted to degrees of surface arc using the body's
-mean projected radius, so it is exact where the surface is face-on (the
-field's equator crosses the disc center) and foreshortens toward the limb
-the way real surface texture does.
+The commanded albedo correlation length is ``corr_km``, km on the surface: it divides by
+the km spanned by one detector pixel to give detector pixels on the disc, and those convert to
+degrees of surface arc using the body's mean projected radius, so it is exact where the
+surface is face-on (the field's equator crosses the disc center) and foreshortens toward
+the limb the way real surface texture does.
 
-Transit geometry (``dv_px`` / ``du_px`` offsets from the body center and
-``radius_px``) is in detector pixels on the image plane; the renderer scales it
-to the grid it draws transits on.  A transiting disc renders only where it
-overlaps the parent silhouette -- a moon off the limb is a separate scene body,
+Transit geometry is in pixels on the image plane for the ``dv_px`` / ``du_px`` offsets
+from the body center, and in km for ``radius_km``, which divides by the km spanned by one
+detector pixel, so a transit's lengths are detector pixels.  A transiting disc renders only
+where it overlaps the parent silhouette -- a moon off the limb is a separate scene body,
 not a transit entry.
 
 All keys here are truth keys: the navigator's predicted body is always the
@@ -60,14 +60,12 @@ import numpy as np
 from spindoctor.sim.render.bodies.relief import synthesize_albedo_field
 from spindoctor.sim.scene.fields import value_or
 from spindoctor.sim.scene.truth_body import (
-    DEFAULT_ALBEDO_CORR_PX,
     DEFAULT_BAND_WAVENUMBER,
     DEFAULT_MOON_ALBEDO_FACTOR,
     DEFAULT_SHADOW_DARKNESS,
     DEFAULT_SPOT_ALBEDO_FACTOR,
     DEFAULT_SPOT_LON_DEG,
     DEFAULT_SPOT_RADIUS_DEG,
-    DEFAULT_TRANSIT_RADIUS_PX,
     BodyAlbedoTexture,
     BodyDiscTexture,
     BodySurfaceSpot,
@@ -87,6 +85,10 @@ __all__ = [
 ]
 
 
+#: The correlation length, in detector pixels, of a spec built without one.
+DEFAULT_SPEC_CORR_PX = 20.0
+
+
 @dataclass(frozen=True)
 class AlbedoTextureSpec:
     """One body's ``albedo_texture`` block, resolved for rendering.
@@ -101,7 +103,7 @@ class AlbedoTextureSpec:
     """
 
     rms: float = 0.0
-    corr_px: float = DEFAULT_ALBEDO_CORR_PX
+    corr_px: float = DEFAULT_SPEC_CORR_PX
     spots: tuple[tuple[float, float, float, float], ...] = ()
     seed: int = 0
 
@@ -138,13 +140,13 @@ class TransitSpec:
 
     Parameters:
         moon: ``(dv_px, du_px, radius_px, albedo_factor)`` -- the moon disc's
-            offset from the parent body center, its radius, and its brightness
-            as a factor of the local smooth-law shading (above 1 for a moon
-            brighter than its parent, below 1 for a darker one).  None for a
-            shadow-only entry.
+            offset from the parent body center and its radius, both in detector
+            pixels, and its brightness as a factor of the local smooth-law
+            shading (above 1 for a moon brighter than its parent, below 1 for a
+            darker one).  None for a shadow-only entry.
         shadow: ``(dv_px, du_px, radius_px, darkness)`` -- the cast shadow
-            disc; the textured shading inside it is multiplied by
-            ``1 - darkness``.  None for a moon-only entry.
+            disc, with its offset and radius in detector pixels; the textured
+            shading inside it is multiplied by ``1 - darkness``.  None for a moon-only entry.
     """
 
     moon: tuple[float, float, float, float] | None = None
@@ -162,7 +164,7 @@ def _spot_tuple(spot: BodySurfaceSpot) -> tuple[float, float, float, float]:
 
 
 def albedo_spec_from_block(
-    block: BodyAlbedoTexture | None, *, seed: int
+    block: BodyAlbedoTexture | None, *, seed: int, km_per_pixel: float
 ) -> AlbedoTextureSpec | None:
     """Resolve one body's ``albedo_texture`` block for rendering.
 
@@ -171,6 +173,7 @@ def albedo_spec_from_block(
     Parameters:
         block: One body's ``albedo_texture`` block, or None.
         seed: The body's 'albedo' stream seed.
+        km_per_pixel: The km spanned by one detector pixel at the body.
 
     Returns:
         The resolved spec, or None when the body has no albedo texture.
@@ -179,7 +182,7 @@ def albedo_spec_from_block(
         return None
     return AlbedoTextureSpec(
         rms=value_or(block.rms, 0.0),
-        corr_px=value_or(block.corr_px, DEFAULT_ALBEDO_CORR_PX),
+        corr_px=block.corr_km / km_per_pixel,
         spots=tuple(_spot_tuple(spot) for spot in block.spots or ()),
         seed=int(seed),
     )
@@ -206,13 +209,16 @@ def disc_texture_spec_from_block(block: BodyDiscTexture | None) -> DiscTextureSp
     )
 
 
-def transit_specs_from_block(transits: tuple[BodyTransit, ...] | None) -> tuple[TransitSpec, ...]:
+def transit_specs_from_block(
+    transits: tuple[BodyTransit, ...] | None, *, km_per_pixel: float
+) -> tuple[TransitSpec, ...]:
     """Resolve one body's ``transits`` list for rendering.
 
     A key that an entry leaves out takes its default.
 
     Parameters:
         transits: One body's ``transits`` entries, or None.
+        km_per_pixel: The km spanned by one detector pixel at the body.
 
     Returns:
         One spec per entry, in scene order; empty when the body has no transits.
@@ -229,7 +235,7 @@ def transit_specs_from_block(transits: tuple[BodyTransit, ...] | None) -> tuple[
                     else (
                         value_or(moon.dv_px, 0.0),
                         value_or(moon.du_px, 0.0),
-                        value_or(moon.radius_px, DEFAULT_TRANSIT_RADIUS_PX),
+                        moon.radius_km / km_per_pixel,
                         value_or(moon.albedo_factor, DEFAULT_MOON_ALBEDO_FACTOR),
                     )
                 ),
@@ -239,7 +245,7 @@ def transit_specs_from_block(transits: tuple[BodyTransit, ...] | None) -> tuple[
                     else (
                         value_or(shadow.dv_px, 0.0),
                         value_or(shadow.du_px, 0.0),
-                        value_or(shadow.radius_px, DEFAULT_TRANSIT_RADIUS_PX),
+                        shadow.radius_km / km_per_pixel,
                         value_or(shadow.darkness, DEFAULT_SHADOW_DARKNESS),
                     )
                 ),

@@ -35,7 +35,7 @@ it returns.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -58,7 +58,6 @@ from spindoctor.nav_model.nav_model import NavModel
 from spindoctor.nav_model.nav_model_body import TITAN_BODY_NAME, bodies_in_extfov
 from spindoctor.nav_model.titan_geometry import TitanGeometryInputs, geometry_from_obs
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.obs.obs_inst import ModelSource
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.filters import NavFilterKind, NavFilterSpec
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -470,8 +469,6 @@ class NavModelTitan(NavModel):
             enumerated from ``obs`` on demand otherwise.
         config: Optional ``Config`` override.
     """
-
-    inputs: ClassVar[ModelSource] = 'spice'
 
     def __init__(
         self,

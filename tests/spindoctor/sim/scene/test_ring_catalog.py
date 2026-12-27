@@ -346,7 +346,7 @@ def test_an_outer_edge_without_a_fit_residual_takes_the_configured_default() -> 
 def _scene_catalog(
     features: list[dict[str, Any]],
     *,
-    km_per_pixel: float = 2.0,
+    km_per_pixel: float = 1.0,
     epoch_et: float = 0.5,
     elapsed_days: float = 0.0,
 ) -> dict[str, RingFeatureEntry]:
@@ -368,9 +368,9 @@ def _scene_catalog(
     ).features
 
 
-def _orbit_px(a_px: float, **keys: Any) -> dict[str, Any]:
+def _orbit_km(a_km: float, **keys: Any) -> dict[str, Any]:
     """A circular orbit block, with any keys added."""
-    return {'a_px': a_px, 'ae_px': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0, **keys}
+    return {'a_km': a_km, 'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0, **keys}
 
 
 def _base_a(modes: tuple[RingModeEntry, ...] | None) -> float | None:
@@ -381,17 +381,17 @@ def _base_a(modes: tuple[RingModeEntry, ...] | None) -> float | None:
 
 
 _KINDS: list[tuple[str, dict[str, Any], str, float | None, float | None]] = [
-    ('ringlet', {'kind': 'ringlet', 'width_px': 5.0}, 'RINGLET', 100.0, 110.0),
-    ('gap', {'kind': 'gap', 'width_px': 5.0}, 'GAP', 100.0, 110.0),
-    ('edge_out', {'kind': 'edge', 'side': 'out'}, 'RINGLET', 100.0, None),
-    ('edge_in', {'kind': 'edge', 'side': 'in'}, 'RINGLET', None, 100.0),
-    ('ramp_out', {'kind': 'ramp', 'width_px': 5.0, 'side': 'out'}, 'RINGLET', None, 110.0),
-    ('ramp_in', {'kind': 'ramp', 'width_px': 5.0, 'side': 'in'}, 'RINGLET', 100.0, None),
+    ('ringlet', {'kind': 'ringlet', 'width_km': 5.0}, 'RINGLET', 50.0, 55.0),
+    ('gap', {'kind': 'gap', 'width_km': 5.0}, 'GAP', 50.0, 55.0),
+    ('edge_out', {'kind': 'edge', 'side': 'out'}, 'RINGLET', 50.0, None),
+    ('edge_in', {'kind': 'edge', 'side': 'in'}, 'RINGLET', None, 50.0),
+    ('ramp_out', {'kind': 'ramp', 'width_km': 5.0, 'side': 'out'}, 'RINGLET', None, 55.0),
+    ('ramp_in', {'kind': 'ramp', 'width_km': 5.0, 'side': 'in'}, 'RINGLET', 50.0, None),
     (
         'wave',
-        {'kind': 'wave', 'wavelength_px': 4.0, 'density_wave_damping_px': 20.0},
+        {'kind': 'wave', 'wavelength_km': 4.0, 'density_wave_damping_km': 20.0},
         'RINGLET',
-        100.0,
+        50.0,
         None,
     ),
 ]
@@ -406,7 +406,7 @@ def test_a_feature_kind_is_published_as_the_boundaries_the_navigator_fits(
     keys: dict[str, Any], feature_type: str, inner_km: float | None, outer_km: float | None
 ) -> None:
     """Each kind becomes the catalog feature whose edges are the ones the navigator fits."""
-    feature = {'name': 'F', 'tau': 0.5, 'orbit': _orbit_px(50.0), **keys}
+    feature = {'name': 'F', 'tau': 0.5, 'orbit': _orbit_km(50.0), **keys}
     entry = _scene_catalog([feature])['F']
     assert entry.feature_type == feature_type
     assert _base_a(entry.inner_data) == inner_km
@@ -419,8 +419,8 @@ def test_an_envelope_is_left_out_of_the_catalog() -> None:
         'name': 'E',
         'kind': 'envelope',
         'tau': 0.5,
-        'fwhm_px': 6.0,
-        'orbit': _orbit_px(50.0),
+        'fwhm_km': 6.0,
+        'orbit': _orbit_km(50.0),
     }
     assert _scene_catalog([envelope]) == {}
 
@@ -431,23 +431,23 @@ def test_a_band_with_its_own_outer_orbit_publishes_that_orbit() -> None:
         'name': 'F',
         'kind': 'ringlet',
         'tau': 0.5,
-        'orbit': _orbit_px(50.0),
-        'outer_orbit': _orbit_px(53.0, ae_px=0.5),
+        'orbit': _orbit_km(50.0),
+        'outer_orbit': _orbit_km(53.0, ae_km=0.5),
     }
     entry = _scene_catalog([feature])['F']
     assert entry.outer_data is not None
-    assert (_base_a(entry.outer_data), entry.outer_data[0].ae) == (106.0, 1.0)
+    assert (_base_a(entry.outer_data), entry.outer_data[0].ae) == (53.0, 0.5)
 
 
 def test_a_widened_edge_keeps_the_orbit_modes() -> None:
     """The outer edge of a band is the orbit widened, with the orbit's perturbations."""
-    modes = [{'m': 2, 'amp_px': 0.5, 'peri_deg': 10.0, 'pattern_speed_deg_per_day': 1.0}]
+    modes = [{'m': 2, 'amp_km': 0.5, 'peri_deg': 10.0, 'pattern_speed_deg_per_day': 1.0}]
     feature = {
         'name': 'F',
         'kind': 'ringlet',
         'tau': 0.5,
-        'width_px': 5.0,
-        'orbit': _orbit_px(50.0, modes=modes),
+        'width_km': 5.0,
+        'orbit': _orbit_km(50.0, modes=modes),
     }
     entry = _scene_catalog([feature])['F']
     assert entry.inner_data is not None
@@ -455,14 +455,14 @@ def test_a_widened_edge_keeps_the_orbit_modes() -> None:
     assert entry.outer_data[1:] == entry.inner_data[1:]
 
 
-def _eccentric_edge_modes(ae_px: float) -> tuple[RingModeEntry, ...]:
+def _eccentric_edge_modes(ae_km: float) -> tuple[RingModeEntry, ...]:
     """The inner edge's modes for a ringlet of a 100 px semimajor axis and the given ae."""
     feature = {
         'name': 'F',
         'kind': 'ringlet',
         'tau': 0.5,
-        'width_px': 5.0,
-        'orbit': _orbit_px(100.0, ae_px=ae_px, long_peri_deg=30.0, rate_peri_deg_per_day=2.0),
+        'width_km': 5.0,
+        'orbit': _orbit_km(100.0, ae_km=ae_km, long_peri_deg=30.0, rate_peri_deg_per_day=2.0),
     }
     entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
     assert entry.inner_data is not None
@@ -504,8 +504,8 @@ def test_a_near_unit_eccentricity_edge_is_published_at_a_bounded_size() -> None:
         'name': 'F',
         'kind': 'ringlet',
         'tau': 0.5,
-        'width_px': 5.0,
-        'orbit': _orbit_px(1.0e6, ae_px=1.0e6 * (1.0 - 1.0e-12)),
+        'width_km': 5.0,
+        'orbit': _orbit_km(1.0e6, ae_km=1.0e6 * (1.0 - 1.0e-12)),
     }
     entry = _scene_catalog([feature], km_per_pixel=1.0)['F']
     assert entry.inner_data is not None
@@ -520,16 +520,16 @@ def test_an_even_harmonic_of_the_conic_is_turned_half_a_wave_and_follows_the_per
 
 def test_the_published_phases_are_the_scenes_at_its_time_and_every_rate_is_zero() -> None:
     """Each phase advances by its rate times the days since the ring epoch.  Each rate is zero."""
-    tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 3.0}]
-    radial = [{'m': 4, 'amp_px': 0.5, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 100.0}]
+    tilt = [{'m': 1, 'amp_km': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 3.0}]
+    radial = [{'m': 4, 'amp_km': 0.5, 'peri_deg': 20.0, 'pattern_speed_deg_per_day': 100.0}]
     feature = {
         'name': 'F',
         'kind': 'ringlet',
         'tau': 0.5,
-        'width_px': 5.0,
-        'orbit': _orbit_px(
+        'width_km': 5.0,
+        'orbit': _orbit_km(
             100.0,
-            ae_px=0.5,
+            ae_km=0.5,
             long_peri_deg=30.0,
             rate_peri_deg_per_day=2.0,
             modes=radial,
@@ -551,13 +551,13 @@ def test_the_published_phases_are_the_scenes_at_its_time_and_every_rate_is_zero(
 
 def test_an_inclination_mode_is_published_above_the_radial_modes() -> None:
     """An inclination mode of wavenumber m is catalog mode 90 + m."""
-    tilt = [{'m': 1, 'amp_px': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 0.0}]
+    tilt = [{'m': 1, 'amp_km': 0.2, 'node_deg': 5.0, 'pattern_speed_deg_per_day': 0.0}]
     feature = {
         'name': 'F',
         'kind': 'edge',
         'side': 'out',
         'tau': 0.5,
-        'orbit': _orbit_px(50.0, inclination_modes=tilt),
+        'orbit': _orbit_km(50.0, inclination_modes=tilt),
     }
     entry = _scene_catalog([feature])['F']
     assert entry.inner_data is not None
@@ -581,33 +581,33 @@ def _edge_rms(sigma: dict[str, Any], orbit: dict[str, Any]) -> float | None:
 
 def test_a_semimajor_axis_uncertainty_alone_is_published_in_km() -> None:
     """When only a sigma_a is declared, the residual is the sigma_a in km."""
-    assert _edge_rms({'sigma_a_px': 0.25}, _orbit_px(50.0)) == 0.5
+    assert _edge_rms({'sigma_a_km': 0.25}, _orbit_km(50.0)) == 0.25
 
 
 def test_an_eccentric_amplitude_uncertainty_joins_the_residual() -> None:
     """A sigma_ae adds to the residual in quadrature with sigma_a, in km."""
-    rms = _edge_rms({'sigma_a_px': 0.25, 'sigma_ae_px': 0.1}, _orbit_px(50.0))
-    assert rms == pytest.approx(2.0 * math.hypot(0.25, 0.1), rel=1.0e-12)
+    rms = _edge_rms({'sigma_a_km': 0.25, 'sigma_ae_km': 0.1}, _orbit_km(50.0))
+    assert rms == pytest.approx(math.hypot(0.25, 0.1), rel=1.0e-12)
 
 
 def test_a_pericenter_uncertainty_joins_the_residual_through_the_amplitude() -> None:
     """A pericenter sigma moves the edge by ae times the sigma in radians, in quadrature."""
-    orbit = _orbit_px(50.0, ae_px=5.0)
-    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_ae_px': 5.0, 'sigma_long_peri_deg': 20.0}, orbit)
-    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0), rel=1.0e-12)
-    rms = _edge_rms({'sigma_a_px': 0.001, 'sigma_long_peri_deg': 20.0}, orbit)
-    assert rms == pytest.approx(2.0 * math.hypot(0.001, 5.0 * math.radians(20.0)), rel=1.0e-12)
+    orbit = _orbit_km(50.0, ae_km=5.0)
+    rms = _edge_rms({'sigma_a_km': 0.001, 'sigma_ae_km': 5.0, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(math.hypot(0.001, 5.0), rel=1.0e-12)
+    rms = _edge_rms({'sigma_a_km': 0.001, 'sigma_long_peri_deg': 20.0}, orbit)
+    assert rms == pytest.approx(math.hypot(0.001, 5.0 * math.radians(20.0)), rel=1.0e-12)
 
 
 def test_an_eccentric_amplitude_uncertainty_alone_is_published_in_km() -> None:
     """A block that omits its sigma_a publishes its other declared errors."""
-    assert _edge_rms({'sigma_ae_px': 2.0}, _orbit_px(50.0, ae_px=1.0)) == 4.0
+    assert _edge_rms({'sigma_ae_km': 2.0}, _orbit_km(50.0, ae_km=1.0)) == 2.0
 
 
 def test_a_pericenter_uncertainty_alone_is_published_through_the_amplitude() -> None:
     """A lone pericenter sigma moves the edge by ae times the sigma in radians."""
-    rms = _edge_rms({'sigma_long_peri_deg': 20.0}, _orbit_px(50.0, ae_px=5.0))
-    assert rms == pytest.approx(2.0 * 5.0 * math.radians(20.0), rel=1.0e-12)
+    rms = _edge_rms({'sigma_long_peri_deg': 20.0}, _orbit_km(50.0, ae_km=5.0))
+    assert rms == pytest.approx(5.0 * math.radians(20.0), rel=1.0e-12)
 
 
 def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_its_own_terms() -> None:
@@ -615,19 +615,19 @@ def test_an_outer_block_without_a_semimajor_axis_uncertainty_publishes_its_own_t
     feature = {
         'name': 'F',
         'kind': 'gap',
-        'width_px': 5.0,
+        'width_km': 5.0,
         'tau': 0.5,
-        'orbit': _orbit_px(50.0),
-        'declared_orbit_sigma': {'sigma_a_px': 1.0, 'outer_orbit': {'sigma_ae_px': 0.2}},
+        'orbit': _orbit_km(50.0),
+        'declared_orbit_sigma': {'sigma_a_km': 1.0, 'outer_orbit': {'sigma_ae_km': 0.2}},
     }
     entry = _scene_catalog([feature])['F']
     assert entry.outer_data is not None
-    assert entry.outer_data[0].rms == pytest.approx(0.4, rel=1.0e-12)
+    assert entry.outer_data[0].rms == pytest.approx(0.2, rel=1.0e-12)
 
 
 def test_an_undeclared_uncertainty_publishes_no_residual() -> None:
     """A feature that declares no sigma leaves the production default to apply."""
-    feature = {'name': 'F', 'kind': 'edge', 'side': 'out', 'tau': 0.5, 'orbit': _orbit_px(50.0)}
+    feature = {'name': 'F', 'kind': 'edge', 'side': 'out', 'tau': 0.5, 'orbit': _orbit_km(50.0)}
     entry = _scene_catalog([feature])['F']
     assert entry.inner_data is not None
     assert entry.inner_data[0].rms is None
@@ -817,13 +817,6 @@ def test_the_mmode_ringlet_stays_inside_the_planted_gap_at_every_longitude() -> 
     assert np.all(radii(ringlet.outer_orbit) < radii(gap.outer_orbit))
 
 
-def test_a_band_with_a_pixel_width_is_refused_by_the_edge_check() -> None:
-    """A band whose width is in ring-plane pixels is refused by the edge check."""
-    band = {'name': 'A_RING', 'kind': 'ringlet', 'width_px': 1000.0, 'orbit': {'a_km': 122050.077}}
-    with pytest.raises(ValueError, match='A_RING needs width_km or outer_orbit'):
-        _drawn_edge_radii_km([band])
-
-
 def _occlusion_annulus_km(feature: dict[str, Any]) -> tuple[float, float]:
     """The Titan ring-occlusion annulus that a scene with one feature sets, in km."""
     system = typed_ring_system(
@@ -862,9 +855,9 @@ def test_a_circular_outward_ramp_hides_titan_across_its_width() -> None:
         'name': 'R',
         'kind': 'ramp',
         'tau': 10.0,
-        'width_px': 60.0,
+        'width_km': 60.0,
         'side': 'out',
-        'orbit': _orbit_px(160.0),
+        'orbit': _orbit_km(160.0),
     }
     assert _occlusion_annulus_km(ramp) == pytest.approx((160.0, 220.0))
 
@@ -875,9 +868,9 @@ def test_a_circular_wave_hides_titan_out_to_where_its_optical_depth_fades() -> N
         'name': 'W',
         'kind': 'wave',
         'tau': 1.0,
-        'wavelength_px': 4.0,
-        'density_wave_damping_px': 10.0,
-        'orbit': _orbit_px(100.0),
+        'wavelength_km': 4.0,
+        'density_wave_damping_km': 10.0,
+        'orbit': _orbit_km(100.0),
     }
     inner, outer = _occlusion_annulus_km(wave)
     assert inner == pytest.approx(100.0)
@@ -891,11 +884,11 @@ def test_an_edge_wave_widens_the_occlusion_annulus_by_its_amplitude() -> None:
         'kind': 'edge',
         'tau': 1.0,
         'side': 'in',
-        'orbit': _orbit_px(
+        'orbit': _orbit_km(
             100.0,
             edge_wave={
-                'amp_px': 10.0,
-                'wavelength_px': 200.0,
+                'amp_km': 10.0,
+                'wavelength_km': 200.0,
                 'edge_wave_damping_deg': 57.29577951308232,
                 'lam0_deg': 0.0,
             },

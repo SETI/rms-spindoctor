@@ -59,11 +59,24 @@ class _FakeObsForRunManual:
     def extfov_data_sensor_mask(self) -> np.ndarray:
         return self._sensor_mask
 
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
+
 
 class _StubStarModel(NavModel):
     """NavModel that emits a single STAR feature with a tiny template."""
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any, *, with_template: bool) -> None:
         super().__init__('stars', obs)
@@ -216,6 +229,11 @@ class _StubEmptyModel(NavModel):
 
     _abstract = True
 
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
+
     def __init__(self, obs: Any) -> None:
         super().__init__('stars', obs)
 
@@ -259,6 +277,11 @@ class _StubLimbModel(NavModel):
     """NavModel that emits a single LIMB_ARC feature (polyline only, no template)."""
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any) -> None:
         super().__init__('body', obs)

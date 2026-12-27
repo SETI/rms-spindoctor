@@ -523,7 +523,8 @@ class RingTauField:
     Parameters:
         placed: The placed features, in render-grid units, in the ring plane.
         moonlets: The ring system's moonlets, whose propellers disturb the optical depth.
-        grid: The render grid, which converts the moonlets' pixel lengths.
+        grid: The render grid, which converts ring-plane pixels to render pixels.
+        km_per_pixel: The ring system's scale, in km per ring-plane pixel.
         epoch: The ring epoch in TDB seconds.
         time: The scene time in TDB seconds.
     """
@@ -531,6 +532,7 @@ class RingTauField:
     placed: tuple[PlacedFeature, ...]
     moonlets: tuple[RingMoonlet, ...]
     grid: RenderGrid
+    km_per_pixel: float
     epoch: float
     time: float
 
@@ -570,7 +572,14 @@ class RingTauField:
         for moonlet in self.moonlets:
             propeller = moonlet.propeller
             if propeller is not None:
-                clipped *= propeller_tau_factor(moonlet, propeller, r=r, lam=lam, grid=self.grid)
+                clipped *= propeller_tau_factor(
+                    moonlet,
+                    propeller,
+                    r=r,
+                    lam=lam,
+                    grid=self.grid,
+                    km_per_pixel=self.km_per_pixel,
+                )
         return clipped
 
     def breakpoints(self, lam: NDArrayFloatType) -> list[NDArrayFloatType]:

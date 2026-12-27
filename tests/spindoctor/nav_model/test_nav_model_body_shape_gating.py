@@ -34,6 +34,7 @@ class _FakeObs:
 
     extfov_margin_v: int = 0
     extfov_margin_u: int = 0
+    data_shape_vu: tuple[int, int] = (20, 20)
 
     def star_psf(self) -> _FakePSF:
         """Return a fixed isotropic PSF."""
@@ -49,6 +50,7 @@ def _fake_context() -> Any:
         sensor_mask_ext=np.ones((20, 20), dtype=bool),
         saturation_mask_ext=np.zeros((20, 20), dtype=bool),
         cosmic_ray_mask_ext=np.zeros((20, 20), dtype=bool),
+        missing_data_mask_ext=np.zeros((20, 20), dtype=bool),
         image_noise_sigma=1.0,
     )
 

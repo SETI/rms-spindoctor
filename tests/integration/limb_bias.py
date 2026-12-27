@@ -36,9 +36,10 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.nav_model import NavModel, NavModelBody, NavModelBodySimulated, build_models_for_obs
+from spindoctor.nav_model import NavModel, NavModelBody, build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.bodies.ellipsoid import EllipsoidBodySpec, create_ellipsoid_body
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.truth_body import DEFAULT_PHOTOMETRIC_LAW
@@ -108,6 +109,10 @@ class RendererCentroidCheck:
         return math.hypot(self.centroid_error_vu[0], self.centroid_error_vu[1])
 
 
+#: The km spanned by one pixel at the probe sphere, Rhea in a full-resolution NAC frame.
+_KM_PER_PX = 10.0
+
+
 def build_body_scene(
     *,
     diameter_px: float,
@@ -160,9 +165,10 @@ def build_body_scene(
                 'shape_model': 'ellipsoid',
                 'center_v': center,
                 'center_u': center,
-                'semi_a_px': diameter_px / 2.0,
-                'semi_b_px': diameter_px / 2.0,
-                'semi_c_px': diameter_px / 2.0,
+                'semi_a_km': diameter_px / 2.0 * _KM_PER_PX,
+                'semi_b_km': diameter_px / 2.0 * _KM_PER_PX,
+                'semi_c_km': diameter_px / 2.0 * _KM_PER_PX,
+                'range_km': _KM_PER_PX / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
         'sun': {'illumination_angle': illumination_deg, 'phase_angle': phase_deg},
@@ -243,26 +249,14 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
 
 
 def require_production_body_models(models: list[NavModel]) -> None:
-    """Refuse a model list whose body models are not the production ``NavModelBody``.
-
-    ``NavModelBodySimulated`` predicts a body from the simulator's own geometry, so
-    a bias measured with it would come from code shared with the renderer and not
-    from the production prediction.  A scene with a body that only the simulated
-    model can predict, such as a polyhedral mesh, is refused for the same reason.
+    """Refuse a model list that has no production ``NavModelBody``.
 
     Parameters:
         models: The models built for one observation.
 
     Raises:
-        ValueError: If any body model is a ``NavModelBodySimulated``, or if the
-            list has no ``NavModelBody`` among its models.
+        ValueError: If the list has no ``NavModelBody`` among its models.
     """
-    simulated = [m.name for m in models if isinstance(m, NavModelBodySimulated)]
-    if simulated:
-        raise ValueError(
-            f'limb-bias measurement needs the production NavModelBody, but the scene '
-            f'built the simulated body model for {simulated}'
-        )
     if not any(isinstance(m, NavModelBody) for m in models):
         raise ValueError('limb-bias measurement needs a NavModelBody and the scene built none')
 

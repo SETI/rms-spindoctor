@@ -82,7 +82,7 @@ class ModeParam:
     Parameters:
         name: The parameter key inside the mode's scene map.
         annotation: The value's type, written with the schema core's aliases:
-            ``Bool``, ``NonNeg``, ``Unit``, ``NonNegInt``, ``PositiveInt``,
+            ``Bool``, ``NonNeg``, ``Unit``, ``NonNegInt``, ``PositiveInt``, ``Str``,
             :data:`AT_LEAST_ONE`, a ``Literal`` of strings, :func:`int_choice`,
             :func:`int_list`, :func:`unit_list`, or :func:`positive_list`.
         default: The value used when the key is absent.  ``None`` marks an
