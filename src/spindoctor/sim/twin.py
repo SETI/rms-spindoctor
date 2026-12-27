@@ -268,11 +268,16 @@ def ring_planet(
 
     Returns:
         The planet's name in upper case when a sampled pixel looks at a drawable part of its
-        rings and a ring optical-depth profile is stored for the planet (Saturn's only), else
-        None.
+        rings, a ring optical-depth profile is stored for the planet (Saturn's only), and the
+        configuration holds the planet's ring catalog, which the twin draws the features of,
+        else None.
     """
     planet = obs.closest_planet
-    if planet is None or planet.upper() not in _RING_PROFILE_PLANETS:
+    if (
+        planet is None
+        or planet.upper() not in _RING_PROFILE_PLANETS
+        or planet.upper() not in config.sky.rings.ring_features
+    ):
         return None
     low = min(inner for inner, _outer in SATURN_RING_REGIONS.values())
     high = max(outer for _inner, outer in SATURN_RING_REGIONS.values())
@@ -439,10 +444,15 @@ def undrawn_in_view(
         if not rings_in_view(obs, config, planted_offset_vu=planted_offset_vu):
             return []
         return [f'{planet.upper()} rings (no optical-depth profile is stored for the planet)']
+    reasons = dict(reasons or {})
+    if planet.upper() not in config.sky.rings.ring_features:
+        reasons = dict.fromkeys(
+            SATURN_RING_REGIONS, f'the configuration has no ring catalog for {planet.upper()}'
+        )
     return undrawn_rings(
         ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu),
         drawn=drawn,
-        reasons=reasons or {},
+        reasons=reasons,
     )
 
 

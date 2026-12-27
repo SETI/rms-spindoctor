@@ -302,6 +302,19 @@ def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
     assert twin.ring_planet(obs, DEFAULT_CONFIG) == 'SATURN'  # type: ignore[arg-type]
 
 
+def test_saturn_rings_without_a_configured_catalog_are_undrawn_with_the_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A configuration that omits Saturn's ring catalog draws no rings and says why."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0]))
+    config = SimpleNamespace(sky=SimpleNamespace(rings=SimpleNamespace(ring_features={})))
+    obs = SimpleNamespace(closest_planet='Saturn')
+    assert twin.ring_planet(obs, config) is None  # type: ignore[arg-type]
+    assert twin.undrawn_in_view(obs, config) == [  # type: ignore[arg-type]
+        'ring region B (91,975 to 117,507 km): the configuration has no ring catalog for SATURN'
+    ]
+
+
 _FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)
 
 
