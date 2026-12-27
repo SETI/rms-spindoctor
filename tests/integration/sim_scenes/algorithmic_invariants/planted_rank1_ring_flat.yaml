@@ -37,11 +37,14 @@ bodies:
   sub_observer_lat_deg: 90.0
   rotation_z: 180.0
   range_km: 666667.0
-# The Sun is directly behind the camera.  The phase angle is 0 degrees at the ring point on
-# the optical axis.  The Sun stands 78.7 degrees above the ring plane, on the observer's side.
+# Saturn's obliquity of 26.7 degrees keeps the Sun within about 27 degrees of the ring plane.
+# The Sun stands 27 degrees above the ring plane, on the observer's side.  At the ring point
+# on the optical axis, the observer stands 78.7 degrees above the ring plane.  The phase angle
+# at that point is 51.7 degrees, the difference of the two elevations.  It is the smallest
+# phase angle allowed by the Sun's elevation.
 sun:
-  illumination_angle: 0.0
-  phase_angle: 0.0
+  illumination_angle: 270.0
+  phase_angle: 51.66926
 ring_system:
   planet: SATURN
   range_km: 666667.0
@@ -84,7 +87,7 @@ offset_rotation_deg: 0.0
 # Measured outcome: success at medium tier on every draw (confidence 0.902).  RingEdgeNav is
 # the only technique in the consensus.  It answers 2.754 px from the planted offset at 0.72 to
 # 0.73 times the reported sigma and is not flagged spurious.  The error along the edge normal
-# is 0.1538 to 0.1545 px.  The measurement covers the committed seed, random_seed 101, 202,
+# is 0.1536 to 0.1547 px.  The measurement covers the committed seed, random_seed 101, 202,
 # ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
 expected:
   status: success
@@ -92,4 +95,4 @@ expected:
   techniques:
     RingEdgeNav:
       known_error: {smallest: 2.754, largest: 2.754, margin: 0.05, low: 2.704, high: 2.805}
-  rank1_normal_error: {smallest: 0.1532, largest: 0.1539, margin: 0.05, low: 0.103, high: 0.204}
+  rank1_normal_error: {smallest: 0.1536, largest: 0.1547, margin: 0.05, low: 0.103, high: 0.205}

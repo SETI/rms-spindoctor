@@ -46,12 +46,15 @@ bodies:
 time: 255052865.184
 # The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
 # It keeps the render independent of the SPICE kernels that are loaded.
-# The Sun is directly behind the camera.  The phase angle is 0 degrees at the ring point on
-# the optical axis.  The Sun stands 65.2 degrees above the ring plane, on the observer's side.
+# Saturn's obliquity of 26.7 degrees keeps the Sun within about 27 degrees of the ring plane.
+# The Sun stands 27 degrees above the ring plane, on the observer's side.  At the ring point
+# on the optical axis, the observer stands 65.2 degrees above the ring plane.  The phase angle
+# at that point is 38.2 degrees, the difference of the two elevations.  It is the smallest
+# phase angle allowed by the Sun's elevation.
 sun:
   distance_au: 9.2741
-  illumination_angle: 0.0
-  phase_angle: 0.0
+  illumination_angle: 194.1872
+  phase_angle: 38.16902
 ring_epoch: 252460865.184
 ring_system:
   planet: SATURN
@@ -248,7 +251,7 @@ offset_u: 0.8
 offset_rotation_deg: 0.0
 # Measured outcome: success at medium tier on every draw (confidence 0.840 to 0.934).  The
 # fused answer lands 1.659 to 1.660 px from the planted offset at 0.03 to 0.06 times the
-# reported sigma.  RingEdgeNav answers 3.708 to 4.693 px from the planted offset and is not
+# reported sigma.  RingEdgeNav answers 3.707 to 4.693 px from the planted offset and is not
 # flagged spurious.  The measurement covers the committed seed, random_seed 101, 202, ...,
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error
 # plus max(0.05 px, a fifth of that error): 2.00 px.
@@ -257,4 +260,4 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 1.660, worst_px: 1.660, spread_px: 0.001, margin_px: 0.34}
+      tolerance: {error_px: 1.659, worst_px: 1.660, spread_px: 0.000, margin_px: 0.34}
