@@ -19,13 +19,14 @@ detector:
 # deg, lit, with the ansa in the middle of the frame and the navigator told
 # only about the cataloged edges.
 #
-# The features are those of a_ring_edge_f_ring.  The cataloged edges, all
-# from config_171_sky_rings_saturn.yaml and all navigable: the Encke gap,
-# 133,423.24 to 133,744.84 km; the Keeler gap, 136,484.91 to 136,522.087
-# km; and the A ring's outer edge at 136,770.41 km.  Drawn but not known to
-# the navigator: the F ring at 140,224 km with its strands and envelope,
-# and the Encke gap's central ringlet, with the illustrative widths and
-# depths that scene gives.  The A ring is a uniform sheet at tau 0.5.
+# The cataloged edges, all from config_171_sky_rings_saturn.yaml and all
+# navigable: the Encke gap, 133,423.24 to 133,744.84 km; the Keeler gap,
+# 136,484.91 to 136,522.087 km; and the A ring's outer edge at 136,770.41
+# km.  Drawn but not known to the navigator: an F ring with a core at
+# 140,213.7 km (20 km wide, tau 0.5), three strands 10 km wide at tau 0.05,
+# and a 500 km envelope at tau 0.01, and the Encke gap's central ringlet,
+# all with illustrative widths and depths.  The A ring is a uniform sheet
+# at tau 0.5.
 #
 # Geometry: B = +2.5 deg to the observer and +12 deg to the Sun (the lit
 # face), phase 40 deg.  At this opening each ring is a thin ellipse, its

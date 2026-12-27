@@ -164,7 +164,16 @@ relative to ``sim/render/``):
      - The optical-depth ring-system renderer: radial tau features on
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
-       as a transmission screen (see :ref:`sim-ring-system`).
+       as a transmission screen (see :ref:`sim-ring-system`). Its steps are named
+       functions: the drawn opening angle and lit face, the closed forms at the pixel
+       centers, the integration of the pixels cut by a boundary or ramp, the azimuthal
+       structure, the moonlet discs, and the planet's shadow.
+   * - ``rings/plane.py`` / ``rings/optical_depth.py``
+     - The ring plane as the render grid sees it (the ring-plane radius, longitude, and
+       radial scale of every pixel center, and the bounding boxes they give a feature),
+       and the features' composed optical depth: the tau and emission weights at the
+       pixel centers, the boundaries and ramp bands inside pixel footprints, and the
+       propeller lobes.
    * - ``radiance/stars.py`` / ``radiance/sky.py``
      - The catalog-star renderer with the point-mass deposit, and the background
        sky field.
@@ -197,7 +206,7 @@ relative to ``sim/render/``):
    * - ``telemetry/artifacts.py``
      - Telemetry-stage artifacts beyond packet loss: lossy DCT compression
        blockiness and the scars of a ground pipeline's geometric correction
-       (reseau-removal patches at a camera's reseau marks and the resample texture).
+       (reseau-removal patches at a camera's reseau marks).
    * - ``feature_loci.py``
      - Navigation-feature loci (body / ring rows, limb and star pixels)
        extracted from the frame truth for adversarial artifact placement.
@@ -701,8 +710,9 @@ scene (:mod:`spindoctor.sim.render.pipeline`):
    * - Downsampling
      - :func:`~spindoctor.sim.render.stages.downsample_to_detector`
      - Cuts the frame out of the margin, then box-downsamples the oversampled
-       planes to the detector grid. A scene with an active PSF renders on a 4x
-       oversampled grid and downsamples here; with no PSF the factor is 1 and
+       planes to the detector grid. A frame carried to a raw grid keeps the margin
+       until the raw pixels' footprints are averaged. A scene with an active PSF renders
+       on a 4x oversampled grid and downsamples here; with no PSF the factor is 1 and
        the downsample is a no-op.
    * - Detector
      - :func:`~spindoctor.sim.render.detector.apply_detector`
@@ -900,15 +910,18 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
-and mesh body renderers, the relief field, and the PSF keep small caches of their own,
-and each of their modules has a public function that drops them:
+full render, and the frame read by the navigator. The star renderer (with its broadening
+kernels), the background sky, the ellipsoid and mesh body renderers, the relief field, the
+PSF, the distortion, and the raw-grid maps keep small caches of their own. Each of their
+modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
 :func:`~spindoctor.sim.render.radiance.sky.clear_sky_caches`,
 :func:`~spindoctor.sim.render.bodies.render.clear_ellipsoid_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.mesh.clear_mesh_shape_caches`,
-:func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`, and
-:func:`~spindoctor.sim.render.optics.psf.clear_psf_caches`.
+:func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`,
+:func:`~spindoctor.sim.render.optics.psf.clear_psf_caches`,
+:func:`~spindoctor.sim.render.optics.distortion.clear_distortion_caches`, and
+:func:`~spindoctor.sim.render.raw_grid.clear_raw_grid_caches`.
 :func:`~spindoctor.sim.render.driver.clear_render_caches` calls each of them and also
 drops the scene and validation caches, so a determinism test can render from cold
 caches. The caching contract: scene parameters are JSON-serializable scalars, lists,
@@ -1235,6 +1248,16 @@ widens the margin to 362 pixels: the frame renders in 10.4 s, against 5.8 s with
 margin, and takes about 400 MB more memory. A smear of 150 pixels widens it to 115
 pixels, and the frame renders in 8.2 s against 6.7 s.
 
+A camera that broadens a bright star's core adds the reach of that spread to the margin
+(:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
+spreads the light delivered by a star after the foreground has dimmed it. A scene with a
+body or a ring system therefore draws its bodies and rings as far past the frame as the
+spread reaches. The spread reaches as far as that of a star as bright as any in the
+scene's sky or star catalog (magnitude -2), at the scene's exposure and filter. A camera
+whose full frame is carried to a raw grid adds the reach of the raw pixels' footprints
+(:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
+keeps the margin until it has averaged them.
+
 Every source of light is drawn across the margin: bodies with their halos, the ring
 system, catalog stars, and the background sky. The sky stars of the margin draw from a
 stream of their own, so the stars in the frame are the same whatever the margin.
@@ -1242,7 +1265,9 @@ Everything that depends on the frame's size still uses the frame alone: the fram
 center, the roll pivot, the distortion's optical center and normalizing radius, and
 where each body is drawn and its craters are laid out. The non-radial distortion
 wander is defined over the frame and repeats its edge value across the margin. Stray
-light is added to the frame alone, because no later step spreads it.
+light is added to the frame, because no later step spreads it. On a frame drawn on the
+camera's raw grid it is also added to the footprint reach. There the field continues the
+frame's ramp, and a negative value is set to zero.
 
 The margin therefore changes none of the frame's radiance before the optics. A sky
 star less than a pixel past the frame lights the edge pixels whether the frame has a
@@ -1950,6 +1975,13 @@ The keys of an entry, all directly under the instrument's top-level key:
          stated.
        * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
          in place of ``calibrated_sky_if``.
+       * ``star_broadening``, optional: the broadening of a bright star's core, drawn
+         with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
+         magnitude-0 star would have per second through the clear filter if it kept the
+         faint stars' linear response), ``onset_peak_dn``, and ``slope_px2_per_dn`` (the
+         variance added per DN of linear predicted peak above the onset, in GEOMED pixels
+         squared). A camera whose point-source response is unmeasured leaves it out and
+         its stars keep the kernel's width.
 
        Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
@@ -2274,8 +2306,8 @@ entries.
      - reseau-removal smudges at the camera's reseau marks (archive processing)
      - vgiss_*
      - ``probability``
-   * - ``resample_texture``
-     - geometric resample warp, blank border, and missing-line interpolation
+   * - ``despike``
+     - pixels sharply brighter than both line neighbors replaced by their mean
        (archive processing)
      - vgiss_*
      - ``probability``
@@ -2291,8 +2323,13 @@ finds each mode's applier in
 which compression and the block and line losses leave clean. Lossy compression comes
 next (a codec compresses, then packets drop), then the structured losses, then the
 archive-processing scars, applied after the losses: the marks a ground
-pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`).
+pipeline leaves when it removes reseau marks and replaces spikes (see
+:doc:`instruments/voyager_iss`). On a frame drawn on the camera's raw grid, these two
+modes run first, on the raw grid, where the archive applies them. The stage then
+resamples the frame to the product grid and runs the losses. On the raw grid the scars
+sit at the raw columns of the positions table set by the scene. The resample leaves the
+product's border at the missing-data marker. Line garble and pixel spikes write only to
+covered pixels, so their truth records list only the pixels changed by them.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2637,8 +2674,9 @@ other twelve:
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
-- In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
-  themselves.
+- In ``a_ring_edge_f_ring``, the edge fit lands 0.598 to 0.607 px off along arcs that bow
+  100 px across the frame, at 16.4 to 16.6 times its reported sigma. The unfit camera
+  twist slides the edges along themselves, and removing it leaves the fit 0.82 px off.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
@@ -2764,7 +2802,7 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part, at -0.087 to -0.056 degrees over the 24 draws. The edge regime of the production
+  part: over the 24 draws its roll lies 0.016 to 0.051 degrees from the planted one. The edge regime of the production
   ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
@@ -4353,7 +4391,8 @@ The ring renderer
 =================
 
 The whole ring system of a scene is one ``ring_system`` block drawn by one
-renderer (``rings/render.py``): a list of radial optical-depth features
+renderer (``rings/render.py``, with ``rings/plane.py`` and
+``rings/optical_depth.py``): a list of radial optical-depth features
 composed into a single tau map in ring-plane coordinates, projected through
 the shared opening-angle geometry, lit by the single-scattering closed forms,
 and composited over the body stack as a per-pixel transmission screen. The
@@ -4692,8 +4731,8 @@ The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet``
 spokes over the outer half of the B ring's width) recovers the planted offset from the
 catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
 bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
-from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the planted offset, at
-7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
+from the catalog edges alone, but the answer lands 2.907 px from the planted offset, at
+7.57 times its reported sigma. The cause of that error is not established. The
 scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only when the ring plane's radial resolution,
@@ -6609,17 +6648,22 @@ saturation undershoot tail), ``beam_bend`` and ``residual_image`` (Voyager
 brightness-dependent limb bias and erase-cycle ghost), and ``fixed_pattern``
 (stitch combs, vignetting, dust donuts, jail bars, PRNU).
 
-**Telemetry-artifact modes** flank the structured loss loop in the telemetry
-stage (:mod:`spindoctor.sim.render.telemetry.artifacts`):
-``compression_dct`` runs first (the lossy 8x8 DCT blockiness a codec plants
-before packets drop, leaving any commanded ``truth_window`` clean; on a calibrated
-frame it quantizes the DN the spacecraft transmitted, pedestal included, and maps
-the result back to I/F, so its ``scale_factor`` step is in DN on every frame), and
-the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
-pipeline removed the reseau marks, at the camera's own mark positions) then
-``resample_texture`` (the warp, blank border, and missing-line interpolation
-banding of the pipeline's geometric resample). :doc:`instruments/voyager_iss`
-gives the camera's marks and product.
+**Telemetry-artifact modes** flank the structured loss loop in the telemetry stage
+(:mod:`spindoctor.sim.render.telemetry.artifacts`). They run in this order:
+
+* ``compression_dct`` runs first, before any packet drops. It plants the lossy 8x8 DCT
+  blockiness of a codec. It leaves any commanded ``truth_window`` clean. On a calibrated
+  frame it quantizes the DN transmitted by the spacecraft, pedestal included, and maps the
+  result back to I/F. Its ``scale_factor`` step is therefore in DN on every frame.
+* ``reseau_scars`` runs after the losses. It draws the smudges left where a ground
+  pipeline removed the reseau marks, at the camera's own mark positions.
+* ``despike`` runs last. It replaces a pixel sharply brighter than both its line
+  neighbors by their mean, as the ground pipeline does, with the camera's measured
+  probability.
+
+On a frame drawn on the camera's raw grid, the two archive steps run first instead. They
+act on the raw grid before the resample and the other modes, which is where the archive
+applies them. :doc:`instruments/voyager_iss` gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
 their events preferentially on the navigation features (a limb arc, a ring edge,
@@ -7364,8 +7408,7 @@ The ``sim`` dataset (``DataSetSim``) builds an :class:`~spindoctor.obs.obs_inst_
 that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders the
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
-:ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds the production star model, which reads the scene's stars
+:ref:`sim-information-boundary`). The navigator builds the production star model, which reads the scene's stars
 as the ``sim`` catalog, and the production body, ring, and haze models wherever the
 observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 
@@ -7866,9 +7909,10 @@ resampled after readout, such as a geometrically corrected frame, mixes each pix
 with its neighbors, so its differences read the noise low.  On the 205 sky patches of
 the Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F.
 The fit gave 2.55e-3 on the same patches, so the differences read about a third
-lower.  The simulator can resample a Voyager frame the same way, but the matched scene
-does not turn that on.  On such a product, the two sides of the comparison are
-therefore measured differently.
+lower.  The simulator resamples a Voyager frame the same way.  It draws the frame on the
+camera's raw grid and resamples it to the GEOMED grid, and it does so for the matched
+scenes.  Both sides of the comparison therefore carry the correlated noise and are
+measured the same way.
 
 On a resampled product, a patch near two steps would get one estimate or the other by
 chance.  Noise of 3 DN smoothed across neighbors reads about 1.7 DN from its
@@ -8870,8 +8914,8 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 62 minutes (3,715 seconds), with other heavy runs
-sharing the machine.  ``--skip-law-study`` leaves the study out.
+committed record of 2026-12-26 took 59 minutes (3,564 seconds).  ``--skip-law-study``
+leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the

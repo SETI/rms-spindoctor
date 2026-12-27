@@ -113,10 +113,11 @@ from spindoctor.nav_model import build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs import ObsSnapshotInst
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.instruments.catalog import realism_cohort_instruments
+from spindoctor.sim.instruments.catalog import instrument_entry, realism_cohort_instruments
 from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
 )
+from spindoctor.support.image_class import missing_data_marker
 from spindoctor.support.memory import release_transient_memory
 
 __all__ = [
@@ -456,7 +457,10 @@ def _frame_samples_real(
         )
     record.saturation_measured = bool(np.isfinite(saturation))
     samples, rates = extract_pixel_samples(
-        data, exposure_stratum=stratum, saturation_level=saturation
+        data,
+        exposure_stratum=stratum,
+        saturation_level=saturation,
+        marker_value=_border_marker(obs, instrument),
     )
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
@@ -543,6 +547,31 @@ def twin_saturation_level(record: FrameRecord) -> float:
     return saturation_level(record.instrument)
 
 
+def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None:
+    """The marker whose edge-touching region is a frame's resample border, if it has one.
+
+    A real frame and its twin share the matched sim instrument, so the two sides are
+    judged alike.  The product has a border when the camera is read out on a raw grid
+    resampled by the archive.  The camera states that raw grid in its vidicon chain (the
+    simulator's raw-grid map), and the real frame is that archive product.
+
+    Parameters:
+        obs: The observation, whose camera block states the missing-data marker.
+        instrument: The matched sim instrument name.
+
+    Returns:
+        The camera's marker for a calibrated product resampled from a raw grid.  None
+        for a product without a resample border: raw counts, where a pixel at the marker
+        value is a valid reading, and a calibrated frame not resampled by the archive.
+    """
+    if resolve_data_units(instrument) != 'calibrated_if':
+        return None
+    vidicon = instrument_entry(instrument).detector.vidicon
+    if vidicon is None or vidicon.raw_grid is None:
+        return None
+    return missing_data_marker(obs.inst_config)
+
+
 def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates] | None:
     """Extract the matched sim frame's samples (same machinery as real).
 
@@ -563,6 +592,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         np.asarray(obs.data, dtype=np.float64),
         exposure_stratum=record.stratum,
         saturation_level=saturation,
+        marker_value=_border_marker(obs, record.instrument),
     )
     only_models = MODELS_FOR_CLASS.get(record.scene_class)
     if only_models is not None:

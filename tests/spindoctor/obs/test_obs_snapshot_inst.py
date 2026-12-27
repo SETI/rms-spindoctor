@@ -15,8 +15,6 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 class _Camera(ObsSnapshotInst):
     """An instrument whose label may be beside the image, as ``.LBL`` or else ``.XML``."""
 
-    model_source = 'spice'
-
     @classmethod
     def label_files(cls, image: FCPath) -> tuple[FCPath, ...]:
         """Return the two candidate labels, in the order to try them.
@@ -32,8 +30,6 @@ class _Camera(ObsSnapshotInst):
 
 class _CameraWithoutLabels(ObsSnapshotInst):
     """An instrument that does not say where its labels are."""
-
-    model_source = 'spice'
 
 
 class _Response:
@@ -253,11 +249,6 @@ def test_no_packaged_configuration_names_the_simulated_catalog() -> None:
 def test_a_real_frame_names_a_body_surface_by_the_name_it_is_given() -> None:
     """A real frame's surface key is the body's own name, as the backplane takes it."""
     assert ObsSnapshotInst.oops_surface_key(_real_frame(), 'MIMAS') == 'MIMAS'
-
-
-def test_a_real_frame_holds_every_body_in_oops() -> None:
-    """A real frame's every body is in oops, so no candidate body is left out."""
-    assert ObsSnapshotInst.is_in_oops(_real_frame(), 'MIMAS')
 
 
 def test_a_real_frame_names_the_ring_plane_of_its_planet() -> None:
