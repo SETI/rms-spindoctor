@@ -262,6 +262,17 @@ def test_saturated_pixels_do_not_bias_the_fitted_factor(monkeypatch: pytest.Monk
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
 
 
+def test_the_model_floor_counts_the_regions_saturated_peak(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wing at 3 percent of a saturated peak stays below the 5 percent floor and is not fitted."""
+    model = _ring_frame(30.0)
+    model[:, :40] = 1000.0
+    real = 0.2 * model
+    result = _measure(monkeypatch, with_rings=model, real=real, real_clip_dn=200.0)
+    assert 'C' not in result.factors
+
+
 def test_a_real_plateau_below_the_adc_ceiling_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
     """A real frame that fills its well below the ADC ceiling is cut at the frame's own level."""
     true_model = _ring_frame(60.0)

@@ -28,7 +28,7 @@ real frame's own units.
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the detector's clip level in
    the model and in the real frame.  Its model value is at least 5 percent of the region's
-   largest.  It lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial
+   largest, taken over all of the region's pixels before any of these exclusions.  It lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial
    boundaries and from any pixel of the region below that 5 percent floor.  Without a
    navigation record, the pointing error is unknown, and the margin is
    :data:`UNKNOWN_OFFSET_MARGIN_PX`.
@@ -477,8 +477,10 @@ def _fit_pass(
         # the km per pixel there.
         away = (radius - low) / safe_gradient >= margin
         away &= (high - radius) / safe_gradient >= margin
-        model = np.where(inside, ring_signal, 0.0)
-        top = float(model.max()) if inside.any() else 0.0
+        # The floor is a fraction of the region's largest model brightness, over every
+        # pixel of the region.  A saturated or missing bright part then leaves the floor
+        # where it is, and the faint pixels below it stay out of the fit.
+        top = max(float(ring_signal[in_region].max()), 0.0)
         # The model floor is eroded on the region's own pixels.  Pixels excluded by the
         # data, such as outliers, bad pixels, and bodies, then do not widen by the margin
         # twice.

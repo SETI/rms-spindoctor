@@ -6868,7 +6868,9 @@ is the frame's pedestal plus any stray light left out of the model.
   takes in the planet's disc and its wings.
 - It is below the clip level in the model and in the real frame. A clipped plateau does
   not scale with the albedo.
-- Its model is at least 5 percent of the region's largest.
+- Its model is at least 5 percent of the region's largest. The largest is taken over all
+  of the region's pixels, before the other tests in this list. A clipped or missing bright
+  part therefore leaves the floor where it is.
 - It lies at least the margin from the region's radial boundaries. It also lies at least
   the margin from any pixel outside the region or below that 5 percent floor. This leaves
   out the narrow features and the shadow's edge.
