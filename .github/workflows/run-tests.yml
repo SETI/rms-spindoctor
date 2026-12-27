@@ -53,6 +53,10 @@ jobs:
         run: |
           codespell --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills
 
+      - name: Documentation prose
+        run: |
+          /seti/newnav/capped-run.sh scripts/check-doc-prose.sh
+
   # A pull request tests the oldest supported Python only; the merge queue, pushes to main,
   # the weekly run, and a manual run test all four, so a version-specific failure stops the
   # merge queue.
