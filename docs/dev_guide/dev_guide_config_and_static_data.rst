@@ -976,8 +976,8 @@ row, only when no wavelength resolves.
 
 Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
 degrees whose free exponent is positive and whose emission span, measured over the pixels
-the free fit keeps, is at least 1 (the source text of the row gives the count and the 16 to
-84 percent range). The coefficients are fitted at that exponent. The measured
+the free fit keeps, is at least 1, and whose free fit keeps at least 1,500 pixels (the source text of the
+row gives the count and the 16 to 84 percent range). The coefficients are fitted at that exponent. The measured
 curves are:
 
 .. list-table::
@@ -993,7 +993,7 @@ curves are:
      - Other runs measured and left out (degrees)
    * - Jupiter
      - ``CLEAR`` (460 nm)
-     - 0.8
+     - 0.79
      - 3, 120 to 147.5 degrees
      - 12
      - 123.1 to 146.7
@@ -1003,32 +1003,32 @@ curves are:
      - 1
      - 3, 120 to 147.5 degrees
      - 13
-     - 123.1 to 146.6
+     - 123.1 to 146.7
      - 1.4 to 14.1 (1 bin), 48.1 to 54.1 (1 bin)
    * - Jupiter
      - ``VIOLET`` (400 nm)
-     - 0.88
+     - 0.89
      - 5, 0 to 75 degrees
-     - 24
+     - 23
      - 12.4 to 70.8
-     - 116.0 to 127.2 (2 bins), 143.4 to 149.2 (2 bins)
+     - 116.0 to 127.2 (2 bins), 143.5 to 149.2 (2 bins)
    * - Jupiter
      - ``GREEN`` (585 nm)
      - 0.99
      - 5, 0 to 75 degrees
      - 24
-     - 12.5 to 71.0
+     - 12.5 to 71.1
      - 120.3 to 146.6 (3 bins)
    * - Jupiter
      - ``ORANGE`` (615 nm)
-     - 1
+     - 1.01
      - 5, 0 to 75 degrees
      - 23
      - 12.5 to 71.4
-     - 116.0 to 127.2 (2 bins), 143.4 to 149.0 (2 bins)
+     - 116.0 to 127.3 (2 bins), 143.4 to 149.0 (2 bins)
    * - Jupiter
      - ``CH4_JS`` (619 nm)
-     - 0.97
+     - 1
      - 5, 0 to 75 degrees
      - 22
      - 12.5 to 71.7
@@ -1044,36 +1044,36 @@ curves are:
      - ``VIOLET`` (400 nm)
      - 0.74
      - 1 (one bin)
-     - 8
-     - 13.7 to 19.0
+     - 5
+     - 15.7 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``GREEN`` (585 nm)
-     - 0.76
+     - 0.77
      - 1 (one bin)
      - 5
-     - 15.4 to 18.9
-     - 145.1 to 145.2 (1 bin)
+     - 15.4 to 19.0
+     - 145.2 (1 bin)
    * - Uranus
      - ``ORANGE`` (615 nm)
      - 0.78
      - 1 (one bin)
-     - 10
+     - 9
      - 13.7 to 19.0
      - 145.2 (1 bin)
    * - Neptune
      - ``CLEAR`` (460 nm)
      - 0.74
      - 1 (one bin)
-     - 7
-     - 13.9 to 15.1
+     - 5
+     - 13.9 to 15.0
      - none
    * - Neptune
      - ``BLUE`` (480 nm)
      - 0.75
      - 1 (one bin)
      - 10
-     - 14.0 to 15.1
+     - 13.9 to 15.1
      - 136.3 to 137.6 (1 bin)
    * - Neptune
      - ``VIOLET`` (400 nm)
@@ -1086,8 +1086,8 @@ curves are:
      - ``GREEN`` (585 nm)
      - 0.68
      - 1 (one bin)
-     - 9
-     - 13.8 to 15.0
+     - 10
+     - 13.8 to 15.1
      - 136.3 to 137.5 (1 bin)
    * - Neptune
      - ``ORANGE`` (615 nm)
@@ -1099,32 +1099,32 @@ curves are:
 
 The curves have these limits.
 
-- A frame's phase in a curve is the mean over its used pixels, which differs from the
+- A frame's phase in a curve is the mean over the pixels its fit keeps, which differs from the
   summary table's phase of the planet's center by -3.1 to 4.4 degrees for Jupiter (the
-  median is 0.3), -1.7 to 2.5 for Uranus, and -0.3 to 1.4 for Neptune. The frames are
+  median is 0.3), -1.6 to 2.5 for Uranus, and -0.3 to 1.4 for Neptune. The frames are
   chosen from the tables, so the bins and ranges of a curve follow the measured phase, and a
   run of bins is often shorter than the table's phases suggest.
 - Jupiter's frames cover two groups of phases. The ``VIOLET``, ``GREEN``, ``ORANGE``, and
   ``CH4_JS`` runs of 12 to 71 degrees are the longest, so the curves hold those runs, and the
   high-phase runs (116 to 149 degrees) are left out. The ``CLEAR`` and ``BLUE`` curves hold
   only the high-phase run. Of the 5 ``CLEAR`` frames below 120 degrees that were measured
-  without an error, 4 failed the limb fit, and the fifth gives the ``CLEAR`` exponent, 0.80,
+  without an error, 4 failed the limb fit, and the fifth gives the ``CLEAR`` exponent, 0.79,
   as the free exponent of a single frame. The ``BLUE`` frames below 120 degrees leave runs of
   one bin (1.4 to 14.1 and 48.1 to 54.1 degrees): 52 of the 68 frames failed a limit (22 the
   limb fit and 30 the residual limit of 0.25 in ln I/F).
 - Uranus has no ``CLEAR`` curve. Of its 108 measured ``CLEAR`` frames, 92 failed the limb
   fit (in 33 of them over half the disc's pixels are saturated), and the 16 others do not
-  fill a bin of 3 frames (14 keep fewer than 1500 pixels). The frames of the other filters
+  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The frames of the other filters
   lie within 13.7 to 19.1 degrees, the phases of the approach, which is under 15 degrees, so
   each of those curves is a single bin of the 5 to 10 frames of the filter (the edges
   follow the frames), and so is a constant: 13.6 to 19.1 degrees for ``BLUE`` and
-  ``VIOLET``, 15.3 to 19.0 for ``GREEN``, and 13.6 to 19.0 for ``ORANGE``. The frames near
+  ``ORANGE``, 15.6 to 19.1 for ``VIOLET``, and 15.3 to 19.0 for ``GREEN``. The frames near
   145 degrees (the departure) form runs of one bin that the curves leave out. A Uranus scene
   at any other phase takes the end value and issues the phase warning of the :ref:`simulator
   guide <sim-minnaert-curves>`.
-- Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
-  curve of each of the five broad filters is a single bin between 13.8 and 15.3 degrees (the
-  edges follow the filter's frames), with the 7 to 10 frames of the filter in it, and so is
+- Neptune's frames lie within 13.7 to 15.3 degrees of phase and near 137 degrees. The
+  curve of each of the five broad filters is a single bin between 13.7 and 15.3 degrees (the
+  edges follow the filter's frames), with the 5 to 10 frames of the filter in it, and so is
   a constant. A Neptune scene at any other phase takes the end value and issues the phase
   warning. The frames near 137 degrees
   are a second run of one bin for four of the filters, and the curves leave it out.

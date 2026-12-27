@@ -1661,11 +1661,11 @@ the frame), carries a CALIB image onto its own GEOMED product with a median rati
 and a root-mean-square difference of 0.6% where both are unclipped and moderately bright
 (tested on one Jupiter frame).
 
-The two-pass limb fit leaves a root-mean-square residual of 0.13 to 3.61 pixels (median 1.22)
-over the 197 frames of the curves of the three planets. The margin left out at the limb is 3.0 to 13.8 pixels (median 4.8)
-in those frames. Of the 1,076 frames measured, 475 failed the limb fit and 21 raised an error
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.81 pixels (median 1.16)
+over the 191 frames of the curves of the three planets. The margin left out at the limb is 3.0 to 14.8 pixels (median 4.7)
+in those frames. Of the 1,076 frames measured, 474 failed the limb fit and 21 raised an error
 because the kernel set has no pointing of the spacecraft at their time. A frame's phase is
-the mean over its used pixels, and differs from the summary table's phase of the planet's
+the mean over the pixels its fit keeps, and differs from the summary table's phase of the planet's
 center by up to 4.4 degrees for Jupiter's frames.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on every
