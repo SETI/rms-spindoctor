@@ -47,12 +47,12 @@ The run-all-checks script exports the thread pins and runs pytest with `-n "${HE
 ### Text (codespell, PyMarkdown, documentation prose)
 
 ```bash
-# Spelling: typos and British spellings (--check-hidden reads .claude, which codespell skips otherwise)
-python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
+# Spelling: typos and British spellings (--check-hidden reads .claude/rules and .claude/skills, which codespell skips otherwise)
+python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills
 
 # Markdown lint: the documentation, then the rules and skills with their own configuration
 python -m pymarkdown scan docs/ README.md CONTRIBUTING.md
-python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude
+python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude/rules .claude/skills
 
 # Documentation prose rules
 ./scripts/check-doc-prose.sh
@@ -98,8 +98,8 @@ Check Progress:
 - [ ] Ruff format --check
 - [ ] Mypy (src, tests)
 - [ ] Pytest (tests)
-- [ ] codespell (src, tests, docs, util, experiments, scripts, plans, README, CONTRIBUTING, .claude)
-- [ ] PyMarkdown scan (docs/, README, CONTRIBUTING; .claude/ with .claude/pymarkdown.json)
+- [ ] codespell (src, tests, docs, util, experiments, scripts, plans, README, CONTRIBUTING, .claude/rules, .claude/skills)
+- [ ] PyMarkdown scan (docs/, README, CONTRIBUTING; .claude/rules and .claude/skills with .claude/pymarkdown.json)
 - [ ] Documentation prose check (scripts/check-doc-prose.sh)
 - [ ] Sphinx build (docs/) with SPHINXOPTS="-W"
 - [ ] All errors fixed

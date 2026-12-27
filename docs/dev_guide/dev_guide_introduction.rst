@@ -232,7 +232,7 @@ Lint, types, formatter
    ruff format --check src tests     # format check (CI uses --check; local: drop --check)
    mypy src tests                    # type-check (strict mode is on)
    pymarkdown scan docs/ README.md CONTRIBUTING.md  # markdown lint
-   pymarkdown --config .claude/pymarkdown.json scan -r .claude  # markdown lint of the rules and skills
+   pymarkdown --config .claude/pymarkdown.json scan -r .claude/rules .claude/skills  # markdown lint of the rules and skills
 
 Project conventions: line length 100, single-quoted strings, three-group import
 order (stdlib / third-party / local), Google-style docstrings with

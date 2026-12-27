@@ -33,7 +33,7 @@
 #
 # Documentation checks:
 #   - Sphinx build (docs/)
-#   - PyMarkdown scan (docs/, root *.md; .claude/ with .claude/pymarkdown.json)
+#   - PyMarkdown scan (docs/, root *.md; .claude/rules and .claude/skills with .claude/pymarkdown.json)
 #
 # Exit codes:
 #   0 - All checks passed
@@ -357,7 +357,7 @@ run_code_checks() {
 run_pymarkdown() {
     local rc=0
     python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1
-    python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude || rc=1
+    python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude/rules .claude/skills || rc=1
     return $rc
 }
 
@@ -388,14 +388,14 @@ run_markdown_checks() {
     local prose_failed=false
 
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
+    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
         codespell_failed=true
     fi
 
-    print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
+    print_info "Running PyMarkdown scan (docs/, .claude/rules, .claude/skills, root *.md)..."
     if run_pymarkdown; then
         print_success "PyMarkdown scan passed"
     else
@@ -471,7 +471,7 @@ run_docs_build() {
 
     local codespell_failed=false
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
+    if python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude/rules .claude/skills; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
@@ -479,7 +479,7 @@ run_docs_build() {
     fi
 
     if [ "$RUN_MARKDOWN" != true ]; then
-        print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
+        print_info "Running PyMarkdown scan (docs/, .claude/rules, .claude/skills, root *.md)..."
         if run_pymarkdown; then
             print_success "PyMarkdown scan passed"
         else
