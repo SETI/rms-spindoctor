@@ -40,7 +40,7 @@ Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, a
 | VG2WA | C1205026 | 3.84 | CLEAR | stars (Pleiades) | success, (-7.4, -0.6) px, confidence 0.87 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 58 | star_dominated |
 | VG2WA | C1205207 | 7.68 | CLEAR | stars (Pleiades) | success, (8.5, -4.0) px, confidence 0.94 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 60 | star_dominated |
 
-## Navigated, not in the library
+## Navigated and left for an operator
 
 | Camera | Frame | Exposure (s) | Filter | Content | Navigator result |
 |---|---|---|---|---|---|
