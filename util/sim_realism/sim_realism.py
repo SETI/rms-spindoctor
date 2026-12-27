@@ -552,7 +552,7 @@ def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None
 
     A real frame and its twin share the matched sim instrument, so the two sides are
     judged alike.  The product has a border when the camera is read out on a raw grid
-    that the archive resamples (the simulator's raw-grid map, which the camera states in
+    resampled by the archive (the simulator's raw-grid map, which the camera states in
     its vidicon chain; the real frame is that archive product).
 
     Parameters:
