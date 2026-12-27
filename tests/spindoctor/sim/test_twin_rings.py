@@ -592,6 +592,24 @@ def test_the_catalogs_one_sided_edges_are_not_features_of_the_scene() -> None:
     assert all(feature['kind'] != 'edge' for feature in rings.features)
 
 
+def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -> None:
+    """The Huygens gap belongs to the Cassini Division, so a B-only twin keeps B's outer table."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(117300.0, 117500.0), factors={'B': 0.5}, config=DEFAULT_CONFIG
+    )
+    profile = load_saturn_tau()
+    sheets = [feature for feature in rings.features if feature['name'].startswith('SHEET-B')]
+    base = sheets[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
+    # The sheets split the table's optical depth between their albedos, and add back to it.
+    levels = np.sum([[point['level'] for point in sheet['profile']] for sheet in sheets], axis=0)
+    inside = (radii >= 117440.0) & (radii <= 117500.0)
+    assert inside.any()
+    assert levels[inside] == pytest.approx(
+        np.interp(radii[inside], profile.radius_km, profile.tau), rel=1e-3
+    )
+
+
 def _ring_scene(factors: dict[str, float], offset: tuple[float, float]) -> dict[str, Any]:
     """The off-frame planet scene with the C ring's twin features at the given factors."""
     rings = ring_features_for_view(

@@ -761,7 +761,17 @@ def ring_features_for_view(
             for key in ('orbit', 'outer_orbit'):
                 if key in feature:
                     feature[key] = _orbit_in_scene_longitudes(feature[key], catalog_longitude_deg)
-    bands = _two_sided_bands(catalog_features)
+    # Only a band whose feature is drawn replaces the table: the table beside an omitted band
+    # (the Huygens gap of the Cassini Division, whose window reaches into the B ring) stays.
+    bands = [
+        band
+        for band in _two_sided_bands(catalog_features)
+        if _region_at(0.5 * (band.inner + band.outer)) in factors
+    ]
+    kept = {id(band) for band in bands}
+    for band in bands:
+        if band.parent is not None and id(band.parent) not in kept:
+            band.parent = None
     table = profile.tau.copy()
     anchor = next(
         (f for f in catalog_features if f['name'] == _A_RING_INNER_EDGE and f['kind'] == 'edge'),
@@ -809,7 +819,7 @@ def ring_features_for_view(
         feature = band.feature
         center = 0.5 * (band.inner + band.outer)
         band_region = _region_at(center)
-        if band_region not in factors or not float(feature.get('tau', 0.0)) > 0.0:
+        if not float(feature.get('tau', 0.0)) > 0.0:
             continue
         entry = {key: value for key, value in feature.items() if key != 'declared_orbit_sigma'}
         base_albedo = (
