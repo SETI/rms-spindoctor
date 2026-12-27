@@ -184,7 +184,7 @@ def test_a_constant_plane_with_the_footprints_margin_resamples_to_one(camera: st
 
 
 def test_a_plane_cut_to_the_frame_loses_the_light_past_it() -> None:
-    """Without the margin, the wide angle camera's edge pixels see none of the frame."""
+    """Without the margin, the wide angle camera's edge raw pixels fall outside the planes."""
     rmap = raw_grid_map('vgiss_2_wac', 800, 1000)
     plane = np.ones((1000, 1000))
     signal, _ = integrate_to_raw(plane, plane, rmap, factor=1)

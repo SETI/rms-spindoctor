@@ -1743,8 +1743,8 @@ on its own grid.
 
 The resample correlates the read noise between neighboring GEOMED pixels, so the product's
 sky noise and the star damage of the despike follow from drawing them on the raw grid. The
-resample also lowers white noise: a raw frame of unit-variance white noise,
-resampled through any of the four maps, has a standard deviation of 0.667, over the covered area 100
+resample also lowers white noise. A raw frame of unit-variance white noise, resampled
+through any of the four maps, has a standard deviation of 0.667 over the covered area 100
 pixels in from the edges (``util/reseau/results/extension_check.json``). The read noise
 values are measured on raw frames and applied on the raw grid, so the resample applies
 this factor once, as it does to the archive's frames.
