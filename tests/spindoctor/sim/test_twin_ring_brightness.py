@@ -293,7 +293,7 @@ def test_missing_data_markers_are_not_measured(monkeypatch: pytest.MonkeyPatch) 
 def test_isolated_bad_pixels_do_not_widen_by_the_boundary_margin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A flagged pixel costs the pixels around it, not those eroded by the margin a second time."""
+    """A flagged pixel costs the pixels around it once, without a second erosion by the margin."""
     real = np.zeros((100, 100))
     real[:, :_SKY_COLUMNS] = 20.0
     real[2::5, 2::5] = 1000.0

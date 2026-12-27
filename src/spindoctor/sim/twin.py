@@ -11,9 +11,9 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 ``sky_counts`` block, each body on the detector, the Sun, and, for Saturn, the main rings
 (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured on the real frame
 (:mod:`spindoctor.sim.twin_ring_brightness`).  What of the rings a twin leaves out, and the
-planets whose rings it cannot draw, :func:`undrawn_in_view` names so that nobody mistakes the
-twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as the
-ellipsoid of its radii, which the twin's notes state.
+planets whose rings it cannot draw, :func:`undrawn_in_view` lists, so that a reader cannot
+mistake the twin of a ring frame for a whole one.  A body whose shape class is irregular is
+drawn as the ellipsoid of its radii, which the twin's notes state.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
 SPICE pointing, through the flat camera's projection
@@ -569,7 +569,7 @@ def observed_ring_plane(
         The ring plane, in the scene's terms.
 
     Raises:
-        ValueError: If oops holds no ring plane for the planet.
+        ValueError: If oops lacks a ring plane for the planet.
     """
     body = Body.as_body(planet)
     ring_body = body.ring_body

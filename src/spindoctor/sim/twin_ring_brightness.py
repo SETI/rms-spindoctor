@@ -414,7 +414,7 @@ def measure_ring_factors(
     # to read it from, and each region then takes the blank-sky drawing's level as its
     # background: the real frame's own offset from the model stays in the factor.
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
-    # A pixel at the detector's clip level in either frame no longer scales with the albedo.
+    # A pixel at the detector's clip level in either frame does not scale with the albedo.
     model_level, real_level = _clip_levels(obs, detector, shape_vu)
     unsaturated = with_rings < model_level
     if real_level is not None:

@@ -313,7 +313,7 @@ def _elevation_sun(
     Parameters:
         pole: The ring pole in the camera frame.
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
-        phase: The phase angle to use, in degrees, already within reach.
+        phase: The phase angle to use, in degrees, within reach.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees.

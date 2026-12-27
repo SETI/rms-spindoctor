@@ -828,7 +828,7 @@ def ring_features_for_view(
     return RingFeatures(features=drawn, ring_epoch=catalog.ring_epoch, notes=notes)
 
 
-#: The radii, in km, of Saturn's rings that the twin names when they are in view and not
+#: The radii, in km, of Saturn's rings that the twin lists when they are in view and not
 #: drawn: the inner edge of the D ring and the outer limit of the F ring, both oops's
 #: ``SATURN_D_RING`` and ``SATURN_F_RING_LIMIT`` constants.
 SATURN_D_RING_INNER_KM = 66900.0

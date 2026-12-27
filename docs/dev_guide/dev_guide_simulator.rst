@@ -6630,8 +6630,8 @@ brightness, with the reason; the D ring and the C ring below 74,000 km; the radi
 ring's outer edge to the F ring's outer limit, which hold the F ring; and the rings past that
 limit, the G ring and the E ring among them. The D ring's inner edge and the F ring's limit
 are oops's constants. The F ring is outside the profile and is not navigable by the
-production model, so leaving it out changes what the unmodeled-content stage adds, not what
-the navigator predicts. Another planet's rings in view are listed as a whole, since no
+production model, so leaving it out changes only what the unmodeled-content stage adds,
+and the navigator's prediction stays as it is. Another planet's rings in view are listed as a whole, since no
 optical-depth profile is stored for them.
 
 **Region brightness.** The table holds the albedo's shape along each region but not its level on a

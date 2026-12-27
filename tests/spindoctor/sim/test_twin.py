@@ -275,7 +275,7 @@ def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
 def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame of Jupiter that shows no ring names no undrawn ring."""
+    """A frame of Jupiter without a ring in view lists an empty undrawn set."""
     monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config, **_kw: False)
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]

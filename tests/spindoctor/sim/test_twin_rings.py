@@ -96,7 +96,7 @@ def test_the_b_ring_is_thicker_than_the_c_ring_in_the_table() -> None:
 
 
 def test_the_table_header_states_its_source_and_how_to_regenerate_it() -> None:
-    """The file's header names the volume, the two products, and the script."""
+    """The file's header states the volume, the two products, and the script."""
     header = SATURN_TAU_FILE.read_text().split('radius_km,tau')[0]
     assert 'Showalter and Gordon (2004)' in header
     assert 'VG_2810' in header
@@ -436,7 +436,7 @@ def test_a_ringlet_narrower_than_the_resolution_keeps_its_equivalent_width() -> 
 
 
 def test_a_ringlet_inside_a_gap_adds_to_the_gaps_level() -> None:
-    """A ringlet in a gap reads its excess over the gap's interior, not the sheet's level."""
+    """A ringlet in a gap reads its excess over the gap's interior level."""
     radius = np.arange(100000.0, 101000.0, 4.0)
     tau = np.full(radius.size, 0.5)
     tau[(radius > 100200.0) & (radius < 100800.0)] = 0.1
@@ -635,7 +635,7 @@ def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
 
 
 def test_a_view_of_no_main_ring_names_nothing() -> None:
-    """A ring plane seen only far beyond the F ring names no ring."""
+    """A ring plane seen only far beyond the F ring lists an empty undrawn set."""
     assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []
 
 
