@@ -8688,12 +8688,12 @@ Calypso, and Pan), 3 whose disc is clipped, 4 Iapetus terrain caps that are not 
 side in view, a Dione of which 18% of the lit disc lies in the frame, and a Mimas with 82
 lit pixels clear of the limb and the terminator.  The real discs' Minnaert exponent rises
 with phase on the whole and runs from 0.46, on a Ganymede at 20 degrees, to 1.10, on
-Iapetus's bright terrain at 81 degrees.  The line the Minnaert twins take is
-``k = 0.589 + 0.00284 a`` in phase ``a`` in degrees.  The blend fitted to each disc differs from
-McEwen's curve by an rms of 0.22 and a mean of +0.022 over all 37 discs.  The 27 Cassini
-discs alone differ by an rms of 0.15 and a mean of +0.003, and the 10 Voyager discs by an
-rms of 0.34 and a mean of +0.074.  Above 104 degrees, where McEwen's blend is 0, all six
-discs fit a blend between 0.02 and 0.13.
+Iapetus's bright terrain at 81 degrees.  The Minnaert twins take their exponent from the
+line ``k = 0.589 + 0.00284 a``, in phase ``a`` in degrees.  The blend fitted to each disc
+differs from McEwen's curve by an rms of 0.22 and a mean of +0.022 over all 37 discs.  The
+27 Cassini discs alone differ by an rms of 0.15 and a mean of +0.003, and the 10 Voyager
+discs by an rms of 0.34 and a mean of +0.074.  Above 104 degrees, where McEwen's blend is
+0, all six discs fit a blend between 0.02 and 0.13.
 
 Each law's median distance of its twins' exponent from the real one, and its median
 profile residual, by phase bin (19, 16, and 2 discs):
@@ -8738,7 +8738,7 @@ profile residual, by phase bin (19, 16, and 2 discs):
      - 0.118
      - 0.078
 
-In both bins with a comparison the default agrees best with the real discs among the laws
+In both bins with a comparison, the default agrees best with the real discs among the laws
 it separates from.  Below 60 degrees the band is 0.026, and Lambert and Lommel-Seeliger
 separate from the default; at 60 to 120 degrees the band is 0.054, and they separate
 again.  Minnaert's law with the fitted exponent does not separate from the default in
