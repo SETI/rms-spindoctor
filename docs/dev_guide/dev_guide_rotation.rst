@@ -151,8 +151,8 @@ several. A converted result keeps its own angle, ``0.0``, and its
 sentinel; only its shift and the shift's covariance change. A pass-2 result that could
 not measure a roll is converted with the same angle before the final ensemble.
 
-When rotation fitting is on and no solver measured an angle, the roll is still unknown,
-and a shift measured away from the boresight is still not the offset. The orchestrator
+When rotation fitting is on and no solver measured an angle, the roll is unknown, and a
+shift measured away from the boresight is not the offset. The orchestrator
 then converts each such result with an angle of 0 and the camera's ``max_rotation_deg``
 as its 1-sigma uncertainty, the same bound under which a combined angle counts as
 measured. A shift measured 500 px from the boresight then carries about 44 px of

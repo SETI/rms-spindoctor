@@ -363,7 +363,7 @@ def convert_abstained_shift(
     ``rotation_variance`` is carried into the shift covariance along with the shift's
     own.  The result keeps its own angle, ``0.0``, and its unobservable rotation
     variance; only the shift and its covariance change.  A result whose
-    ``abstained_pivot_vu`` is ``None`` comes back unchanged.
+    ``abstained_pivot_vu`` is ``None`` is returned as it is.
 
     Parameters:
         result: A technique result.

@@ -277,7 +277,7 @@ def _agreed_rotation(
 
     Returns:
         The agreed angle in radians and its variance bound in square radians, or
-        ``None`` when the solvers measured none.
+        ``None`` when no solver measured an angle.
     """
     viable = [r for r in pass1_results if not r.spurious]
     interior = [r for r in viable if not r.at_edge]

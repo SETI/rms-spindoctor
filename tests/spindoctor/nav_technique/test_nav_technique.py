@@ -309,7 +309,7 @@ def test_convert_abstained_shift_carries_the_angle_variance_across_the_lever() -
 
 
 def test_convert_abstained_shift_keeps_the_angle_unobservable() -> None:
-    """The converted result still reports its own angle as unobservable."""
+    """The converted result reports its own angle as unobservable."""
     result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
     converted = convert_abstained_shift(result, 0.0, (100.0, 100.0), rotation_variance=1.0e-4)
     assert converted.covariance_px2[2, 2] == ROTATION_UNOBSERVABLE_VARIANCE
@@ -416,7 +416,7 @@ def test_outline_angle_variance_ratio_measures_an_ellipse() -> None:
 
 
 def test_outline_angle_variance_ratio_does_not_depend_on_the_axes() -> None:
-    """Turning an outline and its normals together leaves the ratio unchanged.
+    """Turning an outline and its normals together gives the same ratio.
 
     A half ellipse turned by 30 degrees has correlated shift components, which the
     fixed-angle shift variances must take from the inverse of the whole shift block.
