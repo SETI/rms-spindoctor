@@ -1,0 +1,1001 @@
+{
+  "cameras": {
+    "vgiss_1_nac": {
+      "banding": {
+        "dark_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.008239650230883681,
+          "coherent_amplitude_dn": 0.002110118372600918,
+          "coherent_noise_floor_amplitude_dn": 0.0028537146847560885,
+          "coherent_peak_frequency_cycles_per_px": 0.123046875,
+          "frames_with_strips": 37,
+          "noise_floor_amplitude_dn": 0.025774691279835837,
+          "peak_frequency_cycles_per_px": 0.125,
+          "peak_power_over_floor": 0.7862694749683912,
+          "strips": 383
+        },
+        "lit_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.008091310562078914,
+          "coherent_amplitude_dn": 0.0,
+          "coherent_noise_floor_amplitude_dn": 0.0031566226242712332,
+          "coherent_peak_frequency_cycles_per_px": 0.123046875,
+          "frames_with_strips": 69,
+          "noise_floor_amplitude_dn": 0.026568504604901406,
+          "peak_frequency_cycles_per_px": 0.115234375,
+          "peak_power_over_floor": 0.8733311455998392,
+          "strips": 465
+        }
+      },
+      "frames_tried_dark": 40,
+      "frames_tried_lit": 82,
+      "rejections": {
+        "lit rejected: 0 dark patches": 8,
+        "lit rejected: 2 dark patches": 2
+      },
+      "sky_level": {
+        "by_filter_calibrated_sky_dn": {
+          "BLUE": {
+            "count": 12,
+            "median": -0.23220772268749562,
+            "p16": -0.7823197713107577,
+            "p84": 2.2122689057688247,
+            "robust_sigma": 0.8646417390911174
+          },
+          "CLEAR": {
+            "count": 12,
+            "median": 0.5475016083160538,
+            "p16": -0.023814327696476956,
+            "p84": 2.6851227201543293,
+            "robust_sigma": 0.8852823891618745
+          },
+          "GREEN": {
+            "count": 12,
+            "median": 0.0,
+            "p16": -0.7042491573242146,
+            "p84": 0.671116228220901,
+            "robust_sigma": 0.857762024746212
+          },
+          "ORANGE": {
+            "count": 12,
+            "median": 0.25943861197713003,
+            "p16": -0.16041481934225976,
+            "p84": 0.9893825557565058,
+            "robust_sigma": 0.6395815751684093
+          },
+          "UV": {
+            "count": 12,
+            "median": 0.46049188157610144,
+            "p16": -0.3432349291040493,
+            "p84": 1.6718114398903154,
+            "robust_sigma": 1.105085617327121
+          },
+          "VIOLET": {
+            "count": 12,
+            "median": 0.0,
+            "p16": -0.3118947360662147,
+            "p84": 0.8965516975645196,
+            "robust_sigma": 0.33693487447996395
+          }
+        },
+        "calibrated_sky_dn": {
+          "count": 72,
+          "median": 0.15702399686229118,
+          "p16": -0.625837766163524,
+          "p84": 1.3235836552186284,
+          "robust_sigma": 0.9242881780527163
+        },
+        "calibrated_sky_if": {
+          "count": 72,
+          "median": 0.000475875,
+          "p16": -0.003345,
+          "p84": 0.0073560000000000006,
+          "robust_sigma": 0.004072146225
+        },
+        "frames": 72,
+        "median_patch_to_patch_scatter_dn": 0.2598001635727399,
+        "patches": 12242,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.0877669465230609,
+          "rho": 0.2026599832094366
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 0.0013243019288596688,
+          "rho": 0.3712565345186597
+        }
+      },
+      "sky_noise_dark_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 19,
+            "median": 0.5795568747962534,
+            "p16": 0.5753615237139457,
+            "p84": 0.5856645289807056,
+            "raw_sky_dn_range": [
+              9.0,
+              11.0
+            ],
+            "robust_sigma": 0.005838363895761722
+          },
+          {
+            "count": 25,
+            "median": 0.59481534790757,
+            "p16": 0.5800225114640489,
+            "p84": 0.6395096249015478,
+            "raw_sky_dn_range": [
+              11.0,
+              15.0
+            ],
+            "robust_sigma": 0.0235659548373922
+          },
+          {
+            "count": 15,
+            "median": 0.645186776509945,
+            "p16": 0.634370906191034,
+            "p84": 0.6799521038834064,
+            "raw_sky_dn_range": [
+              15.0,
+              19.0
+            ],
+            "robust_sigma": 0.01930965046506026
+          }
+        ],
+        "frames": 40,
+        "patches": 9041,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.06210639772504735,
+          "rho": 0.2976800573295479
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 7.86185161347177e-18,
+          "rho": 0.9275538182390898
+        },
+        "sigma_exact_dn": {
+          "count": 40,
+          "median": 0.5902219348281506,
+          "p16": 0.5784507056190341,
+          "p84": 0.6466453047383401,
+          "robust_sigma": 0.022260976761164054
+        },
+        "sigma_sheppard_dn": {
+          "count": 40,
+          "median": 0.5902218891325574,
+          "p16": 0.5784506253556804,
+          "p84": 0.6466453020841914,
+          "robust_sigma": 0.022261047728114543
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 40,
+          "median": 0.5949483231028707,
+          "p16": 0.5817239869700361,
+          "p84": 0.6618546797285692,
+          "robust_sigma": 0.025716669698590464
+        }
+      },
+      "sky_noise_lit_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 33,
+            "median": 0.5667851821090153,
+            "p16": 0.5484574150371191,
+            "p84": 0.575724257442489,
+            "raw_sky_dn_range": [
+              7.0,
+              11.0
+            ],
+            "robust_sigma": 0.01150984117489279
+          },
+          {
+            "count": 25,
+            "median": 0.5819446250498004,
+            "p16": 0.5683885052108962,
+            "p84": 0.6413194679883599,
+            "raw_sky_dn_range": [
+              11.0,
+              16.333333333333336
+            ],
+            "robust_sigma": 0.012940682793302403
+          },
+          {
+            "count": 24,
+            "median": 0.7167319304171542,
+            "p16": 0.6789066800796718,
+            "p84": 0.7543850765265233,
+            "raw_sky_dn_range": [
+              16.333333333333336,
+              27.0
+            ],
+            "robust_sigma": 0.04450337224112008
+          }
+        ],
+        "frames": 72,
+        "patches": 12242,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.000737808725933873,
+          "rho": 0.388794742206853
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 4.3456435369361724e-32,
+          "rho": 0.9297291160816096
+        },
+        "sigma_exact_dn": {
+          "count": 72,
+          "median": 0.5820826115268574,
+          "p16": 0.5606006243942829,
+          "p84": 0.717421335704712,
+          "robust_sigma": 0.0473683137762222
+        },
+        "sigma_sheppard_dn": {
+          "count": 72,
+          "median": 0.5820825439969709,
+          "p16": 0.5606004394706481,
+          "p84": 0.7174213356529705,
+          "robust_sigma": 0.047368656321492494
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 72,
+          "median": 0.5829142938253802,
+          "p16": 0.563177377960953,
+          "p84": 0.7386470572069477,
+          "robust_sigma": 0.046804345953232844
+        }
+      }
+    },
+    "vgiss_1_wac": {
+      "banding": {
+        "dark_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.013950415823491907,
+          "coherent_amplitude_dn": 0.0109056182218876,
+          "coherent_noise_floor_amplitude_dn": 0.004545814305584468,
+          "coherent_peak_frequency_cycles_per_px": 0.1240234375,
+          "frames_with_strips": 40,
+          "noise_floor_amplitude_dn": 0.040601551477889214,
+          "peak_frequency_cycles_per_px": 0.123046875,
+          "peak_power_over_floor": 0.9342405898104492,
+          "strips": 287
+        },
+        "lit_frames": {
+          "amplitude_dn": 0.018442954683161317,
+          "amplitude_upper_bound_dn": 0.024346848582874208,
+          "coherent_amplitude_dn": 0.010131561140784388,
+          "coherent_noise_floor_amplitude_dn": 0.005433233524622525,
+          "coherent_peak_frequency_cycles_per_px": 0.123046875,
+          "frames_with_strips": 77,
+          "noise_floor_amplitude_dn": 0.05387445622680465,
+          "peak_frequency_cycles_per_px": 0.12109375,
+          "peak_power_over_floor": 1.1171912533042954,
+          "strips": 528
+        }
+      },
+      "frames_tried_dark": 44,
+      "frames_tried_lit": 114,
+      "rejections": {
+        "dark rejected: 0 dark patches": 2,
+        "dark rejected: 1 dark patches": 2,
+        "lit rejected: 0 dark patches": 29,
+        "lit rejected: 2 dark patches": 1
+      },
+      "sky_level": {
+        "by_filter_calibrated_sky_dn": {
+          "BLUE": {
+            "count": 12,
+            "median": 0.0,
+            "p16": -1.4078387446513805,
+            "p84": 1.6031906544743109,
+            "robust_sigma": 1.6771648371531156
+          },
+          "CH4_JS": {
+            "count": 12,
+            "median": 0.7681126995366101,
+            "p16": -0.129684316906543,
+            "p84": 1.7573282179226482,
+            "robust_sigma": 1.138803888332978
+          },
+          "CLEAR": {
+            "count": 12,
+            "median": -0.882423409775807,
+            "p16": -1.1857030365736922,
+            "p84": 0.5695895110682814,
+            "robust_sigma": 0.5549501834832985
+          },
+          "GREEN": {
+            "count": 12,
+            "median": -0.7884807179948068,
+            "p16": -1.9524483044010443,
+            "p84": 0.2306419305359903,
+            "robust_sigma": 1.418750145490553
+          },
+          "ORANGE": {
+            "count": 12,
+            "median": 0.31718314911091045,
+            "p16": -0.5689260808956733,
+            "p84": 1.2916138115811422,
+            "robust_sigma": 1.1241634378861345
+          },
+          "SODIUM": {
+            "count": 12,
+            "median": -0.2625581112332758,
+            "p16": -0.7381835695603216,
+            "p84": 1.6805115780738662,
+            "robust_sigma": 0.7291626492124192
+          },
+          "VIOLET": {
+            "count": 12,
+            "median": -0.5336556889790064,
+            "p16": -0.9074804158994128,
+            "p84": 0.8113012108633381,
+            "robust_sigma": 0.7523908644994749
+          }
+        },
+        "calibrated_sky_dn": {
+          "count": 84,
+          "median": 0.0,
+          "p16": -1.1179193171461574,
+          "p84": 1.3213255588919002,
+          "robust_sigma": 1.3063151953839038
+        },
+        "calibrated_sky_if": {
+          "count": 84,
+          "median": 0.0,
+          "p16": -0.0033044,
+          "p84": 0.0034908,
+          "robust_sigma": 0.0034322190000000002
+        },
+        "frames": 84,
+        "median_patch_to_patch_scatter_dn": 0.24631672598165083,
+        "patches": 14966,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.003018033216543656,
+          "rho": 0.31985158366204314
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 0.04116542385139586,
+          "rho": 0.2233094733093209
+        }
+      },
+      "sky_noise_dark_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 14,
+            "median": 0.6793997032436891,
+            "p16": 0.6711085690151958,
+            "p84": 0.6952763702165976,
+            "raw_sky_dn_range": [
+              14.0,
+              16.0
+            ],
+            "robust_sigma": 0.013456306219093675
+          },
+          {
+            "count": 17,
+            "median": 0.7376045472665282,
+            "p16": 0.7156927919686131,
+            "p84": 0.8013805589122057,
+            "raw_sky_dn_range": [
+              16.0,
+              22.0
+            ],
+            "robust_sigma": 0.04502242653558205
+          },
+          {
+            "count": 14,
+            "median": 0.8992852379487886,
+            "p16": 0.8274637914761843,
+            "p84": 1.0749717006129504,
+            "raw_sky_dn_range": [
+              22.0,
+              40.0
+            ],
+            "robust_sigma": 0.08113525551546118
+          }
+        ],
+        "frames": 40,
+        "patches": 8097,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.026124391665047507,
+          "rho": 0.35153892106840606
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 7.129037857167342e-32,
+          "rho": 0.987145354899478
+        },
+        "sigma_exact_dn": {
+          "count": 40,
+          "median": 0.7336337525921408,
+          "p16": 0.6780342667920922,
+          "p84": 0.9020253438733925,
+          "robust_sigma": 0.0868198900960102
+        },
+        "sigma_sheppard_dn": {
+          "count": 40,
+          "median": 0.7336337525736965,
+          "p16": 0.6780342662957807,
+          "p84": 0.9020253438760922,
+          "robust_sigma": 0.08681989092200909
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 40,
+          "median": 0.7587207570890517,
+          "p16": 0.6977708130889477,
+          "p84": 0.9429505572372534,
+          "robust_sigma": 0.09400890153051725
+        }
+      },
+      "sky_noise_lit_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 30,
+            "median": 0.6680578513260116,
+            "p16": 0.6625626436866878,
+            "p84": 0.750181669510639,
+            "raw_sky_dn_range": [
+              13.0,
+              23.0
+            ],
+            "robust_sigma": 0.009942517382671212
+          },
+          {
+            "count": 30,
+            "median": 0.864746917039156,
+            "p16": 0.8468979500008572,
+            "p84": 1.002223044232378,
+            "raw_sky_dn_range": [
+              23.0,
+              32.0
+            ],
+            "robust_sigma": 0.031025661333936295
+          },
+          {
+            "count": 30,
+            "median": 1.3133216526221076,
+            "p16": 1.2488160124506975,
+            "p84": 1.3332863968565654,
+            "raw_sky_dn_range": [
+              32.0,
+              58.0
+            ],
+            "robust_sigma": 0.026159292874118546
+          }
+        ],
+        "frames": 84,
+        "patches": 14966,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.20030006815327647,
+          "rho": 0.14114971283225228
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 9.85955613047833e-54,
+          "rho": 0.9726093483392843
+        },
+        "sigma_exact_dn": {
+          "count": 84,
+          "median": 0.864746917039156,
+          "p16": 0.667448991843994,
+          "p84": 1.3170586423228088,
+          "robust_sigma": 0.2916112088263078
+        },
+        "sigma_sheppard_dn": {
+          "count": 84,
+          "median": 0.8647469170408674,
+          "p16": 0.6674489909679885,
+          "p84": 1.3170586423241544,
+          "robust_sigma": 0.29161121008214486
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 84,
+          "median": 0.9148201090341491,
+          "p16": 0.6854390749915232,
+          "p84": 1.4025981002655952,
+          "robust_sigma": 0.3385040834093025
+        }
+      }
+    },
+    "vgiss_2_nac": {
+      "banding": {
+        "dark_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.011637589789806193,
+          "coherent_amplitude_dn": 0.002537502916335613,
+          "coherent_noise_floor_amplitude_dn": 0.0036737940853717125,
+          "coherent_peak_frequency_cycles_per_px": 0.134765625,
+          "frames_with_strips": 37,
+          "noise_floor_amplitude_dn": 0.025275255161965538,
+          "peak_frequency_cycles_per_px": 0.1298828125,
+          "peak_power_over_floor": 0.8159112917846625,
+          "strips": 89
+        },
+        "lit_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.00949095607835092,
+          "coherent_amplitude_dn": 0.001736046634568604,
+          "coherent_noise_floor_amplitude_dn": 0.0033221493168703185,
+          "coherent_peak_frequency_cycles_per_px": 0.123046875,
+          "frames_with_strips": 60,
+          "noise_floor_amplitude_dn": 0.02394273283084722,
+          "peak_frequency_cycles_per_px": 0.1220703125,
+          "peak_power_over_floor": 0.7421344058431509,
+          "strips": 162
+        }
+      },
+      "frames_tried_dark": 40,
+      "frames_tried_lit": 80,
+      "rejections": {
+        "lit rejected: 0 dark patches": 8
+      },
+      "sky_level": {
+        "by_filter_calibrated_sky_dn": {
+          "BLUE": {
+            "count": 12,
+            "median": 0.45525417269794566,
+            "p16": -0.3657200869627233,
+            "p84": 0.8577721284962584,
+            "robust_sigma": 0.7675535565366794
+          },
+          "CLEAR": {
+            "count": 12,
+            "median": 0.31759559582717367,
+            "p16": -0.048282547759684574,
+            "p84": 0.6680425182070908,
+            "robust_sigma": 0.3840267632181135
+          },
+          "GREEN": {
+            "count": 12,
+            "median": 0.46775540020428547,
+            "p16": -0.5193840155441534,
+            "p84": 1.6873197955430583,
+            "robust_sigma": 1.2381391384885672
+          },
+          "ORANGE": {
+            "count": 12,
+            "median": 0.6327083114293925,
+            "p16": -0.02766814240568905,
+            "p84": 1.6273127239200986,
+            "robust_sigma": 0.9380533425252173
+          },
+          "UV": {
+            "count": 12,
+            "median": 0.6516549578921295,
+            "p16": -0.3105195381166566,
+            "p84": 1.6557384526668384,
+            "robust_sigma": 0.9405168047445028
+          },
+          "VIOLET": {
+            "count": 12,
+            "median": 0.14663505217974473,
+            "p16": -0.8588453587336751,
+            "p84": 1.4550274204741012,
+            "robust_sigma": 1.1648628717743827
+          }
+        },
+        "calibrated_sky_dn": {
+          "count": 72,
+          "median": 0.38274799953455274,
+          "p16": -0.39503976689072157,
+          "p84": 1.5379715260801317,
+          "robust_sigma": 0.7286018434064538
+        },
+        "calibrated_sky_if": {
+          "count": 72,
+          "median": 0.0021875,
+          "p16": -0.003164,
+          "p84": 0.011644000000000002,
+          "robust_sigma": 0.0050593725
+        },
+        "frames": 72,
+        "median_patch_to_patch_scatter_dn": 0.24005994433708105,
+        "patches": 8292,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.028501172359058958,
+          "rho": -0.25825522052710714
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 0.9163187520426954,
+          "rho": 0.012602924087857499
+        }
+      },
+      "sky_noise_dark_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 14,
+            "median": 0.6599226551734318,
+            "p16": 0.6298647980550595,
+            "p84": 0.6650111607347208,
+            "raw_sky_dn_range": [
+              10.0,
+              22.0
+            ],
+            "robust_sigma": 0.014395124753918935
+          },
+          {
+            "count": 17,
+            "median": 0.6722694814197894,
+            "p16": 0.6664001488655049,
+            "p84": 0.6770458764686191,
+            "raw_sky_dn_range": [
+              22.0,
+              24.000000000000004
+            ],
+            "robust_sigma": 0.00605136712359963
+          },
+          {
+            "count": 13,
+            "median": 0.6848116725268483,
+            "p16": 0.6820645270608656,
+            "p84": 0.7174508774686547,
+            "raw_sky_dn_range": [
+              24.000000000000004,
+              30.0
+            ],
+            "robust_sigma": 0.005626486423391907
+          }
+        ],
+        "frames": 40,
+        "patches": 5490,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.5593342337104996,
+          "rho": 0.09511822874702087
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 1.5990712214367217e-12,
+          "rho": 0.8575072465349611
+        },
+        "sigma_exact_dn": {
+          "count": 40,
+          "median": 0.6759824480323005,
+          "p16": 0.6586544398694241,
+          "p84": 0.6868284923770989,
+          "robust_sigma": 0.014251289441911648
+        },
+        "sigma_sheppard_dn": {
+          "count": 40,
+          "median": 0.6759824474824899,
+          "p16": 0.6586544384590944,
+          "p84": 0.6868284920757918,
+          "robust_sigma": 0.014251289778078536
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 40,
+          "median": 0.66559935189567,
+          "p16": 0.6497879835678946,
+          "p84": 0.6780060206892098,
+          "robust_sigma": 0.013688173403826345
+        }
+      },
+      "sky_noise_lit_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 26,
+            "median": 0.6280799208543613,
+            "p16": 0.6121027439112368,
+            "p84": 0.6542077249505382,
+            "raw_sky_dn_range": [
+              9.0,
+              14.0
+            ],
+            "robust_sigma": 0.023482144468437036
+          },
+          {
+            "count": 42,
+            "median": 0.6615328274929198,
+            "p16": 0.6141905954015965,
+            "p84": 0.6770363836265461,
+            "raw_sky_dn_range": [
+              14.0,
+              24.0
+            ],
+            "robust_sigma": 0.023201496210572076
+          },
+          {
+            "count": 28,
+            "median": 0.6825703437898483,
+            "p16": 0.6764688261014817,
+            "p84": 0.7393709667357325,
+            "raw_sky_dn_range": [
+              24.0,
+              36.0
+            ],
+            "robust_sigma": 0.010600223534553515
+          }
+        ],
+        "frames": 72,
+        "patches": 8292,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.005365829868618414,
+          "rho": 0.32485765537809674
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 2.0398780834041812e-20,
+          "rho": 0.8417580277000053
+        },
+        "sigma_exact_dn": {
+          "count": 72,
+          "median": 0.6659247882053023,
+          "p16": 0.6227708082202298,
+          "p84": 0.6874357832675742,
+          "robust_sigma": 0.02856161617086691
+        },
+        "sigma_sheppard_dn": {
+          "count": 72,
+          "median": 0.665924787255483,
+          "p16": 0.6227707991087084,
+          "p84": 0.6874357829725743,
+          "robust_sigma": 0.028561617089361238
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 72,
+          "median": 0.6591802588465302,
+          "p16": 0.6119713080870909,
+          "p84": 0.6809553504577661,
+          "robust_sigma": 0.030198902401133963
+        }
+      }
+    },
+    "vgiss_2_wac": {
+      "banding": {
+        "dark_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.011414531243683464,
+          "coherent_amplitude_dn": 0.005331039307281172,
+          "coherent_noise_floor_amplitude_dn": 0.003167864344679238,
+          "coherent_peak_frequency_cycles_per_px": 0.123046875,
+          "frames_with_strips": 40,
+          "noise_floor_amplitude_dn": 0.03356300830773949,
+          "peak_frequency_cycles_per_px": 0.134765625,
+          "peak_power_over_floor": 0.8905309985262808,
+          "strips": 299
+        },
+        "lit_frames": {
+          "amplitude_dn": 0.0,
+          "amplitude_upper_bound_dn": 0.012692328007102207,
+          "coherent_amplitude_dn": 0.008097329620726146,
+          "coherent_noise_floor_amplitude_dn": 0.004487466284500868,
+          "coherent_peak_frequency_cycles_per_px": 0.1181640625,
+          "frames_with_strips": 71,
+          "noise_floor_amplitude_dn": 0.039308660409798586,
+          "peak_frequency_cycles_per_px": 0.1171875,
+          "peak_power_over_floor": 0.8241662970538763,
+          "strips": 368
+        }
+      },
+      "frames_tried_dark": 47,
+      "frames_tried_lit": 108,
+      "rejections": {
+        "dark rejected: 0 dark patches": 6,
+        "dark rejected: 3 dark patches": 1,
+        "lit rejected: 0 dark patches": 9,
+        "lit rejected: no DN scale for the filter": 15
+      },
+      "sky_level": {
+        "by_filter_calibrated_sky_dn": {
+          "BLUE": {
+            "count": 12,
+            "median": 0.22983342287866462,
+            "p16": -0.5889668838914361,
+            "p84": 1.383720966478156,
+            "robust_sigma": 1.3116319375725505
+          },
+          "CH4_JS": {
+            "count": 12,
+            "median": 1.0385761866563115,
+            "p16": 0.037754482428286606,
+            "p84": 2.778029457033933,
+            "robust_sigma": 1.3219365459263783
+          },
+          "CH4_U": {
+            "count": 12,
+            "median": -0.4613647488401318,
+            "p16": -1.922719862937246,
+            "p84": 2.254461977944176,
+            "robust_sigma": 2.289314387511664
+          },
+          "CLEAR": {
+            "count": 12,
+            "median": -0.449736581628584,
+            "p16": -4.153625848585463,
+            "p84": 1.0825988613743973,
+            "robust_sigma": 1.6250297588192288
+          },
+          "GREEN": {
+            "count": 12,
+            "median": 0.4458938393267574,
+            "p16": -1.051649149857423,
+            "p84": 1.9935248716807548,
+            "robust_sigma": 1.8964876627836298
+          },
+          "ORANGE": {
+            "count": 12,
+            "median": 0.9939623463663445,
+            "p16": -0.6932579716565561,
+            "p84": 1.552816443020896,
+            "robust_sigma": 1.3206966906641797
+          },
+          "VIOLET": {
+            "count": 12,
+            "median": 0.2608319465790021,
+            "p16": -0.8852254086447271,
+            "p84": 0.9432760491370916,
+            "robust_sigma": 0.7647359316406691
+          }
+        },
+        "calibrated_sky_dn": {
+          "count": 84,
+          "median": 0.2695309848141626,
+          "p16": -1.0665510897856532,
+          "p84": 1.7683683823311578,
+          "robust_sigma": 1.5786874458713065
+        },
+        "calibrated_sky_if": {
+          "count": 84,
+          "median": 0.0009,
+          "p16": -0.0027559999999999993,
+          "p84": 0.011404,
+          "robust_sigma": 0.006152790000000001
+        },
+        "frames": 84,
+        "median_patch_to_patch_scatter_dn": 0.27185927985885444,
+        "patches": 13180,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.5003474227006707,
+          "rho": -0.07454782946599338
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 0.0038220445829786464,
+          "rho": 0.31233996743267906
+        }
+      },
+      "sky_noise_dark_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 14,
+            "median": 0.5938352757475513,
+            "p16": 0.5414533682064211,
+            "p84": 0.6206542157028161,
+            "raw_sky_dn_range": [
+              10.0,
+              20.0
+            ],
+            "robust_sigma": 0.046455950591983125
+          },
+          {
+            "count": 18,
+            "median": 0.7047545108071063,
+            "p16": 0.6915920687296603,
+            "p84": 0.7298581578799349,
+            "raw_sky_dn_range": [
+              20.0,
+              22.0
+            ],
+            "robust_sigma": 0.023334910212876273
+          },
+          {
+            "count": 21,
+            "median": 0.7306435100508679,
+            "p16": 0.7097783112920297,
+            "p84": 0.758743568231148,
+            "raw_sky_dn_range": [
+              22.0,
+              27.0
+            ],
+            "robust_sigma": 0.028918542169028658
+          }
+        ],
+        "frames": 40,
+        "patches": 8637,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.8554418320258705,
+          "rho": 0.02974187704610266
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 2.595752564650537e-20,
+          "rho": 0.946845256475767
+        },
+        "sigma_exact_dn": {
+          "count": 40,
+          "median": 0.7000834984100948,
+          "p16": 0.5930120751859795,
+          "p84": 0.7477092118882865,
+          "robust_sigma": 0.05319619950223932
+        },
+        "sigma_sheppard_dn": {
+          "count": 40,
+          "median": 0.7000834982669438,
+          "p16": 0.5930120351822271,
+          "p84": 0.7477092118804101,
+          "robust_sigma": 0.053196199687237274
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 40,
+          "median": 0.7413969000053956,
+          "p16": 0.6121503900452524,
+          "p84": 0.7939460285907218,
+          "robust_sigma": 0.05925204052249016
+        }
+      },
+      "sky_noise_lit_frames": {
+        "exact_sigma_by_raw_sky_dn_tercile": [
+          {
+            "count": 29,
+            "median": 0.6146695427851228,
+            "p16": 0.5655342831938469,
+            "p84": 0.6679388649882457,
+            "raw_sky_dn_range": [
+              10.0,
+              21.0
+            ],
+            "robust_sigma": 0.06868426965723774
+          },
+          {
+            "count": 30,
+            "median": 0.7621020790356852,
+            "p16": 0.695857824159466,
+            "p84": 0.8703670690262516,
+            "raw_sky_dn_range": [
+              21.0,
+              29.66666666666667
+            ],
+            "robust_sigma": 0.09641622273717802
+          },
+          {
+            "count": 28,
+            "median": 0.9420429136735038,
+            "p16": 0.8733050800657657,
+            "p84": 1.0527126515943381,
+            "raw_sky_dn_range": [
+              29.66666666666667,
+              48.0
+            ],
+            "robust_sigma": 0.1016269274855389
+          }
+        ],
+        "frames": 84,
+        "patches": 13180,
+        "rank_correlation_with_exposure": {
+          "p_value": 0.16938939948715748,
+          "rho": 0.15133654297352442
+        },
+        "rank_correlation_with_raw_sky_dn": {
+          "p_value": 3.21019920101927e-41,
+          "rho": 0.9439153161115948
+        },
+        "sigma_exact_dn": {
+          "count": 84,
+          "median": 0.7669939508232346,
+          "p16": 0.6107167265900353,
+          "p84": 0.9526042189596047,
+          "robust_sigma": 0.17408182352564835
+        },
+        "sigma_sheppard_dn": {
+          "count": 84,
+          "median": 0.7669939508193591,
+          "p16": 0.6107167097576747,
+          "p84": 0.9526042189575477,
+          "robust_sigma": 0.17408182503930494
+        },
+        "sigma_vertical_sheppard_dn": {
+          "count": 84,
+          "median": 0.8199649287666934,
+          "p16": 0.637125274115587,
+          "p84": 1.0255807568109696,
+          "robust_sigma": 0.20447443667702267
+        }
+      }
+    }
+  },
+  "unit_notes": "DN are raw 8-bit DN; calibrated sky DN is CALIB I/F times the frame DN per unit I/F",
+  "volumes_skipped_for_index_row_mismatch": [
+    "VGISS_5109",
+    "VGISS_5203",
+    "VGISS_5204",
+    "VGISS_6112",
+    "VGISS_6113",
+    "VGISS_6115",
+    "VGISS_6118",
+    "VGISS_6119",
+    "VGISS_6201",
+    "VGISS_6202",
+    "VGISS_6207",
+    "VGISS_6210",
+    "VGISS_6213"
+  ]
+}
