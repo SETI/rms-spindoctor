@@ -2,8 +2,10 @@
 
 Library frames for each Voyager camera, navigated with the production navigator
 (`sd_offset vgiss <frame>`, one frame at a time). The operator verified all 28 frames in the first
-table at the navigator's offset on 2026-12-27, and their sidecars are in the library under
-`images/<scene class>/`. The second table holds the frames the navigator failed on, or whose
+table at the navigator's offset on 2026-12-27. Each frame's sidecar is under `images/<class>/`,
+except six that repeat another frame's camera, exposure stratum, and content; those are under
+`realism_only/<class>/` (marked in the Class column), where the realism tools read them and the
+regression suite does not navigate them. The second table holds the frames the navigator failed on, or whose
 result was weaker than the frames kept; an operator can navigate them by hand.
 Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, and 5 s or more.
 
@@ -14,27 +16,27 @@ Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, a
 | VG1NA | C3487016 | 5.76 | ORANGE | Titan limb (209 px across) | success, (-147.3, -37.7) px, confidence 0.88 medium | StarRefine, StarUniqueMatch, TitanHaze | 0 | body_partial_overflow |
 | VG1NA | C1737348 | 0.48 | CLEAR | stars (Taurus) | success, (86.0, -265.8) px, confidence 0.93 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 7 | star_dominated |
 | VG1NA | C1737332 | 0.96 | CLEAR | stars (Taurus) | success, (90.1, -242.3) px, confidence 0.93 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 7 | star_dominated |
-| VG1NA | C1737336 | 0.96 | CLEAR | stars (Taurus) | success, (94.0, -248.4) px, confidence 0.93 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 6 | star_dominated |
+| VG1NA | C1737336 | 0.96 | CLEAR | stars (Taurus) | success, (94.0, -248.4) px, confidence 0.93 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 6 | star_dominated (realism only) |
 | VG1WA | C1640315 | 0.09 | CLEAR | Ganymede limb (336 px across) | success, (9.1, -11.9) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb | 0 | body_partial_overflow |
 | VG1WA | C1642205 | 0.72 | BLUE | Callisto limb (342 px across) | success, (-26.5, -32.6) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb, StarRefine, StarUniqueMatch | 0 | body_partial_overflow |
 | VG1WA | C1638927 | 15.36 | SODIUM | Io limb (335 px across) | success, (-20.6, -21.1) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb | 0 | body_partial_overflow |
 | VG1WA | C1737237 | 0.48 | CLEAR | stars (Taurus) | success, (-8.4, -34.6) px, confidence 0.93 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 11 | star_dominated |
 | VG1WA | C1737343 | 3.84 | CLEAR | stars (Taurus) | success, (-3.7, -55.7) px, confidence 0.94 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 33 | star_dominated |
 | VG1WA | C1737306 | 5.76 | CLEAR | stars (Taurus) | success, (-12.9, -39.4) px, confidence 0.89 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 45 | star_dominated |
-| VG1WA | C1737335 | 7.68 | CLEAR | stars (Taurus) | success, (-2.4, -53.3) px, confidence 0.90 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 42 | star_dominated |
+| VG1WA | C1737335 | 7.68 | CLEAR | stars (Taurus) | success, (-2.4, -53.3) px, confidence 0.90 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 42 | star_dominated (realism only) |
 | VG2NA | C2058302 | 0.24 | BLUE | Ganymede limb (226 px across) | success, (19.0, 69.5) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb | 0 | body_partial_overflow |
 | VG2NA | C1138709 | 3.84 | CLEAR | Triton limb (575 px across) | success, (263.7, -41.2) px, confidence 0.99 low | BodyBlob, BodyDiscCorrelate, BodyLimb, StarFieldFromCatalog, StarRefine, StarUniqueMatch | 1 | body_partial_overflow |
-| VG2NA | C1205245 | 0.36 | CLEAR | stars (Orion) | success, (-19.1, 32.5) px, confidence 0.87 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 6 | star_dominated |
+| VG2NA | C1205245 | 0.36 | CLEAR | stars (Orion) | success, (-19.1, 32.5) px, confidence 0.87 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 6 | star_dominated (realism only) |
 | VG2NA | C1205151 | 0.48 | CLEAR | stars (Pleiades) | success, (150.4, 26.7) px, confidence 0.94 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 9 | star_dominated |
 | VG2NA | C1205202 | 0.96 | CLEAR | stars (Pleiades) | success, (70.0, -23.5) px, confidence 0.94 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 11 | star_dominated |
-| VG2NA | C1205128 | 1.44 | CLEAR | stars (Pleiades) | success, (9.6, -83.7) px, confidence 0.81 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 7 | star_dominated |
+| VG2NA | C1205128 | 1.44 | CLEAR | stars (Pleiades) | success, (9.6, -83.7) px, confidence 0.81 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 7 | star_dominated (realism only) |
 | VG2NA | C2032603 | 5.76 | BLUE | stars (Sky) | success, (7.0, -42.7) px, confidence 0.78 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 5 | star_dominated |
-| VG2WA | C2065233 | 0.0225 | CLEAR | Europa limb (217 px across) | success, (19.4, 9.1) px, confidence 0.82 low | BodyBlob, BodyLimb | 0 | body_partial_overflow |
+| VG2WA | C2065233 | 0.0225 | CLEAR | Europa limb (217 px across) | success, (19.4, 9.1) px, confidence 0.82 low | BodyBlob, BodyLimb | 0 | body_partial_overflow (realism only) |
 | VG2WA | C2061703 | 0.045 | GREEN | Callisto limb (324 px across) | success, (28.9, 126.3) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb, StarRefine, StarUniqueMatch | 0 | body_partial_overflow |
 | VG2WA | C1139416 | 1.92 | GREEN | Triton limb (280 px across) | success, (-1.0, -20.8) px, confidence 0.87 medium | BodyBlob, BodyDiscCorrelate, BodyLimb, StarFieldFromCatalog, StarRefine, StarUniqueMatch | 3 | stars_plus_body |
 | VG2WA | C1137515 | 7.68 | ORANGE | Neptune limb (912 px across) | success, (6.2, -3.5) px, confidence 0.79 low | BodyDiscCorrelate, BodyLimb, StarFieldFromCatalog, StarRefine, StarUniqueMatch | 0 | body_partial_overflow |
 | VG2WA | C1036118 | 0.18 | CLEAR | stars (Star) | success, (-22.3, -6.1) px, confidence 0.86 high | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 4 | star_dominated |
-| VG2WA | C1036959 | 0.96 | CLEAR | stars (Star) | success, (21.5, -5.7) px, confidence 0.52 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 3 | star_dominated |
+| VG2WA | C1036959 | 0.96 | CLEAR | stars (Star) | success, (21.5, -5.7) px, confidence 0.52 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 3 | star_dominated (realism only) |
 | VG2WA | C1205026 | 3.84 | CLEAR | stars (Pleiades) | success, (-7.4, -0.6) px, confidence 0.87 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 58 | star_dominated |
 | VG2WA | C1205207 | 7.68 | CLEAR | stars (Pleiades) | success, (8.5, -4.0) px, confidence 0.94 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 60 | star_dominated |
 

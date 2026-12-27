@@ -72,7 +72,7 @@ from astropy.coordinates import SkyCoord
 from filecache import FCPath
 from numpy.typing import NDArray
 from starcat import UCAC4Star, UCAC4StarCatalog
-from tests.integration.sidecar import load_sidecar
+from tests.integration.sidecar import LibraryRoot, load_sidecar
 from util.star_photometry import cassini_iss_star_limits, newhorizons_lorri_star_limits
 from util.star_photometry.frame_measure import (
     FrameInput,
@@ -151,9 +151,6 @@ AGREEMENT_FRAME_SHARE = 2.0 / 3.0
 
 #: The image-library classes whose frames are star fields.
 LIBRARY_STAR_CLASSES = ('star_dominated', 'stars_plus_body', 'two_bright_stars_no_body')
-
-#: The library's directory of frame sidecars.
-LIBRARY_DIR = Path('tests/integration/image_library/images')
 
 
 @dataclass(frozen=True)
@@ -469,7 +466,7 @@ def compare_frame(
 
 
 def library_frames() -> list[FrameInput]:
-    """Return the image library's Cassini ISS and LORRI star frames.
+    """Return the Cassini ISS and LORRI star frames of the library and its realism-only set.
 
     Returns:
         One frame per sidecar of :data:`LIBRARY_STAR_CLASSES`, with the mission in
@@ -478,23 +475,24 @@ def library_frames() -> list[FrameInput]:
     # FCPath keeps a remote holdings root (an https URL) intact.
     holdings = FCPath(os.environ['PDS3_HOLDINGS_DIR'])
     frames = []
-    for cls in LIBRARY_STAR_CLASSES:
-        for path in sorted((LIBRARY_DIR / cls).glob('*.yaml')):
-            sidecar = load_sidecar(path)
-            if sidecar.mission not in ('COISS', 'NHLORRI'):
-                continue
-            frames.append(
-                FrameInput(
-                    image_id=sidecar.image_id,
-                    path=(holdings / sidecar.image_url.removeprefix('pds3://')).as_posix(),
-                    camera=sidecar.camera,
-                    filter_name=sidecar.filter_combo,
-                    gain_state='',
-                    mode='',
-                    texp=0.0,
-                    extra={'mission': sidecar.mission},
-                )
+    for path in LibraryRoot().discover_all_sidecar_paths():
+        if path.parent.name not in LIBRARY_STAR_CLASSES:
+            continue
+        sidecar = load_sidecar(path)
+        if sidecar.mission not in ('COISS', 'NHLORRI'):
+            continue
+        frames.append(
+            FrameInput(
+                image_id=sidecar.image_id,
+                path=(holdings / sidecar.image_url.removeprefix('pds3://')).as_posix(),
+                camera=sidecar.camera,
+                filter_name=sidecar.filter_combo,
+                gain_state='',
+                mode='',
+                texp=0.0,
+                extra={'mission': sidecar.mission},
             )
+        )
     return frames
 
 

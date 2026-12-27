@@ -523,6 +523,11 @@ class LibraryRoot:
         return self.root / 'images'
 
     @property
+    def realism_only(self) -> Path:
+        """Path to ``image_library/realism_only``, frames read only by the realism tools."""
+        return self.root / 'realism_only'
+
+    @property
     def baselines(self) -> Path:
         """Path to ``tests/integration/baselines``."""
         return self.root.parent / 'baselines'
@@ -532,6 +537,16 @@ class LibraryRoot:
         if not self.images.is_dir():
             return []
         return sorted(self.images.glob('*/*.yaml'))
+
+    def discover_all_sidecar_paths(self) -> list[Path]:
+        """Return every sidecar under ``images/`` and ``realism_only/`` (sorted).
+
+        The regression suite navigates only ``images/``; the realism tools read both.
+        """
+        paths = list(self.discover_sidecar_paths())
+        if self.realism_only.is_dir():
+            paths.extend(self.realism_only.glob('*/*.yaml'))
+        return sorted(paths)
 
     def discover_class_directories(self) -> list[Path]:
         """Return every direct subdirectory of ``images/`` (sorted)."""

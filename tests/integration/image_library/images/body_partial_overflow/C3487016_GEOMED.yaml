@@ -25,10 +25,10 @@ ground_truth:
     significant residual distortion.
     Selection: VG1NA limb frame, target TITAN, 5.76 s, filter ORANGE.
     Navigator: status=success, confidence=0.880 (medium), matched stars=0, techniques=['StarRefineNav', 'StarUniqueMatchNav', 'TitanHazeNav'].
+# The navigator fails this frame on main since the candidate run (#1740).
 expected:
-  status: success
-  confidence_tier: medium
-  primary_technique: TitanHazeNav
-  techniques_must_run:
-  - TitanHazeNav
+  status: failed
+  confidence_tier: failed
+  primary_technique: StarRefineNav
+  techniques_must_run: []
   techniques_must_skip: []

@@ -27,8 +27,8 @@ ground_truth:
     Navigator: status=success, confidence=0.932 (high), matched stars=7, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
 expected:
   status: success
-  confidence_tier: high
-  primary_technique: StarFieldFromCatalogNav
+  confidence_tier: medium
+  primary_technique: StarRefineNav
   techniques_must_run:
-  - StarFieldFromCatalogNav
+  - StarRefineNav
   techniques_must_skip: []

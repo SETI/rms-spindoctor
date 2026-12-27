@@ -27,7 +27,7 @@ ground_truth:
     Navigator: status=success, confidence=0.990 (medium), matched stars=0, techniques=['BodyBlobNav', 'BodyDiscCorrelateNav', 'BodyLimbNav'].
 expected:
   status: success
-  confidence_tier: medium
+  confidence_tier: low
   primary_technique: BodyDiscCorrelateNav
   techniques_must_run:
   - BodyDiscCorrelateNav

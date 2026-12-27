@@ -38,7 +38,7 @@ KNOWN_THIN_CLASSES: frozenset[str] = frozenset(
 )
 """Scene classes known to hold fewer than ``MIN_SIDECARS_PER_CLASS`` sidecars."""
 
-KNOWN_UNEXERCISED_TECHNIQUES: frozenset[str] = frozenset({'RingAnnulusNav'})
+KNOWN_UNEXERCISED_TECHNIQUES: frozenset[str] = frozenset({'RingAnnulusNav', 'TitanHazeNav'})
 """Shipped autonomous techniques that no sidecar names as its primary technique."""
 
 

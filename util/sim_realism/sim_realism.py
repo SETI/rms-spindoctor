@@ -356,7 +356,7 @@ def _load_real_obs(sidecar: Sidecar) -> ObsSnapshotInst:
 def discover_cohort() -> dict[str, list[Sidecar]]:
     """Group the image library's sidecars by matched sim instrument."""
     cohort: dict[str, list[Sidecar]] = {}
-    for path in LibraryRoot().discover_sidecar_paths():
+    for path in LibraryRoot().discover_all_sidecar_paths():
         sidecar = load_sidecar(path)
         instrument = INSTRUMENT_FOR.get((sidecar.mission, sidecar.spacecraft, sidecar.camera))
         if instrument is not None:
