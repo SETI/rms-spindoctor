@@ -5,10 +5,10 @@ description: Prose style for all SpinDoctor documentation -- audience separation
 # Documentation Prose Style
 
 This rule governs the words in every `.rst` and `.md` file under `docs/`, plus
-`README.md` and `CONTRIBUTING.md`. It sits alongside `doc_user_guide.mdc` (which
-governs what a user-guide chapter contains) and `doc_dev_guide.mdc` (which governs
-the developer guide). Where this rule and those overlap, this one governs the
-sentence and that one governs the outline.
+`README.md` and `CONTRIBUTING.md`. It sits alongside the `doc-user-guide` skill
+(which governs what a user-guide chapter contains) and the `doc-dev-guide` skill
+(which governs the developer guide). Where this rule and those overlap, this one
+governs the sentence and that one governs the outline.
 
 `scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Check the documentation prose against .cursor/rules/doc_prose_style.mdc.
+# Check the documentation prose against .claude/rules/doc_prose_style.md.
 #
 # Two tiers:
 #   ERRORS   -- high-confidence violations. These fail the script.
@@ -23,7 +23,7 @@
 # repository this script belongs to, whatever the working directory.
 #
 # The rule that defines each check, and the review checklist no script can run,
-# is .cursor/rules/doc_prose_style.mdc.
+# is .claude/rules/doc_prose_style.md.
 
 set -uo pipefail
 
@@ -36,7 +36,7 @@ fi
 
 # Landing somewhere that is not this repository would find no documentation and
 # report success, which is the same false pass as a failed cd.
-if [[ ! -d docs || ! -f .cursor/rules/doc_prose_style.mdc ]]; then
+if [[ ! -d docs || ! -f .claude/rules/doc_prose_style.md ]]; then
     echo 'check-doc-prose: FAILED -- not in the SpinDoctor repository root' >&2
     exit 1
 fi

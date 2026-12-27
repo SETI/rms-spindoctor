@@ -32,7 +32,7 @@
 #
 # Documentation checks:
 #   - Sphinx build (docs/)
-#   - PyMarkdown scan (docs/, root *.md, .cursor/)
+#   - PyMarkdown scan (docs/, root *.md, .claude/)
 #
 # Exit codes:
 #   0 - All checks passed
@@ -372,15 +372,15 @@ run_markdown_checks() {
     local prose_failed=false
 
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .cursor; then
+    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
         codespell_failed=true
     fi
 
-    print_info "Running PyMarkdown scan (docs/, .cursor/, root *.md)..."
-    if python -m pymarkdown scan docs/ .cursor/ README.md CONTRIBUTING.md; then
+    print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
+    if python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md; then
         print_success "PyMarkdown scan passed"
     else
         print_error "PyMarkdown scan failed"
@@ -455,7 +455,7 @@ run_docs_build() {
 
     local codespell_failed=false
     print_info "Running codespell (typos and British spellings)..."
-    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .cursor; then
+    if python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude; then
         print_success "codespell passed"
     else
         print_error "codespell failed"
@@ -463,8 +463,8 @@ run_docs_build() {
     fi
 
     if [ "$RUN_MARKDOWN" != true ]; then
-        print_info "Running PyMarkdown scan (docs/, .cursor/, root *.md)..."
-        if python -m pymarkdown scan docs/ .cursor/ README.md CONTRIBUTING.md; then
+        print_info "Running PyMarkdown scan (docs/, .claude/, root *.md)..."
+        if python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md; then
             print_success "PyMarkdown scan passed"
         else
             print_error "PyMarkdown scan failed"
