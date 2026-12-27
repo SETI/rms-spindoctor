@@ -409,7 +409,7 @@ Call path traced through
      the center of a round outline in place, so the center's motion is what the fit
      measured. :func:`~spindoctor.nav_technique.nav_technique.abstained_motion_at` states the
      fitted turn and shift as that motion and carries the fit's covariance through the same
-     relation. The orchestrator converts it with the angle the other techniques agree on
+     relation. The orchestrator converts it with the angle agreed on by the other techniques
      (see :doc:`dev_guide_rotation`).
 
    **The angle's edge-offset term.** The information matrix counts each vertex's

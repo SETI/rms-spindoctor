@@ -358,7 +358,7 @@ def convert_abstained_shift(
     its ``abstained_pivot_vu``.  Under a roll by ``R`` that point moves by the shift
     ``s`` the technique reports, and the feature turns about it, so the result is the
     turn-then-shift motion about that pivot and :func:`offset_about_boresight` converts
-    it with the angle the solvers agreed on.  The angle's own uncertainty moves the
+    it with the angle agreed on by the solvers.  The angle's own uncertainty moves the
     converted offset by the pivot's distance from the boresight times the angle, so
     ``rotation_variance`` is carried into the shift covariance along with the shift's
     own.  The result keeps its own angle, ``0.0``, and its unobservable rotation
