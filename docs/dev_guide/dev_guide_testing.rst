@@ -58,7 +58,7 @@ Running the suite
    pytest tests/spindoctor/sim/test_sim_noise.py::test_foo  # one test
    pytest --cov                        # with coverage
 
-   ./scripts/run-all-checks.sh         # ruff + mypy + pytest + docs + markdown
+   ./scripts/run-all-checks.sh         # ruff + mypy + pytest + docs + codespell + markdown + prose
    ./scripts/run-all-checks.sh -i      # the same, including integration tests
    ./scripts/run-all-checks.sh -P      # the same, including the postgres tier
 

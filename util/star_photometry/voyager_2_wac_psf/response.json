@@ -1,0 +1,72 @@
+{
+ "camera": "WAC",
+ "filter": "CLEAR",
+ "stars": 268,
+ "linear_stars": 69,
+ "rate_dn_per_s_at_vmag0": {
+  "peak_dn": 1118.836988581657,
+  "ap3_dn": 4752.928644078195,
+  "ap6_dn": 5365.471018313484
+ },
+ "bins": [
+  {
+   "low": 0.0,
+   "high": 50.0,
+   "stars": 230,
+   "peak_dn_over_predicted": 1.0000267276316432,
+   "ap3_dn_over_predicted": 1.0071682268919149,
+   "ap6_dn_over_predicted": 1.075974836287283,
+   "peak_over_ap3": 0.23809523809523808
+  },
+  {
+   "low": 50.0,
+   "high": 100.0,
+   "stars": 16,
+   "peak_dn_over_predicted": 0.820709668361956,
+   "ap3_dn_over_predicted": 1.047471088187631,
+   "ap6_dn_over_predicted": 1.0801662752831014,
+   "peak_over_ap3": 0.2081614847715736
+  },
+  {
+   "low": 100.0,
+   "high": 150.0,
+   "stars": 1,
+   "peak_dn_over_predicted": 0.6555798027682628,
+   "ap3_dn_over_predicted": 0.9941659934115948,
+   "ap6_dn_over_predicted": 0.9742032878774253,
+   "peak_over_ap3": 0.15522875816993464
+  },
+  {
+   "low": 150.0,
+   "high": 250.0,
+   "stars": 5,
+   "peak_dn_over_predicted": 0.606667050171837,
+   "ap3_dn_over_predicted": 0.9465843139512742,
+   "ap6_dn_over_predicted": 0.915765399055806,
+   "peak_over_ap3": 0.1422872340425532
+  },
+  {
+   "low": 250.0,
+   "high": 400.0,
+   "stars": 4,
+   "peak_dn_over_predicted": 0.4688811928940263,
+   "ap3_dn_over_predicted": 0.8958290317805999,
+   "ap6_dn_over_predicted": 0.882422117494613,
+   "peak_over_ap3": 0.12124066985329604
+  },
+  {
+   "low": 400.0,
+   "high": 1000.0,
+   "stars": 12,
+   "peak_dn_over_predicted": 0.33831555200014285,
+   "ap3_dn_over_predicted": 0.8878356539504544,
+   "ap6_dn_over_predicted": 0.9351491941501753,
+   "peak_over_ap3": 0.08994782196221046
+  },
+  {
+   "low": 1000.0,
+   "high": null,
+   "stars": 0
+  }
+ ]
+}

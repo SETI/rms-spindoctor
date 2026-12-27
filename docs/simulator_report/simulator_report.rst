@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``3c5c2782`` on 2026-12-25. A separate tool
+The current record was made at commit ``46218d98`` on 2026-12-26. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-25 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-26 record, 75 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -347,10 +347,13 @@ instrument's value and where it comes from.
        is a retained zero: the 3-frame GEOMED cohort measures a 3.5e-5
        transient fraction, mostly interpolated away by reseau-anchored
        resampling, so it cannot say how many hits the target took.  Unblocked
-       by more Voyager frames.  (The vidicon read noise is set by the realism match
-       against this cohort, and that match is tuned in-sample.)
+       by more Voyager frames.  The vidicon read noise is measured on each
+       camera's own raw dark frames, and the realism match does not set it.  The
+       pixel component is 0.52, 0.54, 0.61, and 0.48 DN, and the line component
+       0.03, 0.04, 0.03, and 0.02 DN, on the Voyager 1 narrow angle, Voyager 1
+       wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras.
 
-       .. The read noise match is tracked as issue #1700; the in-sample tuning as issue #903.
+       .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``
      - 0.0
      - 1.24e-6
@@ -368,7 +371,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-25; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-26; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -493,7 +496,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-25; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-26; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -1419,8 +1422,11 @@ curves is 0.05 for the sky power spectrum, 0.09 for the star radial
 profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
 (axis units over the real IQR; ``curve_divergences`` in the summary).
 The sky power spectrum's distance fell from 0.29 in the 2026-11-07
-record.  A tile's spectrum now enters only when all four of its patches
-lie on dark sky, so light from a ring or a limb beside the tile stays out.
+record.  A tile's spectrum enters only when its brightest patch is no more than the
+patch-to-patch scatter above the brightest kept sky patch.  The scatter is 1.4826 times
+the median absolute deviation of the kept patches' means.  Each of the tile's four
+patches must also pass the instrument's dark-sky ceiling and, on a companded frame, the
+code step test.  That keeps most ring and limb light out of the spectrum.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured
@@ -1591,7 +1597,7 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-25 pairs:
+2026-12-26 pairs:
 
 - Star-field pairs behave comparably where both sides lock:
   ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
@@ -1601,7 +1607,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.56 px against 0.40 px).
+  simulated inliers sit farther from their predictions (0.51 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
@@ -1666,8 +1672,8 @@ cannot close, it is recorded here rather than force-fitted:
    FOM 1 leaves those frames out (the matched-frame content gap below).
    Voyager GEOMED products are resampled, which interpolates the values,
    dithers the quantization, and correlates neighboring pixels.  The
-   matched scenes don't turn on the simulator's resampling mode, so the
-   Voyager sky noise is not compared like for like (see
+   matched Voyager scenes are drawn on the camera's raw grid and resampled to
+   the GEOMED grid by bilinear interpolation, as the archive does (see
    :doc:`/dev_guide/instruments/voyager_iss`).
 2. **Matched-frame content limits.**  Simulated ring edges are sharp
    optical-depth steps and simulated matched bodies are relief-free
