@@ -6,9 +6,11 @@
 
 **Audit of open issues (operator, 2026-12-13).** Six issues are closed: #806 (the Voyager entry split; per-camera values are tracked in their own issues), #956 (one default-name helper serves both sides, PR #1518), #1260 (the Cassini WAC PSF kernel is refitted on 120, 270, and 418 stars), #899 (done by PR #1480 and the 2026-12-12 realism record), #915 (its slices are closed), and #848 (closed into #1492). #967 is closed with 11 cases fixed, and #1611 holds the rest (the editor marks the row that holds a refused value). #907 is closed: its plate scale is done (PRs #1118 and #1561), and #1612 holds items 2 to 4 (beam bend, reseau scars, and the exposure-dependent DN scale). #1581 is closed after PR #1601, and #1613 holds the rest (withhold ring shapes past mode 1 and draw the F-ring distractor).
 
-**Rulings (operator, 2026-12-13).** #1182 stays open to implement numba, on hold since 2026-12-10. #1592 closes into #1527 once #1606 merges. #311 closes when #1607 and #1598 merge. #227 closes on the operator's verdict after #903. No open row depends on a row that comes later in the plan: an open row waits only on rows in earlier phases or earlier in its own phase, and the Deferred section follows the same order. #1593 is closed because the navigator has no shape model: mesh bodies go to the production model as ellipsoids (#1607), and the ray caster moves to the image side with cast shadows (#1608). #1606 gives each frame one plate scale and takes kilometers per pixel from the range; it is part 1 of #1534. #1489 keeps the Moffat wing for every WAC filter; the wing form is chosen from the camera's clear-filter stars.
+**Rulings (operator, 2026-12-13).** #1182 stays open to implement numba, on hold since 2026-12-10. #1592 closed into #1527 (PR #1632) after #1606 merged. #311 closed with PR #1731, after #1607 and #1598 merged. #227 closes on the operator's verdict after #903. No open row depends on a row that comes later in the plan: an open row waits only on rows in earlier phases or earlier in its own phase, and the Deferred section follows the same order. #1593 is closed because the navigator has no shape model: mesh bodies go to the production model as ellipsoids (#1607), and the ray caster moves to the image side with cast shadows (#1608). #1606 gives each frame one plate scale and takes kilometers per pixel from the range; it is part 1 of #1534. #1489 keeps the Moffat wing for every WAC filter; the wing form is chosen from the camera's clear-filter stars.
 
 **Deferral (operator, 2026-12-01).** The operator deferred everything specific to Voyager, Galileo, or New Horizons LORRI, everything about Titan, the small detector artifact fixes, and the smaller realism refinements. Structure refactors and the editor, documentation, and naming cleanup are kept. Each deferred issue has a row of its own with its text carried over and updated as its status changes, and the rows are in the Deferred section at the end, grouped as Titan and haze, one group for each mission, and a last group for generic work; the end of each row's first cell names the phase it came from. The plan has no priority column.
+
+**Reprioritization (operator, 2026-12-27).** The priorities follow the rule in the Goal section. Raised: #903 to 2 Essential and #1738 to 3 Important; #355 is undeferred at 3 Important in Phase 5, with #1739 beside it, because the verified Voyager 1 star fields of #1161 let each Voyager 1 camera be measured; #979, #1430, #1220, and #1397 are undeferred at 4 Useful and sit in Phase 4a, because Galileo twin noise, the Galileo gain default, the clear-filter Titan limb, and small-moon limbs in ring frames each affect many twins. Lowered: #904 to 3 Important; #914, #1654, #1684, and #1730 to 4 Useful; #1268, #1608, #1636, #1652, #1658, and #1682 to 5 Minor. Deferred: #1523, #1524, #1525, #1646, #1664, and #1734 (Cassini ring intensity terms and the ring optical-depth measurement that settles one of them), and #1182 and #1543 (Other). Within each phase table the done rows come first, and the open rows follow in the tracker's order.
 
 *The order in which to work the simulator issues raised by
 `critiques/SIMULATOR_REALISM_CRITIQUE_2026-11-06.md` and
@@ -19,21 +21,13 @@ condition that ends it.*
 
 ## Goal
 
-The simulator serves two purposes:
+The simulator twins most real images, on all five cameras (Cassini NAC, Cassini WAC, Voyager, Galileo SSI, and LORRI), so that navigation accuracy can be measured on known truth and the navigator's thresholds set from it. A twin is a simulated frame built from a real frame's geometry and contents, with a planted offset that the navigator has to recover. #918 builds twins, and Phase 6 checks that simulated error predicts real error. The plan builds toward a utility that takes a real image and recreates it in the simulator from its oops-derived contents, for every supported camera, as realistic as the accuracy check requires.
 
-1. **Sensitivity sweeps.** Measure how navigation responds along one configuration axis, such as
-   noise, exposure, smear, cosmic-ray rate, or a defect mode. These scenes stay simple on purpose.
-2. **Accuracy validation.** Measure navigation accuracy and find failures on scenes that look like
-   real frames: simple and realistic scenes, with no, single, or multiple features, interleaved
-   instrument defects, compound content, real frame sizes and offsets, and every camera.
+**Priority rule.** Work that lets a class of frames be twinned, or that moves a navigation result on a twin, comes first. Small changes to rendered intensity, and support for features that few frames need, come after it or are deferred. Each open row carries its priority, and a row that leaves the active work moves to the Deferred section with its reason.
 
-The goal of the second purpose is that simulated scenes, done properly, stand in for most of the
-real image library, and the plan builds toward #918 (render simulated frames from a real frame's
-geometry and navigate them with production models) as its end point: a utility that takes a real
-image and recreates it in the simulator from its oops-derived contents. That means synthetic frames for every supported camera, as realistic as they
-need to be to check navigation accuracy, and no more.
+Sensitivity sweeps stay supported beside the twins. They measure how navigation responds along one configuration axis, such as noise, exposure, smear, cosmic-ray rate, or a defect mode, on scenes that stay simple on purpose.
 
-The code that produces them should look designed rather than accreted:
+The code that produces the frames should look designed rather than accreted:
 - one declaration for each scene key
 - one implementation of each effect
 - one path for each body type
@@ -56,7 +50,7 @@ Phases 1b, 2 (#1011, #1012), 2a, 3b, and 8 carry that work. The other phases fol
 A library class is retired from the regression suite when its class passes the transfer check
 (Phase 6) and the validation catalog covers it (Phase 7).
 
-**What must keep working.** Everything the simulator does for the first purpose stays supported
+**What must keep working.** Everything the simulator does for sensitivity sweeps and idealized scenes stays supported
 throughout: idealized scenes in pixel units with no real image behind them, the
 `NavModel*Simulated` models, the sweeps, and the scene generators in `util/calibration`,
 `util/agreement`, and `util/titan_truth`. Where a change replaces an idealized mechanism, the
@@ -208,7 +202,7 @@ coverage of a body too large for the frame the seam fix shares.
 row not yet started was #842 with #646: no check compared where a simulated limb's brightness
 gradient peaks with a real limb, and the limb-bias harness measured a simulated ridge half a pixel
 from the deployed one. This phase's exit asks for that check, and the realism match now makes it.
-The open rows are #1606, #1534, #1182, and #1398, in that order; #1504 and #1461 are done (PRs #1603 and #1515), and the speed targets of #1127 are in #1182.
+The open row is #1398. #1606 and #1534 are done (PRs #1626, #1707, and #1715), #1504 and #1461 are done (PRs #1603 and #1515), and #1182, which holds the speed targets of #1127, is in the Deferred section (Other).
 #1163, #1094, and #1115 are done. The two realism limb-comparison rows #1283 and #1284
 and the row that affects no current scene (#1057) are deferred and are in the Deferred section.
 
@@ -259,9 +253,8 @@ and the row that affects no current scene (#1057) are deferred and are in the De
 | #1056 | **Done (PR #1104).** Lit-only simulated limb |
 | #1538 | **Closed (superseded by #1607).** Draw the visible-arc silhouette at the body's sub-pixel center |
 | #1606 | **Done (PR #1626).** One plate scale per frame, and kilometers per pixel from the range; part 1 of #1534. |
-| #1534 | **Open (Priority 3 Important).** Bodies and rings in kilometers, with every pixel size derived from the camera; part 2 follows #1606 (sizes in kilometers, pixel sizes removed) |
-| #1182 | **Open, on hold (operator 2026-12-10; survey table posted 2026-12-10); kept open to implement numba (operator 2026-12-13).** Survey slow routines for compiling with numba; the 2 s and 20 s render targets of #1127 wait on compiling the relief walk and the march |
-| #1398 | **Open; code starts after #1534 merges (the scene Sun is in PRs #1544 and #1550).** **Affects every simulated moon near a giant planet; the four crescent scenes cannot test a navigator that predicts night-side light until it lands (operator 2026-11-30).** Simulated night sides are black everywhere, where real ones facing a planet are lit by planetshine (a few percent of the dayside for the inner Saturnian moons). Draw it from the scene geometry for every system, zero on the far hemisphere and in shadow, with cited planet albedos |
+| #1534 | **Done (PRs #1707 and #1715).** Bodies and rings in kilometers, with every pixel size derived from the camera; part 1 was #1606 (PR #1626), and part 2 stated sizes in kilometers and removed pixel sizes |
+| #1398 | **Open (Priority 3 Important); not started, not yet released by the operator (the scene Sun is merged, PRs #1544 and #1550).** **Affects every simulated moon near a giant planet; the four crescent scenes cannot test a navigator that predicts night-side light until it lands (operator 2026-11-30).** Simulated night sides are black everywhere, where real ones facing a planet are lit by planetshine (a few percent of the dayside for the inner Saturnian moons). Draw it from the scene geometry for every system, zero on the far hemisphere and in shadow, with cited planet albedos |
 
 **Exit:** a frame-filling planet renders at its true position with light from beyond the frame
 edge; a rolled scene behaves as the ruling on #644 decides; a lone ring edge lands within 0.05 px
@@ -390,11 +383,11 @@ its stars toward pixel centers (no committed scene does); each such move is expl
 | #1028 | **Done (PR #1381).** `resolve_render_settings` builds one frozen `RenderSettings` record per render, carried on the frame: the oversampling factor, the margin, the PSF, the distortion, the resolved detector parameters with the active detector modes, and the resolved telemetry modes. It is the renderer's only reader of `artifacts.instrument_defaults`; the detector parameters resolve once per render, in functions under 100 lines; the editor asks it for the values it shows; and no render moved. The mode rows' absent-key values still pass the switch to the catalog resolver, which #1020 replaces. Resolve each render's settings once into a `RenderSettings` record on the frame (after #1024) | One place interprets switches such as `instrument_defaults`; the detector parameters resolve once per render. |
 | #1027 | **Done (PRs #1425, #1439, and #1467).** Every image-side render stage, down to the detector's vidicon read noise, reads the typed scene, with rendered pixels unchanged. Every render stage reads the typed scene (after #1024 and #1028; a few PRs, by stage) | Deletes about 200 raw scene reads in the image-side stages and the render-time validation backstops. |
 | #1015 | **Done (PR #1481, with #1074).** One `RenderGrid` holds the detector size and the oversampling factor, and every renderer reads it in place of the bare factor. Render through a grid object that owns oversampling (after #1028) | Removes the factor from 14 modules before Phase 4 adds pixel-unit keys. |
-| #1026 | **First part done (PR #1445): the navigator's view of a simulated scene is a set of typed, frozen dataclasses, so a model cannot name a truth value. The rest remains, on hold: delete `scene_value` and the per-object parse functions.** A typed idealized view of the scene for the navigator side (after #1027) | The navigator's simulated models accept only idealized types, checked by mypy. The shared helpers take typed records, and `scene_value` and the per-object parse functions go. |
+| #1026 | **Done (PRs #1445 and #1516): the navigator's view of a simulated scene is a set of typed, frozen dataclasses, so a model cannot refer to a truth value, and PR #1516 deleted `scene_value` and the per-object parse functions.** A typed idealized view of the scene for the navigator side (after #1027) | The navigator's simulated models accept only idealized types, checked by mypy. The shared helpers take typed records, and `scene_value` and the per-object parse functions go. |
 | #310 | **Done (PR #1434).** The truth attributes are off the observation entirely, so the navigator's view of a simulated image does not contain the planted answer. Move the truth attributes off `ObsSim` into a truth record (after #1026) | Completes the structural boundary. |
 | #1025 | **Done (PR #1475).** One shared `ring_feature_layout` serves the image-side renderer and the navigator's predicted-ring renderer, with no pixel moved. One shared per-kind layout for ring features on both sides (after #1026) | #909 and #910 add ring kinds. |
 | #1016 | **Done (PR #1440).** Each stage applies its artifact modes in one loop over an applier table in slot order, with every pixel and random stream unchanged. Every artifact mode applied through its registry entry, one loop per stage (after #1017 and #1028, which owns activation) | #906, #919, #935, and #850 add or change modes. |
-| #1018 | **Radiance part done (PR #1496): the radiance stage is split into named steps over the typed scene and the frame. The ring renderer split moved to Phase 4b.** The radiance stage split into named sub-steps (after #1027 and #1028) | #895 and #896 change this stage. |
+| #1018 | **Done (PRs #1496 and #1736): the radiance stage is split into named steps over the typed scene and the frame (PR #1496), and the ring renderer into named steps (PR #1736, Phase 4b).** The radiance stage split into named sub-steps (after #1027 and #1028) | #895 and #896 change this stage. |
 | #1019 | **Done (PR #1433).** Each render logs its `RenderSettings` (after #1028) | Phase 4's realism work needs to see which values a render used. |
 | #1020 | **Done (PRs #1436, #1444, #1447, #1449, #1450, #1451, #1452, and #1454).** Every block of the editor is a panel generated from the typed scene's field table, and one test proves every scene key has an editor control. The simulated-image editor rebuilt from per-block panels generated from the typed scene's field metadata (after #1024 and #1028) | Each Phase 4 key then gets its editor control from its declaration, not from hand wiring that a later rewrite throws away. Closes #902, #947, and #967. |
 | #1074 | **Done (PR #1481, with #1015).** A scene with oversampling and no PSF places its stars at their planted positions. **Affects no current scene.** A scene that asks for oversampling with no PSF pulls its stars up to 0.43 px toward pixel centers (with #1015) | #1015 owns how the oversampling factor is chosen. |
@@ -405,12 +398,10 @@ Order: #1024, then #1028, then #1027, then #1026. #1015, #1016, #1018, #1019, an
 any order their own dependencies allow; #310 and #1025 follow #1026. #1066 goes first, so the
 budgets can guard the rest; #1070 (in the Deferred section) waits on the operator's hold; #1015, which it was to go with, is done.
 
-**Exit:** the issues above are closed, apart from the ring renderer split of #1018, which follows #909
-in Phase 4 and is not a condition of this exit. No render module reads the scene dict. The navigator's
+**Exit:** the issues above are closed. No render module reads the scene dict. The navigator's
 simulated models accept only the idealized types, and `ObsSim` holds no truth attribute. Each stage
 applies its artifact modes in one loop over the registry. No function in the radiance, atmosphere,
-ring, body, or detector-parameter modules is longer than about 100 lines, apart from the ring
-renderer's split under #1018, which follows #909 in Phase 4 and is not a condition of this exit. Every scene key has an
+ring, body, or detector-parameter modules is longer than about 100 lines. Every scene key has an
 editor control generated from its declaration, or a documented exception. Every committed render
 reproduced unchanged through the phase, apart from #1015's and #1074's explained moves.
 
@@ -449,29 +440,28 @@ gap affects, from the critique's population counts.
 | #1567 | **Done (PR #1587).** Integrate ring pixel footprints in two dimensions |
 | #1568 | **Done (PR #1578).** Sweep ring thickness on edge-on scenes |
 | #1262 | **Closed, not planned: the 0.41 px is LORRI's real camera twist, which the simulator draws correctly.** Both LORRI star-field scenes navigate with a steady 0.41 px error |
-| #1554 | **Open, in progress (Priority 3 Important); the scale (PR #1633), #1647, #1651, and regeneration batch 1 (PR #1657) are on the integration branch, with batches 2 and 3 in PRs #1661 and #1662.** One radiometric scale: the remaining scenes (PR S), the scale, ring albedo, and Voyager (rest of #895) |
-| #1636 | **Open (Priority 4 Useful); after #1554.** Give bodies per-filter photometry from the filter survey |
+| #1554 | **Done (PR #1676, the merge to main; the scale, ring albedo, Voyager, and regeneration batches went through the integration branch in PRs #1633, #1657, #1661, #1662, and #1673).** One radiometric scale: the remaining scenes, the scale, ring albedo, and Voyager (rest of #895) |
 | #1639 | **Done (PR #1642).** Move the body shape table under `sky.bodies` (the albedo table joins it as `sky.bodies.albedo` in #1554) |
 | #1527 | **Done (PR #1632).** Draw ellipsoid bodies in perspective in scenes that state a range; ellipsoid bodies only |
 | #1592 | **Done (PR #1632).** Draw scenes that state a range in perspective |
-| #1570 | **Open, in progress (Priority 3 Important); the measurement tool and the ring photometry are in PR #1630, and #1646 carries the frames outside the measured band.** Edge-on ring brightness from real Cassini frames |
-| #1646 | **Open (Priority 3 Important); after PR #1630 merges.** Edge-on rings: the high-phase frames and the ribbon terms |
-| #1647 | **On the integration branch (PR #1648); closes when that branch reaches `main`.** Moon brightness at phase from published phase curves |
+| #1647 | **Done (PRs #1648 and #1676).** Moon brightness at phase from published phase curves |
 | #1649 | **Done (PR #1650).** Pull-request tests are sharded on one Python version |
-| #1651 | **On the integration branch (PR #1653); closes when that branch reaches `main`.** Ring and Hyperion brightness against real frames |
-| #1652 | **Open (Priority 4 Useful).** Read a primary source for Hyperion's albedo |
-| #1658 | **Open (Priority 3 Important).** Shade mesh bodies with the law their albedo row assumes |
+| #1651 | **Done (PRs #1653 and #1676).** Ring and Hyperion brightness against real frames |
 | #1659 | **Done (PR #1660).** The render-diff check is split across files |
-| #1664 | **Open (Priority 4 Useful).** Share a density wave's lobes across ring plane groups |
-| #1666 | **Open (Priority 4 Useful); after #789.** Plant Saturn's limb haze for the visible-limb model |
-| #1667 | **Open (Priority 3 Important).** Draw an off-axis ring plane and its planet about one pole |
 | #1672 | **Done (PR #1678).** A banded planet renders about twice as bright as real Saturn on the radiometric scale of #1554 |
-| #1679 | **Open (Priority 3 Important); after #1672.** Measure Saturn's photometry in the other filters, since the CL1+GRN curve of #1672 is used unchanged in every filter |
-| #1680 | **Open (Priority 3 Important); after #1679.** Measure the photometry of Jupiter, Uranus, and Neptune and add their rows to the albedo table |
-| #1521 | **Open, in progress in the ring photometry PR of #1570 (Priority 5 Minor).** Ring shadow and ring emission over one pixel footprint |
-| #1523 | **Open (Priority 5 Minor).** Ring shadow on the planet per anti-aliasing sample at the limb |
-| #1524 | **Open, in progress in the ring photometry PR of #1570 (Priority 4 Useful).** Planetshine on the rings, unlit face and planet shadow |
-| #1525 | **Open (Priority 5 Minor).** Ringshine on the planet, inside the ring shadow |
+| #1679 | **Done (PR #1692).** Measure Saturn's photometry in the other filters, since the CL1+GRN curve of #1672 is used unchanged in every filter |
+| #1521 | **Closed (not planned).** Ring shadow and ring emission over one pixel footprint |
+| #1680 | **Open (Priority 3 Important); in review in PR #1733 (giant-planet Minnaert curves), with round 1 fixes and remeasurement in progress.** Measure the photometry of Jupiter, Uranus, and Neptune and add their rows to the albedo table |
+| #1667 | **Open (Priority 3 Important).** Draw an off-axis ring plane and its planet about one pole |
+| #1220 | **Open (Priority 4 Useful); undeferred 2026-12-27: the clear filter is the commonest Titan filter, and its limb sits 32 km low on twins.** **Affects the limb height of every Titan scene in a broad filter (operator re-scope, 2026-11-30).** The simulator averages the haze optical depth over the whole passband, so the simulated clear-filter limb sits where a mid-passband wavelength would put it, while the real one is set by the passband's short end, where the haze is deepest: at 166 deg phase the real clear-filter limb sits 34 km above the RED one and the simulated one 2 km above. The original 67 and 66 km premise compared frames from different years; the seasonal offset of the real limb is a recorded known limit |
+| #1397 | **Open (Priority 4 Useful); undeferred 2026-12-27: small-moon limbs in ring frames are a common twin class; the cause is unknown.** **Affects the NAC limb-width realism match (W1/IQR 0.34 against 0.12); no verdict changes.** After the roughness of #1163, small moons 50 to 90 px across at low phase in ring frames measure 2.33 to 3.50 px real against 1.79 to 2.55 px simulated, and the two limbs above 120 deg phase 1.71 and 1.75 px against 1.50 and 1.39 px. Roughness cannot reach either; find the cause in the real frames first (scattered light near rings, the PSF wing of #1306, high-phase limb photometry), measured outside the frames the match scores |
+| #1666 | **Open (Priority 4 Useful); after #789.** Plant Saturn's limb haze for the visible-limb model |
+| #979 | **Open (Priority 4 Useful); undeferred 2026-12-27: Galileo twin noise drives star detection; check first whether twins built by sd_create_sim_twin carry the real gain.** Simulated Galileo SSI skies are about a quarter as noisy as real ones (0.22 DN against 0.96 DN on 8 frames each), measured with #903's quantized-noise fit; the Voyager comparison waits on modeling the GEOMED resampling in the twins |
+| #1430 | **Open (Priority 4 Useful); undeferred 2026-12-27: the 40K gain default is a one-line fix, and ICT covers most Galileo frames.** Galileo SSI's common gain state, Galileo ICT compression, and LORRI's readout modes (frame-transfer smear shape and a calibrated-product mode), split out of #920 |
+| #1652 | **Open (Priority 5 Minor).** Read a primary source for Hyperion's albedo |
+| #1658 | **Open (Priority 5 Minor).** Shade mesh bodies with the law their albedo row assumes |
+| #1636 | **Open (Priority 5 Minor); held until the operator lifts the hold on new issues.** Give bodies per-filter photometry from the filter survey |
+| #1570 | **Open (Priority 5 Minor); not being worked (operator 2026-12-19: not important), and a simple edge-on bright line when taken up.** Edge-on ring brightness from real Cassini frames |
 
 **4b. Ring geometry and structure (the largest real population: 177,540 Cassini ring frames):**
 
@@ -481,8 +471,8 @@ gap affects, from the critique's population counts.
 | #910 | **Done (PR #1560).** Ring envelopes, arcs, per-feature azimuthal structure, and withheld shapes past mode 1 |
 | #1581 | **Closed (PR #1601; operator 2026-12-13).** Ring arcs, clumps, kinks, and per-feature brightness; #1613 holds the rest |
 | #1613 | **Done (PR #1621).** Withhold ring shapes past mode 1 |
-| #1631 | **Open, queued (Priority 3 Important); split from #1613.** Draw the F-ring distractor beside the A ring edge |
-| #1018 | **Open (Priority 3 Important); after #1606 and #1521.** Split the ring renderer into named steps (the radiance stage split is done, PR #1496) |
+| #1631 | **Done (PR #1729); split from #1613.** Draw the F-ring distractor beside the A ring edge |
+| #1018 | **Done (PR #1736).** Split the ring renderer into named steps (the radiance stage split is done, PR #1496) |
 
 Features the navigator does not model are rendered on the image side only; the navigator's ring
 model does not gain them.
@@ -504,7 +494,7 @@ model does not gain them.
 | #1369 | **Done (PR #1394).** **Affected every simulated Cassini frame at a gain state other than 2.** The simulated camera flagged saturation at 4095 DN at every gain state; it now flags each state at its own level, from the navigator's per-state saturation levels (PR #1368). |
 | #1132 | **Done (PR #1168): the streak is flat on the rows read after the hot pixel, as raw Cassini and Galileo frames show: on Cassini the pixel's rate times its 0.0146 s per-row dwell, on Galileo a per-mode constant.** **Affects every frame drawn with the Cassini or Galileo camera defaults.** A hot pixel's warm streak sits on the side of the column read before it and is strongest at line 0, where the readout puts it on the other side; which process it models needs a ruling first |
 | #1170 | **Done (PR #1539).** Simulated raw Cassini dark current, 5 e-/s, is about 20 times what real dark frames show (at most 0.1-0.26 e-/s) |
-| #1178 | **First part done (PR #1473): the realism match counts only isolated spikes as hot pixels. Checking the 26 positions one frame pair shares remains, on hold.** The realism match counts a cluster shared by two calibrated NAC frames (192 of 957 stationary spikes, in rows and columns 512 to 767) as hot pixels, inflating the real-side target the simulated calibrated hot pixels are fitted on |
+| #1178 | **Done (PR #1473; closed 2026-12-10): the realism match counts only isolated spikes as hot pixels.** The realism match counts a cluster shared by two calibrated NAC frames (192 of 957 stationary spikes, in rows and columns 512 to 767) as hot pixels, inflating the real-side target the simulated calibrated hot pixels are fitted on |
 | #1472 | **Done (PR #1556).** **Affects calibrated Cassini NAC scenes with hot pixels.** The calibrated NAC hot-pixel population was fitted to a stationary-spike count that included scene content shared by two frames; refit it on the isolated-spike count from #1178 |
 | #1235 | **Done (PR #1240).** **Affects no current scene.** The calibrated inverse now subtracts the dark pedestal collected over the integration time, so a calibrated CCD that states an extra integration time keeps no residual dark pedestal; only the raw LORRI entry states one |
 | #343 | **Merged into #1306 (operator 2026-12-02).** The tuned NAC PSF wing may absorb operator registration error rather than optics |
@@ -516,19 +506,19 @@ model does not gain them.
 | #1540 | **Done (PR #1547).** Check the raw Cassini sky level on long exposures |
 | #1575 | **Done (PR #1566).** Realism twins give no limb samples since the production body model |
 | #1574 | **Done (PR #1595).** Real TABLE skies sit above the twins' sky level |
-| #1572 | **Open (Priority 3 Important).** Image mid-time error and body-on-body cast shadows |
+| #1572 | **Open (Priority 5 Minor).** Image mid-time error and body-on-body cast shadows |
 
 **4e. Voyager:**
 
 | Issue | Subject |
 |---|---|
 | #1248 | **Done (PR #1254).** Each Voyager entry links to its own camera block of the navigator's `voyager_iss` section (`vgiss_1_nac`, `vgiss_1_wac`, `vgiss_2_nac`, `vgiss_2_wac`), so the entries read each camera's measured values. | Stacks on the navigator's split of that section |
-| #1161 | **Open (Priority 2 Essential); released by the operator 2026-12-23, in progress.** Curate at least 3 library frames for each Voyager camera, star frames among them, with operator-verified pointing and a sidecar stating the spacecraft, so each camera's values can be measured and checked against its own frames. The Voyager realism rows compare two of the four cameras on one or two frames each |
-| #1320 | **Open (Priority 3 Important); released by the operator 2026-12-23, in progress.** The Voyager entries scale raw lengths to GEOMED by 1.25 where the GEOMA tiepoints give 1.165 to 1.172 at the center, rising toward the corners; set the reseau spacing and edited-frame band width from the measured stretch |
-| #1317 | **Open (Priority 3 Important); released by the operator 2026-12-23, in progress.** The Voyager star zero points are raw-pixel aperture sums the simulator deposits over GEOMED pixels, where a real star holds about 1.36 times its raw sum, and the wide angle 6 px aperture misses part of the measured wing; restate them as totals on the GEOMED grid. The two Voyager 2 star scenes draw their stars about 0.3 to 0.5 mag faint |
-| #1490 | **Open (Priority 3 Important); released by the operator 2026-12-23; after #1317.** Measure each Voyager camera's PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
-| #1612 | **Open (Priority 3 Important); released by the operator 2026-12-24, in progress with #1320.** Voyager beam bend (both axes, a uniform interior at rest), reseau scars at each camera's measured mark positions, and a DN scale that follows the exposure time and the Sun distance (items 2 to 4 of #907) |
-| #1319 | **Open (Priority 3 Important); released by the operator 2026-12-24; after #1490.** Draw Voyager stars elongated and wider with brightness where the measurement shows the effect is real optics |
+| #1320 | **Done (PR #1711).** The Voyager entries scale raw lengths to GEOMED by 1.25 where the GEOMA tiepoints give 1.165 to 1.172 at the center, rising toward the corners; set the reseau spacing and edited-frame band width from the measured stretch |
+| #1317 | **Done (PR #1711).** The Voyager star zero points are raw-pixel aperture sums the simulator deposits over GEOMED pixels, where a real star holds about 1.36 times its raw sum, and the wide angle 6 px aperture misses part of the measured wing; restate them as totals on the GEOMED grid. The two Voyager 2 star scenes draw their stars about 0.3 to 0.5 mag faint |
+| #1490 | **Done (PR #1711).** Measure each Voyager camera's PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
+| #1612 | **Done (PR #1711).** Voyager beam bend (both axes, a uniform interior at rest), reseau scars at each camera's measured mark positions, and a DN scale that follows the exposure time and the Sun distance (items 2 to 4 of #907) |
+| #1319 | **Done (PR #1711).** Draw Voyager stars elongated and wider with brightness where the measurement shows the effect is real optics |
+| #1161 | **Open, in progress (Priority 2 Essential); released by the operator 2026-12-23; 28 draft candidate frames (6 to 8 per camera) on branch rf_sim_1161_voyager_frames wait for the operator's verification.** Curate at least 3 library frames for each Voyager camera, star frames among them, with operator-verified pointing and a sidecar stating the spacecraft, so each camera's values can be measured and checked against its own frames. The Voyager realism rows compare two of the four cameras on one or two frames each |
 
 **4f. Filters beyond Cassini throughput:**
 
@@ -538,9 +528,9 @@ model does not gain them.
 | #882 | **Done.** Star color in narrow filters (mechanism done by #1514; values moved to #1307) |
 | #884 | **Done (PR #1620); adoption moved to #1636.** Body photometry by filter; the measurement PR (per-filter Minnaert k and band contrast) is in progress, and adoption follows #1554 |
 | #881 | **Done (PR #1137).** The simulated haze changes its optical depth, albedo, and limb altitude with wavelength |
-| #885 | **Open (Priority 3 Important); released by the operator 2026-12-23, Galileo part done (PR #1702).** Galileo and Voyager filter throughput tables. The Voyager part waits on an exposure-dependent vidicon DN scale (#1612) |
-| #1704 | **Open (Priority TBD).** Effective filter wavelengths for Voyager, Galileo, and LORRI, so Saturn's measured curves are chosen by wavelength on every camera (#1679) |
-| #1701 | **Open (Priority TBD); after the Voyager work (operator 2026-12-24).** Unfiltered Galileo scenes at the camera's published scale |
+| #885 | **Done (PRs #1702 and #1711).** Galileo and Voyager filter throughput tables; the Galileo part is PR #1702, and the Voyager part, which followed the exposure-dependent vidicon DN scale (#1612), is PR #1711 |
+| #1704 | **Done (PR #1726).** Effective filter wavelengths for Voyager, Galileo, and LORRI, so Saturn's measured curves are chosen by wavelength on every camera (#1679) |
+| #1701 | **Done (PR #1726).** Unfiltered Galileo scenes at the camera's published scale |
 
 4a and 4b come first because Phase 5 needs them. 4c through 4f can run in parallel with Phase 5
 once 4a and 4b land; within them, work the camera whose library classes are next in line for
@@ -561,20 +551,24 @@ it cannot be measured there.
 | #1591 | **Done (PR #1596).** CI does not collect the tests under util/ |
 | #1593 | **Closed (operator 2026-12-13; PR #1599 closed): the navigator has no shape model.** Mesh bodies go to the production model as ellipsoids (#1607), and the ray caster moves to the image side with cast shadows (#1608) |
 | #1529 | **Closed (superseded by #1607).** Mesh occluders in the production model's prediction |
-| #1598 | **Open, in progress (Priority 2 Essential); the production models merged with PR #1637, and PR #1638 carries the rest: the ring stand-in deleted and every ring scene physical.** Navigate simulated ring and Titan frames with the production models; the design is settled and the ring stand-in is deleted too |
-| #1543 | **Open (Priority 4 Useful).** **Affects no committed scene.** The production body geometry takes one kilometers-per-pixel scale for every body in a frame |
-| #1654 | **Open (Priority 3 Important).** Generate the simulator report's numbers from its records |
-| #918 | **Open (Priority 2 Essential); after #1527.** Render simulated frames from a real frame's geometry and navigate them with production models |
-| #1607 | **Open (Priority 2 Essential); after #1606.** Navigate mesh bodies as ellipsoids with the production body model |
-| #1608 | **Open (Priority 4 Useful); after #1606 (range and plate scale for the pinhole camera).** Draw mesh bodies with a ray caster that casts shadows |
-| #311 | **Open (Priority 3 Important); closes when #1607 and #1598 merge.** Characterization parity between the simulated models and the production models |
+| #1598 | **Done (PRs #1637, #1645, and #1638): the production models merged with PRs #1637 and #1645, and PR #1638 deleted the ring stand-in so that every ring scene is physical.** Navigate simulated ring and Titan frames with the production models; the design is settled and the ring stand-in is deleted too |
+| #1607 | **Done (PRs #1731 and #1732).** Navigate mesh bodies as ellipsoids with the production body model |
+| #311 | **Done (PR #1731).** Characterization parity between the simulated models and the production models |
+| #918 | **Open, in progress (Priority 2 Essential); stages 1 and 2 are done (PRs #1681 and #1703), and stage 3 (rings from stored profiles) is coded on a local branch, with the next steps to merge main onto the split ring renderer and fix the ring-opening check.** Render simulated frames from a real frame's geometry and navigate them with production models |
+| #355 | **Open (Priority 3 Important); undeferred 2026-12-27: the verified Voyager 1 star fields of #1161 let each Voyager 1 camera be measured.** Distortion and twist per camera once the split keys exist: distortion, twist (rotation), and every other analysis are measured per camera |
+| #1739 | **Open (Priority 3 Important); takes its values from #355.** Plant the camera's residual distortion in twins |
+| #1686 | **Open (Priority 4 Useful).** Draw irregular moons in twins from published shape models |
+| #1685 | **Open (Priority 4 Useful).** Model what the library's glare frames show |
+| #1684 | **Open (Priority 4 Useful).** Anti-alias body outlines on oversampled grids |
+| #1654 | **Open (Priority 4 Useful).** Generate the simulator report's numbers from its records |
+| #1608 | **Open (Priority 5 Minor); not started, and not yet released by the operator (the range and plate scale for the pinhole camera merged with #1606).** Draw mesh bodies with a ray caster that casts shadows |
 
 This step prepares simulated results for the transfer check (Phase 6); accuracy claims wait for a
 class to pass that check. #918 builds a twin from a library frame's real geometry, renders it with
 the simulator, plants an offset, adds content the navigator does not model, and runs the production
 pipeline as it is. The `NavModel*Simulated` models stay for idealized scenes and sweeps; #843 and #897 are done
 (PRs #1530, #1577, and #1582), #1598 and #1607 put the production ring, Titan, and mesh-body models
-on simulated frames, and #311 guards whatever mirrors remain.
+on simulated frames (PRs #1637, #1645, #1638, #1731, and #1732), and #311 (PR #1731) guards whatever mirrors remain.
 
 Prerequisites: #876 (Phase 1, done); #901, #890, #825, and #842 (Phase 2); #898 and #837 (Phase 3);
 #895, #896, #909, and #910 (Phase 4a and 4b); and #1606 (Phase 2) with #1527 (Phase 4a).
@@ -587,7 +581,7 @@ integration tier; idealized scenes and every existing baseline are unchanged.
 | Issue | Subject |
 |---|---|
 | #1614 | **Done (PR #1625).** Re-centroid each star cutout on both sides of the realism match |
-| #903, hold-out and transfer parts | **#903 keeps only these parts; its regression part is done (PR #980).** In-sample tuning, no hold-out, no transfer check (the censored noise comparison for Galileo and Voyager is done with the regression part); waits on #918 and #1614 |
+| #903, hold-out and transfer parts | **Open (Priority 2 Essential); waits on #918. #903 keeps only these parts; its regression part is done (PR #980).** In-sample tuning, no hold-out, no transfer check (the censored noise comparison for Galileo and Voyager is done with the regression part) |
 | #227 | **Open (Priority 2 Essential); closes on the operator's verdict after #903.** Umbrella: de-circularize the simulator |
 | #153, real-versus-simulated diagnostics part | **Part 2 stays (operator, 2026-12-02), beside #903.** Per-technique comparison of simulated and real diagnostics, run beside the transfer check | |
 
@@ -606,13 +600,14 @@ Those classes are eligible for retirement in Phase 7.
 
 | Issue | Subject |
 |---|---|
-| #904 | Validation scenes cover only small, clean, single-family Cassini NAC frames (the rest, beyond Phase 2b); waits on #1598 (production ring and Titan models on simulated frames) |
 | #905 | **Done (PR #1628); the bands and asserts moved to #1635, the per-camera numbers to #903.** Per-instrument accuracy numbers (the rest, beyond Phase 1) |
-| #1634 | **Open, held by the operator (Priority 4 Useful).** Test whether 24 draws set reliable bands |
-| #377 | Dense, realistic ring scenes (the rest, beyond Phase 2b); waits on #1598 (production ring model on simulated frames) |
 | #1062 | **Done (PR #1528).** **Affects the test that holds #790.** Since the disc refinement work (#791, closed) landed, mesh seed 9 reproduces the shape-lock veto miss on 7 of 25 noise draws and on one of the five draws the population reads (comment of 2026-11-23); find a sturdier reproduction and hold it as a strict expected failure |
 | #1204 | **Done (PR #1221).** `compression_truncated_lines` now models the Cassini lossless compressor (block-adaptive Rice coding of 16-sample blocks of first differences, one uncompressed line's bits per line pair), so the frame's content decides which second lines lose their ends; on the 62 real compression-truncated frames 14,038 cut pairs code to 0.970 to 1.009 of the budget, and simulated twins of ten of them cut the same sections. `downlink_gaps` draws one group plus a negative-binomial number more, sizes from per-camera full-frame and summed-frame tables, clusters placed at uniform positions so every drawn group shows, and partial lines above and below; over 20,000 simulated frames per camera every census statistic the Cassini page quotes lies inside its 90% frame-resampling interval (NAC span quartiles 0.17/0.57/0.84 against 0.14/0.56/0.84, tail rate 0.171 against 0.172); per readout mode the summed NAC frames miss five statistics, and they keep the pooled law because one 2008 sequence holds 145 of their 181 groups. Both modes are offered on the raw Cassini cameras and turned on only by a scene. `coiss_nac_stars_moon_lost_lines` draws its groups with `downlink_gaps` and was re-measured (fused 0.019 to 0.17 px over 24 draws). Before, the simulator could not draw Cassini's compression-truncated lines or lost-line groups of varying size at any start line, and the scene used fixed 7-line groups as the nearest form |
 | #1205 | **Done (PR #1212): fitted on 14 raw LORRI frames of Io, Europa, Ganymede, and Callisto at 3 to 16 ms (residuals at most 0.09 ms, side ratios 1.090 to 1.093), the entry now gives the larger transfer time (12.17 ms) to the rows above a source and the smaller (11.15 ms) to the rows below, and states a 0.63 ms extra integration time (0.70 ms with four faint Charon frames added) that every charge the frame collects follows.** LORRI's catalog frame-transfer smear timings are about 10% long and on the wrong sides against lor_0034849319 and the instrument paper; `nhlorri_moon_raw` sets measured timings itself |
+| #904 | **Open (Priority 3 Important); unblocked by PR #1699 (the #1693 study merged); the twins part follows #918; not yet released by the operator.** Validation scenes cover only small, clean, single-family Cassini NAC frames (the rest, beyond Phase 2b) |
+| #377 | **Open (Priority 3 Important); ready to start (the ring route study, PR #1699, merged); not yet released by the operator.** Dense, realistic ring scenes (the rest, beyond Phase 2b) |
+| #835 | **Open (Priority 3 Important); a navigator fix that the simulator reproduces.** Star navigation reports success at 4.9 px error under 6 px catalog scatter |
+| #1634 | **Open, held by the operator (Priority 4 Useful).** Test whether 24 draws set reliable bands |
 
 Build the validation catalog from twins and from idealized scenes that the transfer check
 supports: every camera, real frame sizes and offsets, twist, compound content, frame-filling
@@ -634,8 +629,8 @@ retired and retained library classes.
 | Issue | Subject |
 |---|---|
 | #915 | **Closed (operator 2026-12-13).** **Tracked through its slices, each its own issue: #1005 to #1030, #901, #923, and #310, in Phases 1b, 2, 2a, and 3b, and the navigator camera blocks (#1029, closed), which the navigator config work in `PROGRAM_PLAN.md` carried.** It closes when its slices close. Restructure below the core: typed specs (begun in #900), one body path (begun in #901), and smaller stages |
-| #1020 | **Moved to Phase 3b.** Build the simulated-image editor from per-block panels driven by the typed scene's field metadata (#1024) |
-| #923 | **Moved to Phase 1b.** Duplicate classifier, test-only module, missing fixtures, and codenames |
+| #1020 | **Done (PR #1454); moved to Phase 3b.** Build the simulated-image editor from per-block panels driven by the typed scene's field metadata (#1024) |
+| #923 | **Done (PRs #1036, #1037, and #1038); moved to Phase 1b.** Duplicate classifier, test-only module, missing fixtures, and codenames |
 | #902 | **Done (PR #1454, with #1020).** 26 scene keys without editor controls |
 | #947 | **Done (PR #1449, with #1020).** The simulated-image editor shows 0 for parameters the renderer fills from the detector block or another key |
 | #967 | **Closed (operator 2026-12-13): 11 cases fixed; the rest follow the 2026-12-02 editor rule, and #1611 holds the row marking.** The simulated-image editor's controls can build scenes that validation refuses: ranges wider than the rules, conflicting settings, settings left behind by a camera switch, and duplicate names |
@@ -648,22 +643,23 @@ retired and retained library classes.
 | #1120 | **Done (PR #1436).** **Affected no current scene.** A scene refused only while it renders, such as overlapping bodies with no range, opens a modal dialog on each editor redraw |
 | #957 | **Done (PR #1046).** The `sqrt_lut` detector module has no entry in the simulator API reference; after #1005 its path is under `render/` |
 | #816 | **Done (PR #1138).** The developer guide's detector quantization list omits `ls8b` and `contour_8bit` |
-| #1052 | **First part done (PR #1473): the report describes the disc correlation's offset sweeps. The mesh veto count and the crescent and mutual-event figures remain, on hold.** **Affects the report only.** The simulator report describes the disc correlation's old half-pixel window and the bias a haze puts on it; rewrite it the next time the realism match runs, which is on demand now (operator, 2026-11-28), after the disc refinement work (#791, closed) |
-| #310 | **Moved to Phase 3b.** Advanced by #1005 (package-level import guard) and #1026 (the navigator view as types); its own change moves the truth attributes off `ObsSim`. Structural information-boundary guard |
+| #1052 | **Done (PRs #1473 and #1563): the report describes the disc correlation's offset sweeps (PR #1473), and the mesh veto, crescent, mutual-event, and haze-sweep figures are re-measured (PR #1563).** **Affects the report only.** The simulator report describes the disc correlation's old half-pixel window and the bias a haze puts on it; rewrite it the next time the realism match runs, which is on demand now (operator, 2026-11-28), after the disc refinement work (#791, closed) |
+| #310 | **Done (PR #1434); moved to Phase 3b.** Advanced by #1005 (package-level import guard) and #1026 (the navigator view as types); its own change moves the truth attributes off `ObsSim`. Structural information-boundary guard |
 | #1184 | **Done (PR #1185).** Committed baselines and contact sheets drifted from main's own output by up to 0.008 px (below the 0.02 px check); regenerated |
 | #1313 | **Done.** **Affects the report only.** The star-regime figure, its caption, and the star-field technique guide said the bright star field navigates to about 0.005 px; regenerated from a fresh run of `star_offset_fine` and `star_offset_fine_bright`, the dim field recovers to a median 0.016 px (0.005 to 0.019) and the bright field to 0.059 px (0.037 to 0.076). At the Cassini zero point every bright-field star saturates at the simulator's NAC full well (about 3,690 DN raw at gain state 2; real gain-2 stars clip at 4095 DN, so that well is low, #854) and the dim field's two brightest reach it, and both fields keep the moment centroid, which a flat-topped core biases by a few hundredths of a pixel: rendered without the full well and converter limit both fields recover to under 0.001 px, and the dim field one magnitude fainter to 0.002 px. The bright stars saturate on the real camera too, so the scenes keep their stars and their comments now say what they draw; the bias is navigator behavior, handed to the navigator session as #1337 |
 | #1362 | **Done.** The star-regime figure, its caption, the report's table rows, summary bullet, and text, and the star-field guide restated from a fresh run of `star_offset_fine` and `star_offset_fine_bright` after the navigator's saturated-star fit (#1348) and the simulator's real full wells (#1354): medians 0.0009 px (dim) and 0.0012 px (bright). The navigator's #1361 holds the plan rows this issue named |
 | #1477 | **Done (PR #1609).** A `galactic_latitude_deg` key in the `sky_counts` block, so a scene names its field's latitude and gets the fitted count law (#921) instead of copying `a` and `b` from the table by hand, with its editor control |
 | #1611 | **Done (PR #1619).** Mark the editor row that holds a refused value |
-| #1573 | **Open (Priority 3 Important); after #1606, #1607, and #1598 merge, so the sweeps run once.** Rerun the report sweeps on current main |
-| #1635 | **Open (Priority 3 Important); after #1573.** Assert the offset sweeps with measured bands |
-| #1542 | **Open, queued (Priority 4 Useful); starts when #1611 merges.** Editor controls for instrument_config, published_equals_truth, and expected techniques |
-| #1122 | **Open (Priority 5 Minor).** **Affects no scene; test scheduling.** With one Qt application per test session, the tests may not need `--dist=loadfile`; check on CI before dropping the rule |
+| #1542 | **Done (PR #1689).** Editor controls for instrument_config, published_equals_truth, and expected techniques |
+| #1122 | **Done (PR #1675).** **Affects no scene; test scheduling.** With one Qt application per test session, the tests may not need `--dist=loadfile`; check on CI before dropping the rule |
 | #1342 | **Done (PR #1627).** An unnamed ring feature is named by its position in the scene's full feature list on the simulator side and in the navigable-only list on the navigator side, so a scene with unique names can give the navigator two ring models with one name |
-| #1622 | **Open (Priority 4 Useful).** Read every time field as either TDB seconds or an ISO 8601 UTC string, converted once at load, and drop the unused scene key `midtime_utc` |
-| #1671 | **Open (Priority 4 Useful).** Let the scene editor take ISO dates in its `time` and `ring_epoch` fields |
-| #1268 | **Open (Priority 4 Useful).** Fold small single-importer modules and test files into their owners (the simulator's share of a survey that found about 20 of 140 new Python files that should not be separate) |
-| #914, the rest | **Open (Priority 3 Important); after #1606, #1534, #1607, and #1598.** User chapter around a complete scene, developer guide split, and one schema reference. The schema reference page is generated from the typed scene's field metadata by #1024. |
+| #1622 | **Done (PR #1676).** Read every time field as either TDB seconds or an ISO 8601 UTC string, converted once at load, and drop the unused scene key `midtime_utc` |
+| #1671 | **Done (PR #1725).** Let the scene editor take ISO dates in its `time` and `ring_epoch` fields |
+| #1268 | **Open (Priority 5 Minor); released 2026-12-25, ready to start from main, and waiting for a development slot.** Fold small single-importer modules and test files into their owners (the simulator's share of a survey that found about 20 of 140 new Python files that should not be separate) |
+| #1573 | **Open (Priority 3 Important); ready to start: #1606, #1607, and #1598 have merged, so the sweeps run once.** Rerun the report sweeps on current main |
+| #1635 | **Open (Priority 3 Important); after #1573.** Assert the offset sweeps with measured bands |
+| #914, the rest | **Open (Priority 4 Useful); the user chapter, claims, and terms come first, and the guide split follows PR #1727 and #918 stage 3 merging.** User chapter around a complete scene, developer guide split, and one schema reference. The schema reference page is generated from the typed scene's field metadata by #1024. |
+| #1682 | **Open (Priority 5 Minor).** Show the planted offset in the scene editor |
 
 Each phase updates the docs for what it changes, with per-camera values on the instrument pages
 after #924 (done). This phase finishes the guide split once the schema has settled. The
@@ -709,7 +705,7 @@ Phase 4a, 4b -> Phase 4c-4f (parallel with Phase 5)
 Phase 3b runs alongside Phases 2b and 3; Phase 4 waits for both Phase 3b and Phase 2b.
 Phase 1 (#876, done) -> Phase 4d-4f, Phase 5
 Track R: the navigator's #1361 (which absorbed #230), then #153's Part 3, after Phase 6
-#1606 -> #1534, #1527, #1598, #1607, #1608, #1018, #1573, #914
+#1606 (done, PR #1626) -> #1534, #1527, #1598, #1607, and #1018 (all done); #1608, #1573, and #914 (open)
 Phase 8: alongside, finished last
 ```
 
@@ -744,55 +740,61 @@ The rows below are deferred by the operator. Each moved here from its phase with
 
 | Issue | Subject | Why now |
 |---|---|---|
-| #1189 (was 2) | **Deferred (operator 2026-12-01).** Titan's haze in methane-band and methane-window filters (MT1-MT3, CB1-CB3, and any passband overlapping a strong methane band): methane absorption with altitude and wavelength, surface through the windows; scenes naming those filters are refused until then | |
 | #1191 (was 2) | **Done (PR #1374; operator, 2026-12-01).** **The multiple-scattering part is done (PR #1374): multiple scattering replaced.** The light scattered more than once now comes from a doubling-and-adding solution with delta-M truncation and the exact single scattering (in the manner of Nakajima and Tanaka), which keeps the forward peak; it matches a plane-parallel Monte Carlo within 4% from overhead to grazing (whole I/F within 2%). Against the 16 real frames the BL1 disc is now 8% bright (was 19% dark), RED 19% dark and the clear filters 31 and 33% (was 37 to 44%, the deep-column albedo and methane remain, #1189), and the ring at 149 and 167 deg 1.27 and 1.11 times faint (was 3.0 and 1.5); a spherical Monte Carlo puts the renderer 25 to 30% below exact at the 149 deg ring and shows the anti-sunward light the tangent-column model lacks. Done in this phase: the table converges at a single-scattering albedo of 1, absolute Monte Carlo tests pin the Fourier-mode weights, reflection sign, and depth scaling, the four Titan scenes' exposures are re-derived by the same rule (7.3 to 5.68 s, 7.5 to 5.81 s, 3.6 to 1.67 s twice) with baselines, truth bands, render diffs, and galleries regenerated for the six scenes that moved. Criteria met: the multiple scattering within 4% of Monte Carlo, the BL1 disc within 10%. Criteria not met: the BL1 sunward peak (17% bright), the RED and clear-filter disc and peak (wait on #1189, the deep-column albedo and methane), and the ring of light at 149 and 167 deg (11 to 27% faint, waits on #1371, the tangent-column geometry). Before: **Affects the brightness of every Titan scene.** Simulated Titan haze is 16 to 44% too dark on the disc from 60 to 107 deg phase and its forward ring 1.5 to 3.0 times too faint at 149 to 167 deg; the isotropic multiple-scattering term runs about 22% low against Monte Carlo and carries no forward-scattered light along the limb | |
-| #1190 (was 2) | **Navigator work, tracked in the program plan.** A body with an unmodeled thick haze navigates 8 to 10 px off at medium confidence. Titan work is deferred | |
+| #794 (was 3) | **Closed, not planned (operator 2026-12-01).** The navigator refits the confidence alphas and floors on real frames (#1361), and the simulator never tunes them. The Titan haze calibration (`cross_sigma_scale` and the `TitanHazeNav` confidence anchors) was fitted on the haze render with the equator seam that #627 (done) removed; rerun the Titan campaign on the shipping render and refit both; the fit also predates the haze's single-scattering factor of 1/4 (#1101), so the refit runs after that fix | |
+| #1197 (was 2) | **Deferred (operator 2026-12-01).** **Affects the albedo of every Titan scene, by an amount not yet known.** The Titan haze albedo table is a transcription of Tomasko et al. 2008 Table 2 that has not been checked against the paper, and its notes disagree with its rows | |
 | #1371 (was 2) | **Deferred (operator 2026-12-01).** Render Titan's limb haze through a spherical column | |
+| #1189 (was 2) | **Deferred (operator 2026-12-01).** Titan's haze in methane-band and methane-window filters (MT1-MT3, CB1-CB3, and any passband overlapping a strong methane band): methane absorption with altitude and wavelength, surface through the windows; scenes naming those filters are refused until then | |
 | #1219 (was 2) | **Deferred (operator 2026-12-01).** **Affects no current scene: a Titan scene in a violet or ultraviolet filter is refused.** The haze table starts at 430 nm, so a passband with more than a quarter of its light below it is refused; the real CL1+VIO frame W1552216646 puts the limb about 90 km higher than CL1+RED | |
-| #1220 (was 2) | **Deferred (operator 2026-12-01).** **Affects the limb height of every Titan scene in a broad filter (operator re-scope, 2026-11-30).** The simulator averages the haze optical depth over the whole passband, so the simulated clear-filter limb sits where a mid-passband wavelength would put it, while the real one is set by the passband's short end, where the haze is deepest: at 166 deg phase the real clear-filter limb sits 34 km above the RED one and the simulated one 2 km above. The original 67 and 66 km premise compared frames from different years; the seasonal offset of the real limb is a recorded known limit | |
 | #1224 (was 2) | **Deferred (operator 2026-12-01).** **Affects `haze_limb_body` and the guide image of it, not Titan: under a moderate haze at low phase the night-side solid limb steps up about 10%.** The far half of the tangent column is lit as the near half for the light scattered more than once, so that light does not see the limb the way a line of sight does | |
 | #1192 (was 2) | **Deferred (operator 2026-12-01).** **Affects no current scene.** Only the Cassini cameras have filter passbands, so a Titan haze on a Voyager, Galileo, or New Horizons camera is refused | |
-| #1197 (was 2) | **Deferred (operator 2026-12-01).** **Affects the albedo of every Titan scene, by an amount not yet known.** The Titan haze albedo table is a transcription of Tomasko et al. 2008 Table 2 that has not been checked against the paper, and its notes disagree with its rows | |
-| #794 (was 3) | **Closed, not planned (operator 2026-12-01).** The navigator refits the confidence alphas and floors on real frames (#1361), and the simulator never tunes them. The Titan haze calibration (`cross_sigma_scale` and the `TitanHazeNav` confidence anchors) was fitted on the haze render with the equator seam that #627 (done) removed; rerun the Titan campaign on the shipping render and refit both; the fit also predates the haze's single-scattering factor of 1/4 (#1101), so the refit runs after that fix | |
 | #1070 (was 3b) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The haze layer places its body through the shared ellipsoid projection (it was to go with #1015, which is done) | The haze layer keeps its own copy of the projection and the normals; the grid object is where a projection of a box of the frame belongs. |
+| #1190 (was 2) | **Navigator work, tracked in the program plan.** A body with an unmodeled thick haze navigates 8 to 10 px off at medium confidence. Titan work is deferred | |
 
 ### Cassini
 
 | Issue | Subject |
 |---|---|
-| #1397 (was 2) | **Deferred (operator 2026-12-01).** **Affects the NAC limb-width realism match (W1/IQR 0.34 against 0.12); no verdict changes.** After the roughness of #1163, small moons 50 to 90 px across at low phase in ring frames measure 2.33 to 3.50 px real against 1.79 to 2.55 px simulated, and the two limbs above 120 deg phase 1.71 and 1.75 px against 1.50 and 1.39 px. Roughness cannot reach either; find the cause in the real frames first (scattered light near rings, the PSF wing of #1306, high-phase limb photometry), measured outside the frames the match scores |
+| #1260 (was 4a) | **Closed (operator 2026-12-13): refitted on 120, 270, and 418 stars.** **Deferred (operator 2026-12-01).** Cassini WAC PSF kernel rests on two star frames |
 | #1307 (was 4a) | **Deferred (operator 2026-12-01).** **Gained the twin V-magnitude conversion and the Cassini color-term items (operator 2026-12-02).** **Affects no current scene until a check moves the zero points.** The Cassini star photometry fits APASS V where the simulator draws catalog magnitudes, its NAC electron rate drifts -0.113 +- 0.015 mag per AU of the Sun's distance over the tour (7.5 sigma), summed NAC frames read 0.045 mag below full ones, and no usable star frame covers the 12 or 215 e-/DN gain states |
 | #1341 (was 4d) | **Deferred (operator 2026-12-01).** **Narrowed to the WAC throughputs (operator 2026-12-02); the zero-point part is done (PR #1358).** **Affects Cassini WAC rates measured on short exposures, by about 1.3% at 50 ms.** The WAC filter throughputs and star zero point were fitted on the exposure less the label's 2.67 ms constant, without CISSCAL's per-sample file term (-0.53 to -0.64 ms), so the WAC's real offset of about 2.07 ms is missing from them; refit on the full offset, the zero point together with #1329's refit. **The zero-point part is done (branch `rf_sim_1329_zero_points`):** the star zero points are fitted on the exposure less the full offset at each star's sample; it moves the WAC rate by -0.0003 mag and the NAC rate by less, since the fitting frames are 1.2 s and longer on the WAC. The WAC filter throughput refit remains |
 | #1488 | **Deferred (with #1341).** **Affects Cassini scenes in filter pairs whose throughput is modeled, not measured.** Check the modeled Cassini filter throughputs against stars measured through those pairs; for example BL1+GRN dims a star by 6.00 mag in the renderer's table and 5.88 mag in the navigator's photometry, and both are unmeasured |
 | #1177 (was 4d) | **Deferred (operator 2026-12-01).** Simulated calibrated Cassini frames lack the dark pits calibration leaves at raw hot pixels (real calibrated frames sit 0.2 to 1.3 times the raw charge below their neighbors there) |
 | #1133 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** Simulated bright and dark pixel pairs are placed independently, so two pairs can overlap and cancel while the truth record lists both |
-| #1260 (was 4a) | **Closed (operator 2026-12-13): refitted on 120, 270, and 418 stars.** **Deferred (operator 2026-12-01).** Cassini WAC PSF kernel rests on two star frames |
+| #1734 | **Deferred 2026-12-27: it only decides planetshine on rings (#1524); filed 2026-12-26 and not released by the operator.** Measure ring optical depths from occultation profiles |
+| #1524 (was 4a) | **Deferred 2026-12-27: intensity only, in rare geometry; it only decides planetshine on rings.** Planetshine on the rings, unlit face and planet shadow; retest after #1734 measures the ring optical depths (held after #1687's measurement) |
+| #1525 (was 4a) | **Deferred 2026-12-27: rare shadow-band intensity.** Ringshine on the planet, inside the ring shadow |
+| #1523 (was 4a) | **Deferred 2026-12-27: rare shadow-band intensity.** Ring shadow on the planet per anti-aliasing sample at the limb |
+| #1646 (was 4a) | **Deferred 2026-12-27: written against a closed PR, and its terms were decided in #1687.** Edge-on rings: the high-phase frames and the ribbon terms; needs a high-phase held-out frame and a published F ring albedo and phase function, and #1570 is not being worked |
+| #1664 (was 4a) | **Deferred 2026-12-27: no scene has the structure.** Share a density wave's lobes across ring plane groups |
 
 ### Voyager
 
 | Issue | Subject | Why now |
 |---|---|---|
 | #806, naming part (was 2a) | **Done (PR #1118).** `vgiss.yaml` holds `vgiss_1_nac`, `vgiss_1_wac`, `vgiss_2_nac`, and `vgiss_2_wac`, each stating every value itself with the same numbers, so nothing renders differently; `instrument: vgiss` now fails as unknown. Split the `vgiss` entry into four per-camera entries, renaming the scene's instrument value | Renames a scene value before Phase 2b writes Voyager scenes. The per-camera values stay in Phase 4e. |
-| #1612 | **Moved to 4e (operator 2026-12-24).** Voyager beam bend, reseau scars, and exposure-dependent DN scale (items 2 to 4 of #907) | |
-| #1125 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The vidicon residual image is shifted with wraparound, so a source at one edge puts its ghost on the opposite edge | |
-| #1318 (was 4d) | **Deferred (operator 2026-12-01).** **Affects every Voyager scene with stars, which are drawn with undamaged cores.** The archive despike step changes a pixel within 2.5 raw px of the center of 64% of the Voyager 2 stars that peak 15 to 60 DN above the sky and 45% at 60 to 100 DN, often the brightest; CALIB and GEOMED carry the damage and the simulator does not draw it | |
-| #1319 (was 4d) | **Moved to 4e (operator 2026-12-24).** **Deferred (operator 2026-12-01).** **Affects the Voyager 2 star scenes, whose stars are drawn round and equally wide at every brightness.** Real Voyager 2 stars are 1.4 (narrow angle) and 1.2 to 1.7 (wide angle) times longer than wide, and their core sigma grows with brightness; decide what is optics and draw it | |
-| #1432 (was 4d) | **Deferred (operator 2026-12-01).** The simulator cannot draw Voyager vidicon readout shear (a vidicon reads out over 48 x n seconds, so a moving target is sheared row by row), split out of #333 | |
+| #1612 | **Done (PR #1711); moved to 4e (operator 2026-12-24).** Voyager beam bend, reseau scars, and exposure-dependent DN scale (items 2 to 4 of #907) | |
+| #1319 (was 4d) | **Done (PR #1711); moved to 4e (operator 2026-12-24).** **Deferred (operator 2026-12-01).** **Affects the Voyager 2 star scenes, whose stars are drawn round and equally wide at every brightness.** Real Voyager 2 stars are 1.4 (narrow angle) and 1.2 to 1.7 (wide angle) times longer than wide, and their core sigma grows with brightness; decide what is optics and draw it | |
 | #806, per-camera values (was 4e) | **Closed (operator 2026-12-13): per-camera values are tracked in their own issues.** **Deferred (operator 2026-12-01).** One `vgiss` key for four cameras; the split of the entry and the scene value is Phase 2a; this part gives each camera its own values. Operator ruling 2026-11-23: optical values (PSF, distortion, plate scale, star zero point, vidicon values) are per camera and never shared or inherited, because each vidicon and telescope is unique; PR #1118 states every value in each entry, with the same numbers until a camera is measured. Operator ruling, second part: every analysis (realism, field-of-view distortion, rotation) is per camera; the realism cohort of each entry holds only its own camera's frames, and a sidecar gives its spacecraft | |
 | #907 (was 4e) | **Closed (operator 2026-12-13): the plate scale is done (PRs #1118 and #1561), and #1612 holds the rest.** **Deferred (operator 2026-12-01).** GEOMED plate scale, beam-bend sign, reseau lattice, and a fixed DN scale with no exposure term; each is measured and stated per camera | |
+| #1709 | **In review in PR #1727 (Priority TBD).** Draw the Voyager vidicon's compression at high signal | |
+| #1700 | **In review in PR #1727; deferred (filed 2026-12-23).** **Affects every Voyager scene.** The four Voyager entries share a vidicon read noise of 0.25 DN per component that the 2026-07-17 realism match chose, fitted to a paired-difference sky sigma that reads about a third low on resampled GEOMED frames; set each camera's value from a cited source or a measurement ahead of the resample, and rerun the comparison with the resample texture on | |
+| #1318 (was 4d) | **In review in PR #1727; deferred (operator 2026-12-01).** **Affects every Voyager scene with stars, which are drawn with undamaged cores.** The archive despike step changes a pixel within 2.5 raw px of the center of 64% of the Voyager 2 stars that peak 15 to 60 DN above the sky and 45% at 60 to 100 DN, often the brightest; CALIB and GEOMED carry the damage and the simulator does not draw it | |
+| #1125 (was 4d) | **In review in PR #1727; deferred (operator 2026-12-01).** **Affects no current scene.** The vidicon residual image is shifted with wraparound, so a source at one edge puts its ghost on the opposite edge | |
+| #1728 | **In review in PR #1727 (Priority 3 Important).** Draw the Voyager vidicon on its raw grid, then resample | |
+| #1738 | **In progress (Priority 3 Important); released 2026-12-27.** Measure Voyager sky noise, sky level, and banding; step 1 (measurements on real frames, with a new tool from main) is running, and the config, docs, and realism rerun follow after PR #1727 merges | |
+| #1432 (was 4d) | **Deferred (operator 2026-12-01).** The simulator cannot draw Voyager vidicon readout shear (a vidicon reads out over 48 x n seconds, so a moving target is sheared row by row), split out of #333 | |
 | #935 (was 4e) | **Deferred (operator 2026-12-01).** The vidicon chain renders no fixed-pattern structure, so `vgiss` does not offer `fixed_pattern`; measure the residual pattern on calibrated frames before adding a stage | |
-| #1700 | **Deferred (filed 2026-12-23).** **Affects every Voyager scene.** The four Voyager entries share a vidicon read noise of 0.25 DN per component that the 2026-07-17 realism match chose, fitted to a paired-difference sky sigma that reads about a third low on resampled GEOMED frames; set each camera's value from a cited source or a measurement ahead of the resample, and rerun the comparison with the resample texture on | |
 
 ### Galileo
 
 | Issue | Subject |
 |---|---|
-| #979 (was 4d) | **Deferred (operator 2026-12-01).** Simulated Galileo SSI skies are about a quarter as noisy as real ones (0.22 DN against 0.96 DN on 8 frames each), measured with #903's quantized-noise fit; the Voyager comparison waits on modeling the GEOMED resampling in the twins |
-| #1121 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** Galileo's shutter shading scales the light at every exposure, where the shutter adds a fixed exposure time that differs across the frame |
-| #1169 (was 4d) | **Deferred (operator 2026-12-01).** Simulated Galileo hot pixels ignore the camera's frame mode and the date: real 10K darks hold about 8x more hot pixels in 1992 than 1990 in the same mode, and about 6x more in the 8 2/3 s mode than the 60 2/3 s mode |
-| #1215 (was 4d) | **Deferred (operator 2026-12-01).** Simulated Galileo SSI frames show no stationary spikes |
 | #1246 (was 4a) | **Deferred (operator 2026-12-01).** Galileo summed frames read 1.33 times the DN of full frames |
 | #1256 (was 4a) | **Deferred (operator 2026-12-01).** Galileo star zero point unchecked at 40K, 400K, summed, and filter modes |
+| #1215 (was 4d) | **Deferred (operator 2026-12-01).** Simulated Galileo SSI frames show no stationary spikes |
+| #1121 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** Galileo's shutter shading scales the light at every exposure, where the shutter adds a fixed exposure time that differs across the frame |
+| #1169 (was 4d) | **Deferred (operator 2026-12-01).** Simulated Galileo hot pixels ignore the camera's frame mode and the date: real 10K darks hold about 8x more hot pixels in 1992 than 1990 in the same mode, and about 6x more in the 8 2/3 s mode than the 60 2/3 s mode |
 | #1278 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** On one 1992 sequence, real Galileo star frames smear 0.7 to 2 px at 0.2 s and 1 to 10 px at 0.8 s, mostly along lines, in a direction that holds within a frame and changes between frames; the C-kernels do not predict it and the simulator does not draw it |
 | #1491 | **Deferred (operator 2026-12-01).** Measure the Galileo SSI PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
 
@@ -804,34 +806,35 @@ The rows below are deferred by the operator. Each moved here from its phase with
 | #1492 | **Deferred (operator 2026-12-01).** Measure the LORRI PSF wing on real stars and adopt the form its stars support (per-camera wing form, operator 2026-12-03) |
 | #1255 (was 4a) | **Deferred (operator 2026-12-01).** LORRI realism spike fraction overshoots and its sky spread stays short |
 | #848 (was 4d) | **Closed (operator 2026-12-13): closed into #1492.** **Deferred (operator 2026-12-01).** The LORRI PSF wing is too weak for the 4x4 cohort frames |
+| #1730 | **Open (Priority 4 Useful).** Compare real and simulated star shapes in 2D and 3D |
 
 ### Other
 
 | Issue | Subject | Why now |
 |---|---|---|
+| #78 (was X) | Craters drawn with the CraterMaker package: closed, not planned (operator 2026-12-02); the simulator's own crater field serves navigation testing | |
 | #970 (was 1) | **Deferred (operator 2026-12-01).** **Decided: fix the camera models instead (SETI/rms-host-galileo#3, SETI/rms-host-cassini#4, SETI/rms-host-new-horizons#1, SETI/rms-host-voyager#2).** Decide whether to keep the simulated residual distortion for cameras where it is tiny (Cassini NAC and WAC at most 0.05 px, LORRI 0.2 px, Galileo 0.8 px, in the corners) | Measured on full-frame scenes, the residual moves fused answers by 0.002 px (WAC) to 0.09 px (Galileo SSI), as its coefficients predict, and changes no status or tier. Each camera keeps its simulated residual until its updated model is in the host SpinDoctor uses; then the star-field campaign is rerun and that camera's residual is removed or replaced, regenerating the scenes that use camera defaults. |
+| #1402 (was 2) | **Deferred (operator 2026-12-01).** Measure limb roughness of the Galilean, Uranian, and Neptunian moons from the archive | |
 | #1283 (was 2) | **Deferred (operator 2026-12-01).** **Affects the realism record's low-phase limbs; no verdict changes.** At very low phase the real and matched limbs are compared over different arcs: the real limb counts every point where the Sun is above the horizon just inside the silhouette, and the matched twin's lit test takes an exact half circle, so on N1634226853 (Tethys, 1.5 deg phase, the below-60 deg, over-400 px limb-peak bin) the real limb spans 230 deg against the twin's 180 deg. Decide lit-ness on both sides with one rule and re-measure the low-phase limbs | |
 | #1284 (was 2) | **Deferred (operator 2026-12-01).** **Affects the realism record's limb widths of bodies larger than the frame; no verdict changes.** A matched twin larger than the frame is drawn centered, so in the directions the real limb occupies its limb lies off the frame and it gives no widths: N1484593951 and N1816644691 give none, and the 60-120 deg, over-400 px limb-width bin loses 4 of its 195 simulated widths. Place the twin where the real body sits in the frame and re-measure the frames that move | |
-| #1402 (was 2) | **Deferred (operator 2026-12-01).** Measure limb roughness of the Galilean, Uranian, and Neptunian moons from the archive | |
-| #1399 (was 2) | **Deferred (operator 2026-12-01).** **Affects inner Saturnian moons above the ring plane.** The rings send no light onto simulated moons. Treat the rings as a secondary source using the ring photometry the simulator already draws, alongside #1398 | |
 | #1057 (was 2) | **Deferred (operator 2026-12-01).** **Affects no current scene.** A Henyey-Greenstein asymmetry within rounding of 1 or -1 divides by zero in the ring renderer; cap it in the ring and haze rules | |
+| #1399 (was 2) | **Deferred (operator 2026-12-01).** **Affects inner Saturnian moons above the ring plane.** The rings send no light onto simulated moons. Treat the rings as a secondary source using the ring photometry the simulator already draws, alongside #1398 | |
 | #1231 (was 4a) | **Deferred (operator 2026-12-01).** The realism cohort holds resolved moons only from Cassini: every resolved moon in it is a Saturnian moon seen by the NAC or WAC, so the body statistics (limb peak, rise width, disc profile and photometric law) of the Galileo, Voyager, and LORRI cameras are unchecked, and the default law is untested on surfaces unlike the Saturnian icy moons; the one dark surface measured is Iapetus's dark terrain, on one frame. The study reads calibrated frames only, so Galileo and LORRI moon frames, which are raw DN, would not enter it. Add resolved-moon frames for every camera (Galileo, each Voyager camera, LORRI), extend the study to raw-DN frames, and add more high-phase and Iapetus dark-terrain Cassini frames | |
 | #1429 (was 4a) | **Deferred (operator 2026-12-01).** Galileo and LORRI default star color coefficients from the measured color terms (Galileo SSI 0.30 to 0.39 mag per magnitude of B-V, LORRI 0.10 to 0.23), once #1247 lands | |
 | #906 (was 4d) | **Deferred (operator 2026-12-01).** **Open (reopened by the operator 2026-12-02; PR #1168 did only its hot-pixel part).** **Hot-pixel part done (PR #1168): raw Cassini hot pixels scale with exposure and follow the truncated power law of the 2008 dark frames, Galileo's are per-mode constants, and calibrated Cassini products carry their own residual population fitted to the cohort's stationary spikes; charge-conserving bloom, the Cassini per-frame anti-blooming state, and the LORRI bloom contradiction remain.** Hot pixels ignore exposure; bloom discards charge; LORRI bloom contradiction | |
 | #995 (was 4d) | **Deferred (operator 2026-12-01).** On a binned simulated frame the navigator's star blur, star box sizes, and per-pixel thresholds stay in unbinned pixels, and a `match_navigator` PSF is not divided by the binning. #993 (done) fixed only the faint-star limit, so none of these is covered yet. No committed scene or sweep sets binning; the realism twins do, with the catalog kernel | |
-| #1430 (was 4d) | **Deferred (operator 2026-12-01).** Galileo SSI's common gain state, Galileo ICT compression, and LORRI's readout modes (frame-transfer smear shape and a calibrated-product mode), split out of #920 | |
+| #919 (was 4d) | **Deferred (operator 2026-12-01).** Ghosts translate with the scene; dust donuts move between scenes | |
 | #1126 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene; the truth record only.** The frame-transfer smear records the mean of both pedestals where each pixel receives one | |
 | #1131 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The banding mode skips its dark step whenever the band amplitudes are zero, so a scene asking for the step alone gets nothing | |
 | #1186 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The hot-pixel power-law sampler rounds to the minimum amplitude for an index far below 1e-15 (the instrument entries use 0.94 to 1.0); compute the inverse CDF in log form | |
 | #1135 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no current scene.** The 8-bit contour quantization rounds 252 to 255 DN up and clips them to 255, a level off its step grid | |
 | #1136 (was 4d) | **Deferred (operator 2026-12-01).** **Affects no render; the code and its description disagree.** A cosmic-ray streak or splatter deposits the sampled charge on every pixel of its footprint, where the docstrings and the guide call it the charge per event, and the catalog amplitudes were fitted with the per-pixel behavior | |
-| #919 (was 4d) | **Deferred (operator 2026-12-01).** Ghosts translate with the scene; dust donuts move between scenes | |
 | #850 (was 4d) | **Deferred (operator 2026-12-01).** The DCT codec rebuilds values outside the ADC word | |
 | #359 (was 4d) | **Deferred (operator 2026-12-01).** PSF error forms the simulator cannot render, for the agreement estimator | |
 | #877, simulator part (was 4d) | **Deferred (operator 2026-12-01).** **Now the simulator half only (the navigator half is #1431).** Windowed frames | |
 | #151 (was 4d) | **Deferred (operator 2026-12-01).** **Narrowed (operator 2026-12-02) to the check of the simulated star trail against the reference smear model.** Flux-correct star smear and smear authoring (deferred until the upstream PSF model supports it) | |
 | #804 (was 4e) | **Deferred (operator 2026-12-01).** Noise keys inert on the vidicon and on calibrated frames | |
-| #355 (was 4e) | **Deferred (operator 2026-12-01).** Distortion and twist per camera once the split keys exist: distortion, twist (rotation), and every other analysis are measured per camera (deferred until star navigation locks enough frames per camera) | |
 | #153, bootstrap and calibration-validation parts (was R) | **Part 1 dropped (operator, 2026-12-02): the navigator refits its confidence alphas and floors on real frames (#1361), and the simulator never tunes them, so there is no simulated starting guess.** Parts 2 and 3 stay; Part 3, the sweep check of the fitted formulas, follows #1361 | |
 | #152 (was X) | Diffraction spikes: the issue marks itself lowest priority, and no navigation result depends on it yet | |
-| #78 (was X) | Craters drawn with the CraterMaker package: closed, not planned (operator 2026-12-02); the simulator's own crater field serves navigation testing | |
+| #1543 (was 5) | **Deferred 2026-12-27: twins take one plate scale per frame.** **Affects no committed scene.** The production body geometry takes one kilometers-per-pixel scale for every body in a frame | |
+| #1182 (was 2) | **Deferred 2026-12-27: developer speed only, held (operator 2026-12-10; survey table posted 2026-12-10); kept open to implement numba (operator 2026-12-13).** Survey slow routines for compiling with numba; the 2 s and 20 s render targets of #1127 wait on compiling the relief walk and the march | |
