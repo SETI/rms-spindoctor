@@ -267,7 +267,7 @@ text_hits() {
         flags='(?i)'
         pat="${pat#'(?i)'}"
     fi
-    hits "${flags}^[^:]*:[0-9]+:.*?(?:${pat})" "$stream"
+    hits "${flags}^.*?:[0-9]+:.*?(?:${pat})" "$stream"
 }
 
 # Patterns shared by the documentation checks and --diff.

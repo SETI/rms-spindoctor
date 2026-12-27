@@ -177,6 +177,7 @@ def scratch_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     (repo / 'new-body.md').write_text('The summary is plain.\n')
     for name in ('pr-names.md', 'honest-review.md'):
         (repo / name).write_text('The summary is plain.\n')
+    (repo / 'pr:review.md').write_text('The run log says so.\n')
     _git(repo, 'add', 'example.py', 'docs/index.rst')
     _git(repo, 'commit', '-q', '-m', 'add')
     return repo, base
@@ -332,3 +333,23 @@ def test_body_ignores_the_file_name(scratch_repo: tuple[Path, str], name: str) -
         env=_clean_env(),
     )
     assert _sections(completed.stdout) == {}
+
+
+def test_body_reads_a_path_with_a_colon(scratch_repo: tuple[Path, str]) -> None:
+    """A description saved under a path holding a colon is still checked."""
+    repo, _base = scratch_repo
+    completed = subprocess.run(
+        [
+            'bash',
+            str(repo / 'scripts' / 'check-doc-prose.sh'),
+            '--body',
+            str(repo / 'pr:review.md'),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=_clean_env(),
+    )
+    assert any(
+        'says so' in line for lines in _sections(completed.stdout).values() for line in lines
+    )
