@@ -569,7 +569,7 @@ def _scattered_sky_frame() -> np.ndarray:
 
 
 def test_a_flat_sky_frame_whose_darkest_patches_are_scattered_still_yields_tiles() -> None:
-    """The tiles come from all near-uniform patches, not only from the sky stratum."""
+    """The tiles come from all near-uniform patches, the signal stratum included."""
     samples, _rates = extract_pixel_samples(
         _scattered_sky_frame(),
         exposure_stratum='s',

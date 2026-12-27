@@ -104,7 +104,7 @@ def test_the_floor_comes_from_the_covered_interior() -> None:
 
 
 def test_the_near_floor_fraction_counts_covered_pixels_only() -> None:
-    """The border is in neither the near-floor count nor the pixel total."""
+    """The border is left out of the near-floor count and of the pixel total."""
     image = _bordered_frame()
     stats = frame_dynamic_range(image, saturation_level=1000.0, noise_sigma=2.0, marker_value=0.0)
     interior = image[10:70, 10:70]

@@ -391,9 +391,9 @@ real IQR):
      - 4205
      - 5920
    * - sky level above floor (FOM 1)
-     - 3.5e-4 I/F
+     - 3.4e-4 I/F
      - 13.9
-     - 3.23 [#tail]_
+     - 3.20 [#tail]_
      - 4205
      - 5920
    * - noise at signal (FOM 1)
@@ -477,7 +477,7 @@ real IQR):
    Whether the simulator's TABLE path is too quiet remains an open
    question.
 
-.. [#tail] The pooled medians are 5.4e-4 simulated and 3.5e-4 I/F real.
+.. [#tail] The pooled medians are 5.4e-4 simulated and 3.4e-4 I/F real.
    In the 2026-11-07 record the W1/IQR was 31.4, carried by a tail of
    simulated sky patches near bright content in body- and ring-bearing
    frames.  The dark-sky test leaves such patches out.
@@ -1422,8 +1422,8 @@ curves is 0.05 for the sky power spectrum, 0.09 for the star radial
 profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
 (axis units over the real IQR; ``curve_divergences`` in the summary).
 The sky power spectrum's distance fell from 0.29 in the 2026-11-07
-record.  A tile's spectrum now enters only when all four of its patches
-lie on dark sky, so light from a ring or a limb beside the tile stays out.
+record.  A tile's spectrum enters only when its brightest patch lies at or below the
+brightest kept sky patch, so light from a ring or a limb beside the tile stays out.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured

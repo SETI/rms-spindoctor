@@ -541,7 +541,7 @@ entries without a library frame have no row.
 
 * ``vgiss_1_wac``, two Saturn frames. The simulated sky noise is 1.4e-3 I/F
   against 1.7e-3 real (W1/IQR 0.88, over 422 simulated and 409 real sky patches),
-  the sky level above the floor is 6.8e-3 against 5.7e-3 I/F (W1/IQR 1.05), and
+  the sky level above the floor is 4.4e-3 against 6.1e-3 I/F (W1/IQR 1.15), and
   the noise at signal is 1.3e-3 against 2.1e-3 I/F (W1/IQR 2.1). One of the two
   frames is filled by Saturn's cloud deck, so its darkest quarter of tiles is
   cloud. The fraction of constant rows, which on these frames are the rows of the product's
@@ -549,7 +549,7 @@ entries without a library frame have no row.
 * ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets
   the frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky
   noise is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 207 simulated and 203 real
-  sky patches), the sky level above the floor is 4.7e-2 against 2.1e-2 I/F (W1/IQR 4.0),
+  sky patches), the sky level above the floor is 3.1e-2 against 2.1e-2 I/F (W1/IQR 1.5),
   and the noise at signal is 1.1e-2 against 9.0e-3 I/F (W1/IQR 1.2). The simulated sky
   is about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The fraction of
   constant rows, the rows of the product's resample border, is 1.7e-2 simulated against 1.6e-2 real. The
@@ -568,6 +568,24 @@ GEOMED grid, which correlates neighboring pixels. The matched scenes are full fr
 the simulator draws on the raw grid and resamples the same way (see Raw grid), so the paired-difference
 estimate of the sky noise reads the correlated noise on both sides. The simulated sky noise is
 0.80 times the real wide angle frames' and 1.5 times the real narrow angle frame's.
+
+The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken over
+the covered pixels of each frame, outside the product's resample border (the zero-valued
+region that reaches the frame's edge), on the real and the simulated frames alike. On the
+wide angle frames the near-floor fraction is 0.072 simulated against 0.032 real, and the p95 -
+p50 spread is 3.7e-3 against 7.2e-3 I/F. On the narrow angle frame the near-floor fraction
+is 0.093 against 0.039, and the spread is 2.7e-2 against 2.9e-2 I/F.
+
+The remaining offsets are measured differences. The simulated sky level, the darkest quarter
+of the frame's patches, is 6.8e-3 I/F against 4.7e-3 real on the wide angle frames and
+4.7e-2 against 2.0e-2 on the narrow angle frame. The sky noise differences are stated above.
+On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles per pixel
+that stands about 20 times above the local median. It comes from the 8-pixel vertical banding
+on the raw grid, and the real frames' clean tiles lack it. The sky spectrum of the narrow angle
+frame has no simulated curve, because the simulated sky is flat and no 64-pixel tile has
+every patch at or below the level of the kept sky patches.
+
+.. Measuring these inputs on real frames is #1738.
 
 .. The read noise match is tracked as issue #1700.
 
