@@ -122,6 +122,31 @@ def test_a_broadened_star_adds_the_variance_of_the_width_law(flux: float, added:
         )
 
 
+def test_the_bare_deposit_without_a_foreground_matches_the_general_path() -> None:
+    """A star with no broadening and no foreground deposits the same through either path."""
+    fast = np.zeros((30, 30))
+    general = np.zeros((30, 30))
+    for block in (1, 2):
+        for plane in (fast, general):
+            plane[:] = 0.0
+        stars._deposit_point_mass(
+            fast, 6.3, 7.8, total=5.0, move_v=1.5, move_u=-0.5, margin=2, block=block
+        )
+        stars._deposit_point_mass(
+            general,
+            6.3,
+            7.8,
+            total=5.0,
+            move_v=1.5,
+            move_u=-0.5,
+            margin=2,
+            block=block,
+            transmission=np.ones((30, 30)),
+        )
+        assert np.allclose(fast, general, rtol=0.0, atol=1e-15)
+        assert fast.sum() == pytest.approx(5.0)
+
+
 def test_a_star_below_the_onset_is_not_broadened() -> None:
     """A star whose linear predicted peak is below the onset deposits exactly the bare star."""
     bare = _one_star(15.0, broadening=None)

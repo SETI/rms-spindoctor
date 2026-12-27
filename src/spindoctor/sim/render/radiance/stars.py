@@ -257,6 +257,30 @@ def _deposit_point_mass(
     weight = total / n_samples
     share = weight / (block * block)
     size_v, size_u = img.shape
+    if transmission is None and not callable(variance) and variance <= 0.0:
+        # A bare point mass without a foreground is the plain bilinear deposit.
+        for t in offsets:
+            pos_v = v + t * move_v
+            pos_u = u + t * move_u
+            v0 = int(np.floor(pos_v))
+            u0 = int(np.floor(pos_u))
+            fv = pos_v - v0
+            fu = pos_u - u0
+            for dv, du, frac in (
+                (0, 0, (1.0 - fv) * (1.0 - fu)),
+                (1, 0, fv * (1.0 - fu)),
+                (0, 1, (1.0 - fv) * fu),
+                (1, 1, fv * fu),
+            ):
+                vv = (v0 + dv) * block + margin
+                uu = (u0 + du) * block + margin
+                if not (0 <= vv < size_v and 0 <= uu < size_u):
+                    continue
+                if block == 1:
+                    img[vv, uu] += share * frac
+                else:
+                    img[vv : vv + block, uu : uu + block] += share * frac
+        return
     samples = []
     for t in offsets:
         pos_v = v + t * move_v
