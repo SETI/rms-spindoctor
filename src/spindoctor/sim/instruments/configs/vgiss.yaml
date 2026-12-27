@@ -27,8 +27,8 @@
 
 # Voyager 1 narrow-angle camera.
 vgiss_1_nac:
-  # The realism match compares the Voyager 1 narrow-angle GEOMED frames of the image library
-  # and its realism-only set against this entry, and no frame of another camera.
+  # The realism match compares this entry only against the Voyager 1 narrow-angle GEOMED frames
+  # of the image library and its realism-only set.
   # A library sidecar gives the spacecraft as well as the mission and camera for
   # this reason.
   realism_cohort:
@@ -251,8 +251,8 @@ vgiss_1_nac:
 
 # Voyager 1 wide-angle camera.
 vgiss_1_wac:
-  # The realism match compares the Voyager 1 wide-angle GEOMED frames of the image library
-  # and its realism-only set against this entry, and no frame of another camera.
+  # The realism match compares this entry only against the Voyager 1 wide-angle GEOMED frames
+  # of the image library and its realism-only set.
   # A library sidecar gives the spacecraft as well as the mission and camera for
   # this reason.
   realism_cohort:
@@ -478,8 +478,8 @@ vgiss_1_wac:
 
 # Voyager 2 narrow-angle camera.
 vgiss_2_nac:
-  # The realism match compares the Voyager 2 narrow-angle GEOMED frames of the image library
-  # and its realism-only set against this entry, and no frame of another camera.
+  # The realism match compares this entry only against the Voyager 2 narrow-angle GEOMED frames
+  # of the image library and its realism-only set.
   # A library sidecar gives the spacecraft as well as the mission and camera for
   # this reason.
   realism_cohort:
@@ -749,8 +749,8 @@ vgiss_2_nac:
 
 # Voyager 2 wide-angle camera.
 vgiss_2_wac:
-  # The realism match compares the Voyager 2 wide-angle GEOMED frames of the image library
-  # and its realism-only set against this entry, and no frame of another camera.
+  # The realism match compares this entry only against the Voyager 2 wide-angle GEOMED frames
+  # of the image library and its realism-only set.
   # A library sidecar gives the spacecraft as well as the mission and camera for
   # this reason.
   realism_cohort:
