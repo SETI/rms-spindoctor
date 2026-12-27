@@ -392,6 +392,27 @@ def test_the_selected_pixels_leave_out_the_saturated_ones() -> None:
     assert masked.n_saturated >= 400
 
 
+def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
+    """A disc moved 3.5 px and 2.5 px, with 6 lines at the missing-data marker.
+
+    Each sample is interpolated from the image moved by the fitted shift.  A sample drawn on
+    a missing line would be dimmed by the marker, so every kept I/F matches the law within
+    3 percent.
+    """
+    iof, disc, geometry = _frame_disc(3.5, 2.5)
+    missing = np.zeros_like(disc)
+    missing[[100, 101, 150, 190, 191, 192], :] = True
+    iof = np.where(missing, 0.0, iof)
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(
+        iof, disc, geometry, hidden=none, shadowed=none, saturated=none, missing=missing
+    )
+    mu0, mu = np.cos(np.radians(pixels.inc)), np.cos(np.radians(pixels.em))
+    ratio = pixels.iof / (0.6 * mu0**0.85 * mu**-0.15)
+    assert pixels.limb.ok
+    assert float(ratio.min()) > 0.97
+
+
 def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:
     """A moon in front and a shadow each remove their pixels."""
     iof, disc, geometry = _frame_disc()

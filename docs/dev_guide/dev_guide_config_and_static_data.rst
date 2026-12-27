@@ -974,6 +974,8 @@ with the frames passed over. The pixel limits are also Saturn's:
   clipping;
 - a Minnaert fit residual of at most 0.25 in ln I/F;
 - saturated pixels masked;
+- the pixels interpolated from a missing pixel, when the image is moved by the limb shift,
+  masked;
 - the planet's configured satellites and their shadows masked.
 
 A frame is left out when the mask of a moon that could cover or shadow its disc cannot be

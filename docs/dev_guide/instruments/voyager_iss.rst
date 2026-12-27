@@ -1663,6 +1663,11 @@ CALIB image onto its GEOMED product with a median ratio of 1.000 and a root-mean
 difference of 0.6%. Both figures are over the pixels that are unclipped and moderately
 bright in the two images.
 
+A GEOMED product stores 0, the missing-data marker, at a lost pixel and in its resample
+border. The measurement moves the image by the limb shift, a fraction of a pixel, and
+interpolates each moved pixel from its neighbors. A neighbor at 0 would dim the moved
+pixel, so the measurement leaves out every moved pixel interpolated from a 0.
+
 The frame selection spaces the frames of a phase bin by the start of each exposure. The
 PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
 less the exposure.

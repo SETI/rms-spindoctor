@@ -40,6 +40,7 @@ from util.sim_realism.planet_frames import (
     time_before,
 )
 
+from spindoctor.support.image_class import missing_data_marker, missing_data_mask
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
@@ -230,7 +231,9 @@ def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     factor.  The planet's disc, incidence, emission, and phase come from the observation's
     backplanes.  Pixels are masked where a moon could cover the disc or shadow it, where
     the RAW product is at full scale (dilated by one pixel before it is moved onto the
-    GEOMED grid), and where the calibrated value is at the file's 16-bit limit.
+    GEOMED grid), and where the calibrated value is at the file's 16-bit limit.  The
+    pixels at the camera block's missing-data marker, the lost pixels and the resample
+    border of the GEOMED product, are passed to the measurement as missing.
 
     Parameters:
         frame: The frame, with its ``product`` path.
@@ -291,6 +294,7 @@ def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         hidden=hidden,
         shadowed=shadowed,
         saturated=saturated,
+        missing=missing_data_mask(iof, missing_data_marker(obs.inst_config)),
     )
     return DiscMeasurement(
         reason=None,

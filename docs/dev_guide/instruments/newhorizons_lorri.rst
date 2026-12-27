@@ -587,7 +587,11 @@ attached by the image host. For these frames ``RSOLAR`` is 266,400 and ``RJUPITE
 
 The product's quality map flags each pixel saturated in the level 1 data. The measurement
 masks those pixels, grown by one pixel, and the pixels flagged by the map as calibration
-defects. None of the 5 frames of the curve has a saturated pixel on the disc.
+defects. None of the 5 frames of the curve has a saturated pixel on the disc. The map also
+flags each pixel missing from the level 1 data. The measurement moves the image by the
+limb shift and interpolates each moved pixel from its neighbors, so it leaves out every
+moved pixel interpolated from a missing pixel. In these frames the missing pixels are the
+34 pixels of the housekeeping header, at the start of the first row.
 
 The frame selection reads the Jupiter summary table, and 97 of its frames meet the
 geometry rules. They fall in three groups of phase:

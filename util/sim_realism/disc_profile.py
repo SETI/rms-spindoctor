@@ -666,6 +666,7 @@ def locate_disc_pixels(
     hidden: NDArrayBoolType,
     shadowed: NDArrayBoolType,
     saturated: NDArrayBoolType,
+    missing: NDArrayBoolType | None = None,
 ) -> DiscPixels:
     """Shift a frame onto its backplane and select the pixels of its fit.
 
@@ -676,7 +677,8 @@ def locate_disc_pixels(
     percentile of the final offsets.  A pixel is kept when it is on the planet, beyond the
     margin, inside the shifted frame, and farther than 3 px from a hidden, shadowed, or
     saturated pixel, with a finite phase, an incidence under 85 degrees, and a positive
-    I/F.
+    I/F.  The shifted image is interpolated between pixels, and a missing pixel would dim
+    an interpolated value, so a kept pixel must not draw on a missing pixel.
 
     Parameters:
         iof: The image in I/F.
@@ -686,6 +688,8 @@ def locate_disc_pixels(
         hidden: Pixels where a nearer body covers the planet, which also hide the limb.
         shadowed: Pixels in the shadow of another body.
         saturated: Pixels at the camera's full scale in the image's own frame.
+        missing: Pixels that hold the product's missing-data marker in the image's own
+            frame.  The default, None, means the frame has none.
 
     Returns:
         The selected pixels with the shift and the margin.
@@ -713,6 +717,10 @@ def locate_disc_pixels(
     su, sv = (shift.shift_u, shift.shift_v) if shift.ok else (0.0, 0.0)
     iof_c = _shifted(iof, su, sv, 1)
     sat_c = _shifted(saturated.astype(float), su, sv, 1) > 0.02
+    # A sample interpolated from a missing pixel has a weight above 0 on it.
+    missing_c = (
+        np.zeros_like(disc) if missing is None else _shifted(missing.astype(float), su, sv, 1) > 0
+    )
     rows, cols = np.mgrid[0 : iof.shape[0], 0 : iof.shape[1]].astype(float)
     in_frame = (
         (rows + sv >= 0)
@@ -728,6 +736,7 @@ def locate_disc_pixels(
         & (distance_transform_edt(disc) > margin)
         & in_frame
         & ~bad
+        & ~missing_c
         & (inc < _MAX_INCIDENCE_DEG)
         & np.isfinite(iof_c)
         & (iof_c > 0)

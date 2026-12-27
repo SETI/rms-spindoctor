@@ -927,6 +927,58 @@ def test_a_frame_whose_candidate_moon_mask_fails_is_rejected_with_the_moon_named
     assert result.pixels is None
 
 
+def test_a_voyager_pixel_at_the_missing_data_marker_is_passed_as_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A GEOMED pixel at the camera block's marker, 0, is the one pixel marked missing."""
+    import oops.backplane
+    import vicar
+
+    shape = (4, 4)
+    data = np.full(shape, 0.5)
+    data[1, 2] = 0.0
+
+    class Backplane(_MoonBackplane):
+        def __init__(self, _obs: Any) -> None:
+            super().__init__({})
+
+        def incidence_angle(self, _body: str) -> np.ndarray:
+            return np.full(shape, 0.5)
+
+        emission_angle = phase_angle = incidence_angle
+
+        def where_intercepted(self, _moon: str) -> np.ndarray:
+            return np.ones(shape, dtype=bool)
+
+    seen: dict[str, Any] = {}
+
+    def select(_iof: np.ndarray, _disc: Any, _geometry: Any, **masks: Any) -> str:
+        seen.update(masks)
+        return 'pixels'
+
+    block = SimpleNamespace(noise=SimpleNamespace(marker=lambda: 0.0))
+    obs = SimpleNamespace(subfields={'if_scale': 1e-4}, data=data, midtime=0.0, inst_config=block)
+
+    class RawImage:
+        data_2d = np.zeros((800, 800))
+
+        @classmethod
+        def from_file(cls, *_args: Any, **_kwargs: Any) -> RawImage:
+            return cls()
+
+    monkeypatch.setattr('spindoctor.obs.ObsVoyagerISS.from_file', staticmethod(lambda *_a: obs))
+    monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
+    monkeypatch.setattr(vicar, 'VicarImage', RawImage)
+    monkeypatch.setattr(voyager_module, 'moon_candidates', lambda *_a: ([], []))
+    monkeypatch.setattr(voyager_module.np, 'loadtxt', lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        voyager_module, 'saturation_on_geomed_grid', lambda *_a: np.zeros(shape, dtype=bool)
+    )
+    monkeypatch.setattr(voyager_module, 'locate_disc_pixels', select)
+    measure_voyager_frame(_frame_of_product(), Path('/volumes'))
+    assert np.argwhere(seen['missing']).tolist() == [[1, 2]]
+
+
 def _curve_frame(
     name: str, phase: float, *, rank: int = 0, k: float = 0.85, coefficient: float = 0.6,
     margin: float = 4.0, time_s: float | None = None,
@@ -1597,6 +1649,17 @@ def test_a_lorri_pixel_of_a_calibration_defect_is_masked_alone(
     quality[2, 2] = 2
     _, seen = _measure_lorri(monkeypatch, factors=[0.25], quality=quality)
     assert np.argwhere(seen['saturated']).tolist() == [[2, 2]]
+
+
+def test_a_lorri_pixel_missing_from_level_1_is_passed_as_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Quality flag 32 at the center marks only the center missing, and not saturated."""
+    quality = np.zeros((5, 5), dtype=np.int32)
+    quality[2, 2] = 32
+    _, seen = _measure_lorri(monkeypatch, factors=[0.25], quality=quality)
+    assert np.argwhere(seen['missing']).tolist() == [[2, 2]]
+    assert not seen['saturated'].any()
 
 
 def test_a_lorri_frame_whose_candidate_moon_mask_fails_is_rejected(

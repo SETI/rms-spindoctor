@@ -14,8 +14,9 @@ March 2017, page 45) gives the solar flux at 1 AU at that wavelength, 176
 erg/cm^2/s/Angstrom, and the conversion ``I/F = pi I r^2 / F``.  The image host attaches
 that conversion to the observation as its ``I/F`` calibration, and
 :func:`measure_lorri_frame` reads the frame's I/F through it.  The product's quality map
-flags each pixel saturated in the level 1 data (flag 16, ``catalog/dataset.cat``) and
-each pixel of a calibration defect (any other flag).
+flags each pixel saturated in the level 1 data (flag 16, ``catalog/dataset.cat``), each
+pixel missing from the level 1 data (flag 32), and each pixel of a calibration defect (any
+other flag).
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ _VOLUMES = ['NHJULO_2001']
 _VOLUME_SET = 'NHxxLO_xxxx'
 _OBSERVER = 'NEW HORIZONS'
 _SATURATED_FLAG = 16
+_MISSING_FLAG = 32
 _FULL_FRAME_PX = 1024
 _BINNING_FACTOR = {'1x1': 1, '4x4': 4}
 _INDEX_COLUMNS = ['FILE_SPECIFICATION_NAME', 'START_TIME']
@@ -143,7 +145,8 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
     Pixels are masked where a moon could cover the disc or shadow it, where the quality map
     flags a pixel saturated in the level 1 data (dilated by one pixel), and where it flags
-    a calibration defect.
+    a calibration defect.  The pixels flagged as missing from the level 1 data are passed
+    to the measurement as missing.
 
     Parameters:
         frame: The frame, with its ``product`` path.
@@ -182,7 +185,7 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         )
     quality = np.asarray(obs.subfields['quality'], dtype=np.int64)
     saturated = binary_dilation((quality & _SATURATED_FLAG) != 0, iterations=1)
-    saturated |= (quality & ~_SATURATED_FLAG) != 0
+    saturated |= (quality & ~(_SATURATED_FLAG | _MISSING_FLAG)) != 0
     pixels = locate_disc_pixels(
         iof,
         disc,
@@ -190,6 +193,7 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         hidden=hidden,
         shadowed=shadowed,
         saturated=saturated,
+        missing=(quality & _MISSING_FLAG) != 0,
     )
     return DiscMeasurement(
         reason=None,
