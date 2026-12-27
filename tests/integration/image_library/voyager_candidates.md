@@ -2,9 +2,12 @@
 
 Library frames for each Voyager camera, navigated with the production navigator
 (`sd_offset vgiss <frame>`, one frame at a time). The operator verified all 28 frames in the first
-table at the navigator's offset on 2026-12-27. Each frame's sidecar is under `images/<class>/`,
-except six that repeat another frame's camera, exposure stratum, and content; those are under
-`realism_only/<class>/` (marked in the Class column), where the realism tools read them and the
+table at the navigator's offset on 2026-12-27. The Navigator result column gives the candidate
+run. Four frames navigate differently with the current navigator, and their sidecars hold the
+current outcome: C1638927, C1737332, and C1737348 at another confidence tier, and the Titan
+frame C3487016 as failed. Each frame's sidecar is under `images/<class>/`, except six frames
+that repeat another frame's camera, exposure stratum, and content. Their sidecars are under
+`realism_only/<class>/` (marked in the Class column). The realism tools read them, and the
 regression suite does not navigate them. The second table holds the frames on which the navigator failed,
 or whose result was weaker than the frames kept. An operator can navigate them by hand.
 Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, and 5 s or more.
