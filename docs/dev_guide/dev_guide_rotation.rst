@@ -153,8 +153,7 @@ then converts each such result with an angle of 0 and the camera's ``max_rotatio
 as its 1-sigma uncertainty, the same bound under which a combined angle counts as
 measured. A shift measured 500 px from the boresight then carries about 44 px of
 uncertainty along its arc under a 5 degree limit, which is what the frame can say
-about the offset there. Without it, the simulator's Tethys crescent with a planted roll
-of 1.31 degrees came out a success 11.6 px off, 3.5 times its reported sigma.
+about the offset there.
 
 The agreed angle also goes to pass 2, on the pass-2 context
 (:attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.prior_rotation_rad`).

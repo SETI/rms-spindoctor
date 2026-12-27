@@ -407,9 +407,9 @@ Call path traced through
    :func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio` says how
    much less precisely the outline, weighted as the fit weighted it, fixes a turn than a
    shift. It compares the turn's variance with the shift's variances taken with the angle
-   held fixed, because on an arc whose turn a shift nearly reproduces the two marginal
-   variances grow together and their ratio would stay small however poorly the turn is
-   fixed. The residual squared times that ratio is the variance of the turn that moves the
+   held fixed, because on an arc whose turn is nearly reproduced by a shift the two
+   marginal variances grow together and their ratio would stay small however poorly the
+   turn is fixed. The residual squared times that ratio is the variance of the turn that moves the
    outline as far as a shift by the residual would
    (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`, which
    ``BodyTerminatorNav`` shares), and it is added to the angle's variance.
@@ -419,9 +419,9 @@ Call path traced through
    neighbors, so the normals point along multiples of 45 degrees. On a round body a turn
    about its center slides each point of the true outline along the outline itself, but
    each model normal's error gives its vertex a turn motion of its own, which the ratio
-   reads as a turn the outline fixes. On a simulated Tethys crescent 500 px from the boresight the
-   model normals gave the angle a sigma of 0.33 degrees against a planted roll of
-   1.31 degrees, and the roll moved the offset by 11.6 px. ``_outline_geometry`` therefore
+   reads as a turn fixed by the outline. On the simulator's Tethys crescent, 508 px from
+   the boresight, the model normals give the angle a sigma of 0.33 degrees, while a turn
+   of 1.31 degrees moves the body by 11.6 px. ``_outline_geometry`` therefore
    fits each body's vertices with a circle, whose normals are radial, or with an ellipse
    (the direct least-squares fit of Fitzgibbon, Pilu, and Fisher, in the stable form of
    Halir and Flusser) when an F-test at 99.9 percent finds the ellipse fits significantly
