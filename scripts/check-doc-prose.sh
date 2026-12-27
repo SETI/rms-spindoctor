@@ -411,6 +411,8 @@ HISTORY_MSG='history or process word -- describe the current state, without "now
 # "Nothing" and "neither" state a fact by its negation. Saying what does happen is
 # usually clearer.
 HIDDEN_NEGATION='(?i)\b(?:nothing|neither)\b'
+# Matched against the text of a "path:line:text" record, never its path.
+HIDDEN_NEGATION_RECORD="(?i)^[^:]*:[0-9]+:.*?${HIDDEN_NEGATION#(?i)}"
 HIDDEN_NEGATION_MSG='"nothing" or "neither" hides a negation -- say what does happen, or use "not"'
 
 plural() { [[ "$1" -eq 1 ]] && echo category || echo categories; }
@@ -551,7 +553,7 @@ if [[ -n "$DIFF_BASE" || -n "$BODY_FILE" ]]; then
     report WARNING "$HONEST_MSG" "$(hits "$HONEST" "$ADDED")"
     changed=$(printf '%s\n%s\n' "$ADDED" "$ADDED_DOCS")
     report WARNING "$HISTORY_MSG" "$(hits "$HISTORY_RECORD" "$changed")"
-    report WARNING "$HIDDEN_NEGATION_MSG" "$(hits "$HIDDEN_NEGATION" "$changed")"
+    report WARNING "$HIDDEN_NEGATION_MSG" "$(hits "$HIDDEN_NEGATION_RECORD" "$changed")"
     finish
 fi
 
