@@ -1206,26 +1206,28 @@ are not an effect of the rounding. The fit uses stars that peak 15 to 100 DN abo
 sky. These sigmas come from a round core, fitted to stars that are elongated (see
 Elongation).
 
-*Brightness growth.* With the elliptical core of Elongation, the core of the fainter stars
-does not widen. The ``fit`` command of ``util/star_photometry/voyager_iss_star_shape.py``
-fits each peak bin's stars with one common scale of the core's two sigmas. The elliptical
-core's ratio and angle and the wing are held. The scale, against the core of the 15 to 100
-DN stars, is 0.96, 0.93, and 1.29 on the wide angle camera in the bins 15 to 30, 30 to 60,
-and 60 to 100 DN (49, 24, and 9 stars), then 1.84 and 3.39 at 100 to 150 and 150 to 255 DN
-(8 and 13 stars); on the narrow angle camera 0.95, 0.99, and 1.01 (6, 6, and 3 stars),
-then 1.19 and 1.53 (2 and 10 stars). The centers of the stars above 100 DN are refitted
-with the fitted core held before their bins are fitted. Below 60 DN the core's width does
-not grow with brightness, so the growth shown by the round-core table in those bins
+*Brightness growth.* With the elliptical core of Elongation, the core of the fainter
+stars does not widen. The ``fit`` command of
+``util/star_photometry/voyager_iss_star_shape.py`` fits each peak bin's stars with one
+common scale of the core's two sigmas. The elliptical core's ratio and angle and the
+wing are held. The scale, against the core of the 15 to 100 DN stars,
+is 0.96, 0.93, and 1.29 on the wide angle camera in the bins 15 to 30, 30 to 60, and 60 to
+100 DN (49, 24, and 9 stars), then 1.84 and 3.39 at 100 to 150 and 150 to 255 DN (8 and
+13 stars); on the narrow angle camera 0.95, 0.99, and 1.01 (6, 6, and 3 stars), then 1.19
+and 1.53 (2 and 10 stars). The centers of the stars above 100 DN are refitted with the
+fitted core held before their bins are fitted. Below 60 DN the core's width does not
+grow with brightness, so the growth shown by the round-core table in those bins
 disappears with an elliptical core. Above 60 DN the core widens. A compressive response
-explains that about as well as a wider core does: a bright star's peak is flattened, and a
-Gaussian fits the flat top as wider. Fitting the response ``DN = x / (1 + x / x0)`` of the
-linear signal ``x`` above the sky, with the faint core held, gives a similar ``x0`` in
-every bin. On the wide angle camera ``x0`` is 199, 182, and 195 DN in the bins 60 to 100,
-100 to 150, and 150 to 255 DN, with reduced chi-squares of 2.2, 19.2, and 622 (2.3, 16.5,
-and 606 with the wider core). On the narrow angle camera ``x0`` is 282 and 222 DN at 100
-to 150 and 150 to 255 DN, with reduced chi-squares of 57.4 and 167.7 (57.4 and 176.6 with
-the wider core). Optics do not widen a core as a star brightens, and one ``x0`` accounts
-for the widening across bins, so the growth is assigned to the vidicon's response. The
+explains that about as well as a wider core does: a bright star's peak is flattened, and
+a Gaussian fits the flat top as wider. Fitting the response ``DN = x / (1 + x / x0)``
+of the linear signal ``x`` above the
+sky, with the faint core held, gives a similar ``x0`` in every bin. On the wide angle
+camera ``x0`` is 199, 182, and 195 DN in the bins 60 to 100, 100 to 150, and 150 to 255
+DN, with reduced chi-squares of 2.2, 19.2, and 622 (2.3, 16.5, and 606 with the wider
+core). On the narrow angle camera ``x0`` is 282 and 222 DN at 100 to 150 and 150 to 255
+DN, with reduced chi-squares of 57.4 and 167.7 (57.4 and 176.6 with the wider core).
+Optics do not widen a core as a star brightens, and one ``x0`` accounts for the
+widening across bins, so the growth is assigned to the vidicon's response. The
 measurement under Response at high signal puts the loss in the peak, with the aperture
 light near linear. The simulator draws that broadening on the Voyager 2 cameras (see Core
 broadening of bright stars). The bins above 100 DN rest on 2 to 13 stars and fit poorly,
@@ -1721,13 +1723,13 @@ reference distance for a ``vgiss_1_nac`` frame at 0.24 s through CLEAR, and 7.2e
 marker, as on the real products. The entry states it as ``calibrated_sky_dn`` in the
 ``vidicon`` block, and a Voyager entry cannot state ``calibrated_sky_if``.
 
-The residual sits half a DN off the whole-DN grid, so it keeps every digitized pixel off 0
-at every exposure, filter, and distance, unless the vidicon read noise and banding (0.51
-to 0.63 DN rms across the four cameras) take a sky pixel 1.5 DN down. In five archived
-frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark frame from
-``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration residual
-between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every frame, and at
-most 0.03% of those pixels are exactly 0.
+The residual sits half a DN off the whole-DN grid, so it keeps every digitized pixel off
+0 at every exposure, filter, and distance, unless the vidicon read noise and banding
+(0.51 to 0.63 DN rms across the four cameras) take a sky pixel 1.5 DN down. In five
+archived frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark
+frame from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
+residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every frame,
+and at most 0.03% of those pixels are exactly 0.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
@@ -1931,7 +1933,7 @@ The peak over the 3-pixel sum halves from the faint to the bright stars on both 
 which points to a wider core that keeps most of its light. The wide angle camera's linear
 rate rests on 69 stars, and its bright stars hold 0.89 to 0.94 of the light. The narrow
 angle camera's rests on 9, and its faint stars read 1.34 times the rate in the 6-pixel
-sum, so its aperture ratios are uncertain by about 30%; its peak and peak-over-sum ratios
+sum, so its aperture ratios are uncertain by about 30%. Its peak and peak-over-sum ratios
 do not depend on the rate in that way. The Voyager 1 cameras have no star frame that locks
 (see the open items), so their point-source response is not measured.
 

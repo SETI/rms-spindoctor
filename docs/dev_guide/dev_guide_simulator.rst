@@ -1252,13 +1252,13 @@ keeps the margin until it has averaged them.
 Every source of light is drawn across the margin: bodies with their halos, the ring
 system, catalog stars, and the background sky. The sky stars of the margin draw from a
 stream of their own, so the stars in the frame are the same whatever the margin.
-Everything that depends on the frame's size still uses the frame alone: the frame center,
-the roll pivot, the distortion's optical center and normalizing radius, and where each
-body is drawn and its craters are laid out. The non-radial distortion wander is defined
-over the frame and repeats its edge value across the margin. Stray light is added to the
-frame, because no later step spreads it. On a camera drawn on its raw grid it is also
-added to the footprint reach. There the field continues the frame's ramp, and a negative
-value is set to zero.
+Everything that depends on the frame's size still uses the frame alone: the frame
+center, the roll pivot, the distortion's optical center and normalizing radius, and
+where each body is drawn and its craters are laid out. The non-radial distortion
+wander is defined over the frame and repeats its edge value across the margin. Stray
+light is added to the frame, because no later step spreads it. On a camera drawn on its
+raw grid it is also added to the footprint reach. There the field continues the frame's
+ramp, and a negative value is set to zero.
 
 The margin therefore changes none of the frame's radiance before the optics. A sky
 star less than a pixel past the frame lights the edge pixels whether the frame has a
@@ -7891,13 +7891,14 @@ give at least two steps and the patch is not clipped.  Every other quantized pat
 fitted.
 
 Paired differences assume that neighboring pixels carry independent noise.  A product
-resampled after readout, such as a geometrically corrected frame, mixes each pixel with
-its neighbors, so its differences read the noise low.  On the 205 sky patches of the
-Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F. The fit
-gave 2.55e-3 on the same patches, so the differences read about a third lower.  The
-simulator resamples a Voyager frame the same way.  The camera draws its frame on the raw
-grid and resamples it to the GEOMED grid, and the matched scenes do the same.  Both sides
-of the comparison therefore carry the correlated noise and are measured the same way.
+resampled after readout, such as a geometrically corrected frame, mixes each pixel
+with its neighbors, so its differences read the noise low.  On the 205 sky patches of
+the Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F.
+The fit gave 2.55e-3 on the same patches, so the differences read about a third
+lower.  The simulator resamples a Voyager frame the same way.  The camera draws its
+frame on the raw grid and resamples it to the GEOMED grid, and the matched scenes do the
+same.  Both sides of the comparison therefore carry the correlated noise and are
+measured the same way.
 
 On a resampled product, a patch near two steps would get one estimate or the other by
 chance.  Noise of 3 DN smoothed across neighbors reads about 1.7 DN from its
