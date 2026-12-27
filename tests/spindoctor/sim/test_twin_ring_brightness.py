@@ -6,18 +6,23 @@ frames is an integration test in the twin tests.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 
+from spindoctor.config import DEFAULT_CONFIG
+from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
     _model_scene,
     _outliers,
     fit_region,
+    measure_ring_factors,
     tukey_scale,
 )
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, RingFeatures
 
 
 def test_the_scale_of_a_clean_model_is_recovered_exactly() -> None:
@@ -119,3 +124,84 @@ def test_the_model_scene_without_rings_leaves_the_planet() -> None:
     scene = {'ring_system': {'planet': 'SATURN', 'features': [{'name': 'old'}]}}
     model = _model_scene(scene, None)
     assert model['ring_system'] == {'planet': 'SATURN'}
+
+
+def test_the_model_scene_takes_the_catalogs_ring_epoch() -> None:
+    """Both reference drawings place the rings at the epoch the twin's scene will use."""
+    model = _model_scene({'ring_epoch': 0.0, 'ring_system': {'planet': 'SATURN'}}, None, 2.5e8)
+    assert model['ring_epoch'] == 2.5e8
+
+
+def test_the_model_scene_leaves_out_the_faint_star_sky() -> None:
+    """The ``sky_counts`` block draws stars of its own, which the rings would dim in one drawing."""
+    model = _model_scene({'sky_counts': {'fit': 1}, 'ring_system': {'planet': 'SATURN'}}, None)
+    assert 'sky_counts' not in model
+
+
+_C_LOW = SATURN_RING_REGIONS['C'][0] + 1000.0
+
+
+def _measure(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    with_rings: np.ndarray[Any, Any],
+    real: np.ndarray[Any, Any],
+    ceiling: float,
+) -> Any:
+    """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame."""
+    rows, cols = real.shape
+    radius = np.broadcast_to(_C_LOW + np.arange(cols, dtype=np.float64), (rows, cols)).copy()
+    module = twin_ring_brightness
+    monkeypatch.setattr(
+        module,
+        'ring_features_for_view',
+        lambda **_kw: RingFeatures(features=[], ring_epoch=1.0, notes=[]),
+    )
+    monkeypatch.setattr(
+        module,
+        'render_navigated_frame',
+        lambda model, _obs: (
+            (with_rings, {})
+            if model['ring_system'].get('features') is not None
+            else (np.zeros_like(with_rings), {})
+        ),
+    )
+    monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
+    monkeypatch.setattr(module, 'parse', lambda _cls, model, **_kw: model, raising=False)
+    monkeypatch.setattr(
+        module,
+        'resolve_render_settings',
+        lambda *_a, **_kw: SimpleNamespace(detector=SimpleNamespace(saturation_dn=ceiling)),
+        raising=False,
+    )
+    obs = SimpleNamespace(data=real, data_shape_vu=real.shape)
+    return measure_ring_factors(
+        obs,  # type: ignore[arg-type]
+        {'ring_system': {'planet': 'SATURN'}},
+        planet='SATURN',
+        time=0.0,
+        radii_km=(_C_LOW, _C_LOW + cols),
+        planted_offset_vu=(0.0, 0.0),
+        offset_known=True,
+        config=DEFAULT_CONFIG,
+    )
+
+
+def test_saturated_pixels_do_not_bias_the_fitted_factor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reference plateau clipped at the ceiling is left out, so the factor is the true 0.2."""
+    true_model = np.full((100, 100), 40.0)
+    true_model[:, :50] = 200.0
+    with_rings = np.minimum(true_model, 100.0)
+    real = 0.2 * true_model
+    result = _measure(monkeypatch, with_rings=with_rings, real=real, ceiling=100.0)
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_isolated_bad_pixels_do_not_widen_by_the_boundary_margin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A flagged pixel costs the pixels around it, not those eroded by the margin a second time."""
+    real = np.full((100, 100), 20.0)
+    real[2::5, 2::5] = 1000.0
+    result = _measure(monkeypatch, with_rings=np.full((100, 100), 100.0), real=real, ceiling=1e9)
+    assert result.pixels['C'] >= MIN_CLEAN_PIXELS

@@ -283,6 +283,67 @@ def test_a_ring_plane_round_trips_through_the_scenes_ring_axes(
     assert plane.planet == 'SATURN'
 
 
+def test_the_catalogs_longitude_origin_is_read_from_the_ring_frames_x_axis() -> None:
+    """A ring frame whose x axis lies 37 degrees behind the scene's node puts the node at 37."""
+    center = _FLAT.los_from_flat(np.array([_FLAT.size_v / 2 + 120.0, _FLAT.size_u / 2 - 300.0]))
+    axis_x, axis_y, pole = _ring_axes(25.0, -61.7, center)
+    turn = math.radians(37.0)
+    ring_x = math.cos(turn) * axis_x - math.sin(turn) * axis_y
+    plane = ring_plane_geometry(1.0e5 * center, pole, flat=_FLAT, planet='saturn', ring_x=ring_x)
+    assert plane.catalog_longitude_deg == pytest.approx(37.0, abs=1e-6)
+
+
+def test_the_catalogs_phases_are_turned_into_the_scenes_longitudes() -> None:
+    """With the origin 30 degrees from the catalog's, each pericenter and mode phase is 30 less."""
+    kwargs: dict[str, Any] = {
+        'time': _TIME,
+        'radii_km': (87400.0, 87600.0),
+        'factors': {'C': 1.0},
+        'config': DEFAULT_CONFIG,
+    }
+    plain = next(
+        f for f in ring_features_for_view(**kwargs).features if f['name'] == 'MAXWELL_RINGLET'
+    )
+    turned = next(
+        f
+        for f in ring_features_for_view(catalog_longitude_deg=30.0, **kwargs).features
+        if f['name'] == 'MAXWELL_RINGLET'
+    )
+    assert turned['outer_orbit']['long_peri_deg'] == pytest.approx(
+        plain['outer_orbit']['long_peri_deg'] - 30.0
+    )
+    assert turned['outer_orbit']['modes'][0]['peri_deg'] == pytest.approx(
+        plain['outer_orbit']['modes'][0]['peri_deg'] - 30.0
+    )
+    assert turned['outer_orbit']['ae_km'] == plain['outer_orbit']['ae_km']
+
+
+def test_a_breathing_modes_phase_is_not_a_longitude() -> None:
+    """A mode of number 0 keeps its phase when the origin turns."""
+    kwargs: dict[str, Any] = {
+        'time': _TIME,
+        'radii_km': (77800.0, 77950.0),
+        'factors': {'C': 1.0},
+        'config': DEFAULT_CONFIG,
+    }
+    modes = [
+        mode
+        for f in ring_features_for_view(catalog_longitude_deg=30.0, **kwargs).features
+        if f['name'] == 'TITAN_RINGLET'
+        for mode in f['orbit']['modes']
+        if mode['m'] == 0
+    ]
+    plain = [
+        mode
+        for f in ring_features_for_view(**kwargs).features
+        if f['name'] == 'TITAN_RINGLET'
+        for mode in f['orbit']['modes']
+        if mode['m'] == 0
+    ]
+    assert modes
+    assert modes == plain
+
+
 def test_a_face_on_ring_plane_has_the_default_node() -> None:
     """A plane seen face on has an opening of 90 degrees and no node direction."""
     plane = ring_plane_geometry(
@@ -448,6 +509,17 @@ def test_a_region_is_two_sheets_that_carry_the_tables_depth_and_albedo() -> None
     expected = 0.8 * np.interp(radius, profile.radius_km, profile.albedo)
     thick = table_depth > 0.2
     assert weighted[thick] == pytest.approx(expected[thick], rel=0.05)
+
+
+def test_a_sheet_narrower_than_the_tables_spacing_is_drawn() -> None:
+    """A view whose widened edge overlaps a region by less than a table step still draws it."""
+    rings = ring_features_for_view(
+        time=5.4e8,
+        radii_km=(91650.5, 91750.5),
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        config=DEFAULT_CONFIG,
+    )
+    assert 'SHEET-B' in [feature['name'] for feature in _sheets(rings)]
 
 
 def test_a_region_with_no_albedo_draws_nothing() -> None:

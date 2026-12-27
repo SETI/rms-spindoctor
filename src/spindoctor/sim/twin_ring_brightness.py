@@ -19,9 +19,10 @@ frame's own units:
 3. A pixel is clean when it is in the region, is finite in the real frame, is not a
    point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
    every body and of the planet's disc, wings and all (the drawing without rings is above 1
-   percent of the rings' median), has a model of at least 5 percent of the region's largest,
-   and lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial boundaries and
-   from any pixel that fails the model floor.  The margin when the frame has no navigation
+   percent of the rings' median), is below the detector's ceiling in the model and in the
+   real frame, has a model of at least 5 percent of the region's largest, and lies at least
+   ``BOUNDARY_MARGIN_PX`` pixels from the region's radial boundaries and from any pixel of the
+   region that fails the model floor.  The margin when the frame has no navigation
    record is :data:`UNKNOWN_OFFSET_MARGIN_PX`, since the pointing error is then unknown.
 4. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels in at least
    ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM`` with at least ``MIN_BIN_PIXELS`` each.
@@ -51,6 +52,9 @@ from scipy.ndimage import binary_dilation, binary_erosion, median_filter
 from spindoctor.config import Config
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import render_navigated_frame
+from spindoctor.schema import parse
+from spindoctor.sim.render.settings import resolve_render_settings
+from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -96,6 +100,8 @@ _OUTLIER_SIGMA = 5.0
 _OUTLIER_FRACTION = 0.5
 _TUKEY_C = 4.685
 _TUKEY_ITERATIONS = 50
+#: A pixel at or above this fraction of the detector's ceiling is saturated.
+_SATURATION_FRACTION = 0.999
 #: The factor of the model scene's rings, which the fit divides out.
 _REFERENCE_FACTOR = 1.0
 
@@ -239,19 +245,26 @@ def _ring_radius_map(
     return values, stable_hypot(d_v, d_u)
 
 
-def _model_scene(scene: Mapping[str, Any], rings: dict[str, Any] | None) -> dict[str, Any]:
+def _model_scene(
+    scene: Mapping[str, Any], rings: dict[str, Any] | None, ring_epoch: float | None = None
+) -> dict[str, Any]:
     """The twin's scene made into a model for the fit: no stars or noise, with the PSF.
 
     Parameters:
         scene: The twin's scene.
         rings: The scene's ring features at the reference factor, or None to leave the rings
             out.
+        ring_epoch: The ring catalog's epoch, in TDB seconds, which the twin's scene takes
+            for its rings, or None to leave the scene's own.
 
     Returns:
-        The model scene.
+        The model scene, without the faint stars of a ``sky_counts`` block either.
     """
     model = copy.deepcopy(dict(scene))
     model['stars'] = []
+    model.pop('sky_counts', None)
+    if ring_epoch is not None:
+        model['ring_epoch'] = ring_epoch
     model['artifacts'] = {'instrument_defaults': ['optics']}
     if rings is None:
         model['ring_system'].pop('features', None)
@@ -270,6 +283,7 @@ def measure_ring_factors(
     planted_offset_vu: tuple[float, float],
     offset_known: bool,
     config: Config,
+    catalog_longitude_deg: float = 0.0,
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
@@ -283,16 +297,25 @@ def measure_ring_factors(
         offset_known: Whether the offset is the frame's navigated one.  When it is not, the
             model may sit far from the real frame, and the margins grow.
         config: The configuration.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.
     """
     reference = dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_FACTOR)
-    built = ring_features_for_view(time=time, radii_km=radii_km, factors=reference, config=config)
-    with_rings, _meta = render_navigated_frame(
-        _model_scene(scene, {'features': built.features}), obs
+    built = ring_features_for_view(
+        time=time,
+        radii_km=radii_km,
+        factors=reference,
+        config=config,
+        catalog_longitude_deg=catalog_longitude_deg,
     )
-    without_rings, _meta = render_navigated_frame(_model_scene(scene, None), obs)
+    model_with = _model_scene(scene, {'features': built.features}, built.ring_epoch)
+    with_rings, _meta = render_navigated_frame(model_with, obs)
+    without_rings, _meta = render_navigated_frame(_model_scene(scene, None, built.ring_epoch), obs)
+    ceiling = resolve_render_settings(
+        parse(Scene, model_with, source='twin_ring_brightness'), preview=False
+    ).detector.saturation_dn
     real = np.asarray(obs.data, dtype=np.float64)
     radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
     margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
@@ -307,22 +330,29 @@ def measure_ring_factors(
     empty &= ~_outliers(real)
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else 0.0
     observed = real - background
-    usable = np.isfinite(real) & ~_outliers(real) & ~bodies & np.isfinite(radius)
+    # A pixel at the detector's ceiling in either frame no longer scales with the albedo.
+    unsaturated = (with_rings < _SATURATION_FRACTION * ceiling) & (
+        real < _SATURATION_FRACTION * ceiling
+    )
+    usable = np.isfinite(real) & ~_outliers(real) & ~bodies & np.isfinite(radius) & unsaturated
     factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
     safe_gradient = np.where(gradient > 0.0, gradient, np.inf)
     for region, (low, high) in SATURN_RING_REGIONS.items():
-        inside = usable & (radius >= low) & (radius < high)
-        if not (np.isfinite(radius) & (radius >= low) & (radius < high)).any():
+        in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
+        if not in_region.any():
             continue
+        inside = usable & in_region
         # A pixel within the margin of a radial boundary: the distance in km over the km per
         # pixel there.
         away = (radius - low) / safe_gradient >= margin
         away &= (high - radius) / safe_gradient >= margin
         model = np.where(inside, ring_signal, 0.0)
         top = float(model.max()) if inside.any() else 0.0
-        bright = inside & (model >= MODEL_FLOOR_FRACTION * top) & (model > 0.0)
+        # The model floor is eroded on the region's own pixels, so that the pixels the data
+        # exclude (outliers, bad pixels, bodies) do not widen by the margin a second time.
+        bright = in_region & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
         clear: NDArrayBoolType = binary_erosion(bright, iterations=margin) if margin > 0 else bright
         clean = clear & away & inside
         factor, count, reason = fit_region(observed, ring_signal, radius, clean)

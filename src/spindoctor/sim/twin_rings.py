@@ -23,6 +23,7 @@ proportion that gives the table's albedo at each radius.
 
 from __future__ import annotations
 
+import copy
 import functools
 import math
 from collections.abc import Mapping, Sequence
@@ -154,6 +155,9 @@ class RingPlane:
         opening_deg: The ring plane's opening angle toward the observer, in degrees, signed:
             positive when the observer is on the side the ring pole points to.
         node_deg: The sky position angle of the ascending node, in degrees.
+        catalog_longitude_deg: The longitude, in degrees from the ring frame's x axis (the
+            reference of the catalog's longitudes), of the scene's longitude origin, which is
+            the line where the ring plane crosses the sky plane.
     """
 
     planet: str
@@ -162,10 +166,16 @@ class RingPlane:
     range_km: float
     opening_deg: float
     node_deg: float
+    catalog_longitude_deg: float = 0.0
 
 
 def ring_plane_geometry(
-    center_km: NDArrayFloatType, pole: NDArrayFloatType, *, flat: FlatCamera, planet: str
+    center_km: NDArrayFloatType,
+    pole: NDArrayFloatType,
+    *,
+    flat: FlatCamera,
+    planet: str,
+    ring_x: NDArrayFloatType | None = None,
 ) -> RingPlane:
     """The scene's ring-plane keys for a ring plane known by its center and pole.
 
@@ -184,6 +194,9 @@ def ring_plane_geometry(
             axis points; it need not be a unit vector.
         flat: The flat camera of the scene.
         planet: The planet's name.
+        ring_x: The x axis of the oops ring frame in the camera frame, the reference of the
+            catalog's longitudes; None when the catalog's longitudes are to be read from
+            the scene's own origin.
 
     Returns:
         The ring plane.
@@ -198,6 +211,8 @@ def ring_plane_geometry(
     if cos_opening < _FACE_ON_COS:
         # Face on, the node has no direction; the scene's default of 0 draws the same plane.
         node = 0.0
+        axis_x = np.array([1.0, 0.0, 0.0]) - sight[0] * sight
+        axis_x = axis_x / float(np.linalg.norm(axis_x))
     else:
         up = (unit_pole + sin_opening * sight) / cos_opening
         axis_x = np.cross(sight, up)
@@ -207,6 +222,17 @@ def ring_plane_geometry(
                 axis_x[0] - axis_x[2] * sight[0] / sight[2],
             )
         )
+    catalog_longitude = 0.0
+    if ring_x is not None:
+        # The scene's longitudes count from the line where the plane meets the sky plane; the
+        # catalog's from the ring frame's x axis.  The first axis is read in the second's terms.
+        reference_x = np.asarray(ring_x, dtype=np.float64)
+        reference_x = reference_x - _dot3(reference_x, unit_pole) * unit_pole
+        reference_x = reference_x / float(np.linalg.norm(reference_x))
+        reference_y = np.cross(unit_pole, reference_x)
+        catalog_longitude = math.degrees(
+            math.atan2(_dot3(axis_x, reference_y), _dot3(axis_x, reference_x))
+        )
     return RingPlane(
         planet=planet.upper(),
         center_v=v,
@@ -214,6 +240,7 @@ def ring_plane_geometry(
         range_km=distance,
         opening_deg=math.degrees(math.asin(sin_opening)),
         node_deg=node,
+        catalog_longitude_deg=catalog_longitude,
     )
 
 
@@ -599,9 +626,11 @@ def _sheet_features(
     levels = np.interp(radii, radius, tau)
     if float(levels.max()) <= 0.0:
         return []
-    lit = (radius >= low) & (radius <= high) & (tau > 0.0)
-    top = float(albedo[lit].max())
-    bottom = float(albedo[lit].min())
+    # The extrema are those of the interpolated albedo at the sheet's radii, so a sheet
+    # narrower than the table's spacing, with no table sample in it, has them too.
+    edge_albedo = np.interp(radii, radius, albedo)[levels > 0.0]
+    top = float(edge_albedo.max())
+    bottom = float(edge_albedo.min())
     if top - bottom > _ALBEDO_SPAN_FLOOR:
         share = np.clip((albedo - bottom) / (top - bottom), 0.0, 1.0)
         shares = [tau * share, tau * (1.0 - share)]
@@ -630,12 +659,38 @@ def _sheet_features(
     return sheets
 
 
+def _orbit_in_scene_longitudes(orbit: Mapping[str, Any], origin_deg: float) -> dict[str, Any]:
+    """An orbit with its longitudes and phases counted from the scene's longitude origin.
+
+    A mode ``cos(m (lam - peri))`` of the catalog, whose longitude ``lam`` counts from the ring
+    frame's x axis, is the scene's mode with ``peri`` less the angle from that axis to the
+    scene's origin.  A breathing mode's phase is a time phase and stays.
+
+    Parameters:
+        orbit: The orbit, in the catalog's longitudes.
+        origin_deg: The angle from the ring frame's x axis to the scene's origin, in degrees.
+
+    Returns:
+        The orbit in the scene's longitudes, a copy.
+    """
+    moved = copy.deepcopy(dict(orbit))
+    if 'long_peri_deg' in moved:
+        moved['long_peri_deg'] = (moved['long_peri_deg'] - origin_deg) % 360.0
+    for mode in moved.get('modes', ()):
+        if mode['m'] != 0:
+            mode['peri_deg'] = (mode['peri_deg'] - origin_deg) % 360.0
+    for tilt in moved.get('inclination_modes', ()):
+        tilt['node_deg'] = (tilt['node_deg'] - origin_deg) % 360.0
+    return moved
+
+
 def ring_features_for_view(
     *,
     time: float,
     radii_km: tuple[float, float],
     factors: Mapping[str, float],
     config: Config,
+    catalog_longitude_deg: float = 0.0,
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets with the catalog's features.
 
@@ -655,6 +710,9 @@ def ring_features_for_view(
         factors: The factor that scales the albedo profile of each region to draw, by region
             name.
         config: The configuration holding the ring catalog.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame
+            (:attr:`RingPlane.catalog_longitude_deg`), which turns the catalog's phases
+            into the scene's.
 
     Returns:
         The features, the catalog's epoch, and the notes.
@@ -677,10 +735,16 @@ def ring_features_for_view(
         radii_km=(wanted[0] - 500.0, wanted[1] + 500.0),
         config=config,
     )
-    bands = _two_sided_bands(catalog.features)
+    catalog_features = [dict(feature) for feature in catalog.features]
+    if catalog_longitude_deg != 0.0:
+        for feature in catalog_features:
+            for key in ('orbit', 'outer_orbit'):
+                if key in feature:
+                    feature[key] = _orbit_in_scene_longitudes(feature[key], catalog_longitude_deg)
+    bands = _two_sided_bands(catalog_features)
     table = profile.tau.copy()
     anchor = next(
-        (f for f in catalog.features if f['name'] == _A_RING_INNER_EDGE and f['kind'] == 'edge'),
+        (f for f in catalog_features if f['name'] == _A_RING_INNER_EDGE and f['kind'] == 'edge'),
         None,
     )
     if anchor is not None:
@@ -733,7 +797,7 @@ def ring_features_for_view(
         )
         entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
-    for feature in catalog.features:
+    for feature in catalog_features:
         center = float(feature['orbit']['a_km'])
         if feature['kind'] == 'edge' and feature['name'] != _A_RING_INNER_EDGE:
             edge_region = _region_at(center)

@@ -517,6 +517,7 @@ def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) 
     assert center is not None
     ring_frame = Frame.as_frame(ring_body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
     pole = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
+    ring_x = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.XAXIS)))
     center_vec = np.asarray(center.vals, dtype=np.float64)
     ring_key = obs.oops_ring_key(planet)
     if ring_key is not None:
@@ -525,7 +526,7 @@ def observed_ring_plane(obs: ObsSnapshotInst, planet: str, *, flat: FlatCamera) 
             origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
             center_vec = np.asarray(origin, dtype=np.float64)
             pole = np.asarray(normal, dtype=np.float64)
-    return ring_plane_geometry(center_vec, pole, flat=flat, planet=planet)
+    return ring_plane_geometry(center_vec, pole, flat=flat, planet=planet, ring_x=ring_x)
 
 
 def _frame_ring_points(
@@ -791,6 +792,7 @@ def build_twin_scene(
                     planted_offset_vu=planted_offset_vu,
                     offset_known=planted_offset_known,
                     config=config,
+                    catalog_longitude_deg=plane.catalog_longitude_deg,
                 )
                 factors = brightness.factors
                 ring_reasons = brightness.reasons
@@ -802,7 +804,11 @@ def build_twin_scene(
             else:
                 factors = dict(ring_factors)
             rings = ring_features_for_view(
-                time=float(obs.midtime), radii_km=view_km, factors=factors, config=config
+                time=float(obs.midtime),
+                radii_km=view_km,
+                factors=factors,
+                config=config,
+                catalog_longitude_deg=plane.catalog_longitude_deg,
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features

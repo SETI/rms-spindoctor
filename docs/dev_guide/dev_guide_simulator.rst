@@ -5692,17 +5692,23 @@ agree to rounding.
 **The Sun.** The scene-level ``sun`` block lights the rings: its
 ``illumination_angle`` and ``phase_angle`` give the Sun's direction for a point on the
 boresight (both default to 0, the Sun behind the observer), and the same Sun lights every
-body. A body, and a ring system whose scene states a range, takes the direction turned for
-the angle between the boresight and the line of sight to its center, which changes the phase
-angle (see :func:`~spindoctor.sim.shared.lighting.body_light`). On a frame of Saturn's rings
-54 degrees off the axis, the boresight phase angle puts the Sun on the unlit side of the rings
-and the turned one puts it on the lit side. The Sun's
+body. A body, and an orthographic ring system whose scene states a range, takes the direction
+turned for the angle between the boresight and the line of sight to its center, which changes
+the phase angle (see :func:`~spindoctor.sim.shared.lighting.body_light`). On a frame of
+Saturn's rings 54 degrees off the axis, the boresight phase angle puts the Sun on the unlit
+side of the rings and the turned one puts it on the lit side. A perspective ring system takes
+the boresight's direction itself, as a vector in the camera's frame, and finds its components
+along the ring axes used by its sight rays. An off-axis center turns those axes about the
+line of sight from the frame seen along it, which the turned direction does not carry: with the
+center 45 degrees off the axis, an opening angle of 10 degrees, a node angle of -45 degrees,
+an illumination angle of 180 degrees, and a phase angle of 45 degrees, the turned direction
+puts the Sun 3 degrees below the ring plane and the ring axes put it 5 degrees above. The Sun's
 elevation above the ring plane, which side of the plane it lights, its ring
-longitude, and the planet's shadow all follow from that turned direction and the ring pole.
+longitude, and the planet's shadow all follow from that direction and the ring pole.
 The phase function does not take the turned phase angle: the ring pixels in the frame lie near
 the boresight, where the phase angle is the stated one, while the center can stand tens of
 degrees off the frame. The renderer takes the stated phase angle for the photometry
-(``photometric_phase_angle_deg``) and the turned direction for the geometry. A Sun exactly in
+(``photometric_phase_angle_deg``) and the direction above for the geometry. A Sun exactly in
 the ring plane leaves the rings dark.
 
 **Photometry and compositing.** Brightness derives from the composed tau and
@@ -6476,6 +6482,20 @@ The second test uses ``N1747232897``, whose pixels are 51 km across, with the sh
 one level, so that the table's structure beside the gap does not move the measured edge. Its
 medians are -0.04 px and 0.04 px.
 
+**Longitude origin.** The catalog's longitudes and phases count from the x axis of oops's ring
+frame, the ring plane's ascending node on the J2000 equator, and the production ring model
+reads them there. The scene counts longitude from the line where the ring plane meets the plane
+perpendicular to the line of sight to the ring center. The angle between the two is fixed for a
+frame: 46.3 degrees on ``N1867601758``, 12.7 on ``N1747232897``, and 19.3 on ``N1467344214``.
+The ring plane carries it as ``catalog_longitude_deg``, and ``ring_features_for_view`` subtracts
+it from each pericenter longitude, each radial mode's phase of number 1 or more, and each
+inclination mode's node, so an eccentric or perturbed edge lies where the production model puts
+it. A breathing mode's phase is a time phase and keeps its value. An integration test measures
+the Maxwell ringlet's inner edge on ``N1467344214`` (0.5 km per pixel, eccentric by 18.9 km),
+reading the production model's radius with the edge's modes: the median is 0.03 px and the
+90th percentile of the residual is 0.11 px. Without the turn the 10th to 90th percentile of the
+residual runs from -0.50 px to +0.41 px.
+
 The ring plane is the plane through oops's own ring points. ``observed_ring_plane`` takes
 a grid of pixels 16 apart, asks oops for the distance along each line of sight to the ring
 plane (along the actual arrival direction, with the plane at the time the light left it),
@@ -6595,7 +6615,7 @@ optical-depth profile is stored for them.
 on a frame, so the generator measures one factor for each region of the main rings on the real
 frame (``spindoctor.sim.twin_ring_brightness.measure_ring_factors``), and it measures in the
 real frame's own units. A factor of 1 draws the table's albedo as it is. It draws a model of
-the frame from the twin's scene, with every region at a factor of 1, with the camera's PSF and without stars, noise, cosmic rays, or artifacts, and
+the frame from the twin's scene, with every region at a factor of 1, with the camera's PSF and without stars (the faint-star sky included), noise, cosmic rays, or artifacts, at the catalog's ring epoch, and
 through the same camera map as the twin, so the planted pointing error lands in the model as it
 does in the twin. A second drawing leaves the rings out. Both come through the camera's
 detector chain, so the model is in the units of the real frame, whether that is calibrated
@@ -6606,14 +6626,16 @@ biweight weights after the real frame's background, the median over the pixels w
 model draws no ring, is removed.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real
-frame, is not a point-like outlier, is clear of every body, and has a model of at least 5
-percent of the region's largest. A point-like outlier, a star or a cosmic ray, exceeds the
+frame, is not a point-like outlier, is clear of every body, is below the detector's ceiling in
+the model and in the real frame (a clipped plateau does not scale with the albedo), and has a
+model of at least 5 percent of the region's largest. A point-like outlier, a star or a cosmic ray, exceeds the
 median of its 5 by 5 neighbors by more than 5 sigma and by more than half that median, and
 it is grown by 2 pixels. A body's light is the drawing without rings above its sky level by
 more than 1 percent of the rings' median, grown by the margin below, which includes the planet's disc
 and its wings. A clean pixel also lies at least 3 pixels from the region's radial boundaries
-and from any pixel that fails the model's 5 percent floor, which leaves out the narrow
-features and the shadow's edge. When the frame has no navigation record, the pointing error is
+and from any pixel of the region that fails the model's 5 percent floor, which leaves out the
+narrow features and the shadow's edge. The margin does not grow around the pixels the data
+exclude (outliers, bad pixels, bodies), which have their own grown masks. When the frame has no navigation record, the pointing error is
 unknown, and the margin is 25 pixels. The radius of each pixel is read at the pixel shifted
 by the planted offset, and the margin covers the small difference from the camera turn.
 

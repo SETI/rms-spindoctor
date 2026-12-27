@@ -35,6 +35,7 @@ from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.render.detector.params import calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.idealized import SceneSun
+from spindoctor.sim.scene.ring_catalog import catalog_ring_features
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.scene.validate import parse_body, parse_scene, validate_sim_params
 from spindoctor.sim.shared.body_view import sight_turn
@@ -932,6 +933,64 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
         )
         assert measured.kept > 200
         assert abs(float(np.median(measured.residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> None:
+    """The Maxwell ringlet's inner edge, 19 km eccentric, is within 0.1 px of the model's.
+
+    The frame is ``N1467344214``, 0.5 km per pixel across the C ring, where the catalog's
+    longitudes, which count from the ring frame's x axis, differ from the scene's by 19
+    degrees.  The model's radius is oops's ring radius moved by the edge's modes, as the
+    production ring model moves it.
+    """
+    frame = RealFrame(dataset='coiss_saturn', image='N1467344214')
+    real = load_real_frame(frame, config=DEFAULT_CONFIG)
+    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'C': 1.0}).scene
+    scene['stars'] = []
+    scene['artifacts'] = {'instrument_defaults': False}
+    system = scene['ring_system']
+    system['features'] = [f for f in system['features'] if not f['name'].endswith('-LOW')]
+    image, _meta = render_navigated_frame(scene, real)
+    rows, cols = (int(n) for n in real.data_shape_vu)
+    v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
+    backplane = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1)))
+    ring_key = real.oops_ring_key('SATURN')
+    assert ring_key is not None
+    catalog = catalog_ring_features(
+        'SATURN',
+        time=float(real.midtime),
+        ringlet_tau=1.0,
+        gap_tau=1.0,
+        edge_tau=1.0,
+        config=DEFAULT_CONFIG,
+    )
+    orbit = next(f for f in catalog.features if f['name'] == 'MAXWELL_RINGLET')['orbit']
+    seconds_per_day = 86400.0
+    radius = backplane.radial_mode(
+        backplane.standardize_backplane_key(backplane.ring_radius(ring_key)),
+        1,
+        scene['ring_epoch'],
+        orbit['ae_km'],
+        math.radians(orbit['long_peri_deg']),
+        math.radians(orbit['rate_peri_deg_per_day']) / seconds_per_day,
+        a0=orbit['a_km'],
+    )
+    values = np.asarray(radius.vals, dtype=np.float64)
+    measured = _edge_residuals_px(
+        image,
+        np.nan_to_num(values, nan=0.0),
+        orbit['a_km'],
+        axis=1,
+        min_gradient=0.02,
+        clip_level=_clip_level(scene, real),
+    )
+    assert measured.kept > 500
+    assert abs(float(np.median(measured.residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+    assert float(np.percentile(np.abs(measured.residuals), 90)) <= 3.0 * (
+        _EDGE_PLACEMENT_TOLERANCE_PX
+    )
 
 
 @REQUIRES_EXTERNAL_DATA
