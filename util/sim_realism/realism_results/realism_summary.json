@@ -1,5 +1,5 @@
 {
-  "code_commit": "7e9f6926dab7681d1d79a739464b0f58b0d61de0",
+  "code_commit": "6e0cf2d003f90165e30cf1c9d9070b7995b41860",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -3426,8 +3426,8 @@
           "n_sim_frames": 1,
           "real_iqr": 1.0,
           "support": "unsupported",
-          "w1": 0.140692,
-          "w1_normalized": 0.140692
+          "w1": 0.138611,
+          "w1_normalized": 0.138611
         }
       },
       "disc_profiles": {},
@@ -3475,7 +3475,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0302,
-          "sim_median": 0.0262729,
+          "sim_median": 0.026273,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3535,7 +3535,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.2523,
-          "sim_median": 1.12094,
+          "sim_median": 1.13611,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3547,7 +3547,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 2.20438,
-          "sim_median": 1.86359,
+          "sim_median": 1.91114,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3594,7 +3594,7 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.5193069946696347,
+          "median_residual_px": 0.5142697826619806,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
@@ -3607,22 +3607,22 @@
         },
         {
           "brightness_margin_mag": -1.9000932665595034,
-          "confidence": 0.7677244265559967,
+          "confidence": 0.7676790838092508,
           "detection_peak_ratio": 0.0,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
           "predicted_snr": 131.24002680845524,
-          "residual_px": 0.18189930220558032,
+          "residual_px": 0.18643956861970737,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9261025797122684,
+          "confidence": 0.9262509828851655,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.6107319919224323,
+          "median_pos_err_px": 0.6080523828646008,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.5692179850958556,
+          "residual_scatter_px": 0.5689197163183517,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -6395,5 +6395,5 @@
       }
     }
   },
-  "runtime_sec": 3894.8
+  "runtime_sec": 3690.8
 }
