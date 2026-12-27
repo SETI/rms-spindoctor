@@ -29,8 +29,12 @@ __all__ = [
 # distribution.
 _MAD_TO_SIGMA = 1.4826
 
-# The thinnest a resample border is, in pixels.  The border of a Voyager GEOMED frame is
-# at least 10 px thick on every side, and a lost line or a truncated line is 1 or 2 px.
+# The thinnest marker region, in pixels, taken as a resample border.  A lost line or a
+# truncated line is 1 or 2 px thick.  A Voyager GEOMED frame's border is mostly thicker.
+# Over the frames of util/reseau/results/extension_check.json, its median width in whole
+# lines is 7 to 21 px on most edges, but 0 to 3 px on the top edges of three cameras and the
+# left edge of one.  Where the border is thinner than this value, its pixels stay among the
+# covered pixels.
 BORDER_MIN_WIDTH_PX = 3
 
 # Percentiles reported for the signal distribution of each frame.

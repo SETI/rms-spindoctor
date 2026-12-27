@@ -878,7 +878,9 @@ def main() -> None:
     s.add_argument('out', type=Path)
     s.add_argument('--per-camera', type=int, default=40)
     s.add_argument('--workers', type=int, default=2, help='At most 4 on the holdings share')
-    r = sub.add_parser('response', help="Measure bright stars' light against its linear rate")
+    r = sub.add_parser(
+        'response', help="Measure bright stars' light against the camera's linear rate"
+    )
     r.add_argument('out_dir', type=Path)
     r.add_argument('--camera', choices=CAMERAS, required=True)
     r.add_argument('--filter', default='CLEAR')

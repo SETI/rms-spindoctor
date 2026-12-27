@@ -127,7 +127,7 @@ def test_a_source_near_a_frame_edge_keeps_its_flux(camera: str) -> None:
     """A Gaussian near each frame edge keeps its flux through the raw grid and back, to 3%.
 
     The sources sit just inside the covered border at three places along each edge.  The
-    measured range of the flux ratio is 0.975 to 1.028, from the bilinear resample of a
+    measured range of the flux ratio is 0.979 to 1.019, from the bilinear resample of a
     1.5 px Gaussian.
     """
     rmap = raw_grid_map(camera, 800, 1000)
@@ -184,7 +184,7 @@ def test_a_constant_plane_with_the_footprints_margin_resamples_to_one(camera: st
 
 
 def test_a_plane_cut_to_the_frame_loses_the_light_past_it() -> None:
-    """Without the margin, the wide angle camera's edge pixels see none of the frame."""
+    """Without the margin, the wide angle camera's edge pixels do not see any of the frame."""
     rmap = raw_grid_map('vgiss_2_wac', 800, 1000)
     plane = np.ones((1000, 1000))
     signal, _ = integrate_to_raw(plane, plane, rmap, factor=1)
@@ -211,7 +211,7 @@ def test_resampling_a_constant_raw_frame_fills_the_covered_pixels(rmap: RawGridM
 
 
 def test_resampling_leaves_the_border_at_the_fill(rmap: RawGridMap) -> None:
-    """A GEOMED pixel the raw frame does not cover takes the fill value."""
+    """A GEOMED pixel not covered by the raw frame takes the fill value."""
     out = resample_to_geomed(np.full((800, 800), 5.0), rmap, fill=-1.0)
     assert float(out[0, 0]) == -1.0
 
@@ -275,7 +275,7 @@ def test_the_downsample_leaves_a_subframe_on_its_own_grid() -> None:
 
 
 def test_the_downsample_leaves_a_camera_without_a_raw_grid_alone() -> None:
-    """A camera that states no raw grid keeps its detector grid."""
+    """A camera without a raw grid keeps its detector grid."""
     frame = _full_frame('generic', 64)
     downsample_to_detector(frame)
     assert frame.raw_grid is None
@@ -309,7 +309,7 @@ def test_the_telemetry_stage_resamples_a_raw_frame_to_the_product_grid() -> None
 
 
 def test_the_telemetry_stage_leaves_the_resample_border_at_the_marker() -> None:
-    """A product pixel the raw frame does not cover is the missing-data marker, 0."""
+    """A product pixel not covered by the raw frame is the missing-data marker, 0."""
     frame = _telemetry_frame({})
     apply_telemetry(frame)
     assert float(frame.signal[0, 0]) == 0.0
@@ -330,7 +330,7 @@ def test_the_reseau_scars_of_a_raw_frame_sit_at_its_raw_marks() -> None:
 
 
 def _border_pixels_are_the_marker(frame: SimFrame, rmap: RawGridMap) -> bool:
-    """Whether every product pixel the raw frame does not cover holds the marker, 0."""
+    """Whether every product pixel not covered by the raw frame holds the marker, 0."""
     return bool((frame.signal[~rmap.covered] == 0.0).all())
 
 
@@ -346,7 +346,7 @@ def test_line_garble_leaves_the_uncovered_border_at_the_marker() -> None:
 
 
 def test_pixel_spikes_leave_the_uncovered_border_at_the_marker() -> None:
-    """Spiked pixels are covered ones, and the record lists only pixels the mode changed."""
+    """Spiked pixels are covered, and the record lists only the pixels changed by the mode."""
     frame = _telemetry_frame({'pixel_spikes': {'expected_events': 4000.0}})
     rmap = frame.raw_grid
     assert rmap is not None
@@ -382,7 +382,7 @@ def _stray_frame() -> SimFrame:
 
 
 def test_stray_light_covers_the_raw_footprints_past_the_frame() -> None:
-    """The covered pixels at the top edge match the field, with no dark edge.
+    """The covered pixels at the top edge match the field and are not dark.
 
     A raw pixel at the edge averages the planes over a footprint that reaches 7 px past
     the frame, so a field that stopped at the frame would leave it half dark.  Measured

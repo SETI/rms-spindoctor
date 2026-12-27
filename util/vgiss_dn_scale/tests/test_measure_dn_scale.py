@@ -212,7 +212,7 @@ def test_dark_pairs_count_sixty_frames_to_a_leading_clock_unit() -> None:
 
 
 def test_dark_pairs_leave_out_frames_far_apart_on_the_clock() -> None:
-    """Two frames 60 leading units (48 minutes) apart do not pair."""
+    """Two frames one leading clock unit (60 frames, 48 minutes) apart do not pair."""
     rows = [_dark_row('C1603000', '/a/C16030XX'), _dark_row('C1603100', '/a/C16031XX')]
     assert _dark_pairs(rows) == {}
 

@@ -1,4 +1,4 @@
-"""Measure the archive's DESPIKE step on RAW against CLEANED products of Voyager 2 star frames.
+"""Measure the archive's DESPIKE step from the RAW and CLEANED Voyager ISS products.
 
 Usage::
 
@@ -12,15 +12,15 @@ frames of each camera (see Frames below).
 
 **Candidates.**  A pixel is a candidate when it exceeds both of its horizontal neighbors (the
 pixels before and after it on its line) in the RAW product; its margin ``m`` is its DN less the
-larger of the two.  The horizontal neighbors are the ones the cleaning responds to: the margin
-over the vertical neighbors predicts a change far less well (:func:`feature_auc`).  A pixel
-within :data:`RESEAU_MASK_PX` of a reseau mark (``*_RESLOC.TAB``), a pixel that reads 0, and a
-pixel the cleaning changes in at least :data:`BLEMISH_FRACTION` of a camera's frames (a standard
+larger of the two.  The cleaning responds to the horizontal neighbors.  The margin over the
+vertical neighbors predicts a change far less well (:func:`feature_auc`).  A pixel within
+:data:`RESEAU_MASK_PX` of a reseau mark (``*_RESLOC.TAB``), a pixel that reads 0, and a pixel
+changed by the cleaning in at least :data:`BLEMISH_FRACTION` of a camera's frames (a standard
 blemish, removed by an earlier step) are left out.  The cleaning changed a pixel when its CLEANED
 value is more than :data:`CHANGE_DN` below its RAW value, which leaves out the one-DN edits of
 other steps.
 
-**Rule.**  Over the camera's frames, the fraction of candidates the cleaning changed is
+**Rule.**  Over the camera's frames, the fraction of candidates changed by the cleaning is
 tabulated by ``m`` and fitted by ``Pmax / (1 + exp(-(m - m50) / width))``
 (:func:`fit_logistic`).  The fraction of changed pixels whose CLEANED value is the rounded mean
 of their two RAW horizontal neighbors measures the replacement.  No threshold in DN separates
@@ -37,7 +37,7 @@ exposures; its stars are not measured.
 the peak and 6 px aperture sum above the sky in each product (the measures of
 ``util.star_photometry.voyager_iss_star_psf.response_star``).  The result is tabulated by the
 star's RAW peak.  A star's change is also predicted by applying the fitted rule to the RAW
-pixels within 2.5 px, so that the rule is checked against the damage it is meant to explain.
+pixels within 2.5 px.  The prediction tests the rule against the observed damage to stars.
 
 Outputs in ``--out-dir``: ``despike.json`` and ``despike_stars.csv``.
 """
@@ -84,8 +84,8 @@ MIN_FRAMES_FOR_BLEMISH = 8
 #: The radius, in raw pixels, within which a changed pixel counts as damage to a star.
 STAR_CORE_PX = 2.5
 
-#: A pixel the cleaning lowers by more than this many DN is changed by it, which leaves out the
-#: one-DN edits of other steps.
+#: The drop, in DN, from a pixel's RAW to its CLEANED value above which the cleaning changed
+#: the pixel.  It leaves out the one-DN edits of other steps.
 CHANGE_DN = 1.5
 
 #: Edges of the bins of a star's RAW peak above the sky, in DN.
@@ -131,7 +131,7 @@ def margin(raw: np.ndarray) -> np.ndarray:
 
 
 def changed_pixels(raw: np.ndarray, cleaned: np.ndarray) -> np.ndarray:
-    """The pixels the cleaning lowered by more than ``CHANGE_DN``."""
+    """The pixels whose CLEANED value is more than ``CHANGE_DN`` below their RAW value."""
     return raw - cleaned > CHANGE_DN
 
 
@@ -143,7 +143,8 @@ def fit_logistic(m: np.ndarray, changed: np.ndarray) -> dict[str, float]:
         changed: Whether the cleaning changed each.
 
     Returns:
-        ``p_max``, ``m50_dn`` (the margin changed half as often as the plateau), and ``width_dn``.
+        ``p_max``, ``m50_dn`` (the margin at which the probability of a change is half the
+        plateau), and ``width_dn``.
     """
 
     def negative_log_likelihood(params: np.ndarray) -> float:

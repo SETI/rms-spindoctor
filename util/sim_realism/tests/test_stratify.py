@@ -11,7 +11,7 @@ from util.sim_realism.dynamic_range import (
     stratify_by_exposure,
 )
 
-# A marker no pixel carries: a frame without a border.
+# A marker value that no pixel holds, so the frame has no border.
 NO_MARKER = float('nan')
 
 
@@ -121,7 +121,7 @@ def test_a_zero_region_inside_the_frame_stays_covered() -> None:
 
 
 def test_the_covered_mask_drops_only_the_marker_region_at_the_edge() -> None:
-    """A border component is excluded; an interior component of the marker is kept."""
+    """A marker component at the border is excluded, and one in the interior is kept."""
     image = _bordered_frame()
     image[30:32, 30:32] = 0.0
     mask = covered_pixel_mask(image, 0.0)
@@ -131,7 +131,7 @@ def test_the_covered_mask_drops_only_the_marker_region_at_the_edge() -> None:
 
 
 def test_a_frame_without_the_marker_loses_no_pixel() -> None:
-    """A frame carrying no pixel at the marker is wholly covered."""
+    """A frame without a pixel at the marker is wholly covered."""
     assert covered_pixel_mask(np.full((8, 8), 3.0), 0.0).all()
 
 

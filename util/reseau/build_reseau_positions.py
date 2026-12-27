@@ -27,18 +27,19 @@ raw 800 x 800 frame, ``raw_v_px`` and ``raw_u_px`` (the same indexing).  The two
 of each mark anchor the simulator's resample between the raw and GEOMED grids.  The program prints
 the frames read and each camera's spread of the marks about their medians.
 
-``--check-extension`` measures how far the archive's GEOMED frames are filled beyond the marks'
-hull, the region extended by the simulator's map with a thin-plate spline
-(:func:`spindoctor.sim.render.raw_grid.raw_grid_map`).  For each camera, over the same evenly
-spaced frames, it reads each ``*_GEOMED.IMG`` and records the width of the fill at each edge
-(the leading lines of the edge that hold one value), and compares the covered area of the
-simulator's map with it.  On the frames whose raw calibrated product is lit at its edges
-(at least 90% of the pixels of the outer three lines nonzero), it also counts the pixels
-outside the frame's own tiepoint hull that the hull alone would leave uncovered but the archive
-filled, and the pixels the spline map covers wrongly.  The record is written to
-``util/reseau/results/extension_check.json``.  The record also holds each camera's white-noise
-factor, the standard deviation over the map's covered area, 100 pixels in from the edges, of a
-unit-variance white-noise raw frame resampled through the map (the mean over 8 frames).
+``--check-extension`` measures how far the archive's GEOMED frames are filled beyond the
+marks' hull, the region extended by the simulator's map with a thin-plate spline
+(:func:`spindoctor.sim.render.raw_grid.raw_grid_map`).  For each camera, over the same
+evenly spaced frames, it reads each ``*_GEOMED.IMG`` and records the width of the fill at
+each edge: the number of lines at the edge that each hold a single value.  It compares the
+covered area of the simulator's map with those widths.  On the frames whose raw calibrated
+product is lit at its edges (at least 90% of the pixels of the outer three lines nonzero),
+it also counts two sets of pixels outside the frame's own tiepoint hull: the pixels filled
+by the archive that the hull alone would leave uncovered, and the pixels misclassified by
+the spline map.  The record is written to ``util/reseau/results/extension_check.json``.
+The record also holds each camera's white-noise factor: the standard deviation of a
+unit-variance white-noise raw frame resampled through the map (the mean over 8 frames),
+measured over the map's covered area 100 pixels in from the edges.
 """
 
 from __future__ import annotations
@@ -143,7 +144,10 @@ def build(holdings: Path, per_camera: int) -> tuple[dict[str, np.ndarray], dict[
 
 
 def _line_widths(lines: np.ndarray, *, lost: str) -> list[int]:
-    """The leading lines of each edge of a 2-D array that hold one value, or no covered pixel.
+    """The number of border lines at each edge of a 2-D array.
+
+    A border line holds a single value (``lost='constant'``) or does not hold any covered
+    pixel (``lost='uncovered'``).
 
     Parameters:
         lines: The frame (``lost='constant'``) or the covered mask (``lost='uncovered'``).

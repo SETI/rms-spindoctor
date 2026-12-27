@@ -572,13 +572,16 @@ def test_a_tile_cell_beyond_the_ceiling_or_code_step_stays_out_of_the_sky_spectr
     ceiling = _dark_sky_ceiling_level('coiss_calib_nac')
     assert ceiling is not None
     if limit == 'dark_sky_ceiling':
-        # Kept means end at the ceiling, whose band reaches 5.9e-5 past it.
+        # Kept means end at the ceiling.  Their band (1.4826 times the median absolute
+        # deviation of the kept means) reaches 3.0e-5 past it.
         kept_means = [ceiling + 2e-5 * (i - 4) for i in range(5)]
         bad_mean = ceiling + 3e-5
         code_steps = None
     else:
-        # Kept means are at levels of 21 to 25 DN, whose band reaches 6.5e-4 past the
-        # bias; a cell at 26.2 DN lies in the 5 DN steps.
+        # Kept means are at levels of 21 to 25 DN.  Their band (1.4826 times the median
+        # absolute deviation of the kept means) reaches 6.5e-4 past the bias.  A cell at
+        # 26.2 DN lies in that band, but it fails the code step test, because the table's
+        # steps are 5 DN apart above 25 DN.
         kept_means = [_REF + 1e-4 * (i + 1) for i in range(5)]
         bad_mean = _REF + 6.2e-4
         code_steps = replace(
@@ -599,7 +602,7 @@ def test_a_calibrated_frame_that_is_not_resampled_has_no_border_marker() -> None
 
 
 def _scattered_sky_frame() -> np.ndarray:
-    """A flat noisy 128-px frame whose darkest quarter of patches forms no aligned square.
+    """A flat noisy 128-px frame whose four darkest patches do not form an aligned square.
 
     The patch grid is 4 x 4; the four darkest patches sit at the even rows and columns,
     so no two of them are neighbors.

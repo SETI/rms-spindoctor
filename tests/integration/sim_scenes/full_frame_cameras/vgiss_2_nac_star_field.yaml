@@ -24,11 +24,11 @@ exposure_sec: 0.48
 # 31.0 raw DN per unit I/F), against the 167 and 115 raw DN of the real frame.
 # The scene turns on the despike (the camera's measured rule).  The chain
 # broadens a bright star's core with its brightness and keeps the star's light
-# (the camera's star_broadening), and the V 3.86 star reaches the vidicon's
-# full scale on the raw grid, because the camera's zero point draws more light
-# than the real narrow angle stars hold (an open item of the Voyager ISS chapter),
-# so that star peaks above the real one.  The scene states the
-# Sun distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
+# (the camera's star_broadening).  The V 3.86 star reaches the vidicon's full
+# scale on the raw grid, because the camera's zero point draws more light than
+# the real narrow angle stars hold (an open item of the Voyager ISS chapter).
+# That star therefore peaks above the real one.  The scene states the Sun
+# distance of C1205021, 30.359 AU, the spacecraft's distance at the frame's
 # midtime (Voyager 2 near Neptune).  At this CLEAR frame's 0.48 s the camera's DN
 # scale is 316 raw DN per unit I/F at the 9.5 AU reference and 31.0 at that
 # distance.
@@ -43,7 +43,7 @@ exposure_sec: 0.48
 # medium tier on 13 and high tier on 11 (confidence 0.93 to 0.94).  On the
 # committed draw the star-field fit locks on 6 of 13 predicted stars at
 # confidence 0.93, as on the real frame, and the refinement carries the answer
-# on 6 stars.  Without the roll the committed draw lands 0.12 px off, against
+# on 6 stars.  Without the roll, the committed draw lands 0.12 px off, against
 # 0.16 px with it.
 artifacts:
   instrument_defaults: true

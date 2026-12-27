@@ -188,7 +188,7 @@ def test_a_star_broadening_slope_that_is_not_positive_is_refused(tmp_path: Path)
 
 @pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
 def test_a_voyager_1_entry_states_no_star_broadening(name: str) -> None:
-    """A Voyager 1 camera's point-source response is unmeasured, so its entry draws none."""
+    """Voyager 1's point-source response is unmeasured, so its entries have no broadening."""
     vidicon = load_instrument_catalog().entry(name).detector.vidicon
     assert vidicon is not None
     assert vidicon.star_broadening is None

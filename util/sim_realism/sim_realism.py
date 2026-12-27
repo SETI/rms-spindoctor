@@ -552,8 +552,8 @@ def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None
 
     A real frame and its twin share the matched sim instrument, so the two sides are
     judged alike.  The product has a border when the camera is read out on a raw grid
-    resampled by the archive (the simulator's raw-grid map, which the camera states in
-    its vidicon chain; the real frame is that archive product).
+    resampled by the archive.  The camera states that raw grid in its vidicon chain (the
+    simulator's raw-grid map), and the real frame is that archive product.
 
     Parameters:
         obs: The observation, whose camera block states the missing-data marker.
@@ -562,7 +562,7 @@ def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None
     Returns:
         The camera's marker for a calibrated product resampled from a raw grid.  None
         for a product without a resample border: raw counts, where a pixel at the marker
-        value is a valid reading, and a calibrated frame the archive does not resample.
+        value is a valid reading, and a calibrated frame not resampled by the archive.
     """
     if resolve_data_units(instrument) != 'calibrated_if':
         return None

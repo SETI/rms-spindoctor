@@ -316,8 +316,9 @@ def _sky_psd_tiles(
     are ranked by their brightest patch, and up to four of the darkest are
     measured.  Each spectrum is normalized to unit total power, because sky_sigma
     measures the amplitude.  :func:`add_sky_samples` keeps a tile only when its
-    brightest patch lies within the sky's patch-to-patch scatter of the kept level,
-    so that light from a ring or a limb beside one patch never reaches the spectrum.
+    brightest patch is no more than the kept patches' robust scatter above the
+    brightest kept patch.  This keeps most light from a ring or a limb beside one patch
+    out of the spectrum.
 
     Parameters:
         image: The frame in its native units.
@@ -370,7 +371,7 @@ def extract_pixel_samples(
         marker_value: The camera's missing-data marker, possibly NaN, for a
             calibrated product; None for raw counts, where the marker value is valid
             data.  The frame's floor and dynamic-range statistics leave out the
-            resample border, the marker region that reaches the frame's edge, and
+            resample border (the marker region that reaches the frame's edge).  They
             take every pixel when this is None.
 
     Returns:
@@ -444,10 +445,10 @@ def add_sky_samples(
         with_level: Whether the patches' levels above the frame's floor enter the
             pool.  A frame whose sky level is left out of the comparison adds its
             noise and spectrum only.
-        eligible: The test a patch passes to count as sky for the pair: the
-            instrument's dark-sky ceiling and the code step of a companding table.
-            Every cell of a tile passes it, or the tile stays out.  None accepts
-            every cell.
+        eligible: The test applied to each cell of a tile to count it as sky for the
+            pair: the instrument's dark-sky ceiling and the code step of a companding
+            table.  A tile enters only when every cell passes.  None accepts every
+            cell.
     """
     sky = frame.sky
     if sky is None or not patches:
@@ -456,7 +457,8 @@ def add_sky_samples(
     if with_level:
         frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
     means = np.array([p.mean for p in patches])
-    # A cell within the sky's patch-to-patch scatter of the kept level is sky.
+    # A cell no more than the kept patches' robust scatter above the brightest kept patch
+    # is sky.
     ceiling = float(means.max() + 1.4826 * np.median(np.abs(means - np.median(means))))
     psd_curves = [
         power

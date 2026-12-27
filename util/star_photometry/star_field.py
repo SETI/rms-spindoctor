@@ -893,8 +893,8 @@ def kernel_star_image(
     middle = int(truncation_px) * int(oversample) + (oversample - 1) / 2.0
     if broadening_variance_px2 > 0.0:
         # The spread acts on the render grid, as the simulator's deposit does.  The response
-        # grows by the spread's reach on each side, so the light it carries past the
-        # response's edge stays in the image, and the origin moves with it.
+        # grows by the spread's reach on each side, so light carried past the response's
+        # edge by the spread stays in the image, and the origin moves with it.
         taps = broadening_kernel(broadening_variance_px2 * int(oversample) ** 2)
         reach = (len(taps) - 1) // 2
         response = np.pad(response, reach)

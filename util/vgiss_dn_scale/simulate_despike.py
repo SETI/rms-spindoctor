@@ -9,16 +9,16 @@ of a camera's isolated stars with a changed pixel within 2.5 raw pixels of the c
 light the step leaves, by bin of the star's raw peak above the sky.  This tool puts the same
 questions to the simulator's stars, so the two can be compared.
 
-For each camera it renders full-frame scenes of identical stars on a grid (one scene per
-level of brightness, at random sub-pixel positions), stopping the render where the archive's
-despike acts: after the detector stage, on the camera's 800 by 800 raw grid, in DN.  It then
-applies the camera's despike mode to a copy of that frame and measures each star as the real
-measurement does, on the frame before and after the step (``response_star`` of
-``util.star_photometry.voyager_iss_star_psf``, the changed-pixel rule of
-``measure_despike.changed_pixels``), tabulated by the same bins of the raw peak.  The levels
-are chosen from a first render of a star of a stated total flux, from the rule that a faint star's
-peak is proportional to its flux, so that they span the peaks :data:`TARGET_PEAKS_DN`.  Grid
-positions within :data:`RESEAU_CLEAR_PX` of a reseau mark are left out.
+For each camera, the tool renders full-frame scenes of identical stars on a grid, one scene
+per level of brightness, at random sub-pixel positions.  The render stops where the archive's
+despike acts: after the detector stage, on the camera's 800 by 800 raw grid, in DN.  The tool
+applies the camera's despike mode to a copy of that frame.  It measures each star on the frame
+before and after the step, as the real measurement does (``response_star`` of
+``util.star_photometry.voyager_iss_star_psf``, and the changed-pixel rule of
+``measure_despike.changed_pixels``).  The stars are tabulated by the same bins of the raw peak.
+The levels of brightness span the peaks :data:`TARGET_PEAKS_DN`.  They are scaled from a first
+render of a star of a stated total flux, by the rule that a faint star's peak is proportional
+to its flux.  Grid positions within :data:`RESEAU_CLEAR_PX` of a reseau mark are left out.
 
 Outputs in ``--out-dir``: ``despike_simulated.json``.
 """
@@ -63,9 +63,9 @@ from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 #: The cameras measured.
 CAMERAS = ('vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac')
 
-#: The raw peaks above the sky, in DN, the levels of brightness aim for, by the linear rule.  A
-#: bright star's core broadens, so its peak falls below the aim; the last two levels reach the
-#: bins of 100 DN and more on the cameras whose stars broaden most.
+#: The raw peaks above the sky, in DN, aimed for by the levels of brightness under the linear
+#: rule.  A bright star's core broadens, so its peak falls below the aim.  The last two levels
+#: reach the bins of 100 DN and more on the cameras whose stars broaden most.
 TARGET_PEAKS_DN = (12.0, 20.0, 28.0, 40.0, 55.0, 80.0, 120.0, 160.0, 220.0)
 
 #: The total flux, in DN, of a star of the first render, which sets the scale of the levels.
@@ -140,8 +140,8 @@ def _positions(rng: np.random.Generator, camera: str) -> Any:
         camera: The instrument entry's name.
 
     Returns:
-        The scene positions and the raw positions the stars are drawn at, of the stars the
-        raw frame covers.
+        The scene positions of the stars covered by the raw frame, and the raw positions at
+        which they are drawn.
     """
     rmap = raw_grid_map(camera, RAW_SIZE_PX, GEOMED_SIZE_PX)
     axis = np.arange(GRID_MARGIN_PX, 1000 - GRID_MARGIN_PX, GRID_SPACING_PX, dtype=np.float64)
@@ -209,7 +209,7 @@ def _measure_level(
 
 
 def _summarize(rows: list[dict[str, float]]) -> list[dict[str, Any]]:
-    """Per bin of raw peak: stars, fraction changed, and the light the changed stars keep."""
+    """Per bin of raw peak: stars, fraction changed, and the light kept by the changed stars."""
     bins = []
     for low, high in itertools.pairwise(PEAK_EDGES_DN):
         use = [r for r in rows if low <= r['peak_dn'] < high]

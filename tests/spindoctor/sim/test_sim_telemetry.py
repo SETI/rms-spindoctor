@@ -935,7 +935,7 @@ def test_despike_leaves_a_margin_below_the_measured_bound_alone() -> None:
 
 
 def test_despike_leaves_a_pixel_beside_a_lost_neighbor_alone() -> None:
-    """A neighbor holding the missing-data marker is not light, so the pixel is no candidate."""
+    """A neighbor holding the missing-data marker is not light, so the pixel is not a candidate."""
     signal = np.full((_SIZE, _SIZE), 20.0)
     signal[10, 10] = 60.0
     signal[10, 9] = 0.0

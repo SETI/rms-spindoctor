@@ -205,7 +205,7 @@ def _field_with_extra(
 def test_the_frame_pixels_of_an_extended_field_are_the_frames_field(
     model: str, roll_deg: float
 ) -> None:
-    """The extra pixels leave the frame's field as a frame without them has it, bit for bit."""
+    """The frame's field is bit-identical with and without the extra pixels."""
     expected = np.zeros((32, 32), dtype=np.float64)
     apply_stray_light(expected, amplitude=0.5, direction_deg=30.0, model=model, roll_deg=roll_deg)
     extended = _field_with_extra(32, model=model, roll_deg=roll_deg)

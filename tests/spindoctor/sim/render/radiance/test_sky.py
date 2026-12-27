@@ -164,8 +164,8 @@ def test_a_flat_law_loses_its_stars_to_a_limit_at_the_cutoff() -> None:
     assert float(plane.sum()) == 0.0
 
 
-# A broadening whose onset a magnitude-0 star of the test zero point is well above: its
-# variance is 19.6 px squared, a sigma of 4.4 px.
+# A broadening whose onset lies well below the peak of a magnitude-0 star at the test zero
+# point.  Its variance for that star is 19.6 px squared, a sigma of 4.4 px.
 _BROADENING = CoreBroadening(peak_dn_per_flux=1.0, onset_peak_dn=20.0, slope_px2_per_dn=0.02)
 _LIGHT = (_BROADENING, 1000.0, 1.0)
 
@@ -212,7 +212,7 @@ def test_the_tiles_drawn_reach_as_far_as_the_brightest_star_is_broadened(
     real = sky_module._tile_stars
 
     def spy(size: Any, reach_v: Any, reach_u: Any, **kwargs: Any) -> Any:
-        """Record the range the tiles must cover."""
+        """Record the range to be covered by the tiles."""
         reaches.append((reach_v, reach_u))
         return real(size, reach_v, reach_u, **kwargs)
 

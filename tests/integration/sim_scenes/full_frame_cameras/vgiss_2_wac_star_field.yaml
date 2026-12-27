@@ -38,11 +38,11 @@ exposure_sec: 0.48
 # The fused answer lands 1.03 to 1.36 px off over 24 distinct draws, at medium
 # tier (confidence 0.67 to 0.72), within 1.9 of its reported sigmas.  The
 # refinement carries it on 6 stars.  The two-star match lands 0.03 to 0.98 px
-# off on 20 draws and 35.2 px off on 4, which the fused answer does not follow, and
-# the star-field fit, locking on 3 stars by its wide-offset lock, 0.11 to 0.57
-# px off.  Without the roll the committed draw lands 0.15 px off, against 1.30
-# px with it.  That is the error held by the tolerance; a lost
-# twist passes the tolerance and fails the baseline.
+# off on 20 draws and 35.2 px off on 4, and the fused answer does not follow
+# those 4.  The star-field fit locks on 3 stars by its wide-offset lock and
+# lands 0.11 to 0.57 px off.  Without the roll, the committed draw lands 0.15
+# px off, against 1.30 px with it.  The tolerance holds that 1.30 px error.  A
+# lost twist passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
   despike: {probability: 1.0}

@@ -60,10 +60,10 @@ Both go to ``response.json``.
 
 **Read noise.**  ``--read-noise`` measures each camera's vidicon read noise on pairs of the
 archive's dark frames (``TARGET_NAME`` DARK, shutter closed, low gain) taken in a row with one
-setting, on the RAW product, ahead of every resample.  The difference of a pair holds the
-noise of both frames and none of their shared structure.  A pair's per-line mean of the
-difference gives the line component and its remainder the pixel component
-(:func:`_pair_noise`); each is corrected for the 8-bit quantization of the two frames
+setting, on the RAW product, ahead of every resample.  The difference of a pair cancels the
+frames' shared structure and holds the noise of both frames.  The per-line mean of a pair's
+difference gives the line component, and the remainder gives the pixel component
+(:func:`_pair_noise`).  Each is corrected for the 8-bit quantization of the two frames
 (:func:`_unquantized_sigma`) and written, with its spread over pairs, to ``read_noise.json``.
 """
 
@@ -504,9 +504,9 @@ def read_light_transfer(path: Path) -> dict[str, Any]:
 def _quantized_variance(sigma: float) -> float:
     """The variance of ``round(mu + n)`` for Gaussian ``n`` of ``sigma``, over a uniform ``mu``.
 
-    The two frames of a pair are digitized from the same stored charge, so a pair's difference
-    has twice this variance.  It is ``sigma**2 + 1/12`` for ``sigma`` near 1 and above, and falls
-    to 0 as ``sigma`` does.
+    The two frames of a pair share each pixel's mean level and have independent noise, so a
+    pair's difference has twice this variance.  The variance is ``sigma**2 + 1/12`` to within
+    1% for ``sigma`` above about 0.3 DN, and it falls to 0 as ``sigma`` does.
     """
     if sigma <= 0.0:
         return 0.0
