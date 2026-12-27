@@ -762,8 +762,9 @@ vgiss_2_nac:
       # and the vidicon chain, as in the fit.  Extended sources are not broadened.
       # The narrow angle light deficit is not drawn.  The light of this camera's stars in 6 px falls
       # to 0.52 to 0.54 of the catalog zero point's at a linear predicted peak of 300 to 700 DN, and
-      # to 0.28 above 700 DN.  The catalog zero point is 1.67 times the linear rate.  The open items
-      # of the developer guide's Voyager ISS chapter describe the deficit.
+      # to 0.28 above 700 DN.  In 6 px the catalog zero point's light is 1.67 times that of the
+      # camera's linear stars.  The open items of the developer guide's Voyager ISS chapter describe
+      # the deficit.
       star_broadening:
         linear_peak_dn_per_s_vmag0: 15515
         onset_peak_dn: 25.0

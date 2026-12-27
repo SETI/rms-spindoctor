@@ -1725,7 +1725,7 @@ marker, as on the real products. The entry states it as ``calibrated_sky_dn`` in
 
 The residual sits half a DN off the whole-DN grid, so it keeps every digitized pixel off
 0 at every exposure, filter, and distance, unless the vidicon read noise and banding
-(0.51 to 0.63 DN rms across the four cameras) take a sky pixel 1.5 DN down. In five
+(0.48 to 0.61 DN rms across the four cameras) take a sky pixel 1.5 DN down. In five
 archived frames, four Voyager 2 star frames from ``VGISS_8210`` and one Voyager 1 dark
 frame from ``VGISS_5101``, the central 800 by 800 pixels sit on a positive calibration
 residual between 6.6e-4 and 3.2e-2 I/F: the first percentile is above zero in every frame,
@@ -2304,13 +2304,13 @@ Open items
   broadening of a bright star's core, because no star frame of either camera locks, and a
   bright simulated star on them peaks above a real one.
 * The narrow angle light deficit is not drawn. The narrow angle stars between 300 and 700
-  DN predicted hold 0.52 to 0.54 of the catalog zero point's light in 6 pixels, the stars
-  above 700 DN hold 0.28, and the catalog zero point is 1.67 times the linear rate. A
-  broadened core cannot move that much light beyond 6 pixels, and the aperture sums cannot
-  separate light lost from light spread, so the broadening draws only the loss of peak and
-  keeps each star's light. A simulated bright narrow angle star holds more light than a
-  real one, and the V 3.86 star of ``vgiss_2_nac_star_field`` reaches the vidicon's full
-  scale on the raw grid.
+  DN predicted hold 0.52 to 0.54 of the catalog zero point's light in 6 pixels, and the
+  stars above 700 DN hold 0.28. In 6 pixels, the catalog zero point's light is 1.67 times
+  the light of the camera's linear stars. A broadened core cannot move that much light
+  beyond 6 pixels, and the aperture sums cannot separate light lost from light spread, so
+  the broadening draws only the loss of peak and keeps each star's light. A simulated
+  bright narrow angle star holds more light than a real one, and the V 3.86 star of
+  ``vgiss_2_nac_star_field`` reaches the vidicon's full scale on the raw grid.
 * The wide angle width law is least constrained above 373 DN predicted, where 11 stars
   fit, all at 517 to 628 DN. The law adds 1.2 px\ :sup:`2` at 628 DN. The star elongation
   fits' ``x0`` of about 180 to 200 DN (wide angle) and 220 to 280 DN (narrow angle) for
