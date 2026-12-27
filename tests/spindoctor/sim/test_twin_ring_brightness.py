@@ -176,13 +176,15 @@ def _measure(
     sky_level: float = 0.0,
     radius_start_km: float = _C_LOW,
     calls: list[tuple[str, ...]] | None = None,
+    every_rings: np.ndarray[Any, Any] | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
     The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
     ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The drawing
     without rings is ``without_rings``, or blank sky; the drawing without bodies is blank sky,
-    which holds ``sky_level`` everywhere.
+    which holds ``sky_level`` everywhere.  A drawing of every region is ``every_rings`` when
+    given, and ``with_rings`` otherwise.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(
@@ -194,7 +196,9 @@ def _measure(
         """No features, and a record of the regions asked for."""
         if calls is not None:
             calls.append(tuple(kw['factors']))
-        return RingFeatures(features=[], ring_epoch=1.0, notes=[])
+        return RingFeatures(
+            features=[{'region': region} for region in kw['factors']], ring_epoch=1.0, notes=[]
+        )
 
     monkeypatch.setattr(module, 'ring_features_for_view', features)
     blank = np.full_like(with_rings, sky_level)
@@ -205,7 +209,12 @@ def _measure(
         ring_system = model.get('ring_system')
         if ring_system is None:
             return blank, {}
-        return (with_rings if ring_system.get('features') is not None else planet_only), {}
+        drawn = ring_system.get('features')
+        if drawn is None:
+            return planet_only, {}
+        if every_rings is not None and len(drawn) == len(SATURN_RING_REGIONS):
+            return every_rings, {}
+        return with_rings, {}
 
     monkeypatch.setattr(module, 'render_navigated_frame', render)
     monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
@@ -378,9 +387,32 @@ def test_an_omitted_region_in_view_is_left_out_of_the_model_and_the_fit_is_repea
     result = _measure(
         monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls
     )
-    assert calls == [tuple(SATURN_RING_REGIONS), ('C',)]
+    assert calls == [tuple(SATURN_RING_REGIONS), ('C',), tuple(SATURN_RING_REGIONS)]
     assert result.factors['C'] == pytest.approx(0.5)
     assert 'B' not in result.factors
+
+
+def test_the_second_pass_reads_the_sky_away_from_an_omitted_region(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A saturated B ring, omitted on the second pass, is not read as the C ring's sky."""
+    model = _ring_frame(40.0)
+    model[:, 40:] = 0.0
+    every = model.copy()
+    every[:, 40:] = 40.0
+    real = 0.5 * every
+    real[:, 40:] = 30.0
+    start = SATURN_RING_REGIONS['B'][0] - 40.0
+    result = _measure(
+        monkeypatch,
+        with_rings=model,
+        real=real,
+        radius_start_km=start,
+        every_rings=every,
+        real_clip_dn=30.0,
+    )
+    assert 'B' not in result.factors
+    assert result.factors['C'] == pytest.approx(0.5)
 
 
 def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(

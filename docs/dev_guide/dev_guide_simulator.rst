@@ -6648,25 +6648,28 @@ frame's own units. A factor of 1 draws the table's albedo as it is. It draws a m
 from the twin's scene, with every region at a factor of 1, with the camera's PSF and without stars
 (the faint-star sky included), noise, cosmic rays, or artifacts, at the catalog's ring epoch, and
 through the same camera map as the twin, so the planted pointing error lands in the model as it
-does in the twin. A second drawing leaves the rings out. When a region in view is not measured, the sheet
-beside the omitted region differs from the one in that first model (the Huygens gap belongs to
-the Cassini Division, and its window reaches into the B ring), so the measured regions are
-drawn alone at a factor of 1 and fitted once more. A region that this second pass cannot measure
-is dropped, with a reason that names the pass, and there is no third pass. Both drawings come through the camera's detector
-chain, so the model is in the units of the real frame, whether that is calibrated I/F or raw DN,
-and any camera that the twin generator supports does not need a conversion. The renderer is linear
-in the albedo, so the region's factor is the one that scales the model to the real frame over the
-region's clean pixels, fitted through the origin with Tukey biweight weights after the real
-frame's background is removed. The fit starts from the median of the ratios of data to model, so
-that a quantized plateau, which leaves a residual scale of zero, gives the factor of the majority
-of the pixels. The background is the median of the real frame over its empty sky: the pixels
-farther than the margin below from every ring and every body that the model draws. The model's
-bodies are found against a third drawing, without a body or a ring system, which is the camera's
-own blank sky, so a planet that fills most of the frame is not read as sky. A frame with fewer
-than 500 such pixels of empty sky, which is a frame that rings fill, takes each region's
-background from the blank-sky drawing instead: the median of that drawing over the region's
-pixels. That background is the model's, so the real frame's own unmodeled offset, its pedestal
-and any stray light left out of the model, stays in the factor of such a frame.
+does in the twin. A second drawing leaves the rings out. When a region in view is not measured,
+the sheet beside the omitted region differs from the one in that first model (the Huygens gap
+belongs to the Cassini Division, and its window reaches into the B ring), so the measured
+regions are drawn alone at a factor of 1 and fitted once more. A region that this second pass
+cannot measure is dropped, with a reason stating the pass, and there is no third pass. The
+second pass reads the real frame's sky away from every region in view, the omitted ones
+included, since an omitted region still lights the real frame. Both drawings come through the
+camera's detector chain, so the model is in the units of the real frame, whether that is
+calibrated I/F or raw DN, and any camera that the twin generator supports does not need a
+conversion. The renderer is linear in the albedo, so the region's factor is the one that scales
+the model to the real frame over the region's clean pixels, fitted through the origin with Tukey
+biweight weights after the real frame's background is removed. The fit starts from the median of
+the ratios of data to model, so that a quantized plateau, which leaves a residual scale of zero,
+gives the factor of the majority of the pixels. The background is the median of the real frame
+over its empty sky: the pixels farther than the margin below from every ring and every body that
+the model draws. The model's bodies are found against a third drawing, without a body or a ring
+system, which is the camera's own blank sky, so a planet that fills most of the frame is not
+read as sky. A frame with fewer than 500 such pixels of empty sky, which is a frame that rings
+fill, takes each region's background from the blank-sky drawing instead: the median of that
+drawing over the region's pixels. That background is the model's, so the real frame's own
+unmodeled offset, its pedestal and any stray light left out of the model, stays in the factor of
+such a frame.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real frame,
 does not carry the camera's missing-data marker, is not a point-like outlier, is clear of every

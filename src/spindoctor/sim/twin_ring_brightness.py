@@ -411,7 +411,22 @@ def _fit_pass(
     # The real frame's pointing may differ from the model's by the margin, so a pixel near
     # the modeled rings or bodies may hold their light.
     quiet = _BACKGROUND_FRACTION * median_signal
-    drawn = _dilate((ring_signal > quiet) | (body_light > quiet), margin)
+    # The sky is read away from every region in view, drawn or not: a region the pass leaves
+    # out still lights the real frame, so its pixels are not sky.
+    sky_signal = ring_signal
+    if tuple(regions) != tuple(SATURN_RING_REGIONS):
+        every = ring_features_for_view(
+            time=time,
+            radii_km=radii_km,
+            factors=dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_FACTOR),
+            config=config,
+            catalog_longitude_deg=catalog_longitude_deg,
+        )
+        every_rings, _meta = render_navigated_frame(
+            _model_scene(scene, {'features': every.features}, every.ring_epoch), obs
+        )
+        sky_signal = every_rings - without_rings
+    drawn = _dilate((sky_signal > quiet) | (body_light > quiet), margin)
     empty = ~drawn & read
     empty &= ~_outliers(real)
     # The real frame's background is its detector pedestal and its sky, which the model's
@@ -478,7 +493,8 @@ def measure_ring_factors(
     The first pass draws every region.  The twin draws only the regions that are measured, and
     the sheet beside an omitted region is not the one that the first pass drew (the Huygens gap
     of the Cassini Division reaches into the B ring), so when some region in view is not
-    measured, the measured regions are drawn alone and fitted once more.  A region that the
+    measured, the measured regions are drawn alone and fitted once more.  That pass reads the
+    real frame's sky away from every region, the omitted ones included.  A region that the
     second pass cannot measure is dropped, and its reason names the pass.  There is no third
     pass.
 
