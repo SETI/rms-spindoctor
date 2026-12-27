@@ -5715,7 +5715,10 @@ A scene that wants a stated Sun elevation above the ring plane takes its Sun ang
 :func:`~spindoctor.sim.render.rings.shadows.sun_for_ring_elevation`. For a perspective view
 the function takes the camera's distance and the ring center's offset from the optical axis
 (``distance``, ``axis_dv``, and ``axis_du``), because that offset turns the ring pole in the
-camera's frame. A face-on ring whose center stands off the axis needs a phase angle equal to
+camera's frame. For an orthographic view the function takes the camera's angle per pixel and the
+same offset (``rad_per_px``, ``axis_dv``, and ``axis_du``): the renderer turns the stated Sun
+for the center's offset as it does a body's, and the function returns the boresight Sun that
+turns into the one at the wanted elevation. A face-on ring whose center stands off the axis needs a phase angle equal to
 the angle between the optical axis and the pole to stand the Sun on the pole. A phase angle
 the geometry cannot reach is moved to its nearer end, and the function returns the one it
 used.
@@ -6373,7 +6376,10 @@ for a point on the ring plane. For Saturn the point must lie within the span of 
 regions, the material that the stored profile covers, provided that the configuration holds
 the planet's ring catalog, whose gaps and ringlets the twin draws. A configuration without
 Saturn's catalog draws no rings, and the undrawn list names each region in view with that
-reason. For another planet the point must lie within the radii of its ring catalog. The ring plane fit, the radial bounds of the view, and the undrawn list
+reason. The same holds when Saturn's center stands behind the camera, as it can for a
+spacecraft inside the rings that looks outward: the flat camera projects only a center in
+front of it, so the twin draws no rings and the reason says that the planet is behind the
+camera. For another planet the point must lie within the radii of its ring catalog. The ring plane fit, the radial bounds of the view, and the undrawn list
 read the same footprint. Every ring key a twin writes is in km.
 
 The ring plane comes from oops at the midtime (see *Placement* below). The planet's apparent
@@ -6464,7 +6470,8 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   The two optical depths add up to the table's, and their weighted albedo is the table's.
   The region's factor scales both albedos. Each sheet's profile
   is the table's optical depth over the part of the region inside the view's radii, widened by
-  a quarter of the radial span and 200 km. The view's radii are those of the pixels sampled
+  a quarter of the radial span and 200 km. A region whose widened span holds fewer than two
+  distinct offsets at the profile's four-decimal precision draws no sheet. The view's radii are those of the pixels sampled
   every 16 pixels. The A ring's sheet starts on the orbit of the catalog's inner edge of the A
   ring, with its modes, so that edge lies where the navigator predicts it. The other regions'
   sheets are circular.
@@ -6658,7 +6665,9 @@ fixed level of its own, and it clips where the model does. A point-like outlier,
 median of its 5 by 5 neighbors by more than 5 sigma and by more than half that median, and
 it is grown by 2 pixels. A body's light is the drawing without rings above the blank-sky
 drawing by more than 1 percent of the rings' median, grown by the margin below, which includes
-the planet's disc and its wings. A clean pixel also lies at least 3 pixels from the region's radial boundaries
+the planet's disc and its wings. Every margin is a Euclidean distance, the same along a
+diagonal as along a row, so a mask grown or shrunk by it follows a diagonal ring edge as
+closely as a straight one. A clean pixel also lies at least 3 pixels from the region's radial boundaries
 and from any pixel of the region that fails the model's 5 percent floor, which leaves out the
 narrow features and the shadow's edge. The margin does not grow around the pixels the data
 exclude (outliers, bad pixels, bodies), which have their own grown masks. When the frame has no navigation record, the pointing error is
