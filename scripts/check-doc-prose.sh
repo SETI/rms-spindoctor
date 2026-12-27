@@ -53,6 +53,13 @@ if [[ ! -d docs || ! -f .claude/rules/doc_prose_style.md ]]; then
     exit 1
 fi
 
+# Every check matches with PCRE. A grep without -P would report no matches, which
+# reads as a clean result that was never checked.
+if ! printf 'a1\n' | grep -qP '\d' 2>/dev/null; then
+    echo 'check-doc-prose: FAILED -- grep does not support -P; install GNU grep (on macOS: brew install grep, then put its gnubin directory first on PATH)' >&2
+    exit 1
+fi
+
 SHOW_WARNINGS=0
 EXPLICIT=0
 DIFF_BASE=""
