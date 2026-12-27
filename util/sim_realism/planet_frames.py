@@ -58,7 +58,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -93,6 +93,7 @@ __all__ = [
     'classify',
     'clock_s',
     'coverage_table',
+    'curve_record',
     'epoch_in_windows',
     'measured_range',
     'measured_runs',
@@ -155,7 +156,11 @@ MEASUREMENT_RULE = (
     'when the bin has 5 that pass or its list ends.  The list carries only the bins of '
     f'{MIN_FRAMES_PER_BIN} or more candidate frames.'
 )
-"""How the frames of the ranked list are measured, written beside it in the selection."""
+"""How the frames of the ranked list are measured, written beside it in the selection.
+
+The fit output of :func:`curve_record` holds the measured set, each curve's frame
+identifiers, so the committed coefficients can be rebuilt from the record.
+"""
 
 MIN_RANGE_DEG = 15.0
 """The least phase range, one bin's width, a curve's longest run must span for its phase
@@ -365,11 +370,17 @@ def _bin_of(phase: float) -> int | None:
 
 
 def clock_s(frame: PlanetFrame) -> float | None:
-    """The frame's start time in seconds, None when the tables give none or an unreadable one."""
+    """The frame's start time in seconds, None when the tables give none or an unreadable one.
+
+    The tables give UTC, so a time without an offset is read as UTC and not as local time.
+    """
     try:
-        return datetime.fromisoformat(frame.time.rstrip('Z')).timestamp()
+        moment = datetime.fromisoformat(frame.time.rstrip('Z'))
     except ValueError:
         return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.timestamp()
 
 
 def _spread(
@@ -581,7 +592,8 @@ def coverage_table(
     """Group frames by planet, mission, camera, and filter and measure each group's coverage.
 
     Parameters:
-        frames: All the frames read for the planets.
+        frames: All the frames read for the planets.  A frame listed again under the same
+            mission and image identifier is counted once, the first listing.
         windows: The SPICE windows, read from the committed table when None.
         merge_cameras: Whether the groups ignore the camera, so that one filter's frames of every
             camera of a mission form one group, as Saturn's curves are measured on frames of
@@ -594,7 +606,11 @@ def coverage_table(
     """
     spans = spice_windows() if windows is None else windows
     groups: dict[tuple[str, str, str, str], list[PlanetFrame]] = defaultdict(list)
+    seen: set[tuple[str, str]] = set()
     for frame in frames:
+        if (frame.mission, frame.image_id) in seen:
+            continue
+        seen.add((frame.mission, frame.image_id))
         camera = 'all' if merge_cameras else frame.camera
         groups[(frame.body, frame.mission, camera, frame.filter_name)].append(frame)
     rows: list[CoverageRow] = []
@@ -711,6 +727,8 @@ class Curve:
             phase, and the number of bins.
         rejected: Each frame left out of the fits, with the reason.
         residuals: The frames' rms in ln I/F at the curve's exponent, by image ID.
+        measured_ids: Every frame offered to :func:`build_curve`, sorted, the full measured
+            set the curve was fitted from.
     """
 
     k: float
@@ -722,6 +740,32 @@ class Curve:
     runs: tuple[tuple[float, float, int], ...]
     rejected: dict[str, str]
     residuals: dict[str, float]
+    measured_ids: tuple[str, ...] = ()
+
+    @property
+    def curve_ids(self) -> tuple[str, ...]:
+        """The frames the bins' coefficients were built from, sorted, each once."""
+        return tuple(sorted({name for item in self.bins for name in item.image_ids}))
+
+
+def curve_record(curve: Curve) -> dict[str, Any]:
+    """The curve as a plain record for the fit output, with the frames it was built from.
+
+    Parameters:
+        curve: A curve from :func:`build_curve`.
+
+    Returns:
+        The curve's exponent, bins, and runs, with ``curve_ids``, the frames the bins were
+        built from, and ``measured_ids``, the full measured set, so that the committed
+        coefficients can be rebuilt from the record and the measured frames.
+    """
+    return {
+        'k': curve.k,
+        'bins': [asdict(item) for item in curve.bins],
+        'runs': [list(run) for run in curve.runs],
+        'curve_ids': list(curve.curve_ids),
+        'measured_ids': list(curve.measured_ids),
+    }
 
 
 FREE_K_MAX_PHASE_DEG = 120.0
@@ -791,7 +835,8 @@ def build_curve(
     its frames do not fit a phase dependence.
 
     Parameters:
-        frames: The measured frames.
+        frames: The measured frames.  A frame listed again under one image identifier counts
+            once, the first listing.
         initial_k: The exponent the frames are first tested at.
         min_spacing_s: The least time between two frames of a bin, in seconds, kept when the
             bin's valid frames allow it.
@@ -801,6 +846,10 @@ def build_curve(
     """
     rejected: dict[str, str] = {}
     free: list[float] = []
+    first: dict[str, CurveFrame] = {}
+    for item in frames:
+        first.setdefault(item.image_id, item)
+    frames = list(first.values())
     for item in frames:
         fit = fit_frame(item.pixels, initial_k)
         reason = frame_limit_reason(item.pixels, fit)
@@ -882,6 +931,7 @@ def build_curve(
         runs=run_ranges,
         rejected=rejected,
         residuals={name: fit.rms for name, fit in fits.items()},
+        measured_ids=tuple(sorted(item.image_id for item in frames)),
     )
 
 

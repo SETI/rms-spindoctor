@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import time
 import zlib
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,6 +33,7 @@ from util.sim_realism.planet_frames import (
     classify,
     clock_s,
     coverage_table,
+    curve_record,
     epoch_in_windows,
     main,
     measured_range,
@@ -1342,3 +1344,40 @@ def test_the_selection_file_carries_the_ranked_list_and_the_measurement_rule(
     payload = json.loads(out.read_text())
     assert payload['measurement_rule'] == MEASUREMENT_RULE
     assert len(payload['ranked']['JUPITER|VGISS|all|GREEN']) == 8
+
+
+def test_a_time_without_an_offset_is_read_as_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start time of 1989-06-28T00:00:00 is the same instant in any local zone."""
+    monkeypatch.setenv('TZ', 'America/Los_Angeles')
+    time.tzset()
+    try:
+        assert clock_s(_frame(time='1989-06-28T00:00:00.000')) == datetime(1989, 6, 28, tzinfo=UTC).timestamp()
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_a_frame_listed_twice_is_counted_once_by_the_coverage_table() -> None:
+    """Two listings of one mission and image identifier give one frame in the group."""
+    frames = _frames_at([15.0 + 1.5 * i for i in range(8)])
+    rows, _, ranked = coverage_table([*frames, frames[0], frames[3]], _WINDOWS)
+    assert rows[0].frames == 8
+    assert len(ranked[('JUPITER', 'VGISS', 'VG1 ISSWA', 'GREEN')]) == 8
+
+
+def test_a_frame_offered_twice_to_a_curve_is_fitted_once() -> None:
+    """The measured set of a curve lists each image identifier once."""
+    frames = _bin_frames(15.0, 3)
+    curve = build_curve([*frames, frames[1]])
+    assert curve is not None
+    assert curve.measured_ids == tuple(sorted(f.image_id for f in frames))
+
+
+def test_the_curve_record_carries_the_curve_and_measured_frame_identifiers() -> None:
+    """A fourth, rejected frame is in the measured set and outside the curve's frames."""
+    frames = [*_bin_frames(15.0, 3), _curve_frame('bad', 20.0, rank=3, margin=100.0)]
+    curve = build_curve(frames)
+    assert curve is not None
+    record = curve_record(curve)
+    assert record['measured_ids'] == sorted(f.image_id for f in frames)
+    assert record['curve_ids'] == ['15.0_0', '15.0_1', '15.0_2']
