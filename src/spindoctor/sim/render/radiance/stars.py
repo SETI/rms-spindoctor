@@ -859,7 +859,7 @@ def _render_one_star(
     # the hit-test width carries it: the star's bare flux gives the width it has where the
     # foreground leaves it open.
     broadened_variance = 0.0 if draw.broadening is None else draw.broadening.variance_px2(total)
-    sigma = float(np.hypot(grid.to_detector(draw.rendered_sigma), np.sqrt(broadened_variance)))
+    sigma = float(stable_hypot(grid.to_detector(draw.rendered_sigma), np.sqrt(broadened_variance)))
     half = float(max(grid.to_detector(draw.psf_half), int(np.round(3.0 * sigma))))
     return {
         'name': star.name,

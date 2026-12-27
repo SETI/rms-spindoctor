@@ -146,7 +146,7 @@ def test_the_hit_test_width_of_a_broadened_star_carries_its_added_variance() -> 
 
 
 def test_the_bare_deposit_without_a_foreground_matches_the_general_path() -> None:
-    """A star with no broadening and no foreground deposits the same through either path."""
+    """An unbroadened star in an open plane deposits the same through either path."""
     fast = np.zeros((30, 30))
     general = np.zeros((30, 30))
     for block in (1, 2):
