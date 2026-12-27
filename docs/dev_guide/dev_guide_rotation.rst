@@ -143,9 +143,11 @@ before the pass-1 ensemble checks which results agree. Unconverted, a shift meas
 and the ensemble would report a conflict that is not there. The agreed angle's
 uncertainty moves the converted offset by the measured point's distance from the
 boresight times the angle, so the conversion carries the angle's variance into the
-shift's covariance. That variance is the smallest single solver's: solvers often read the
-same features, as the star techniques read the same stars, and combining their variances
-as independent would count one measurement as several. A converted result keeps its own angle, ``0.0``, and its
+shift's covariance. That variance is the square of the solvers' sigmas averaged with the
+weights of the combined angle, which bounds the angle's variance however their errors are
+correlated: solvers often read the same features, as the star techniques read the same
+stars, and combining their variances as independent would count one measurement as
+several. A converted result keeps its own angle, ``0.0``, and its
 sentinel; only its shift and the shift's covariance change. A pass-2 result that could
 not measure a roll is converted with the same angle before the final ensemble.
 

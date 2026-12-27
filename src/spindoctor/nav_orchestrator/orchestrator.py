@@ -265,24 +265,25 @@ def _agreed_rotation(
     that reports angle ``0.0`` with the unobservable sentinel carries almost no weight,
     so on its own it does not make an angle agreed.
 
-    The variance returned with the angle is the smallest single solver's.  Solvers often
-    read the same features, as the star techniques read the same stars, so their errors
-    are shared, and the inverse of the summed weights would count one measurement as
-    several.
+    The variance returned with the angle is the square of the solvers' sigmas averaged
+    with the same weights, which bounds the weighted angle's variance whatever the
+    correlation between their errors.  Solvers often read the same features, as the star
+    techniques read the same stars, so their errors are shared, and the inverse of the
+    summed weights would count one measurement as several.
 
     Parameters:
         pass1_results: The pass-1 technique results.
         max_rotation_deg: The camera's ``max_rotation_deg``.
 
     Returns:
-        The agreed angle in radians and the smallest solver variance in square radians,
-        or ``None`` when the solvers measured none.
+        The agreed angle in radians and its variance bound in square radians, or
+        ``None`` when the solvers measured none.
     """
     viable = [r for r in pass1_results if not r.spurious]
     interior = [r for r in viable if not r.at_edge]
     total_weight = 0.0
     weighted_sum = 0.0
-    smallest_variance = math.inf
+    weighted_sigma_sum = 0.0
     for result in interior or viable:
         if (
             result.rotation_rad is None
@@ -291,15 +292,15 @@ def _agreed_rotation(
         ):
             continue
         variance = float(result.covariance_px2[2, 2])
-        smallest_variance = min(smallest_variance, variance)
         weight = 1.0 / variance
         total_weight += weight
         weighted_sum += weight * result.rotation_rad
+        weighted_sigma_sum += weight * math.sqrt(variance)
     if total_weight == 0.0:
         return None
     if 1.0 / math.sqrt(total_weight) >= math.radians(max_rotation_deg):
         return None
-    return weighted_sum / total_weight, smallest_variance
+    return weighted_sum / total_weight, (weighted_sigma_sum / total_weight) ** 2
 
 
 def _bodies_with_non_spurious_primary(

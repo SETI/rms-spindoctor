@@ -1982,15 +1982,19 @@ def test_agreed_rotation_is_the_solvers_weighted_angle() -> None:
     assert agreed[0] == pytest.approx(0.03)
 
 
-def test_agreed_rotation_variance_is_the_smallest_solver_variance() -> None:
-    """Solvers that may share features do not shrink the angle variance below the best one."""
+def test_agreed_rotation_variance_is_the_square_of_the_weighted_sigma() -> None:
+    """The variance bound averages the solvers' sigmas with their weights, then squares.
+
+    The weights are 1e6 and 0.5e6, so the sigmas 1e-3 and sqrt(2) * 1e-3 average to
+    (2 + sqrt(2)) / 3 * 1e-3.
+    """
     solvers = [
         replace(_pass1_result('_SolverA', 1.0e-6), rotation_rad=0.02),
         replace(_pass1_result('_SolverB', 2.0e-6), rotation_rad=0.05),
     ]
     agreed = _agreed_rotation(solvers, 5.0)
     assert agreed is not None
-    assert agreed[1] == pytest.approx(1.0e-6)
+    assert agreed[1] == pytest.approx(((2.0 + np.sqrt(2.0)) / 3.0 * 1.0e-3) ** 2)
 
 
 def test_agreed_rotation_sets_an_at_edge_solver_aside() -> None:
