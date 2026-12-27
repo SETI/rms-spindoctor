@@ -537,47 +537,108 @@ of the GEOMED product and of each camera's block, so a simulated frame is in I/F
 
 **Realism match.** The match compares each camera with its own library frames
 (the 2026-12-26 record in ``util/sim_realism/realism_results/``). The two
-entries without a library frame have no row.
+entries without a library frame have no row. The ``vgiss_1_wac`` row uses two Saturn
+frames. The ``vgiss_2_nac`` row uses one star field, taken 30.4 AU from the Sun. Its
+matched scene sets the frame's own Sun distance, and the vidicon DN scale follows it.
 
-* ``vgiss_1_wac``, two Saturn frames. The simulated sky noise is 1.4e-3 I/F against 1.7e-3
-  real (W1/IQR 0.88, over 422 simulated and 409 real sky patches), the sky level above the
-  floor is 4.4e-3 against 6.1e-3 I/F (W1/IQR 1.15), and the noise at signal is 1.3e-3
-  against 2.1e-3 I/F (W1/IQR 2.1). One of the two frames is filled by Saturn's cloud deck,
-  so its darkest quarter of tiles is cloud. The fraction of constant rows, which on these
-  frames are the rows of the product's resample border, is 1.6e-2 simulated against 1.4e-2
-  real.
-* ``vgiss_2_nac``, one star field, taken 30.4 AU from the Sun. The matched scene sets the
-  frame's own Sun distance, and the vidicon DN scale follows it. The simulated sky noise
-  is 1.1e-2 I/F against 6.9e-3 real (W1/IQR 2.9, over 207 simulated and 203 real sky
-  patches), the sky level above the floor is 3.1e-2 against 2.1e-2 I/F (W1/IQR 1.5), and
-  the noise at signal is 1.1e-2 against 9.0e-3 I/F (W1/IQR 1.2). The simulated sky is
-  about 1.5 times as noisy as the real one (sigma ratio 1.53 on the frame). The fraction
-  of constant rows, the rows of the product's resample border, is 1.7e-2 simulated against
-  1.6e-2 real. The realism match's star cutouts are its own, separate from the kernel
-  fit's under PSF kernel below: the real frame gives 6 (EE50 median 1.25 px), and its
-  matched frame, which holds the field's catalog stars, gives 6 (1.14 px). One frame pair
-  leaves the PSF unconstrained. On the real frame the star-field fit locks at 0.95 on 7 of
-  19 predicted stars, and on the matched frame at 0.94 on 8 of 8.
+The table gives the median of each statistic on the simulated and the real frames.
+W1/IQR is the Wasserstein distance between the simulated and the real distributions,
+divided by the real distribution's interquartile range. A value near 1 means the
+simulated distribution is displaced by about one real interquartile range. The patch
+counts are simulated over real.
 
-The simulated sky noise is 1.4e-3 I/F on the wide angle camera and 1.1e-2 on the narrow
-angle camera, against 1.7e-3 and 6.9e-3 real. The real narrow angle frame's sky is about
-four times as noisy as the wide angle frames'. The read noise of each simulated camera is
-measured on that camera's raw dark frames (see Read noise below), and the realism match
-does not set it. The real frames are resampled from the 800 by 800 raw grid onto the 1000
-by 1000 GEOMED grid, which correlates neighboring pixels. The simulator draws the matched
-scenes as full frames on the raw grid and resamples them the same way (see Raw grid). The
-paired-difference estimate of the sky noise therefore reads the correlated noise on both
-sides. The simulated sky noise is 0.80 times the real wide angle frames' and 1.5 times the
-real narrow angle frame's.
+.. list-table::
+   :header-rows: 1
+   :widths: 22 9 9 8 9 9 9 8 9
+
+   * - Statistic
+     - ``vgiss_1_wac`` simulated
+     - Real
+     - W1/IQR
+     - Patches
+     - ``vgiss_2_nac`` simulated
+     - Real
+     - W1/IQR
+     - Patches
+   * - Sky noise (I/F)
+     - 1.4e-3
+     - 1.7e-3
+     - 0.88
+     - 422 / 409
+     - 1.1e-2
+     - 6.9e-3
+     - 2.9
+     - 207 / 203
+   * - Sky level above the floor (I/F)
+     - 4.4e-3
+     - 6.1e-3
+     - 1.15
+     - 422 / 409
+     - 3.1e-2
+     - 2.1e-2
+     - 1.5
+     - 207 / 203
+   * - Noise at signal (I/F)
+     - 1.3e-3
+     - 2.1e-3
+     - 2.1
+     - 1260 / 1224
+     - 1.1e-2
+     - 9.0e-3
+     - 1.2
+     - 619 / 606
+   * - Constant-row fraction
+     - 1.6e-2
+     - 1.4e-2
+     - --
+     - --
+     - 1.7e-2
+     - 1.6e-2
+     - --
+     - --
+   * - Near-floor fraction
+     - 0.072
+     - 0.032
+     - --
+     - --
+     - 0.093
+     - 0.039
+     - --
+     - --
+   * - p95 - p50 spread (I/F)
+     - 3.7e-3
+     - 7.2e-3
+     - --
+     - --
+     - 2.7e-2
+     - 2.9e-2
+     - --
+     - --
+
+* One of the two ``vgiss_1_wac`` frames is filled by Saturn's cloud deck, so its darkest
+  quarter of tiles is cloud.
+* On these frames the constant rows are the rows of the product's resample border.
+* The realism match finds its own stars on the ``vgiss_2_nac`` frames. They are not the
+  stars used by the PSF fit (see PSF kernel below). The match finds 6 stars on the real
+  frame, with a median EE50 of 1.25 px. It finds 6 on the matched frame, which holds the
+  field's catalog stars, with a median EE50 of 1.14 px. One frame pair leaves the PSF
+  unconstrained.
+* On the real ``vgiss_2_nac`` frame the star-field fit locks at confidence 0.95 on 7 of 19
+  predicted stars. On the matched frame it locks at 0.94 on 8 of 8.
+
+The real narrow angle frame's sky is about four times as noisy as the wide angle frames'.
+The read noise of each simulated camera is measured on that camera's raw dark frames (see
+Read noise below), and the realism match does not set it. The real frames are resampled
+from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
+neighboring pixels. The simulator draws the matched scenes as full frames on the raw grid
+and resamples them the same way (see Raw grid). The paired-difference estimate of the sky
+noise therefore reads the correlated noise on both sides.
 
 The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken
 over the covered pixels of each frame, on the real and the simulated frames alike. The
 covered pixels are those outside the product's resample border, the zero-valued region at
 least 3 pixels thick that reaches the frame's edge. A lost line or a truncated line is
-thinner than that and stays covered. On the wide angle frames the near-floor fraction is
-0.072 simulated against 0.032 real, and the p95 - p50 spread is 3.7e-3 against 7.2e-3 I/F.
-On the narrow angle frame the near-floor fraction is 0.093 against 0.039, and the spread
-is 2.7e-2 against 2.9e-2 I/F.
+thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level, the darkest
 quarter of the frame's patches, is 6.8e-3 I/F against 4.7e-3 real on the wide angle frames
@@ -1050,20 +1111,19 @@ which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every
 of each camera's DN scale table has a published value. A filter that has none keeps the
 curve of a scene without a wavelength, which is the clear one.
 
-**PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on real frames
-and stated in GEOMED pixels. The configured kernel leaves out the blur of the archive's
-resampling to the GEOMED grid: the simulator applies that blur in the raw grid stage (see
-Raw grid below). The core is elliptical: ``sigma_u`` is the sigma along its first
-principal axis, which lies ``angle_deg`` degrees from the sample axis toward the line
-axis, and ``sigma_v`` is the sigma along the second, perpendicular to it (see Elongation
-below):
+**PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
+frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
+The core is elliptical. ``sigma_u`` is the sigma along its first principal axis, which
+lies ``angle_deg`` degrees from the sample axis toward the line axis. ``sigma_v`` is the
+sigma along the second axis, perpendicular to the first (see Elongation below). Each
+kernel comes from the elongation fit below, with the core fit's wing:
 
 * ``vgiss_2_nac``: ``{sigma_v: 0.619, sigma_u: 0.896, angle_deg: -14.2, w: 0.093,
-  r0: 2.350, n: 3.0}``, from the elongation fit below with the core fit's wing; the wing
-  measurement (see Wing below) does not fix the wing's form, so the core fit's wing stays.
+  r0: 2.350, n: 3.0}``. The wing measurement (see Wing below) does not fix the wing's
+  form, so the core fit's wing stays.
 * ``vgiss_2_wac``: ``{sigma_v: 0.414, sigma_u: 0.877, angle_deg: -34.7, w: 0.604,
-  r0: 2.359, n: 5.0}``, from the elongation fit below with the core fit's wing; the wing
-  measurement (see Wing below) does not replace it.
+  r0: 2.359, n: 5.0}``. The wing measurement (see Wing below) does not replace the core
+  fit's wing.
 
 The core fit below describes the earlier raw fit (2026-11-28), which gave each camera's
 kernel until the wing measurement (2026-12-23) and the elongation fit (2026-12-23); its
@@ -1146,27 +1206,30 @@ against each other along the grid, so the core sigma depends on the wing form ch
 The formal errors understate what moves between subsets of the stars, below.
 
 *To GEOMED pixels.* The simulator composes the scene on the GEOMED grid, and the real
-frames read by the navigator are GEOMED products. The kernel is the raw kernel stretched
-to GEOMED pixels by the median stretch over the frame (see GEOMED stretch below): 1.175 on
-the narrow angle camera and 1.180 on the wide angle camera. The core's sigmas and ``r0``
-are multiplied by the stretch, and ``w``, ``n``, and the angle are kept. The narrow angle
-core's sigmas are 0.896 and 0.619 pixel, with ``r0`` 2.350, and the wide angle core's are
-0.877 and 0.414 pixel, with ``r0`` 2.359. The kernel leaves the resample out: the
-simulator draws it on its oversampled grid, integrates it over each raw pixel's footprint,
-draws the vidicon chain on the raw grid, and resamples the frame to the GEOMED grid by
-bilinear interpolation, which blurs the stars as the archive's resample does (see Raw grid
-below). The Voyager 1 kernels are estimates in GEOMED pixels and are blurred by the
-resample in the same way. The stretch is the median over the frame, that of a star at a
-typical place, and its square is the star zero points' area factor. The core fit's stars
-have a median stretch of 1.165 and 1.172, lower because they lie nearer the center than
-the frame's area does on average. The stretch varies over the field, from 1.16 at the
-center to about 1.20 most of the way to the corners and 1.3 in the corners themselves.
-``resampled_kernel`` in ``util/star_photometry/star_psf_summary.py`` fits the kernel that,
-spread over a GEOMED pixel, draws what a raw kernel draws through the resample, with or
-without the bilinear blur, for the comparisons below. Without the blur a round core would
-be sigma 0.819 and ``w`` 0.092 (narrow angle) and sigma 0.784 and ``w`` 0.609 (wide
-angle). The blur widens the core by about 0.13 pixel (narrow angle) and 0.17 pixel (wide
-angle).
+frames read by the navigator are GEOMED products. The configured kernel is therefore the
+raw kernel stretched to GEOMED pixels. The stretch is the median over the frame (see
+GEOMED stretch below): 1.175 on the narrow angle camera and 1.180 on the wide angle
+camera. The core's sigmas and ``r0`` are multiplied by the stretch, and ``w``, ``n``, and
+the angle are kept. The result is the kernels listed above. The median stretch is that of
+a star at a typical place in the frame, and its square is the star zero points' area
+factor. The core fit's stars have a median stretch of 1.165 and 1.172. Theirs is lower
+because they lie nearer the center than the frame's area does on average. The stretch
+varies over the field, from 1.16 at the center to about 1.20 most of the way to the
+corners and 1.3 in the corners themselves.
+
+The configured kernel leaves out the blur of the archive's resample, because the
+simulator adds that blur itself. It draws the kernel on its oversampled grid and
+integrates it over each raw pixel's footprint. It then draws the vidicon chain on the raw
+grid and resamples the frame to the GEOMED grid by bilinear interpolation (see Raw grid
+below). That resample blurs the stars as the archive's resample does. The Voyager 1
+kernels are estimates in GEOMED pixels, and the resample blurs them in the same way.
+
+The comparisons below need a kernel in GEOMED pixels that draws the same light as a raw
+kernel carried through the resample, with or without the bilinear blur. A fit finds it
+(``resampled_kernel`` in ``util/star_photometry/star_psf_summary.py``). Without the blur
+a round core would be sigma 0.819 and ``w`` 0.092 on the narrow angle camera, and sigma
+0.784 and ``w`` 0.609 on the wide angle camera. The blur widens the core by about 0.13
+pixel on the narrow angle camera and 0.17 pixel on the wide angle camera.
 
 *Checks.* Fitted with a round core in bins of peak DN, with the wing fraction held at the
 camera's fitted value, a star's core sigma grows with its brightness on both cameras
@@ -1268,8 +1331,8 @@ In GEOMED pixels, three kernels are drawn against the same stars on the GEOMED p
    the same at the frame's median stretch (see Raw grid). On C1205021 the calibrated
    product resampled this way differs from the GEOMED product by 10 rms, where the GEOMED
    sky is about 320 and the brightest star reaches 29,700.
-#. The estimate held by the entries before the measurement, drawn on the GEOMED grid
-   without a resample.
+#. The estimated kernel kept by the two Voyager 1 entries (see above), drawn on the
+   GEOMED grid without a resample. It shows how far that estimate lies from these stars.
 
 .. list-table::
    :header-rows: 1
@@ -1286,7 +1349,7 @@ In GEOMED pixels, three kernels are drawn against the same stars on the GEOMED p
    * - Raw kernel through the resample
      - 1.07, 1.77
      - 1.39, 2.72
-   * - Estimate held by the entries, drawn without a resample
+   * - Voyager 1 estimate, drawn without a resample
      - 0.97, 1.78
      - 0.99, 1.79
 
@@ -1595,60 +1658,79 @@ there, and resampled back. A scene whose frame is smaller than the product frame
 on its own grid.
 
 * *The map.* The 202 marks of the camera's table sit at one GEOMED and one raw position
-  each. The map between the grids is piecewise linear over one triangulation of the marks.
-  Both directions use the same triangulation. The tool that builds the table maps each
-  frame's marks through its tiepoints in the same piecewise-linear way. A triangulation of
-  the marks alone joins distant marks along the frame's edges, and 17 to 22 of its
-  triangles per camera reverse orientation on the other grid, which would fold the map
-  there. The triangulation therefore continues over a ring of anchor points 60 pixels
-  outside the GEOMED frame, placed on the raw grid by the thin-plate spline through the
-  marks. No triangle of the four cameras' meshes reverses orientation, and a point carried
-  to the raw grid and back returns to its place to 6e-13 pixel over the frame, edges
-  included. A source near each frame edge keeps its flux through the raw grid and back to
-  within 2.1% (0.979 to 1.019 over 12 Gaussians of 1.5 pixel sigma on each camera). Its
-  stretch matches the tiepoint measurement (see GEOMED stretch): at the center and the
-  median it is within 0.2% of ``voyager_geomed_stretch.json`` on all four cameras, and at
-  the 90th percentile within 1.3% (median 1.180, 1.186, 1.174, and 1.178 against 1.180,
-  1.186, 1.175, and 1.180). The archive's geometric correction also fills the GEOMED area
-  beyond the marks' hull, up to the raw frame's edge. On 12, 30, 23, and 28 frames whose
-  raw calibrated product is lit at its edges (of 40 read per camera), the archive filled
-  between 4,000 and 6,500 of the 81,300 pixels outside the frame's own tiepoint hull. The
-  check fits a thin-plate spline to each frame's own tiepoints, as the simulator fits
-  one to the marks to place its anchors. That spline misclassifies 215, 393, 394, and 234
-  of those pixels (medians; ``util/reseau/results/extension_check.json``). The raw frame
-  covers 90, 91, 89, and 90 percent of the GEOMED frame, and the rest is the product's
-  resample border, left at the missing-data marker by the simulator (about 10% of a
-  product, see Units). The table gives the border's width in pixels at the top, bottom,
-  left, and right edges, simulated against the median over the camera's GEOMED frames.
+  each. The map between the grids is piecewise linear over a triangulation of the marks,
+  and both directions use the same triangulation. The tool that builds the table maps each
+  frame's marks through its tiepoints in the same piecewise-linear way.
+* *Anchor ring.* A triangulation of the marks alone joins distant marks along the frame's
+  edges. On each camera 17 to 22 of its triangles reverse orientation on the other grid,
+  which would fold the map there. The triangulation therefore continues over a ring of
+  anchor points 60 pixels outside the GEOMED frame. A thin-plate spline through the marks
+  places the anchors on the raw grid. No triangle of the four cameras' meshes reverses
+  orientation.
+* *Round trip.* A point carried to the raw grid and back returns to its place to within
+  6e-13 pixel over the whole frame, edges included.
+* *Flux near the edges.* A source near a frame edge keeps its flux through the raw grid
+  and back to within 2.1%. The test draws 12 Gaussians of 1.5 pixel sigma near the edges
+  on each camera, and their flux ratios run from 0.979 to 1.019.
+* *Stretch.* The map's stretch matches the tiepoint measurement (see GEOMED stretch),
+  whose per-camera results are stored in ``voyager_geomed_stretch.json``. At the center
+  and at the median the two agree within 0.2% on all four cameras. At the 90th percentile
+  they agree within 1.3%. The table below gives the medians.
+* *Fill beyond the hull.* The archive's geometric correction also fills the GEOMED area
+  beyond the marks' hull, up to the raw frame's edge. The check reads 40 frames per camera
+  and keeps those whose raw calibrated product is lit at its edges: 12, 30, 23, and 28
+  frames. On those frames the archive filled between 4,000 and 6,500 of the 81,300 pixels
+  outside the frame's own tiepoint hull. The check fits a thin-plate spline to each
+  frame's own tiepoints, as the simulator fits one to the marks to place its anchors. That
+  spline misclassifies a median of 215, 393, 394, and 234 of those pixels
+  (``util/reseau/results/extension_check.json``).
+* *Coverage and border.* The raw frame covers about 90% of the GEOMED frame. The rest is
+  the product's resample border, which the simulator leaves at the missing-data marker
+  (see Units). The table gives the border's width in pixels at the top, bottom, left, and
+  right edges. It compares the simulated border with the median over the camera's GEOMED
+  frames.
 
   .. list-table::
      :header-rows: 1
 
      * - Camera
-       - Simulated
-       - Archive median
+       - Median stretch: map, tiepoints
+       - Coverage (%)
+       - Border, simulated
+       - Border, archive median
      * - ``vgiss_1_nac``
+       - 1.180, 1.180
+       - 90
        - 5, 12, 10, 17
        - 3, 11, 10, 16
      * - ``vgiss_1_wac``
+       - 1.186, 1.186
+       - 91
        - 4, 14, 5, 8
        - 2, 12, 2, 7
      * - ``vgiss_2_nac``
+       - 1.174, 1.175
+       - 89
        - 10, 9, 10, 6
        - 10, 8, 10, 8
      * - ``vgiss_2_wac``
+       - 1.178, 1.180
+       - 90
        - 0, 17, 11, 22
        - 0, 17, 10, 21
 
 * *Raw frame.* The downsample stage gives each raw pixel the mean of the oversampled
-  planes over the pixel's footprint, a square of the pixel's stretch centered on its
-  mapped place, so that no interpolation of the GEOMED grid blurs a star's core. A raw
-  pixel keeps the DN carried by the GEOMED grid at that place, as the archive's resample
-  keeps a pixel's DN. The planes carry a margin past the GEOMED frame. The margin holds
-  the footprints of the edge raw pixels that map beyond the frame. Those footprints reach
-  0, 0, 0, and 7 GEOMED pixels past the frame on the Voyager 1 narrow angle, Voyager 1
-  wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras. Stars are drawn
-  with the raw kernel (see PSF kernel), integrated over the raw pixel.
+  planes over the pixel's footprint. The footprint is a square whose side is the pixel's
+  stretch, centered on the pixel's mapped place. The mean avoids any interpolation of the
+  GEOMED grid, which would blur a star's core. A raw pixel takes the mean, not the sum, so
+  its DN is the level of the GEOMED planes at that place, although its footprint covers
+  more than one GEOMED pixel. The archive's resample also carries a pixel's DN level
+  unchanged between grids of different pixel size. The planes carry a margin past the
+  GEOMED frame. The margin holds the footprints of the edge raw pixels that map beyond the
+  frame. Those footprints reach 0, 0, 0, and 7 GEOMED pixels past the frame on the
+  Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2 wide
+  angle cameras. Stars are drawn with the configured kernel, which is the raw kernel
+  stretched to GEOMED pixels (see PSF kernel), and integrated over the raw pixel.
 * *Vidicon chain and archive steps.* The detector stage then runs the vidicon chain on the
   raw grid: the read noise, the banding, the residual image, the beam bend, and the 8-bit
   digitization, in raw pixels. The telemetry stage applies the reseau scars, at the raw
@@ -1852,9 +1934,10 @@ scale (79%, 59%, 78%, and 90%), where the ratio is a lower bound.
 
 The frames show a smaller departure from linear than the table does on the Voyager 1
 cameras (0.94 against 0.85 and 0.84 at about 240 DN) and agree within about 3% on the
-Voyager 2 cameras. The calibrated product removes the departure, because the calibration
-maps every pixel's raw DN through its own light-transfer curve, so an extended source in
-a GEOMED frame is linear in I/F, and the simulator's vidicon chain leaves it linear.
+Voyager 2 cameras. The calibrated product removes the departure. The calibration maps
+every pixel's raw DN through that pixel's own light-transfer curve. An extended source in
+a GEOMED frame is therefore linear in I/F, and the simulator's vidicon chain leaves it
+linear.
 
 *Point sources.* A star does not follow that curve. On the Voyager 2 cameras the isolated
 clear-filter stars of the PSF measurement (``voyager_2_nac_psf`` and ``voyager_2_wac_psf``
@@ -2008,31 +2091,36 @@ response to the light delivered by a star, so a star's deposit is spread after t
 and rings in front of it have dimmed it. A star behind a body leaves the sky past the
 body's limb dark, and a star beside one keeps all its delivered light. The planes of a
 scene with a body or a ring system carry the bodies and rings past the frame. The margin
-is the reach of the spread of the brightest star in the sky and the catalog: 33 pixels for
-the narrow angle camera and 14 for the wide angle camera at the star field scenes'
-exposures. A star beyond the frame's edge, behind a body that crosses the edge, therefore
-does not light the frame. The spread keeps the star's flux and centroid. The kernel, core
-and wing together, then convolves the spread deposit, as in the fit. A bright background
-star just outside the frame lights the frame's edge through its spread. The vidicon chain
-then saturates, adds noise, and despikes the raw-grid frame as it does any frame. The
-star's ``x`` is its deposited flux, over the camera's clear-filter zero point, times the
-camera's linear peak rate, so it follows the star's magnitude, the exposure, and the
-scene's filter. The ``star_broadening`` key of each Voyager 2 entry holds that rate, the
-onset, and the slope, stated in GEOMED pixels squared, the units of the kernel (the raw
-slope times the GEOMED area factor of the camera's zero point). The discs, rings, and sky
-of a scene are extended sources and are not touched. The Voyager 1 cameras have no
-measured point-source response, so their entries leave out the broadening and their stars
-keep the kernel's width.
+is the reach of the spread of a star as bright as any in the scene's sky or star catalog.
+At the star field scenes' exposures it is 33 pixels for the narrow angle camera and 14 for
+the wide angle camera. A star beyond the frame's edge, behind a body that crosses the
+edge, therefore does not light the frame. The spread keeps the star's flux and centroid.
+The kernel, core and wing together, then convolves the spread deposit, as in the fit. A
+bright background star just outside the frame lights the frame's edge through its spread.
+The vidicon chain then saturates, adds noise, and despikes the raw-grid frame as it does
+any frame.
+
+The simulator computes a star's linear predicted peak as ``x = F * R / Z``. Here ``F`` is
+the star's deposited flux, ``Z`` is the camera's clear-filter zero point, and ``R`` is the
+camera's linear peak rate. ``R`` is the peak in DN per second that a magnitude-0 star
+would have through the clear filter with a linear response. ``x`` is in DN, and it follows
+the star's magnitude, the exposure, and the scene's filter. The ``star_broadening`` key of
+each Voyager 2 entry holds that rate, the onset, and the slope. The slope is stated in
+GEOMED pixels squared, the units of the kernel. It is the raw slope times the GEOMED area
+factor of the camera's zero point. The discs, rings, and sky of a scene are extended
+sources and are not touched. The Voyager 1 cameras have no measured point-source response,
+so their entries leave out the broadening and their stars keep the kernel's width.
 
 On the ``vgiss_2_nac_star_field`` scene the two brightest stars peak at about 204 and
 114 DN above the sky, against the real frame's 167 and 115 DN.
 
 **Archive despike.** The archive's despike step makes the cleaned product, from which the
-calibrated and GEOMED products are made. ``PROCESSING.TXT`` of the volumes describes it as
-replacing a pixel that differs too much from its neighbors by the average of the nearest
-neighbors and does not state a threshold or a neighborhood, so the simulator's rule is
-measured on raw against cleaned products by ``util/vgiss_dn_scale/measure_despike.py``
-(results in ``util/vgiss_dn_scale/results/despike.json`` and ``despike_stars.csv``). It
+calibrated and GEOMED products are made. ``PROCESSING.TXT`` of the volumes describes the
+step. It replaces a pixel that differs too much from its neighbors by the average of the
+nearest neighbors. The description does not state a threshold or a neighborhood. The
+simulator's rule is therefore measured by comparing raw with cleaned products
+(``util/vgiss_dn_scale/measure_despike.py``, with results in
+``util/vgiss_dn_scale/results/despike.json`` and ``despike_stars.csv``). The measurement
 uses 9, 43, 16, and 16 frames of ``vgiss_2_nac``, ``vgiss_2_wac``, ``vgiss_1_nac``, and
 ``vgiss_1_wac``. The Voyager 2 frames are the PSF measurement's star frames, and the
 Voyager 1 frames are a spread over the DN-scale measurement's frames, since no Voyager 1

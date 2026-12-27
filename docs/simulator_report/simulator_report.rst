@@ -347,11 +347,11 @@ instrument's value and where it comes from.
        is a retained zero: the 3-frame GEOMED cohort measures a 3.5e-5
        transient fraction, mostly interpolated away by reseau-anchored
        resampling, so it cannot say how many hits the target took.  Unblocked
-       by more Voyager frames.  The vidicon read noise is measured per camera on
-       raw dark frames of its own (0.52, 0.54, 0.61, and 0.48 DN for the pixel
-       component and 0.03, 0.04, 0.03, and 0.02 DN for the line component, on the
-       Voyager 1 narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and
-       Voyager 2 wide angle cameras), and the realism match does not set it.
+       by more Voyager frames.  The vidicon read noise is measured on each
+       camera's own raw dark frames, and the realism match does not set it.  The
+       pixel component is 0.52, 0.54, 0.61, and 0.48 DN, and the line component
+       0.03, 0.04, 0.03, and 0.02 DN, on the Voyager 1 narrow angle, Voyager 1
+       wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras.
 
        .. The read noise measurement is tracked as issue #1700.
    * - ``nhlorri``

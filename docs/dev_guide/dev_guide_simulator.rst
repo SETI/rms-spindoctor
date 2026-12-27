@@ -1243,9 +1243,9 @@ A camera that broadens a bright star's core adds the reach of that spread to the
 (:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
 spreads the light delivered by a star after the foreground has dimmed it. A scene with a
 body or a ring system therefore draws its bodies and rings as far past the frame as the
-spread reaches. That reach is the spread of the brightest star held by the sky's counts or
-the catalog, at the scene's exposure and filter. A camera whose full frame is carried to a
-raw grid adds the reach of the raw pixels' footprints
+spread reaches. That reach is the spread of a star as bright as any in the scene's sky or
+star catalog (magnitude -2), at the scene's exposure and filter. A camera whose full frame
+is carried to a raw grid adds the reach of the raw pixels' footprints
 (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
 keeps the margin until it has averaged them.
 
@@ -1256,9 +1256,9 @@ Everything that depends on the frame's size still uses the frame alone: the fram
 center, the roll pivot, the distortion's optical center and normalizing radius, and
 where each body is drawn and its craters are laid out. The non-radial distortion
 wander is defined over the frame and repeats its edge value across the margin. Stray
-light is added to the frame, because no later step spreads it. On a camera drawn on its
-raw grid it is also added to the footprint reach. There the field continues the frame's
-ramp, and a negative value is set to zero.
+light is added to the frame, because no later step spreads it. On a frame drawn on the
+camera's raw grid it is also added to the footprint reach. There the field continues the
+frame's ramp, and a negative value is set to zero.
 
 The margin therefore changes none of the frame's radiance before the optics. A sky
 star less than a pixel past the frame lights the edge pixels whether the frame has a
@@ -2315,8 +2315,8 @@ which compression and the block and line losses leave clean. Lossy compression c
 next (a codec compresses, then packets drop), then the structured losses, then the
 archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and replaces spikes (see
-:doc:`instruments/voyager_iss`). On a camera drawn on its raw grid, these two modes run
-first, on the raw grid, as in the archive. The stage then resamples the frame to the
+:doc:`instruments/voyager_iss`). On a frame drawn on the camera's raw grid, these two
+modes run first, on the raw grid, as in the archive. The stage then resamples the frame to the
 product grid and runs the losses. On the raw grid the scars sit at the raw columns of the
 positions table set by the scene. The resample leaves the product's border at the
 missing-data marker. Line garble and pixel spikes write only to covered pixels, so their
@@ -6638,17 +6638,21 @@ brightness-dependent limb bias and erase-cycle ghost), and ``fixed_pattern``
 (stitch combs, vignetting, dust donuts, jail bars, PRNU).
 
 **Telemetry-artifact modes** flank the structured loss loop in the telemetry stage
-(:mod:`spindoctor.sim.render.telemetry.artifacts`): ``compression_dct`` runs first (the
-lossy 8x8 DCT blockiness planted by a codec before packets drop, leaving any commanded
-``truth_window`` clean; on a calibrated frame it quantizes the DN transmitted by the
-spacecraft, pedestal included, and maps the result back to I/F, so its ``scale_factor``
-step is in DN on every frame), and the archive-processing scars run last --
-``reseau_scars`` (smudges where a ground pipeline removed the reseau marks, at the
-camera's own mark positions), then ``despike`` (the pipeline's replacement of a pixel
-sharply brighter than both its line neighbors by their mean, with the camera's measured
-probability). On a frame drawn on the camera's raw grid the two archive steps run before
-the resample and the losses instead, where the archive applies them.
-:doc:`instruments/voyager_iss` gives the camera's marks and product.
+(:mod:`spindoctor.sim.render.telemetry.artifacts`). They run in this order:
+
+* ``compression_dct`` runs first, before any packet drops. It plants the lossy 8x8 DCT
+  blockiness of a codec. It leaves any commanded ``truth_window`` clean. On a calibrated
+  frame it quantizes the DN transmitted by the spacecraft, pedestal included, and maps the
+  result back to I/F. Its ``scale_factor`` step is therefore in DN on every frame.
+* ``reseau_scars`` runs after the losses. It draws the smudges left where a ground
+  pipeline removed the reseau marks, at the camera's own mark positions.
+* ``despike`` runs last. It replaces a pixel sharply brighter than both its line
+  neighbors by their mean, as the ground pipeline does, with the camera's measured
+  probability.
+
+On a frame drawn on the camera's raw grid, the two archive steps run first instead. They
+act on the raw grid before the resample and the other modes, which is where the archive
+applies them. :doc:`instruments/voyager_iss` gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
 their events preferentially on the navigation features (a limb arc, a ring edge,
@@ -7895,9 +7899,9 @@ resampled after readout, such as a geometrically corrected frame, mixes each pix
 with its neighbors, so its differences read the noise low.  On the 205 sky patches of
 the Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F.
 The fit gave 2.55e-3 on the same patches, so the differences read about a third
-lower.  The simulator resamples a Voyager frame the same way.  The camera draws its
-frame on the raw grid and resamples it to the GEOMED grid, and the matched scenes do the
-same.  Both sides of the comparison therefore carry the correlated noise and are
+lower.  The simulator resamples a Voyager frame the same way.  It draws the frame on the
+camera's raw grid and resamples it to the GEOMED grid, and it does so for the matched
+scenes.  Both sides of the comparison therefore carry the correlated noise and are
 measured the same way.
 
 On a resampled product, a patch near two steps would get one estimate or the other by
