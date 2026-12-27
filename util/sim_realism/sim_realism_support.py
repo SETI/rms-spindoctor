@@ -316,8 +316,8 @@ def _sky_psd_tiles(
     are ranked by their brightest patch, and up to four of the darkest are
     measured.  Each spectrum is normalized to unit total power, because sky_sigma
     measures the amplitude.  :func:`add_sky_samples` keeps a tile only when its
-    brightest patch lies at or below the frame's sky level, so that light from a
-    ring or a limb beside one patch never reaches the spectrum.
+    brightest patch lies within the sky's patch-to-patch scatter of the kept level,
+    so that light from a ring or a limb beside one patch never reaches the spectrum.
 
     Parameters:
         image: The frame in its native units.
@@ -351,7 +351,7 @@ def extract_pixel_samples(
     *,
     exposure_stratum: str,
     saturation_level: float,
-    marker_value: float,
+    marker_value: float | None,
 ) -> tuple[FrameSamples, ArtifactRates]:
     """FOM 1, 5, and 6 samples from raw frame pixels.
 
@@ -367,9 +367,11 @@ def extract_pixel_samples(
         saturation_level: Full-scale value in the frame's units, or NaN
             when the cohort's units do not define one (calibrated I/F
             products); the saturated fraction is then not measured.
-        marker_value: The camera's missing-data marker, possibly NaN.  The frame's
-            floor and dynamic-range statistics leave out the resample border, the
-            marker region that reaches the frame's edge.
+        marker_value: The camera's missing-data marker, possibly NaN, for a
+            calibrated product; None for raw counts, where the marker value is valid
+            data.  The frame's floor and dynamic-range statistics leave out the
+            resample border, the marker region that reaches the frame's edge, and
+            take every pixel when this is None.
 
     Returns:
         ``(samples, rates)``: the frame's samples, plus the raw
@@ -432,7 +434,8 @@ def add_sky_samples(
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
             frame-averaged sky spectrum only when its brightest patch lies at or below
-            the brightest kept patch.
+            the brightest kept patch plus the robust scatter of the kept patches' means
+            (1.4826 times their median absolute deviation).
         with_level: Whether the patches' levels above the frame's floor enter the
             pool.  A frame whose sky level is left out of the comparison adds its
             noise and spectrum only.
@@ -443,7 +446,9 @@ def add_sky_samples(
     frame.add('sky_sigma', [p.sigma for p in patches])
     if with_level:
         frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
-    ceiling = max(p.mean for p in patches)
+    means = np.array([p.mean for p in patches])
+    # A cell within the sky's patch-to-patch scatter of the kept level is sky.
+    ceiling = float(means.max() + 1.4826 * np.median(np.abs(means - np.median(means))))
     psd_curves = [power for cells, power in sky.psd_tiles if max(c.mean for c in cells) <= ceiling]
     if psd_curves:
         with warnings.catch_warnings():

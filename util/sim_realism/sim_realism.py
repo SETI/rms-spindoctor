@@ -460,7 +460,7 @@ def _frame_samples_real(
         data,
         exposure_stratum=stratum,
         saturation_level=saturation,
-        marker_value=missing_data_marker(obs.inst_config),
+        marker_value=_border_marker(obs, instrument),
     )
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
@@ -547,6 +547,22 @@ def twin_saturation_level(record: FrameRecord) -> float:
     return saturation_level(record.instrument)
 
 
+def _border_marker(obs: ObsSnapshotInst, instrument: str | None) -> float | None:
+    """The marker whose edge-touching region is a frame's resample border, if it has one.
+
+    Parameters:
+        obs: The observation, whose camera block states the missing-data marker.
+        instrument: The matched sim instrument name.
+
+    Returns:
+        The camera's marker for a calibrated product, whose marker pixels are filler.
+        None for raw counts, where a pixel at the marker value is a valid reading.
+    """
+    if resolve_data_units(instrument) != 'calibrated_if':
+        return None
+    return missing_data_marker(obs.inst_config)
+
+
 def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates] | None:
     """Extract the matched sim frame's samples (same machinery as real).
 
@@ -567,7 +583,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         np.asarray(obs.data, dtype=np.float64),
         exposure_stratum=record.stratum,
         saturation_level=saturation,
-        marker_value=missing_data_marker(obs.inst_config),
+        marker_value=_border_marker(obs, record.instrument),
     )
     only_models = MODELS_FOR_CLASS.get(record.scene_class)
     if only_models is not None:

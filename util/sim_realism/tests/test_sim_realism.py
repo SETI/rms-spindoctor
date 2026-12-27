@@ -521,38 +521,26 @@ def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
 
 
-def test_a_tile_enters_the_sky_spectrum_only_when_no_patch_is_brighter_than_the_sky() -> None:
-    """A tile with a patch above the kept sky level is left out; a tile of kept sky stays."""
-    corner, top, ring = _grid_patch(0, 0), _grid_patch(0, 32), _grid_patch(0, 64, mean=0.076)
-    left, middle, right = _grid_patch(32, 0), _grid_patch(32, 32), _grid_patch(32, 64)
-    kept = [corner, top, left, middle, right]
-    whole_power = np.linspace(1.0, 0.0, 16)
-    whole = (corner, top, left, middle)
-    beside_ring = (top, ring, middle, right)
+def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_level() -> None:
+    """A tile within the kept means' robust scatter of the kept level is kept; one beyond is not."""
+    # Kept means 1.0, 1.1, 1.2, 1.3, 1.4: the maximum is 1.4 and 1.4826 x MAD is 0.148,
+    # so the ceiling is 1.548.
+    kept = [_grid_patch(64, 32 * i, mean=1.0 + 0.1 * i) for i in range(5)]
+    inside = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (0, 32))
+    inside = (*inside[:3], _grid_patch(32, 32, mean=1.5))
+    beyond = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (64, 96))
+    beyond = (*beyond[:3], _grid_patch(32, 96, mean=1.8))
+    inside_power, beyond_power = np.linspace(1.0, 0.0, 16), np.ones(16)
     sky = FrameSky(
-        patches=[*kept, ring],
+        patches=[*kept, *inside, *beyond],
         floor=0.0,
         psd_freq=np.linspace(0.0, 0.5, 16),
-        psd_tiles=[(whole, whole_power), (beside_ring, np.ones(16))],
+        psd_tiles=[(inside, inside_power), (beyond, beyond_power)],
     )
     frame = FrameSamples(sky=sky)
     add_sky_samples(frame, kept)
     assert len(frame.curves['sky_psd']) == 1
-    assert np.array_equal(frame.curves['sky_psd'][0][1], whole_power)
-
-
-def test_a_tile_may_hold_a_patch_outside_the_kept_set_when_it_is_not_brighter() -> None:
-    """A tile whose cell was not kept but sits at the sky level enters the spectrum."""
-    cells = tuple(_grid_patch(v, u) for v in (0, 32) for u in (0, 32))
-    sky = FrameSky(
-        patches=list(cells),
-        floor=0.0,
-        psd_freq=np.linspace(0.0, 0.5, 16),
-        psd_tiles=[(cells, np.ones(16))],
-    )
-    frame = FrameSamples(sky=sky)
-    add_sky_samples(frame, [_grid_patch(64, 64)])
-    assert len(frame.curves['sky_psd']) == 1
+    assert np.array_equal(frame.curves['sky_psd'][0][1], inside_power)
 
 
 def _scattered_sky_frame() -> np.ndarray:
@@ -589,6 +577,17 @@ def test_the_frame_floor_takes_the_interior_when_a_zero_border_reaches_the_edge(
     )
     assert samples.sky is not None
     assert samples.sky.floor == pytest.approx(np.percentile(image[16:112, 16:112], 1.0))
+
+
+def test_a_raw_count_frame_keeps_its_zero_border() -> None:
+    """With no marker, zeros at the edge are valid readings and stay in the floor."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=None
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
 
 
 def test_the_frame_floor_keeps_interior_zeros() -> None:

@@ -49,7 +49,7 @@ class DynamicRangeStats:
     percentiles: tuple[float, ...]
 
 
-def covered_pixel_mask(image: NDArrayFloatType, marker_value: float) -> NDArrayBoolType:
+def covered_pixel_mask(image: NDArrayFloatType, marker_value: float | None) -> NDArrayBoolType:
     """The pixels of a frame outside its resample border.
 
     A product resampled onto a geometric grid fills the part of the grid the raw frame
@@ -60,12 +60,17 @@ def covered_pixel_mask(image: NDArrayFloatType, marker_value: float) -> NDArrayB
 
     Parameters:
         image: 2-D frame.
-        marker_value: The camera's missing-data marker, possibly NaN.
+        marker_value: The camera's missing-data marker, possibly NaN, or None for a
+            product whose marker value is also valid data (raw detector counts, where
+            0 DN is a real reading).  Such a frame has no border, and every pixel
+            is covered.
 
     Returns:
         A boolean array, False on the border.
     """
     arr = np.asarray(image, dtype=np.float64)
+    if marker_value is None:
+        return np.ones(arr.shape, dtype=bool)
     labels, _count = ndimage.label(missing_data_mask(arr, marker_value))
     edge = np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
     touching = np.unique(edge[edge > 0])
@@ -73,7 +78,11 @@ def covered_pixel_mask(image: NDArrayFloatType, marker_value: float) -> NDArrayB
 
 
 def frame_dynamic_range(
-    image: NDArrayFloatType, *, saturation_level: float, noise_sigma: float, marker_value: float
+    image: NDArrayFloatType,
+    *,
+    saturation_level: float,
+    noise_sigma: float,
+    marker_value: float | None,
 ) -> DynamicRangeStats:
     """Dynamic-range statistics of one frame's covered pixels in its native units.
 
@@ -91,7 +100,8 @@ def frame_dynamic_range(
             the value for a frame lacking a sky patch, takes the frame's robust
             sigma instead: 1.4826 times the median absolute deviation of its pixels
             about their median.  Real and simulated frames alike take this rule.
-        marker_value: The camera's missing-data marker, possibly NaN.
+        marker_value: The camera's missing-data marker, possibly NaN, or None for
+            a raw-count product (see :func:`covered_pixel_mask`).
 
     Returns:
         The per-frame statistics.
