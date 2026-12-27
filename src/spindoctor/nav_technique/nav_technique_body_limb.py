@@ -389,7 +389,7 @@ class BodyLimbNav(NavTechnique):
               programmer error and raises ``RuntimeError``.
             - ``True``, with an outline that no allowed turn moves more than
               its edge offset: the offset is the motion of the outline's fitted
-              center (:func:`_outline_geometry`), which a turn leaves in place,
+              center (``_outline_geometry``), which a turn leaves in place,
               ``rotation_rad`` is ``0.0`` with the unobservable sentinel
               variance, and ``abstained_pivot_vu`` holds that center.
         """

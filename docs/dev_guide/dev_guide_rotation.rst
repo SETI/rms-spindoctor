@@ -140,10 +140,12 @@ could not measure a roll with it
 (:func:`~spindoctor.nav_technique.nav_technique.convert_abstained_shift`). This happens
 before the pass-1 ensemble checks which results agree. Unconverted, a shift measured
 500 px from the boresight differs from the offset by about 9 px under a 1 degree roll,
-and the ensemble would report a conflict that is not there. The agreed angle's own
-variance, the inverse of the solvers' summed weights, moves the converted offset by the
-measured point's distance from the boresight times the angle, so the conversion carries
-it into the shift's covariance. A converted result keeps its own angle, ``0.0``, and its
+and the ensemble would report a conflict that is not there. The agreed angle's
+uncertainty moves the converted offset by the measured point's distance from the
+boresight times the angle, so the conversion carries the angle's variance into the
+shift's covariance. That variance is the smallest single solver's: solvers often read the
+same features, as the star techniques read the same stars, and combining their variances
+as independent would count one measurement as several. A converted result keeps its own angle, ``0.0``, and its
 sentinel; only its shift and the shift's covariance change. A pass-2 result that could
 not measure a roll is converted with the same angle before the final ensemble.
 

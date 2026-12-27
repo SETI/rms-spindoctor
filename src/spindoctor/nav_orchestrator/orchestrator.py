@@ -265,18 +265,24 @@ def _agreed_rotation(
     that reports angle ``0.0`` with the unobservable sentinel carries almost no weight,
     so on its own it does not make an angle agreed.
 
+    The variance returned with the angle is the smallest single solver's.  Solvers often
+    read the same features, as the star techniques read the same stars, so their errors
+    are shared, and the inverse of the summed weights would count one measurement as
+    several.
+
     Parameters:
         pass1_results: The pass-1 technique results.
         max_rotation_deg: The camera's ``max_rotation_deg``.
 
     Returns:
-        The agreed angle in radians and its variance in square radians, the inverse
-        of the summed weights, or ``None`` when the solvers measured none.
+        The agreed angle in radians and the smallest solver variance in square radians,
+        or ``None`` when the solvers measured none.
     """
     viable = [r for r in pass1_results if not r.spurious]
     interior = [r for r in viable if not r.at_edge]
     total_weight = 0.0
     weighted_sum = 0.0
+    smallest_variance = math.inf
     for result in interior or viable:
         if (
             result.rotation_rad is None
@@ -284,14 +290,16 @@ def _agreed_rotation(
             or result.covariance_px2.shape != (3, 3)
         ):
             continue
-        weight = 1.0 / float(result.covariance_px2[2, 2])
+        variance = float(result.covariance_px2[2, 2])
+        smallest_variance = min(smallest_variance, variance)
+        weight = 1.0 / variance
         total_weight += weight
         weighted_sum += weight * result.rotation_rad
     if total_weight == 0.0:
         return None
     if 1.0 / math.sqrt(total_weight) >= math.radians(max_rotation_deg):
         return None
-    return weighted_sum / total_weight, 1.0 / total_weight
+    return weighted_sum / total_weight, smallest_variance
 
 
 def _bodies_with_non_spurious_primary(
