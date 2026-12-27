@@ -425,7 +425,11 @@ def extract_pixel_samples(
 
 
 def add_sky_samples(
-    frame: FrameSamples, patches: list[SkyPatch], *, with_level: bool = True
+    frame: FrameSamples,
+    patches: list[SkyPatch],
+    *,
+    with_level: bool = True,
+    eligible: Callable[[SkyPatch], bool] | None = None,
 ) -> None:
     """Add a frame's FOM 1 sky samples from the sky patches kept for its pair.
 
@@ -435,10 +439,15 @@ def add_sky_samples(
             ``frame.sky.patches``).  A tile's power spectrum goes into the
             frame-averaged sky spectrum only when its brightest patch lies at or below
             the brightest kept patch plus the robust scatter of the kept patches' means
-            (1.4826 times their median absolute deviation).
+            (1.4826 times their median absolute deviation) and each of its four
+            cells is eligible.
         with_level: Whether the patches' levels above the frame's floor enter the
             pool.  A frame whose sky level is left out of the comparison adds its
             noise and spectrum only.
+        eligible: The test a patch passes to count as sky for the pair: the
+            instrument's dark-sky ceiling and the code step of a companding table.
+            Every cell of a tile passes it, or the tile stays out.  None accepts
+            every cell.
     """
     sky = frame.sky
     if sky is None or not patches:
@@ -449,7 +458,12 @@ def add_sky_samples(
     means = np.array([p.mean for p in patches])
     # A cell within the sky's patch-to-patch scatter of the kept level is sky.
     ceiling = float(means.max() + 1.4826 * np.median(np.abs(means - np.median(means))))
-    psd_curves = [power for cells, power in sky.psd_tiles if max(c.mean for c in cells) <= ceiling]
+    psd_curves = [
+        power
+        for cells, power in sky.psd_tiles
+        if max(c.mean for c in cells) <= ceiling
+        and (eligible is None or all(eligible(c) for c in cells))
+    ]
     if psd_curves:
         with warnings.catch_warnings():
             # A frequency bin empty in every tile is legitimately NaN.
