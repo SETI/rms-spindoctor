@@ -220,3 +220,28 @@ def test_a_ring_system_off_the_boresight_keeps_the_stated_phase_for_its_photomet
     assert len(seen) == 1
     assert seen[0]['photometric_phase_angle_deg'] == pytest.approx(50.0)
     assert seen[0]['phase_angle_deg'] != pytest.approx(50.0, abs=1e-3)
+
+
+def test_a_perspective_ring_system_takes_the_boresights_sun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A perspective view finds the Sun in the camera's frame, so the stated Sun is passed."""
+    seen: list[dict[str, Any]] = []
+
+    def spy(*args: Any, **keys: Any) -> Any:
+        """Record the Sun angles the ring renderer is given."""
+        seen.append(keys)
+        return render_ring_system(*args, **keys)
+
+    monkeypatch.setattr(compose_module, 'render_ring_system', spy)
+    sun = {'illumination_angle': 30.0, 'phase_angle': 50.0}
+    ring_system = _ring_system()
+    ring_system['geometry']['center_v'] = 4.0
+    ring_system['geometry']['center_u'] = 60.0
+    _compose(
+        ring_system=ring_system, sun=sun, instrument='coiss_wac', camera_projection='perspective'
+    )
+    assert len(seen) == 1
+    assert seen[0]['projection'].perspective
+    assert seen[0]['illumination_angle_deg'] == pytest.approx(30.0)
+    assert seen[0]['phase_angle_deg'] == pytest.approx(50.0)

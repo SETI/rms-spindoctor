@@ -256,16 +256,37 @@ def test_the_caster_looks_at_an_orthographic_planet_along_parallel_lines() -> No
 
 
 def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axis() -> None:
-    """A ring center off the optical axis leaves the Sun's phase angle measured at the center.
+    """A perspective view takes the Sun in the camera's frame, so a Sun toward the observer is at B.
 
-    With the Sun at phase angle 0 it stands at the observer's opening angle, as it does in
-    the orthographic view, whatever the ring center's offset from the optical axis.
+    The Sun is the direction from the ring center to the observer, stated in the camera's
+    frame (its illumination and phase angles are those of that vector).  The Sun then stands at
+    the observer's opening angle, whatever the ring center's offset from the optical axis.
     """
     view = RingProjection(30.0, 20.0, distance=100.0, axis_dv=15.0, axis_du=-40.0)
+    norm = math.sqrt(15.0**2 + 40.0**2 + 100.0**2)
+    v, u, z = -15.0 / norm, 40.0 / norm, 100.0 / norm
     sun = ring_sun(
-        sun_direction(illumination_angle_deg=77.0, phase_angle_deg=0.0), ring_frame(view)
+        sun_direction(
+            illumination_angle_deg=math.degrees(math.atan2(u, -v)),
+            phase_angle_deg=math.degrees(math.acos(z)),
+        ),
+        ring_frame(view),
     )
-    assert sun.elevation_deg == pytest.approx(30.0, abs=1e-12)
+    assert sun.elevation_deg == pytest.approx(30.0, abs=1e-9)
+
+
+def test_a_perspective_ring_takes_the_sun_along_the_axes_its_sight_rays_use() -> None:
+    """The Sun's elevation is its component along the pole of the camera-space axes.
+
+    An oblique node far off the axis turns those axes about the line of sight, away from the
+    frame seen along it: this Sun stands 3 degrees below the plane in that frame and 5 above
+    it along the axes the sight rays use.
+    """
+    view = RingProjection(10.0, -45.0, distance=1.0e4, axis_dv=0.0, axis_du=1.0e4)
+    sun = ring_sun(
+        sun_direction(illumination_angle_deg=180.0, phase_angle_deg=45.0), ring_frame(view)
+    )
+    assert sun.z == pytest.approx(0.0868, abs=1e-4)
 
 
 def _band_planet() -> tuple[RingPlanet, dict[str, float]]:

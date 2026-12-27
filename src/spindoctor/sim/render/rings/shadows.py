@@ -139,10 +139,11 @@ def ring_frame(projection: RingProjection) -> RingFrame:
     A ring-plane point at ``(x, y)`` along the node axis and the plane axis appears on
     the sky where :func:`~spindoctor.sim.shared.ring_projection.ring_sky_from_plane`
     draws it, at the depth
-    :func:`~spindoctor.sim.shared.ring_projection.ring_los_depth` gives it.  The frame is
-    the one seen along the line of sight to the ring center, in perspective as in the
-    orthographic view, so the scene's Sun makes its stated phase angle with the observer
-    at the ring center.
+    :func:`~spindoctor.sim.shared.ring_projection.ring_los_depth` gives it.  An orthographic
+    view takes the frame seen along the line of sight to the ring center, so the scene's Sun
+    makes its stated phase angle with the observer at the ring center.  A perspective view
+    takes the axes its sight rays use, in the camera's own frame, which the center's offset
+    from the optical axis turns about the line of sight; the Sun is then the boresight's.
 
     Parameters:
         projection: The view, its node angle including the camera roll.
@@ -150,6 +151,13 @@ def ring_frame(projection: RingProjection) -> RingFrame:
     Returns:
         The ring frame.
     """
+    if projection.perspective:
+        node, plane, pole = ring_camera_axes(projection)
+        return RingFrame(
+            node_axis=(node[0], -node[1], -node[2]),
+            plane_axis=(plane[0], -plane[1], -plane[2]),
+            pole=(pole[0], -pole[1], -pole[2]),
+        )
     node_axis, plane_axis, pole = ring_view_axes(projection)
     return RingFrame(node_axis=node_axis, plane_axis=plane_axis, pole=pole)
 

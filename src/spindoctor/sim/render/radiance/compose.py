@@ -481,8 +481,9 @@ def _place_ring_system(
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
     # The Sun is stated for the boresight; the system's center stands off it as a body's
-    # does, so the direction it takes is the one a body at that position takes.  The phase
-    # function keeps the stated phase angle: the visible pixels are near the boresight.
+    # does, so an orthographic view takes the direction a body at that position takes.  The
+    # phase function keeps the stated phase angle: the visible pixels are near the boresight.
+    boresight_illumination_deg = illumination_deg
     stated_phase_deg = phase_deg
     illumination_deg, phase_deg = body_light(
         illumination_deg,
@@ -524,6 +525,10 @@ def _place_ring_system(
             axis_dv=axis_dv,
             axis_du=axis_du,
         )
+        # A perspective view finds the Sun in the camera's own frame, along the axes its sight
+        # rays use.  The boresight's Sun is that vector, so it is not turned to the center.
+        illumination_deg = boresight_illumination_deg
+        phase_deg = stated_phase_deg
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
     return render_ring_system(
