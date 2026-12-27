@@ -114,12 +114,12 @@ detector:
 # every F ring optical depth was solved.  With the Sun and the observer on opposite sides, the
 # phase can range from the sum of the two elevations, 44.7 deg, to 180 deg less their
 # difference, 171.3 deg, so 156 deg is reachable.  The keys agree: sub_observer_lat_deg and
-# opening_deg_obs are both -18, and the sun block's illumination_angle of 64.42063 deg and
-# phase_angle of 156 deg put the Sun 26.7000 deg above the ring plane at the ring center, the
-# value the renderer's ring frame gives and sun_for_ring_elevation returns for them.  The
-# renderer's own view cosine puts the line of sight 17.8 to 18.1 deg above the ring plane
+# opening_deg_obs are both -18, and the sun block's illumination_angle of 62.73243 deg and
+# phase_angle of 156 deg put the Sun 26.7000 deg above the ring plane, the value the
+# renderer's ring frame gives and sun_for_ring_elevation returns for them at the ring
+# center's offset from the optical axis.  The renderer's own view cosine puts the line of sight 17.8 to 18.1 deg above the ring plane
 # along the A ring's edge and 17.8 to 17.9 deg along the F ring's core.  The geometric phase
-# there is 160.0 to 160.2 deg; the stated 156 deg is the ring center's, and the renderer's phase
+# there is 160.0 to 160.2 deg; the stated 156 deg is the optical axis's, and the renderer's phase
 # function takes the stated value everywhere.  Saturn's shadow, cast at the Sun's 26.7 deg
 # elevation, ends about 123,700 km from Saturn's center (the renderer's shadow function, for
 # Saturn's radii of 60,268 and 54,364 km), short of the Encke gap at 133,423 km, so Saturn's shadow
@@ -170,7 +170,7 @@ bodies:
   rotation_z: 180.0
   range_km: 1666651.634
 sun:
-  illumination_angle: 64.42063
+  illumination_angle: 62.73243
   phase_angle: 156.0
 ring_system:
   planet: SATURN

@@ -78,7 +78,7 @@ bodies:
 # It keeps the render independent of the SPICE kernels that are loaded.
 sun:
   distance_au: 9.2741
-  illumination_angle: 86.921925
+  illumination_angle: 91.80667
   phase_angle: 40.0
 ring_system:
   planet: SATURN

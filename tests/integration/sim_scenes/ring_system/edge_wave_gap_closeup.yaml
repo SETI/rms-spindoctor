@@ -39,11 +39,12 @@ bodies:
   sub_observer_lat_deg: 50.0
   rotation_z: 150.0
   range_km: 333333.0
-# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
-# of 50 degrees above the ring plane.
+# The Sun stands 50 degrees above the ring plane, the observer's elevation, at a phase of
+# 12.3254 degrees from the optical axis.  The ring center is off the axis, so a Sun that stood
+# behind the camera, along the axis, would stand at another elevation above the plane.
 sun:
-  illumination_angle: 0.0
-  phase_angle: 0.0
+  illumination_angle: 341.9527
+  phase_angle: 12.3254
 ring_system:
   planet: SATURN
   range_km: 333333.0

@@ -99,7 +99,7 @@ bodies:
   rotation_z: 186.1412
   range_km: 250000.0
 sun:
-  illumination_angle: 52.240694
+  illumination_angle: 60.08955
   phase_angle: 82.1
 ring_system:
   planet: SATURN

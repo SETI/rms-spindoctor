@@ -45,12 +45,13 @@ bodies:
 time: 255052865.184
 # The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
 # It keeps the render independent of the SPICE kernels that are loaded.
-# The Sun stands behind the camera: a phase of 0 degrees, at the observer's elevation
-# of 65 degrees above the ring plane.
+# The Sun stands 65 degrees above the ring plane, the observer's elevation, at a phase of
+# 0.169 degrees from the optical axis.  The ring center is off the axis, so a Sun that stood
+# behind the camera, along the axis, would stand at another elevation above the plane.
 sun:
   distance_au: 9.2741
-  illumination_angle: 0.0
-  phase_angle: 0.0
+  illumination_angle: 194.18721
+  phase_angle: 0.169
 ring_epoch: 252460865.184
 ring_system:
   planet: SATURN

@@ -55,9 +55,11 @@ exposure_sec: 1.2
 # 49.50 deg (emission angle 40.50 deg, mu 0.760), the Sun stands 26.70 deg above the plane
 # (incidence angle 63.30 deg) on the other side from the observer, and the radial scale is
 # 2.593 km/px at the core and 2.600 km/px at the frame center.  The sun block's phase
-# angle, 156 deg, is the angle at the ring center, and it is the one the renderer's phase
+# angle, 156 deg, is the angle at the optical axis, and it is the one the renderer's phase
 # function takes at every pixel; the angle between the Sun and the line of sight to the core
-# is 149.5 deg, because the ring center is off the optical axis.
+# is 155.98 deg, because the core lies 0.02 deg off the optical axis.  The Sun's 26.70 deg
+# elevation is the one sun_for_ring_elevation returns for the ring center's offset from the
+# optical axis, which turns the ring pole in the camera's frame.
 #
 # Features.  Every I/F below is the peak of the stacked profile of the two frames above
 # the sky, measured the same way on the rendered frame; the tau values were iterated until
@@ -159,7 +161,7 @@ stars:
   - {name: S13, v: 252.25, u: 197.05, vmag: 9.42}
   - {name: S14, v: 879.72, u: 251.19, vmag: 9.46}
 sun:
-  illumination_angle: 103.55704
+  illumination_angle: 157.43838
   phase_angle: 156.0
 ring_system:
   planet: SATURN
