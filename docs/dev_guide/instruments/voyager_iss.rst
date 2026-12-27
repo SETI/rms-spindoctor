@@ -1917,10 +1917,10 @@ and at most 0.03% of those pixels are exactly 0.
 pixel per second of exposure, with no readout dwell, and each hit saturates the
 pixels it lands on, with no diffusion (see :ref:`sim-detector-stage`). The
 catalog rate is a retained zero. The cohort
-measures a median transient fraction of 4.18e-4, 8.2e-5, 1.85e-5, and 6e-6 on the Voyager 1
-narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle
-cameras, mostly interpolated away by the
-reseau-anchored resampling, so it can't say how many hits the target took.
+measures a mean per-frame transient spike fraction, with the stationary spikes set apart,
+of 2.93e-4, 2.37e-4, 1.34e-5, and 1.9e-5 on the Voyager 1 narrow angle, Voyager 1 wide
+angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras, mostly interpolated away
+by the reseau-anchored resampling, so it can't say how many hits the target took.
 
 **Read noise.** Each entry's ``read_noise_line_dn`` and ``read_noise_pixel_dn`` are
 measured on that camera's own raw dark frames, before any resample, by ``--read-noise`` of
@@ -2323,11 +2323,16 @@ the raw frames and carried through the archive's resample (see PSF kernel above)
 Voyager 1 kernels are not measured. The distortion is measured, but on one of the four
 cameras.
 
-**Body statistics.** The cohort's Voyager frames show their moons at most a few pixels
-across, and the photometric-law study leaves out moons under 10 px across (see
-:ref:`sim-realism-law-study`), so their moons do not enter it. For these cameras the
-body statistics (the limb peak, the rise width, the disc profile, and the law) are
-unchecked.
+**Body statistics.** The photometric-law study leaves out moons under 10 px across (see
+:ref:`sim-realism-law-study`). Of the cohort's calibrated Voyager frames, ten show a moon
+at least that large, and each gives one disc: three from each wide angle camera and two from
+each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
+default law's disc-profile check has a verdict for two of the four cameras. On the Voyager 1
+wide angle camera the twins' exponents differ from the real ones by a median of +0.053
+over three discs below 60 degrees, within the band of 0.234. On the Voyager 2 wide angle
+camera they differ by -0.163 over three discs at 60 to 120 degrees, outside the band of
+0.064. Each narrow angle camera has two discs, too few for a verdict. The
+limb peak has no verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
 ===============================
