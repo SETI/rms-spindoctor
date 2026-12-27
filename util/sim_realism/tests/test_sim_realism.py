@@ -573,10 +573,14 @@ def test_a_tile_cell_beyond_the_ceiling_or_code_step_stays_out_of_the_sky_spectr
     assert ceiling is not None
     if limit == 'dark_sky_ceiling':
         # Kept means end at the ceiling.  Their band (1.4826 times the median absolute
-        # deviation of the kept means) reaches 3.0e-5 past it.
+        # deviation of the kept means) reaches 3.0e-5 past it.  A cell at 2e-5 past the
+        # ceiling lies in that band and has no code step model to fail, so only the
+        # ceiling refuses it.
         kept_means = [ceiling + 2e-5 * (i - 4) for i in range(5)]
-        bad_mean = ceiling + 3e-5
+        bad_mean = ceiling + 2e-5
         code_steps = None
+        band = 1.4826 * float(np.median(np.abs(np.array(kept_means) - np.median(kept_means))))
+        assert bad_mean <= max(kept_means) + band
     else:
         # Kept means are at levels of 21 to 25 DN.  Their band (1.4826 times the median
         # absolute deviation of the kept means) reaches 6.5e-4 past the bias.  A cell at
