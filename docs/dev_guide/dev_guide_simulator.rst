@@ -6652,8 +6652,10 @@ of the pixels. The background is the median of the real frame over its empty sky
 farther than the margin below from every ring and every body that the model draws. The model's
 bodies are found against a third drawing, without a body or a ring system, which is the camera's
 own blank sky, so a planet that fills most of the frame is not read as sky. A frame with fewer
-than 500 such pixels of empty sky has no background to read, so none of its regions is measured
-and each appears in the undrawn list.
+than 500 such pixels of empty sky, which is a frame that rings fill, takes each region's
+background from the blank-sky drawing instead: the median of that drawing over the region's
+pixels. That background is the model's, so the real frame's own unmodeled offset, its pedestal
+and any stray light left out of the model, stays in the factor of such a frame.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real frame,
 does not carry the camera's missing-data marker, is not a point-like outlier, is clear of every
@@ -6681,10 +6683,13 @@ km hold at least 50 each, so that a single ring edge cannot give a region mean. 
 minimums were fixed before any frame was measured. A region that is not measured is not
 drawn, is not interpolated from a neighbor, and appears in the undrawn list with its reason.
 
-Two biases remain. The planet's stray light in the real frame is read as ring brightness,
+Three biases remain. The planet's stray light in the real frame is read as ring brightness,
 and the twin adds its own stray light on top. A region has one factor, so the dependence of the
 single-scattering photometry on the frame's geometry that the model leaves out is absorbed into
-the level and not into the structure within the region.
+the level and not into the structure within the region. A region that clips in the model at a
+factor of 1 keeps only the pixels below the clip, which are the model's dimmest, so its factor
+rests on those: the A ring of ``N1486991973`` clips over most of its pixels, and its factor is
+measured on 1,614.
 
 The measured factors on the library's six ring frames are the following. Each is the factor
 that scales the table's albedo, with the clean pixels it was measured on, and each frame is
@@ -6719,9 +6724,9 @@ offset of a navigation record.
      - 1.40
      - 277,959
    * - ``N1863267861``
-     - none, the frame has fewer than 500 pixels of empty sky
-     -
-     -
+     - A
+     - 1.33
+     - 971,837
    * - ``N1867601758``
      - A
      - 1.80

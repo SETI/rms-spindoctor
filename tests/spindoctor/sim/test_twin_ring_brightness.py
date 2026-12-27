@@ -172,12 +172,14 @@ def _measure(
     real_clip_dn: float | None = None,
     full_well_dn: float = 1e9,
     marker: float = float('nan'),
+    sky_level: float = 0.0,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
     The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
     ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The drawing
-    without rings is ``without_rings``, or blank sky; the drawing without bodies is blank sky.
+    without rings is ``without_rings``, or blank sky; the drawing without bodies is blank sky,
+    which holds ``sky_level`` everywhere.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(_C_LOW + np.arange(cols, dtype=np.float64), (rows, cols)).copy()
@@ -187,7 +189,7 @@ def _measure(
         'ring_features_for_view',
         lambda **_kw: RingFeatures(features=[], ring_epoch=1.0, notes=[]),
     )
-    blank = np.zeros_like(with_rings)
+    blank = np.full_like(with_rings, sky_level)
     planet_only = blank if without_rings is None else without_rings
 
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
@@ -270,14 +272,13 @@ def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_left_out(
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
 
 
-def test_a_frame_with_no_empty_sky_declines_every_region_in_view(
+def test_a_frame_with_no_empty_sky_takes_the_blank_sky_drawing_as_its_background(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The background cannot be read from rings that fill the frame, so no factor is given."""
+    """Rings that fill the frame leave no sky, so the model's blank sky is the background."""
     model = np.full((100, 100), 20.0)
-    result = _measure(monkeypatch, with_rings=model, real=17.0 + model)
-    assert result.factors == {}
-    assert 'empty sky' in result.reasons['C']
+    result = _measure(monkeypatch, with_rings=3.0 + model, real=3.0 + 0.5 * model, sky_level=3.0)
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
 
 
 def test_missing_data_markers_are_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:

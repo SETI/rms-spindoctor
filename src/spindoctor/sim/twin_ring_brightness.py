@@ -18,7 +18,10 @@ frame's own units:
    is the median of the real frame over its empty sky: the pixels at least the pointing margin
    from any ring or body that the model draws.  The model's bodies are found against a third
    drawing with no body and no ring system, the camera's own blank sky, so a planet that fills
-   most of the frame is not read as sky.
+   most of the frame is not read as sky.  A frame with fewer than ``MIN_CLEAN_PIXELS`` of
+   empty sky, one that rings fill, takes each region's background from the blank-sky drawing
+   instead: its median over the region's pixels.  That background is the model's, so the real
+   frame's own unmodeled offset stays in the factor.
 3. A pixel is clean when it is in the region, is finite in the real frame, is not a
    point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
    every body and of the planet's disc, wings and all (the drawing without rings is above 1
@@ -407,10 +410,10 @@ def measure_ring_factors(
     empty = ~drawn & read
     empty &= ~_outliers(real)
     # The real frame's background is its detector pedestal and its sky, which the model's
-    # difference of drawings does not carry.  Without enough empty sky to read it from, no
-    # region can be measured.
+    # difference of drawings does not carry.  A frame that rings fill has too little empty sky
+    # to read it from, and each region then takes the blank-sky drawing's level as its
+    # background: the real frame's own offset from the model stays in the factor.
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
-    observed = real - (0.0 if background is None else background)
     # A pixel at the detector's clip level in either frame no longer scales with the albedo.
     model_level, real_level = _clip_levels(obs, detector, shape_vu)
     unsaturated = with_rings < model_level
@@ -425,14 +428,12 @@ def measure_ring_factors(
         in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
         if not in_region.any():
             continue
-        if background is None:
-            pixels[region] = 0
-            reasons[region] = (
-                f'the frame has fewer than {MIN_CLEAN_PIXELS} pixels of empty sky to read its '
-                'background from'
-            )
-            continue
         inside = usable & in_region
+        level = background
+        if level is None:
+            sky_pixels = blank_sky[in_region & read]
+            level = float(np.median(sky_pixels)) if sky_pixels.size else 0.0
+        observed = real - level
         # A pixel within the margin of a radial boundary: the distance in km over the km per
         # pixel there.
         away = (radius - low) / safe_gradient >= margin
