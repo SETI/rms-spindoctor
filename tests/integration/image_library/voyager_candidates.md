@@ -1,14 +1,13 @@
 # Voyager realism-frame candidates (#1161)
 
-Candidate library frames for each Voyager camera, navigated with the production navigator
-(`sd_offset vgiss <frame>`, one frame at a time). The offsets are the navigator's proposals and
-no frame is operator-verified. A draft sidecar sits under `<scene class>/` in this directory with
-`TODO_REPLACE_*` placeholders for the pointing verification; the scene class is provisional.
-Frames the navigator failed on, or whose result is weaker than the frames kept, have no draft; an
-operator can navigate them by hand.
+Library frames for each Voyager camera, navigated with the production navigator
+(`sd_offset vgiss <frame>`, one frame at a time). The operator verified all 28 frames in the first
+table at the navigator's offset on 2026-12-27, and their sidecars are in the library under
+`images/<scene class>/`. The second table holds the frames the navigator failed on, or whose
+result was weaker than the frames kept; an operator can navigate them by hand.
 Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, and 5 s or more.
 
-| Camera | Frame | Exposure (s) | Filter | Content | Navigator result | Techniques | Matched stars | Draft class |
+| Camera | Frame | Exposure (s) | Filter | Content | Navigator result | Techniques | Matched stars | Class |
 |---|---|---|---|---|---|---|---|---|
 | VG1NA | C3494034 | 0.24 | CLEAR | Mimas limb (215 px across) | success, (-1.3, -51.2) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb, StarRefine, StarUniqueMatch | 0 | body_partial_overflow |
 | VG1NA | C1635651 | 0.96 | GREEN | Ganymede limb (219 px across) | success, (-33.0, 82.8) px, confidence 0.99 medium | BodyBlob, BodyDiscCorrelate, BodyLimb | 0 | body_partial_overflow |
@@ -39,7 +38,7 @@ Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, a
 | VG2WA | C1205026 | 3.84 | CLEAR | stars (Pleiades) | success, (-7.4, -0.6) px, confidence 0.87 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 58 | star_dominated |
 | VG2WA | C1205207 | 7.68 | CLEAR | stars (Pleiades) | success, (8.5, -4.0) px, confidence 0.94 medium | StarFieldFromCatalog, StarRefine, StarUniqueMatch | 60 | star_dominated |
 
-## Navigated, not drafted
+## Navigated, not in the library
 
 | Camera | Frame | Exposure (s) | Filter | Content | Navigator result |
 |---|---|---|---|---|---|

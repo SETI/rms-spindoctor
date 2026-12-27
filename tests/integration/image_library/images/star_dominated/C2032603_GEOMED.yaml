@@ -13,19 +13,22 @@ scene_tags:
 ground_truth:
   offset_dv_px: 6.9920
   offset_du_px: -42.7483
-  offset_uncertainty_px: TODO_REPLACE_UNCERTAINTY
-  source: TODO_REPLACE_AFTER_OPERATOR_VERIFICATION
-  operator: TODO_REPLACE_OPERATOR
-  verified_date: TODO_REPLACE_DATE
-  ui_version: TODO_REPLACE_UI_VERSION
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
   notes: |
-    Draft for issue 1161. The offset above is the production navigator's proposal and
-    has not been verified by an operator; the scene class is provisional.
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
     Selection: VG2NA star frame, target SKY, 5.76 s, filter BLUE.
     Navigator: status=success, confidence=0.775 (medium), matched stars=5, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
 expected:
-  status: TODO_REPLACE_STATUS
-  confidence_tier: TODO_REPLACE_TIER
-  primary_technique: TODO_REPLACE_TECHNIQUE
-  techniques_must_run: []
+  status: success
+  confidence_tier: medium
+  primary_technique: StarRefineNav
+  techniques_must_run:
+  - StarRefineNav
   techniques_must_skip: []
