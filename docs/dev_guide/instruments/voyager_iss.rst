@@ -616,8 +616,6 @@ counts are simulated over real.
      - --
      - --
 
-* One of the two ``vgiss_1_wac`` frames is filled by Saturn's cloud deck, so its darkest
-  quarter of tiles is cloud.
 * On these frames the constant rows are the rows of the product's resample border.
 * The realism match finds its own stars on the ``vgiss_2_nac`` frames. They are not the
   stars used by the PSF fit (see PSF kernel below). The match finds 6 stars on the real
@@ -643,9 +641,34 @@ thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level, the darkest
 quarter of the frame's patches, is -1.3e-4 I/F against 4.7e-3 real on the wide angle
-frames and 1.1e-2 against 2.0e-2 on the narrow angle frame. The simulated level is each
-camera's median calibrated sky level over many frames (see Sky level), and the matched
-real frames sit above their cameras' medians. The sky noise differences are stated above.
+frames and 1.1e-2 against 2.0e-2 on the narrow angle frame. Two causes account for the
+gap, measured on the matched frames.
+
+* The matched frames' far sky is above the camera's median. The sky of the matched frames,
+  measured by the estimator that gives the camera medians, is 1.51 DN on the
+  ``vgiss_1_wac`` frames and 0.98 DN on the ``vgiss_2_nac`` frame, against camera medians
+  of 0.00 and 0.38 DN. On the wide angle camera of Voyager 1, the sky of the Saturn frames
+  taken with the CH4_JS filter at 7.68 s falls from 5.0 to 0.0 DN over the sequence, while
+  the light near the limb stays constant, so the drift belongs to the frames' epoch and not
+  to light from Saturn. The matched frames sit in the middle of that drift. The
+  ``vgiss_2_nac`` frame is the highest of its three neighbors, and it lies within the
+  camera's frame-to-frame scatter.
+* The real sky's darkest quarter lies below its median. The real sky has a large-scale
+  pattern, and the darkest quarter of its patches sits 0.45 to 0.50 DN below the frame's
+  median on the wide angle frames and 0.35 to 0.39 DN below on the narrow angle frame. The
+  simulated sky is flat, and its darkest quarter lies 0.03 DN below its level.
+
+On the wide angle frames, 1.51 - 0.00 - 0.49 = 1.02 DN, which is the real darkest quarter
+(4.7e-3 I/F). On the narrow angle frame, 0.98 - 0.38 - 0.37 + 0.03 = 0.26 DN against the
+observed 0.28 DN.
+
+Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
+the CALIB product, and the two differ by at most 0.0001 DN in the darkest-quarter level.
+Light near the limb adds 0.6 DN within 10 pixels of a lit pixel and 0.2 DN from 10 to 20
+pixels, and nothing past 40 pixels, while the darkest-quarter tiles lie a median of about
+380 pixels from the planet. The ``vgiss_2_nac`` frame has no body in view and shows the
+same excess. The measurements are ``util/vgiss_dn_scale/measure_matched_sky.py`` and its
+``results/matched_sky.json``. The sky noise differences are stated above.
 The simulated sky spectra have no line near 0.125 cycles per pixel, since no entry draws
 the banding by default, and neither do the real ones. The distance between the simulated
 and the real sky spectra is 0.083 in axis units on the wide angle camera (0.66 of the real
