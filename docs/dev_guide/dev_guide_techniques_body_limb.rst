@@ -99,7 +99,10 @@ Restrictions and assumptions
   because the arc's ends meet the frame's edge. After the model-error floor the technique
   replaces the translation block with the variance along the line's normal times the
   normal's outer product, which leaves the slide along the line unobservable, and the
-  ensemble then reports ``rank_1_only``. The test is geometric, so it does not detect a fit
+  ensemble then reports ``rank_1_only``. A fit with camera rotation enabled keeps its
+  covariance: it is stated in the turned frame, and converting the offset about the
+  boresight gives the slide a finite variance again, which is part of the joint solve of
+  the shared angle. The test is geometric, so it does not detect a fit
   locked onto a cloud band beside the limb; it only stops such a fit from claiming the
   slide along the limb.
 

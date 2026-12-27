@@ -689,9 +689,13 @@ class BodyLimbNav(NavTechnique):
             # does: the curvature that would fix the slide along it is below a pixel, and
             # the covariance's tight along-line axis comes from where the arc meets the
             # frame's edge.  The translation block keeps only the line normal's variance.
+            # A fit with the angle free is left as it stands: its covariance is in the
+            # turned frame, and the conversion about the boresight would give the slide a
+            # finite variance again.
             counted_vertices = vertices[counted_final]
             if (
-                not result.degenerate
+                not fit_rotation
+                and not result.degenerate
                 and counted_vertices.shape[0] >= 2
                 and _is_straight_line(counted_vertices)
             ):
