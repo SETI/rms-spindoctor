@@ -52,6 +52,7 @@ from spindoctor.sim.render.optics.psf import clear_psf_caches
 from spindoctor.sim.render.pipeline import run_pipeline
 from spindoctor.sim.render.radiance.sky import clear_sky_caches
 from spindoctor.sim.render.radiance.stars import clear_star_caches
+from spindoctor.sim.render.raw_grid import clear_raw_grid_caches
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import new_sim_frame
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
@@ -77,6 +78,7 @@ def clear_render_caches() -> None:
     clear_relief_caches()
     clear_psf_caches()
     clear_distortion_caches()
+    clear_raw_grid_caches()
 
 
 # Three entries: the scene editor renders a scene's fast preview, its full

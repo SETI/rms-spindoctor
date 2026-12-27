@@ -79,6 +79,14 @@ def test_residual_image_adds_a_displaced_ghost() -> None:
     assert float(signal[30, 30]) == pytest.approx(100.0)  # original intact
 
 
+def test_residual_image_does_not_wrap_at_the_edge() -> None:
+    """A source in the last column leaves the first column free of a ghost."""
+    signal = np.zeros((_SIZE, _SIZE), dtype=np.float64)
+    signal[30, _SIZE - 1] = 100.0
+    add_residual_image(signal, amplitude=0.1, prior='self_offset', offset_v=0, offset_u=1)
+    assert float(signal[30, 0]) == 0.0
+
+
 def test_residual_image_disabled_at_zero_amplitude() -> None:
     """A zero ghost amplitude is a no-op."""
     signal = np.zeros((_SIZE, _SIZE), dtype=np.float64)
