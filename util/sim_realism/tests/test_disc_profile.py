@@ -425,7 +425,7 @@ def test_a_minnaert_frame_fits_its_coefficient_and_exponent() -> None:
 
 
 def test_a_frame_with_too_few_pixels_gives_no_fit() -> None:
-    """Under 1,500 decimated pixels there is no fit."""
+    """A frame of fewer than 1,500 sampled pixels is not fitted."""
     iof, disc, geometry = _frame_disc()
     none = np.zeros_like(disc)
     pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
@@ -448,7 +448,7 @@ def _measured(margin: float = 4.0, ok: bool = True, noise: float = 0.01) -> Disc
 
 
 def test_a_noiseless_frame_fits_its_true_coefficient() -> None:
-    """Pixels with no scatter keep their points through both clips and give K 0.6, k 0.85."""
+    """Pixels that have no scatter survive both clips and give K 0.6, k 0.85."""
     fit = fit_frame(_measured(noise=0.0), 0.85)
     assert fit is not None
     assert fit.coefficient == pytest.approx(0.6, rel=1e-6)

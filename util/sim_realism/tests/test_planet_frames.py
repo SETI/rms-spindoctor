@@ -1014,7 +1014,7 @@ def test_a_run_spanning_15_degrees_keeps_its_nominal_bins() -> None:
 
 
 def test_frames_at_one_phase_give_a_pooled_bin_one_rounding_unit_each_side() -> None:
-    """Three frames at 15.5 degrees give a bin 15.4 to 15.6 that the curve accepts."""
+    """Three frames at 15.5 degrees give a bin from 15.4 to 15.6, accepted by the curve."""
     frames = [_curve_frame(f'f{i}', 15.5, rank=i) for i in range(3)]
     curve = build_curve(frames)
     assert curve is not None
@@ -1034,7 +1034,7 @@ def test_the_measured_range_runs_from_the_first_bins_least_to_the_last_bins_grea
 
 
 def test_no_frames_give_no_curve() -> None:
-    """Without frames there is no curve."""
+    """An empty set of frames does not give a curve."""
     assert build_curve([]) is None
 
 
