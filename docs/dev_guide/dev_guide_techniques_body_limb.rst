@@ -414,16 +414,16 @@ Call path traced through
 
    **The angle's edge-offset term.** The information matrix counts each vertex's
    misplacement as independent, so on its own it reports an angle sigma several times
-   smaller than the angle's real error. The offset between the predicted limb and the image
-   edge runs coherently along the arc and does not average down over vertices. The fit's
-   unweighted RMS edge residual, ``raw_rms_px``, measures that offset on each frame.
+   smaller than the angle's real error. The offset between the predicted limb and the
+   image edge runs coherently along the arc and does not average down over vertices. The
+   fit's unweighted RMS edge residual, ``raw_rms_px``, measures that offset on each frame.
    :func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio` says how
    much less precisely the outline, weighted as the fit weighted it, fixes a turn than a
    shift. It compares the turn's variance with the shift's variances taken with the angle
    held fixed, because on an arc whose turn is nearly reproduced by a shift the two
    marginal variances grow together and their ratio would stay small however poorly the
-   turn is fixed. The residual squared times that ratio is the variance of the turn that moves the
-   outline as far as a shift by the residual would
+   turn is fixed. The residual squared times that ratio is the variance of the turn that
+   moves the outline as far as a shift by the residual would
    (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`, which
    ``BodyTerminatorNav`` shares), and it is added to the angle's variance.
 
@@ -434,18 +434,18 @@ Call path traced through
    each model normal's error gives its vertex a turn motion of its own, which the ratio
    reads as a turn fixed by the outline. On the simulator's Tethys crescent, 508 px from
    the boresight, the model normals give the angle a sigma of 0.33 degrees, while a turn
-   of 1.31 degrees moves the body by 11.6 px. ``_outline_geometry`` therefore
-   fits each body's vertices with a circle, whose normals are radial, or with an ellipse
-   (the direct least-squares fit of Fitzgibbon, Pilu, and Fisher, in the stable form of
-   Halir and Flusser) when an F-test at 99.9 percent finds the ellipse fits significantly
-   better, and the ratio reads the fitted outline's normals. The test keeps an ellipse
-   fitted to the pixel steps of a short or nearly round arc from claiming a turn. The
-   center reported when the angle is left out is the mean of the bodies' fitted centers,
-   weighted by their vertex counts. A circular limb looks the same at every angle about any pivot, so its ratio is
-   infinite and the angle is always left out. On an elongated body the ratio is finite: in
-   the simulator's planted-roll scene for Janus, whose outline has axes in the ratio 0.75,
-   304 px from the boresight, the fit's angle lands 0.57 degrees short of the planted
-   1.43 degrees and reports a sigma of 2.7 degrees.
+   of 1.31 degrees moves the body by 11.6 px. ``_outline_geometry`` therefore fits each
+   body's vertices with a circle, whose normals are radial, or with an ellipse (the direct
+   least-squares fit of Fitzgibbon, Pilu, and Fisher, in the stable form of Halir and
+   Flusser) when an F-test at 99.9 percent finds the ellipse fits significantly better,
+   and the ratio reads the fitted outline's normals. The test keeps an ellipse fitted to
+   the pixel steps of a short or nearly round arc from claiming a turn. The center
+   reported when the angle is left out is the mean of the bodies' fitted centers, weighted
+   by their vertex counts. A circular limb looks the same at every angle about any pivot,
+   so its ratio is infinite and the angle is always left out. On an elongated body the
+   ratio is finite: in the simulator's planted-roll scene for Janus, whose outline has
+   axes in the ratio 0.75, 304 px from the boresight, the fit's angle lands 0.57 degrees
+   short of the planted 1.43 degrees and reports a sigma of 2.7 degrees.
 
 7. Apply the at-edge tests against both the translation axis bounds and the rotation cap, and
    the spurious tests against the final RMS, the inlier count, and the inlier fraction.
