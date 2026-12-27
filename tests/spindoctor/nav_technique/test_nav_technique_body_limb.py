@@ -113,7 +113,8 @@ def test_body_limb_nav_leaves_the_slide_along_a_straight_arc_unobservable(
 
     The 118 px arc of a 2950 px radius bows 0.6 px from its chord, so the covariance keeps
     only the variance along the arc's normal, here the u axis.  The fit slides freely along
-    v, and the bow turns a slide of a few pixels into about a tenth of a pixel across.
+    v.  Because of the bow, a slide of a few pixels along v changes the offset across the
+    arc by about 0.1 px.
     """
     radius = 2950.0
     image_center = (100.0, 100.0 - radius + 50.0)
@@ -595,8 +596,9 @@ def test_outline_geometry_gives_a_round_limb_radial_normals() -> None:
 def test_outline_geometry_gives_an_elongated_limb_its_ellipse_normals() -> None:
     """A limb with axes in the ratio 0.75 takes the normals of its fitted ellipse.
 
-    Radial normals would be off by up to 8 degrees on this outline; the fitted ellipse's
-    normals are within 2 degrees of the true ones.
+    Radial normals from a fitted circle would be off by up to 18 degrees on this outline.
+    The fitted ellipse's normals are within 1 degree of the true ones, and the test allows
+    2 degrees.
     """
     vertices, normals = _pixel_half_outline(60.0, 45.0)
     true_vertices, true_normals = ellipse_polyline((100.0, 100.0), 60.0, 45.0, 720)

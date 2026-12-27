@@ -2682,14 +2682,16 @@ other twelve:
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
-  allows. No technique fits the roll. The fused answer is the blob's, stated
-  with the roll taken as 0 and the camera's limit as its uncertainty, and it lands 7.09
-  to 7.10 px off as a low-confidence success that is 0.31 times its reported sigma.
+  allows. No technique fits the roll. The fused answer is the blob's, stated with the
+  roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
+  0.31 times its reported sigma, as a success in the low confidence tier.
 - In ``roll_disc``, the limb fit reports a roll 0.57 degrees short of the planted one,
   with a sigma of 2.7 degrees. The disc correlation and the blob fit do not report an
-  angle, so their shifts are stated with that short roll and carry its sigma across the
-  moon's 304 px from the boresight, and the fused answer lands 2.78 to 2.89 px off as a
-  low-confidence success, 0.62 to 0.63 times its reported sigma.
+  angle, so their shifts are stated with that short roll. Each also carries the roll's
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.78
+  to 2.89 px off, 0.62 to 0.63 times its reported sigma. It is a success with a
+  confidence of 0.99, in the low tier because its sigma is above the medium tier's
+  limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
@@ -2697,8 +2699,9 @@ other twelve:
   technique measures the roll. The limb fit lands 11.74 to 11.77 px off and the blob
   12.15 to 12.20 px off, each stated with the roll taken as 0 and the camera's limit as
   its uncertainty. The terminator fit is flagged spurious on every draw and lands 2.9 to
-  63.9 px off. The frame is a low-confidence success on all 24 draws, and the fused
-  answer lands 17.27 to 17.36 px off, 1.08 times its reported sigma.
+  63.9 px off. The fused answer lands 17.27 to 17.36 px off, 1.08 times its reported
+  sigma. The frame is a success on all 24 draws, with a confidence of 0.99, in the low
+  tier because its sigma is above the medium tier's limit.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares the known error in one of two

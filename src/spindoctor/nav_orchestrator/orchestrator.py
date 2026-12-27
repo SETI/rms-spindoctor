@@ -252,7 +252,7 @@ def _feature_source_bodies(feature: NavFeature) -> frozenset[str]:
 def _agreed_rotation(
     pass1_results: list[NavTechniqueResult], max_rotation_deg: float
 ) -> tuple[float, float] | None:
-    """Return the roll the pass-1 solvers agree on and its variance, or ``None``.
+    """Return the roll agreed on by the pass-1 solvers, and its variance, or ``None``.
 
     A solver is a result that is not spurious and fitted an angle: it reports
     ``rotation_rad`` with a ``(3, 3)`` covariance and has no ``abstained_pivot_vu``.
@@ -265,9 +265,10 @@ def _agreed_rotation(
     that reports angle ``0.0`` with the unobservable sentinel carries almost no weight,
     so on its own it does not make an angle agreed.
 
-    The variance returned with the angle is the square of the solvers' sigmas averaged
-    with the same weights, which bounds the weighted angle's variance whatever the
-    correlation between their errors.  Solvers often read the same features, as the star
+    The variance returned with the angle is the weighted mean of the solvers' sigmas,
+    squared, with the weights of the combined angle.  The combined angle's variance
+    cannot exceed this value, whatever the correlation between the solvers' errors.
+    Solvers often read the same features, as the star
     techniques read the same stars, so their errors are shared, and the inverse of the
     summed weights would count one measurement as several.
 
@@ -878,9 +879,9 @@ class NavOrchestrator(NavBase):
         Parameters:
             results: Technique results from one pass.
             rotation: The angle in radians and its variance in square radians: the
-                ones the pass-1 solvers agree on, or ``0.0`` and the square of the
-                camera's ``max_rotation_deg`` converted to radians when no technique
-                measured the angle.
+                angle agreed on by the pass-1 solvers and its variance, or ``0.0`` and
+                the square of the camera's ``max_rotation_deg`` in radians when no
+                technique measured an angle.
             context: Per-image NavContext.
             pass_name: The pass the results come from, for the log line.
 

@@ -199,18 +199,21 @@ def _outline_geometry(
 ) -> tuple[NDArrayFloatType, tuple[float, float]]:
     """Return each vertex's normal from its body's fitted outline, and the outline's center.
 
-    The model places each limb vertex on a pixel and takes its normal from the pixel's
-    neighbors, so the normals point along multiples of 45 degrees and the vertices
-    step off the true outline by up to half a pixel.  An edge fit's information about
-    a turn comes from how the turn moves each vertex along its normal, and on a round
-    body that motion is zero for the true outline; the model's normals instead give
-    each vertex a turn motion of the size of their error, which reads as a turn the
-    outline fixes.  Each body's vertices are therefore fitted with a circle, whose
-    normals are radial, or with an ellipse when it fits significantly better
+    The fitted normals keep a turn about a round body's center from being read as fixed
+    by the outline.  Each body's vertices are fitted with a circle, whose normals are
+    radial, or with an ellipse when it fits significantly better
     (:data:`ELLIPSE_SIGNIFICANCE`), and the fitted outline's normals replace the
-    model's.  The center returned is the mean of the bodies' fitted centers, weighted
-    by their vertex counts: a turn about the center of a round body leaves its limb in
-    place.
+    model's.
+
+    The model's own normals cannot serve.  The model places each limb vertex on a pixel
+    and takes its normal from the pixel's neighbors, so the normals point along
+    multiples of 45 degrees.  An edge fit learns about a turn from how the turn moves
+    each vertex along its normal.  On a round body that motion is zero for the true
+    outline, but each model normal's error gives its vertex a motion of its own, which
+    the fit reads as information about the turn.
+
+    The center returned is the mean of the bodies' fitted centers, weighted by their
+    vertex counts.  A turn about the center of a round body leaves its limb in place.
 
     Parameters:
         vertices_vu: ``(N, 2)`` limb vertices.
@@ -685,13 +688,13 @@ class BodyLimbNav(NavTechnique):
             # Model-error floor (#210); rationale on add_model_error_floor.
             covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
             # A limb read at the fitted pose that is straight to within the rings' flatness
-            # tolerance fixes the offset only along its normal, as a straight ring edge
-            # does: the curvature that would fix the slide along it is below a pixel, and
-            # the covariance's tight along-line axis comes from where the arc meets the
-            # frame's edge.  The translation block keeps only the line normal's variance.
-            # A fit with the angle free is left as it stands: its covariance is in the
-            # turned frame, and the conversion about the boresight would give the slide a
-            # finite variance again.
+            # tolerance fixes the offset only across the line, as a straight ring edge
+            # does.  The curvature that would fix the slide along the line is below a
+            # pixel.  The covariance is tight along the line only because the arc meets
+            # the frame's edge.  The shift covariance therefore keeps only the variance
+            # across the line.  A fit with the angle free keeps its covariance: that
+            # covariance is in the turned frame, and the conversion about the boresight
+            # would give the slide a finite variance again.
             counted_vertices = vertices[counted_final]
             if (
                 not fit_rotation

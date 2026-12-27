@@ -250,9 +250,9 @@ def abstained_motion_at(
 
     A fit that turns by ``R`` about ``P`` and then shifts by ``s`` moves the point ``Q``
     by ``s + (I - R) (P - Q)`` (:func:`shift_about_pivot`).  That motion is what a
-    technique reports when it leaves the angle out: an edge fit whose outline a turn
-    barely moves cannot tell the turn from a shift, but it measures how far a point
-    moved whose motion a turn does not change, such as the center of a round body.
+    technique reports when it leaves the angle out.  An edge fit whose outline is barely
+    moved by a turn cannot tell the turn from a shift.  It does measure the motion of a
+    point left in place by a turn, such as the center of a round body.
     The motion's covariance carries the fit's ``(3, 3)`` covariance through the same
     relation, and the returned ``(3, 3)`` holds it in the shift block with the angle
     unobservable (:func:`embed_rotation_unobservable`).
@@ -460,11 +460,11 @@ def outline_angle_variance_ratio(
     fixed is returned: multiplied by a shift variance in square pixels, it gives the
     angle variance in square radians that the same outline carries.  The shift
     variances are taken with the angle fixed because the residual they scale is a
-    shift-sized misplacement of each vertex.  The marginal shift variances would
-    include the trade between the shift and the turn, and on an outline whose turn a
-    shift nearly reproduces, such as an arc of a circle turned about a point off its
-    center, both variances grow together and their ratio stays small however poorly
-    the angle is fixed.  The ratio depends only on the outline's geometry and the
+    shift-sized misplacement of each vertex.  The marginal shift variances include the
+    trade between the shift and the turn.  On an outline whose turn is nearly reproduced
+    by a shift, such as an arc of a circle turned about a point off its center, both
+    variances grow together.  Their ratio then stays small however poorly the angle is
+    fixed.  The ratio depends only on the outline's geometry and the
     relative weights.  An outline that a turn barely moves, such as a circle about its
     own center, gives a large ratio.
 

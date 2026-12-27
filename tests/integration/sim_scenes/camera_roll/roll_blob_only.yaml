@@ -46,9 +46,9 @@ offset_rotation_deg: 1.43
 # 2101 to 2808).  Every draw gives the same outcome, a low-confidence success from
 # BodyBlobNav alone, whose known error is held to a band with a margin of max(0.05 px, a
 # fifth of its spread):
-# - BodyBlobNav does not report an angle, and none of the techniques fits one, so the
-#   fused answer is stated with the roll taken as 0 (1.43 deg short of the planted one) and
-#   the camera's 5 deg limit as its uncertainty.  It lands 7.09 to 7.10 px off, 0.31 sigmas
+# - BodyBlobNav does not report an angle, and no technique fits one.  The fused answer
+#   is stated with the roll taken as 0 (1.43 deg short of the planted one) and the
+#   camera's 5 deg limit as its uncertainty.  It lands 7.09 to 7.10 px off, 0.31 sigmas
 #   of its reported covariance, at confidence 0.40.
 expected:
   status: success

@@ -147,7 +147,7 @@ The navigation reports ``rank_1_only``, or refuses the frame with
 ``unobservable_offset``. The frame's features constrain the pointing in one direction
 only. A single straight ring edge with nothing crossing it is the usual case: sliding the
 image along the edge has no measurable effect. The limb of a body much larger than the
-frame, of which only a short, nearly straight stretch crosses the image, is the same case.
+frame is another case: only a short, nearly straight stretch of it crosses the image.
 
 Nothing is wrong with the run. Such a frame needs a second, differently oriented feature
 before a full two-axis offset can be recovered.
