@@ -318,7 +318,7 @@ def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
         range_km=ring['range_km'],
         sub_observer_lat_deg=geometry['opening_deg_obs'],
         rotation_z=(180.0 - geometry['node_deg']) % 360.0,
-        semi_c_px=entry['semi_b_px'],
+        semi_c_km=entry['semi_b_km'],
     )
     entry.pop('sub_observer_lon_deg', None)
     return entry

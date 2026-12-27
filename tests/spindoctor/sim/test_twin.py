@@ -381,6 +381,7 @@ def test_a_bodyless_twin_states_the_spacecrafts_sun_distance(
         midtime=0.0,
         twin_frame_settings=lambda: SimpleNamespace(filter_name=None, gain_state=None),
         sun_distance_au=lambda: 30.0,
+        closest_planet=None,
     )
     scene = build_twin_scene(
         obs,  # type: ignore[arg-type]
