@@ -3758,8 +3758,8 @@ curve 123 to 147 degrees, and its ``BLUE`` curve 123 to 142 degrees. Each Uranus
 Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1 degrees, and
 Neptune's about 14 to 15 degrees. A scene at a phase outside a curve's range takes the end
 value and issues the phase warning above, so a Uranus or Neptune scene at any other phase
-warns. The measured ranges, the runs left out, and the reasons that no other camera gives
-a curve are in :ref:`the configuration guide <config-body-jupiter-curves>`.
+warns. The measured ranges, the runs left out, and the frames not measured are in
+:ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
