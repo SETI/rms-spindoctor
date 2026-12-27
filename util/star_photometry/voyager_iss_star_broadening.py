@@ -233,7 +233,7 @@ def measure_camera(camera: str, response_dir: str, shape_dir: str, area: float) 
     ]
     ratio_table = table[:, 0] / table[:, 1]
     # The peak over the 3 px sum falls as the core broadens until the aperture starts to shrink
-    # around it, and rises after; the inversion uses the falling branch.
+    # around it, and rises after.  The inversion uses the falling branch.
     branch = int(np.argmin(ratio_table)) + 1
     with open(HERE / response_dir / 'response.csv', newline='') as handle:
         rows = list(csv.DictReader(handle))

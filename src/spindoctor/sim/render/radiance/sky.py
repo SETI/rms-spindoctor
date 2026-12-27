@@ -548,8 +548,8 @@ def render_sky_counts(
             that does not broaden its stars (see
             :class:`~spindoctor.sim.render.radiance.stars.CoreBroadening`).
         late: A list that takes the deposit of every broadened star instead of the plane,
-            for the caller to make after the foreground has dimmed the plane; None deposits
-            them here.
+            for the caller to make after the foreground has dimmed the plane.  None
+            deposits them here.
     """
     det_v, det_u = grid.detector_shape
     deg_per_px = float(pixel_scale_arcsec) / 3600.0

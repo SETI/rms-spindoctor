@@ -38,7 +38,7 @@ def test_margin_ignores_the_column_neighbors() -> None:
 
 
 def test_changed_pixels_needs_more_than_rounding() -> None:
-    """A pixel lowered by 1 DN is not changed; one lowered by 2 DN is."""
+    """A pixel lowered by 1 DN is not changed, and one lowered by 2 DN is."""
     raw = np.array([10.0, 10.0])
     assert changed_pixels(raw, np.array([9.0, 8.0])).tolist() == [False, True]
 

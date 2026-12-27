@@ -31,7 +31,7 @@ def add_residual_image(
     frame survives into the next.  With no prior frame available the current
     frame stands in for it: ``self_offset`` adds ``amplitude`` times a copy of
     the frame shifted by ``(offset_v, offset_u)`` and zero filled, so the ghost of a
-    source at an edge leaves the frame instead of wrapping to the far edge; ``flat``
+    source at an edge leaves the frame instead of wrapping to the far edge.  ``flat``
     adds a uniform ``amplitude`` times the frame mean.  Applied before the detector noise, so
     the ghost carries the noise the rest of the frame does.  A zero amplitude is
     a no-op.

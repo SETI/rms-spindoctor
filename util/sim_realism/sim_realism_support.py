@@ -369,7 +369,7 @@ def extract_pixel_samples(
             when the cohort's units do not define one (calibrated I/F
             products); the saturated fraction is then not measured.
         marker_value: The camera's missing-data marker, possibly NaN, for a
-            calibrated product; None for raw counts, where the marker value is valid
+            calibrated product.  None for raw counts, where the marker value is valid
             data.  The frame's floor and dynamic-range statistics leave out the
             resample border (the marker region that reaches the frame's edge).  They
             take every pixel when this is None.

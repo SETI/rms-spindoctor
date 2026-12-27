@@ -11,8 +11,8 @@ threshold or a neighborhood.  This tool measures both from the RAW and CLEANED p
 frames of each camera (see Frames below).
 
 **Candidates.**  A pixel is a candidate when it exceeds both of its horizontal neighbors (the
-pixels before and after it on its line) in the RAW product; its margin ``m`` is its DN less the
-larger of the two.  The cleaning responds to the horizontal neighbors.  The margin over the
+pixels before and after it on its line) in the RAW product.  Its margin ``m`` is its DN less
+the larger of the two.  The cleaning responds to the horizontal neighbors.  The margin over the
 vertical neighbors predicts a change far less well (:func:`feature_auc`).  A pixel within
 :data:`RESEAU_MASK_PX` of a reseau mark (``*_RESLOC.TAB``), a pixel that reads 0, and a pixel
 changed by the cleaning in at least :data:`BLEMISH_FRACTION` of a camera's frames (a standard
@@ -30,7 +30,7 @@ below 1, and a pixel lower than its neighbors is left alone.
 **Frames.**  The Voyager 2 cameras take the frames of their star measurements.  A Voyager 1
 camera has no such frames, so its rule is measured on :data:`FRAMES_PER_VOYAGER_1_CAMERA` of the
 frames of its DN-scale measurement (``results/frames.csv``), spread over its filters and
-exposures; its stars are not measured.
+exposures.  Its stars are not measured.
 
 **Stars.**  Each isolated star of the camera's ``stars.csv`` is looked up in RAW and CLEANED
 (its position is the star's raw line and sample): whether any pixel within 2.5 px changed, and

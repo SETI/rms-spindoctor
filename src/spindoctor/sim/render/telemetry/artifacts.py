@@ -7,8 +7,8 @@ scar is one parameterized mechanic: reseau-removal patches, smoothed discs at
 the marks of a camera's reseau table (the mark count and disc radius set by the mode).
 The values that make it match a particular camera's archive product come from that
 instrument's configuration entry.  Each mode renders onto a detector-grid DN image in place
-and returns its realized geometry for the frame's truth record; each is a no-op when its
-per-frame ``probability`` draw does not fire (the stage-activation rule) and
+and returns its realized geometry for the frame's truth record.  Each is a no-op when its
+per-frame ``probability`` draw does not fire (the stage-activation rule), and each
 draws from its own seeded generator.
 
 Order within the telemetry stage is physical: compression runs before the

@@ -121,7 +121,7 @@ def test_a_broadened_kernel_star_is_the_simulators_render() -> None:
     """A broadened star drawn for the fit equals the simulator's render of a broadened star.
 
     The simulator spreads the deposit with the Gaussian before the kernel acts, so the kernel's
-    core and wing both convolve it; the broadening here has a variance of 1 px squared.
+    core and wing both convolve it.  The broadening here has a variance of 1 px squared.
     """
     corner_v, corner_u = 10.37, 9.81
     plane = np.zeros((SIZE * OVERSAMPLE, SIZE * OVERSAMPLE))

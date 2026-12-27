@@ -119,8 +119,8 @@ LIGHT_TRANSFER_DN_SCALE = 8.0
 #: One tick of the flight data system clock, which numbers the frames (``C`` and 7 digits).
 FDS_TICK_SEC = 48.0
 
-#: The frames in one leading unit of a Voyager image number (its last two digits count 0 to 59;
-#: see ``_SCLK_MODULI`` in ``spindoctor.obs.obs_inst_voyager_iss``).
+#: The frames in one leading unit of a Voyager image number.  Its last two digits count 0 to
+#: 59 (see ``_SCLK_MODULI`` in ``spindoctor.obs.obs_inst_voyager_iss``).
 FRAMES_PER_CLOCK_UNIT = 60
 
 #: Dark frames of one setting taken within this many seconds of each other form a pair.
@@ -419,8 +419,8 @@ def _frame_fit(row: dict[str, Any]) -> dict[str, Any]:
 def _frame_response(row: dict[str, Any], k_dn_per_if: float, bias_dn: float) -> dict[str, Any]:
     """One frame's raw signal over the fitted line's signal, binned by the line's prediction.
 
-    The line is the frame's own fit (:func:`_frame_fit`), made below ``SATURATION_MARGIN_DN``;
-    this reads every pixel up to the full scale.  A pixel is used under the same conditions
+    The line is the frame's own fit (:func:`_frame_fit`), made below ``SATURATION_MARGIN_DN``.
+    This function reads every pixel up to the full scale.  A pixel is used under the same conditions
     as the fit except the saturation margin: the RAW and CLEANED products agree, it lies off the
     border, and its CALIB count is not clipped.
 
@@ -471,7 +471,7 @@ def read_light_transfer(path: Path) -> dict[str, Any]:
     """Read one ``FICOR77`` calibration file's light-transfer curve, averaged over the pixels.
 
     The file is a VICAR product whose header gives ``NUM_DATA_PTS`` and ``LUM_VALUES``, the
-    luminances of the flat fields; the data are, for each of the 800 by 800 pixels, the stored
+    luminances of the flat fields.  The data are, for each of the 800 by 800 pixels, the stored
     value at each luminance (``NSAMPS_REC`` pixels of ``NUM_DATA_PTS`` values per record,
     16-bit little-endian), after a header of ``BUFSIZ`` bytes.  Values are divided by
     :data:`LIGHT_TRANSFER_DN_SCALE` to be raw DN.
@@ -541,7 +541,7 @@ def _pair_noise(first: np.ndarray, second: np.ndarray) -> dict[str, float]:
         second: The second RAW frame of the same setting.
 
     Returns:
-        An empty dict when fewer than ``MIN_DARK_LINES`` lines are usable; otherwise
+        An empty dict when fewer than ``MIN_DARK_LINES`` lines are usable.  Otherwise
         ``line_dn`` and ``pixel_dn``, the sigma of Gaussian noise before the 8-bit digitization
         (an exact zero when the observed variance is below what digitizing a quiet frame alone
         gives), and ``pixel_observed_dn``, the digitized pixel component's standard deviation.

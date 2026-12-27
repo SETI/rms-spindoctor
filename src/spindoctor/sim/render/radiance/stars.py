@@ -1015,7 +1015,7 @@ def render_stars(
             by the broadening kernel (:func:`broadening_kernel`), with its flux conserved.
         late: A list that takes the deposit of every broadened star instead of the plane,
             for the caller to make after the foreground has dimmed the plane
-            (:func:`deposit_late`); None deposits them here.
+            (:func:`deposit_late`).  None deposits them here.
     """
     if not stars_params:
         # Adding an all-zero deposit would leave the plane as it is, but would write

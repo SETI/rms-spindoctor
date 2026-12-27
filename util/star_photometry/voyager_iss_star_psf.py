@@ -61,7 +61,7 @@ the sky (the brightest pixel within 2.5 px), its 3 px and its 6 px aperture sum,
 the median of the 8 to 13 px annulus.  A star's linear prediction is
 ``exposure * 10**(-0.4 * vmag)`` times a rate, taken for each measure as the median over the
 stars whose peak lies in :data:`RESPONSE_LINEAR_PEAK_DN`.  Observed over predicted, binned by the
-predicted peak, is the camera's response to a point source (:func:`response_summary`);
+predicted peak, is the camera's response to a point source (:func:`response_summary`).
 ``response.csv`` lists the stars and ``response.json`` the summary.
 """
 

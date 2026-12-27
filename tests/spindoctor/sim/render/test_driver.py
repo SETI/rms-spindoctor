@@ -78,8 +78,8 @@ def _fill_caches() -> None:
     """Clear every render cache, then fill them: render the scene and build a raw-grid map."""
     clear_render_caches()
     render_scene(_scene_filling_every_cache())
-    # A Voyager frame's raw-grid map is built only for a full frame, whose render is large;
-    # the map is built here directly.
+    # A Voyager frame's raw-grid map is built only for a full frame, whose render is large.
+    # The map is built here directly.
     raw_grid_map('vgiss_2_nac', 800, 1000)
 
 

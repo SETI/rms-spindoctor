@@ -524,7 +524,7 @@ def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
 
 
 def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_level() -> None:
-    """A tile within the kept means' robust scatter of the kept level is kept; one beyond is not."""
+    """A tile within the patch scatter of the kept level enters, and one beyond it does not."""
     # Kept means 1.0, 1.1, 1.2, 1.3, 1.4: the maximum is 1.4 and 1.4826 x MAD is 0.148,
     # so the ceiling is 1.548.
     kept = [_grid_patch(64, 32 * i, mean=1.0 + 0.1 * i) for i in range(5)]
@@ -608,7 +608,7 @@ def test_a_calibrated_frame_that_is_not_resampled_has_no_border_marker() -> None
 def _scattered_sky_frame() -> np.ndarray:
     """A flat noisy 128-px frame whose four darkest patches do not form an aligned square.
 
-    The patch grid is 4 x 4; the four darkest patches sit at the even rows and columns,
+    The patch grid is 4 x 4.  The four darkest patches sit at the even rows and columns,
     so no two of them are neighbors.
     """
     image = np.random.default_rng(3).normal(100.0, 1.0, (128, 128))
