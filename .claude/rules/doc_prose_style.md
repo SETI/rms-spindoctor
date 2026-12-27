@@ -1,5 +1,5 @@
 ---
-description: Prose style for all SpinDoctor documentation -- audience separation, forbidden constructions, terminology, and the mechanical check that enforces them.
+description: Prose style for all SpinDoctor documentation -- audience separation, forbidden constructions, terminology, the mechanical check that enforces them, and the second reading of a pull request's prose.
 ---
 
 # Documentation Prose Style
@@ -13,12 +13,15 @@ governs the sentence and that one governs the outline.
 `scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
 it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
-`--diff BASE` runs four of those heuristics, the verb + "no" check, the names
-check, the "says so" check, and the object-clause check, over the lines a branch
-has added since it left `BASE` in every file other than the documentation files above and `plans/`: the
-docstrings, comments, and messages, along with the code around them. Run
-`scripts/check-doc-prose.sh --diff origin/<base>`, where `<base>` is the branch the
-pull request targets (usually `main`), before opening it. The rest of this rule is a
+`--diff BASE` runs the heuristics for the rules that cover every file (listed
+below) over the lines added by a branch since it left `BASE`, in every file other
+than the documentation files above and `plans/`. Those lines are the docstrings,
+comments, and messages, along with the code around them. It also reads the lines
+added to the documentation files for words that tell history and for "nothing" and
+"neither". `--body FILE` runs the same checks over a pull request description saved
+in `FILE`. Run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`,
+where `<base>` is the branch the pull request targets (usually `main`), before
+opening the pull request and before its second reading. The rest of this rule is a
 review checklist -- a human or a model has to read the prose to apply it.
 
 Before a pull request opens, read its whole diff aloud, or as if aloud, and rewrite
@@ -33,8 +36,31 @@ that they read the prose does not count, and a review of the change's accuracy i
 a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
-The verb + "no" rule, the names rule, the "says so" rule, and the object-clause
-rule in section 2 apply to all of that prose.
+A second reading follows, by a reader who has none of the pull request's history: a
+person, or a model briefed by the `prose-review` skill. It comes after the code has
+converged and before a merge is asked for. The reader reads every added or changed
+passage and the pull request's description against this rule, and checks each
+number and physical term against the code. The reader reports each finding with a
+suggested rewrite, and leaves the files as they are. The person who opened the pull
+request settles each finding, by fixing it or by declining it with a reason, and
+then posts a comment on the pull request:
+
+```text
+Prose review at <full head sha>: pass
+```
+
+The comment goes on to list each declined finding and the reason it was declined. A
+later push that changes prose needs another reading of the changed lines, and
+another comment at its head. The second reading adds to the opener's reading of the
+whole diff and does not replace it.
+
+These rules apply to all of that prose, and the second reading covers all of it:
+
+- in section 2, the X-not-Y test and the verb + "no", verb + "none", "only",
+  current-state, names, "says so", and object-clause rules;
+- the clarity rules: physical terms and code names in section 3, the sentence rules
+  in section 4, and the numbers item of the review checklist in section 8.
+
 The rest of this rule applies only to the files under `docs/`, `README.md`, and
 `CONTRIBUTING.md`.
 
@@ -93,6 +119,9 @@ technique in one plain sentence and cross-reference the developer guide with
 | "a refused image says so", "reading the image alone would publish less, and nothing would say so" | "a refused image is recorded with the reason it was refused", "reading the image alone would publish less, without any record of it" | Say what records it and where. See the "says so" rule below. |
 | "the scene names the mode", "a run naming a results index" | "the scene sets the mode", "a run that asks for a results index" | Say what happens. See the names rule below. |
 | "the dataset makes no PDS4 bundle", "the section holds no entry for the bundle" | "the dataset does not make a PDS4 bundle", "the section has no entry for the bundle" | A verb followed by "no" and a noun is not how people talk. See the verb + "no" rule below. |
+| "an unread pixel is in none of them" | "an unread pixel is not in any of them" | Same. See the verb + "none" rule below. |
+| "compares the image library's two Voyager 1 wide-angle GEOMED frames against this entry, and no frame of another camera" | "compares this entry only against the image library's two Voyager 1 wide-angle GEOMED frames" | State a limit with "only". See the "only" rule below. |
+| "the offset is now recorded" | "the offset is recorded" | Describe the current state. See the current-state rule below. |
 | "the narrow-angle camera has the largest frame of any camera", "the only camera that ...", "unlike the other instruments" | "the Cassini ISS narrow-angle camera reads out 1024 by 1024 pixels" | State each instrument's facts on their own. See the instrument rules below. |
 | "keeps the converged covariance an honest expression of the inliers' precision", "the axis is honestly flagged" | "keeps the converged covariance computed from the surviving inliers alone", "the axis is flagged as unobservable" | "Honest", "honestly", "honesty", and "dishonest" judge a value without saying what it is. Say what the value is or what it measures. |
 
@@ -103,6 +132,10 @@ expect to happen**, so that ruling it out does real work. If no reasonable perso
 would ever assume Y, the contrast is noise: state X alone. Do not write "X, never
 Y" at all: "never" suggests that Y happens some of the time. Write "X, not Y" when
 Y is a real expectation, and X alone otherwise.
+
+`scripts/check-doc-prose.sh --warnings` flags each "X, not Y" and "X, never Y" in the
+documentation files. `--diff BASE` and `--body FILE` flag them in the lines added
+by a branch elsewhere, code and YAML comments included, and in a pull request description.
 
 - Keep: "the offset is measured against the furnished kernels, not against a
   fixed reference" -- a reader might well have assumed a fixed reference.
@@ -145,7 +178,7 @@ metadata document's entry, or the comment, and say what it holds; if nothing rec
 the fact, say that instead.
 
 `scripts/check-doc-prose.sh --warnings` flags each use in the documentation files, and
-`--diff BASE` flags it in the lines a branch adds elsewhere. Read each hit before
+`--diff BASE` flags it in the lines added by a branch elsewhere. Read each hit before
 changing it.
 
 ### The object-clause rule
@@ -165,9 +198,14 @@ Two other uses of "that" are fine. A clause whose noun is its subject reads in o
 what a verb reports is not a relative clause: "the fits show that the effect exists".
 
 `scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
-files, and `--diff BASE` flags them in the lines a branch adds elsewhere. The check
-looks for a short list of verbs, so it misses some, and it flags some sentences that
-are fine; read each hit.
+files, and `--diff BASE` and `--body FILE` flag them in the lines added by a branch
+elsewhere and in a pull request description. The check takes any word ending in
+"-s" or "-ed", or a common irregular past such as "kept" or "drawn", as the clause's
+verb: "the lines of sight the view draws", "the rows it kept". It allows "only"
+between the noun and the clause ("a rule only the render checks") and "no" as the
+determiner. It misses a clause after an adjective ("the first frame the camera
+takes"), and it flags some sentences that are fine ("the way the code works"). Read
+each hit.
 
 ### The verb + "no" rule
 
@@ -186,9 +224,59 @@ not" with the verb, use "has no", or say what does happen ("is not a peak").
 not flag "there" right before a form of "be" ("there is no", "there was no") either,
 nor "is no longer", "is no larger than", "no matter", "no one", or "no more". Because
 it reads one line at a time, it also skips a form of "be" that starts a line, so a
-"there" at the end of the line above cannot cause a false hit. Some phrases are
-ordinary English, such as "makes no difference", so read each hit before changing it. `--warnings` flags the likely cases in the documentation files,
-and `--diff BASE` flags them in the lines a branch adds elsewhere.
+"there" at the end of the line above cannot cause a false hit. Any other word ending
+in "-s" or "-ed" before "no" is flagged as well ("lights no", "sampled no"), except
+before "no longer", "no larger", "no more", "no one", and "no matter", because such a
+word is often a plural noun ("the frames no longer load"). Some phrases are ordinary
+English, such as "makes no difference", so read each hit before changing it.
+`--warnings` flags the likely cases in the documentation files, and `--diff BASE` and
+`--body FILE` flag them in the lines added by a branch elsewhere and in a pull request
+description.
+
+### The verb + "none" rule
+
+Do not follow a verb with "none" where "not ... any" is meant: "is in none", "matches
+none", "states none", "lights none", and the like, in any tense. Write "is not in
+any", "does not match any", or "does not state one", or say what does happen.
+
+- "an unread pixel is in none of them" becomes "an unread pixel is not in any of
+  them".
+- "None for a camera that states none" becomes "None for a camera that does not
+  state one".
+
+"Has none" reads like "has no" and is fine, and so is "there is none". The script
+flags the likely cases wherever it runs the verb + "no" check. It matches only a
+lowercase "none", so Python's `None` does not match. Read each hit.
+
+### The "only" rule
+
+State a limit with "only". Do not restate the limit with a negation at the end of
+the sentence.
+
+- "The realism match compares the image library's two Voyager 1 wide-angle GEOMED
+  frames against this entry, and no frame of another camera." becomes "The realism
+  match compares this entry only against the image library's two Voyager 1
+  wide-angle GEOMED frames."
+
+"Nothing" and "neither" can hide a fact the same way. Where one of them stands in
+for what does happen, say what does happen. Where the negation is the fact, as in
+"nothing records the refusal", keep it. `--warnings` flags a trailing ", and no"
+phrase in the documentation files. `--diff BASE` and `--body FILE` flag that phrase,
+and "nothing" and "neither", in the lines added by a branch and in a pull request
+description.
+
+### The current-state rule
+
+Prose describes the code, the files, and the programs as they are. Words that tell
+the history of a change or the process behind it, such as "now", "already", "still",
+"no longer", "unchanged", "new", and "legacy", do not belong in documentation,
+comments, or a pull request's description. The commit messages hold the history.
+
+- "the offset is now recorded" becomes "the offset is recorded".
+
+`--diff BASE` flags these words in every line added by a branch, the documentation files
+included, and `--body FILE` flags them in a pull request description. "New" is
+ordinary English in "a new run directory", so read each hit.
 
 ### Say a shared property once
 
@@ -236,11 +324,70 @@ never assumes which instruments exist, or which of them turn a feature on.
 - **Define a term before using it.** A chapter that uses *feature*, *polarity*,
   *confidence*, *curator*, *identity key*, or *rank deficiency* must have
   introduced it, or must link to the chapter that does.
+- **Use a physical term correctly, at a named point.** The phase angle is the angle
+  at a target between the directions to the Sun and to the observer. It is measured
+  at a point, and a direction does not have one. Incidence and emission angles, elevation
+  above the ring plane, the lit and unlit faces, the opening angle, the ring pole,
+  the line of sight, and the optical axis each have one meaning too. Use one word
+  for one thing within a file: "optical axis" or "boresight", and only one of them.
+  - "phase_angle_deg: The phase angle of the Sun's direction in the ring frame"
+    becomes "phase_angle_deg: The phase angle at the ring center, between the
+    directions to the Sun and to the observer".
+- **A code name never stands in for meaning.** A sentence makes sense with the
+  function or key name taken out. Say what the thing does, and put the name in
+  parentheses after it.
+  - "frames at least :data:`PICK_SPACING_S` apart" becomes "frames at least 10
+    minutes apart (:data:`PICK_SPACING_S`)".
 
 ## 4. Sentence mechanics
 
-- Short declarative sentences. No stacked subordinate clauses, no semicolon
-  chains. A convoluted paragraph becomes two or three plain sentences.
+- One idea per sentence. Write short declarative sentences, with no stacked
+  subordinate clauses and no chain of clauses joined by colons, semicolons, or
+  commas. A convoluted paragraph becomes two or three plain sentences.
+  - "The law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the
+    stars' variances by least absolute deviations, since the faint stars' ratios are
+    noisy and carry a heavy tail, with bootstrap errors over the stars." becomes
+    "The law is ``slope * max(x - onset, 0)``, in raw pixels squared. It is fitted
+    to the stars' variances by least absolute deviations, because the faint stars'
+    ratios are noisy and have a heavy tail. Its errors are bootstrapped over the
+    stars."
+- Purpose before mechanism. Say what a thing does and why, then how.
+  - A docstring that opens with "The ring renderer lifts the line of nodes onto the
+    plane perpendicular to the line of sight to the ring center", and reaches "The
+    planet's pole is then the ring pole" four sentences later, becomes one that
+    opens with "The turn that puts the planet's pole on the ring pole, so that the
+    planet and its rings are drawn with the same tilt." The mechanism follows.
+- Plain word order: subject, verb, object. Do not move an object or a clause to the
+  front of a sentence. Do not bend a sentence to avoid a word banned by this rule. When
+  a rewrite made to pass a check reads worse, rewrite the whole sentence.
+  - "What of the rings a twin leaves out, and the planets whose rings it cannot
+    draw, :func:`undrawn_in_view` lists" becomes "Each twin carries a list of the
+    parts of the rings left out of it, and of the planets whose rings cannot be
+    drawn (:func:`undrawn_in_view`)".
+- Do not pack a worked example or a run of numbers into a rule. Give a worked number
+  its own short sentence or a table, or drop it when a test holds it.
+  - "Its width at the top, bottom, left, and right edges is 5, 12, 10, and 17
+    pixels for the Voyager 1 narrow angle camera against the medians of 3, 11, 10,
+    and 16 on the camera's GEOMED frames, 4, 14, 5, and 8 against 2, 12, 2, and 7
+    for the Voyager 1 wide angle camera, ..." becomes a table with a row for each
+    camera and a column for each edge, the simulated width beside the archive
+    median.
+- A sentence you have to read twice is a fault even when no other rule applies.
+  - "The spread is a sampled Gaussian per axis whose sigma is set so that the taps
+    have the requested variance, which varies continuously with the variance, so
+    its second moment is the requested variance at every size" becomes "The spread
+    is a sampled Gaussian per axis. Its sigma is chosen so that the taps' second
+    moment equals the requested variance at every size."
+- A comment in a scene or configuration file describes the scene or the setting.
+  The code that reads the setting is described in the code.
+  - "measured at one phase angle, and the renderer holds this value at other phases
+    with a warning" becomes "measured at one phase angle, so the curve is a
+    constant".
+- A parameter's description says what the value is, its units, and what its
+  default means.
+  - A description of `edge_skip` that says limb points near the frame's edge are
+    skipped, without saying how near, becomes "Limb points nearer than this many
+    pixels to the frame's edge are skipped."
 - Ground an explanation in real images and real geometry rather than in
   abstractions.
 - **Oxford comma, always.** Every list of three or more items separated by "and"
@@ -324,7 +471,8 @@ The script cannot judge these. Read for them:
      tooltip says why." The same goes for "a name the catalog does not know leaves
      the selection as it is", from a docstring. Write instead: "If the catalog
      doesn't know the name, the selection stays as it is."
-   - A verb followed by "no" and a noun: "the section holds no entry".
+   - A verb followed by "no" and a noun, or by "none": "the section holds no
+     entry", "the pixel is in none of them".
    - A sentence you have to read twice to follow.
 2. Would a user who has never seen our source understand every sentence?
 3. Is every term defined before it is used, or linked to where it is defined?
@@ -339,3 +487,12 @@ The script cannot judge these. Read for them:
    the items it holds for?
 10. Does a shared chapter assume which instruments exist, or say which one turns a
     feature on? Does any chapter compare one instrument with another?
+11. Is every number right for the current code, configuration, and scene keys?
+    Recompute each number the change could have moved. A margin given as "29 pixels
+    for the narrow angle camera", where the margin formula at the scene's settings
+    gives 33, is wrong even when the prose around it reads well.
+12. After the code has converged, has a reader with none of the pull request's
+    history read every added or changed passage and the description, and has the
+    opener posted `Prose review at <full head sha>: pass` at the current head, with
+    each declined finding and its reason? See the second reading at the top of this
+    rule.
