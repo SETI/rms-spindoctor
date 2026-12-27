@@ -100,14 +100,19 @@ of its radii. The navigator also predicts an irregular moon as an ellipsoid, so 
 such a moon leaves out the error that the moon's real shape causes in navigation.
 
 The twin of a frame that shows Saturn's main rings draws them. Their gaps, ringlets, and
-edges are the navigator's catalog's, and their optical depth and albedo between those
-features come from a table measured by Voyager. Each region of the rings (C ring, B ring,
-Cassini Division, and A ring) is scaled to the brightness it has on the real frame. A
-region that the frame shows too little of to measure is not drawn, and nor are the F, G,
-and E rings, the D ring, or the rings of Jupiter, Uranus, and Neptune. The run log lists each
-of them with the reason. The sunlight on each body comes from one direction for the whole frame, so a shadow that one
-body casts on another, the shadow of the planet on a moon, and the planet's light on a
-moon's night side are left out.
+edges come from the navigator's ring catalog. The optical depth and brightness of the
+rings between those features come from a table derived from Voyager images of the rings'
+lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
+Division, and the A ring) is drawn at the brightness measured for it on the real frame. A
+region is left out when the real frame shows too little of it to measure.
+
+The twin also leaves out the D ring, the innermost part of the C ring, the F, G, and E
+rings, and the rings of Jupiter, Uranus, and Neptune. The run log lists each omitted
+part of the rings in view, with the reason.
+
+The sunlight on each body comes from one direction for the whole frame. The twin therefore
+leaves out a shadow cast by one body on another, the shadow of the planet on a moon, and
+the planet's light on a moon's night side.
 
 The scene editor
 ================
