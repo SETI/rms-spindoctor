@@ -1,5 +1,5 @@
 {
-  "code_commit": "c81f2922a01b557819ffd01b5419d5a134dbb6dc",
+  "code_commit": "46218d983f23260ba1f63995400e56fe5f68cbe0",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -113,8 +113,8 @@
           "real_median": 0.119022,
           "sim_median": 0.0777359,
           "support": "supported",
-          "w1": 0.114001,
-          "w1_normalized": 0.691735
+          "w1": 0.114317,
+          "w1_normalized": 0.693654
         },
         "frac_near_floor_0.5s_to_5s": {
           "n_real": 24,
@@ -373,12 +373,12 @@
           "n_real_frames": 27,
           "n_sim": 27,
           "n_sim_frames": 27,
-          "real_iqr": 0.203776,
+          "real_iqr": 0.204508,
           "real_median": 0.0812727,
           "sim_median": 0.000857373,
           "support": "supported",
-          "w1": 0.060603,
-          "w1_normalized": 0.297401
+          "w1": 0.0608564,
+          "w1_normalized": 0.297575
         },
         "signal_p95_minus_p50_0.5s_to_5s": {
           "n_real": 24,
@@ -421,12 +421,12 @@
           "n_real_frames": 27,
           "n_sim": 27,
           "n_sim_frames": 27,
-          "real_iqr": 0.316816,
+          "real_iqr": 0.320453,
           "real_median": 0.103929,
           "sim_median": 0.0408369,
           "support": "supported",
-          "w1": 0.0730318,
-          "w1_normalized": 0.230518
+          "w1": 0.0733012,
+          "w1_normalized": 0.228743
         },
         "signal_p99_minus_p50_0.5s_to_5s": {
           "n_real": 24,
@@ -446,7 +446,7 @@
           "n_sim": 5,
           "n_sim_frames": 5,
           "real_iqr": null,
-          "real_median": 0.0226463,
+          "real_median": 0.0226202,
           "sim_median": 0.0263148,
           "support": "limited",
           "w1": null,
@@ -481,12 +481,12 @@
           "n_real_frames": 28,
           "n_sim": 5920,
           "n_sim_frames": 28,
-          "real_iqr": 0.000281739,
-          "real_median": 0.000344085,
+          "real_iqr": 0.000279743,
+          "real_median": 0.000350319,
           "sim_median": 0.00054252,
           "support": "supported",
-          "w1": 0.000902903,
-          "w1_normalized": 3.20475
+          "w1": 0.000903295,
+          "w1_normalized": 3.22901
         },
         "sky_sigma": {
           "n_real": 4205,
@@ -3251,7 +3251,7 @@
           "n_sim": 2,
           "n_sim_frames": 2,
           "real_iqr": null,
-          "real_median": 0.0319848,
+          "real_median": 0.0320204,
           "sim_median": 0.0715374,
           "support": "limited",
           "w1": null,
@@ -3472,7 +3472,7 @@
           "n_sim": 1,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 0.0385585,
+          "real_median": 0.0385757,
           "sim_median": 0.0926285,
           "support": "unsupported",
           "w1": null,
@@ -6405,5 +6405,5 @@
       }
     }
   },
-  "runtime_sec": 3082.8
+  "runtime_sec": 3563.5
 }

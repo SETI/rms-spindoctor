@@ -571,7 +571,8 @@ estimate of the sky noise reads the correlated noise on both sides. The simulate
 
 The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken over
 the covered pixels of each frame, outside the product's resample border (the zero-valued
-region reaching the frame's edge), on the real and the simulated frames alike. On the
+region at least 3 pixels thick reaching the frame's edge, so that lost lines and truncated
+lines stay covered), on the real and the simulated frames alike. On the
 wide angle frames the near-floor fraction is 0.072 simulated against 0.032 real, and the p95 -
 p50 spread is 3.7e-3 against 7.2e-3 I/F. On the narrow angle frame the near-floor fraction
 is 0.093 against 0.039, and the spread is 2.7e-2 against 2.9e-2 I/F.
