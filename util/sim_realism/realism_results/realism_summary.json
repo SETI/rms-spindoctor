@@ -1,5 +1,5 @@
 {
-  "code_commit": "ececb5a4226bd0ea60b6ad32ccc396146c755088",
+  "code_commit": "c81f2922a01b557819ffd01b5419d5a134dbb6dc",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -32,12 +32,12 @@
         "sky_psd": {
           "n_real_curves": 26,
           "n_real_frames": 26,
-          "n_sim_curves": 26,
-          "n_sim_frames": 26,
+          "n_sim_curves": 28,
+          "n_sim_frames": 28,
           "real_iqr": 0.28125,
           "support": "supported",
-          "w1": 0.0138547,
-          "w1_normalized": 0.0492613
+          "w1": 0.0140958,
+          "w1_normalized": 0.0501183
         },
         "star_profile": {
           "n_real_curves": 12,
@@ -1962,10 +1962,10 @@
           "n_real_frames": 2,
           "n_sim_curves": 2,
           "n_sim_frames": 2,
-          "real_iqr": 0.25,
+          "real_iqr": 0.28125,
           "support": "limited",
-          "w1": 0.0402249,
-          "w1_normalized": 0.1609
+          "w1": 0.0191282,
+          "w1_normalized": 0.0680113
         },
         "star_profile": {
           "n_real_curves": 2,
@@ -2521,8 +2521,8 @@
           "n_sim_frames": 8,
           "real_iqr": 0.28125,
           "support": "limited",
-          "w1": 0.104898,
-          "w1_normalized": 0.372971
+          "w1": 0.104034,
+          "w1_normalized": 0.369898
         }
       },
       "disc_profiles": {},
@@ -2557,7 +2557,7 @@
           "n_sim": 5,
           "n_sim_frames": 5,
           "real_iqr": null,
-          "real_median": 0.0381916,
+          "real_median": 0.015,
           "sim_median": 0.284542,
           "support": "limited",
           "w1": null,
@@ -2569,7 +2569,7 @@
           "n_sim": 3,
           "n_sim_frames": 3,
           "real_iqr": null,
-          "real_median": 0.553388,
+          "real_median": 0.0179359,
           "sim_median": 0.420994,
           "support": "limited",
           "w1": null,
@@ -2581,7 +2581,7 @@
           "n_sim": 5,
           "n_sim_frames": 5,
           "real_iqr": null,
-          "real_median": 1.26904e-05,
+          "real_median": 1.25e-05,
           "sim_median": 1.5625e-06,
           "support": "limited",
           "w1": null,
@@ -2593,7 +2593,7 @@
           "n_sim": 3,
           "n_sim_frames": 3,
           "real_iqr": null,
-          "real_median": 1.56279e-06,
+          "real_median": 1.5625e-06,
           "sim_median": 1.5625e-06,
           "support": "limited",
           "w1": null,
@@ -2664,12 +2664,12 @@
           "n_real_frames": 8,
           "n_sim": 354,
           "n_sim_frames": 8,
-          "real_iqr": 1.2356,
-          "real_median": 2.01807,
+          "real_iqr": 1.22583,
+          "real_median": 9.01611,
           "sim_median": 0.0776367,
           "support": "supported",
-          "w1": 1.27655,
-          "w1_normalized": 1.03314
+          "w1": 7.25367,
+          "w1_normalized": 5.91735
         },
         "sky_sigma": {
           "n_real": 822,
@@ -3215,8 +3215,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.125,
           "support": "limited",
-          "w1": 0.0637013,
-          "w1_normalized": 0.509611
+          "w1": 0.0618421,
+          "w1_normalized": 0.494737
         }
       },
       "disc_profiles": {},
@@ -3419,6 +3419,16 @@
         "read_noise_e": null
       },
       "curve_divergences": {
+        "sky_psd": {
+          "n_real_curves": 1,
+          "n_real_frames": 1,
+          "n_sim_curves": 1,
+          "n_sim_frames": 1,
+          "real_iqr": 0.1875,
+          "support": "unsupported",
+          "w1": 0.033235,
+          "w1_normalized": 0.177254
+        },
         "star_profile": {
           "n_real_curves": 1,
           "n_real_frames": 1,
@@ -6395,5 +6405,5 @@
       }
     }
   },
-  "runtime_sec": 3788.3
+  "runtime_sec": 3082.8
 }

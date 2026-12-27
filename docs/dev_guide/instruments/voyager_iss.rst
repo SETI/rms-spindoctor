@@ -582,8 +582,8 @@ of the frame's patches, is 6.8e-3 I/F against 4.7e-3 real on the wide angle fram
 On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles per pixel
 that stands about 20 times above the local median. It comes from the 8-pixel vertical banding
 on the raw grid, and the real frames' clean tiles lack it. The narrow angle frame's sky spectrum
-lacks a simulated curve: the simulated sky is flat, so every 64-pixel tile holds a patch
-above the level of the kept sky patches.
+has a simulated curve, from one tile, and its distance to the real curve is 0.033 in
+axis units (0.18 of the real IQR, from a single frame on each side).
 
 .. Measuring these inputs on real frames is #1738.
 
