@@ -331,18 +331,23 @@ _RADIUS = 110.0
 
 
 def _frame_disc(
-    shift_u: float = 0.0, shift_v: float = 0.0
+    shift_u: float = 0.0,
+    shift_v: float = 0.0,
+    *,
+    size: int = _FRAME,
+    radius: float = _RADIUS,
 ) -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """A sphere's I/F image under Minnaert's law (K 0.6, k 0.85), its disc mask, and its angles.
 
-    The image is the disc moved by the shift from where the backplane puts it.
+    The image is the disc moved by the shift from where the backplane puts it, in a square
+    frame ``size`` pixels on a side, with the given radius in pixels.
     """
-    rows, cols = np.indices((_FRAME, _FRAME), dtype=np.float64)
-    center = _FRAME / 2.0
+    rows, cols = np.indices((size, size), dtype=np.float64)
+    center = size / 2.0
 
     def sphere(v_shift: float, u_shift: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        nv = (rows + 0.5 - center - v_shift) / _RADIUS
-        nu = (cols + 0.5 - center - u_shift) / _RADIUS
+        nv = (rows + 0.5 - center - v_shift) / radius
+        nu = (cols + 0.5 - center - u_shift) / radius
         squared = 1.0 - nv**2 - nu**2
         on = squared > 0.0
         nz = np.sqrt(np.clip(squared, 0.0, None))
@@ -411,6 +416,25 @@ def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     ratio = pixels.iof / (0.6 * mu0**0.85 * mu**-0.15)
     assert pixels.limb.ok
     assert float(ratio.min()) > 0.97
+
+
+def test_missing_lines_are_not_taken_for_the_limb() -> None:
+    """A disc of radius 160 px moved -6 px and 4 px, with 4 missing lines in every 24.
+
+    The step in brightness at a missing line is left out of both passes of the limb's fit,
+    so the shift found is the disc's own, within 0.5 px.
+    """
+    iof, disc, geometry = _frame_disc(-6.0, 4.0, size=500, radius=160.0)
+    missing = np.zeros_like(disc)
+    missing[(np.arange(500) + 9) % 24 < 4, :] = True
+    iof = np.where(missing, 0.0, iof)
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(
+        iof, disc, geometry, hidden=none, shadowed=none, saturated=none, missing=missing
+    )
+    assert pixels.limb.ok
+    assert pixels.limb.shift_u == pytest.approx(-6.0, abs=0.5)
+    assert pixels.limb.shift_v == pytest.approx(4.0, abs=0.5)
 
 
 def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:

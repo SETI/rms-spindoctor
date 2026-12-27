@@ -477,6 +477,8 @@ _MAX_EMISSION_DEG = 88.0
 _MASK_GROWTH_PX = 3
 _FRAME_CLIP_SIGMAS = 3.5
 _MIN_LIMB_POINTS = 40
+_MISSING_WEIGHT = 0.01
+_MISSING_CLEARANCE_SAMPLES = 4
 
 
 @dataclass(frozen=True)
@@ -513,6 +515,7 @@ def limb_shift(
     half_window: float = 8.0,
     sides: tuple[float, float] = (0.375, 0.75),
     edge_skip: int = 12,
+    missing: NDArrayBoolType | None = None,
 ) -> LimbShift:
     """Find the shift of the image's limb from the backplane's, over the whole frame.
 
@@ -521,6 +524,14 @@ def limb_shift(
     from the backplane's subpixel boundary, the zero of the smoothed signed distance, not
     from the edge pixel's center.  The offsets fit a shift (``shift_u``, ``shift_v``) with
     outliers rejected.
+
+    A missing pixel would read as a drop in brightness, so the samples of a profile that
+    draw on one are left out: a sample is left out when missing pixels carry more than
+    1 percent of the weight of the smoothed image at any pixel it is interpolated from.
+    Each level is the mean of the samples kept in its window, and a profile with none kept
+    in a window is skipped.  The steepest drop is sought among the samples at least 1 px
+    from every one left out, and the samples each side of it must be among those too, so a
+    drop cut off by missing samples is not taken for the limb.
 
     Parameters:
         iof: The image.
@@ -531,6 +542,8 @@ def limb_shift(
             are taken.
         edge_skip: Limb points nearer than this many pixels to the frame's edge are
             skipped.
+        missing: Pixels that hold the product's missing-data marker.  The default, None,
+            is a frame without missing pixels.
 
     Returns:
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
@@ -549,6 +562,11 @@ def limb_shift(
     edge = disc & ~binary_erosion(disc)
     rows, cols = np.nonzero(edge)
     image = gaussian_filter(iof, 0.8)
+    tainted = (
+        None
+        if missing is None or not missing.any()
+        else (gaussian_filter(missing.astype(float), 0.8) > _MISSING_WEIGHT).astype(float)
+    )
     offsets: list[float] = []
     normals_x: list[float] = []
     normals_y: list[float] = []
@@ -574,19 +592,27 @@ def limb_shift(
         ):
             continue
         profile = map_coordinates(image, [along_v, along_u], order=1)
-        inner = np.mean(
-            profile[(steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)]
-        )
-        outer = np.mean(
-            profile[(steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)]
-        )
+        if tainted is None:
+            kept = np.ones(len(steps), dtype=bool)
+        else:
+            kept = map_coordinates(tainted, [along_v, along_u], order=1) == 0
+        inner_window = (steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)
+        outer_window = (steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)
+        if not (kept & inner_window).any() or not (kept & outer_window).any():
+            continue
+        inner = np.mean(profile[kept & inner_window])
+        outer = np.mean(profile[kept & outer_window])
         if inner < 0.03 or outer > 0.35 * inner:
             continue
         slope = np.gradient(profile, steps)
+        clear = ~binary_dilation(~kept, iterations=_MISSING_CLEARANCE_SAMPLES)
+        slope = np.where(clear, slope, np.inf)
         drop = int(np.argmin(slope))
         if not 4 < drop < len(steps) - 5:
             continue
         before, here, after = slope[drop - 1], slope[drop], slope[drop + 1]
+        if not math.isfinite(before + after):
+            continue
         denominator = before - 2 * here + after
         refine = 0.5 * (before - after) / denominator if denominator != 0 else 0.0
         offsets.append(float(steps[drop] + refine * 0.25 - boundary))
@@ -672,13 +698,15 @@ def locate_disc_pixels(
 
     The shift is found in two passes, as the pointing error before navigation is several
     pixels: the first looks 64 px each side of the limb, with the far ends of the profile
-    as the inner and outer levels, and the second looks 8 px on the shifted image.  The
-    margin left out at the limb is the larger of 3 px and 1 px plus twice the 90th
-    percentile of the final offsets.  A pixel is kept when it is on the planet, beyond the
-    margin, inside the shifted frame, and farther than 3 px from a hidden, shadowed, or
-    saturated pixel, with a finite phase, an incidence under 85 degrees, and a positive
-    I/F.  The shifted image is interpolated between pixels, and a missing pixel would dim
-    an interpolated value, so a kept pixel must not draw on a missing pixel.
+    as the inner and outer levels, and the second looks 8 px on the shifted image.  Both
+    passes leave missing pixels out of their profiles, the second with the missing pixels
+    moved by the first pass's shift.  The margin left out at the limb is the larger of 3 px
+    and 1 px plus twice the 90th percentile of the final offsets.  A pixel is kept when it
+    is on the planet, beyond the margin, inside the shifted frame, and farther than 3 px
+    from a hidden, shadowed, or saturated pixel, with a finite phase, an incidence under
+    85 degrees, and a positive I/F.  The shifted image is interpolated between pixels, and
+    a missing pixel would dim an interpolated value, so a kept pixel must not draw on a
+    missing pixel.
 
     Parameters:
         iof: The image in I/F.
@@ -696,13 +724,24 @@ def locate_disc_pixels(
     """
     inc, em, phase = geometry
     first = limb_shift(
-        iof, disc, hidden | saturated, half_window=64.0, sides=(0.8, 1.0), edge_skip=40
+        iof,
+        disc,
+        hidden | saturated,
+        half_window=64.0,
+        sides=(0.8, 1.0),
+        edge_skip=40,
+        missing=missing,
     )
     shift = first
     if first.ok:
         moved = _shifted(iof, first.shift_u, first.shift_v, 1)
         moved_sat = _shifted(saturated.astype(float), first.shift_u, first.shift_v, 0) > 0.5
-        second = limb_shift(moved, disc, hidden | moved_sat)
+        moved_missing = (
+            None
+            if missing is None
+            else _shifted(missing.astype(float), first.shift_u, first.shift_v, 1) > 0
+        )
+        second = limb_shift(moved, disc, hidden | moved_sat, missing=moved_missing)
         if second.ok:
             shift = LimbShift(
                 ok=True,
