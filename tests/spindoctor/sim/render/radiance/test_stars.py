@@ -5,6 +5,7 @@ The star field is cached on its parameters, and
 determinism test can render it again from scratch.
 """
 
+import math
 from typing import Any
 
 import numpy as np
@@ -120,6 +121,28 @@ def test_a_broadened_star_adds_the_variance_of_the_width_law(flux: float, added:
         assert _variance_along(wide, axis) - _variance_along(bare, axis) == pytest.approx(
             added, rel=0.02
         )
+
+
+def test_the_hit_test_width_of_a_broadened_star_carries_its_added_variance() -> None:
+    """A star adds the width law's variance to the PSF sigma of its hit-test entry."""
+    grid = RenderGrid((_BROADENING_SIZE, _BROADENING_SIZE))
+    infos = {}
+    for name, broadening in (('bare', None), ('wide', _BROADENING)):
+        clear_star_caches()
+        _plane, _stars, infos[name] = render_stars(
+            np.zeros(grid.shape),
+            [Star(v=32.3, u=31.6, vmag=0.0)],
+            0.0,
+            shift_u=0.0,
+            zero_point=220.0,
+            exposure_sec=1.0,
+            psf_sigma=1.0,
+            grid=grid,
+            broadening=broadening,
+        )
+    assert infos['bare'][0]['sigma'] == pytest.approx(1.0)
+    assert infos['wide'][0]['sigma'] == pytest.approx(math.sqrt(1.0 + 4.0))
+    assert infos['wide'][0]['psf_half_v'] == 7.0
 
 
 def test_the_bare_deposit_without_a_foreground_matches_the_general_path() -> None:

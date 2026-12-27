@@ -715,6 +715,8 @@ class _StarDraw:
         psf_half: The hit-test half-window in render pixels.
         scatter_px: The scene's catalog-scatter sigma in render pixels.
         smear_vu: The scene's star smear ``(v, u)`` over the exposure, in detector pixels.
+        broadening: The camera's broadening of a bright star's core, or None for a camera
+            that draws none.
     """
 
     grid: RenderGrid
@@ -728,6 +730,7 @@ class _StarDraw:
     psf_half: int
     scatter_px: float
     smear_vu: tuple[float, float]
+    broadening: CoreBroadening | None
 
 
 def _catalog_error(
@@ -852,13 +855,19 @@ def _render_one_star(
     # offset), whether a companion was planted, and the realized navigable flag.  The
     # pixel-space keys convert back to detector pixels through the grid.  These stay on
     # the image side of the boundary.
+    # The camera's broadening adds its variance to the rendered width of a bright star, so
+    # the hit-test width carries it: the star's bare flux gives the width it has where the
+    # foreground leaves it open.
+    broadened_variance = 0.0 if draw.broadening is None else draw.broadening.variance_px2(total)
+    sigma = float(np.hypot(grid.to_detector(draw.rendered_sigma), np.sqrt(broadened_variance)))
+    half = float(max(grid.to_detector(draw.psf_half), int(np.round(3.0 * sigma))))
     return {
         'name': star.name,
         'center_v': grid.to_detector(star_offset_v),
         'center_u': grid.to_detector(star_offset_u),
-        'sigma': grid.to_detector(draw.rendered_sigma),
-        'psf_half_v': grid.to_detector(draw.psf_half),
-        'psf_half_u': grid.to_detector(draw.psf_half),
+        'sigma': sigma,
+        'psf_half_v': half,
+        'psf_half_u': half,
         'total_flux': total,
         'catalog_error_v': grid.to_detector(err_v),
         'catalog_error_u': grid.to_detector(err_u),
@@ -918,6 +927,7 @@ def _render_stars_cached(
         psf_half=max(grid.to_render_count(1), int(np.round(3.0 * rendered_sigma))),
         scatter_px=grid.to_render(catalog_scatter_px),
         smear_vu=smear_vu,
+        broadening=broadening,
     )
     # A scene-level catalog-scatter sigma draws a per-star position error from a
     # seeded stream (byte-stable across processes), added to any explicit
