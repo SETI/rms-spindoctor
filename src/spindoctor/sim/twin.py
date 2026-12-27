@@ -43,9 +43,13 @@ from typing import Any, cast
 import numpy as np
 from oops import Body, Event, Frame, Meshgrid, Pair, Path, Vector3
 from oops.backplane import Backplane
+from oops.body import (
+    JUPITER_MAIN_RING_LIMIT,
+    NEPTUNE_ADAMS_LIMIT,
+    URANUS_MU_LIMIT,
+)
 
 from spindoctor.config import Config
-from spindoctor.config.sections_rings import RingCatalog
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     CameraKey,
@@ -91,8 +95,8 @@ __all__ = [
     'build_twin_scene',
     'observed_bodies',
     'observed_ring_plane',
+    'other_rings_in_view',
     'ring_planet',
-    'rings_in_view',
     'sim_instrument_for_camera',
     'sun_angles_deg',
     'undrawn_in_view',
@@ -166,19 +170,6 @@ def _camera_los(
     return np.asarray(los.vals, dtype=np.float64)
 
 
-def _ring_extent_km(catalog: RingCatalog) -> tuple[float, float] | None:
-    """The innermost and outermost base-orbit radii of a ring catalog, in km."""
-    radii = [
-        entry.a
-        for feature in catalog.features.values()
-        for edge in (feature.inner_data, feature.outer_data)
-        if edge is not None
-        for entry in edge
-        if entry.a is not None
-    ]
-    return (min(radii), max(radii)) if radii else None
-
-
 def _ring_sample_meshgrid(obs: ObsSnapshotInst, planted_offset_vu: tuple[float, float]) -> Meshgrid:
     """The coarse grid of the real frame's pixels, read at what the SPICE pointing predicts there.
 
@@ -202,7 +193,10 @@ def _ring_sample_meshgrid(obs: ObsSnapshotInst, planted_offset_vu: tuple[float, 
 
 
 def ring_radii_in_view(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
+    obs: ObsSnapshotInst,
+    *,
+    planted_offset_vu: tuple[float, float] = (0.0, 0.0),
+    unobscured: bool = False,
 ) -> NDArrayFloatType:
     """The ring-plane radii of a coarse grid of the frame's pixels, in km.
 
@@ -210,6 +204,8 @@ def ring_radii_in_view(
         obs: The real observation.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels, which moves the
             footprint that the twin draws.
+        unobscured: True to leave out the pixels that look at the planet, whose line of sight
+            meets the ring plane behind the planet, at a radius that no ring in view has.
 
     Returns:
         The radius of each sampled pixel that looks at the planet's ring plane; empty when
@@ -219,38 +215,49 @@ def ring_radii_in_view(
     ring_key = None if planet is None else obs.oops_ring_key(planet)
     if planet is None or ring_key is None or not obs.has_oops_rings:
         return np.empty(0)
-    radius = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu)).ring_radius(ring_key)
+    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
+    radius = backplane.ring_radius(ring_key)
     values = np.asarray(radius.vals, dtype=np.float64)
     valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+    if unobscured:
+        hit = backplane.where_intercepted(obs.oops_surface_key(planet.upper()))
+        valid &= ~np.broadcast_to(np.asarray(hit.vals, dtype=bool), values.shape)
     result: NDArrayFloatType = values[valid]
     return result
 
 
-def rings_in_view(
-    obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> bool:
-    """Whether the planet's rings are in the frame.
+# The outer radius, in km, of the rings of the planets whose rings the twin does not draw:
+# oops's limit of Jupiter's main ring, of the outermost of Uranus's rings that oops holds
+# (the mu ring), and of Neptune's Adams ring.  The rings are taken to start at the planet.
+_OTHER_RING_LIMIT_KM = {
+    'JUPITER': JUPITER_MAIN_RING_LIMIT,
+    'URANUS': max(URANUS_MU_LIMIT),
+    'NEPTUNE': NEPTUNE_ADAMS_LIMIT,
+}
 
-    The rings are in view when a coarse grid of pixels falls on the ring plane at a radius
-    inside the planet's ring catalog.
+
+def other_rings_in_view(
+    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
+) -> bool:
+    """Whether the rings of a planet that the twin does not draw are in the frame.
+
+    The rings are in view when a coarse grid of pixels that does not look at the planet falls
+    on its ring plane within the radius of the planet's outermost ring, whether or not the
+    navigation catalog holds the planet's rings.
 
     Parameters:
         obs: The real observation.
-        config: The configuration, which holds the ring catalogs.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
-        True when a sampled pixel looks at the ring plane within the catalog's radii.
+        True when a sampled pixel looks at the ring plane inside the planet's ring limit.
     """
     planet = obs.closest_planet
-    if planet is None or not obs.has_oops_rings:
+    limit = None if planet is None else _OTHER_RING_LIMIT_KM.get(planet.upper())
+    if limit is None:
         return False
-    catalog = obs.ring_catalog(planet, config.sky.rings.ring_features)
-    extent = None if catalog is None else _ring_extent_km(catalog)
-    if extent is None:
-        return False
-    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
-    return bool(((values >= extent[0]) & (values <= extent[1])).any())
+    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, unobscured=True)
+    return bool((values <= limit).any())
 
 
 def ring_planet(
@@ -441,7 +448,7 @@ def undrawn_in_view(
     if planet is None:
         return []
     if planet.upper() not in _RING_PROFILE_PLANETS:
-        if not rings_in_view(obs, config, planted_offset_vu=planted_offset_vu):
+        if not other_rings_in_view(obs, planted_offset_vu=planted_offset_vu):
             return []
         return [f'{planet.upper()} rings (no optical-depth profile is stored for the planet)']
     reasons = dict(reasons or {})
@@ -453,6 +460,7 @@ def undrawn_in_view(
         ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu),
         drawn=drawn,
         reasons=reasons,
+        unobscured_km=ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, unobscured=True),
     )
 
 
@@ -829,9 +837,10 @@ def build_twin_scene(
             plane = observed_ring_plane(
                 obs, ring_host, flat=flat, planted_offset_vu=planted_offset_vu
             )
+            body_entries = scene['bodies']
             scene['bodies'] = [
                 ring_planet_entry(entry, plane) if entry['name'] == ring_host else entry
-                for entry in scene['bodies']
+                for entry in body_entries
             ]
         # The real camera is a pinhole, so every body is drawn in perspective.
         scene['camera_projection'] = 'perspective'
@@ -888,9 +897,14 @@ def build_twin_scene(
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features
-            scene['ring_epoch'] = rings.ring_epoch
-            notes.extend(rings.notes)
-            drawn_regions = list(factors)
+                scene['ring_epoch'] = rings.ring_epoch
+                notes.extend(rings.notes)
+                drawn_regions = list(factors)
+            else:
+                # No ring is drawn, so the planet keeps the pose that the frame shows: the
+                # ring plane's fitted origin would move it by the fit's offset for nothing.
+                scene['bodies'] = body_entries
+                scene.pop('ring_system')
     elif has_surface_scale(
         instrument, detector_model=resolve_detector_defaults(instrument, binning).detector_model
     ):

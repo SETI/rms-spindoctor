@@ -6381,7 +6381,9 @@ draw rings, and the undrawn list has an entry for each region in view, with that
 holds when Saturn's center stands behind the camera, as it can for a spacecraft inside the rings
 that looks outward: the flat camera projects only a center in front of it, so the twin does not
 draw the rings and the reason says that the planet is behind the camera. For another planet the
-point must lie within the radii of its ring catalog. The ring plane fit, the radial bounds of the
+point must lie on the ring plane within oops's limit of the planet's outermost ring (Jupiter's
+main ring, Uranus's mu ring, Neptune's Adams ring), at a pixel that does not look at the planet,
+whether or not the configuration holds a ring catalog for the planet. The ring plane fit, the radial bounds of the
 view, and the undrawn list read the same footprint. Every ring key a twin writes is in km.
 
 The ring plane comes from oops at the midtime (see *Placement* below). The planet's apparent
@@ -6475,7 +6477,9 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   fewer than two distinct offsets at the profile's four-decimal precision does not draw a sheet. The
   view's radii are those of the pixels sampled every 16 pixels. The A ring's sheet starts on the
   orbit of the catalog's inner edge of the A ring, with its modes, so that edge lies where the
-  navigator predicts it. The other regions' sheets are circular. - A gap or ringlet that the
+  navigator predicts it, and the Cassini Division's sheet ends at that orbit's semimajor axis
+  (122,050.08 km), so no interval between the two sheets lacks an optical depth. The other
+  regions' sheets are circular. - A gap or ringlet that the
   catalog gives two edges is drawn with the catalog's inner and outer orbits in km, including
   their modes. Its window is its edges widened by the eccentric term, the amplitudes of the radial
   modes, the orbit's uncertainty, and 10 km. Where windows overlap they merge, and the table
@@ -6562,8 +6566,8 @@ each circular catalog edge in view.
      - A ring, inner
      - 49
      - +0.04 px
-     - 0.38 px
-     - 0.48 px
+     - 0.37 px
+     - 0.44 px
    * - ``N1747232897``
      - Encke gap, inner
      - 51
@@ -6630,9 +6634,13 @@ tolerance is 1 px, wider than the stars' because a ring edge is fitted to about 
 The draw leaves out whatever of the rings is not covered by the table, and the generator lists
 it, one line each (``undrawn_in_view``): a region of the main rings in view without a
 brightness, with the reason; the D ring and the C ring below 74,000 km; the radii from the A
-ring's outer edge to the F ring's outer limit, which hold the F ring; and the rings past that
-limit, the G ring and the E ring among them. The D ring's inner edge and the F ring's limit
-are oops's constants. The F ring is outside the profile and is not navigable by the
+ring's outer edge to the F ring's outer limit, which hold the F ring; and the G ring and the E
+ring. The D ring's inner edge and the F ring's limit are oops's constants. The G and E rings
+are read from approximate radial spans in the module (166,000 to 175,000 km and 180,000 to
+480,000 km), since oops holds no constants for them, and the spans are to be verified against the
+ring literature. They are listed whenever a pixel that does not look at the planet falls in
+a span, with or without a main ring in view, and a radius that lies only behind the planet's
+disc is not read as a ring. The F ring is outside the profile and is not navigable by the
 production model, so leaving it out changes only what the unmodeled-content stage adds,
 and the navigator's prediction stays as it is. Another planet's rings in view are listed as a whole, since no
 optical-depth profile is stored for them.
@@ -6644,7 +6652,11 @@ frame's own units. A factor of 1 draws the table's albedo as it is. It draws a m
 from the twin's scene, with every region at a factor of 1, with the camera's PSF and without stars
 (the faint-star sky included), noise, cosmic rays, or artifacts, at the catalog's ring epoch, and
 through the same camera map as the twin, so the planted pointing error lands in the model as it
-does in the twin. A second drawing leaves the rings out. Both come through the camera's detector
+does in the twin. A second drawing leaves the rings out. When a region in view is not measured, the sheet
+beside the omitted region differs from the one in that first model (the Huygens gap belongs to
+the Cassini Division, and its window reaches into the B ring), so the measured regions are
+drawn alone at a factor of 1 and fitted once more. A region that this second pass cannot measure
+is dropped, with a reason that names the pass, and there is no third pass. Both drawings come through the camera's detector
 chain, so the model is in the units of the real frame, whether that is calibrated I/F or raw DN,
 and any camera that the twin generator supports does not need a conversion. The renderer is linear
 in the albedo, so the region's factor is the one that scales the model to the real frame over the
@@ -6685,6 +6697,9 @@ A region is measured when it has at least 500 clean pixels, and at least 2 radia
 km hold at least 50 each, so that a single ring edge cannot give a region mean. These
 minimums were fixed before any frame was measured. A region that is not measured is not
 drawn, is not interpolated from a neighbor, and appears in the undrawn list with its reason.
+When no region is drawn, whether every region was declined or the caller gave no factors, the
+scene has no ring system, and Saturn keeps its observed body entry in place of the ring plane's
+fitted origin and turn.
 
 Three biases remain. The planet's stray light in the real frame is read as ring brightness,
 and the twin adds its own stray light on top. A region has one factor, so the dependence of the

@@ -16,6 +16,7 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
+    RingBrightness,
     _dilate,
     _erode,
     _model_scene,
@@ -173,6 +174,8 @@ def _measure(
     full_well_dn: float = 1e9,
     marker: float = float('nan'),
     sky_level: float = 0.0,
+    radius_start_km: float = _C_LOW,
+    calls: list[tuple[str, ...]] | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
@@ -182,13 +185,18 @@ def _measure(
     which holds ``sky_level`` everywhere.
     """
     rows, cols = real.shape
-    radius = np.broadcast_to(_C_LOW + np.arange(cols, dtype=np.float64), (rows, cols)).copy()
+    radius = np.broadcast_to(
+        radius_start_km + np.arange(cols, dtype=np.float64), (rows, cols)
+    ).copy()
     module = twin_ring_brightness
-    monkeypatch.setattr(
-        module,
-        'ring_features_for_view',
-        lambda **_kw: RingFeatures(features=[], ring_epoch=1.0, notes=[]),
-    )
+
+    def features(**kw: Any) -> RingFeatures:
+        """No features, and a record of the regions asked for."""
+        if calls is not None:
+            calls.append(tuple(kw['factors']))
+        return RingFeatures(features=[], ring_epoch=1.0, notes=[])
+
+    monkeypatch.setattr(module, 'ring_features_for_view', features)
     blank = np.full_like(with_rings, sky_level)
     planet_only = blank if without_rings is None else without_rings
 
@@ -228,7 +236,7 @@ def _measure(
         {'ring_system': {'planet': 'SATURN'}},
         planet='SATURN',
         time=0.0,
-        radii_km=(_C_LOW, _C_LOW + cols),
+        radii_km=(radius_start_km, radius_start_km + cols),
         planted_offset_vu=(0.0, 0.0),
         offset_known=not unknown_offset,
         config=DEFAULT_CONFIG,
@@ -357,3 +365,54 @@ def test_the_sky_scene_has_no_body_and_no_ring_system() -> None:
     assert 'bodies' not in sky
     assert 'ring_system' not in sky
     assert sky['stars'] == []
+
+
+def test_an_omitted_region_in_view_is_left_out_of_the_model_and_the_fit_is_repeated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The B ring in view has no model, so the C ring is refitted against a C-only drawing."""
+    model = _ring_frame(40.0)
+    model[:, 40:] = 0.0
+    calls: list[tuple[str, ...]] = []
+    start = SATURN_RING_REGIONS['B'][0] - 40.0
+    result = _measure(
+        monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls
+    )
+    assert calls == [tuple(SATURN_RING_REGIONS), ('C',)]
+    assert result.factors['C'] == pytest.approx(0.5)
+    assert 'B' not in result.factors
+
+
+def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A region measured with every region drawn, and not without the others, has a reason."""
+    passes: list[tuple[str, ...]] = []
+
+    def fit(*_a: Any, **_kw: Any) -> RingBrightness:
+        passes.append(tuple(_a[2]))
+        if len(passes) == 1:
+            return RingBrightness(
+                factors={'C': 1.0, 'A': 2.0},
+                reasons={'B': 'it is dark'},
+                pixels={'C': 9, 'B': 1, 'A': 8},
+            )
+        return RingBrightness(
+            factors={'C': 1.5}, reasons={'A': 'it has 3 clean pixels'}, pixels={'C': 9, 'A': 3}
+        )
+
+    monkeypatch.setattr(twin_ring_brightness, '_fit_pass', fit)
+    result = measure_ring_factors(
+        None,  # type: ignore[arg-type]
+        {},
+        planet='SATURN',
+        time=0.0,
+        radii_km=(0.0, 1.0),
+        planted_offset_vu=(0.0, 0.0),
+        offset_known=True,
+        config=DEFAULT_CONFIG,
+    )
+    assert passes == [tuple(SATURN_RING_REGIONS), ('C', 'A')]
+    assert result.factors == {'C': 1.5}
+    assert 'it has 3 clean pixels' in result.reasons['A']
+    assert result.reasons['B'] == 'it is dark'

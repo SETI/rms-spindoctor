@@ -32,7 +32,10 @@ frame's own units:
    record is :data:`UNKNOWN_OFFSET_MARGIN_PX`, since the pointing error is then unknown.
 4. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels in at least
    ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM`` with at least ``MIN_BIN_PIXELS`` each.
-   A region that is not measured is not drawn, and the reason is returned.
+   A region that is not measured is not drawn, and the reason is returned.  The model of
+   the first pass draws every region.  When a region in view is not measured, the measured
+   regions are drawn alone and fitted once more, since the sheet beside an omitted region
+   differs from the first pass's, and a region that this second pass cannot measure is dropped.
 
 The minimums were fixed before any frame was measured.
 
@@ -46,7 +49,7 @@ from __future__ import annotations
 
 import copy
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -345,9 +348,10 @@ def _sky_scene(scene: Mapping[str, Any], ring_epoch: float) -> dict[str, Any]:
     return sky
 
 
-def measure_ring_factors(
+def _fit_pass(
     obs: ObsSnapshotInst,
     scene: Mapping[str, Any],
+    regions: Sequence[str],
     *,
     planet: str,
     time: float,
@@ -357,11 +361,12 @@ def measure_ring_factors(
     config: Config,
     catalog_longitude_deg: float = 0.0,
 ) -> RingBrightness:
-    """Measure each region's brightness factor on the real frame, through the twin's scene.
+    """Fit the brightness factor of each of the regions on the real frame, drawn alone.
 
     Parameters:
         obs: The real observation.
         scene: The twin's scene with its ring plane and planet, and without ring features.
+        regions: The regions the model draws, and so the regions that are fitted.
         planet: The ring planet's name.
         time: The scene's time, in TDB seconds.
         radii_km: The innermost and outermost ring-plane radius of the view.
@@ -374,7 +379,7 @@ def measure_ring_factors(
     Returns:
         The factors, the reasons, and the clean pixel counts.
     """
-    reference = dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_FACTOR)
+    reference = dict.fromkeys(regions, _REFERENCE_FACTOR)
     built = ring_features_for_view(
         time=time,
         radii_km=radii_km,
@@ -425,6 +430,8 @@ def measure_ring_factors(
     pixels: dict[str, int] = {}
     safe_gradient = np.where(gradient > 0.0, gradient, np.inf)
     for region, (low, high) in SATURN_RING_REGIONS.items():
+        if region not in regions:
+            continue
         in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
         if not in_region.any():
             continue
@@ -452,3 +459,70 @@ def measure_ring_factors(
         else:
             factors[region] = factor
     return RingBrightness(factors=factors, reasons=reasons, pixels=pixels)
+
+
+def measure_ring_factors(
+    obs: ObsSnapshotInst,
+    scene: Mapping[str, Any],
+    *,
+    planet: str,
+    time: float,
+    radii_km: tuple[float, float],
+    planted_offset_vu: tuple[float, float],
+    offset_known: bool,
+    config: Config,
+    catalog_longitude_deg: float = 0.0,
+) -> RingBrightness:
+    """Measure each region's brightness factor on the real frame, through the twin's scene.
+
+    The first pass draws every region.  The twin draws only the regions that are measured, and
+    the sheet beside an omitted region is not the one that the first pass drew (the Huygens gap
+    of the Cassini Division reaches into the B ring), so when some region in view is not
+    measured, the measured regions are drawn alone and fitted once more.  A region that the
+    second pass cannot measure is dropped, and its reason names the pass.  There is no third
+    pass.
+
+    Parameters:
+        obs: The real observation.
+        scene: The twin's scene with its ring plane and planet, and without ring features.
+        planet: The ring planet's name.
+        time: The scene's time, in TDB seconds.
+        radii_km: The innermost and outermost ring-plane radius of the view.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error.
+        offset_known: Whether the offset is the frame's navigated one.  When it is not, the
+            model may sit far from the real frame, and the margins grow.
+        config: The configuration.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame.
+
+    Returns:
+        The factors, the reasons, and the clean pixel counts.
+    """
+
+    def fit(regions: Sequence[str]) -> RingBrightness:
+        return _fit_pass(
+            obs,
+            scene,
+            regions,
+            planet=planet,
+            time=time,
+            radii_km=radii_km,
+            planted_offset_vu=planted_offset_vu,
+            offset_known=offset_known,
+            config=config,
+            catalog_longitude_deg=catalog_longitude_deg,
+        )
+
+    first = fit(tuple(SATURN_RING_REGIONS))
+    if not first.factors or set(first.factors) == set(first.pixels):
+        return first
+    second = fit(tuple(first.factors))
+    reasons = dict(first.reasons)
+    for region in first.factors:
+        if region not in second.factors:
+            reasons[region] = (
+                f'{second.reasons.get(region, "it was not measured")} (the second pass, drawn '
+                'without the regions that cannot be measured)'
+            )
+    return RingBrightness(
+        factors=second.factors, reasons=reasons, pixels={**first.pixels, **second.pixels}
+    )

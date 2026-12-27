@@ -566,6 +566,19 @@ def test_the_a_ring_sheet_starts_on_the_catalogs_inner_edge_orbit() -> None:
     assert sheet['profile'][0]['offset_km'] == 0.0
 
 
+def test_the_cassini_division_sheet_ends_where_the_a_ring_sheet_starts() -> None:
+    """The two sheets share the catalog's inner edge of the A ring, with no interval between."""
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(121900.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
+    )
+    division = next(f for f in rings.features if f['name'] == 'SHEET-CD')
+    a_ring = next(f for f in rings.features if f['name'] == 'SHEET-A')
+    division_end = division['orbit']['a_km'] + division['profile'][-1]['offset_km']
+    assert division_end == pytest.approx(
+        a_ring['orbit']['a_km'] + a_ring['profile'][0]['offset_km'], abs=1e-3
+    )
+
+
 def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
     """A catalog edge with one side is drawn by the table alone, and the notes name it."""
     rings = ring_features_for_view(
@@ -641,8 +654,7 @@ def test_the_f_ring_and_what_lies_beyond_are_named() -> None:
     lines = undrawn_rings(np.array([139000.0, 300000.0]), drawn=[], reasons={})
     assert lines == [
         'the F ring and the radii past the A ring (136,770 to 140,612 km)',
-        'the G ring, the E ring, and any other ring past 140,612 km '
-        '(the ring plane in view reaches 300,000 km)',
+        'the E ring (180,000 to 480,000 km)',
     ]
 
 
@@ -652,9 +664,23 @@ def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
     assert lines == ['the D ring and the C ring below the table (radii under 74,000 km)']
 
 
-def test_a_view_of_no_main_ring_names_nothing() -> None:
-    """A ring plane seen only far beyond the F ring lists an empty undrawn set."""
+def test_a_view_of_no_ring_names_nothing() -> None:
+    """A ring plane seen only far beyond the E ring lists an empty undrawn set."""
     assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []
+
+
+def test_a_view_of_the_g_ring_alone_names_it() -> None:
+    """Radii in the G ring's span name it, with no main ring or F ring in view."""
+    lines = undrawn_rings(np.array([168000.0, 170000.0]), drawn=[], reasons={})
+    assert lines == ['the G ring (166,000 to 175,000 km)']
+
+
+def test_the_planets_disc_is_not_read_as_an_outer_ring() -> None:
+    """A radius that only the pixels on the planet's disc have is not the G ring's."""
+    lines = undrawn_rings(
+        np.array([168000.0]), drawn=[], reasons={}, unobscured_km=np.array([160000.0])
+    )
+    assert lines == []
 
 
 def test_a_centered_symmetric_ring_plane_keeps_its_origin() -> None:

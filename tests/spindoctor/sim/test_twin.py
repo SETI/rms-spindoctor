@@ -264,9 +264,10 @@ def test_the_planted_offset_widens_the_inventory() -> None:
 def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Jupiter's rings in view are named, because no optical-depth profile is stored for them."""
-    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config, **_kw: True)
+    """Jupiter's main ring in view is named, though the packaged configuration has no catalog."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([125000.0]))
     obs = SimpleNamespace(closest_planet='JUPITER')
+    assert 'JUPITER' not in DEFAULT_CONFIG.sky.rings.ring_features
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == [  # type: ignore[arg-type]
         'JUPITER rings (no optical-depth profile is stored for the planet)'
     ]
@@ -275,8 +276,8 @@ def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
 def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame of Jupiter without a ring in view lists an empty undrawn set."""
-    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config, **_kw: False)
+    """A frame of Jupiter whose ring plane is in view only past the ring limit lists nothing."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]
 
@@ -1142,3 +1143,53 @@ def test_a_frame_of_an_unmeasured_filter_has_no_twin(monkeypatch: pytest.MonkeyP
             RealFrame(dataset='vgiss', image='C1204825'),
             config=DEFAULT_CONFIG,
         )
+
+
+def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no ring drawn, Saturn keeps its observed body entry and the scene has no rings."""
+    monkeypatch.setattr(
+        twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
+    )
+    monkeypatch.setattr(
+        twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[], sky_counts=None)
+    )
+    monkeypatch.setattr(twin, 'on_axis_plate_scale_arcsec', lambda *a, **k: 1.0)
+    monkeypatch.setattr(twin, 'bodies_on_detector', lambda *a, **k: ['SATURN'])
+    monkeypatch.setattr(twin, 'ring_planet', lambda *a, **k: 'SATURN')
+    monkeypatch.setattr(twin, 'undrawn_in_view', lambda *a, **k: [])
+    monkeypatch.setattr(twin, '_sun_direction', lambda *a, **k: np.array([1.0, 0.0, 0.0]))
+    saturn = twin.BodyGeometry(
+        name='SATURN',
+        center_km=np.array([0.0, 0.0, 1.0e6]),
+        radii_km=(60268.0, 60268.0, 54364.0),
+        axes=np.eye(3),
+    )
+    monkeypatch.setattr(twin, 'observed_bodies', lambda obs, names: [saturn])
+    monkeypatch.setattr(
+        twin,
+        'observed_ring_plane',
+        lambda *a, **k: SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0),
+    )
+    monkeypatch.setattr(twin, 'ring_planet_entry', lambda entry, plane: {**entry, 'center_v': 99.0})
+    monkeypatch.setattr(twin, 'ring_system_entry', lambda plane: {'planet': 'SATURN'})
+    monkeypatch.setattr(
+        twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0, 101000.0])
+    )
+    obs = SimpleNamespace(
+        data_shape_vu=(800, 800),
+        texp=1.0,
+        midtime=0.0,
+        twin_frame_settings=lambda: SimpleNamespace(filter_name=None, gain_state=None),
+        sun_distance_au=lambda: 9.5,
+        closest_planet='Saturn',
+    )
+    scene = build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+        ring_factors={},
+    ).scene
+    assert 'ring_system' not in scene
+    assert scene['bodies'][0]['center_v'] == pytest.approx(400.0)
