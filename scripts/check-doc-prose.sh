@@ -10,17 +10,28 @@
 #   scripts/check-doc-prose.sh              # check every documentation file
 #   scripts/check-doc-prose.sh FILE...      # check only the named files
 #   scripts/check-doc-prose.sh --warnings   # include the heuristic tier
-#   scripts/check-doc-prose.sh --diff BASE  # check the lines a branch adds outside docs/
+#   scripts/check-doc-prose.sh --diff BASE  # check the lines added by a branch outside docs/
+#   scripts/check-doc-prose.sh --body FILE  # check a pull request description
 #
 # --diff BASE reads the lines added in every file outside docs/, plans/, README.md,
 # and CONTRIBUTING.md since the commit where the current branch left BASE (git
-# merge-base BASE HEAD), including changes not yet committed. It runs four
-# warnings-tier checks over them: a verb followed by "no" and a noun, "names" used
-# as a verb, "says so", and a relative clause that drops "that". Those lines hold
-# code as well as docstrings, comments, and messages, so read each hit before
-# changing it. Use it on a branch before opening a pull request, for example
-# "scripts/check-doc-prose.sh --diff origin/main". It always checks the
-# repository this script belongs to, whatever the working directory.
+# merge-base BASE HEAD), including changes not yet committed. It runs the
+# warnings-tier checks for the prose rules that cover every file over them: a verb
+# followed by "no" and a noun, a verb followed by "none", "names" used as a verb,
+# "says so", a relative clause that drops "that", "X, not Y" and "X, never Y", a
+# limit stated by a trailing negation, and "honest". Two more checks read the lines
+# added by a branch in the documentation files as well, because they judge a change
+# rather than a file: words that describe history or process ("now", "already",
+# "still", "no longer", "unchanged", "new", "legacy"), and "nothing" and "neither",
+# which hide a negation. Those lines hold code as well as docstrings, comments,
+# and messages, so read each hit before changing it. Use it on a branch before
+# opening a pull request, for example "scripts/check-doc-prose.sh --diff
+# origin/main". It always checks the repository that holds this script, whatever
+# the working directory.
+#
+# --body FILE runs the same checks over a pull request description saved in FILE,
+# for example by "gh pr view N --json body --jq .body > FILE". The release notes
+# appended to a description by CodeRabbit are cut off first. It combines with --diff.
 #
 # The rule that defines each check, and the review checklist no script can run,
 # is .claude/rules/doc_prose_style.md.
@@ -44,6 +55,7 @@ fi
 SHOW_WARNINGS=0
 EXPLICIT=0
 DIFF_BASE=""
+BODY_FILE=""
 FILES=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -63,6 +75,21 @@ while [[ $# -gt 0 ]]; do
                 exit 1
             fi
             ;;
+        --body)
+            if [[ $# -lt 2 || -z "$2" ]]; then
+                echo 'check-doc-prose: FAILED -- --body needs a FILE' >&2
+                exit 1
+            fi
+            BODY_FILE="$2"
+            shift
+            ;;
+        --body=*)
+            BODY_FILE="${1#--body=}"
+            if [[ -z "$BODY_FILE" ]]; then
+                echo 'check-doc-prose: FAILED -- --body needs a FILE' >&2
+                exit 1
+            fi
+            ;;
         # The usage text is the comment block at the top of this file.
         -h|--help) awk 'NR > 2 && !/^#/ { exit } NR > 2' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) FILES+=("$1"); EXPLICIT=1 ;;
@@ -74,8 +101,12 @@ if [[ -n "$DIFF_BASE" && ${#FILES[@]} -gt 0 ]]; then
     echo 'check-doc-prose: FAILED -- --diff cannot be combined with FILE arguments' >&2
     exit 1
 fi
+if [[ -n "$BODY_FILE" && ${#FILES[@]} -gt 0 ]]; then
+    echo 'check-doc-prose: FAILED -- --body cannot be combined with FILE arguments' >&2
+    exit 1
+fi
 
-if [[ ${#FILES[@]} -eq 0 && -z "$DIFF_BASE" ]]; then
+if [[ ${#FILES[@]} -eq 0 && -z "$DIFF_BASE" && -z "$BODY_FILE" ]]; then
     if ! found=$(find docs \( -name '*.rst' -o -name '*.md' \) \
             -not -path 'docs/_build/*' -not -path 'docs/api_reference/*'); then
         echo 'check-doc-prose: FAILED -- could not list the documentation tree' >&2
@@ -216,6 +247,13 @@ hits() {
 
 # Patterns shared by the documentation checks and --diff.
 
+# Words that end in "-s" without being a verb in the present, for the checks that take
+# any word ending in "-s" or "-ed" as a verb. "Has" is here because "has no" reads
+# naturally, and "is" and "was" because the checks treat the forms of "be" on their own.
+not_verb='is|was|has|this|its|as|us|his|yes|less|unless|thus|plus|minus|across|focus|'
+not_verb+='radius|status|axis|bias|process|access|class|pass|loss|mass|gas|lens|news|'
+not_verb+='series|species'
+
 # A verb followed by "no" and a noun, where "does not" with the verb reads better.
 # "Has no" usually reads naturally, so it is left out of the list.  Each verb is
 # matched in every tense: the present, the "-s", "-ed", and "-ing" forms, and the
@@ -257,6 +295,13 @@ VERB_NO="(?i)\\b(?:(?:${verb_no_stems_e})(?:s|d)?|${verb_no_ing}|${verb_no_be}"
 VERB_NO+="|(?:${verb_no_stems})(?:s|es|ed|ing)?"
 VERB_NO+="|${verb_no_irregular}|${verb_no_on})\\s+no\\b(?!\\s+(?:matter|one)\\b(?!-[A-Za-z])"
 VERB_NO+="|\\s+(?:${verb_no_comparative})(?:\\s+than\\b|\\s*[.,;:)]))"
+# Any other word in the present or the past that ends in "-s" or "-ed" counts as a verb
+# as well ("lights no", "sampled no"). Such a word is often a plural noun ("the frames no
+# longer carry"), so after it "no longer", "no larger", "no more", "no one", and "no
+# matter" are left out wherever they stand. "Has no" stays out, and so do "is no" and
+# "was no", whose exemptions are the ones above.
+VERB_NO+="|\\b(?!(?:${not_verb})\\b)[a-z]+(?:s|ed)\\s+no\\b"
+VERB_NO+="(?!\\s+(?:longer|larger|more|one|matter)\\b)"
 VERB_NO_MSG='verb + "no" + noun -- write "does not make a", "has no", or say what does happen'
 
 # Two ways to match the verb. "names the", "naming a", "names no" and the like are
@@ -289,17 +334,74 @@ SAYS_SO='(?i)\bsa(y|ys|id|ying)\s+so\b'
 SAYS_SO_MSG='"says so" -- name the message, log line, or entry that records it, and what it holds'
 
 # A noun followed by a clause that makes the noun its object, with or without "that":
-# "a count (that) the host does not give", "the file (that) the host reads". The verbs
-# are the ones found in this documentation; a clause with another verb is not flagged.
-object_clause_verbs='does not|do not|did not|cannot|gives|give|writes|reads|read|states|'
-object_clause_verbs+='lists|records|holds|keeps|takes|took|returns|builds|built|needs|'
-object_clause_verbs+='uses|knows|covers|raised|leaves|carries|publishes|stores|computes|'
-object_clause_verbs+='draws|renders|sets|supports|changed|changes|applies|reports|spans|'
-object_clause_verbs+='measures|measured|selects|adopts|follows|sees|expects'
-OBJECT_CLAUSE="(?i)\\b(?:a|an|any|each|every|the|one)\\s+(?!that\\b|which\\b|who\\b)[a-z]+"
-OBJECT_CLAUSE+="\\s+(?:(?:that|which)\\s+)?"
-OBJECT_CLAUSE+="(?:the|its|their|a|an|each|every)\\s+[a-z]+\\s+(?:${object_clause_verbs})\\b"
+# "a count (that) the host does not give", "the file (that) the host reads", "the rows
+# it kept", "the lines of sight the view draws". The clause's verb is any word in the
+# present or the past that ends in "-s" or "-ed", a common irregular past ("kept",
+# "drawn", "written"), or a negated auxiliary ("does not"). "Only" may stand between
+# the noun and the clause ("a rule only the render checks"), and "no" may be the
+# determiner ("no frame the camera takes"). A clause whose noun is its subject ("a scene
+# that sets a filter") and a "that" after a verb ("the fits show that the effect exists")
+# do not match. The first noun is never a preposition, a conjunction, or a form of "be",
+# so "each of the frames passes" does not match either. The pattern flags some
+# sentences that are fine, such as "the way the code works" and a verb with two objects
+# ("gives the frame the offsets"), so read each hit.
+object_clause_verbs='does not|do not|did not|cannot|give|read|drew|drawn|gave|given|made|'
+object_clause_verbs+='took|taken|saw|seen|wrote|written|kept|left|found|held|put|set|told|'
+object_clause_verbs+='thought|meant|built|sent|cast|cut|hit|let|got|ran'
+object_clause_not_noun='of|in|on|at|to|for|with|by|from|into|onto|and|or|but|nor|not|than|'
+object_clause_not_noun+='then|so|if|when|where|while|are|were|be|been|can|could|will|would|'
+object_clause_not_noun+="may|might|must|should|that|which|who|${not_verb}"
+object_clause_noun="(?!(?:${object_clause_not_noun})\\b)[a-z]+"
+object_clause_verb="(?:${object_clause_verbs}|(?!(?:${not_verb})\\b)[a-z]+(?:s|ed))"
+OBJECT_CLAUSE="(?i)\\b(?:a|an|any|each|every|the|one|no|this|its|their|our)\\s+"
+OBJECT_CLAUSE+="${object_clause_noun}(?:\\s+of\\s+${object_clause_noun})?(?:\\s+only)?"
+OBJECT_CLAUSE+="\\s+(?:(?:that|which)\\s+)?(?:(?:the|its|their|a|an|each|every|this|one|some)"
+OBJECT_CLAUSE+="\\s+${object_clause_noun}|it|they|we|you|he|she)\\s+${object_clause_verb}\\b"
 OBJECT_CLAUSE_MSG='object clause -- write "a count not given by the host", not "a count (that) the host does not give"'
+
+# A verb followed by "none": "is in none of them", "matches none", "a camera that states
+# none". Write "is not in any of them", "does not match any", "does not state one". The
+# verb is a form of "be", or any word ending in "-s" or "-ed", and one adverb or
+# participle and one preposition may stand between it and "none" ("is used in none").
+# The match is case sensitive, so Python's None is left alone. "Has none" reads like
+# "has no" and is left out, and so is "there is none".
+verb_none_be='(?<!\b[Tt]here\s)(?:is|are|was|were|be|been|being)'
+verb_none_participle='seen|taken|given|drawn|written|shown|known|found|held|kept|made'
+verb_none_prep='in|on|to|of|at|from|for|with|by|under|among|across|between'
+VERB_NONE="\\b(?:${verb_none_be}|(?!(?:${not_verb})\\b)[a-z]+(?:s|ed))"
+VERB_NONE+="(?:\\s+(?:[a-z]{2,}(?:ly|ed)|${verb_none_participle}))?(?:\\s+(?:${verb_none_prep}))?\\s+none\\b"
+VERB_NONE_MSG='verb + "none" -- write "is not in any", "does not match any", or "does not state one"'
+
+# "X, not Y" and "X, never Y". The documentation check and --diff share this pattern.
+X_NOT_Y=',\s+(not|never)\s+\w'
+X_NOT_Y_MSG='X-not-Y: keep only if a reader would genuinely expect Y; rewrite X-never-Y'
+
+# A limit restated by a negation at the end of a sentence: "compares the Voyager 1
+# frames against this entry, and no frame of another camera". Write "only": "compares
+# this entry only against the Voyager 1 frames". The pattern asks for the sentence or
+# the clause to end after the noun and one phrase after it, so that ", and no kernel
+# is interpolated", a clause with its own verb, does not match.
+TRAILING_NEGATION='(?i),\s+and\s+no\s+[a-z]+(?:\s+(?:of|from|in|on|for|by)'
+TRAILING_NEGATION+='(?:\s+(?:a|an|the|any|another|other|its|their))?(?:\s+[a-z]+){1,2})?\s*[.;)]'
+TRAILING_NEGATION_MSG='a limit stated by a trailing negation -- say "only" ("compares this entry only against the Voyager 1 frames")'
+
+# "Honest" judges a value without saying what it is. The pattern also catches
+# "honestly", "honesty", "dishonest", and a hyphenated compound, because a
+# hyphen ends a word.
+HONEST='(?i)\b(dis)?honest(ly|y)?\b'
+HONEST_MSG='"honest" judges a value -- say what the value is or what it measures'
+
+# Words that tell the history of a change or the process behind it, where the prose
+# should describe the current state. "New Horizons" is a name, so it is left out, and
+# so is a word right after a dot or right before "(", which is code ("datetime.now()").
+HISTORY='(?i)(?<!\.)\b(?:now|already|still|no\s+longer|unchanged|new(?!\s+horizons\b)|legacy)\b'
+HISTORY+='(?!\()'
+HISTORY_MSG='history or process word -- describe the current state, without "now", "already", "still", "no longer", "unchanged", "new", or "legacy"'
+
+# "Nothing" and "neither" state a fact by its negation. Saying what does happen is
+# usually clearer.
+HIDDEN_NEGATION='(?i)\b(?:nothing|neither)\b'
+HIDDEN_NEGATION_MSG='"nothing" or "neither" hides a negation -- say what does happen, or use "not"'
 
 plural() { [[ "$1" -eq 1 ]] && echo category || echo categories; }
 
@@ -323,12 +425,18 @@ finish() {
 
 # ------------------------------------------------------------------ --diff ----
 
-# The docstrings, comments, and messages a branch adds outside docs/ are prose too.
+# The docstrings, comments, and messages added by a branch outside docs/ are prose
+# too, and so is a pull request's description. ADDED holds those lines. ADDED_DOCS
+# holds the lines added by the branch in the documentation files. Only the checks
+# that judge a change read ADDED_DOCS, because --warnings reads the whole of each
+# documentation file.
+ADDED=""
+ADDED_DOCS=""
+
 # git diff from the merge base, rather than from BASE itself, so that a change
 # made on BASE after the branch left it does not read as a line the branch added.
 # The working tree is the other side, so uncommitted changes count.
 if [[ -n "$DIFF_BASE" ]]; then
-    SHOW_WARNINGS=1
     if ! git rev-parse --verify --quiet "${DIFF_BASE}^{commit}" > /dev/null; then
         echo "check-doc-prose: FAILED -- not a commit: $DIFF_BASE" >&2
         exit 1
@@ -339,17 +447,16 @@ if [[ -n "$DIFF_BASE" ]]; then
     fi
     # The prefixes are set explicitly, because diff.noprefix or diff.mnemonicPrefix in
     # a user's git config would otherwise change the "+++ b/" header the parser reads.
-    # Every file outside the documentation is checked, except plans/, whose backlog
-    # the prose checks deliberately leave alone.
+    # Every file is read except those under plans/, whose backlog the prose checks
+    # deliberately leave alone.
     if ! diff_text=$(git diff -U0 --no-color --no-ext-diff --src-prefix=a/ \
-            --dst-prefix=b/ "$merge_base" -- . ':(exclude)docs' ':(exclude)plans' \
-            ':(exclude)README.md' ':(exclude)CONTRIBUTING.md'); then
+            --dst-prefix=b/ "$merge_base" -- . ':(exclude)plans'); then
         echo "check-doc-prose: FAILED -- git diff against $DIFF_BASE did not run" >&2
         exit 1
     fi
 
     # Emit "path:line:text" for each added line, numbering from the hunk headers.
-    if ! ADDED="$(printf '%s\n' "$diff_text" | python3 -c '
+    if ! added_all="$(printf '%s\n' "$diff_text" | python3 -c '
 import codecs
 import re
 import sys
@@ -392,11 +499,49 @@ for raw in sys.stdin:
         exit 1
     fi
 
-    echo "check-doc-prose: lines added outside docs/ since $DIFF_BASE ($(git rev-parse --short "$merge_base"))"
+    # The documentation files are docs/, README.md, and CONTRIBUTING.md.
+    docs_lines='^(docs/|README\.md:|CONTRIBUTING\.md:)'
+    ADDED=$(printf '%s\n' "$added_all" | grep -Ev "$docs_lines")
+    ADDED_DOCS=$(printf '%s\n' "$added_all" | grep -E "$docs_lines")
+    echo "check-doc-prose: lines added since $DIFF_BASE ($(git rev-parse --short "$merge_base"))"
+fi
+
+# A description is read up to the release notes appended to it by CodeRabbit, which
+# are generated text rather than the author's.
+if [[ -n "$BODY_FILE" ]]; then
+    if [[ ! -f "$BODY_FILE" ]]; then
+        echo "check-doc-prose: FAILED -- no such file: $BODY_FILE" >&2
+        exit 1
+    fi
+    if ! body_lines=$(awk -v f="$BODY_FILE" \
+            -v marker='<!-- This is an auto-generated comment: release notes' '
+            { sub(/\r$/, "") }
+            index($0, marker) {
+                $0 = substr($0, 1, index($0, marker) - 1)
+                if ($0 ~ /[^[:space:]]/) print f ":" NR ":" $0
+                exit
+            }
+            { print f ":" NR ":" $0 }' "$BODY_FILE"); then
+        echo "check-doc-prose: FAILED -- could not read $BODY_FILE" >&2
+        exit 1
+    fi
+    ADDED=$(printf '%s\n%s\n' "$ADDED" "$body_lines")
+    echo "check-doc-prose: the pull request description in $BODY_FILE"
+fi
+
+if [[ -n "$DIFF_BASE" || -n "$BODY_FILE" ]]; then
+    SHOW_WARNINGS=1
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$ADDED")"
+    report WARNING "$VERB_NONE_MSG" "$(hits "$VERB_NONE" "$ADDED")"
     report WARNING "$NAMES_VERB_MSG" "$(hits "$NAMES_VERB" "$ADDED")"
     report WARNING "$SAYS_SO_MSG" "$(hits "$SAYS_SO" "$ADDED")"
     report WARNING "$OBJECT_CLAUSE_MSG" "$(hits "$OBJECT_CLAUSE" "$ADDED")"
+    report WARNING "$X_NOT_Y_MSG" "$(hits "$X_NOT_Y" "$ADDED")"
+    report WARNING "$TRAILING_NEGATION_MSG" "$(hits "$TRAILING_NEGATION" "$ADDED")"
+    report WARNING "$HONEST_MSG" "$(hits "$HONEST" "$ADDED")"
+    changed=$(printf '%s\n%s\n' "$ADDED" "$ADDED_DOCS")
+    report WARNING "$HISTORY_MSG" "$(hits "$HISTORY" "$changed")"
+    report WARNING "$HIDDEN_NEGATION_MSG" "$(hits "$HIDDEN_NEGATION" "$changed")"
     finish
 fi
 
@@ -519,11 +664,7 @@ COROTATION_HYPHENATED='\bco-rotat'  # codespell:ignore rotat -- deliberate stem
 report ERROR 'spell corotation and corotating without a hyphen' \
     "$(hits "$COROTATION_HYPHENATED" "$PROSE_ALL")"
 
-# "Honest" judges a value without saying what it is. The pattern also catches
-# "honestly", "honesty", "dishonest", and a hyphenated compound, because a
-# hyphen ends a word.
-report ERROR '"honest" judges a value -- say what the value is or what it measures' \
-    "$(hits '(?i)\b(dis)?honest(ly|y)?\b' "$PROSE_ALL")"
+report ERROR "$HONEST_MSG" "$(hits "$HONEST" "$PROSE_ALL")"
 
 report ERROR 'PDS3 is not an image format -- images are VICAR, or FITS for LORRI' \
     "$(hits '(?i)PDS3[- ](format|formatted)' "$PROSE_ALL")"
@@ -615,8 +756,9 @@ if [[ $SHOW_WARNINGS -eq 1 ]]; then
     report WARNING 'possible missing Oxford comma -- check whether this is a list of three' \
         "$(hits ',\s+[^,]{3,60}\s+(and|or)\s+\w' "$PROSE_ALL" | grep -vP ',\s+(and|or)\s')"
 
-    report WARNING 'X-not-Y: keep only if a reader would genuinely expect Y; rewrite X-never-Y' \
-        "$(hits ',\s+(not|never)\s+\w' "$PROSE_ALL")"
+    report WARNING "$X_NOT_Y_MSG" "$(hits "$X_NOT_Y" "$PROSE_ALL")"
+
+    report WARNING "$TRAILING_NEGATION_MSG" "$(hits "$TRAILING_NEGATION" "$PROSE_ALL")"
 
     report WARNING 'a clause after "so" that restates the obvious should be deleted' \
         "$(hits '\bso (what|that means|you|it) \w+' "$PROSE_ALL")"
@@ -628,6 +770,8 @@ if [[ $SHOW_WARNINGS -eq 1 ]]; then
     report WARNING "$OBJECT_CLAUSE_MSG" "$(hits "$OBJECT_CLAUSE" "$PROSE_ALL")"
 
     report WARNING "$VERB_NO_MSG" "$(hits "$VERB_NO" "$PROSE_ALL")"
+
+    report WARNING "$VERB_NONE_MSG" "$(hits "$VERB_NONE" "$PROSE_ALL")"
 
     if [[ ${#USER_FILES[@]} -gt 0 ]]; then
         report WARNING 'qualify "document" -- metadata document, PDS4 label, and so on' \
