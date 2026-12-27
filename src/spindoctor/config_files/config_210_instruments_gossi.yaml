@@ -130,8 +130,11 @@ instruments:
       # frames, taken with the cover on, read 1.46 mag fainter than those of 1992 at the same
       # settings (CLEAR, 10K: median zero point -15.35 over 51 stars on 6 frames against
       # -16.82 over 265 stars), the same within a weak check in RED, so the transmission is
-      # 10**(-0.4 * 1.46).  None of these sources states a transmission, and none gives the
-      # date the cover came off.  The end time is the start of the Gaspra encounter's
+      # 10**(-0.4 * 1.46).  The ground calibration with the protective optics cover on gives
+      # 0.3874 of the cover-off sensitivity through CLEAR at gain state 2, 1.03 mag (Klaasen
+      # 1993, SSI Calibration Report Part 2, Table 3-9).  The stars read 0.43 mag fainter
+      # than that; dust collected on the cover in flight may account for some of it, and the
+      # cause is not established.  No source gives the date the cover came off.  The end time is the start of the Gaspra encounter's
       # attitude kernels, 1991-10-28; no kernel gives the pointing of a frame between
       # 1990-12-17 and then, so no frame that can be navigated lies in the interval where the
       # true date falls, and the choice of date changes none.
