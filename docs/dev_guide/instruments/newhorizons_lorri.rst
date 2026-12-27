@@ -567,8 +567,8 @@ width, the disc profile, and the law) are unchecked.
 on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
 wavelength is the pivot wavelength in the FITS header of each product, 607.62 nm, so a
 LORRI scene of Jupiter takes this curve. The curve is a single pooled bin from 9.4 to 9.9
-degrees of phase. It holds 5 frames of the whole disc, at phases of 9.41 to 9.83 degrees,
-with an exponent ``k`` of 0.94 and a coefficient ``K`` of 0.748. A scene at any other
+degrees of phase. It holds 5 frames of the whole disc, at phases of 9.40 to 9.83 degrees,
+with an exponent ``k`` of 0.94 and a coefficient ``K`` of 0.848. A scene at any other
 phase takes this value and issues the phase warning.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.

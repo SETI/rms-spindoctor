@@ -3761,7 +3761,7 @@ LORRI frames, with the LORRI pivot wavelength, 607.62 nm, as ``wavelength_nm``. 
 single bin from 9.4 to 9.9 degrees, a constant. A scene at a phase outside a curve's range
 takes the end value and issues the phase warning above, so a Uranus or Neptune scene at
 any other phase warns. So does a scene of Jupiter that takes the LORRI curve, outside the
-curve's measured range of 9.41 to 9.83 degrees. The measured ranges, the runs left out,
+curve's measured range of 9.40 to 9.83 degrees. The measured ranges, the runs left out,
 and the frames not measured are in
 :ref:`the configuration guide <config-body-jupiter-curves>`.
 

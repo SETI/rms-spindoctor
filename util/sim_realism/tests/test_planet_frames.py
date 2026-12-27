@@ -1693,3 +1693,38 @@ def test_a_lorri_frame_whose_candidate_moon_mask_fails_is_rejected(
     assert result.reason == 'moon_mask_failed'
     assert result.moons_failed == ('front IO',)
     assert 'iof' not in seen
+
+
+_CURVES_RECORD = Path(__file__).parents[1] / 'realism_results' / 'planet_curves.json'
+
+
+@pytest.mark.parametrize('body', ['JUPITER', 'URANUS', 'NEPTUNE'])
+def test_every_frame_of_a_committed_curve_lies_in_its_published_range(body: str) -> None:
+    """Each curve of the albedo table matches one curve of the record, bin for bin.
+
+    The phase of every frame behind that curve lies in the curve's published measured range,
+    so the renderer does not warn at the phase of any frame fitted by the curve.
+    """
+    from spindoctor.config import DEFAULT_CONFIG
+
+    record = json.loads(_CURVES_RECORD.read_text())
+    measured = [value for key, value in record.items() if key.startswith(f'{body}|')]
+    for curve in DEFAULT_CONFIG.sky.bodies.albedo[body].minnaert_curves:
+        published = [
+            (item.phase_min_deg, item.phase_max_deg, item.normal_albedo, item.frames)
+            for item in curve.bins
+        ]
+        matches = [
+            value
+            for value in measured
+            if value.get('k') == curve.minnaert_k
+            and [
+                (b['phase_min_deg'], b['phase_max_deg'], b['coefficient'], b['frames'])
+                for b in value['bins']
+            ]
+            == published
+        ]
+        assert len(matches) == 1, curve.band
+        phases = [phase for item in matches[0]['bins'] for phase in item['phases_deg']]
+        assert min(phases) >= curve.measured_phase_min_deg, curve.band
+        assert max(phases) <= curve.measured_phase_max_deg, curve.band

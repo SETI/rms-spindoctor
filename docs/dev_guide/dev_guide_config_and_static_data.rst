@@ -984,13 +984,15 @@ the shift. A limb that crosses the frame in a nearly straight arc fixes the shif
 the arc and not along it.
 
 A curve holds the longest run of consecutive bins that each have 3 or more usable frames.
-Its measured range is from the smallest to the largest phase of the frames in that run. A
-run whose frames span less than 15 degrees of phase (the width of a bin below 135 degrees)
-is pooled into a single bin. The edges of that bin are the smallest and largest phase of
-its frames, rounded outward to 0.1 degree, and the curve is a constant. The renderer does
-not interpolate across a gap between runs. The configuration of each Voyager camera lists
-the center wavelength of each of its filters (``effective_wavelength_nm``). A Voyager
-scene takes the curve nearest the wavelength of its filter (460 nm for a scene without a
+Its measured range is from the smallest to the largest phase of the frames in that run.
+The table gives the range to 0.01 degree, with the smallest phase rounded down and the
+largest rounded up, so every frame of the curve lies inside it. A run whose frames span
+less than 15 degrees of phase (the width of a bin below 135 degrees) is pooled into a
+single bin. The edges of that bin are the smallest and largest phase of its frames,
+rounded outward to 0.1 degree, and the curve is a constant. The renderer does not
+interpolate across a gap between runs. The configuration of each Voyager camera lists the
+center wavelength of each of its filters (``effective_wavelength_nm``). A Voyager scene
+takes the curve nearest the wavelength of its filter (460 nm for a scene without a
 filter). It takes the ``GREEN`` curve, the default of each row, only when no wavelength
 resolves. The choice reads only the wavelength, so a scene of any camera takes the nearest
 curve, whichever camera measured it. Where the scenes of a camera take Jupiter's LORRI
