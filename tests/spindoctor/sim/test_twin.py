@@ -811,6 +811,23 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     assert opening == pytest.approx(own['sub_observer_lat_deg'], abs=5e-3)
 
 
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_the_ring_planes_light_time_is_its_range_over_the_speed_of_light(
+    ring_twin: tuple[Any, twin.TwinScene],
+) -> None:
+    """The light time from the ring center is its distance over c, to 1e-4 of itself.
+
+    The plane's range is the distance to the fitted origin, a few km from the planet's
+    apparent center, so the two agree to a few parts in a million.
+    """
+    real, written = ring_twin
+    flat = FlatCamera.of_scene(written.scene)
+    plane = twin.observed_ring_plane(real, 'SATURN', flat=flat)
+    speed_of_light_km_s = 299792.458
+    assert plane.light_time_s == pytest.approx(plane.range_km / speed_of_light_km_s, rel=1e-4)
+
+
 #: The radii of the Encke gap's edges, from the navigator's ring catalog, in km.
 _ENCKE_EDGES_KM = (133423.23793, 133744.84)
 #: How far a catalog edge the twin draws may lie from the production ring model's, in
@@ -1047,8 +1064,9 @@ def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> No
 
     The frame is ``N1467344214``, 0.5 km per pixel across the C ring, where the catalog's
     longitudes, which count from the ring frame's x axis, differ from the scene's by 19
-    degrees.  The model's radius is oops's ring radius moved by the edge's modes, as the
-    production ring model moves it.
+    degrees.  The model's radius is oops's ring radius moved by the edge's modes, from the
+    catalog's epoch to the light's departure from each ring point, as in the production
+    ring model.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1467344214')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
@@ -1076,7 +1094,7 @@ def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> No
     radius = backplane.radial_mode(
         backplane.standardize_backplane_key(backplane.ring_radius(ring_key)),
         1,
-        scene['ring_epoch'],
+        catalog.ring_epoch,
         orbit['ae_km'],
         math.radians(orbit['long_peri_deg']),
         math.radians(orbit['rate_peri_deg_per_day']) / seconds_per_day,
@@ -1175,10 +1193,18 @@ def test_a_frame_of_an_unmeasured_filter_has_no_twin(monkeypatch: pytest.MonkeyP
         )
 
 
-def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """With no ring drawn, Saturn keeps its observed body entry and the scene has no rings."""
+def _stub_saturn_twin(
+    monkeypatch: pytest.MonkeyPatch, *, light_time_s: float = 0.0
+) -> SimpleNamespace:
+    """Stub a Voyager frame of Saturn whose rings span 100,000 to 101,000 km.
+
+    Parameters:
+        monkeypatch: The fixture that stubs the twin's geometry.
+        light_time_s: The ring plane's light time, in seconds.
+
+    Returns:
+        The stub observation.
+    """
     monkeypatch.setattr(
         twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
     )
@@ -1200,7 +1226,9 @@ def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
     monkeypatch.setattr(
         twin,
         'observed_ring_plane',
-        lambda *a, **k: SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0),
+        lambda *a, **k: SimpleNamespace(
+            planet='SATURN', catalog_longitude_deg=0.0, light_time_s=light_time_s
+        ),
     )
     monkeypatch.setattr(
         twin, 'ring_planet_entry', lambda entry, plane, **_kw: {**entry, 'center_v': 99.0}
@@ -1209,7 +1237,7 @@ def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
     monkeypatch.setattr(
         twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0, 101000.0])
     )
-    obs = SimpleNamespace(
+    return SimpleNamespace(
         data_shape_vu=(800, 800),
         texp=1.0,
         midtime=0.0,
@@ -1217,6 +1245,13 @@ def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
         sun_distance_au=lambda: 9.5,
         closest_planet='Saturn',
     )
+
+
+def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no ring drawn, Saturn keeps its observed body entry and the scene has no rings."""
+    obs = _stub_saturn_twin(monkeypatch)
     scene = build_twin_scene(
         obs,  # type: ignore[arg-type]
         RealFrame(dataset='vgiss', image='C1205021'),
@@ -1225,3 +1260,20 @@ def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
     ).scene
     assert 'ring_system' not in scene
     assert scene['bodies'][0]['center_v'] == pytest.approx(400.0)
+
+
+def test_a_ring_twins_orbits_turn_to_the_lights_departure_from_the_rings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A light time of 4 s moves the scene's ring epoch 4 s past the catalog's epoch."""
+    obs = _stub_saturn_twin(monkeypatch, light_time_s=4.0)
+    scene = build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+        ring_factors={'B': 1.0},
+    ).scene
+    catalog = catalog_ring_features(
+        'SATURN', time=0.0, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, config=DEFAULT_CONFIG
+    )
+    assert scene['ring_epoch'] == pytest.approx(catalog.ring_epoch + 4.0, abs=1e-6)

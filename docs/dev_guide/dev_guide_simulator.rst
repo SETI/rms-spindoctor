@@ -6816,6 +6816,16 @@ more, and from the node of each inclination mode. A breathing mode's phase is a 
 and keeps its value. An eccentric or perturbed edge then lies where the production model
 puts it. *Placement accuracy* below gives the test on the Maxwell ringlet.
 
+**Orbit time.** The production ring model advances each catalog orbit from the catalog's
+epoch to the light's departure from each ring point in the frame. The scene's renderer
+advances every orbit to the scene's time, the observation's midtime. The twin therefore
+writes its ring epoch as the catalog's epoch plus the light time from the ring center to
+the camera, read with the ring plane. Each orbit then lies at its position for the light's
+departure from the ring center. A ring point's light time differs from the center's by at
+most its radius over the speed of light, under 0.5 s for the main rings. The models of the
+brightness fit use the same epoch. The observation's midtime picks the catalog's dated
+features.
+
 Region brightness
 ^^^^^^^^^^^^^^^^^
 
@@ -6831,13 +6841,13 @@ table's albedo as it is.
 - the same scene without the rings;
 - the blank sky, without bodies or a ring system.
 
-Each drawing has the camera's PSF and uses the catalog's ring epoch. Each leaves out the
-stars, the faint-star sky, the noise, the cosmic rays, and the artifacts. Each goes
-through the twin's camera map, so the planted pointing error lands in the model as it does
-in the twin. Each also goes through the camera's detector chain. The models are therefore
-in the real frame's units, whether calibrated I/F or raw DN, and no camera supported by
-the twin generator needs a conversion. The rings' model is the first drawing less the
-second.
+Each drawing has the camera's PSF and uses the twin's ring epoch (see *Orbit time*
+above). Each leaves out the stars, the faint-star sky, the noise, the cosmic rays, and the
+artifacts. Each goes through the twin's camera map, so the planted pointing error lands in
+the model as it does in the twin. Each also goes through the camera's detector chain. The
+models are therefore in the real frame's units, whether calibrated I/F or raw DN, and no
+camera supported by the twin generator needs a conversion. The rings' model is the first
+drawing less the second.
 
 **The fit.** The renderer is linear in the albedo. A region's factor is therefore the one
 that scales its model to the real frame. Over the region's clean pixels, the generator

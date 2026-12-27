@@ -377,6 +377,7 @@ def _fit_pass(
     offset_known: bool,
     config: Config,
     catalog_longitude_deg: float = 0.0,
+    light_time_s: float = 0.0,
 ) -> tuple[RingBrightness, tuple[str, ...]]:
     """Fit each region's brightness factor on the real frame, with a model of those regions.
 
@@ -393,6 +394,9 @@ def _fit_pass(
         config: The configuration.
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees.  The default is 0.
+        light_time_s: The light time from the rings to the camera, in seconds.  It
+            advances the model's orbits to the light's departure from the rings.  The
+            default is 0.
 
     Returns:
         The factors, the reasons, the clean pixel counts, and the regions that shape the
@@ -405,6 +409,7 @@ def _fit_pass(
         factors=reference,
         config=config,
         catalog_longitude_deg=catalog_longitude_deg,
+        light_time_s=light_time_s,
     )
     model_with = _model_scene(scene, {'features': built.features}, built.ring_epoch)
     with_rings, _meta = render_navigated_frame(model_with, obs)
@@ -440,6 +445,7 @@ def _fit_pass(
             factors=dict.fromkeys(SATURN_RING_REGIONS, _REFERENCE_FACTOR),
             config=config,
             catalog_longitude_deg=catalog_longitude_deg,
+            light_time_s=light_time_s,
         )
         every_rings, _meta = render_navigated_frame(
             _model_scene(scene, {'features': every.features}, every.ring_epoch), obs
@@ -510,6 +516,7 @@ def measure_ring_factors(
     offset_known: bool,
     config: Config,
     catalog_longitude_deg: float = 0.0,
+    light_time_s: float = 0.0,
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
@@ -535,6 +542,9 @@ def measure_ring_factors(
         config: The configuration.
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees.  The default is 0.
+        light_time_s: The light time from the rings to the camera, in seconds.  It
+            advances the model's orbits to the light's departure from the rings.  The
+            default is 0.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.
@@ -552,6 +562,7 @@ def measure_ring_factors(
             offset_known=offset_known,
             config=config,
             catalog_longitude_deg=catalog_longitude_deg,
+            light_time_s=light_time_s,
         )
 
     first, shaping = fit(tuple(SATURN_RING_REGIONS))

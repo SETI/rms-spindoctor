@@ -168,6 +168,10 @@ class RingPlane:
             counted from the x axis of oops's ring frame, where the catalog's longitudes
             start.  The scene's origin is the ascending node, where the ring plane crosses
             the sky plane.  The default is 0.
+        light_time_s: The light time from the ring center to the camera, in seconds.  The
+            production ring model advances each catalog orbit to the light's departure
+            from each ring point shown in the frame.  The twin's orbits are therefore
+            advanced to the observation time less this light time.  The default is 0.
     """
 
     planet: str
@@ -177,6 +181,7 @@ class RingPlane:
     opening_deg: float
     node_deg: float
     catalog_longitude_deg: float = 0.0
+    light_time_s: float = 0.0
 
 
 def ring_plane_geometry(
@@ -186,6 +191,7 @@ def ring_plane_geometry(
     flat: FlatCamera,
     planet: str,
     ring_x: NDArrayFloatType | None = None,
+    light_time_s: float = 0.0,
 ) -> RingPlane:
     """The scene's ring-plane keys for a ring plane known by its center and pole.
 
@@ -208,6 +214,8 @@ def ring_plane_geometry(
         ring_x: The x axis of oops's ring frame in the camera frame, where the catalog's
             longitudes start.  None, the default, counts the catalog's longitudes from the
             scene's own origin.
+        light_time_s: The light time from the ring center to the camera, in seconds.  The
+            default is 0.
 
     Returns:
         The ring plane.
@@ -254,6 +262,7 @@ def ring_plane_geometry(
         opening_deg=math.degrees(math.asin(sin_opening)),
         node_deg=node,
         catalog_longitude_deg=catalog_longitude,
+        light_time_s=light_time_s,
     )
 
 
@@ -399,7 +408,10 @@ class RingFeatures:
     Parameters:
         features: The ``ring_system.features`` entries in km: a sheet for each drawn
             region and the catalog's gaps and ringlets on them.
-        ring_epoch: The catalog's epoch, in TDB seconds, for the scene's ``ring_epoch``.
+        ring_epoch: The scene's ``ring_epoch``, in TDB seconds: the catalog's epoch plus the
+            light time from the rings to the camera.  The renderer advances each orbit
+            from this epoch to the scene's time.  Each orbit is then the catalog's at the
+            light's departure from the rings, as evaluated by the production ring model.
         notes: What the features leave out of the catalog, one line each.
         regions: The regions that shape the features, in the order of
             :data:`SATURN_RING_REGIONS`.  A region shapes them when it has a sheet, or when
@@ -764,6 +776,7 @@ def ring_features_for_view(
     factors: Mapping[str, float],
     config: Config,
     catalog_longitude_deg: float = 0.0,
+    light_time_s: float = 0.0,
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets and catalog features.
 
@@ -786,9 +799,14 @@ def ring_features_for_view(
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees (:attr:`RingPlane.catalog_longitude_deg`).  It converts the
             catalog's phases into the scene's.  The default is 0.
+        light_time_s: The light time from the rings to the camera, in seconds
+            (:attr:`RingPlane.light_time_s`).  It moves the returned epoch later.  The
+            scene's time less that epoch then advances the catalog's orbits to the light's
+            departure from the rings.  The scene's time picks the dated features.  The
+            default is 0.
 
     Returns:
-        The features, the catalog's epoch, the notes, and the regions that shape the
+        The features, the scene's ring epoch, the notes, and the regions that shape the
         features.
     """
     notes: list[str] = []
@@ -898,7 +916,7 @@ def ring_features_for_view(
                 )
     return RingFeatures(
         features=drawn,
-        ring_epoch=catalog.ring_epoch,
+        ring_epoch=catalog.ring_epoch + light_time_s,
         notes=notes,
         regions=tuple(region for region in SATURN_RING_REGIONS if region in shaping),
     )

@@ -568,9 +568,10 @@ def observed_ring_plane(
     therefore carries the stellar aberration and the light-time applied by oops to the
     navigator's ring model.  The fit starts from the planet's apparent center, as
     :func:`observed_bodies` gives it, and from the z axis of oops's ring frame when the
-    light left the planet.  For Saturn, that axis is the planet's own pole.  When fewer
-    than ``_MIN_PLANE_POINTS`` points meet the ring plane, the plane is the one through
-    the apparent center with that pole.
+    light left the planet.  For Saturn, that axis is the planet's own pole.  The plane's
+    light time is the time from that departure to the observation.  When fewer than
+    ``_MIN_PLANE_POINTS`` points meet the ring plane, the plane is the one through the
+    apparent center with that pole.
 
     Parameters:
         obs: The real observation.
@@ -604,7 +605,14 @@ def observed_ring_plane(
             origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
             center_vec = np.asarray(origin, dtype=np.float64)
             pole = np.asarray(normal, dtype=np.float64)
-    return ring_plane_geometry(center_vec, pole, flat=flat, planet=planet, ring_x=ring_x)
+    return ring_plane_geometry(
+        center_vec,
+        pole,
+        flat=flat,
+        planet=planet,
+        ring_x=ring_x,
+        light_time_s=float(obs.midtime) - float(departure.time.vals),
+    )
 
 
 def _frame_ring_points(
@@ -886,6 +894,7 @@ def build_twin_scene(
                     offset_known=planted_offset_known,
                     config=config,
                     catalog_longitude_deg=plane.catalog_longitude_deg,
+                    light_time_s=plane.light_time_s,
                 )
                 factors = brightness.factors
                 ring_reasons = brightness.reasons
@@ -902,6 +911,7 @@ def build_twin_scene(
                 factors=factors,
                 config=config,
                 catalog_longitude_deg=plane.catalog_longitude_deg,
+                light_time_s=plane.light_time_s,
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features

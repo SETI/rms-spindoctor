@@ -177,6 +177,8 @@ def _measure(
     radius_start_km: float = _C_LOW,
     calls: list[tuple[str, ...]] | None = None,
     every_rings: np.ndarray[Any, Any] | None = None,
+    light_time_s: float = 0.0,
+    light_times: list[float] | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
@@ -184,7 +186,8 @@ def _measure(
     ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The
     drawing without rings is ``without_rings``, or blank sky; the drawing without bodies
     is blank sky, which holds ``sky_level`` everywhere.  A drawing of every region is
-    ``every_rings`` when given, and ``with_rings`` otherwise.
+    ``every_rings`` when given, and ``with_rings`` otherwise.  The light time each request
+    for features carries is added to ``light_times`` when it is given.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(
@@ -200,6 +203,8 @@ def _measure(
         """
         if calls is not None:
             calls.append(tuple(kw['factors']))
+        if light_times is not None:
+            light_times.append(kw['light_time_s'])
         low, high = kw['radii_km']
         shaping = tuple(
             region
@@ -262,6 +267,7 @@ def _measure(
         planted_offset_vu=(0.0, 0.0),
         offset_known=not unknown_offset,
         config=DEFAULT_CONFIG,
+        light_time_s=light_time_s,
     )
 
 
@@ -425,6 +431,25 @@ def test_an_omitted_region_without_pixels_that_shapes_the_model_repeats_the_fit(
     start = SATURN_RING_REGIONS['B'][1] - 100.0
     _measure(monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls)
     assert calls == [tuple(SATURN_RING_REGIONS), ('B',), tuple(SATURN_RING_REGIONS)]
+
+
+def test_every_model_drawing_takes_the_rings_light_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both passes draw their models with the ring plane's light time of 4 s."""
+    model = _ring_frame(40.0)
+    model[:, 40:] = 0.0
+    light_times: list[float] = []
+    start = SATURN_RING_REGIONS['B'][0] - 40.0
+    _measure(
+        monkeypatch,
+        with_rings=model,
+        real=0.5 * model,
+        radius_start_km=start,
+        light_time_s=4.0,
+        light_times=light_times,
+    )
+    assert light_times == [4.0, 4.0, 4.0]
 
 
 def test_the_second_pass_reads_the_sky_away_from_an_omitted_region(
