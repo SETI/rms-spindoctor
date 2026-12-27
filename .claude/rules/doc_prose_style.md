@@ -16,8 +16,8 @@ it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
 `--diff BASE` reads each line added by a branch since it left `BASE`, in every
 file except the documentation files above and `plans/`. It runs the heuristic
 checks for the rules that apply to every file (listed below) on those lines. Those
-lines are the docstrings, comments, and messages, along with the code around them. It also reads the lines
-added to the documentation files for words that tell history and for "nothing" and
+lines are the docstrings, comments, and messages, along with the code around them.
+It also reads the lines added to the documentation files for words that tell history and for "nothing" and
 "neither". `--body FILE` runs the same checks over a pull request description saved
 in `FILE`. Run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`,
 where `<base>` is the pull request's target branch (usually `main`), before
@@ -37,8 +37,8 @@ a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
 A second reading follows. The reader, a person or a model briefed by the
-`prose-review` skill, has none of the pull request's history. It comes after the code has
-converged and before a merge is asked for. The reader reads every added or changed
+`prose-review` skill, has none of the pull request's history. The reading comes after
+the code has converged and before a merge is asked for. The reader reads every added or changed
 passage and the pull request's description against this rule, and checks each
 number and physical term against the code. The reader reports each finding with a
 suggested rewrite, and leaves the files as they are. The person who opened the pull
@@ -233,8 +233,8 @@ it reads one line at a time, it also skips a form of "be" that starts a line, so
 "there" at the end of the line above cannot cause a false hit. The script also flags
 any other word ending in "-s" or "-ed" before "no" ("lights no", "sampled no"). Such a
 word is often a plural noun ("the frames no longer load"), so the script skips it
-before "no longer", "no larger", "no more", "no one", and "no matter". Some phrases are ordinary
-English, such as "makes no difference", so read each hit before changing it.
+before "no longer", "no larger", "no more", "no one", and "no matter". Some phrases
+are ordinary English, such as "makes no difference", so read each hit before changing it.
 `--warnings` flags the likely cases in the documentation files, and `--diff BASE` and
 `--body FILE` flag them in the lines added by a branch elsewhere and in a pull request
 description.
