@@ -42,6 +42,8 @@ from spindoctor.sim.render.detector.params import DetectorParams, resolve_detect
 from spindoctor.sim.render.optics.distortion import CameraMap
 from spindoctor.sim.render.optics.psf import binned_psf_kernel
 from spindoctor.sim.render.optics.stage import optics_margin_px
+from spindoctor.sim.render.radiance.compose import star_broadening_margin_px
+from spindoctor.sim.render.raw_grid import scene_raw_grid
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
@@ -70,8 +72,12 @@ class RenderSettings:
         grid: The grid the radiance is drawn on, with its oversampling factor (see
             :func:`resolve_render_settings`).
         margin_px: How many detector pixels the planes extend past the frame on each
-            side, as far as the optics carry light into the frame (see
-            :func:`~spindoctor.sim.render.optics.stage.optics_margin_px`).
+            side: as far as the optics carry light into the frame (see
+            :func:`~spindoctor.sim.render.optics.stage.optics_margin_px`), plus, for a
+            camera that broadens a bright star's core, the reach of that spread (see
+            :func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`) and,
+            for a full frame carried to a raw grid, the reach of the raw pixels' footprints
+            (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`).
         preview: Whether this is the scene editor's fast preview (see
             :func:`~spindoctor.sim.render.driver.render_scene`).
         psf: The whole-scene PSF kernel the optics stage applies, radii in detector
@@ -248,6 +254,8 @@ def resolve_render_settings(
         oversample = _PSF_OVERSAMPLE if psf is not None else 1
     psf_truncation_px = resolve_psf_truncation_px(scene.instrument)
     grid = RenderGrid((int(scene.size_v), int(scene.size_u)), oversample)
+    psf_sigma = 0.0 if psf is None else max(float(psf.sigma_v), float(psf.sigma_u))
+    raw_map = scene_raw_grid(scene)
     return RenderSettings(
         instrument=load_instrument_catalog().canonical_name(scene.instrument),
         grid=grid,
@@ -259,7 +267,9 @@ def resolve_render_settings(
             distortion=distortion,
             grid=grid,
             camera_map=camera_map,
-        ),
+        )
+        + star_broadening_margin_px(scene, grid, psf_sigma)
+        + (0 if raw_map is None else raw_map.reach_px),
         preview=preview,
         psf=psf,
         psf_truncation_px=psf_truncation_px,
