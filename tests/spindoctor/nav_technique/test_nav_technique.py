@@ -346,6 +346,20 @@ def test_abstained_motion_at_carries_the_angle_variance_across_the_lever() -> No
     assert restated[0, 0] == pytest.approx(2500.0 * 1.0e-4)
 
 
+def test_abstained_motion_at_carries_a_shift_angle_covariance() -> None:
+    """A covariance between the shift and the angle enters the motion with its sign.
+
+    With the pivot 50 px from the point along u, the motion along v is ``s_v + 50 theta``,
+    so its variance is ``1 + 2 * 50 * 0.005 + 2500 * 1e-4``.
+    """
+    covariance = np.diag([1.0, 1.0, 1.0e-4])
+    covariance[0, 2] = covariance[2, 0] = 0.005
+    _motion, restated = abstained_motion_at(
+        (0.0, 0.0), covariance, rotation_rad=0.0, pivot_vu=(100.0, 150.0), point_vu=(100.0, 100.0)
+    )
+    assert restated[0, 0] == pytest.approx(1.75)
+
+
 def test_abstained_motion_at_reports_the_angle_unobservable() -> None:
     """The restated covariance carries the unobservable sentinel in its angle slot."""
     _motion, restated = abstained_motion_at(
@@ -399,6 +413,24 @@ def test_outline_angle_variance_ratio_measures_an_ellipse() -> None:
     expected = float(1.0 / np.sum(turn**2) / shift_variance)
     ratio = outline_angle_variance_ratio(vertices, normals, np.ones(360), (100.0, 100.0))
     assert ratio == pytest.approx(expected, rel=1e-9)
+
+
+def test_outline_angle_variance_ratio_does_not_depend_on_the_axes() -> None:
+    """Turning an outline and its normals together leaves the ratio unchanged.
+
+    A half ellipse turned by 30 degrees has correlated shift components, which the
+    fixed-angle shift variances must take from the inverse of the whole shift block.
+    """
+    vertices, normals = ellipse_polyline((100.0, 100.0), 30.0, 20.0, 360)
+    half = vertices[:, 1] > 100.0
+    vertices, normals = vertices[half], normals[half]
+    weights = np.ones(len(vertices))
+    pivot = (float(vertices[:, 0].mean()), float(vertices[:, 1].mean()))
+    turn = _turn(float(np.deg2rad(30.0)))
+    turned = (vertices - np.asarray(pivot)) @ turn.T + np.asarray(pivot)
+    ratio = outline_angle_variance_ratio(vertices, normals, weights, pivot)
+    turned_ratio = outline_angle_variance_ratio(turned, normals @ turn.T, weights, pivot)
+    assert turned_ratio == pytest.approx(ratio, rel=1e-9)
 
 
 def test_outline_angle_variance_ratio_finds_a_near_circle_arc_as_poor_as_the_whole() -> None:

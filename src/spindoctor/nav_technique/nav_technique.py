@@ -371,8 +371,8 @@ def convert_abstained_shift(
             or ``0.0`` when no technique measured one.
         boresight_vu: The boresight, extended frame, pixel centric.
         rotation_variance: The variance of ``rotation_rad`` in square radians: the
-            agreed angle's, or the square of the camera's ``max_rotation_deg`` when no
-            technique measured one.
+            agreed angle's, or the square of the camera's ``max_rotation_deg`` converted
+            to radians when no technique measured one.
 
     Returns:
         The converted result, or ``result`` itself.
@@ -487,8 +487,9 @@ def outline_angle_variance_ratio(
     if not eigenvalues[-1] > 0.0 or eigenvalues[0] <= 1e-12 * eigenvalues[-1]:
         return math.inf
     shape = np.linalg.inv(information)
-    fixed_angle_shift_variance = 0.5 * (1.0 / information[0, 0] + 1.0 / information[1, 1])
-    return float(shape[2, 2]) / float(fixed_angle_shift_variance)
+    fixed_angle_shift = np.linalg.inv(information[:2, :2])
+    fixed_angle_shift_variance = 0.5 * float(fixed_angle_shift[0, 0] + fixed_angle_shift[1, 1])
+    return float(shape[2, 2]) / fixed_angle_shift_variance
 
 
 def edge_offset_angle_variance(

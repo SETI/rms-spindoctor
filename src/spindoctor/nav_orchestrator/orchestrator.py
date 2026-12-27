@@ -870,7 +870,8 @@ class NavOrchestrator(NavBase):
             results: Technique results from one pass.
             rotation: The angle in radians and its variance in square radians: the
                 ones the pass-1 solvers agree on, or ``0.0`` and the square of the
-                camera's ``max_rotation_deg`` when no technique measured the angle.
+                camera's ``max_rotation_deg`` converted to radians when no technique
+                measured the angle.
             context: Per-image NavContext.
             pass_name: The pass the results come from, for the log line.
 
