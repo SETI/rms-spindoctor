@@ -30,16 +30,16 @@ Run from **project root** with the project **virtual environment activated** (e.
 
 ```bash
 # Lint (ruff)
-/seti/newnav/capped-run.sh python -m ruff check src tests
-/seti/newnav/capped-run.sh python -m ruff format --check src tests
+python -m ruff check src tests
+python -m ruff format --check src tests
 
 # Type check (mypy)
-/seti/newnav/capped-run.sh python -m mypy src tests
+python -m mypy src tests
 
 # Tests (pytest); pin the BLAS/OpenMP threads first, never use -n auto, and use
 # 4 workers beside another heavy run (heavy_slot.sh exports HEAVY_WORKERS)
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-/seti/newnav/capped-run.sh python -m pytest tests -q -n "${HEAVY_WORKERS:-4}" --dist=loadfile
+python -m pytest tests -q -n "${HEAVY_WORKERS:-4}" --dist=loadfile
 ```
 
 The run-all-checks script exports the thread pins and runs pytest with `-n "${HEAVY_WORKERS:-4}" --dist=loadfile`; use the script’s `-c` option to run only code checks, `-i` to include the integration tests, and `-P` to include the PostgreSQL tests.
@@ -48,14 +48,14 @@ The run-all-checks script exports the thread pins and runs pytest with `-n "${HE
 
 ```bash
 # Spelling: typos and British spellings (--check-hidden reads .claude, which codespell skips otherwise)
-/seti/newnav/capped-run.sh python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
+python -m codespell_lib --check-hidden src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
 
 # Markdown lint: the documentation, then the rules and skills with their own configuration
-/seti/newnav/capped-run.sh python -m pymarkdown scan docs/ README.md CONTRIBUTING.md
-/seti/newnav/capped-run.sh python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude
+python -m pymarkdown scan docs/ README.md CONTRIBUTING.md
+python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude
 
 # Documentation prose rules
-/seti/newnav/capped-run.sh ./scripts/check-doc-prose.sh
+./scripts/check-doc-prose.sh
 ```
 
 Use the script’s `-m` option to run only these text checks.
@@ -73,7 +73,7 @@ Warnings are treated as errors (`-W`). The script’s `-d` option runs the docs 
 From project root:
 
 ```bash
-/seti/newnav/capped-run.sh ./scripts/run-all-checks.sh
+./scripts/run-all-checks.sh
 ```
 
 Options:

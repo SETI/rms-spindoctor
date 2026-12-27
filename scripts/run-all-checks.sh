@@ -356,8 +356,8 @@ run_code_checks() {
 # configuration applies to nothing else.  Both scans run, so one report shows every finding.
 run_pymarkdown() {
     local rc=0
-    /seti/newnav/capped-run.sh python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1
-    /seti/newnav/capped-run.sh python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude || rc=1
+    python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1
+    python -m pymarkdown --config .claude/pymarkdown.json scan -r .claude || rc=1
     return $rc
 }
 
