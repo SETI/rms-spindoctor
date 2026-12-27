@@ -7121,10 +7121,14 @@ The generator lists each part of the rings in view and left out of the twin, one
 - the D ring, and the C ring inside 74,000 km, the inner end of the table;
 - the radii from the A ring's outer edge to the F ring's outer limit, which hold the F
   ring;
-- the rings past that limit, including the G ring and the E ring;
+- the G ring, from 166,000 to 173,000 km;
+- the E ring, from 180,000 to 480,000 km;
 - another planet's rings, as a whole, since no optical-depth profile is stored for them.
 
-The D ring's inner edge and the F ring's limit are oops's constants. The F ring lies
+Each span is checked on its own, so a frame aimed at the G ring alone lists the G ring. A
+ring-plane radius outside every span, such as one beyond the E ring, lists nothing. The D
+ring's inner edge and the F ring's limit are oops's constants. The G and E rings' spans
+come from NASA's Saturnian Rings Fact Sheet, since oops has no constant for either. The F ring lies
 outside the table, and the production model does not navigate on it. Leaving it out
 therefore changes only light outside the navigator's model, and the navigator's prediction
 is the same.

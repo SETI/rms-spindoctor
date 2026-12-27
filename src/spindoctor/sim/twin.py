@@ -447,7 +447,7 @@ def undrawn_in_view(
         One line for each part of the rings in view and left out of the twin.  For another
         planet, the line covers its rings as a whole, since the simulator stores an
         optical-depth profile for Saturn alone.  For Saturn, the lines cover the undrawn
-        regions of the main rings, the D ring, the F ring, and the rings beyond it (see
+        regions of the main rings, the D ring, the F ring, the G ring, and the E ring (see
         :func:`~spindoctor.sim.twin_rings.undrawn_rings`).
     """
     planet = obs.closest_planet

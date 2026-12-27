@@ -689,14 +689,19 @@ def test_rings_in_view_and_not_drawn_are_named_by_region() -> None:
     assert lines == ['ring region A (122,050 to 136,770 km): too few clean pixels']
 
 
-def test_the_f_ring_and_what_lies_beyond_are_named() -> None:
-    """Radii from the A ring to the F ring's limit and past it give a line for each span."""
+def test_the_f_ring_and_the_e_ring_are_named() -> None:
+    """Radii from the A ring to the F ring's limit and in the E ring give a line for each."""
     lines = undrawn_rings(np.array([139000.0, 300000.0]), drawn=[], reasons={})
     assert lines == [
         'the F ring and the radii past the A ring (136,770 to 140,612 km)',
-        'the G ring, the E ring, and any other ring past 140,612 km '
-        '(the ring plane in view reaches 300,000 km)',
+        'the E ring (180,000 to 480,000 km)',
     ]
+
+
+def test_a_view_of_the_g_ring_alone_names_it() -> None:
+    """A frame aimed at the G ring, with no radius inside the F ring's limit, names it."""
+    lines = undrawn_rings(np.array([166800.0, 167500.0]), drawn=[], reasons={})
+    assert lines == ['the G ring (166,000 to 173,000 km)']
 
 
 def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
@@ -706,7 +711,7 @@ def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
 
 
 def test_a_view_of_no_ring_names_nothing() -> None:
-    """A ring plane seen only far beyond the F ring lists an empty undrawn set."""
+    """A ring plane seen only beyond the E ring lists an empty undrawn set."""
     assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []
 
 

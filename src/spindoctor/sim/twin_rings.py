@@ -910,6 +910,12 @@ def ring_features_for_view(
 SATURN_D_RING_INNER_KM = 66900.0
 SATURN_F_RING_LIMIT_KM = 140612.0
 
+#: The radial spans of Saturn's G ring and E ring, in km, from NASA's Saturnian Rings
+#: Fact Sheet (nssdc.gsfc.nasa.gov/planetary/factsheet/satringfact.html).  Oops has no
+#: constant for either ring.
+SATURN_G_RING_KM = (166000.0, 173000.0)
+SATURN_E_RING_KM = (180000.0, 480000.0)
+
 
 def undrawn_rings(
     radii_km: NDArrayFloatType,
@@ -928,14 +934,12 @@ def undrawn_rings(
         One line for each of these parts of the rings in view.  The first is each undrawn
         region of the main rings.  The next is the D ring with the part of the C ring
         inside the table's first radius.  The next is the span from the A ring's outer
-        edge to the F ring's outer limit, which holds the F ring.  The last is the span
-        beyond that limit, which holds the G ring, the E ring, and any other ring.  The
-        list is empty when the view misses every radius from the D ring to the F ring's
-        limit.
+        edge to the F ring's outer limit, which holds the F ring.  The last two are the G
+        ring and the E ring, each over its own span.  Each part is checked on its own, so
+        a frame aimed at the G ring alone names the G ring.  A radius outside every span,
+        such as one far beyond the E ring, names nothing.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
-    if not ((radii >= SATURN_D_RING_INNER_KM) & (radii <= SATURN_F_RING_LIMIT_KM)).any():
-        return []
 
     def in_view(low: float, high: float) -> bool:
         return bool(((radii >= low) & (radii < high)).any())
@@ -955,9 +959,7 @@ def undrawn_rings(
             f'the F ring and the radii past the A ring ({outer_edge:,.0f} to '
             f'{SATURN_F_RING_LIMIT_KM:,.0f} km)'
         )
-    if bool((radii > SATURN_F_RING_LIMIT_KM).any()):
-        lines.append(
-            f'the G ring, the E ring, and any other ring past {SATURN_F_RING_LIMIT_KM:,.0f} km '
-            f'(the ring plane in view reaches {float(radii.max()):,.0f} km)'
-        )
+    for name, (low, high) in (('G', SATURN_G_RING_KM), ('E', SATURN_E_RING_KM)):
+        if in_view(low, high + 1.0):
+            lines.append(f'the {name} ring ({low:,.0f} to {high:,.0f} km)')
     return lines
