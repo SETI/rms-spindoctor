@@ -549,7 +549,7 @@ def _pixel_half_outline(semi_v: float, semi_u: float) -> tuple[np.ndarray, np.nd
 
 
 def test_outline_geometry_finds_the_center_of_a_crescent() -> None:
-    """A half circle's center is the circle's, not its vertices' mean 38 px away."""
+    """A half circle's center is the circle's own, 38 px from its vertices' mean."""
     vertices, normals = _pixel_half_outline(60.0, 60.0)
     _normals, center = _outline_geometry(vertices, normals, np.full(len(vertices), 'MOON'))
     assert center == pytest.approx((100.0, 100.0), abs=0.5)
@@ -585,7 +585,7 @@ def test_body_limb_nav_leaves_out_the_angle_of_a_pixel_drawn_crescent(
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A round crescent drawn on pixels fixes no angle however its normals step.
+    """A round crescent drawn on pixels does not fix the angle, however its normals step.
 
     The fit's own angle variance is small and its edge residual is a typical 0.6 px,
     but the crescent's outline is a circle, so its angle is left out and the motion of

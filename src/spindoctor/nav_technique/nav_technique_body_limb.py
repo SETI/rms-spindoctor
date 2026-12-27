@@ -107,7 +107,7 @@ ELLIPSE_SIGNIFICANCE: float = 0.999
 
 The test is the F-test of the ellipse's two extra parameters against the circle's
 residual: an ellipse fitted to a short or nearly round arc follows the pixel steps of
-the model's outline, and its normals would then claim a turn the outline does not show.
+the model's outline, and its normals would then claim a turn not shown by the outline.
 """
 
 

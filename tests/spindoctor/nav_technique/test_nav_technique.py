@@ -309,7 +309,7 @@ def test_convert_abstained_shift_carries_the_angle_variance_across_the_lever() -
 
 
 def test_convert_abstained_shift_keeps_the_angle_unobservable() -> None:
-    """The converted result still reports no angle of its own."""
+    """The converted result still reports its own angle as unobservable."""
     result = _rolled_result(abstained_pivot_vu=(300.0, 100.0), rotation_rad=0.0)
     converted = convert_abstained_shift(result, 0.0, (100.0, 100.0), rotation_variance=1.0e-4)
     assert converted.covariance_px2[2, 2] == ROTATION_UNOBSERVABLE_VARIANCE
@@ -402,7 +402,7 @@ def test_outline_angle_variance_ratio_measures_an_ellipse() -> None:
 
 
 def test_outline_angle_variance_ratio_finds_a_near_circle_arc_as_poor_as_the_whole() -> None:
-    """Half of a nearly round ellipse, turned about its own vertices' mean, fixes no angle.
+    """Half of a nearly round ellipse, turned about its vertices' mean, does not fix the angle.
 
     About that pivot a shift reproduces most of the turn, so the turn and the shift trade
     against each other.  The ratio is taken against the shift variances with the angle
