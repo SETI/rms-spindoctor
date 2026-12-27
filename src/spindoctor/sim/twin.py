@@ -197,7 +197,7 @@ def ring_radii_in_view(
     obs: ObsSnapshotInst,
     *,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
-    unobscured: bool = False,
+    off_disc: bool = False,
 ) -> NDArrayFloatType:
     """The ring-plane radii of a coarse grid of the frame's pixels, in km.
 
@@ -205,9 +205,10 @@ def ring_radii_in_view(
         obs: The real observation.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
             footprint on the ring plane moves with it.
-        unobscured: True to leave out the pixels whose line of sight meets the planet.
-            The ring plane under the planet's disc then counts as out of view, whether it
-            lies behind the planet or in front of it.  The default is False.
+        off_disc: True to keep only the pixels off the planet's disc.  A pixel whose line
+            of sight meets the planet is left out, whether its ring point lies behind the
+            planet or in front of it.  The default, False, keeps every pixel that looks at
+            the ring plane.
 
     Returns:
         The radius of each sampled pixel that looks at the planet's ring plane.  The array
@@ -221,7 +222,7 @@ def ring_radii_in_view(
     radius = backplane.ring_radius(ring_key)
     values = np.asarray(radius.vals, dtype=np.float64)
     valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    if unobscured:
+    if off_disc:
         hit = backplane.where_intercepted(obs.oops_surface_key(planet.upper()))
         valid &= ~np.broadcast_to(np.asarray(hit.vals, dtype=bool), values.shape)
     result: NDArrayFloatType = values[valid]
@@ -259,7 +260,7 @@ def other_rings_in_view(
     limit = None if planet is None else _OTHER_RING_LIMIT_KM.get(planet.upper())
     if limit is None:
         return False
-    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, unobscured=True)
+    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, off_disc=True)
     return bool((values <= limit).any())
 
 
