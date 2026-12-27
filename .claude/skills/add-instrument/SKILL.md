@@ -41,9 +41,8 @@ instrument is registered under one lower-case name (`coiss`, `gossi`, `nhlorri`,
    columns that hold each image's camera, and the map from a raw PDS3 index value
    to the camera name returned by `ObsInst.camera`). They set `ImageFile.camera`
    for each enumerated image. They do not need SPICE and do not open the image,
-   so an image that fails to load for want of a kernel is still attributed to its
-   camera. For
-   PDS4 support, implement the `pds4_*` template and LID methods and set
+   so an image that fails to load for want of a kernel is attributed to its camera
+   as well. For PDS4 support, implement the `pds4_*` template and LID methods and set
    `PDS4_CONFIG_KEY`; the PDS4 configuration is in
    `src/spindoctor/config_files/config_5NN_products_pds4_*.yaml`.
 3. Add the instrument's navigator configuration in
