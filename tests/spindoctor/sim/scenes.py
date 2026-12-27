@@ -34,7 +34,7 @@ from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.scene.truth_body import LitBody
 from spindoctor.sim.scene.truth_ring import RingFeatureEntry, RingMoonlet, RingSystem
 from spindoctor.sim.scene.validate import parse_body, parse_scene
-from spindoctor.sim.shared.ring_projection import RingProjection
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 
 __all__ = [
     'apparent_body',
@@ -137,6 +137,16 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
     range_km = ring.get('range_km', 1.0 / rad_per_px)
     center_v = geometry.get('center_v', scene['size_v'] / 2)
     center_u = geometry.get('center_u', scene['size_u'] / 2)
+    node_deg = geometry.get('node_deg', 0.0)
+    projection = RingProjection(geometry['opening_deg_obs'], node_deg)
+    if scene.get('camera_projection') == 'perspective':
+        projection = RingProjection(
+            geometry['opening_deg_obs'],
+            node_deg,
+            distance=1.0 / rad_per_px,
+            axis_dv=center_v - scene['size_v'] / 2,
+            axis_du=center_u - scene['size_u'] / 2,
+        )
     planet = {
         'name': 'SATURN',
         'center_v': center_v,
@@ -145,7 +155,7 @@ def with_ring_planet(scene: dict[str, Any]) -> dict[str, Any]:
         'semi_b_km': range_km * rad_per_px,
         'semi_c_km': range_km * rad_per_px,
         'sub_observer_lat_deg': geometry['opening_deg_obs'],
-        'rotation_z': (180.0 - geometry.get('node_deg', 0.0)) % 360.0,
+        'rotation_z': ring_planet_rotation_z_deg(projection),
         'range_km': range_km,
         'normal_albedo': 0.5,
     }

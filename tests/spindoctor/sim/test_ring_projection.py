@@ -14,10 +14,13 @@ import math
 import numpy as np
 import pytest
 
+from spindoctor.sim.shared.body_view import BodyView, view_axes
 from spindoctor.sim.shared.ring_projection import (
     RingProjection,
+    ring_camera_axes,
     ring_los_depth,
     ring_plane_from_sky,
+    ring_planet_rotation_z_deg,
     ring_radial_scale,
     ring_sky_from_plane,
     ring_view_cosine,
@@ -286,3 +289,23 @@ def test_an_infinite_radius_has_a_radial_scale_of_one(distance: float | None) ->
     view = RingProjection(30.0, 0.0, distance=distance)
     scale = ring_radial_scale(_arr(math.inf), _arr(0.0), _arr(0.0), projection=view)
     assert float(scale[0]) == 1.0
+
+
+def test_a_planet_off_axis_is_drawn_with_the_ring_pole() -> None:
+    """Off axis, the body renderer's pole equals the ring pole to 1e-6."""
+    opening, node, focal = 10.0, -45.0, 10000.0
+    projection = RingProjection(opening, node, distance=focal, axis_dv=0.0, axis_du=0.4023 * focal)
+    rotation = math.radians(ring_planet_rotation_z_deg(projection))
+    view = BodyView(focal, 0.0, 0.4023 * focal)
+    first, _, toward = view_axes(view, math.cos(rotation), math.sin(rotation))
+    latitude = math.radians(opening)
+    body_pole = [math.cos(latitude) * first[i] + math.sin(latitude) * toward[i] for i in range(3)]
+    ring_pole = ring_camera_axes(projection)[2]
+    assert body_pole == pytest.approx(ring_pole, abs=1e-6)
+    assert ring_planet_rotation_z_deg(projection) != pytest.approx(180.0 - node, abs=1.0)
+
+
+def test_a_planet_on_axis_is_drawn_turned_by_the_node() -> None:
+    """On the optical axis the rotation is 180 degrees less the node angle."""
+    projection = RingProjection(10.0, -45.0, distance=10000.0, axis_dv=0.0, axis_du=0.0)
+    assert ring_planet_rotation_z_deg(projection) == pytest.approx(225.0, abs=1e-9)

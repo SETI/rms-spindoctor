@@ -46,6 +46,7 @@ from spindoctor.sim.scene.idealized import (
     FrameReadout,
     IdealizedScene,
     IdealizedStar,
+    frame_rad_per_px,
     ring_km_per_pixel,
 )
 from spindoctor.sim.scene.ring_drawn import check_drawn_orbits
@@ -55,6 +56,7 @@ from spindoctor.sim.scene.truth_detector import DetectorOverride, Noise
 from spindoctor.sim.scene.truth_optics import Optics
 from spindoctor.sim.scene.truth_ring import RingSystem, drawn_ring_system
 from spindoctor.sim.scene.truth_sky import SkyCounts
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.support.status_reason import NavStatusReason
 
 __all__ = [
@@ -974,7 +976,8 @@ def _check_ring_planet(scene: Scene) -> None:
     ring frame, around the ring system's center, so the ring system's planet is
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
-    rotation 180 degrees minus the node angle), an equator that is a circle
+    rotation the turn that puts its pole on the ring pole, which is 180 degrees minus the node
+    angle on the optical axis and in an orthographic drawing), an equator that is a circle
     (``semi_c_km`` equal to ``semi_b_km``).
 
     Parameters:
@@ -1077,12 +1080,36 @@ def _check_ring_planet(scene: Scene) -> None:
             ('bodies', index, 'semi_b_km'),
         )
     rotation = float(value_or(body.rotation_z, 0.0))
-    wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0
-    if _angle_gap_deg(rotation, wanted) > _PLANET_TOLERANCE:
+    node = float(value_or(geometry.node_deg, 0.0))
+    orthographic = (180.0 - node) % 360.0
+    projection = RingProjection(
+        opening,
+        node,
+        distance=1.0 / frame_rad_per_px(scene, scene_readout(scene)),
+        axis_dv=ring_center[0] - scene.size_v / 2.0,
+        axis_du=ring_center[1] - scene.size_u / 2.0,
+    )
+    perspective = ring_planet_rotation_z_deg(projection)
+    mode = value_or(scene.camera_projection, 'auto')
+    # Off the optical axis the two drawings carry the pole differently, and an automatic
+    # scene draws in either, so it takes either.
+    accepted = {'orthographic': [orthographic], 'perspective': [perspective]}.get(
+        mode, [orthographic, perspective]
+    )
+    if all(_angle_gap_deg(rotation, wanted) > _PLANET_TOLERANCE for wanted in accepted):
+        if _angle_gap_deg(orthographic, perspective) <= _PLANET_TOLERANCE or mode == 'orthographic':
+            wanted_text = f'180 minus the node angle, {orthographic!r}'
+        elif mode == 'perspective':
+            wanted_text = f'{perspective!r}, the turn that puts the pole on the ring pole'
+        else:
+            wanted_text = (
+                f'180 minus the node angle, {orthographic!r}, in an orthographic drawing, or '
+                f'{perspective!r} in a perspective one'
+            )
         refuse(
             'rotation_z',
-            f'has its pole on the ring pole, so rotation_z is 180 minus the node angle, '
-            f'{wanted!r} (modulo 360); got {rotation!r}',
+            f'has its pole on the ring pole, so rotation_z is {wanted_text} (modulo 360); '
+            f'got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
         )
 

@@ -21,9 +21,11 @@ import pytest
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_real_frame import FlatCamera
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.scene.boundary import build_nav_params
+from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
@@ -221,7 +223,8 @@ def _off_frame_planet_scene() -> dict[str, Any]:
                 'semi_b_km': 61678.0,
                 'semi_c_km': 61678.0,
                 'range_km': 163084.0,
-                'rotation_z': 240.0,
+                # The turn that puts the pole on the ring pole for this off-frame center.
+                'rotation_z': 249.5710140613793,
                 'sub_observer_lat_deg': 25.0,
             }
         ],
@@ -367,10 +370,15 @@ def test_a_face_on_ring_plane_has_the_default_node() -> None:
 
 def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
     """The planet entry of a ring plane agrees with the ring system as the validator reads it."""
-    plane = ring_plane_geometry(
-        np.array([2.0e4, -3.0e3, 1.0e5]), np.array([0.1, -0.2, -0.97]), flat=_FLAT, planet='SATURN'
-    )
     scene = _off_frame_planet_scene()
+    flat = FlatCamera(
+        size_v=scene['size_v'],
+        size_u=scene['size_u'],
+        rad_per_px=resolve_frame_rad_per_px(scene['instrument'], 1),
+    )
+    plane = ring_plane_geometry(
+        np.array([2.0e4, -3.0e3, 1.0e5]), np.array([0.1, -0.2, -0.97]), flat=flat, planet='SATURN'
+    )
     scene['ring_system'] = {**ring_system_entry(plane), 'features': []}
     scene['bodies'] = [
         ring_planet_entry(
@@ -387,11 +395,20 @@ def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
                 'sub_observer_lon_deg': 12.0,
             },
             plane,
+            flat=flat,
         )
     ]
     scene['bodies'][0]['normal_albedo'] = 0.5
     validate_sim_params(scene, source='ring_planet_pose')
     assert 'sub_observer_lon_deg' not in scene['bodies'][0]
+
+
+def test_a_perspective_scene_refuses_the_node_turn_off_axis() -> None:
+    """Off the optical axis, 180 minus the node angle is not the turn that has the ring pole."""
+    scene = _off_frame_planet_scene()
+    scene['bodies'][0]['rotation_z'] = 240.0
+    with pytest.raises(SimSceneValidationError, match='the turn that puts the pole'):
+        validate_sim_params(scene, source='node_turn')
 
 
 _TIME = 5.4e8

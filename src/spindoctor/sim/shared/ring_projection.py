@@ -59,6 +59,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.shared.inplace import result_array
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayFloatType
@@ -68,6 +69,7 @@ __all__ = [
     'ring_camera_axes',
     'ring_los_depth',
     'ring_plane_from_sky',
+    'ring_planet_rotation_z_deg',
     'ring_radial_scale',
     'ring_sight_rays',
     'ring_sky_from_plane',
@@ -504,6 +506,39 @@ def ring_camera_axes(
         (camera.axis_u[1], camera.axis_v[1], camera.axis_k[1]),
         (camera.axis_u[2], camera.axis_v[2], camera.axis_k[2]),
     )
+
+
+def ring_planet_rotation_z_deg(projection: RingProjection) -> float:
+    """The ``rotation_z`` that puts a planet's pole on the ring pole, in degrees.
+
+    The ring renderer lifts the line of nodes onto the plane perpendicular to the line of
+    sight to the ring center, and the planet's up direction is that line turned toward
+    ``-v``.  The body renderer carries ``rotation_z`` through the shortest turn from the
+    optical axis to that line of sight (:func:`~spindoctor.sim.shared.body_view.view_axes`).
+    This function inverts that carry for the up direction.  The planet's pole is then the
+    ring pole, given the sub-observer latitude equal to the opening angle.  On the optical
+    axis, and for an orthographic view, the result is 180 degrees less the node angle.
+
+    Parameters:
+        projection: The view the rings are drawn in.
+
+    Returns:
+        The rotation, in degrees in [0, 360).
+    """
+    if not projection.perspective:
+        return (180.0 - projection.node_deg) % 360.0
+    assert projection.distance is not None
+    turn = sight_turn(projection.axis_du, projection.axis_dv, projection.distance)
+    node = ring_camera_axes(projection)[0]
+    sight = (turn[0, 2], turn[1, 2], turn[2, 2])
+    up = (
+        node[1] * sight[2] - node[2] * sight[1],
+        node[2] * sight[0] - node[0] * sight[2],
+        node[0] * sight[1] - node[1] * sight[0],
+    )
+    along_u = sum(up[i] * turn[i, 0] for i in range(3))
+    along_v = sum(up[i] * turn[i, 1] for i in range(3))
+    return math.degrees(math.atan2(-float(along_u), float(along_v))) % 360.0
 
 
 def ring_sight_rays(

@@ -36,6 +36,7 @@ import numpy as np
 from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
@@ -330,18 +331,24 @@ def ring_system_entry(plane: RingPlane) -> dict[str, object]:
     }
 
 
-def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
+def ring_planet_entry(
+    body: dict[str, Any], plane: RingPlane, *, flat: FlatCamera
+) -> dict[str, Any]:
     """A ring planet's body entry, with its pose stated by the ring plane.
 
     The scene refuses a ring planet whose center, range, latitude, or turn differs from the
     ring system's by more than a millionth, because the planet is the ring plane's own: its
     pole is the ring pole and its equator is in the plane.  The body entry that
     :func:`spindoctor.sim.twin.body_entry` writes from the planet's own frame holds the same
-    values to the rounding of its keys, so each is replaced by the ring system's.
+    values to the rounding of its keys, so each is replaced by the ring system's.  The
+    turn is the one that puts the planet's pole on the ring pole in the body renderer's
+    frame, which differs from the node angle's off the optical axis
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).
 
     Parameters:
         body: The planet's entry from the observed body.
         plane: The ring plane.
+        flat: The flat camera of the scene.
 
     Returns:
         The entry with the ring system's center, range, latitude, and turn, and no
@@ -355,7 +362,15 @@ def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
         center_u=geometry['center_u'],
         range_km=ring['range_km'],
         sub_observer_lat_deg=geometry['opening_deg_obs'],
-        rotation_z=(180.0 - geometry['node_deg']) % 360.0,
+        rotation_z=ring_planet_rotation_z_deg(
+            RingProjection(
+                geometry['opening_deg_obs'],
+                geometry['node_deg'],
+                distance=1.0 / flat.rad_per_px,
+                axis_dv=geometry['center_v'] - flat.size_v / 2.0,
+                axis_du=geometry['center_u'] - flat.size_u / 2.0,
+            )
+        ),
         semi_c_km=entry['semi_b_km'],
     )
     entry.pop('sub_observer_lon_deg', None)
