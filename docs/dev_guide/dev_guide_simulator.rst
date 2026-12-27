@@ -5711,6 +5711,15 @@ degrees off the frame. The renderer takes the stated phase angle for the photome
 (``photometric_phase_angle_deg``) and the direction above for the geometry. A Sun exactly in
 the ring plane leaves the rings dark.
 
+A scene that wants a stated Sun elevation above the ring plane takes its Sun angles from
+:func:`~spindoctor.sim.render.rings.shadows.sun_for_ring_elevation`. For a perspective view
+the function takes the camera's distance and the ring center's offset from the optical axis
+(``distance``, ``axis_dv``, and ``axis_du``), because that offset turns the ring pole in the
+camera's frame. A face-on ring whose center stands off the axis needs a phase angle equal to
+the angle between the optical axis and the pole to stand the Sun on the pole. A phase angle
+the geometry cannot reach is moved to its nearer end, and the function returns the one it
+used.
+
 **Photometry and compositing.** Brightness derives from the composed tau and
 the viewing/lighting geometry via the single-scattering closed forms with a
 one-term Henyey-Greenstein phase function evaluated at the scene's stated
@@ -6361,8 +6370,10 @@ the main rings' structure, and a list of what it leaves out, which the generator
 image (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
 every 16 pixels, at the pixel shifted by the planted offset (the footprint the twin draws),
 for a point on the ring plane. For Saturn the point must lie within the span of the main ring
-regions, the material that the stored profile covers, and for another planet within the radii
-of its ring catalog. The ring plane fit, the radial bounds of the view, and the undrawn list
+regions, the material that the stored profile covers, provided that the configuration holds
+the planet's ring catalog, whose gaps and ringlets the twin draws. A configuration without
+Saturn's catalog draws no rings, and the undrawn list names each region in view with that
+reason. For another planet the point must lie within the radii of its ring catalog. The ring plane fit, the radial bounds of the view, and the undrawn list
 read the same footprint. Every ring key a twin writes is in km.
 
 The ring plane comes from oops at the midtime (see *Placement* below). The planet's apparent
@@ -6627,8 +6638,13 @@ detector chain, so the model is in the units of the real frame, whether that is 
 I/F or raw DN, and any camera that the twin generator supports needs no conversion. The
 renderer is linear in the albedo, so the region's factor is the one that scales the model
 to the real frame over the region's clean pixels, fitted through the origin with Tukey
-biweight weights after the real frame's background, the median over the pixels where the
-model draws no ring, is removed. A frame with fewer than 500 such pixels of empty sky has no
+biweight weights after the real frame's background is removed. The fit starts from the median
+of the ratios of data to model, so that a quantized plateau, which leaves a residual scale of
+zero, gives the factor of the majority of the pixels. The background is the median of the real
+frame over its empty sky: the pixels farther than the margin below from every ring and every
+body that the model draws. The model's bodies are found against a third drawing, with no body
+and no ring system, which is the camera's own blank sky, so a planet that fills most of the
+frame is not read as sky. A frame with fewer than 500 such pixels of empty sky has no
 background to read, so none of its regions is measured and each is named in the undrawn list.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real
@@ -6640,9 +6656,9 @@ the level of its own readout mode and gain state, where the camera's table gives
 ADC ceiling. A calibrated real frame has no
 fixed level of its own, and it clips where the model does. A point-like outlier, a star or a cosmic ray, exceeds the
 median of its 5 by 5 neighbors by more than 5 sigma and by more than half that median, and
-it is grown by 2 pixels. A body's light is the drawing without rings above its sky level by
-more than 1 percent of the rings' median, grown by the margin below, which includes the planet's disc
-and its wings. A clean pixel also lies at least 3 pixels from the region's radial boundaries
+it is grown by 2 pixels. A body's light is the drawing without rings above the blank-sky
+drawing by more than 1 percent of the rings' median, grown by the margin below, which includes
+the planet's disc and its wings. A clean pixel also lies at least 3 pixels from the region's radial boundaries
 and from any pixel of the region that fails the model's 5 percent floor, which leaves out the
 narrow features and the shadow's edge. The margin does not grow around the pixels the data
 exclude (outliers, bad pixels, bodies), which have their own grown masks. When the frame has no navigation record, the pointing error is
