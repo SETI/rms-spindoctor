@@ -103,6 +103,33 @@ def test_body_limb_nav_recovers_partial_arc(
     assert result.confidence > 0.0
 
 
+def test_body_limb_nav_leaves_the_slide_along_a_straight_arc_unobservable(
+    disc_image: DiscImageFactory,
+    arc_polyline: ArcPolylineFactory,
+    make_limb_feature: NavFeatureFactory,
+    make_nav_context: NavContextFactory,
+) -> None:
+    """A limb arc of a body far larger than the frame fixes only the shift across it.
+
+    The 118 px arc of a 2950 px radius bows 0.6 px from its chord, so the covariance keeps
+    only the variance along the arc's normal, here the u axis.  The fit slides freely along
+    v, and the bow turns a slide of a few pixels into about a tenth of a pixel across.
+    """
+    radius = 2950.0
+    image_center = (100.0, 100.0 - radius + 50.0)
+    image = disc_image((200, 200), image_center, radius)
+    model_center = (image_center[0] - 1.5, image_center[1] - 2.5)
+    vertices, outward = arc_polyline(model_center, radius, 120, -0.02, 0.02)
+    feature = make_limb_feature(
+        'giant', vertices=vertices, outward_normals=outward, visible_arc_fraction=0.01
+    )
+    result = BodyLimbNav().navigate([feature], make_nav_context(image))
+    eigenvalues = np.linalg.eigvalsh(result.covariance_px2)
+    assert eigenvalues[0] == pytest.approx(0.0, abs=1e-12)
+    assert result.covariance_px2[0, 0] == pytest.approx(0.0, abs=1e-6)
+    assert result.offset_px[1] == pytest.approx(2.5, abs=0.2)
+
+
 def test_body_limb_nav_recovers_multi_body_offset(
     disc_image: DiscImageFactory,
     circle_polyline: CirclePolylineFactory,

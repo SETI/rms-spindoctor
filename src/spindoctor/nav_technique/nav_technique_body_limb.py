@@ -22,6 +22,7 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.nav_model.ring_polyline import FLAT_CURVATURE_THRESHOLD_PX, _is_straight_line
 from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
 from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
@@ -43,6 +44,10 @@ from spindoctor.nav_technique.nav_technique import (
     rotation_pivot_distance_px,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+)
+from spindoctor.nav_technique.ring_edge_geometry import (
+    _rank1_projected_covariance,
+    _straight_edge_normals,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import DTTuning
@@ -679,6 +684,25 @@ class BodyLimbNav(NavTechnique):
             )
             # Model-error floor (#210); rationale on add_model_error_floor.
             covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
+            # A limb read at the fitted pose that is straight to within the rings' flatness
+            # tolerance fixes the offset only along its normal, as a straight ring edge
+            # does: the curvature that would fix the slide along it is below a pixel, and
+            # the covariance's tight along-line axis comes from where the arc meets the
+            # frame's edge.  The translation block keeps only the line normal's variance.
+            counted_vertices = vertices[counted_final]
+            if (
+                not result.degenerate
+                and counted_vertices.shape[0] >= 2
+                and _is_straight_line(counted_vertices)
+            ):
+                self.logger.info(
+                    'Limb arc straight within %.1f px: offset along it left unobservable',
+                    FLAT_CURVATURE_THRESHOLD_PX,
+                )
+                covariance = _rank1_projected_covariance(
+                    covariance,
+                    _straight_edge_normals(counted_vertices, polarity_normals[counted_final]),
+                )
             sigma_rotation_rad: float | None = None
             if rotation_rad is not None:
                 sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))

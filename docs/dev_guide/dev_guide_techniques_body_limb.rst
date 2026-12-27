@@ -92,6 +92,16 @@ Restrictions and assumptions
   about the offset; if SPICE relative geometry is wrong (a body misidentification, a stale SPK)
   the joint fit walks toward the higher-vertex-count body and the lower-vertex body's residuals
   appear as outliers the Tukey weight zeroes out.
+- A limb whose vertices read at the fitted pose lie within ``FLAT_CURVATURE_THRESHOLD_PX``
+  (1 px) of a straight line fixes the offset only along that line's normal, as a straight
+  ring edge does (see :doc:`dev_guide_techniques_ring_edge`). Such an arc is a short stretch
+  of a body much larger than the frame, and its covariance is tight along the line only
+  because the arc's ends meet the frame's edge. After the model-error floor the technique
+  replaces the translation block with the variance along the line's normal times the
+  normal's outer product, which leaves the slide along the line unobservable, and the
+  ensemble then reports ``rank_1_only``. The test is geometric, so it does not detect a fit
+  locked onto a cloud band beside the limb; it only stops such a fit from claiming the
+  slide along the limb.
 
 Sources of uncertainty
 ----------------------
