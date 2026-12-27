@@ -24,12 +24,13 @@ the same standard as the package they exercise.
 ## 2. Framework and Tooling
 
 - ALWAYS use `pytest`. Do not write `unittest.TestCase` classes for new tests.
-- ALWAYS use `pytest-cov` for coverage and `pytest-xdist` for parallelism. Run
-  with `-n 8 --dist=loadfile` when no other heavy run is going and `-n 4` when
-  one is, after pinning `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`,
-  `MKL_NUM_THREADS`, and `NUMEXPR_NUM_THREADS` to 1; never `-n auto`, and never
-  the default scheduling, which crashes PyQt6 workers. Declare all three in the
-  dev dependency group.
+- ALWAYS use `pytest-cov` for coverage and `pytest-xdist` for parallelism.
+  Declare all three in the dev dependency group.
+- Pin `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, and
+  `NUMEXPR_NUM_THREADS` to 1 before a test run. Run with `-n 8 --dist=loadfile`
+  when no other heavy run is going and with `-n 4` when one is. Do not use
+  `-n auto`. Keep `--dist=loadfile`, because the default scheduling crashes
+  PyQt6 workers.
 - ALWAYS put type annotations on test functions (parameters and `-> None`),
   exactly as on library code.
 - ALWAYS write tests that are independent and order-agnostic so they are safe to
