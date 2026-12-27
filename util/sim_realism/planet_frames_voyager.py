@@ -18,7 +18,6 @@ tiepoints of the GEOMA table (:func:`saturation_on_geomed_grid`).
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +33,12 @@ from util.sim_realism.disc_masks import (
     moon_masks,
 )
 from util.sim_realism.disc_profile import locate_disc_pixels
-from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
+from util.sim_realism.planet_frames import (
+    EQUATORIAL_RADIUS_KM,
+    PlanetFrame,
+    read_table,
+    time_before,
+)
 
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -76,26 +80,6 @@ _SUMMARY_COLUMNS = [
     'MAXIMUM_EMISSION_ANGLE',
 ]
 _CAMERAS = {'NARROW ANGLE CAMERA': 'ISSNA', 'WIDE ANGLE CAMERA': 'ISSWA'}
-
-
-def _start_time(image_time: str, exposure_s: float | None) -> str:
-    """The exposure's start in ISO form: the shutter-close time less the exposure.
-
-    Parameters:
-        image_time: The PDS3 index's ``IMAGE_TIME``, the shutter-close time, in UTC.
-        exposure_s: The exposure in seconds, None when the PDS3 index does not give one.
-
-    Returns:
-        The start time to the millisecond, or an empty string when the exposure is missing
-        or the time is unreadable.
-    """
-    if exposure_s is None:
-        return ''
-    try:
-        close = datetime.fromisoformat(image_time)
-    except ValueError:
-        return ''
-    return (close - timedelta(seconds=exposure_s)).isoformat(timespec='milliseconds')
 
 
 def _stem(spec: Any) -> str:
@@ -153,7 +137,7 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
             'product': f'{volume_id[:7]}xxx/{volume_id}/{folder}/{image}_GEOMED.IMG',
             'camera': f'{host} {_CAMERAS.get(str(iv["INSTRUMENT_NAME"][row]), "?")}',
             'filter': str(iv['FILTER_NAME'][row]).strip(),
-            'time': _start_time(str(iv['IMAGE_TIME'][row]).strip(), exposure),
+            'time': time_before(str(iv['IMAGE_TIME'][row]).strip(), exposure),
             'exposure': exposure,
         }
     values = summary.column_values

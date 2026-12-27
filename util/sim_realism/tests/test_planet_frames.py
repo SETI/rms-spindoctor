@@ -577,7 +577,11 @@ def test_a_cassini_summary_row_of_a_summed_mode_image_is_dropped(
 def test_a_galileo_frame_is_raw_only_with_its_exposure_in_seconds(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The archive's product is the raw record, and the index gives milliseconds."""
+    """The archive's product is the raw record, and the index gives milliseconds.
+
+    The index's image time is the middle of the 12 ms exposure, so the frame starts 6 ms
+    earlier.
+    """
     volume = tmp_path / 'GO_0xxx' / 'GO_0017'
     volume.mkdir(parents=True)
     (volume / 'GO_0017_body_summary.lbl').touch()
@@ -594,15 +598,45 @@ def test_a_galileo_frame_is_raw_only_with_its_exposure_in_seconds(
     index = _table(
         FILE_SPECIFICATION_NAME=['J0/OPNAV/C100R.LBL'],
         FILTER_NAME=['CLEAR'],
-        EXPOSURE_DURATION=[12.5],
+        EXPOSURE_DURATION=[12.0],
         IMAGE_TIME=['1996-06-03T17:05:38.015Z'],
     )
     _fake_reader(monkeypatch, galileo_module, {'summary': summary, 'index': index})
     frames = read_galileo_frames(tmp_path, 'JUPITER')
     assert len(frames) == 1
     assert frames[0].calibration == 'raw_only'
-    assert frames[0].exposure_s == pytest.approx(0.0125)
-    assert frames[0].time == '1996-06-03T17:05:38.015'
+    assert frames[0].exposure_s == pytest.approx(0.012)
+    assert frames[0].time == '1996-06-03T17:05:38.009'
+
+
+def test_a_galileo_frame_without_an_exposure_has_no_start_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """When the exposure is missing the start cannot be found, and the frame's time is empty."""
+    volume = tmp_path / 'GO_0xxx' / 'GO_0017'
+    volume.mkdir(parents=True)
+    (volume / 'GO_0017_body_summary.lbl').touch()
+    summary = _table(
+        FILE_SPECIFICATION_NAME=['J0/OPNAV/C100R.LBL'],
+        BODY_NAME=['JUPITER'],
+        MINIMUM_CENTER_RESOLUTION=[100.0],
+        MINIMUM_CENTER_PHASE_ANGLE=[30.0],
+        MINIMUM_INCIDENCE_ANGLE=[5.0],
+        MAXIMUM_INCIDENCE_ANGLE=[90.0],
+        MINIMUM_EMISSION_ANGLE=[2.0],
+        MAXIMUM_EMISSION_ANGLE=[89.0],
+    )
+    index = _table(
+        FILE_SPECIFICATION_NAME=['J0/OPNAV/C100R.LBL'],
+        FILTER_NAME=['CLEAR'],
+        EXPOSURE_DURATION=[0.0],
+        IMAGE_TIME=['1996-06-03T17:05:38.015Z'],
+    )
+    index.column_masks['EXPOSURE_DURATION'][0] = True
+    _fake_reader(monkeypatch, galileo_module, {'summary': summary, 'index': index})
+    frame = read_galileo_frames(tmp_path, 'JUPITER')[0]
+    assert frame.exposure_s is None
+    assert frame.time == ''
 
 
 def test_a_lorri_frame_takes_its_width_from_its_binning(

@@ -17,7 +17,12 @@ from typing import Any
 
 import numpy as np
 from filecache import FCPath
-from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
+from util.sim_realism.planet_frames import (
+    EQUATORIAL_RADIUS_KM,
+    PlanetFrame,
+    read_table,
+    time_before,
+)
 
 __all__ = ['read_galileo_frames']
 
@@ -55,9 +60,11 @@ def read_galileo_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
 
     Returns:
         One frame for each summary row of the planet with valid geometry.  The exposure is
-        the PDS3 index's, in seconds.  The calibration is ``'raw_only'``: the archive's
-        product is the raw edited record, and the repository has no I/F calibration of the
-        camera.
+        the PDS3 index's, in seconds.  The PDS3 index's image time is the middle of the
+        exposure, so the frame's ``time`` is the image time less half the exposure (empty
+        when the exposure or time is unreadable).  The calibration is ``'raw_only'``: the
+        archive's product is the raw edited record, and the repository has no I/F
+        calibration of the camera.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:
@@ -71,12 +78,18 @@ def read_galileo_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         im = index.column_masks
         info: dict[str, dict[str, Any]] = {}
         for row, spec in enumerate(iv['FILE_SPECIFICATION_NAME']):
+            exposure = (
+                None
+                if im['EXPOSURE_DURATION'][row]
+                else float(iv['EXPOSURE_DURATION'][row]) / 1000.0
+            )
             info[_stem(spec)] = {
                 'filter': str(iv['FILTER_NAME'][row]).strip(),
-                'time': str(iv['IMAGE_TIME'][row]).strip().rstrip('Z'),
-                'exposure': None
-                if im['EXPOSURE_DURATION'][row]
-                else float(iv['EXPOSURE_DURATION'][row]) / 1000.0,
+                'time': time_before(
+                    str(iv['IMAGE_TIME'][row]).strip().rstrip('Z'),
+                    None if exposure is None else exposure / 2.0,
+                ),
+                'exposure': exposure,
             }
         values = summary.column_values
         masks = summary.column_masks

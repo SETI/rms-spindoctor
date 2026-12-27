@@ -57,7 +57,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -89,6 +89,7 @@ __all__ = [
     'ranked_frames',
     'read_table',
     'spice_windows',
+    'time_before',
     'unusable_reason',
 ]
 
@@ -384,6 +385,27 @@ def clock_s(frame: PlanetFrame) -> float | None:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     return moment.timestamp()
+
+
+def time_before(time: str, seconds: float | None) -> str:
+    """An ISO time moved earlier by a number of seconds, as a table's time is moved to the
+    start of the exposure.
+
+    Parameters:
+        time: The table's time in ISO form, UTC.
+        seconds: How far to move it, None when the tables do not give the exposure.
+
+    Returns:
+        The earlier time to the millisecond, or an empty string when ``seconds`` is None or
+        the time is unreadable.
+    """
+    if seconds is None:
+        return ''
+    try:
+        moment = datetime.fromisoformat(time)
+    except ValueError:
+        return ''
+    return (moment - timedelta(seconds=seconds)).isoformat(timespec='milliseconds')
 
 
 def _spread(
