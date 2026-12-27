@@ -1,0 +1,88 @@
+"""Unit tests for the split of the Voyager dark-sky noise into frame-to-frame and fixed parts."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from util.vgiss_dn_scale.measure_noise_split import (
+    pair_sigmas,
+    pattern_correlation,
+    raw_and_calibrated,
+    split_pair,
+)
+
+_SIZE = 800
+_LEVEL = 15.0
+_NOISE = 0.5
+_PATTERN = 0.4
+
+
+def _pattern(seed: int = 1) -> np.ndarray:
+    """A fixed pixel pattern of ``_PATTERN`` DN rms, with a level that varies by line."""
+    rng = np.random.default_rng(seed)
+    return _LEVEL + rng.uniform(size=(_SIZE, 1)) + _PATTERN * rng.normal(size=(_SIZE, _SIZE))
+
+
+def _frame(pattern: np.ndarray, seed: int) -> np.ndarray:
+    """One RAW frame: the pattern plus independent noise of ``_NOISE`` DN, rounded."""
+    rng = np.random.default_rng(seed)
+    frame: np.ndarray = np.round(pattern + _NOISE * rng.normal(size=pattern.shape))
+    return frame
+
+
+@pytest.fixture(scope='module')
+def planted_pair() -> dict[str, float]:
+    """The sigmas of a pair of frames that share a fixed pattern."""
+    pattern = _pattern()
+    first, second = _frame(pattern, 2), _frame(pattern, 3)
+    return pair_sigmas(split_pair(first, second, first, second))
+
+
+def test_the_pair_difference_recovers_the_frame_to_frame_noise(
+    planted_pair: dict[str, float],
+) -> None:
+    """The difference of the two frames cancels the pattern and leaves the planted noise."""
+    assert planted_pair['frame_to_frame_dn'] == pytest.approx(_NOISE, rel=0.03)
+
+
+def test_the_doubly_differenced_pair_agrees_for_uncorrelated_noise(
+    planted_pair: dict[str, float],
+) -> None:
+    """Noise uncorrelated between neighbors gives the same sigma both ways."""
+    assert planted_pair['frame_to_frame_h_dn'] == pytest.approx(_NOISE, rel=0.03)
+
+
+def test_the_single_frame_estimator_holds_the_pattern_too(planted_pair: dict[str, float]) -> None:
+    """One frame's neighbor differences see the noise and the pattern in quadrature."""
+    assert planted_pair['single_frame_dn'] == pytest.approx(np.hypot(_NOISE, _PATTERN), rel=0.03)
+
+
+def test_the_fixed_pattern_is_the_difference_of_the_two(planted_pair: dict[str, float]) -> None:
+    """The fixed-pattern sigma recovers the planted pattern."""
+    assert planted_pair['fixed_pattern_dn'] == pytest.approx(_PATTERN, rel=0.08)
+
+
+def test_frames_that_share_a_pattern_correlate_by_its_share() -> None:
+    """The correlation of two frames' differences is the pattern's share of their variance."""
+    pattern = _pattern()
+    share = _PATTERN**2 / (_PATTERN**2 + _NOISE**2 + 1.0 / 12.0)
+    assert pattern_correlation(_frame(pattern, 2), _frame(pattern, 3)) == pytest.approx(
+        share, abs=0.02
+    )
+
+
+def test_frames_with_independent_patterns_do_not_correlate() -> None:
+    """Two frames that share no pattern correlate by about 0."""
+    assert abs(pattern_correlation(_frame(_pattern(1), 2), _frame(_pattern(4), 3))) < 0.02
+
+
+def test_a_calibration_that_removes_the_pattern_lowers_the_calibrated_noise() -> None:
+    """A CALIB product with the pattern subtracted reads only the frame-to-frame noise."""
+    pattern = _pattern()
+    raw = _frame(pattern, 2)
+    dn_per_if, if_scale = 200.0, 1.0e-5
+    counts = np.round((raw - pattern) / dn_per_if / if_scale)
+    result = raw_and_calibrated(raw, raw, counts, if_scale=if_scale, dn_per_if=dn_per_if)
+    var_calibrated = result['var_calibrated'] / 2.0 - 1.0 / 12.0
+    assert np.sqrt(var_calibrated) == pytest.approx(_NOISE, rel=0.05)
+    assert result['var_raw'] > result['var_calibrated'] * 1.4
