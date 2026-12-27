@@ -6898,10 +6898,13 @@ set a region's level. These minimums were fixed before any frame was measured. A
 that is not measured is not drawn and is not interpolated from a neighbor. It appears in
 the list of omissions with its reason.
 
-**Two passes.** The first pass draws every region. When a region in view is not measured,
-the twin omits it, and the sheet beside it changes, since a feature's window can reach
-into the next region. The generator therefore draws the measured regions alone and fits
-them again. This second pass reads the sky away from every region in view, including the
+**Two passes.** The first pass draws every region. When a region shaping that drawing is
+not measured, the twin omits it, and the sheet beside it changes, since a feature's window
+can reach into the next region. A region shapes the drawing when it has a sheet, or a
+catalog gap or ringlet near the view, whether or not any pixel sees it. A frame on the
+outer B ring, from 117,450 to 117,500 km, is an example: the Cassini Division has no pixel
+there, but the Huygens gap's window reaches into the B ring. The generator therefore draws
+the measured regions alone and fits them again. This second pass reads the sky away from every region in view, including the
 omitted ones, because an omitted region lights the real frame. A region that fails the
 second pass is dropped, and its reason states that it failed in the second pass. There is
 no third pass. When the first pass does not measure any region, there is no second pass

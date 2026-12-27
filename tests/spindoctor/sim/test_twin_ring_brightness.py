@@ -193,11 +193,24 @@ def _measure(
     module = twin_ring_brightness
 
     def features(**kw: Any) -> RingFeatures:
-        """No features, and a record of the regions asked for."""
+        """No features, and a record of the regions asked for.
+
+        The regions that shape the drawing are those asked for within 200 km of the view,
+        the least margin by which the twin widens a view.
+        """
         if calls is not None:
             calls.append(tuple(kw['factors']))
+        low, high = kw['radii_km']
+        shaping = tuple(
+            region
+            for region, (start, end) in SATURN_RING_REGIONS.items()
+            if region in kw['factors'] and start < high + 200.0 and end > low - 200.0
+        )
         return RingFeatures(
-            features=[{'region': region} for region in kw['factors']], ring_epoch=1.0, notes=[]
+            features=[{'region': region} for region in kw['factors']],
+            ring_epoch=1.0,
+            notes=[],
+            regions=shaping,
         )
 
     monkeypatch.setattr(module, 'ring_features_for_view', features)
@@ -403,6 +416,17 @@ def test_an_omitted_region_in_view_is_left_out_of_the_model_and_the_fit_is_repea
     assert 'B' not in result.factors
 
 
+def test_an_omitted_region_without_pixels_that_shapes_the_model_repeats_the_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame on the outer B ring is refitted without the Cassini Division beside it."""
+    model = _ring_frame(40.0)
+    calls: list[tuple[str, ...]] = []
+    start = SATURN_RING_REGIONS['B'][1] - 100.0
+    _measure(monkeypatch, with_rings=model, real=0.5 * model, radius_start_km=start, calls=calls)
+    assert calls == [tuple(SATURN_RING_REGIONS), ('B',), tuple(SATURN_RING_REGIONS)]
+
+
 def test_the_second_pass_reads_the_sky_away_from_an_omitted_region(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -432,17 +456,19 @@ def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(
     """A region measured with every region drawn, and not without the others, has a reason."""
     passes: list[tuple[str, ...]] = []
 
-    def fit(*_a: Any, **_kw: Any) -> RingBrightness:
+    def fit(*_a: Any, **_kw: Any) -> tuple[RingBrightness, tuple[str, ...]]:
         passes.append(tuple(_a[2]))
         if len(passes) == 1:
-            return RingBrightness(
+            first = RingBrightness(
                 factors={'C': 1.0, 'A': 2.0},
                 reasons={'B': 'it is dark'},
                 pixels={'C': 9, 'B': 1, 'A': 8},
             )
-        return RingBrightness(
+            return first, ('C', 'B', 'A')
+        second = RingBrightness(
             factors={'C': 1.5}, reasons={'A': 'it has 3 clean pixels'}, pixels={'C': 9, 'A': 3}
         )
+        return second, ('C', 'A')
 
     monkeypatch.setattr(twin_ring_brightness, '_fit_pass', fit)
     result = measure_ring_factors(

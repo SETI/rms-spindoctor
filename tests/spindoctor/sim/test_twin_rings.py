@@ -641,6 +641,28 @@ def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -
     )
 
 
+def test_the_cassini_division_shapes_a_view_of_the_outer_b_ring() -> None:
+    """The Huygens gap's window reaches a view from 117,450 to 117,500 km, inside the B ring."""
+    rings = ring_features_for_view(
+        time=_TIME,
+        radii_km=(117450.0, 117500.0),
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        config=DEFAULT_CONFIG,
+    )
+    assert 'CD' in rings.regions
+
+
+def test_a_region_far_from_the_view_does_not_shape_it() -> None:
+    """A view of the outer B ring lies far from the C ring, which does not shape its features."""
+    rings = ring_features_for_view(
+        time=_TIME,
+        radii_km=(117450.0, 117500.0),
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        config=DEFAULT_CONFIG,
+    )
+    assert 'C' not in rings.regions
+
+
 def _ring_scene(factors: dict[str, float], offset: tuple[float, float]) -> dict[str, Any]:
     """The off-frame planet scene with the C ring's twin features at the given factors."""
     rings = ring_features_for_view(

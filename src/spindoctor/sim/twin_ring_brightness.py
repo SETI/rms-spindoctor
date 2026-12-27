@@ -37,8 +37,10 @@ real frame's own units.
    least ``MIN_BIN_PIXELS``.  A region that is not measured is not drawn, and the reason
    is returned.
 6. The first pass draws every region in the model.  The sheet beside an omitted region
-   differs from the first pass's.  So when a region in view is not measured, the measured
-   regions are drawn alone and fitted a second time.  A region that fails the second pass
+   differs from the first pass's.  So when a region shaping the first model is not
+   measured, the measured regions are drawn alone and fitted a second time.  A region
+   shapes the model when it has a sheet or a catalog gap or ringlet near the view, with
+   or without detector pixels.  A region that fails the second pass
    is dropped.
 
 The minimums were fixed before any frame was measured.
@@ -375,7 +377,7 @@ def _fit_pass(
     offset_known: bool,
     config: Config,
     catalog_longitude_deg: float = 0.0,
-) -> RingBrightness:
+) -> tuple[RingBrightness, tuple[str, ...]]:
     """Fit each region's brightness factor on the real frame, with a model of those regions.
 
     Parameters:
@@ -393,7 +395,8 @@ def _fit_pass(
             in degrees.  The default is 0.
 
     Returns:
-        The factors, the reasons, and the clean pixel counts.
+        The factors, the reasons, the clean pixel counts, and the regions that shape the
+        model (:attr:`~spindoctor.sim.twin_rings.RingFeatures.regions`).
     """
     reference = dict.fromkeys(regions, _REFERENCE_FACTOR)
     built = ring_features_for_view(
@@ -493,7 +496,7 @@ def _fit_pass(
             reasons[region] = str(reason)
         else:
             factors[region] = factor
-    return RingBrightness(factors=factors, reasons=reasons, pixels=pixels)
+    return RingBrightness(factors=factors, reasons=reasons, pixels=pixels), built.regions
 
 
 def measure_ring_factors(
@@ -513,11 +516,12 @@ def measure_ring_factors(
     The first pass draws every region.  The twin draws only the measured regions.  The
     sheet beside an omitted region differs from the sheet drawn in the first pass.  For
     example, the window of the Huygens gap, in the Cassini Division, reaches into the B
-    ring.  So when a region in view is not measured, the measured regions are drawn alone
-    and fitted a second time.  That pass reads the real frame's sky away from every
-    region, omitted regions included.  A region that fails the second pass is dropped, and
-    its reason states that the second pass failed it.  The fit stops after the second
-    pass.
+    ring.  So when a region shaping the first model is not measured, the measured regions
+    are drawn alone and fitted a second time.  That holds for a region without detector
+    pixels too, such as the Cassini Division beside a frame on the outer B ring.  That
+    pass reads the real frame's sky away from every region, omitted regions included.  A
+    region that fails the second pass is dropped, and its reason states that the second
+    pass failed it.  The fit stops after the second pass.
 
     Parameters:
         obs: The real observation.
@@ -536,7 +540,7 @@ def measure_ring_factors(
         The factors, the reasons, and the clean pixel counts.
     """
 
-    def fit(regions: Sequence[str]) -> RingBrightness:
+    def fit(regions: Sequence[str]) -> tuple[RingBrightness, tuple[str, ...]]:
         return _fit_pass(
             obs,
             scene,
@@ -550,10 +554,10 @@ def measure_ring_factors(
             catalog_longitude_deg=catalog_longitude_deg,
         )
 
-    first = fit(tuple(SATURN_RING_REGIONS))
-    if not first.factors or set(first.factors) == set(first.pixels):
+    first, shaping = fit(tuple(SATURN_RING_REGIONS))
+    if not first.factors or set(shaping) <= set(first.factors):
         return first
-    second = fit(tuple(first.factors))
+    second, _shaping = fit(tuple(first.factors))
     reasons = dict(first.reasons)
     for region in first.factors:
         if region not in second.factors:

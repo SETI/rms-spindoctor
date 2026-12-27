@@ -401,11 +401,17 @@ class RingFeatures:
             region and the catalog's gaps and ringlets on them.
         ring_epoch: The catalog's epoch, in TDB seconds, for the scene's ``ring_epoch``.
         notes: What the features leave out of the catalog, one line each.
+        regions: The regions that shape the features, in the order of
+            :data:`SATURN_RING_REGIONS`.  A region shapes them when it has a sheet, or when
+            a gap or ringlet of its own lies in the catalog read for the view.  Such a gap
+            or ringlet replaces the table under its window, which can reach into the next
+            region's sheet.  Leaving out any of these regions changes the features.
     """
 
     features: list[dict[str, Any]]
     ring_epoch: float
     notes: list[str]
+    regions: tuple[str, ...]
 
 
 @dataclass
@@ -782,7 +788,8 @@ def ring_features_for_view(
             catalog's phases into the scene's.  The default is 0.
 
     Returns:
-        The features, the catalog's epoch, and the notes.
+        The features, the catalog's epoch, the notes, and the regions that shape the
+        features.
     """
     notes: list[str] = []
     profile = load_saturn_tau()
@@ -838,6 +845,7 @@ def ring_features_for_view(
         profile.radius_km, table, profile.albedo, bands
     )
     drawn: list[dict[str, Any]] = []
+    shaping = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
     for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
         if region not in factors:
             continue
@@ -855,18 +863,19 @@ def ring_features_for_view(
             continue
         if not orbit:
             orbit = {'a_km': low}
-        drawn.extend(
-            _sheet_features(
-                profile.radius_km,
-                filled,
-                filled_albedo,
-                region=region,
-                low=low,
-                high=high,
-                orbit=orbit,
-                factor=factors[region],
-            )
+        sheets = _sheet_features(
+            profile.radius_km,
+            filled,
+            filled_albedo,
+            region=region,
+            low=low,
+            high=high,
+            orbit=orbit,
+            factor=factors[region],
         )
+        if sheets:
+            shaping.add(region)
+        drawn.extend(sheets)
     for band in bands:
         feature = band.feature
         center = 0.5 * (band.inner + band.outer)
@@ -887,7 +896,12 @@ def ring_features_for_view(
                 notes.append(
                     f'catalog edge {feature["name"]} has one edge, and the profile alone draws it'
                 )
-    return RingFeatures(features=drawn, ring_epoch=catalog.ring_epoch, notes=notes)
+    return RingFeatures(
+        features=drawn,
+        ring_epoch=catalog.ring_epoch,
+        notes=notes,
+        regions=tuple(region for region in SATURN_RING_REGIONS if region in shaping),
+    )
 
 
 #: The inner edge of Saturn's D ring and the outer limit of its F ring, in km, from oops's
