@@ -749,8 +749,8 @@ vgiss_2_nac:
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star whose
       # raw peak plus sky is below 240 DN, the variance of the discrete spread (three taps per
       # axis up to 2/3 of a render pixel squared, a variance-corrected sampled Gaussian above)
-      # the deposit is drawn
-      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # the deposit is drawn with before the whole kernel, core and wing, that gives the star's
+      # peak over its 3 px sum,
       # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
       # 39 of the 43 stars fit; 4 are left out, as clipped or with a nonpositive sum.  Onset 25.0 +- 24.0 DN and
@@ -1099,8 +1099,8 @@ vgiss_2_wac:
       # util/star_photometry/voyager_broadening/broadening.json) finds, for each star whose
       # raw peak plus sky is below 240 DN, the variance of the discrete spread (three taps per
       # axis up to 2/3 of a render pixel squared, a variance-corrected sampled Gaussian above)
-      # the deposit is drawn
-      # with before the whole kernel, core and wing, that gives the star's peak over its 3 px sum,
+      # the deposit is drawn with before the whole kernel, core and wing, that gives the star's
+      # peak over its 3 px sum,
       # and fits the added variance against the star's linear predicted peak x
       # (raw DN above the sky) as slope * max(x - onset, 0) by least absolute deviations.
       # 266 of the 268 stars fit; 2 are left out, as clipped.  Onset 40.0 +- 16.0 DN and
