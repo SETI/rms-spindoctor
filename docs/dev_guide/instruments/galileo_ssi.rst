@@ -762,14 +762,17 @@ width, the disc profile, and the law) are unchecked.
 
 .. _gossi-jupiter-curve:
 
-**Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on Galileo
-frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The archive holds
-only raw edited records of SSI frames, so a frame of the disc gives DN, and the measurement
-needs I/F. The Jupiter summary tables list 1,572 frames of GO_0002 to GO_0023 with Jupiter
-geometry, and 77 of them meet the geometry rules of the frame selection: CLEAR has 8 frames at
-9.3 degrees of phase, IR-7270 has 1, IR-7560 has 24 at 79.6 to 156.1 degrees, IR-8890 has 23
-at 51.4 to 155.8 degrees, and VIOLET has 21 at 143.8 to 156.0 degrees. No filter has a run of
-phase bins that spans 15 degrees.
+**Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on
+Galileo frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The
+measurement needs I/F. The archive holds only the raw edited records of SSI frames, so a
+frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023 list 1,568
+frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame selection:
+
+- ``CLEAR``: 8 frames at 9.3 degrees of phase;
+- ``IR-7270``: 1 frame;
+- ``IR-7560``: 24 frames at 79.6 to 156.1 degrees;
+- ``IR-8890``: 23 frames at 51.4 to 155.8 degrees;
+- ``VIOLET``: 21 frames at 143.8 to 156.0 degrees.
 
 Image library and test coverage
 ===============================

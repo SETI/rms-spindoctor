@@ -1640,41 +1640,48 @@ unchecked.
 .. _vgiss-giant-planet-photometry:
 
 **Giant-planet photometry.** The Minnaert curves of Jupiter, Uranus, and Neptune in the
-albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are measured
-on GEOMED products, read through ``ObsVoyagerISS``. The class converts a product to I/F by
-the ``REFLECTANCE_SCALING_FACTOR`` of its label, and raises ``ValueError`` when no label
-gives one; the measurement leaves such a frame out. The factor is 1.0e-4 for some frames and
-1.0e-5 for others, because the archive chose it from each frame's expected range (see
-``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as a 16-bit integer, so a frame
-with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc of Jupiter, Uranus, or Neptune is
-brighter than that in the clear, violet, blue, green, and orange filters, so the
-measurement masks every pixel at the clip, and a frame whose disc is clipped has too few
-pixels left to fit.
+albedo table (see :ref:`the configuration guide <config-body-jupiter-curves>`) are
+measured on GEOMED products, read through ``ObsVoyagerISS``. The class converts a product
+to I/F by the ``REFLECTANCE_SCALING_FACTOR`` of its label. It raises ``ValueError`` when
+no label gives the factor, and the measurement leaves such a frame out. The factor is
+1.0e-4 for some frames and 1.0e-5 for others, because the archive chose it from each
+frame's expected range (see ``DOCUMENT/PROCESSING.TXT``, item 11). A product stores I/F as
+a 16-bit integer, so a frame with the factor 1.0e-5 clips at an I/F of 0.3277. A lit disc
+of Jupiter, Uranus, or Neptune is brighter than that in the clear, violet, blue, green,
+and orange filters. The measurement masks every pixel at the clip, so a frame whose disc
+is clipped has too few pixels left to fit.
 
-The RAW product marks the pixels at the camera's full scale, 255 DN, and the measurement
-masks them too, after a dilation of one pixel. The RAW frame has 800 by 800 pixels and its
-reseau distortion, so its mask is moved onto the GEOMED grid by the frame's
-``*_GEOMA.TAB`` tiepoints. The output coordinates of the tiepoints are in GEOMED pixels,
-1-based, although the label's description scales them from the 800 pixel frame. Linear
-interpolation between the marks, and the nearest mark beyond them (the marks cover 92% of
-the frame), carries a CALIB image onto its own GEOMED product with a median ratio of 1.000
-and a root-mean-square difference of 0.6% where both are unclipped and moderately bright
-(tested on one Jupiter frame).
+The RAW product marks the pixels at the camera's full scale, 255 DN. The measurement masks
+these pixels too, after a dilation of one pixel. The RAW frame is 800 by 800 pixels and
+keeps the camera's geometric distortion, so its mask is moved onto the GEOMED grid by the
+frame's ``*_GEOMA.TAB`` tiepoints. Each tiepoint is a reseau mark, given by its place in
+the RAW frame and its place in the GEOMED frame. The label describes the GEOMED
+coordinates as scaled from the 800 pixel frame, but they are 1-based GEOMED pixels. The
+marks cover 92% of the frame. A pixel between marks is placed by linear interpolation, and
+a pixel beyond them takes the nearest mark. On one Jupiter frame, this mapping carries the
+CALIB image onto its GEOMED product with a median ratio of 1.000 and a root-mean-square
+difference of 0.6%. Both figures are over the pixels that are unclipped and moderately
+bright in the two images.
 
-The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.81 pixels (median 0.86)
-over the 173 frames of the curves of the three planets. The margin left out at the limb is 3.0 to 14.8 pixels (median 3.8)
-in those frames. The fit fails when the limb normals leave one coordinate of the shift
-unresolved, as for a limb that crosses the frame in a nearly straight arc. Of the 1,129 frames
-measured, 543 failed the limb fit and 21 raised an error because the kernel set has no
-pointing of the spacecraft at their time. A frame's phase is
-the mean over the pixels its fit keeps, and differs from the summary table's phase of the planet's
-center by up to 4.4 degrees for Jupiter's frames.
+The frame selection spaces the frames of a phase bin by the start of each exposure. The
+PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
+less the exposure.
 
-The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on every
-planet and ``CH4_JS`` on Jupiter. The ultraviolet, sodium, and ``CH4_U`` filters are not
-measured. The center wavelengths of the measured filters, in the filter descriptions of the
-volumes, are 460, 480, 400, 585, 615, and 619 nm, and each is the same for both spacecraft and all four
-cameras.
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.81 pixels (median
+0.86) over the 173 frames of the three planets' curves. In those frames the margin left
+out at the limb is 3.0 to 14.8 pixels (median 3.8). The fit fails when the limb normals
+leave one coordinate of the shift unresolved, as for a limb that crosses the frame in a
+nearly straight arc. Of the 1,129 frames measured, 543 failed the limb fit. Another 21
+raised an error because the kernel set has no pointing of the spacecraft at their time. A
+frame's phase is the mean over the pixels kept by its fit. For Jupiter's frames it differs
+from the summary table's phase at the planet's center by up to 4.4 degrees.
+
+The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
+every planet, and ``CH4_JS`` on Jupiter. Uranus's ``CLEAR`` frames were measured, but
+Uranus has no ``CLEAR`` curve. The ultraviolet, sodium, and ``CH4_U`` filters are not
+measured. The filter descriptions of the volumes give the center wavelengths of the
+measured filters as 460, 480, 400, 585, 615, and 619 nm. Each value is the same for both
+spacecraft and all four cameras.
 
 Image library and test coverage
 ===============================

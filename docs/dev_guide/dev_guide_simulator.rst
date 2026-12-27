@@ -3654,10 +3654,10 @@ degrees. The curve is a function of the phase alone. It sets the brightness of t
 and the law sets its shape.
 
 The bodies with a phase curve are Mimas, Enceladus, Tethys, Dione, and Rhea. Saturn,
-Jupiter, Uranus, and Neptune have Minnaert curves (see the next paragraph). Every other body
-keeps its law with one normal albedo at every phase: Pallene, Epimetheus, Pan, Atlas,
-Prometheus, Calypso, Callirrhoe, Phoebe, Io, Europa, Ganymede, Callisto, and each body that
-is not a row of the table.
+Jupiter, Uranus, and Neptune have Minnaert curves (see the next paragraph). Every other
+body keeps its law with one normal albedo at every phase: Pallene, Epimetheus, Pan, Atlas,
+Prometheus, Calypso, Callirrhoe, Phoebe, Io, Europa, Ganymede, Callisto, and each body
+that is not a row of the table.
 
 .. _sim-minnaert-curves:
 
@@ -3704,12 +3704,11 @@ disc for its phase or its filter. The suite turns warnings into errors, except t
 committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
 warning through.
 
-Saturn has curves for three passbands, the Cassini ISS
-CL1+GRN, CL1+CL2 (the default), and CL1+BL1. A Saturn that states the default law takes the
-geometric-albedo derivation of the published 0.499. Saturn's reflectance and limb darkening
-vary with wavelength, so each passband has its own exponent and coefficients, measured on
-Cassini ISS frames of the disc through that filter (the frame selection and masking are in
-the table's ``source`` text):
+Saturn has curves for three passbands, the Cassini ISS CL1+GRN, CL1+CL2 (the default),
+and CL1+BL1. A Saturn that states the default law takes the geometric-albedo derivation of
+the published 0.499. Saturn's reflectance and limb darkening vary with wavelength, so each
+passband has its own exponent and coefficients, measured on Cassini ISS frames of the disc
+through that filter (the frame selection and masking are in the table's ``source`` text):
 
 .. list-table::
    :header-rows: 1
@@ -3750,16 +3749,17 @@ scene's wavelength is that of its own passband, and it picks the nearest curve: 
 and takes the CL1+GRN curve.
 
 Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
-filter measured (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter,
-``CH4_JS``; Uranus's ``CLEAR`` frames give no curve, so a ``CLEAR`` scene of Uranus takes the
-nearest curve, ``BLUE``), with the filter's center wavelength as ``wavelength_nm``. Their ranges are short: Jupiter's
-``GREEN``, ``ORANGE``, and ``CH4_JS`` curves cover about 12 to 54 degrees, its ``VIOLET``
-curve 116 to 149 degrees, its ``CLEAR`` curve 123 to 147 degrees, and its ``BLUE`` curve
-123 to 142 degrees, Uranus's cover 13.7 to 19.1 degrees as one
-bin, and Neptune's are one bin of about 14 to 15 degrees, a constant. A scene at a phase
-outside a curve's range takes the end value and issues the phase warning above, so a Uranus
-or Neptune scene at any other phase warns. The measured ranges, the runs left out, and the
-planets' exclusions are in :ref:`the configuration guide <config-body-jupiter-curves>`.
+filter measured, with the filter's center wavelength as ``wavelength_nm``. The filters are
+``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter, ``CH4_JS``.
+Uranus has no ``CLEAR`` curve, so a ``CLEAR`` scene of Uranus takes the nearest curve,
+``BLUE``. The ranges are short. Jupiter's ``GREEN``, ``ORANGE``, and ``CH4_JS`` curves
+cover about 12 to 54 degrees, its ``VIOLET`` curve 116 to 148.5 degrees, its ``CLEAR``
+curve 123 to 147 degrees, and its ``BLUE`` curve 123 to 142 degrees. Each Uranus and
+Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1 degrees, and
+Neptune's about 14 to 15 degrees. A scene at a phase outside a curve's range takes the end
+value and issues the phase warning above, so a Uranus or Neptune scene at any other phase
+warns. The measured ranges, the runs left out, and the reasons that no other camera gives
+a curve are in :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

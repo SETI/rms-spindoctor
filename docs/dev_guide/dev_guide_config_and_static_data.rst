@@ -788,9 +788,9 @@ The rows and their sources are as follows. Every value is a geometric albedo.
   Table 7, with the wavelength from their Table 1. The row also carries a Minnaert curve
   measured on Cassini frames (see below), which a simulated Saturn disc takes.
 - **Jupiter** 0.538, **Uranus** 0.488, and **Neptune** 0.442, in V (0.549 um): Mallama,
-  Krobusek, and Pavlov (2017, Icarus), Table 7, with the wavelength from their Table 1. Each
-  row also carries Minnaert curves measured on Voyager frames (see
-  :ref:`below <config-body-jupiter-curves>`), which a simulated disc of the planet takes.
+  Krobusek, and Pavlov (2017, Icarus), Table 7, with the wavelength from their Table 1.
+  Each row also carries Minnaert curves measured on Voyager frames (see :ref:`below
+  <config-body-jupiter-curves>`), which a simulated disc of the planet takes.
 - **Mimas** 0.96, **Enceladus** 1.38, **Tethys** 1.23, **Dione** 1.00, and **Rhea** 0.95:
   Verbiscer, French, Showalter, and Helfenstein (2007, Science 315, 815), measured with
   the Hubble Space Telescope at true opposition. That paper is the primary source and was
@@ -954,36 +954,46 @@ because their crescent is too thin, saturates, or lost its limb fit.
 **Jupiter, Uranus, and Neptune curves.** The three rows carry Minnaert curves measured on
 the GEOMED products of Voyager 1 and 2 ISS frames, converted to I/F by the factor of each
 label (see the :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>`). A curve is
-measured for each filter, and frames of both spacecraft and all four cameras through one
-filter form one curve, because the filter's center wavelength in the filter descriptions of
-the Voyager volumes is the same for all of them: ``CLEAR`` 460 nm, ``BLUE`` 480 nm,
+measured for each filter. Frames of both spacecraft and all four cameras through one
+filter form one curve, because the filter descriptions of the Voyager volumes give each
+filter one center wavelength for all of them: ``CLEAR`` 460 nm, ``BLUE`` 480 nm,
 ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS`` 619 nm (Jupiter
-only). The ultraviolet, sodium, and ``CH4_U`` filters and the LORRI camera are not
-measured. The frames are chosen from the geometry summary tables by the rules of Saturn's
-curves, with the same bins, the same limit of 5 frames per bin, a preference for 10 minutes
-between the exposure starts of the frames of a bin (the index time of a Voyager frame is the
-shutter close, so its start is that time less the exposure), taken by picking frames in turn,
-passing over one within 10 minutes of a frame already picked, and filling a bin left short with
-the frames passed over, and the same pixel limits: a
-limb margin of at most 15 px, at least 1,500 pixels kept after the fit's clipping, a Minnaert
-fit residual of at most 0.25 in ln I/F, saturated pixels masked, and the planet's configured satellites and their shadows masked. A frame is left out when the mask of a moon
-that could cover its disc, or shadow it, cannot be calculated, and when its limb fit cannot
-resolve both coordinates of the shift (a limb that crosses the frame in a nearly straight arc
-fixes the shift across the arc and not along it). A curve holds the longest run of consecutive bins that each have 3 or more
-usable frames, and its measured range is the phases of the frames in that run. A run whose
-frames span less than 15 degrees of phase, the width of one bin, is pooled into a single bin
-whose edges are the smallest and largest phase of its frames, to 0.1 degree and outward, and
-the curve is a constant. The renderer does not interpolate across a gap between runs. Each Voyager camera states an effective
-wavelength for its filters, so a Voyager scene takes the curve nearest the wavelength of its
-filter (460 nm for a scene without a filter), and the ``GREEN`` curve, the default of each
-row, only when no wavelength resolves.
+only). The ultraviolet, sodium, and ``CH4_U`` filters are not measured.
 
-Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
-degrees whose free exponent is positive and whose span of ``ln(mu0 mu)``, the 5th to 95th
-percentile over the pixels the free fit keeps, is at least 1 (a span that depends on both the
-incidence and the emission angles), and whose free fit keeps at least 1,500 pixels (the source text of the
-row gives the count and the 16 to 84 percent range). The coefficients are fitted at that exponent. The measured
-curves are:
+The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
+The phase bins are the same, and a bin holds at most 5 frames. The frames of a bin are
+preferably at least 10 minutes apart in exposure start. Frames are picked in turn, and a
+frame within 10 minutes of one already picked is passed over. A bin left short is filled
+with the frames passed over. The pixel limits are also Saturn's:
+
+- a limb margin of at most 15 px;
+- at least 1,500 sampled pixels (every third pixel in each direction) kept after the fit's
+  clipping;
+- a Minnaert fit residual of at most 0.25 in ln I/F;
+- saturated pixels masked;
+- the planet's configured satellites and their shadows masked.
+
+A frame is left out when the mask of a moon that could cover or shadow its disc cannot be
+calculated. A frame is also left out when its limb fit cannot resolve both coordinates of
+the shift. A limb that crosses the frame in a nearly straight arc fixes the shift across
+the arc and not along it.
+
+A curve holds the longest run of consecutive bins that each have 3 or more usable frames.
+Its measured range runs from the smallest to the largest phase of the frames in that run.
+A run whose frames span less than 15 degrees of phase (the width of a bin below 135
+degrees) is pooled into a single bin. The edges of that bin are the smallest and largest
+phase of its frames, rounded outward to 0.1 degree, and the curve is a constant. The
+renderer does not interpolate across a gap between runs. The configuration of each Voyager
+camera lists the center wavelength of each of its filters. A Voyager scene takes the curve
+nearest the wavelength of its filter (460 nm for a scene without a filter). It takes the
+``GREEN`` curve, the default of each row, only when no wavelength resolves.
+
+Each curve's exponent ``k`` is the median free exponent of its frames below 120 degrees. A
+frame counts when its free exponent is positive and its free fit keeps at least 1,500
+sampled pixels. The pixels kept by the free fit must also span at least 1 in
+``ln(mu0 mu)`` between the 5th and 95th percentiles. The row's source text gives the count
+of these frames and the 16 to 84 percent range of their exponents. The coefficients are
+fitted at that exponent. The measured curves are:
 
 .. list-table::
    :widths: 10 14 8 20 8 14 26
@@ -1041,108 +1051,106 @@ curves are:
    * - Uranus
      - ``BLUE`` (480 nm)
      - 0.76
-     - 1 (one bin)
+     - 1
      - 10
      - 13.7 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``VIOLET`` (400 nm)
      - 0.74
-     - 1 (one bin)
+     - 1
      - 5
      - 15.7 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``GREEN`` (585 nm)
      - 0.77
-     - 1 (one bin)
+     - 1
      - 5
      - 15.4 to 19.0
      - 145.2 (1 bin)
    * - Uranus
      - ``ORANGE`` (615 nm)
      - 0.78
-     - 1 (one bin)
+     - 1
      - 10
      - 13.7 to 19.0
      - 145.2 (1 bin)
    * - Neptune
      - ``CLEAR`` (460 nm)
      - 0.74
-     - 1 (one bin)
+     - 1
      - 5
      - 13.9 to 15.0
      - none
    * - Neptune
      - ``BLUE`` (480 nm)
      - 0.75
-     - 1 (one bin)
+     - 1
      - 10
      - 13.9 to 15.1
      - 136.3 to 137.6 (1 bin)
    * - Neptune
      - ``VIOLET`` (400 nm)
      - 0.76
-     - 1 (one bin)
+     - 1
      - 10
      - 14.1 to 15.1
      - 136.3 to 137.5 (1 bin)
    * - Neptune
      - ``GREEN`` (585 nm)
      - 0.69
-     - 1 (one bin)
+     - 1
      - 10
      - 13.8 to 15.1
      - 136.3 to 137.5 (1 bin)
    * - Neptune
      - ``ORANGE`` (615 nm)
      - 0.64
-     - 1 (one bin)
+     - 1
      - 10
      - 13.9 to 15.3
      - 136.3 to 137.5 (1 bin)
 
 The curves have these limits.
 
-- A frame's phase is the mean over the pixels its fit keeps. Among the frames that meet the
-  limits, it differs from the summary table's phase of the planet's center by -3.1 to 4.4
-  degrees for Jupiter (the median is 1.0), -0.3 to 2.5 for Uranus, and -0.3 to 1.4 for
-  Neptune. The frames are
-  chosen from the tables, so the bins and ranges of a curve follow the measured phase, and a
+- A frame's phase is the mean over the pixels kept by its fit. Among the frames that meet
+  the limits, it differs from the summary table's phase at the planet's center by -3.1 to
+  4.4 degrees for Jupiter (the median is 1.0), -0.3 to 2.5 for Uranus, and -0.3 to 1.4 for
+  Neptune. Frames are chosen by the table's phase but binned by their measured phase, so a
   run of bins is often shorter than the table's phases suggest.
-- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS`` runs
-  of 12 to 54 degrees are the longest, so those curves hold them, and their high-phase runs
-  (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 149 degrees (5 bins) is
-  longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds the
-  high-phase run, and a ``VIOLET`` scene at a low phase takes the end value with the phase
-  warning. The ``CLEAR`` and ``BLUE`` curves hold only the high-phase run. Of the 5 ``CLEAR`` frames below 120 degrees that were measured
-  without an error, 4 failed the limb fit, and the fifth gives the ``CLEAR`` exponent, 0.79,
-  as the free exponent of a single frame. The ``BLUE`` frames below 120 degrees leave runs of
-  one bin (1.4 to 14.1 and 48.1 to 54.1 degrees): 55 of the 68 frames failed a limit (25 the
-  limb fit and 30 the residual limit of 0.25 in ln I/F).
+- Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
+  runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
+  runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
+  bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
+  the high-phase run. A ``VIOLET`` scene at a low phase takes the end value and issues the
+  phase warning of the :ref:`simulator guide <sim-minnaert-curves>`. The ``CLEAR`` and
+  ``BLUE`` curves hold only the high-phase run. Five ``CLEAR`` frames below 120 degrees
+  were measured without an error, and 4 of them failed the limb fit. The ``CLEAR``
+  exponent, 0.79, is the free exponent of the fifth frame alone. The ``BLUE`` frames below
+  120 degrees leave runs of one bin (1.4 to 14.1 and 48.1 to 54.1 degrees). Of those 68
+  frames, 55 failed a limit: 25 the limb fit and 30 the residual limit of 0.25 in ln I/F.
 - Uranus has no ``CLEAR`` curve. Of its 108 measured ``CLEAR`` frames, 92 failed the limb
-  fit (in 33 of them over half the disc's pixels are saturated), and the 16 others do not
-  fill a bin of 3 frames (13 keep fewer than 1500 pixels). The frames of the other filters
-  lie within 13.7 to 19.1 degrees, the phases of the approach, which is under 15 degrees, so
-  each of those curves is a single bin of the 5 to 10 frames of the filter (the edges
-  follow the frames), and so is a constant: 13.6 to 19.1 degrees for ``BLUE`` and
-  ``ORANGE``, 15.6 to 19.1 for ``VIOLET``, and 15.3 to 19.0 for ``GREEN``. The frames near
-  145 degrees (the departure) form runs of one bin that the curves leave out. A Uranus scene
-  at any other phase takes the end value and issues the phase warning of the :ref:`simulator
-  guide <sim-minnaert-curves>`.
+  fit, and in 33 of these over half the disc's pixels are saturated. The 16 others do not
+  fill any bin with 3 frames, and 13 of them keep fewer than 1,500 sampled pixels. The
+  frames of the other filters lie within 13.7 to 19.1 degrees, the phases of the approach.
+  That span is under 15 degrees, so each of those curves is a single bin of the filter's 5
+  to 10 frames, and so is a constant. The edges of each bin follow its frames: 13.6 to
+  19.1 degrees for ``BLUE`` and ``ORANGE``, 15.6 to 19.1 for ``VIOLET``, and 15.3 to 19.0
+  for ``GREEN``. The frames near 145 degrees (the departure) form runs of one bin, and the
+  curves leave these runs out. A Uranus scene at any other phase takes the end value and
+  issues the phase warning.
 - Neptune's frames lie within 13.7 to 15.3 degrees of phase and near 137 degrees. The
-  curve of each of the five broad filters is a single bin between 13.7 and 15.3 degrees (the
-  edges follow the filter's frames), with the 5 to 10 frames of the filter in it, and so is
-  a constant. A Neptune scene at any other phase takes the end value and issues the phase
-  warning. The frames near 137 degrees
-  are a second run of one bin for four of the filters, and the curves leave it out.
+  curve of each of the five broad filters is a single bin between 13.7 and 15.3 degrees,
+  with the filter's 5 to 10 frames in it, and so is a constant. The edges of each bin
+  follow its frames. A Neptune scene at any other phase takes the end value and issues the
+  phase warning. For four of the filters, the frames near 137 degrees form a second run of
+  one bin, and the curves leave it out.
 - The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
 
-Galileo SSI frames of Jupiter are left out because the archive holds them as raw DN only
-(see the :ref:`Galileo SSI chapter <gossi-jupiter-curve>`), and Cassini ISS frames of Jupiter
-are left out because their epoch lies before the SPICE kernel set (see the
-:ref:`Cassini ISS chapter <coiss-jupiter-frames>`). The LORRI frames have no run that spans
-a bin (see the :ref:`LORRI chapter <nhlorri-jupiter-curve>`).
+No curve is measured on Galileo SSI, Cassini ISS, or LORRI frames of Jupiter. Each
+instrument chapter gives the reason: :ref:`Galileo SSI <gossi-jupiter-curve>`,
+:ref:`Cassini ISS <coiss-jupiter-frames>`, and :ref:`LORRI <nhlorri-jupiter-curve>`.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the

@@ -564,12 +564,18 @@ width, the disc profile, and the law) are unchecked.
 .. _nhlorri-jupiter-curve:
 
 **Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on LORRI
-frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The Jupiter summary
-table holds 97 frames that meet the geometry rules of the frame selection, in three groups
-of phase: 70 whole-disc frames from 9.4 to 9.8 degrees, 3 crescent frames at 151.3 degrees,
-and 10 at 158.2 to 158.9 degrees. Each group lies in one phase bin of 15 degrees or less,
-and the bins beside each group hold no frames, so no run of bins spans 15 degrees and no
-group gives a phase dependence.
+frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The disc
+measurement reads only Voyager ISS products (``planet_frames_voyager``), so the LORRI
+frames were not measured. The frame selection still reads the Jupiter summary table, and
+97 of its frames meet the geometry rules. They fall in three groups of phase:
+
+- 79 frames from 2.9 to 9.8 degrees, 70 of the whole disc and 9 of part of it;
+- 3 crescent frames at 151.3 degrees;
+- 15 crescent frames at 158.2 to 158.9 degrees, 10 by the strict crescent rule and 5 by
+  the looser one.
+
+Each group lies in a single phase bin. A curve measured on the frames near 9 degrees would
+be a single pooled bin, a constant, as each Uranus and Neptune curve is.
 
 Image library and test coverage
 ===============================

@@ -1587,14 +1587,15 @@ combination.
 .. _coiss-jupiter-frames:
 
 **Jupiter frames.** No curve of Jupiter in the albedo table is measured on Cassini frames
-(see :ref:`the configuration guide <config-body-jupiter-curves>`). The Jupiter flyby's 19,759
-full-frame images, in COISS_1001 to COISS_1007 from 2000-10-01 to 2002-05-11, lie before the
-usable window of the SPICE kernel set, which starts on 2004-01-01 (the table
-``util/cohort_curation/spice_coverage.json`` gives the reason: frames from 1999 to 2003
-fail with ``SPICE(NOFRAMECONNECT)`` because the cruise C-kernel is patchy). The window is
-read from that table. No backplane of a flyby frame was built to test it. Without the window,
-17,213 of the frames would meet the geometry rules of the frame selection, at 2.1 to 20.3 and
-53.1 to 141.2 degrees of phase.
+(see :ref:`the configuration guide <config-body-jupiter-curves>`). The Jupiter summary
+tables of COISS_1001 to COISS_1007 list 19,759 full-frame images, taken from 2000-10-01 to
+2002-05-11. These dates lie before the usable window of the SPICE kernel set, which starts
+on 2004-01-01. The frame selection reads the window from the table
+``util/cohort_curation/spice_coverage.json``. That table gives the reason for the window:
+frames from 1999 to 2003 fail with ``SPICE(NOFRAMECONNECT)`` because the cruise C-kernel
+is patchy. No backplane of a Jupiter frame was built to confirm that these frames fail. If
+the window allowed them, 17,213 of the frames would meet the geometry rules of the frame
+selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for
