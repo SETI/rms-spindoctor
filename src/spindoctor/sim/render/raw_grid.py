@@ -29,7 +29,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
-from matplotlib.tri import LinearTriInterpolator, Triangulation
 from scipy import ndimage
 from scipy.interpolate import RBFInterpolator
 from scipy.spatial import Delaunay
@@ -152,6 +151,10 @@ def _carry(
     Returns:
         The points on the other grid, as a ``(count, 2)`` array, NaN beyond the mesh.
     """
+    # Imported here: matplotlib logs its setup when imported, and the programs that import
+    # this module through the simulator must keep their streams quiet.
+    from matplotlib.tri import LinearTriInterpolator, Triangulation
+
     mesh = Triangulation(source[:, 0], source[:, 1], triangles)
     columns = [
         LinearTriInterpolator(mesh, target[:, axis])(points[:, 0], points[:, 1])
