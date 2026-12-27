@@ -642,3 +642,52 @@ def test_a_free_fit_that_keeps_too_few_pixels_is_counted_as_it_is() -> None:
     assert fit is not None
     assert fit.n_pixels >= MIN_FRAME_PIXELS
     assert fit.free_n_pixels < MIN_FRAME_PIXELS
+
+
+def test_a_crescent_whose_limb_normals_are_nearly_parallel_gives_no_shift() -> None:
+    """A 2,300 px disc, whose limb crosses a 1,000 px frame, moved 35 px along that limb.
+
+    The limb normals of the arc differ by under 13 degrees, so the displacement along the limb
+    is unresolved: the fit's rank is 1 and a shift of 0.0 along the lines would be false.
+    """
+    rows, cols = np.mgrid[0:1000, 0:1000]
+    disc = (cols + 1700.0) ** 2 + (rows - 500.0) ** 2 <= 2300.0**2
+    iof = np.where((cols + 1700.0) ** 2 + (rows - 535.0) ** 2 <= 2300.0**2, 0.5, 0.0)
+    found = limb_shift(
+        iof, disc, np.zeros_like(disc), half_window=64.0, sides=(0.8, 1.0), edge_skip=40
+    )
+    assert not found.ok
+    assert found.n > disc_profile._MIN_LIMB_POINTS
+
+
+def test_a_partial_disc_with_normals_in_two_directions_fits_a_shift() -> None:
+    """A 700 px disc cut by the frame's edge, moved 35 px along the lines, gives the shift."""
+    rows, cols = np.mgrid[0:1000, 0:1000]
+    disc = (cols - 500.0) ** 2 + (rows - 300.0) ** 2 <= 700.0**2
+    iof = np.where((cols - 500.0) ** 2 + (rows - 335.0) ** 2 <= 700.0**2, 0.5, 0.0)
+    found = limb_shift(
+        iof, disc, np.zeros_like(disc), half_window=64.0, sides=(0.8, 1.0), edge_skip=40
+    )
+    assert found.ok
+    assert found.shift_v == pytest.approx(35.0, abs=1.0)
+    assert found.shift_u == pytest.approx(0.0, abs=1.0)
+
+
+def test_a_pixel_without_a_phase_is_left_out_of_the_fit() -> None:
+    """A patch of disc pixels whose phase is NaN is not selected, so the frame's phase is finite."""
+    iof, disc, (inc, em, _) = _frame_disc()
+    phase = np.full(iof.shape, 30.0)
+    phase[140:160, 120:150] = np.nan
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(
+        iof, disc, (inc, em, phase), hidden=none, shadowed=none, saturated=none
+    )
+    assert np.all(np.isfinite(pixels.phase))
+    assert len(pixels.phase) == len(pixels.iof)
+    clean = locate_disc_pixels(
+        iof, disc, (inc, em, np.full(iof.shape, 30.0)), hidden=none, shadowed=none, saturated=none
+    )
+    assert pixels.n_valid < clean.n_valid
+    fit = fit_frame(pixels, 0.85)
+    assert fit is not None
+    assert fit.phase_deg == pytest.approx(30.0)

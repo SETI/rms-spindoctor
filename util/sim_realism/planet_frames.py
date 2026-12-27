@@ -12,8 +12,9 @@ bins are 142.5 to 147.5, 147.5 to 152.5, and so on in steps of 5 degrees, with t
 from 135 to 142.5, up to 162.5 degrees.  A curve takes at most 5 frames in each bin, and a
 bin needs at least 3 usable frames; a curve does not span an empty or thin bin, so it ends
 at the last frame of the run of bins that have enough.  The picks of a bin are at least
-:data:`PICK_SPACING_S` apart in time, since a run of frames minutes apart views one longitude
-under one lighting.
+:data:`PICK_SPACING_S` apart in time when the bin allows it, since a run of frames minutes
+apart views one longitude under one lighting; a bin whose frames are all closer takes the
+closer frames.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the center.
@@ -46,7 +47,7 @@ frames, and the longest run of bins that have 3.
 The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
 ``planet_frames_galileo``, and ``planet_frames_newhorizons``; each returns the frames of
 one planet as :class:`PlanetFrame` objects.  ``main`` runs the readers, forms the bins, and
-writes the selection and its table.
+writes the selection, the ranked list of frames to measure, and the table.
 """
 
 from __future__ import annotations
@@ -77,6 +78,8 @@ from util.sim_realism.disc_profile import (
 __all__ = [
     'BIN_EDGES_DEG',
     'EQUATORIAL_RADIUS_KM',
+    'MAX_BACKUPS_PER_BIN',
+    'MEASUREMENT_RULE',
     'MIN_FRAMES_PER_BIN',
     'MIN_RANGE_DEG',
     'PICKS_PER_BIN',
@@ -94,6 +97,7 @@ __all__ = [
     'measured_range',
     'measured_runs',
     'pick_frames',
+    'ranked_frames',
     'read_table',
     'spice_windows',
     'unusable_reason',
@@ -131,12 +135,26 @@ PICKS_PER_BIN = 5
 """The most frames a curve takes in one bin."""
 
 PICK_SPACING_S = 600.0
-"""The least time, in seconds, between two frames picked in one bin.  A sequence of frames
-taken minutes apart views one longitude of the planet under one lighting, so the picks of a
-bin do not repeat it, as Saturn's picks did not."""
+"""The time, in seconds, between two frames picked in one bin that the picks keep when the
+bin allows it.  A sequence of frames taken minutes apart views one longitude of the planet
+under one lighting, so the picks of a bin avoid repeating it, as Saturn's picks did; a bin
+with no frame far enough in time takes a closer one."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
+
+MAX_BACKUPS_PER_BIN = 25
+"""The most backup frames the ranked list of a bin carries after its picks."""
+
+MEASUREMENT_RULE = (
+    'Each bin lists its picks first, then its backups in order of phase (ties by image '
+    f'identifier), at most {MAX_BACKUPS_PER_BIN} backups.  Measure a bin from rank 0 in rank '
+    'order and, while fewer than 5 of the measured frames pass the limits of '
+    '`frame_limit_reason`, measure the next ranked frames, one for each frame short; stop '
+    'when the bin has 5 that pass or its list ends.  The bins the list carries are those of '
+    f'at least {MIN_FRAMES_PER_BIN} candidate frames.'
+)
+"""How the frames of the ranked list are measured, written beside it in the selection."""
 
 MIN_RANGE_DEG = 15.0
 """The least phase range, one bin's width, a curve's longest run must span for its phase
@@ -356,7 +374,7 @@ def clock_s(frame: PlanetFrame) -> float | None:
 def _spread(
     items: Sequence[PlanetFrame], count: int, min_spacing_s: float = 0.0
 ) -> list[PlanetFrame]:
-    """Pick ``count`` frames evenly spaced along phase, at least ``min_spacing_s`` apart in time.
+    """Pick ``count`` frames evenly spaced along phase, ``min_spacing_s`` apart in time if able.
 
     A frame whose time lies within the spacing of one already picked gives way to the next
     frame in phase order.  When no later frame is far enough in time, the unpicked frame
@@ -397,12 +415,13 @@ def pick_frames(
 
     Parameters:
         frames: Frames that passed :func:`unusable_reason`, of one camera and filter.
-        min_spacing_s: The least time between two frames picked in a bin, in seconds.
+        min_spacing_s: The time between two frames picked in a bin that the picks keep when
+            the bin allows it, in seconds.
 
     Returns:
         By bin index (into :data:`BIN_EDGES_DEG`): the frames picked, at most 5, spread
-        over the bin's phase and at least ``min_spacing_s`` apart in time (see
-        :func:`_spread`), and every frame of the bin's rule.  A bin below 135 degrees uses
+        over the bin's phase and ``min_spacing_s`` apart in time where the bin allows it
+        (see :func:`_spread`), and every frame of the bin's rule.  A bin below 135 degrees uses
         its whole-disc frames when it has 5 or more, otherwise whole-disc and part-disc
         frames.  A bin from 135 degrees uses crescent frames, and loose crescent frames when
         it has fewer than 5.  A bin without a usable frame is left out.
@@ -427,6 +446,35 @@ def pick_frames(
         if rule:
             out[index] = (_spread(rule, PICKS_PER_BIN, min_spacing_s), rule)
     return out
+
+
+def ranked_frames(
+    picks: Mapping[int, tuple[list[PlanetFrame], list[PlanetFrame]]],
+) -> list[dict[str, Any]]:
+    """The measurement list of a group: each bin's picks, then its backups, in rank order.
+
+    Parameters:
+        picks: The result of :func:`pick_frames`.
+
+    Returns:
+        One row for each listed frame, in bin order and then rank order: the frame's fields
+        with its ``bin``, its ``rank``, and ``primary``, True for a pick.  A bin whose
+        candidates number fewer than :data:`MIN_FRAMES_PER_BIN` is left out, and a bin lists
+        at most :data:`MAX_BACKUPS_PER_BIN` backups.
+    """
+    rows: list[dict[str, Any]] = []
+    for index, (chosen, rule) in sorted(picks.items()):
+        if len(rule) < MIN_FRAMES_PER_BIN:
+            continue
+        picked = {f.image_id for f in chosen}
+        backups = sorted(
+            (f for f in rule if f.image_id not in picked), key=lambda f: (f.phase_deg, f.image_id)
+        )[:MAX_BACKUPS_PER_BIN]
+        for rank, frame in enumerate([*chosen, *backups]):
+            rows.append(
+                {**asdict(frame), 'bin': index, 'rank': rank, 'primary': rank < len(chosen)}
+            )
+    return rows
 
 
 def measured_runs(
@@ -524,7 +572,11 @@ def coverage_table(
     windows: Mapping[str, Sequence[tuple[datetime, datetime]]] | None = None,
     *,
     merge_cameras: bool = False,
-) -> tuple[list[CoverageRow], dict[tuple[str, str, str, str], list[PlanetFrame]]]:
+) -> tuple[
+    list[CoverageRow],
+    dict[tuple[str, str, str, str], list[PlanetFrame]],
+    dict[tuple[str, str, str, str], list[dict[str, Any]]],
+]:
     """Group frames by planet, mission, camera, and filter and measure each group's coverage.
 
     Parameters:
@@ -535,8 +587,9 @@ def coverage_table(
             both cameras.
 
     Returns:
-        The rows, sorted, and the picked frames of each group by the group's key
-        ``(body, mission, camera, filter)``, in phase order.
+        The rows, sorted; the picked frames of each group by the group's key
+        ``(body, mission, camera, filter)``, in phase order; and each group's ranked
+        measurement list from :func:`ranked_frames`.
     """
     spans = spice_windows() if windows is None else windows
     groups: dict[tuple[str, str, str, str], list[PlanetFrame]] = defaultdict(list)
@@ -545,6 +598,7 @@ def coverage_table(
         groups[(frame.body, frame.mission, camera, frame.filter_name)].append(frame)
     rows: list[CoverageRow] = []
     selected: dict[tuple[str, str, str, str], list[PlanetFrame]] = {}
+    ranked: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
     for key, items in sorted(groups.items()):
         left_out: dict[str, int] = defaultdict(int)
         geometry_ok = 0
@@ -570,6 +624,7 @@ def coverage_table(
             (f for chosen, _ in picks.values() for f in chosen), key=lambda f: f.phase_deg
         )
         selected[key] = chosen_frames
+        ranked[key] = ranked_frames(picks)
         phases = [f.phase_deg for f in usable]
         rows.append(
             CoverageRow(
@@ -592,7 +647,7 @@ def coverage_table(
                 left_out=dict(left_out),
             )
         )
-    return rows, selected
+    return rows, selected, ranked
 
 
 @dataclass(frozen=True)
@@ -687,7 +742,7 @@ def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[C
 
     Parameters:
         items: The bin's valid frames in rank order.
-        min_spacing_s: The least time between two taken frames, in seconds.
+        min_spacing_s: The time preferred between two taken frames, in seconds.
 
     Returns:
         The frames taken first, each at least ``min_spacing_s`` from every frame taken
@@ -853,7 +908,7 @@ MISSIONS_BY_BODY = {
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Read the planets' tables, pick the frames, and write the selection and its table.
+    """Read the planets' tables, pick the frames, and write the selection, ranked list, and table.
 
     Parameters:
         argv: The command-line arguments, ``sys.argv[1:]`` when None.
@@ -878,10 +933,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = readers[mission](args.metadata_root, body)
             print(f'{body} {mission}: {len(found)} candidate frames', file=sys.stderr)
             frames.extend(found)
-    rows, selected = coverage_table(frames, merge_cameras=args.merge_cameras)
+    rows, selected, ranked = coverage_table(frames, merge_cameras=args.merge_cameras)
     payload: dict[str, Any] = {
         'coverage': [asdict(row) for row in rows],
         'frames': {'|'.join(key): [asdict(f) for f in items] for key, items in selected.items()},
+        'measurement_rule': MEASUREMENT_RULE,
+        'ranked': {'|'.join(key): items for key, items in ranked.items()},
     }
     args.out.write_text(json.dumps(payload, indent=1, sort_keys=True))
     return 0

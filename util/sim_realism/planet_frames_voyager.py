@@ -248,6 +248,8 @@ def moon_candidates(
     the planet within the planet's radius plus its own of the planet-Sun axis.  The moons
     are the planet's configured satellites.  The front test uses the time the frame's light
     arrives, and the shadow test the time the planet's light left, one light time earlier.
+    The two tests look up the moon separately: a moon whose position the kernels lack at one
+    of the two times is still tested at the other.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
@@ -270,21 +272,26 @@ def moon_candidates(
     for moon in DEFAULT_CONFIG.satellites(body):
         try:
             pos, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', observer)
+        except Exception:  # a position the kernels lack cannot be tested
+            pos = None
+        try:
             rel, _ = cspyce.spkpos(moon, shadow_et, 'J2000', 'LT+S', body)
-        except Exception:  # a moon the kernels lack cannot be masked
-            continue
-        distance = float(np.linalg.norm(pos))
-        cosine = float(np.dot(pos, planet) / (distance * planet_range))
-        angle = math.acos(min(1.0, cosine))
-        reach = math.asin(min(1.0, radius_km / planet_range)) + math.asin(
-            min(1.0, _MOON_RADIUS_KM / distance)
-        )
-        if distance < planet_range and angle < reach + 0.01:
-            front.append(moon)
-        along = float(np.dot(rel, sun))
-        across = float(np.linalg.norm(np.asarray(rel) - along * sun))
-        if along > 0 and across < radius_km + _MOON_RADIUS_KM:
-            shadow.append(moon)
+        except Exception:
+            rel = None
+        if pos is not None:
+            distance = float(np.linalg.norm(pos))
+            cosine = float(np.dot(pos, planet) / (distance * planet_range))
+            angle = math.acos(min(1.0, cosine))
+            reach = math.asin(min(1.0, radius_km / planet_range)) + math.asin(
+                min(1.0, _MOON_RADIUS_KM / distance)
+            )
+            if distance < planet_range and angle < reach + 0.01:
+                front.append(moon)
+        if rel is not None:
+            along = float(np.dot(rel, sun))
+            across = float(np.linalg.norm(np.asarray(rel) - along * sun))
+            if along > 0 and across < radius_km + _MOON_RADIUS_KM:
+                shadow.append(moon)
     return front, shadow
 
 

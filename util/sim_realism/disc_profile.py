@@ -531,7 +531,9 @@ def limb_shift(
 
     Returns:
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
-        found or when the rejection of outliers leaves fewer than that.  A point whose
+        found, when the rejection of outliers leaves fewer than that, or when the kept
+        points' normals leave one direction of the shift unresolved (the final solve has
+        rank under 2, as for a crescent whose limb normals are nearly parallel).  A point whose
         profile reaches outside the frame is skipped, since the frame's boundary would
         read as a drop in brightness.
     """
@@ -599,7 +601,9 @@ def limb_shift(
         keep = np.abs(resid) < max(3 * sigma, 0.3)
         if int(keep.sum()) < _MIN_LIMB_POINTS:
             return LimbShift(ok=False, n=len(offsets))
-    shift, *_ = np.linalg.lstsq(design[keep], off[keep], rcond=0.15)
+    shift, _sums, rank, _values = np.linalg.lstsq(design[keep], off[keep], rcond=0.15)
+    if rank < 2:
+        return LimbShift(ok=False, n=len(offsets))
     resid = off - design @ shift
     return LimbShift(
         ok=True,
@@ -668,7 +672,7 @@ def locate_disc_pixels(
     left out at the limb is the larger of 3 px and twice the 90th percentile of the final
     offsets plus 1 px.  A pixel is kept when it is on the planet, beyond the margin, inside
     the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated pixel,
-    with an incidence under 85 degrees and a positive I/F.
+    with a finite phase, an incidence under 85 degrees, and a positive I/F.
 
     Parameters:
         iof: The image in I/F.
@@ -724,6 +728,7 @@ def locate_disc_pixels(
         & np.isfinite(iof_c)
         & (iof_c > 0)
         & np.isfinite(inc)
+        & np.isfinite(phase)
     )
     sub = np.zeros_like(valid)
     sub[::_DECIMATION, ::_DECIMATION] = True

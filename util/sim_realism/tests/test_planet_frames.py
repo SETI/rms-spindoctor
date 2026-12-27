@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import zlib
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -12,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import util.sim_realism.planet_frames as planet_frames_module
 import util.sim_realism.planet_frames_cassini as cassini_module
 import util.sim_realism.planet_frames_galileo as galileo_module
 import util.sim_realism.planet_frames_newhorizons as lorri_module
@@ -20,6 +22,8 @@ from filecache import FCPath
 from util.sim_realism.disc_profile import DiscPixels, LimbShift
 from util.sim_realism.planet_frames import (
     BIN_EDGES_DEG,
+    MAX_BACKUPS_PER_BIN,
+    MEASUREMENT_RULE,
     PICK_SPACING_S,
     PICKS_PER_BIN,
     CurveFrame,
@@ -29,9 +33,11 @@ from util.sim_realism.planet_frames import (
     clock_s,
     coverage_table,
     epoch_in_windows,
+    main,
     measured_range,
     measured_runs,
     pick_frames,
+    ranked_frames,
     read_table,
     spice_windows,
     unusable_reason,
@@ -267,14 +273,14 @@ def test_no_range_without_a_bin_with_enough_frames() -> None:
 def test_the_coverage_groups_by_camera_and_filter() -> None:
     """Two cameras of one filter are two groups."""
     frames = [*_frames_at([1.0]), _frame(image_id='N', camera='VG1 ISSNA')]
-    rows, _ = coverage_table(frames, _WINDOWS)
+    rows, _, _ = coverage_table(frames, _WINDOWS)
     assert [r.camera for r in rows] == ['VG1 ISSNA', 'VG1 ISSWA']
 
 
 def test_merging_cameras_groups_a_filters_frames_of_every_camera() -> None:
     """One filter on two cameras is one group, with both frames."""
     frames = [*_frames_at([1.0]), _frame(image_id='N', camera='VG1 ISSNA')]
-    rows, _ = coverage_table(frames, _WINDOWS, merge_cameras=True)
+    rows, _, _ = coverage_table(frames, _WINDOWS, merge_cameras=True)
     assert [(r.camera, r.frames) for r in rows] == [('all', 2)]
 
 
@@ -285,14 +291,14 @@ def test_the_coverage_counts_what_it_leaves_out_by_reason() -> None:
         _frame(image_id='B', calibration='raw_only'),
         _frame(image_id='C'),
     ]
-    rows, _ = coverage_table(frames, _WINDOWS)
+    rows, _, _ = coverage_table(frames, _WINDOWS)
     assert rows[0].left_out == {'spice': 1, 'raw_only': 1}
     assert rows[0].frames == 1
 
 
 def test_the_geometry_count_includes_frames_the_calibration_and_epoch_rule_out() -> None:
     """A raw-only frame with a good disc counts toward what the geometry would offer."""
-    rows, _ = coverage_table([_frame(calibration='raw_only')], _WINDOWS)
+    rows, _, _ = coverage_table([_frame(calibration='raw_only')], _WINDOWS)
     assert rows[0].geometry_ok == 1
     assert rows[0].frames == 0
 
@@ -305,19 +311,19 @@ def test_the_geometry_count_leaves_out_a_frame_without_an_exposure_whatever_its_
         _frame(image_id='C', time='1981-01-01T00:00:00'),
         _frame(image_id='D', exposure_s=0.0),
     ]
-    rows, _ = coverage_table(frames, _WINDOWS)
+    rows, _, _ = coverage_table(frames, _WINDOWS)
     assert rows[0].geometry_ok == 1
 
 
 def test_a_thin_group_is_flagged() -> None:
     """One frame in one bin is too thin to fit a curve."""
-    rows, _ = coverage_table(_frames_at([1.0]), _WINDOWS)
+    rows, _, _ = coverage_table(_frames_at([1.0]), _WINDOWS)
     assert rows[0].thin
 
 
 def test_a_group_with_two_bins_of_five_frames_is_not_thin() -> None:
     """Two bins with enough frames give a run of two and ten picked frames."""
-    rows, _ = coverage_table(
+    rows, _, _ = coverage_table(
         _frames_at([1.0 + 0.5 * i for i in range(5)] + [16.0 + i for i in range(5)]), _WINDOWS
     )
     assert not rows[0].thin
@@ -326,7 +332,7 @@ def test_a_group_with_two_bins_of_five_frames_is_not_thin() -> None:
 def test_a_group_whose_longest_run_spans_under_one_bin_is_thin() -> None:
     """Two bins of frames within 2 degrees of the 15 degree edge do not give a phase dependence."""
     phases = [13.0, 13.5, 14.0, 14.5, 14.9, 15.0, 15.2, 15.5, 15.8, 16.0]
-    rows, _ = coverage_table(_frames_at(phases), _WINDOWS)
+    rows, _, _ = coverage_table(_frames_at(phases), _WINDOWS)
     assert rows[0].range_deg == (13.0, 16.0)
     assert rows[0].thin
 
@@ -1210,6 +1216,28 @@ def test_the_shadow_is_tested_at_the_planets_light_time_epoch(
     assert shadow == expected
 
 
+def test_a_failed_shadow_lookup_keeps_the_front_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Io in front of the planet stays a candidate when its planet-relative position is lacking."""
+    _fake_spice(
+        monkeypatch,
+        {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0), ('IO', 'VOYAGER 1'): (5e5, 0, 0)},
+    )
+    assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == (['IO'], [])
+
+
+def test_a_failed_front_lookup_keeps_the_shadow_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Io in the planet's shadow stays a candidate when its position from the camera is lacking."""
+    _fake_spice(
+        monkeypatch,
+        {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0), ('IO', 'JUPITER'): (-4e5, 3e4, 0)},
+    )
+    assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == ([], ['IO'])
+
+
 def _scattered_frame(name: str, rank: int, k: float, n_outliers: int, n: int) -> CurveFrame:
     """A frame of ``n`` pixels at 20 degrees of phase, the first ``n_outliers`` far off the law.
 
@@ -1265,3 +1293,52 @@ def test_a_masked_polymath_boolean_is_false() -> None:
     """The masked middle value of a Boolean is False and the others stay True."""
     _, flags = _polymath_values()
     assert voyager_module._boolean(flags).tolist() == [True, False, True]
+
+
+def test_the_ranked_list_gives_each_bins_picks_then_its_backups_in_phase_order() -> None:
+    """Eight frames of one bin: the five picks first, the three others after, by phase."""
+    frames = _frames_at([15.0 + 1.5 * i for i in range(8)])
+    rows = ranked_frames(pick_frames(frames))
+    assert [r['rank'] for r in rows] == list(range(8))
+    assert [r['primary'] for r in rows] == [True] * 5 + [False] * 3
+    assert {r['bin'] for r in rows} == {1}
+    backups = [r['phase_deg'] for r in rows if not r['primary']]
+    assert backups == sorted(backups)
+    assert {r['image_id'] for r in rows} == {f.image_id for f in frames}
+
+
+def test_the_ranked_list_leaves_out_a_bin_of_fewer_than_three_candidates() -> None:
+    """A bin of two frames is not listed, and a bin of three is."""
+    rows = ranked_frames(pick_frames(_frames_at([1.0, 2.0, 16.0, 17.0, 18.0])))
+    assert {r['bin'] for r in rows} == {1}
+
+
+def test_the_ranked_list_carries_at_most_the_backup_limit_after_the_picks() -> None:
+    """A bin of 40 frames lists its 5 picks and 25 backups."""
+    rows = ranked_frames(pick_frames(_frames_at([15.0 + 0.3 * i for i in range(40)])))
+    assert len(rows) == PICKS_PER_BIN + MAX_BACKUPS_PER_BIN
+
+
+def test_the_coverage_table_returns_the_ranked_list_of_each_group() -> None:
+    """The group's ranked rows hold the picks of its selection, in the same bin."""
+    _, selected, ranked = coverage_table(_frames_at([15.0 + 1.5 * i for i in range(8)]), _WINDOWS)
+    key = ('JUPITER', 'VGISS', 'VG1 ISSWA', 'GREEN')
+    first = [r['image_id'] for r in ranked[key] if r['primary']]
+    assert sorted(first) == sorted(f.image_id for f in selected[key])
+    assert len(ranked[key]) == 8
+
+
+def test_the_selection_file_carries_the_ranked_list_and_the_measurement_rule(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``main`` writes the ranked rows and the stopping rule beside the picks."""
+    frames = _frames_at([15.0 + 1.5 * i for i in range(8)])
+    monkeypatch.setattr(
+        planet_frames_module, '_readers', lambda: {'VGISS': lambda _root, _body: frames}
+    )
+    monkeypatch.setattr(planet_frames_module, 'spice_windows', lambda: _WINDOWS)
+    out = tmp_path / 'selection.json'
+    assert main([str(tmp_path), '--body', 'URANUS', '--merge-cameras', '--out', str(out)]) == 0
+    payload = json.loads(out.read_text())
+    assert payload['measurement_rule'] == MEASUREMENT_RULE
+    assert len(payload['ranked']['JUPITER|VGISS|all|GREEN']) == 8
