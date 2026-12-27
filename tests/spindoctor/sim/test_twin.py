@@ -891,12 +891,26 @@ def _edge_residuals_px(
             clipped += 1
             continue
         centered = segment - 0.5 * (np.percentile(segment, 5) + np.percentile(segment, 95))
-        crossings = np.flatnonzero(centered[:-1] * centered[1:] < 0.0)
-        if crossings.size != 1:
+        # A sample at the half level is a crossing, and a run of them is one crossing.
+        sign = np.sign(centered)
+        crossings: list[float] = []
+        j = 0
+        while j < sign.size - 1:
+            if sign[j] != 0.0 and sign[j] * sign[j + 1] < 0.0:
+                crossings.append(j + centered[j] / (centered[j] - centered[j + 1]))
+            elif sign[j] != 0.0 and sign[j + 1] == 0.0:
+                end = j + 1
+                while end < sign.size - 1 and sign[end + 1] == 0.0:
+                    end += 1
+                if end < sign.size - 1 and sign[end + 1] != sign[j]:
+                    crossings.append(0.5 * (j + 1 + end))
+                j = end
+            j += 1
+        if len(crossings) != 1:
             continue
-        j = int(crossings[0])
-        frac = centered[j] / (centered[j] - centered[j + 1])
-        at = low + j
+        at = int(crossings[0])
+        frac = crossings[0] - at
+        at += low
         model_km = radius[at] * (1.0 - frac) + radius[at + 1] * frac
         local = slope[at] * (1.0 - frac) + slope[at + 1] * frac
         residuals.append(float((model_km - edge_km) / abs(local)))
@@ -908,6 +922,17 @@ def _synthetic_edge(rows: int = 60) -> tuple[Any, Any]:
     radius = np.tile(np.arange(24, dtype=np.float64), (rows, 1)) + 100.0
     image = np.where(radius < 112.5, 10.0, 0.0)
     return image, radius
+
+
+def test_an_edge_centered_on_a_pixel_is_measured() -> None:
+    """A sample exactly at the half level is the crossing, so all 40 rows read are kept."""
+    image, radius = _synthetic_edge()
+    image = np.where(radius < 112.0, 10.0, np.where(radius == 112.0, 5.0, 0.0))
+    measured = _edge_residuals_px(
+        image, radius, 112.0, axis=1, min_gradient=0.2, clip_level=np.full(image.shape, 100.0)
+    )
+    assert measured.kept == image.shape[0] - 20
+    assert float(np.abs(measured.residuals).max()) < 1e-9
 
 
 def test_a_row_whose_plateau_reaches_the_clip_level_is_dropped_and_counted() -> None:
@@ -1172,7 +1197,9 @@ def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
         'observed_ring_plane',
         lambda *a, **k: SimpleNamespace(planet='SATURN', catalog_longitude_deg=0.0),
     )
-    monkeypatch.setattr(twin, 'ring_planet_entry', lambda entry, plane: {**entry, 'center_v': 99.0})
+    monkeypatch.setattr(
+        twin, 'ring_planet_entry', lambda entry, plane, **_kw: {**entry, 'center_v': 99.0}
+    )
     monkeypatch.setattr(twin, 'ring_system_entry', lambda plane: {'planet': 'SATURN'})
     monkeypatch.setattr(
         twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0, 101000.0])

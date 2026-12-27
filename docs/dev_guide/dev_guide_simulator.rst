@@ -6035,7 +6035,16 @@ one of these rules:
 - its ``center_v`` and ``center_u`` are the ring system's center;
 - the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
 - its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``,
-  and ``rotation_z`` is 180 minus ``node_deg``, modulo 360;
+  and ``rotation_z`` is 180 minus ``node_deg``, modulo 360, on the optical axis and in an
+  orthographic drawing. In a perspective drawing the ring renderer lifts the line of nodes
+  onto the plane perpendicular to the line of sight to the ring center, and the body renderer
+  carries ``rotation_z`` through the shortest turn from the optical axis to that line of
+  sight, so off the axis the two frames differ (2.1 degrees at an opening of 10 degrees,
+  a node of -45 degrees, and a center 0.4 of a focal length off the axis).
+  ``ring_planet_rotation_z_deg`` gives the ``rotation_z`` that puts the pole on the ring pole,
+  and a scene with ``camera_projection`` set to ``perspective`` states that value. A scene
+  left at ``auto`` takes either value, because the drawing's projection follows the objects'
+  reach. A ring twin always draws in perspective and states the perspective value;
 - its equator is a circle, so ``semi_c_km`` equals ``semi_b_km`` and
   ``semi_a_km`` is the polar semi-axis.
 
@@ -6401,9 +6410,11 @@ system needs it for the ring plane and the planet's shadow. A planet 6e4 pixels 
 centered 2e5 pixels away validates and renders. The scene requires the ring planet to take the
 ring system's center, range, latitude, and turn, so the planet's entry takes the ring plane's
 values. Its latitude agrees with the planet's own to 5 millidegrees. Its turn about the line of
-sight does not: the planet's own observer frame carries the optical axis onto the sight by
-the shortest turn and the ring plane's node does not, so the two differ by the turn between
-the conventions, 8.9 degrees for ``N1867601758``, where Saturn is 54 degrees off the axis.
+sight is the ring pole carried into the planet's observer frame, which carries the optical axis
+onto the sight by the shortest turn (``ring_planet_rotation_z_deg``), and it agrees with the
+planet's own to 2 millidegrees for ``N1867601758``, where Saturn is 54 degrees off the axis. The
+ring plane's node angle, taken as the turn, would differ from the planet's own by the turn
+between the two conventions, 8.9 degrees there.
 
 **The ring optical-depth table.** The twin of a frame of Saturn's rings draws the main
 rings from a table of effective normal optical depth against radius, packaged with the
@@ -6479,7 +6490,9 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   orbit of the catalog's inner edge of the A ring, with its modes, so that edge lies where the
   navigator predicts it, and the Cassini Division's sheet ends at that orbit's semimajor axis
   (122,050.08 km), so no interval between the two sheets lacks an optical depth. The other
-  regions' sheets are circular. - A gap or ringlet that the
+  regions' sheets are circular.
+
+- A gap or ringlet that the
   catalog gives two edges is drawn with the catalog's inner and outer orbits in km, including
   their modes. Its window is its edges widened by the eccentric term, the amplitudes of the radial
   modes, the orbit's uncertainty, and 10 km. Where windows overlap they merge, and the table
@@ -6492,9 +6505,13 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   15 km wider than the ringlet and spread over its width, so a ringlet narrower than the profile's
   5 km resolution keeps its equivalent width. A ringlet inside a gap lies on the gap's interior
   level. A band whose region the twin omits (the Huygens gap, in the Cassini Division, when
-  only the B ring is drawn) replaces nothing, so the table beside it stays. - A catalog edge with one side is drawn by the table alone, at the table's radius, which
+  only the B ring is drawn) replaces nothing, so the table beside it stays.
+
+- A catalog edge with one side is drawn by the table alone, at the table's radius, which
   differs from the catalog's by the profile's few km. The notes list each one that falls in a
-  drawn region. The A ring's inner edge is the exception, since it starts the A sheet. - A region
+  drawn region. The A ring's inner edge is the exception, since it starts the A sheet.
+
+- A region
   without a brightness is not drawn, and a catalog feature in it is not drawn either.
 
 **Placement.** A catalog edge that the twin draws lies where the production ring model puts
