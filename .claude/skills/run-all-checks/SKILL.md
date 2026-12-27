@@ -30,25 +30,34 @@ Run from **project root** with the project **virtual environment activated** (e.
 
 ```bash
 # Lint (ruff)
-python -m ruff check src tests examples
-python -m ruff format --check src tests examples
+/seti/newnav/capped-run.sh python -m ruff check src tests
+/seti/newnav/capped-run.sh python -m ruff format --check src tests
 
 # Type check (mypy)
-python -m mypy src tests examples
+/seti/newnav/capped-run.sh python -m mypy src tests
 
-# Tests (pytest; use -n auto for parallel when tests are independent)
-python -m pytest tests -q
+# Tests (pytest); pin the BLAS/OpenMP threads first, and use -n 4 beside
+# another heavy run
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+/seti/newnav/capped-run.sh python -m pytest tests -q -n 8 --dist=loadfile
 ```
 
-Omit `examples` if the project has no `examples/` directory. The run-all-checks script runs these in sequence; use the script’s `-c` option to run only code checks.
+The run-all-checks script runs these in sequence; use the script’s `-c` option to run only code checks, `-i` to include the integration tests, and `-P` to include the PostgreSQL tests.
 
-### Markdown (PyMarkdown)
+### Text (codespell, PyMarkdown, documentation prose)
 
 ```bash
-python -m pymarkdown scan docs/ .cursor/ README.md CONTRIBUTING.md
+# Spelling: typos and British spellings
+/seti/newnav/capped-run.sh python -m codespell_lib src tests docs util experiments scripts plans README.md CONTRIBUTING.md .claude
+
+# Markdown lint
+/seti/newnav/capped-run.sh python -m pymarkdown scan docs/ .claude/ README.md CONTRIBUTING.md
+
+# Documentation prose rules
+/seti/newnav/capped-run.sh ./scripts/check-doc-prose.sh
 ```
 
-Use the script’s `-m` option to run only Markdown lint.
+Use the script’s `-m` option to run only these text checks.
 
 ### Documentation (Sphinx)
 
@@ -56,22 +65,24 @@ Use the script’s `-m` option to run only Markdown lint.
 cd docs && make clean && make html SPHINXOPTS="-W"
 ```
 
-Warnings are treated as errors (`-W`). The script’s `-d` option runs docs build plus Markdown lint.
+Warnings are treated as errors (`-W`). The script’s `-d` option runs the docs build plus codespell and PyMarkdown.
 
 ## Using the Script
 
 From project root:
 
 ```bash
-./scripts/run-all-checks.sh
+/seti/newnav/capped-run.sh ./scripts/run-all-checks.sh
 ```
 
 Options:
 
-- **Default**: Run code checks and docs (Sphinx + PyMarkdown) in parallel.
+- **Default**: Run the code checks, the docs build, and the text checks in parallel.
 - `-c, --code`: Only ruff, mypy, pytest.
-- `-d, --docs`: Only Sphinx build and PyMarkdown scan.
-- `-m, --markdown`: Only PyMarkdown scan.
+- `-d, --docs`: Only the Sphinx build, codespell, and PyMarkdown.
+- `-m, --markdown`: Only the text checks (codespell, PyMarkdown, documentation prose).
+- `-i, --integration`: Include the integration tests.
+- `-P, --postgres`: Include the PostgreSQL results-index tests.
 - `-s, --sequential`: Run code and docs sequentially (easier to read output).
 - `-p, --parallel`: Run code and docs in parallel (the default).
 - `-h, --help`: Show usage.
@@ -82,11 +93,13 @@ Set `VENV` or `VENV_PATH` to point to the virtual environment if it is not at `.
 
 ```
 Check Progress:
-- [ ] Ruff check (src, tests, examples)
+- [ ] Ruff check (src, tests)
 - [ ] Ruff format --check
-- [ ] Mypy (src, tests, examples)
+- [ ] Mypy (src, tests)
 - [ ] Pytest (tests)
-- [ ] PyMarkdown scan (docs/, .cursor/, README, CONTRIBUTING)
+- [ ] codespell (src, tests, docs, util, experiments, scripts, plans, README, CONTRIBUTING, .claude)
+- [ ] PyMarkdown scan (docs/, .claude/, README, CONTRIBUTING)
+- [ ] Documentation prose check (scripts/check-doc-prose.sh)
 - [ ] Sphinx build (docs/) with SPHINXOPTS="-W"
 - [ ] All errors fixed
 - [ ] Re-verify all checks pass
@@ -105,12 +118,14 @@ Common error types:
 
 | Check   | Error pattern              | Typical fix                    |
 |---------|----------------------------|--------------------------------|
-| ruff    | `F401` unused import       | Remove import                  |
-| ruff    | `ARG001` unused argument   | Prefix with `_` or add noqa    |
-| mypy    | `error: Name "X" not defined` | Add import or fix typo      |
-| pytest  | `FAILED` / `ERROR`        | Fix test or code under test   |
-| pymarkdown | Rule ID + message       | Fix Markdown style/structure   |
+| /seti/newnav/capped-run.sh ruff    | `F401` unused import       | Remove import                  |
+| /seti/newnav/capped-run.sh ruff    | `ARG001` unused argument   | Prefix with `_` or add noqa    |
+| /seti/newnav/capped-run.sh mypy    | `error: Name "X" not defined` | Add import or fix typo      |
+| /seti/newnav/capped-run.sh pytest  | `FAILED` / `ERROR`        | Fix test or code under test   |
+| /seti/newnav/capped-run.sh pymarkdown | Rule ID + message       | Fix Markdown style/structure   |
+| codespell | `word ==> correction`   | Fix the spelling. If the word is genuinely right here, add it to `ignore-words-list` in `pyproject.toml` (with a comment saying why) or mark that line `codespell:ignore <word>` |
 | sphinx  | `WARNING: duplicate object` | Add `:no-index:` or fix refs |
+| sphinx  | `reference target not found` | Fix the reference, or add the package to `intersphinx_mapping` |
 
 ### Step 3: Fix Issues
 
@@ -143,7 +158,7 @@ Add `:no-index:` to the automodule directive where appropriate:
 
 ### Coverage threshold
 
-If coverage is below the project target (90%; see `python_testing.mdc`): add tests or, temporarily, adjust `[tool.coverage.report]` / threshold in config. Prefer adding tests.
+If coverage is below the project target (90%; see `python_testing.md`): add tests or, temporarily, adjust `[tool.coverage.report]` / threshold in config. Prefer adding tests.
 
 ### Type annotation issues
 
@@ -161,5 +176,7 @@ All checks pass when:
 - `ruff format --check` → Would reformat 0 files (or run `ruff format` and re-check)
 - `mypy` → Success: no issues found
 - `pytest` → All tests pass; coverage meets target if configured
+- `codespell` → No misspellings reported
 - `pymarkdown scan` → No violations
+- `scripts/check-doc-prose.sh` → No violations
 - `make html SPHINXOPTS="-W"` (in docs/) → Build completes with exit 0

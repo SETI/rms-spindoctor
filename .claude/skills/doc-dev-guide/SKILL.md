@@ -1,6 +1,6 @@
 ---
 name: doc-dev-guide
-description: Format, layout, and completeness rules for the developer/contributor guide of a Python package, covering repository layout, class diagrams, per-module prose, and the API reference.
+description: Format, layout, and completeness rules for the developer/contributor guide of a Python package, covering repository layout, class diagrams, per-module prose, and the API reference. Use when writing, editing, or reviewing the developer guide or API reference under docs/.
 ---
 
 # Developer Guide
@@ -25,7 +25,7 @@ what the code already says.
 - In SpinDoctor, per-instrument details live only in the instrument chapters
   under `dev_guide/instruments/`. The other chapters are shared prose: they never
   assume which instruments exist or which of them turn a feature on, and no chapter
-  compares one instrument with another. `doc_prose_style.mdc` section 2 states
+  compares one instrument with another. The `doc_prose_style` rule, section 2, states
   these instrument rules at the level of the sentence.
 
 ## 2. Required Chapters

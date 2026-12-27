@@ -1,12 +1,12 @@
 ---
 name: doc-how-to
-description: Format and completeness rules for task-focused how-to articles that walk a user through a single workflow with prerequisites, steps, and troubleshooting.
+description: Format and completeness rules for task-focused how-to articles that walk a user through a single workflow with prerequisites, steps, and troubleshooting. Use when writing, editing, or reviewing a how-to article.
 ---
 
 # How-To Articles
 
 A how-to article walks a reader through ONE concrete task from start to finish.
-It complements the reference material in `doc_user_guide`: the user guide
+It complements the reference material in the `doc-user-guide` skill: the user guide
 documents every option exhaustively, while a how-to picks one goal and shows the
 shortest correct path to it. Build on `doc_python` (prose conventions, build
 discipline). Where a how-to and the user guide describe the same workflow, keep

@@ -1,6 +1,6 @@
 ---
 name: doc-user-guide
-description: Format, layout, and completeness rules for the end-user guide of a Python package, covering overview, configuration, and command-line program references.
+description: Format, layout, and completeness rules for the end-user guide of a Python package, covering overview, configuration, and command-line program references. Use when writing, editing, or reviewing the user guide under docs/.
 ---
 
 # User Guide
@@ -28,7 +28,7 @@ code to accomplish a documented task.
 - In SpinDoctor, per-instrument details live only in the instrument chapters
   under `user_guide/instruments/`. The other chapters are shared prose: they never
   assume which instruments exist or which of them turn a feature on, and no chapter
-  compares one instrument with another. `doc_prose_style.mdc` section 2 states
+  compares one instrument with another. The `doc_prose_style` rule, section 2, states
   these instrument rules at the level of the sentence.
 - The landing page is reachable from the documentation root `toctree` (via its
   subdirectory path, e.g. `user_guide/user_guide`).
@@ -95,4 +95,4 @@ For EACH command-line program the package installs:
   the program's actual argument parser and the packaging metadata. When the code
   changes, update the guide in the same change.
 - For step-by-step task walkthroughs that warrant their own article, follow
-  `doc_how_to` and link to it from the relevant chapter.
+  the `doc-how-to` skill and link to it from the relevant chapter.

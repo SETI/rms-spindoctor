@@ -1,6 +1,6 @@
 ---
 name: git-workflow
-description: Conventional commits, branching, and PR workflow for source control and code review.
+description: Conventional commits, branching, and PR workflow for source control and code review. Use when writing a commit message, creating or naming a branch, merging, or tagging a release.
 ---
 
 # Git Workflow

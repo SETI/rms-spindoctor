@@ -1,17 +1,18 @@
 ---
-description: Foundation standards for documenting a Python package with Sphinx, ReadTheDocs, and docstrings; shared by the README, user-guide, dev-guide, and how-to rules.
+description: Foundation standards for documenting a Python package with Sphinx, ReadTheDocs, and docstrings; shared by the README, user-guide, dev-guide, and how-to skills.
 ---
 
 # Python Documentation Foundation
 
 This rule defines the documentation system, prose conventions, docstring
 rules, and Sphinx build requirements that apply to **all** documentation in a
-Python package. The companion rules build on it:
+Python package. The companion skills (in `.claude/skills/`, loaded when a task
+calls for them) build on it:
 
-- `doc_readme` — the top-level `README`.
-- `doc_user_guide` — the end-user manual.
-- `doc_dev_guide` — the contributor / maintainer manual and API reference.
-- `doc_how_to` — task-focused how-to articles.
+- `doc-readme` — the top-level `README`.
+- `doc-user-guide` — the end-user manual.
+- `doc-dev-guide` — the contributor / maintainer manual and API reference.
+- `doc-how-to` — task-focused how-to articles.
 
 Read this rule first; the others assume its docstring, cross-reference, prose,
 and build requirements without repeating them.
@@ -43,7 +44,7 @@ and build requirements without repeating them.
 - Do not cite issue/ticket numbers in documentation prose or in docstrings. Both
   describe how the software behaves, not the tracker items that shaped it; issue
   numbers belong in commit messages, PR descriptions, and (only as a supporting
-  reference, never as the whole comment) inline ``#`` code comments.
+  reference, never as the whole comment) inline `#` code comments.
 - This prohibition covers the documentation the package publishes: the README,
   the user and developer guides, the how-to pages, and docstrings. It does not
   cover `plans/` or `critiques/`, including their `archive/` subdirectories and
@@ -56,7 +57,7 @@ and build requirements without repeating them.
   (they are acceptable in `.rst` and `.md`).
 - Read each changed docstring, code comment, log line, and error message as if
   aloud, and rewrite any that does not sound like a person wrote it
-  (`doc_prose_style`, section 8, item 1).
+  (the `doc_prose_style` rule, section 8, item 1).
 
 ## 3. Sphinx Configuration (`conf.py`)
 
@@ -150,4 +151,4 @@ sphinx-build -n -b html docs docs/_build   # nitpicky (catches broken xrefs)
 - NEVER leave stale or contradictory documentation. If a feature is removed,
   remove its documentation; if it is renamed, rename every reference.
 - A new public module requires a corresponding API-reference entry so it
-  appears in the rendered API surface (see `doc_dev_guide`).
+  appears in the rendered API surface (see the `doc-dev-guide` skill).
