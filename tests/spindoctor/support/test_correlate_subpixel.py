@@ -79,7 +79,9 @@ def _single_candidate_inputs(true_shift_vu: tuple[float, float]) -> dict[str, An
     image_pad = pad_top_left(image, period, period)
     model_pad = pad_top_left(model, period, period)
     mask_pad = pad_top_left(mask, period, period)
-    spectrum: NDArrayComplexType = refinement_cross_spectrum(image_pad, model_pad, mask_pad)
+    spectrum: NDArrayComplexType = refinement_cross_spectrum(
+        image_pad, model_pad, mask_pad, pad_top_left(mask, period, period)
+    )
     return {
         'corr': _signed_lag_surface(true_shift_vu),
         'refine_spectrum': spectrum,

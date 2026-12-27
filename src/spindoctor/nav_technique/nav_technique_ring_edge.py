@@ -13,7 +13,7 @@ body blob) before declaring a final answer.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
@@ -34,8 +34,10 @@ from spindoctor.nav_technique.dt_fitting import (
     coarse_edge_strength_search_scored,
     coarse_ncc_search_scored,
     coarse_search_over_rotation,
+    counted_vertices_at_pose,
     edge_strength_score,
     lm_subpixel_refine,
+    read_gradient_mask,
 )
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
@@ -55,6 +57,8 @@ from spindoctor.nav_technique.ring_edge_geometry import (
     _straight_edge_normals,
 )
 from spindoctor.nav_technique.ring_edge_stats import (
+    _counted_edge_count,
+    _counted_edges_all_straight,
     _EdgeFitStat,
     _matched_edge_strength_fraction,
     _per_edge_fit_stats,
@@ -268,6 +272,9 @@ class RingEdgeNav(NavTechnique):
             )
             edge_dt = context.image_edge_dt_ext
             gradient_vu = context.image_gradient_vu_ext
+            # A vertex counts at an offset only where it lands on a pixel the gradient
+            # stencil read; that is decided at each offset, not once at the model position.
+            read_mask = read_gradient_mask(context.unread_mask_ext)
             edge_mask = edge_dt <= 0.5
             margin_v, margin_u = search_window_for_obs(context)
             model_sigma_min = float(sigmas.min()) if sigmas.size else 0.0
@@ -295,15 +302,14 @@ class RingEdgeNav(NavTechnique):
                 margin_v,
                 margin_u,
             )
-            # Edges near the sensor boundary are left out of every edge-strength
-            # measure: the step onto the zero-padded margin is usually the
-            # strongest edge in the frame and says nothing about the rings.
+            # Edges near an unread pixel are left out of every edge-strength measure:
+            # the margin of the sensor and the lines never read by it were not measured,
+            # and the edge a read pixel makes against them says nothing about the rings.
+            read_interior = ~context.unread_mask_ext
             sensor_interior = (
-                binary_erosion(
-                    context.sensor_mask_ext, iterations=self.tuning.coarse_sensor_margin_px
-                )
+                binary_erosion(read_interior, iterations=self.tuning.coarse_sensor_margin_px)
                 if self.tuning.coarse_sensor_margin_px > 0
-                else context.sensor_mask_ext
+                else read_interior
             )
             # With rotation fitted, the seed is also chosen over the model
             # turned about ``pivot_vu`` to each angle of a grid within the
@@ -316,13 +322,15 @@ class RingEdgeNav(NavTechnique):
                 pivot_vu,
                 max_rotation_rad=math.radians(context.max_rotation_deg) if fit_rotation else 0.0,
                 shape_vu=edge_mask.shape,
-                search=lambda seed_vertices, seed_normals: self._coarse_seed(
+                search=lambda seed_vertices, seed_normals, min_share: self._coarse_seed(
                     edge_mask,
                     gradient_vu,
                     seed_vertices,
                     seed_normals,
                     (margin_v, margin_u),
                     valid_mask=sensor_interior,
+                    read_mask=read_mask,
+                    min_read_share=min_share,
                 ),
             )
             coarse_dv, coarse_du = coarse.offset_vu
@@ -352,8 +360,23 @@ class RingEdgeNav(NavTechnique):
                 trust_region_px=self.tuning.lm_trust_region_px,
                 tikhonov_alpha=self.tuning.lm_tikhonov_alpha,
                 final_gradient_ridge=self.tuning.gradient_ridge_refine,
+                read_mask=read_mask,
             )
             dv_final, du_final = result.offset_vu
+            counted = counted_vertices_at_pose(
+                vertices,
+                pivot_vu,
+                (dv_final, du_final),
+                float(result.rotation_rad),
+                read_mask,
+            )
+            # The rank-1 axis, the gating normal, and whether the scene is straight are taken
+            # over the edges read at the fitted pose: an edge lying wholly on unread pixels
+            # constrains nothing and must not turn the axis or hide a straight scene.
+            counted_normals = polarity_normals[counted] if counted.any() else polarity_normals
+            counted_straight = (
+                _counted_edges_all_straight(features, counted) if counted.any() else every_straight
+            )
             max_rotation_rad = math.radians(context.max_rotation_deg)
             rotation_at_edge = fit_rotation and (
                 abs(result.rotation_rad) >= self.tuning.rotation_at_edge_fraction * max_rotation_rad
@@ -361,7 +384,7 @@ class RingEdgeNav(NavTechnique):
             # See BodyLimbNav: ``>=`` covers both at-edge and over-edge cases
             # so an LM that walked past the coarse-NCC search window does
             # not silently report an offset outside the extfov margin.
-            if every_straight:
+            if counted_straight:
                 # Rank-1 scene: the along-edge (tangent) offset component is
                 # unobservable and nothing constrains it, so the LM may
                 # slide to the search-window boundary along it (Tikhonov is
@@ -369,7 +392,7 @@ class RingEdgeNav(NavTechnique):
                 # perfectly valid normal-component fix; gate on the
                 # observable component instead -- at-edge along the normal
                 # means the *measurement* is pinned at the window limit.
-                n_hat = _aggregate_normal_orientation(polarity_normals)
+                n_hat = _aggregate_normal_orientation(counted_normals)
                 offset_along_normal = abs(dv_final * n_hat[0] + du_final * n_hat[1])
                 # Maximum reach of the search box along the normal.
                 bound_along_normal = abs(n_hat[0]) * margin_v + abs(n_hat[1]) * margin_u
@@ -386,9 +409,10 @@ class RingEdgeNav(NavTechnique):
             sigma_min_px = float(sigmas.min()) if sigmas.size else 1.0
             covariance = result.covariance
             total_edge_length_px = float(vertices.shape[0])
-            per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px)
-            per_edge_median_max = _per_edge_median_max(features, result.residuals_px)
+            per_edge_rms_summed = _per_edge_rms_summed(features, result.residuals_px, counted)
+            per_edge_median_max = _per_edge_median_max(features, result.residuals_px, counted)
             edge_count = len(feature_ids)
+            counted_edge_count = _counted_edge_count(features, counted)
             # ``result.rms_px`` is the *Tukey-weighted* residual RMS; when
             # the LM converges to a local minimum where one edge fits
             # cleanly and the rest are wholly mis-aligned, Tukey rejects
@@ -439,12 +463,12 @@ class RingEdgeNav(NavTechnique):
             # edges constrain both offset axes on their own.  A
             # single-edge fit never qualifies (its own fraction IS the
             # aggregate), so single-edge behavior is unchanged.
-            total_vertices = int(vertices.shape[0])
+            total_vertices = int(np.count_nonzero(counted))
             inlier_fraction = (
                 float(result.inlier_count) / float(total_vertices) if total_vertices else 0.0
             )
             edge_stats = _per_edge_fit_stats(
-                features, residuals=result.residuals_px, weights=result.weights
+                features, residuals=result.residuals_px, weights=result.weights, counted=counted
             )
             well_fit: list[_EdgeFitStat] = []
             rejected: list[_EdgeFitStat] = []
@@ -466,7 +490,7 @@ class RingEdgeNav(NavTechnique):
                 len(edge_stats),
             )
             translation_full_rank = not result.degenerate and not (
-                every_straight or _is_rank_1(np.asarray(covariance, np.float64))
+                counted_straight or _is_rank_1(np.asarray(covariance, np.float64))
             )
             veto_waived = (
                 len(edge_stats) >= 2
@@ -490,11 +514,11 @@ class RingEdgeNav(NavTechnique):
                     len(edge_stats),
                     self.tuning.spurious_waiver_absent_median_px,
                 )
-            if every_straight:
+            if counted_straight:
                 # As with at_edge above: the tangent component of the
                 # LM-vs-coarse displacement is unconstrained slide along the
                 # unobservable axis, not evidence of a runaway fit.
-                n_hat = _aggregate_normal_orientation(polarity_normals)
+                n_hat = _aggregate_normal_orientation(counted_normals)
                 lm_displacement_px = abs(
                     (dv_final - float(coarse_dv)) * n_hat[0]
                     + (du_final - float(coarse_du)) * n_hat[1]
@@ -536,6 +560,7 @@ class RingEdgeNav(NavTechnique):
                 _rotate_directions(polarity_normals, fitted_rotation_rad),
                 (dv_final, du_final),
                 valid_mask=sensor_interior,
+                read_mask=read_mask,
             )
             faint_edge_veto = (
                 edge_strength_fraction < self.tuning.spurious_min_edge_strength_fraction
@@ -587,7 +612,7 @@ class RingEdgeNav(NavTechnique):
             covariance = np.asarray(covariance, np.float64)
             # Rank deficiency is a property of the fit, so it is judged before the
             # angle's uncertainty is carried into the shift.
-            is_rank_1 = _is_rank_1(covariance) or every_straight
+            is_rank_1 = _is_rank_1(covariance) or counted_straight
             offset_px = (float(dv_final), float(du_final))
             if rotation_rad is not None:
                 # The offset about the boresight is a shift of the model before the
@@ -599,7 +624,9 @@ class RingEdgeNav(NavTechnique):
                     pivot_vu=pivot_vu,
                     context=context,
                 )
-            if is_rank_1:
+            if is_rank_1 and not result.degenerate:
+                # A degenerate fit's covariance is infinite on every axis and has no
+                # observable axis to project onto, so it is reported as it stands.
                 # Enforce the rank-1 contract on the reported covariance.
                 # On an all-straight scene the along-edge (tangent) offset
                 # component is physically unobservable, but the LM
@@ -614,7 +641,7 @@ class RingEdgeNav(NavTechnique):
                 # test fires and the tangent axis is reported through the
                 # ``sigma_along_unobservable_px = inf`` sentinel instead of
                 # a confidently full-rank fix (issue #203).
-                covariance = _rank1_projected_covariance(covariance, polarity_normals)
+                covariance = _rank1_projected_covariance(covariance, counted_normals)
             if inlier_fraction_low and veto_waived:
                 # A veto-waived fit is carried by a minority of its model
                 # in a scene whose parallel ringlet structure offers alias
@@ -647,7 +674,7 @@ class RingEdgeNav(NavTechnique):
             sigma_orbit_px = _effective_orbit_sigma_px(features, result.weights)
             if sigma_orbit_px > 0.0:
                 if is_rank_1:
-                    orbit_g = _aggregate_normal_orientation(polarity_normals)
+                    orbit_g = _aggregate_normal_orientation(counted_normals)
                 else:
                     orbit_g = _absorbed_orbit_sensitivity(polarity_normals, result.weights)
                 covariance = _orbit_inflated_covariance(covariance, orbit_g, sigma_orbit_px)
@@ -660,7 +687,7 @@ class RingEdgeNav(NavTechnique):
                     float(orbit_g[1]),
                     float(np.linalg.norm(orbit_g)),
                 )
-            per_edge_rms_mean = per_edge_rms_summed / float(max(edge_count, 1))
+            per_edge_rms_mean = per_edge_rms_summed / float(max(counted_edge_count, 1))
             diagnostics = RingEdgeDiagnostics(
                 total_edge_length_px=total_edge_length_px,
                 per_edge_dt_rms_summed=per_edge_rms_summed,
@@ -740,6 +767,8 @@ class RingEdgeNav(NavTechnique):
         search_window_vu: tuple[int, int],
         *,
         valid_mask: NDArrayBoolType,
+        read_mask: NDArrayBoolType | None = None,
+        min_read_share: float = 0.0,
     ) -> CoarseSearchResult:
         """Choose the integer seed the refinement starts from.
 
@@ -764,22 +793,62 @@ class RingEdgeNav(NavTechnique):
             search_window_vu: ``(margin_v, margin_u)`` search window.
             valid_mask: Pixels whose edges may count toward the strength
                 scores: the sensor interior.
+            read_mask: Pixels where a vertex counts at a shift; ``None`` counts every vertex
+                inside the array.
+            min_read_share: The smallest share of the model that must count at a seed,
+                passed to both searches (see
+                :func:`~spindoctor.nav_technique.dt_fitting.coarse_rotation.coarse_search_over_rotation`).
 
         Returns:
-            The chosen seed and its plain match fraction.
+            The chosen seed and its plain match fraction, with the larger of the two
+            searches' largest read shares.
         """
         overlap = coarse_ncc_search_scored(
-            edge_mask, build_polyline_mask(vertices, edge_mask.shape), search_window_vu
+            edge_mask,
+            build_polyline_mask(vertices, edge_mask.shape),
+            search_window_vu,
+            read_mask=read_mask,
+            min_read_share=min_read_share,
         )
         valid = valid_mask
         strongest = coarse_edge_strength_search_scored(
-            edge_mask, gradient_vu, vertices, normals, search_window_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            search_window_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
+            min_read_share=min_read_share,
         )
+        # The floor shared by every angle comes from the larger share either search reads.
+        max_read_share = max(overlap.max_read_share, strongest.max_read_share)
+        overlap = replace(overlap, max_read_share=max_read_share)
+        strongest = replace(strongest, max_read_share=max_read_share)
+        # The two searches count support differently (pixels against vertices), so one
+        # can find a shift read over the floor where the other finds none; that one is
+        # the seed.
+        if overlap.read_share < min_read_share <= strongest.read_share:
+            return strongest
+        if strongest.read_share < min_read_share <= overlap.read_share:
+            return overlap
         overlap_strength = edge_strength_score(
-            edge_mask, gradient_vu, vertices, normals, overlap.offset_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            overlap.offset_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
         )
         best_strength = edge_strength_score(
-            edge_mask, gradient_vu, vertices, normals, strongest.offset_vu, valid_mask=valid
+            edge_mask,
+            gradient_vu,
+            vertices,
+            normals,
+            strongest.offset_vu,
+            valid_mask=valid,
+            read_mask=read_mask,
         )
         ratio = overlap_strength / best_strength if best_strength > 0.0 else 1.0
         self.logger.debug(

@@ -157,6 +157,7 @@ def place_feature(
                 azimuthal_intensity_factor,
                 structure.azimuthal,
                 grid=grid,
+                km_per_pixel=km_per_pixel,
                 spokes_seed=spokes_seed,
             )
         ),

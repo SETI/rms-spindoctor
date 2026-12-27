@@ -9,6 +9,7 @@ from spindoctor.schema.errors import RuleError
 from spindoctor.sim.instruments import passbands
 from spindoctor.sim.instruments.passbands import (
     PASSBAND_DIR,
+    effective_wavelength_nm,
     filter_psf_kernel,
     is_blocked_pair,
     solar_weighted_passband,
@@ -159,3 +160,48 @@ def test_a_law_scaled_inner_radius_past_the_outer_radius_is_refused(
     )
     with pytest.raises(RuleError, match=r'IR2\+IR3.*not inside the fixed outer radius'):
         filter_psf_kernel('coiss_nac', 'IR2+IR3')
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'wavelength'),
+    [
+        ('coiss_wac', None, 633.81717),
+        ('coiss_wac', 'CL1+BL1', 462.86494),
+        ('coiss_nac', 'BL1+CL2', 455.47051),
+    ],
+    ids=['wac-clear', 'wac-blue', 'nac-blue'],
+)
+def test_the_effective_wavelength_matches_the_calibration_volume(
+    instrument: str, filter_name: str | None, wavelength: float
+) -> None:
+    """The solar-weighted wavelength agrees with column 5 of the volume's effwl file."""
+    assert effective_wavelength_nm(instrument, filter_name) == pytest.approx(wavelength, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'filter_name', 'wavelength'),
+    [
+        ('gossi', None, 611.0),
+        ('gossi', 'ir-9680', 986.0),
+        ('vgiss_1_nac', 'UV', 325.0),
+        ('vgiss_2_wac', 'CH4_U', 540.0),
+        ('nhlorri', None, 607.6),
+    ],
+    ids=['gossi-clear', 'gossi-ir', 'vgiss-uv', 'vgiss-wac-methane', 'lorri'],
+)
+def test_a_camera_without_passbands_gives_the_wavelength_its_entry_states(
+    instrument: str, filter_name: str | None, wavelength: float
+) -> None:
+    """A filter takes the entry's published wavelength, and no filter takes the clear one."""
+    assert effective_wavelength_nm(instrument, filter_name) == wavelength
+
+
+def test_a_camera_without_passbands_or_a_stated_wavelength_has_no_effective_wavelength() -> None:
+    """The generic entry lacks a passband table and a stated wavelength."""
+    assert effective_wavelength_nm(None, None) is None
+
+
+def test_a_blocked_combination_has_no_effective_wavelength() -> None:
+    """A blocked pair passes only leakage, so it gives None."""
+    assert is_blocked_pair('coiss_nac', 'IRP0+UV3')
+    assert effective_wavelength_nm('coiss_nac', 'IRP0+UV3') is None

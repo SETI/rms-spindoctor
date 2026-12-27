@@ -30,17 +30,11 @@ bodies:
   - name: JANUS
     center_v: 300.0
     center_u: 730.0
-    semi_a_px: 109.0
-    semi_b_px: 145.0
-    semi_c_px: 132.1
     rotation_z: 25.0
     range_km: 117000.0
   - name: TETHYS
     center_v: 700.0
     center_u: 40.0
-    semi_a_px: 198.6
-    semi_b_px: 203.2
-    semi_c_px: 199.4
     range_km: 440000.0
 sun:
   illumination_angle: 90.0

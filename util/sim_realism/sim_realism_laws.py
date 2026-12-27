@@ -60,6 +60,7 @@ from typing import Any
 
 import numpy as np
 import scipy.ndimage
+from util.ring_frame import frame_rad_per_px
 from util.sim_realism.albedo import disc_normal_albedo
 from util.sim_realism.disc_profile import (
     LunarLambertFit,
@@ -159,6 +160,7 @@ class StudyFrame:
         filter_name: Its filter combination, or None.
         gain_state: Its gain state, or None.
         quantization: Its downlink quantization, or None.
+        sun_distance_au: Its distance from the Sun in AU, or None.
     """
 
     image_id: str
@@ -169,6 +171,7 @@ class StudyFrame:
     filter_name: str | None = None
     gain_state: int | None = None
     quantization: str | None = None
+    sun_distance_au: float | None = None
 
 
 @dataclass
@@ -728,15 +731,16 @@ def _render_twin(
         filter_name=frame.filter_name,
         gain_state=frame.gain_state,
         quantization=frame.quantization,
+        sun_distance_au=frame.sun_distance_au,
     )
     body = scene['bodies'][0]
-    radius = disc.diameter_px / 2.0
+    radius_km = disc.diameter_px / 2.0 * body['range_km'] * frame_rad_per_px(scene)
     body.update(
         center_v=disc.center_vu[0],
         center_u=disc.center_vu[1],
-        semi_a_px=radius,
-        semi_b_px=radius,
-        semi_c_px=radius,
+        semi_a_km=radius_km,
+        semi_b_km=radius_km,
+        semi_c_km=radius_km,
         photometric_law=law,
     )
     scene['sun']['illumination_angle'] = disc.illumination_deg
@@ -776,7 +780,7 @@ def _twin_limb_peak(
     another limb bin than the real one.
     """
     image, features, model_metadata = prepare_frame_features(
-        obs, only_models=['body:*', 'body_sim:*']
+        obs, only_models=['body:*']
     )
     features = [f for f in features if isinstance(f.geometry, LimbPolyline)]
     model = twin_body_model(model_metadata, scene['bodies'][0]['name'])

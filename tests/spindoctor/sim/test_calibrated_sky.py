@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from tests.spindoctor.sim.scenes import disc_body, frame_scene
+from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for
 
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.driver import render_scene
@@ -151,6 +151,7 @@ def test_cassini_calibrated_floor_sky_is_the_measured_residual(instrument: str) 
 
 
 def test_vgiss_floor_sky_is_one_and_a_half_dn() -> None:
-    """A noise-free vgiss sky reads 1.5 DN at 127.5 DN per unit I/F."""
+    """A noise-free vgiss sky reads 1.5 DN on the frame's own DN scale."""
+    detector = settings_for(_disc('vgiss_1_nac')).detector
     sky = np.unique(_sky('vgiss_1_nac', 'floor'))
-    assert sky.tolist() == [pytest.approx(1.5 / 127.5, rel=1e-12)]
+    assert sky.tolist() == [pytest.approx(1.5 / detector.vidicon_dn_per_if)]

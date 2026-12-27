@@ -44,9 +44,9 @@ bodies:
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 95.0
-    semi_a_px: 60.0
-    semi_b_px: 60.0
-    semi_c_px: 60.0
+    semi_a_km: 252.00227293128793
+    semi_b_km: 252.00227293128793
+    semi_c_km: 252.00227293128793
     range_km: 700000.0
   - name: NEAR
     # NEAR stands in for Rhea, whose real frames set this scene's filter and exposure.
@@ -57,9 +57,9 @@ bodies:
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 150.0
-    semi_a_px: 50.0
-    semi_b_px: 50.0
-    semi_c_px: 50.0
+    semi_a_km: 150.00135293529044
+    semi_b_km: 150.00135293529044
+    semi_c_km: 150.00135293529044
     range_km: 500000.0
 sun:
   illumination_angle: 20.0

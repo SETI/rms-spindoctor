@@ -129,8 +129,8 @@ NOISE_KEYS_READ: dict[str, frozenset[str]] = {
 
 #: The detector chains that read the scene's ``detector.exposure_ref_sec``, by
 #: ``detector_model``.  The CCD chain scales a frame's electrons, and its calibration
-#: inverse, by the integration time over the reference exposure.  The vidicon chain's
-#: signal does not scale with the exposure, so a frame rendered through it ignores the key.
+#: inverse, by the integration time over the reference exposure.  The vidicon chain's DN
+#: scale carries its own exposure term, so a frame rendered through it ignores the key.
 EXPOSURE_REF_READERS: frozenset[str] = frozenset({'ccd'})
 
 
@@ -351,8 +351,10 @@ def _readout_dark_profile(size_v: int, cfg: Mapping[str, Any], binning: int) -> 
 def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator) -> None:
     """Run the vidicon DN chain: the signal stays in DN, with DN-domain noise.
 
-    The vidicon is not photon-noise dominated, so its signal maps straight to
-    the 8-bit DN full scale and the noise is applied in DN: a line-correlated
+    The vidicon is not photon-noise dominated, so its signal maps straight to DN
+    (``vidicon_dn_per_if`` per unit of signal, capped at the full scale, which for a
+    camera that states a DN scale follows the exposure and the Sun distance) and the
+    noise is applied in DN: a line-correlated
     read-noise term (a per-line offset plus a within-line white component) and the
     banding mode's bands, then 8-bit quantization.  The registry's detector artifact
     modes render at their physical point in the chain (:data:`_VIDICON_POINTS`).
@@ -371,7 +373,7 @@ def _apply_vidicon(frame: SimFrame, dp: DetectorParams, rng: np.random.Generator
     """
     ctx = DetectorContext(frame=frame, dp=dp, gain_e_per_dn=1.0)
     records: dict[str, Any] = {}
-    signal_dn = np.maximum(frame.signal, 0.0) * dp.signal_full_scale_frac * dp.full_well_dn
+    signal_dn = np.maximum(frame.signal, 0.0) * dp.vidicon_dn_per_if
     size_v, size_u = signal_dn.shape
     # Point sources on the vidicon are in DN (the vidicon works in DN throughout):
     # add them onto the converted signal before the DN-domain noise, so
@@ -662,7 +664,7 @@ def _beam_bend(
     return apply_beam_bend(
         plane,
         amplitude_px=float(cfg['amplitude_px']),
-        full_brightness_dn=ctx.dp.signal_full_scale_frac * ctx.dp.full_well_dn,
+        full_brightness_dn=ctx.dp.full_well_dn,
     )
 
 

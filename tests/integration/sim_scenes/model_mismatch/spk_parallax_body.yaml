@@ -32,9 +32,6 @@ bodies:
   - name: RHEA
     center_v: 110.0
     center_u: 110.0
-    semi_a_px: 45.0
-    semi_b_px: 45.0
-    semi_c_px: 45.0
     # The navigator's template shades Lambert, so the body does too and the
     # self-consistency floor carries no photometric mismatch.
     photometric_law: lambert

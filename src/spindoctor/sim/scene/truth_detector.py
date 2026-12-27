@@ -232,6 +232,7 @@ class DetectorOverride:
         signal_full_scale_frac: The fraction of the well a signal of 1.0 fills.
         exposure_ref_sec: The reference exposure.
         filter: The filter combination.
+        optics_cover: Whether the camera's protective optics cover was closed.
         quantization: How the frame is quantized to DN.
         downlink_table: The downlink table the ``sqrt_lut`` quantization decodes
             through.
@@ -309,6 +310,14 @@ class DetectorOverride:
         'which must catalog it.',
         when_absent="the camera's nominal signal scale",
     )
+    optics_cover: Bool | None = optional(
+        'truth',
+        "Whether the camera's protective optics cover was closed. The cover dims the "
+        "surfaces and the stars by the camera's "
+        "published factor for the scene's filter. Only a camera whose instrument entry "
+        'states the cover takes it.',
+        default=False,
+    )
     quantization: QuantizationMode | None = optional(
         'truth',
         'How the ADC quantizes the frame to DN.',
@@ -362,11 +371,4 @@ class DetectorOverride:
                 'filter and exposure_ref_sec both set the signal scale. Set only one of them.',
                 at='filter',
                 reads=('filter', 'exposure_ref_sec'),
-            )
-        if self.detector_model == 'vidicon':
-            raise RuleError(
-                'filter sets the CCD signal scale. The vidicon detector model does not use a '
-                'reference exposure.',
-                at='filter',
-                reads=('filter', 'detector_model'),
             )

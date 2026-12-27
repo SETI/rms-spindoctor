@@ -80,16 +80,6 @@ def test_log_key_of_a_real_model_is_its_family() -> None:
     assert log_key_for(type('NavModelRings', (), {})) == 'rings'
 
 
-def test_log_key_of_a_simulated_model_is_the_same_family() -> None:
-    """A simulated model collapses onto its real sibling's key, not a variant of it."""
-    assert log_key_for(type('NavModelBodySimulated', (), {})) == 'body'
-
-
-def test_log_key_strips_both_suffixes_in_either_order() -> None:
-    """A name carrying Simulated and Nav reduces fully, whichever order they appear in."""
-    assert log_key_for(type('FooSimulatedNav', (), {})) == 'foo'
-
-
 def test_log_key_honors_a_declared_override() -> None:
     """An explicit log_key class attribute wins over the derived value."""
     cls = type('SomethingAwkwardNav', (), {'log_key': 'chosen_name'})

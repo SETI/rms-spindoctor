@@ -24,6 +24,7 @@ from tests.spindoctor.sim.fictional_camera import (
 from tests.spindoctor.sim.scenes import (
     disc_body,
     frame_scene,
+    give_bodies_a_range,
     quiet_noise,
     settings_for,
     star_entry,
@@ -41,6 +42,7 @@ from spindoctor.sim.instruments.resolvers import (
     canonical_filter,
     cataloged_filters,
     default_sun_distance_body,
+    default_sun_distance_body_or_none,
     filter_star_flux_scale,
     has_surface_scale,
     resolve_calibration_polarizer_factor,
@@ -73,6 +75,7 @@ def _scene(
         detector={**zero_bias(), **(detector or {})},
     )
     scene.update(extra)
+    give_bodies_a_range(scene)
     return scene
 
 
@@ -170,9 +173,10 @@ def test_a_camera_without_a_table_refuses_every_filter() -> None:
         ('coiss_nac', 'CL1+CL2', 1.0),
         ('coiss_nac', 'CL1+GRN', _NAC_GREEN / _NAC_CLEAR),
         ('coiss_wac', 'CL1+RED', 5.76e6 / 1.35e7),
+        ('vgiss_2_nac', 'BLUE', 273.0 / 659.0),
         ('gossi', 'GREEN', 1.92e6 / 1.21e7),
     ],
-    ids=['unnamed', 'clear', 'green', 'wac-red', 'gossi-green'],
+    ids=['unnamed', 'clear', 'green', 'wac-red', 'vidicon-blue', 'gossi-green'],
 )
 def test_the_star_scale_is_the_throughput_over_the_clear_throughput(
     instrument: str, filter_name: str | None, scale: float
@@ -286,9 +290,9 @@ def test_the_calibration_factor_is_the_polarizer_over_its_clear_throughput() -> 
     [
         ('coiss_nac', {'filter': 'CL1+XYZ'}, r"detector\.filter: filter 'CL1\+XYZ' is not"),
         (
-            'vgiss_1_nac',
+            'nhlorri',
             {'filter': 'CLEAR'},
-            r"detector\.filter: sim instrument 'vgiss_1_nac' has no",
+            r"detector\.filter: sim instrument 'nhlorri' has no",
         ),
         ('coiss_nac', {'filter': 3}, r'detector\.filter: expected a string'),
         (
@@ -446,6 +450,18 @@ _SUN_CAMERA = FICTIONAL_CAMERA.replace(
     f'    clear: CLEAR\n    reference_sun_distance_au: {_REFERENCE_AU}\n'
     '    default_sun_distance_body: SATURN\n',
 )
+
+
+def test_a_cover_factor_needs_a_reference_sun_distance(tmp_path: Path) -> None:
+    """A filter table without a reference Sun distance refuses a cover factor."""
+    text = FICTIONAL_CAMERA.replace(
+        '    clear: CLEAR\n', '    clear: CLEAR\n    optics_cover_factor: {CLEAR: 0.4, RED: 0.4}\n'
+    )
+    assert text != FICTIONAL_CAMERA
+    with pytest.raises(SchemaError, match='optics_cover_factor needs a reference Sun distance'):
+        instrument_catalog.load_instrument_catalog(
+            config_dir=catalog_dir_with(tmp_path, {'fictional_cam.yaml': text})
+        )
 
 
 @pytest.fixture
@@ -668,7 +684,7 @@ def test_a_timed_regression_scene_states_its_sun_distance() -> None:
 def test_every_shipped_default_distance_body_has_a_table_row() -> None:
     """Each camera's default Sun-distance body resolves through the committed table."""
     for name in instrument_catalog.sim_instrument_names():
-        if has_surface_scale(name):
+        if has_surface_scale(name) and default_sun_distance_body_or_none(name) is not None:
             table_distance_au(default_sun_distance_body(name))
 
 
@@ -800,6 +816,27 @@ def test_a_vidicon_override_takes_a_signal_fraction() -> None:
     validate_sim_params(scene)
 
 
+@pytest.mark.parametrize('key', ['distance_au', 'distance_body'])
+def test_a_voyager_camera_takes_a_sun_distance(key: str) -> None:
+    """A Voyager vidicon scales its DN per unit I/F by the Sun distance, so a scene may state it."""
+    scene = frame_scene(instrument='vgiss_2_nac', size=32)
+    scene['sun'] = {key: 9.5 if key == 'distance_au' else 'SATURN'}
+    validate_sim_params(scene)
+
+
+@pytest.mark.parametrize('key', ['exposure_ref_sec', 'signal_full_scale_frac'])
+def test_a_voyager_camera_refuses_a_scene_signal_scale(key: str) -> None:
+    """The camera's measured DN scale, the exposure, and the Sun distance set the scale."""
+    scene = frame_scene(instrument='vgiss_2_nac', size=32, detector={key: 1.0})
+    with pytest.raises(SimSceneValidationError, match=f'detector.{key} is refused'):
+        validate_sim_params(scene)
+
+
+def test_a_voyager_camera_has_a_surface_scale() -> None:
+    """A Voyager vidicon states a DN scale for its surface, so its sun keys are readable."""
+    assert has_surface_scale('vgiss_2_nac')
+
+
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])
 def test_an_iso_time_reads_as_the_same_tdb_seconds(key: str) -> None:
     """A date-time string and its TDB seconds are one time."""
@@ -824,3 +861,54 @@ def test_a_calendar_error_stays_in_the_reason_of_a_refused_time(key: str) -> Non
         SimSceneValidationError, match=r'\(day number cannot exceed days in month\)'
     ):
         typed_scene({'random_seed': 1, key: '2008-02-31T12:00:00'})
+
+
+# ---- The Galileo camera's surface scale and optics cover ----
+
+
+def test_a_galileo_scene_without_a_filter_takes_the_clear_rate_at_jupiters_distance() -> None:
+    """With no filter or Sun distance, a signal of 1.0 deposits the CLEAR rate at Jupiter's mean."""
+    mean = table_distance_au('JUPITER').distance_au
+    dp = settings_for(_scene('gossi')).detector
+    assert dp.signal_full_scale_e == pytest.approx(
+        resolve_filter_throughput('gossi', 'CLEAR') * (5.2 / mean) ** 2
+    )
+
+
+def test_the_optics_cover_scales_the_surface_and_the_stars_by_the_report_ratio() -> None:
+    """Closing the cover multiplies VIOLET by Table 3-9 over Table 3-8: 0.2002 over 1.263."""
+    ratio = 0.2002 / 1.263
+    plain = settings_for(_scene('gossi', detector={'filter': 'VIOLET'})).detector
+    covered = settings_for(
+        _scene('gossi', detector={'filter': 'VIOLET', 'optics_cover': True})
+    ).detector
+    assert covered.signal_full_scale_e / plain.signal_full_scale_e == pytest.approx(
+        ratio, rel=1.0e-3
+    )
+    assert filter_star_flux_scale('gossi', 'VIOLET', optics_cover=True) == pytest.approx(
+        ratio * filter_star_flux_scale('gossi', 'VIOLET'), rel=1.0e-3
+    )
+
+
+@pytest.mark.parametrize(
+    ('instrument', 'detector', 'message'),
+    [
+        (
+            'coiss_nac',
+            {'optics_cover': False},
+            r"optics_cover is refused on instrument 'coiss_nac'",
+        ),
+        (
+            'gossi',
+            {'optics_cover': True, 'detector_model': 'vidicon'},
+            r'with the vidicon detector',
+        ),
+    ],
+    ids=['other-camera', 'vidicon-chain'],
+)
+def test_the_validator_refuses_the_optics_cover_where_it_has_no_effect(
+    instrument: str, detector: dict[str, Any], message: str
+) -> None:
+    """A camera without a stated cover refuses the key even open; the vidicon chain too."""
+    with pytest.raises(SimSceneValidationError, match=message):
+        validate_sim_params(_scene(instrument, detector=detector))

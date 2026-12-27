@@ -28,7 +28,7 @@ from spindoctor.sim.shared.ring_layout import (
 
 def _feature(kind: str, **keys: Any) -> RingFeatureEntry:
     """A feature of ``kind`` with tau 2 at orbit radius 10 px, plus ``keys``."""
-    feature: dict[str, Any] = {'kind': kind, 'tau': 2.0, 'orbit': {'a_px': 10.0}}
+    feature: dict[str, Any] = {'kind': kind, 'tau': 2.0, 'orbit': {'a_km': 10.0}}
     feature.update(keys)
     return typed_ring_feature(feature)
 
@@ -53,7 +53,7 @@ def _eccentric_ramp(side: str) -> RingFeatureEntry:
     A quarter turn from pericenter its orbit radius is 7.5 px, its linear part ends at
     11.5 px, and the widened orbit lies at 14 - 25/14, about 12.214 px.
     """
-    return _feature('ramp', width_px=4.0, side=side, orbit={'a_px': 10.0, 'ae_px': 5.0})
+    return _feature('ramp', width_km=4.0, side=side, orbit={'a_km': 10.0, 'ae_km': 5.0})
 
 
 def _cells(
@@ -118,7 +118,7 @@ def test_curved_pixel_cuts_each_segment_into_equal_cells() -> None:
 
 def test_ringlet_profile_is_sharp_at_both_ends() -> None:
     """A ringlet carries its full tau up to each edge and nothing past it."""
-    feature = _feature('ringlet', width_px=5.0)
+    feature = _feature('ringlet', width_km=5.0)
     radii = np.array([9.999, 10.0, 15.0, 15.001])
     tau = feature_tau(_layout(feature), radii, _bounds(feature, radii.size))
     np.testing.assert_array_equal(tau, [0.0, 2.0, 2.0, 0.0])
@@ -126,7 +126,7 @@ def test_ringlet_profile_is_sharp_at_both_ends() -> None:
 
 def test_ramp_profile_steps_only_at_its_tau_end() -> None:
     """An outward ramp rises linearly and drops straight to zero past its outer end."""
-    feature = _feature('ramp', width_px=4.0, side='out')
+    feature = _feature('ramp', width_km=4.0, side='out')
     radii = np.array([11.0, 14.0, 14.001])
     tau = feature_tau(_layout(feature), radii, _bounds(feature, radii.size))
     np.testing.assert_allclose(tau, [0.5, 2.0, 0.0], atol=1e-15)
@@ -148,13 +148,13 @@ def test_inward_ramp_breaks_at_its_step_and_its_linear_end() -> None:
 
 def test_wave_has_no_boundary() -> None:
     """A density wave is continuous at its launch radius."""
-    feature = _feature('wave', wavelength_px=4.0, density_wave_damping_px=8.0)
+    feature = _feature('wave', wavelength_km=4.0, density_wave_damping_km=8.0)
     assert feature_breakpoint_radii(_layout(feature), _bounds(feature, 1)) == []
 
 
 def test_ramp_slopes_across_its_band() -> None:
     """A ramp's optical depth changes between its inner and outer radii."""
-    feature = _feature('ramp', width_px=4.0)
+    feature = _feature('ramp', width_km=4.0)
     band = feature_sloped_band(_layout(feature), _bounds(feature, 1))
     assert band is not None
     np.testing.assert_allclose(
@@ -173,13 +173,13 @@ def test_eccentric_ramp_slopes_only_up_to_its_linear_end() -> None:
 
 def test_constant_kinds_have_no_sloped_band() -> None:
     """A ringlet's optical depth is constant between its edges."""
-    feature = _feature('ringlet', width_px=4.0)
+    feature = _feature('ringlet', width_km=4.0)
     assert feature_sloped_band(_layout(feature), _bounds(feature, 1)) is None
 
 
 def _structured_bounds(structure: FeatureStructure, lam: list[float]) -> FeatureBoundaries:
     """A ramp's radii at the longitudes ``lam``, with ``structure``'s weight."""
-    feature = _feature('ramp', width_px=4.0, side='out')
+    feature = _feature('ramp', width_km=4.0, side='out')
     orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
     outer = band_outer_orbit(
         feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o
@@ -227,7 +227,7 @@ def test_a_weighted_ramp_scales_its_slope_by_the_weight() -> None:
     """A clump of gain 1 doubles a ramp's rate at the clump's center."""
     clump = FeatureClump(lam=0.0, sigma=0.1, gain=1.0)
     bounds = _structured_bounds(FeatureStructure(clumps=(clump,)), [0.0, math.pi])
-    feature = _feature('ramp', width_px=4.0, side='out')
+    feature = _feature('ramp', width_km=4.0, side='out')
     band = feature_sloped_band(_layout(feature), bounds)
     assert band is not None
     np.testing.assert_allclose(band.rate, [2.0 * 2.0 / 4.0, 2.0 / 4.0], rtol=1e-12)
@@ -236,7 +236,7 @@ def test_a_weighted_ramp_scales_its_slope_by_the_weight() -> None:
 def test_a_weighted_feature_scales_its_tau_by_the_weight() -> None:
     """A clump of gain 1 doubles a ringlet's tau at its center."""
     clump = FeatureClump(lam=0.0, sigma=0.1, gain=1.0)
-    feature = _feature('ringlet', width_px=4.0)
+    feature = _feature('ringlet', width_km=4.0)
     orbit = ring_orbit(feature.orbit, km_per_pixel=1.0)
     outer = band_outer_orbit(
         feature, orbit, _layout(feature), km_per_pixel=1.0, prepare=lambda o: o

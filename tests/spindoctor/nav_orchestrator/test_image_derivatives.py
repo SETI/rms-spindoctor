@@ -394,84 +394,78 @@ def test_compute_all_image_derivatives_uses_default_config_when_none() -> None:
 
 
 def test_compute_all_image_derivatives_marks_no_edge_where_lost_lines_begin() -> None:
-    """Lost lines filled with 0.0 below 100 DN read lines do not make an edge there.
+    """Lost lines of 0.0 below 100 DN read lines do not make an edge there.
 
-    The rows and columns near the frame's border are left out, where the Sobel pass's
-    zero padding makes an edge of its own.
+    The rows and columns near the frame's border are left out, where the gradient is not
+    valid.
     """
     img = np.full((40, 40), 100.0)
     missing = np.zeros(img.shape, dtype=bool)
     missing[24:, :] = True
     img[missing] = 0.0
-    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, missing_mask=missing)
+    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=missing)
     assert not (edge_dt[18:30, 4:36] == 0.0).any()
 
 
 def test_compute_all_image_derivatives_stops_an_edge_at_lost_lines() -> None:
-    """The edges of a bright bar that runs into lost lines do not continue into them.
-
-    Read as the nearest read line, the lost lines repeat the bar's last line all the way
-    down, and its two edges with it.
-    """
+    """The edges of a bright bar that runs into lost lines do not continue into them."""
     img = np.zeros((40, 40))
     img[:, 16:24] = 100.0
     missing = np.zeros(img.shape, dtype=bool)
     missing[24:, :] = True
     img[missing] = 0.0
-    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, missing_mask=missing)
+    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=missing)
     assert not (edge_dt[26:37, 4:36] == 0.0).any()
-
-
-def test_compute_all_image_derivatives_fills_lost_lines_from_the_sensor_alone() -> None:
-    """Lost lines beside the zero padding of the extended frame are read as sensor data.
-
-    The last four lines of a 100 DN sensor inside an eight-pixel margin are lost.  The two
-    nearest the margin lie closer to it than to the last read line; read as the margin's
-    0.0, they would make a step two lines from the read data, which the smoothing carries
-    into it.
-    """
-    img = np.zeros((56, 56))
-    sensor = np.zeros(img.shape, dtype=bool)
-    sensor[8:48, 8:48] = True
-    img[sensor] = 100.0
-    missing = np.zeros(img.shape, dtype=bool)
-    missing[44:48, 8:48] = True
-    img[missing] = 0.0
-    _, edge_dt, _ = compute_all_image_derivatives(
-        img, image_noise_sigma=1.0, missing_mask=missing, sensor_mask=sensor
-    )
-    assert not (edge_dt[38:47, 12:44] == 0.0).any()
-
-
-def test_compute_all_image_derivatives_reads_true_gradient_beside_a_lost_line() -> None:
-    """A lost line inside a ramp leaves the gradient beside it at the ramp's own value.
-
-    The ramp rises 10 DN per line, which the Sobel-of-Gaussian pass reads as 80.  Read as
-    a copy of the line above, the lost line would make a half step that lifts the
-    gradient on the next line to about 90, above an edge threshold of 85.
-    """
-    img = np.repeat(100.0 + 10.0 * np.arange(40.0)[:, None], 40, axis=1)
-    missing = np.zeros(img.shape, dtype=bool)
-    missing[20, :] = True
-    img[missing] = 0.0
-    gradient, _, _ = compute_all_image_derivatives(
-        img, image_noise_sigma=21.25, missing_mask=missing
-    )
-    read_lines = [v for v in range(10, 31) if v != 20]
-    np.testing.assert_allclose(gradient[read_lines, 5:35], 80.0)
 
 
 def test_compute_all_image_derivatives_marks_no_edge_beside_a_lost_line_in_a_step() -> None:
     """A lost line inside a step leaves no edge on the read lines beside it.
 
-    The fill puts the lost line at the step's midpoint, where the gradient peaks.  Zeroing
-    that peak before the suppression would leave the lines on either side as local maxima,
-    so the suppression has to see the peak first.
+    The gradient is not valid within a pixel of the lost line, so the lines on either
+    side are not maxima of anything the suppression can compare.
     """
     img = np.zeros((40, 40))
     img[21:, :] = 100.0
     missing = np.zeros(img.shape, dtype=bool)
     missing[20, :] = True
     img[missing] = 0.0
-    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, missing_mask=missing)
+    _, edge_dt, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=missing)
     assert not (edge_dt[19:22, 4:36] == 0.0).any()
+
+
+def test_compute_all_image_derivatives_ignores_the_values_of_unread_pixels() -> None:
+    """Garbage at the unread pixels leaves every derivative bit-identical."""
+    rng = np.random.default_rng(3)
+    img = np.zeros((48, 48))
+    img[:, 20:30] = 100.0
+    img += rng.normal(0.0, 1.0, img.shape)
+    unread = np.zeros(img.shape, dtype=bool)
+    unread[30:34, :] = True
+    unread[:, :6] = True
+    reference = compute_all_image_derivatives(
+        np.where(unread, 0.0, img), image_noise_sigma=1.0, unread_mask=unread
+    )
+    for garbage in (rng.normal(0.0, 1.0e6, img.shape), 1.0e12, -1.0e12, np.nan, np.inf, -np.inf):
+        garbled = compute_all_image_derivatives(
+            np.where(unread, garbage, img), image_noise_sigma=1.0, unread_mask=unread
+        )
+        for got, want in zip(garbled, reference, strict=True):
+            assert np.array_equal(got, want)
+
+
+def test_compute_all_image_derivatives_gives_no_gradient_beside_an_unread_pixel() -> None:
+    """The gradient is 0.0 within a pixel of an unread one, where its stencil is not read."""
+    img = np.repeat(10.0 * np.arange(40.0)[:, None], 40, axis=1)
+    unread = np.zeros(img.shape, dtype=bool)
+    unread[20, :] = True
+    gradient, _, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=unread)
+    assert not gradient[19:22, 5:35].any()
+
+
+def test_compute_all_image_derivatives_recovers_the_ramp_gradient_away_from_an_unread_row() -> None:
+    """Away from an unread row the gradient is the ramp's own: 8 times its 10 DN per row."""
+    img = np.repeat(10.0 * np.arange(40.0)[:, None], 40, axis=1)
+    unread = np.zeros(img.shape, dtype=bool)
+    unread[20, :] = True
+    gradient, _, _ = compute_all_image_derivatives(img, image_noise_sigma=1.0, unread_mask=unread)
+    assert np.allclose(gradient[6:14, 5:35], 80.0, atol=1.0e-2)

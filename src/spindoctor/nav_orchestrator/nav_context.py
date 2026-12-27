@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -50,11 +51,11 @@ class NavContext:
             were detected.
         missing_data_mask_ext: ``True`` where a sensor pixel carries the
             instrument's missing-data marker, as lost lines and dropped packets
-            do.  ``image_ext`` holds 0.0 there, whether or not a source-image
-            filter runs; the filter reads these pixels as filled from the read
-            pixels around them.  The 0.0 is not a measurement, so a technique
-            that reads pixel values leaves these pixels out.  The extfov padding
-            is ``False``.
+            do, and the pixels outside the frame's commanded window, which the
+            product does not carry.  ``image_ext`` holds 0.0 there, whether or not a
+            source-image filter runs; the filter leaves these pixels out of its sums.
+            The 0.0 is not a measurement, so a technique that reads pixel values leaves
+            these pixels out.  The extfov padding is ``False``.
         image_classifier: The image-quality classifier's verdict.
         image_gradient_ext: Optional shared Sobel-of-Gaussian magnitude
             (computed once, reused by every DT-based technique).
@@ -105,6 +106,20 @@ class NavContext:
     pre_filter_applied: NavFilterSpec | None = None
     fit_camera_rotation: bool = False
     max_rotation_deg: float = 5.0
+
+    @cached_property
+    def unread_mask_ext(self) -> NDArrayBoolType:
+        """Return ``True`` where a pixel was not measured.
+
+        That is a missing sensor pixel (``missing_data_mask_ext``) or a pixel that is not on
+        the sensor at all (outside ``sensor_mask_ext``: the extended-FOV padding or the
+        exterior of a commanded window).  A fit that must not read fill values ignores
+        the pixels this mask selects.  The mask is built on first use and kept: the context
+        is immutable, and ``dataclasses.replace`` gives a new context that builds its own.
+        """
+        missing: NDArrayBoolType = np.asarray(self.missing_data_mask_ext, bool)
+        off_sensor: NDArrayBoolType = ~np.asarray(self.sensor_mask_ext, bool)
+        return missing | off_sensor
 
     def with_prior(
         self,

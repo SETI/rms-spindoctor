@@ -1,8 +1,8 @@
 {
-  "confidence": 0.8698908460275095,
+  "confidence": 0.8983803641440572,
   "confidence_rank": "high",
-  "offset_du_px": 1.396557349372125,
-  "offset_dv_px": 1.028269883847182,
+  "offset_du_px": 1.398781401141811,
+  "offset_dv_px": 1.036794427581373,
   "scene_name": "spoked_sheet",
   "status": "success"
 }

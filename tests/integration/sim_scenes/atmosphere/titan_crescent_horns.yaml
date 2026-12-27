@@ -19,9 +19,9 @@ bodies:
     center_v: 130.0
     center_u: 130.0
     range_km: 5049000.0
-    semi_a_px: 85.0
-    semi_b_px: 85.0
-    semi_c_px: 85.0
+    semi_a_km: 2575.013225298957
+    semi_b_km: 2575.013225298957
+    semi_c_km: 2575.013225298957
     atmosphere:
       haze_model: titan
 sun:

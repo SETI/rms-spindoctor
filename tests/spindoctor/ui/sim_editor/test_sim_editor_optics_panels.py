@@ -281,17 +281,6 @@ def test_a_loaded_spk_error_block_saves_unchanged(model: Any) -> None:
     assert saved['spk_error'] == block
 
 
-def test_a_body_without_a_range_shows_its_refusal_in_the_spk_panel(model: Any) -> None:
-    """A body whose range the ephemeris error needs shows the rule in the ephemeris panel."""
-    body = {'semi_a_px': 20.0, 'semi_b_px': 15.0}
-    model.apply_scene({**_COISS_NAC, 'bodies': [body]})
-    model._spk_error_panel.controls.rows['reference_range_km'].set_check.setChecked(True)
-    model.display.update_image()
-    assert model._spk_error_panel.refusal.text() == (
-        'bodies[0].range_km: required when spk_error is set'
-    )
-
-
 def test_a_refused_scene_classifies_the_stray_light_keys_by_its_model(model: Any) -> None:
     """A stray light model changed to radial frees its center under an unrelated refusal."""
     scene = {**_COISS_NAC, 'size_v': -1, 'optics': {'stray_light': {'model': 'radial'}}}

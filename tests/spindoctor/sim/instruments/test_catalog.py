@@ -272,9 +272,9 @@ def test_a_camera_added_as_an_entry_uses_its_detector_values(fictional_camera: s
         params.bias_dn,
         params.saturation_dn,
         params.full_well_dn,
-        params.signal_full_scale_frac,
+        params.vidicon_dn_per_if,
         params.missing_data_rate,
-    ) == (10.0, 5000.0, 4500.0, 0.25, 0.125)
+    ) == (10.0, 5000.0, 4500.0, 0.25 * 4500.0, 0.125)
 
 
 def test_a_camera_added_as_an_entry_scales_its_signal_by_the_filter(
@@ -286,7 +286,7 @@ def test_a_camera_added_as_an_entry_scales_its_signal_by_the_filter(
     the red filter's 5000 e-/s.
     """
     params = settings_for(_fictional_scene(fictional_camera)).detector
-    expected = params.signal_full_scale_frac * 20000.0 / 5000.0
+    expected = params.vidicon_dn_per_if / params.full_well_dn * 20000.0 / 5000.0
     assert params.exposure_ref_sec == pytest.approx(expected)
 
 

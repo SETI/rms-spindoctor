@@ -50,11 +50,9 @@ underscore of ``**_kwargs`` marks every other keyword argument as unused.
 
 The host records ``obs.image_url``, the absolute source URL, from which the
 published image name is taken. Beyond the host call ``from_file`` reads the
-flat ``galileo_ssi`` config section and resolves the extended-FOV margin. The
-margin resolution carries an ``isinstance(..., dict)`` branch for a size-keyed
-table, but this instrument's configured value is a plain list, so that branch
-is dead code here; it carries a TODO saying the branch belongs somewhere
-shared.
+flat ``galileo_ssi`` config section and resolves the extended-FOV margin for the
+image's height with
+:meth:`~spindoctor.config.sections_camera.CameraBlock.extfov_margin_for`.
 
 There is no calibration step. The PDS3 archive holds no I/F-calibrated Galileo
 SSI product, and the navigation pipeline treats image brightness
@@ -134,8 +132,9 @@ observation reads ``config.camera_block('galileo_ssi')``.
 Nothing departs from the common raw-DN schema: ``data_units: raw_dn``, a full
 ``noise`` block, a full ``image_quality_thresholds`` block with a
 ``saturation_threshold_dn``, a ``source_image_filter`` and a ``mag_offset``
-table. ``extfov_margin_vu`` is a bare ``[350, 350]`` rather than a size-keyed
-table.
+table. ``extfov_margin_vu`` is keyed by image height, ``{400: [175, 175], 800: [350,
+350]}``: a summed frame's pixel covers twice the angle of a full frame's, so the search
+reaches the same angle on the sky in both.
 
 Placeholder values, carrying inline ``# PLACEHOLDER`` markers: ``blank_max_dn``,
 ``noisy_threshold_dn``, and the ``mag_offset_table`` entry. Only
@@ -145,9 +144,14 @@ this file.
 
 A summed frame (AI8 or HIS) is a 400 x 400 image, and the host gives it a 400 x 400
 field of view even with ``full_fov=True``. Every other format is 800 x 800. A frame's
-cutout window can leave part of its array unread. The image classifier's
-``max_missing_frac_clean`` counts only the missing pixels outside lines left wholly
-unread, so those lines do not count against it.
+cutout window can leave part of its array unread. The label's ``CUT_OUT_WINDOW`` item gives
+the window as the first line, the first sample, the number of lines, and the number of
+samples, counted from 1 in the frame's own array (400 x 400 for a summed format), and
+:meth:`~spindoctor.obs.obs_inst_galileo_ssi.ObsGalileoSSI.extfov_window_mask` turns it
+into the frame's sensor mask. A label without the item describes a whole frame. The image
+classifier's ``max_missing_frac_clean`` counts only the missing pixels inside the window
+and outside lines left wholly unread, so the unsent area and those lines do not count
+against it, and the techniques treat the unsent area as missing.
 
 ``fit_camera_rotation: false``, commented in place. The residuals it declines
 to fit are real; :doc:`/dev_guide/dev_guide_rotation` carries the reasoning.
@@ -209,8 +213,8 @@ take the calibration documents' values, and their stars are left out of the fits
   (+-0.14 mag), times the 38.7 electrons per DN of 10K, and a color term of
   -0.41 +- 0.14. A star of the default class, G0 (B-V 0.59), gets 7.7e6 DN per second.
   Klaasen et al. (1999) give an absolute response that predicts 5.9e6 DN per second.
-  The rate is the 1992 frames' scale. The 1990 frames read 0.4 to 1.7 mag fainter at
-  the same settings, and the cause is not known.
+  The rate is the 1992 frames' scale. The 1990 frames, taken through the camera's dust
+  cover, read 1.46 mag fainter at the same settings (see **Aperture cover** below).
 - A redder star reads brighter than its V, because the camera's clear band reaches well
   into the near infrared. Without the color term the stars scatter by 0.55 mag about
   the fit and rise 0.19 mag for each magnitude of B-V. With it they scatter by 0.36 mag
@@ -236,21 +240,46 @@ On the 28 held-out frames, the second-faintest star detected lies a median 0.20 
 past the predicted dimmest visible star, with a spread from 0.23 mag inside the limit
 to 1.28 mag past it. One DN per readout mode at every gain state gave a median of 0.86
 mag, and 1.6 mag on the frames taken at 100K, where a DN holds about nine times the
-electrons. That figure does not allow for the 1990 frames, whose stars read 0.4 to 1.7
-mag fainter than the 1992 scale the limit follows.
+electrons. That figure was measured before the 1990 frames' cover was allowed for, when
+their stars read 0.4 to 1.7 mag fainter than the 1992 scale the limit followed.
 
 ``star_min_usable_vmag`` is 0.0: no bright-end cutoff, and saturated stars are
 handled downstream.
 
+**Aperture cover.** The camera flew with a deployable quartz dust cover over its front
+aperture, kept in place until just before the Gaspra encounter (NSSDCA experiment
+1989-084B-10, after Belton et al. 1992; Helfenstein et al. 1993, LPSC XXIV, 635). The
+stars of the 1990 frames, taken with the cover on, read 1.46 mag fainter than those of
+1992 at the same settings: through CLEAR at 10K, a median zero point of -15.35 over 51
+stars on 6 frames against -16.82 over 265 stars, the same within a weak check through
+RED. The ground calibration measured the camera with its protective optics cover on, and
+through CLEAR at gain state 2 it gives 0.3874 of the cover-off sensitivity, 1.03 mag
+(:ref:`Optics cover <gossi-optics-cover>` below). The calibration report says early flight
+data may be taken with the cover still in place, so its cover is most likely the flight
+cover, but the stars read 0.43 mag fainter than the ground ratio predicts. Dust collected
+on the cover in flight, which Helfenstein et al. report as blemishes on the Earth-1
+frames, may account for some of the difference; the cause is not established. The
+navigator follows the stars: ``star_photometry.aperture_cover`` gives the transmission they
+measure, 0.2606 (:math:`10^{-0.4 \times 1.46}`), and an end time of 1991-10-28, the start
+of the Gaspra encounter's attitude kernels. A frame whose exposure starts before the end
+time has its predicted star signal multiplied by the transmission, which makes its limit
+1.46 mag brighter. No source gives the date the cover came off, but no kernel gives the
+pointing of a frame between 1990-12-17 and the end time, so the choice of date within that
+interval affects none of the frames that can be navigated.
+
 **PSF.** The navigator's star sigma is ``star_photometry.psf_sigma`` for the frame's
-readout mode, in that frame's own pixels. On a full frame it is 0.65 px: the
-median Gaussian sigma of 520 unsaturated stars on 76 full frames (16th to 84th
-percentile 0.41 to 1.09). A star's core is about 0.4 px across and 1.0 px along the
-direction of smear. Klaasen et al. (1999) give a line-spread FWHM of 1.39 px through
-CLEAR, a sigma of 0.59. On a summed frame it is 0.40 px, the median of 21 unsaturated
-stars on 9 summed frames (16th to 84th percentile 0.28 to 0.54). The camera block's
-own ``star_psf_sigma`` holds the full-frame value for the simulator, which reads it
-there and takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
+readout mode, in that frame's own pixels. On a full frame it is 0.40 px, the static
+optics core measured across the lines: the median of unsaturated, isolated stars on the
+0.1 s full frames, whose width across the lines stays 0.34 to 0.45 px at every exposure.
+Image motion along the lines widens a star on longer exposures by an amount that differs
+from frame to frame, compact on some 0.8 s frames and a streak of 8 to 10 px on others,
+and the width leaves it out: the star model measures that motion from the image as a
+smear (:doc:`/dev_guide/dev_guide_navigation_models_star`). Klaasen et al. (1999) give a
+line-spread FWHM of 1.39 px through CLEAR, a sigma of 0.59. On a summed frame it is
+0.40 px, the median of 21 unsaturated stars on 9 summed frames (16th to 84th percentile
+0.28 to 0.54). The camera block's
+own ``star_psf_sigma`` is the simulator's full-frame width, 0.65 px, which the navigator
+does not read; the simulator takes half of it on a simulated summed frame. ``star_psf_sizes`` is a single
 ``100: [7, 7]``, so every star gets a 7x7 cutout regardless of magnitude.
 
 **Magnitude offsets.** ``fallback_combo`` is ``'CL'`` and the table carries one
@@ -553,12 +582,134 @@ The frames, by sequence:
 * Ganymede, 2001-05-25: C0605087600R, C0605087900R, and C0605088200R.
 * Callisto, 2001-05-26: C0605271600R, C0605271900R, and C0605272200R.
 
-The entry does not state ``filters.reference_sun_distance_au``. A scene renders the 5.2
-AU rate at any Sun distance, and a scene that does not set a filter keeps the detector
-block's nominal scale, ``signal_full_scale_e`` over ``exposure_ref_sec``, 2.7e5 e-/s per I/F.
-The Venus and Earth frames of 1990 were taken through the optics cover, which the
-report's Table 3-9 puts at 0.39 of the ``CLEAR`` value; the simulator does not model
-the cover.
+**Sun distance.** The entry states ``filters.reference_sun_distance_au`` as 5.2 AU, the
+range for which Table 3-8 gives its values ("for solar illumination at a range of 5.2
+A.U."). A surface at another distance collects the table rate times the square of the
+ratio of 5.2 AU to its distance. A scene that does not set a filter takes the ``CLEAR``
+entry. A scene states its distance with ``sun.distance_au``, or selects a body with
+``sun.distance_body`` and takes that body's heliocentric distance. A scene that leaves
+out both takes Jupiter's, the entry's ``filters.default_sun_distance_body``, from SPICE at
+the scene's ``time`` when the scene states one and oops has the ephemeris loaded, and
+otherwise the mean in ``sun_distances.json``, 5.106 AU. Because the table and the Sun
+distance set the surface scale, the entry leaves out ``signal_full_scale_e`` and
+``exposure_ref_sec``, and a scene may not set ``detector.exposure_ref_sec`` or
+``detector.signal_full_scale_frac``. A scene without a filter at 5.2 AU deposits
+1.21e7 e-/s per I/F, the ``CLEAR`` entry.
+
+.. _gossi-optics-cover:
+
+**Optics cover.** The report states that all the ground calibration was taken with the
+protective optics cover off, and that "early flight data may be taken with the cover
+still in place" (report page 27). Table 3-9 on report page 28, "SSI Sensitivity in
+Radiometric Units with Optics Cover On (gain state 2)", gives the same quantity as Table
+3-8 with the cover on:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Filter
+     - Table 3-8, cover off (DN/ms)
+     - Table 3-9, cover on (DN/ms)
+     - Cover on over cover off
+   * - ``CLEAR``
+     - 32.16
+     - 12.46
+     - 0.3874
+   * - ``GREEN``
+     - 5.092
+     - 2.063
+     - 0.4051
+   * - ``RED``
+     - 5.375
+     - 2.336
+     - 0.4346
+   * - ``VIOLET``
+     - 1.263
+     - 0.2002
+     - 0.1585
+   * - ``IR-7270``
+     - 0.4311
+     - 0.1913
+     - 0.4437
+   * - ``IR-7560``
+     - 0.7373
+     - 0.3259
+     - 0.4420
+   * - ``IR-8890``
+     - 0.1233
+     - 0.04817
+     - 0.3907
+   * - ``IR-9680``
+     - 0.1124
+     - 0.03466
+     - 0.3084
+
+The entry's ``filters.optics_cover_factor`` holds the last column. A scene sets
+``detector.optics_cover: true`` to close the cover. The key multiplies the surface rate
+of the scene's filter (the ``CLEAR`` entry when the scene sets none) by its factor, and
+the star zero point by the same factor, since the cover dims every source. A scene that
+leaves the key out, or sets it to false, renders with the cover off. A camera whose entry
+leaves out ``filters.optics_cover_factor`` refuses the key, and so does a scene that
+renders this camera through the vidicon chain. The
+entry does not say which frames of the mission were taken with the cover closed, so a
+scene for such a frame sets the key. A closed cover dims a ``CLEAR`` star by 1.03 mag,
+and the 1990 cruise frames were taken with the cover on (see **Aperture cover** above).
+
+.. _gossi-filter-wavelengths:
+
+**Filter wavelengths.** ``effective_wavelength_nm`` states each filter's center
+wavelength, used by the simulator to choose a body's measured Minnaert curve by the
+nearest wavelength (see :ref:`the simulator guide <sim-minnaert-curves>`). The source is
+the instrument catalog of the volume GO_0001, ``CATALOG/INST.CAT``, whose "Filters"
+section gives each filter's ``MINIMUM_WAVELENGTH``, ``CENTER_FILTER_WAVELENGTH``, and
+``MAXIMUM_WAVELENGTH`` in microns. The catalog spells four filters by their band, and
+the entry's names are the label's ``FILTER_NAME`` spellings, matched here by wavelength:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Catalog name
+     - Limits (micron)
+     - Center (nm)
+   * - ``CLEAR``
+     - ``CLEAR``
+     - 0.38 to 0.82
+     - 611
+   * - ``VIOLET``
+     - ``VIOLET``
+     - 0.38 to 0.43
+     - 404
+   * - ``GREEN``
+     - ``GREEN``
+     - 0.53 to 0.59
+     - 559
+   * - ``RED``
+     - ``RED``
+     - 0.64 to 0.70
+     - 671
+   * - ``IR-7270``
+     - ``METHANE7270``
+     - 0.729 to 0.739
+     - 734
+   * - ``IR-7560``
+     - ``CONTINUUM``
+     - 0.747 to 0.765
+     - 756
+   * - ``IR-8890``
+     - ``METHANE8890``
+     - 0.779 to 0.895
+     - 887
+   * - ``IR-9680``
+     - ``INFRARED``
+     - 0.96 to 1.0
+     - 986
+
+The catalog lists only the center wavelength of each filter, not an effective
+wavelength. The catalog prints the lower limit of
+``METHANE8890`` as 0.779, which is far below its center. Every filter of the table has a
+value, and a scene without a filter takes the ``CLEAR`` value, 611 nm, which lies
+nearest the 633.8 nm curve of Saturn's row in the albedo table.
 
 **Distortion residuals.**
 ``{k1: -3.47e-04, k2: 1.72e-03, nonradial_rms_px: 0.0}``, measured by the
@@ -680,10 +831,12 @@ the measured sky noise of 0.96 DN in place of the catalog's read noise.
   105 DN, because the real Europa brightens toward its limb more than the law does.
   On a Lambert surface it lands 0.16 to 0.18 px off with the twist, and 0.04 px
   off without it. The scene takes about 20 seconds to navigate, because the search
-  window reaches 350 px.
+  window reaches 350 px. It is exposed for 2.15 ms, because the clear filter's rate
+  at 5.2 AU saturates a disc of that brightness at 0.1 s.
 
 **Mixed-defect guard scene.** ``gossi_ict_moon`` in the ``mixed_defects`` scene
-class (see :ref:`sim-mixed-defects`) is a full frame of a moon 400 px across with
+class (see :ref:`sim-mixed-defects`) is a full frame, exposed for 3.4245 ms, of a moon
+400 px across with
 the camera's chain and its fitted cosmic rays on, lossy compression, and a band of
 lost 8-line compression slices. In the metadata indexes of GO_0017, GO_0019, and
 GO_0023, 1,318 of 1,865 frames use the camera's lossy codec, at a median
@@ -782,9 +935,6 @@ Open items
   frames read ``IR-8890`` and ``IR-9680`` about 1.5 times brighter, and ``IR-7560``
   about 1.14 times brighter, relative to ``GREEN`` (see :ref:`the filter throughputs
   <gossi-filter-throughputs>`).
-* The simulator's filter table holds at 5.2 AU and does not scale with the Sun distance.
-  A scene that does not set a filter renders at 2.7e5 e-/s per I/F, 1/45 of the ``CLEAR``
-  entry and 1/7 of the ``GREEN`` entry.
 * ``from_file`` carries a TODO saying the extended-FOV margin branch belongs
   somewhere shared.
 * The simulator's PSF wing is not determined by the 1992 star frames, and the

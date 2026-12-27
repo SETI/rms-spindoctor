@@ -777,18 +777,14 @@ class Scene(IdealizedScene):
     )
 
     def __post_init__(self) -> None:
-        """Refuse another format version, a missing range, an outlier draw, a stray planet.
+        """Refuse another format version, an outlier draw, a stray planet.
 
-        The parallax a planted ``spk_error`` gives an object scales as
-        ``reference_range_km / range_km``.  Every body therefore needs a ``range_km`` when the
-        scene sets ``spk_error``.  A ring system always states its range.  The scene's own
-        draw is checked against the band that leaves its outliers out.  It cannot be one
-        of them.
+        The scene's own draw is checked against the band that leaves its outliers out.  It
+        cannot be one of them.
 
         Raises:
             RuleError: If the scene is in another format version, an outlier draw uses
-                the scene's own ``random_seed`` or the seed used by its detector noise, or
-                ``spk_error`` is set and a body lacks a ``range_km``, or
+                the scene's own ``random_seed`` or the seed used by its detector noise,
                 the ring planet breaks a rule of :func:`_check_ring_planet`, a scene that forces
                 the orthographic projection has a navigable ring feature, or a body named
                 TITAN is a polyhedral mesh.
@@ -799,15 +795,6 @@ class Scene(IdealizedScene):
         _check_ring_projection(self)
         _check_titan_shape(self)
         self._check_drawn_populations()
-        if self.spk_error is None:
-            return
-        for index, body in enumerate(self.bodies or ()):
-            if body.range_km is None:
-                raise RuleError(
-                    'required when spk_error is set',
-                    at=('bodies', index, 'range_km'),
-                    reads=('spk_error', ('bodies', index, 'range_km')),
-                )
 
     def _check_drawn_populations(self) -> None:
         """Refuse a population whose drawn clumps or kinks break a rule of the feature.
@@ -870,12 +857,12 @@ def _angle_gap_deg(a_deg: float, b_deg: float) -> float:
 
 
 def _check_titan_shape(scene: Scene) -> None:
-    """Refuse a body that the navigator sees as a TITAN polyhedral mesh.
+    """Refuse a navigable body named TITAN that is drawn as a polyhedral mesh.
 
     The navigator's haze model takes Titan's radius, its center, and its sunward axis from
-    oops. Oops holds only ellipsoids. A mesh lacks a single radius for the haze
-    envelope to extend from. The check reads each body as the navigator is given it, so
-    a ``nav_override`` that renames a body to TITAN or turns TITAN into a mesh counts.
+    oops, where every body is an ellipsoid. A mesh has no haze layer, so a mesh drawn
+    as Titan would be navigated for a haze it lacks. The check reads each body's name as
+    the navigator is given it, so a ``nav_override`` that renames a body to TITAN counts.
 
     Parameters:
         scene: The scene.
@@ -885,58 +872,46 @@ def _check_titan_shape(scene: Scene) -> None:
             ``shape_model`` ``polyhedral_mesh``.
     """
     for index, body in enumerate(scene.bodies or ()):
-        view = _navigator_identity(index, body)
-        if view is None:
+        name = _navigator_name(index, body)
+        if name is None:
             continue
-        name, shape_model, shape_at = view
-        if name.upper() == 'TITAN' and shape_model == 'polyhedral_mesh':
+        if name.upper() == 'TITAN' and body.shape_model == 'polyhedral_mesh':
             raise RuleError(
                 'is named TITAN, whose haze envelope extends from one radius. Titan is an '
-                'ellipsoid. A polyhedral mesh lacks such a radius',
-                at=shape_at,
+                'ellipsoid. A polyhedral mesh has no haze',
+                at=('bodies', index, 'shape_model'),
                 reads=(
                     ('bodies', index, 'name'),
                     ('bodies', index, 'shape_model'),
                     ('bodies', index, 'nav_override', 'name'),
-                    ('bodies', index, 'nav_override', 'shape_model'),
                 ),
             )
 
 
-def _navigator_identity(
-    index: int, body: Body
-) -> tuple[str, str | None, tuple[str | int, ...]] | None:
-    """A body's name and shape model as the navigator is given them.
+def _navigator_name(index: int, body: Body) -> str | None:
+    """A body's name as the navigator is given it.
 
     Parameters:
         index: The body's position in the scene's list.
         body: The body.
 
     Returns:
-        None for a body withheld from the navigator, else its name and shape model after
-        its ``nav_override``, and the key at which its shape model is set.
+        None for a body withheld from the navigator, else its name after its
+        ``nav_override``.
     """
     if body.navigable is False:
         return None
     override = body.nav_override
-    name = body.name_at(index)
-    shape_model = body.shape_model
-    shape_at: tuple[str | int, ...] = ('bodies', index, 'shape_model')
-    if override is not None:
-        if override.name is not None:
-            name = override.name
-        if override.shape_model is not None:
-            shape_model = override.shape_model
-            shape_at = ('bodies', index, 'nav_override', 'shape_model')
-    return name, shape_model, shape_at
+    if override is not None and override.name is not None:
+        return override.name
+    return body.name_at(index)
 
 
 def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
-    """Refuse a ring planet that the navigator is not given as an ellipsoid of that name.
+    """Refuse a ring planet withheld from the navigator under that name.
 
-    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld,
-    renamed, or turned into a mesh by its ``nav_override`` leaves a navigable ring feature
-    without a model.
+    The navigator's ring plane belongs to the planet it is given.  A planet that is withheld
+    or renamed by its ``nav_override`` leaves a navigable ring feature without a model.
 
     Parameters:
         index: The planet's position in the scene's list.
@@ -944,32 +919,24 @@ def _check_navigator_planet(index: int, body: Body, planet: str) -> None:
         planet: The ring system's planet name.
 
     Raises:
-        RuleError: If the planet is withheld from the navigator, or its name or shape
-            model after its ``nav_override`` is not the ring planet's name or an ellipsoid.
+        RuleError: If the planet is withheld from the navigator, or its name after its
+            ``nav_override`` is not the ring planet's name.
     """
     at_planet = ('ring_system', 'planet')
-    view = _navigator_identity(index, body)
-    if view is None:
+    name = _navigator_name(index, body)
+    if name is None:
         raise RuleError(
             'the ring planet is given to the navigator, so navigable is not false: a navigable '
             'ring feature has no ring model without it',
             at=('bodies', index, 'navigable'),
             reads=(at_planet, ('ring_system', 'features'), ('bodies', index, 'navigable')),
         )
-    name, shape_model, shape_at = view
     if name.upper() != planet.upper():
         raise RuleError(
             f'the ring planet is named {planet!r} for the navigator too, so nav_override.name '
             f'does not rename it; got {name!r}',
             at=('bodies', index, 'nav_override', 'name'),
             reads=(at_planet, ('bodies', index, 'name')),
-        )
-    if value_or(shape_model, 'ellipsoid') != 'ellipsoid':
-        raise RuleError(
-            'the ring planet is an ellipsoid for the navigator too, so nav_override.shape_model '
-            'does not make it a mesh',
-            at=shape_at,
-            reads=(at_planet, ('bodies', index, 'shape_model')),
         )
 
 
@@ -1008,16 +975,16 @@ def _check_ring_planet(scene: Scene) -> None:
     an ellipsoid body at that center and range, with its pole on the ring pole (its
     sub-observer latitude the opening angle toward the observer, and its in-plane
     rotation 180 degrees minus the node angle), an equator that is a circle
-    (``semi_c_px`` equal to ``semi_b_px``).
+    (``semi_c_km`` equal to ``semi_b_km``).
 
     Parameters:
         scene: The scene.
 
     Raises:
-        RuleError: If a ring system leaves out its planet or its range, or its planet is not
+        RuleError: If a ring system leaves out its planet, or its planet is not
             one of the scene's bodies, breaks one of these conditions, differs from
             ``closest_planet``, or, with a navigable ring feature, is not given to the
-            navigator as an ellipsoid of that name.
+            navigator under that name.
     """
     ring_system = scene.ring_system
     if ring_system is None:
@@ -1080,24 +1047,18 @@ def _check_ring_planet(scene: Scene) -> None:
                 f'is centered on the ring system, at {ring_center[axis]!r}; got {center!r}',
                 ('ring_system', 'geometry', key),
             )
-    if ring_system.range_km is None:
-        raise RuleError(
-            'is required when the ring system has a planet, which stands at its range',
-            at=('ring_system', 'range_km'),
-            reads=(at_planet, ('ring_system', 'range_km')),
-        )
     if body.range_km != ring_system.range_km:
         refuse(
             'range_km',
             f'stands at the ring system range_km, {ring_system.range_km!r}; got {body.range_km!r}',
             ('ring_system', 'range_km'),
         )
-    _, semi_b, semi_c = body.semi_axes_px()
+    _, semi_b, semi_c = body.semi_axes_km()
     if abs(semi_c - semi_b) > _PLANET_TOLERANCE * semi_b:
         refuse(
-            'semi_c_px',
-            f'has a circular equator, so semi_c_px equals semi_b_px ({semi_b!r}); got {semi_c!r}',
-            ('bodies', index, 'semi_b_px'),
+            'semi_c_km',
+            f'has a circular equator, so semi_c_km equals semi_b_km ({semi_b!r}); got {semi_c!r}',
+            ('bodies', index, 'semi_b_km'),
         )
     opening = float(geometry.opening_deg_obs)
     latitude = float(value_or(body.sub_observer_lat_deg, 0.0))
@@ -1113,7 +1074,7 @@ def _check_ring_planet(scene: Scene) -> None:
             'sub_observer_lon_deg',
             'has a circular equator whose frame the ring plane sets, so sub_observer_lon_deg '
             f'is 0; got {body.sub_observer_lon_deg!r}',
-            ('bodies', index, 'semi_b_px'),
+            ('bodies', index, 'semi_b_km'),
         )
     rotation = float(value_or(body.rotation_z, 0.0))
     wanted = (180.0 - float(value_or(geometry.node_deg, 0.0))) % 360.0

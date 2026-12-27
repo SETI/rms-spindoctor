@@ -28,6 +28,14 @@ def test_frame_dynamic_range_near_floor_fraction() -> None:
     assert 0.0 < stats.frac_near_floor < 0.5
 
 
+def test_a_frame_without_a_noise_sigma_takes_the_band_of_its_robust_sigma() -> None:
+    """With a NaN sigma the band is 1.4826 times the median absolute deviation of the pixels."""
+    image = np.tile(np.arange(100.0), (10, 1))
+    band = 1.4826 * 25.0
+    stats = frame_dynamic_range(image, saturation_level=1000.0, noise_sigma=float('nan'))
+    assert stats.frac_near_floor == pytest.approx((np.floor(1.0 + band) + 1) / 100.0)
+
+
 def test_frame_dynamic_range_percentile_count() -> None:
     """One percentile value per configured level."""
     stats = frame_dynamic_range(np.arange(100.0), saturation_level=99.0, noise_sigma=0.0)

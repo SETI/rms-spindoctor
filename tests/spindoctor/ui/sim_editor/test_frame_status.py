@@ -189,7 +189,7 @@ def test_summary_states_the_orchestrator_verdict(name: str, image_class: str, ph
 
 
 def test_empty_vgiss_summary_reads_the_sky_residual() -> None:
-    """An empty vgiss frame reads its 1.5 DN sky residual and no marker pixel."""
+    """An empty vgiss frame reads its sky residual in I/F and no marker pixel."""
     img, _ = render_scene(_empty_scene('vgiss_1_nac'))
     summary = frame_units_summary(img, resolve_sim_inst_config(DEFAULT_CONFIG, 'vgiss_1_nac'))
     assert summary == 'I/F 0.01176 to 0.01176'

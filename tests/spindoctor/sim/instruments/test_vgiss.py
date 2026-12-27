@@ -72,9 +72,10 @@ _VOYAGER_OPTICAL_KEYS = (
     ('detector', 'bias_dn'),
     ('detector', 'saturation_dn'),
     ('detector', 'full_well_dn'),
-    ('detector', 'signal_full_scale_frac'),
+    ('detector', 'vidicon', 'dn_per_s_per_if'),
+    ('detector', 'vidicon', 'reference_sun_distance_au'),
     ('detector', 'quantization'),
-    ('detector', 'calibrated_sky_if'),
+    ('detector', 'vidicon', 'calibrated_sky_dn'),
     ('artifact_modes', 'shape_defaults', 'banding'),
     ('artifact_modes', 'shape_defaults', 'beam_bend'),
     ('artifact_modes', 'shape_defaults', 'residual_image'),
@@ -106,37 +107,32 @@ def test_the_bare_vgiss_name_is_not_an_instrument() -> None:
         load_instrument_catalog().entry('vgiss')
 
 
-# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames (#1259), carried
-# to GEOMED pixels through the archive's resample, bilinear blur included: the core sigma
-# and the wing fraction with their formal errors, and the wing's r0 and n, which the fit
-# holds (r0 is 2 raw pixels in GEOMED pixels).  The narrow angle fit uses 12 images of 6
-# stars, the wide angle fit 215 images of 57 stars.
-_VGISS_2_NAC_FIT_SIGMA_PX, _VGISS_2_NAC_FIT_SIGMA_ERR_PX = 0.946, 0.003
-
-
+# Each Voyager 2 camera's kernel is its fit to real stars on RAW frames, carried to GEOMED
+# pixels through the archive's resample at the frame's median stretch, bilinear blur
+# included: the core's two sigmas and angle (#1319) and the wing fraction with their
+# errors, and the wing's r0 and n.  The narrow angle wing is the fit to 12 images of 6 stars
+# (#1259), with r0 and n held, and the wing measured on 15 stars (#1490) does not replace it;
+# the wide angle wing is the earlier raw fit's, and the stacked profile of 82 stars
+# (#1490) does not replace it.  The core's errors are the frame bootstrap's, scaled by the stretch.
+_VGISS_2_NAC_FIT_SIGMA_PX = {'sigma_u': (1.039, 0.03), 'sigma_v': (0.813, 0.06)}
+_VGISS_2_NAC_FIT_ANGLE_DEG, _VGISS_2_NAC_FIT_ANGLE_ERR_DEG = -14.4, 2.9
 _VGISS_2_NAC_FIT_W, _VGISS_2_NAC_FIT_W_ERR = 0.089, 0.019
-
-
-_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.331, 3.0
-
-
-_VGISS_2_WAC_FIT_SIGMA_PX, _VGISS_2_WAC_FIT_SIGMA_ERR_PX = 0.948, 0.004
-
-
-_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.006
-
-
-_VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.344, 5.0
+_VGISS_2_NAC_FIT_R0_PX, _VGISS_2_NAC_FIT_N = 2.350, 3.0
+_VGISS_2_WAC_FIT_SIGMA_PX = {'sigma_u': (1.072, 0.04), 'sigma_v': (0.660, 0.04)}
+_VGISS_2_WAC_FIT_ANGLE_DEG, _VGISS_2_WAC_FIT_ANGLE_ERR_DEG = -34.9, 2.2
+_VGISS_2_WAC_FIT_W, _VGISS_2_WAC_FIT_W_ERR = 0.649, 0.061
+_VGISS_2_WAC_FIT_R0_PX, _VGISS_2_WAC_FIT_N = 2.359, 5.0
 
 
 def test_the_voyager_2_narrow_angle_kernel_is_its_fit_to_real_stars() -> None:
     """The Voyager 2 narrow angle kernel is its fit to real stars, within the errors."""
     kernel = resolve_psf_kernel('vgiss_2_nac')
     assert kernel is not None
-    assert kernel.sigma_v == pytest.approx(
-        _VGISS_2_NAC_FIT_SIGMA_PX, abs=_VGISS_2_NAC_FIT_SIGMA_ERR_PX
+    for key, (value, err) in _VGISS_2_NAC_FIT_SIGMA_PX.items():
+        assert getattr(kernel, key) == pytest.approx(value, abs=err)
+    assert kernel.angle_deg == pytest.approx(
+        _VGISS_2_NAC_FIT_ANGLE_DEG, abs=_VGISS_2_NAC_FIT_ANGLE_ERR_DEG
     )
-    assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_NAC_FIT_W, abs=_VGISS_2_NAC_FIT_W_ERR)
     assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_NAC_FIT_R0_PX, n=_VGISS_2_NAC_FIT_N)
 
@@ -145,12 +141,30 @@ def test_the_voyager_2_wide_angle_kernel_is_its_fit_to_real_stars() -> None:
     """The Voyager 2 wide angle kernel is its fit to real stars, within the errors."""
     kernel = resolve_psf_kernel('vgiss_2_wac')
     assert kernel is not None
-    assert kernel.sigma_v == pytest.approx(
-        _VGISS_2_WAC_FIT_SIGMA_PX, abs=_VGISS_2_WAC_FIT_SIGMA_ERR_PX
+    for key, (value, err) in _VGISS_2_WAC_FIT_SIGMA_PX.items():
+        assert getattr(kernel, key) == pytest.approx(value, abs=err)
+    assert kernel.angle_deg == pytest.approx(
+        _VGISS_2_WAC_FIT_ANGLE_DEG, abs=_VGISS_2_WAC_FIT_ANGLE_ERR_DEG
     )
-    assert kernel.sigma_u == kernel.sigma_v
     assert kernel.w == pytest.approx(_VGISS_2_WAC_FIT_W, abs=_VGISS_2_WAC_FIT_W_ERR)
     assert kernel.wing == MoffatWing(form='moffat', r0=_VGISS_2_WAC_FIT_R0_PX, n=_VGISS_2_WAC_FIT_N)
+
+
+@pytest.mark.parametrize('name', ['vgiss_2_nac', 'vgiss_2_wac'])
+def test_each_voyager_2_core_is_longer_than_wide_along_its_own_angle(name: str) -> None:
+    """The measured stars of each Voyager 2 camera are elongated, so the core's sigmas differ."""
+    kernel = resolve_psf_kernel(name)
+    assert kernel is not None
+    assert kernel.sigma_u > kernel.sigma_v
+
+
+@pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])
+def test_each_voyager_1_core_is_round_until_its_stars_are_measured(name: str) -> None:
+    """No Voyager 1 star frame measures an elongation, so the core stays round."""
+    kernel = resolve_psf_kernel(name)
+    assert kernel is not None
+    assert kernel.sigma_u == kernel.sigma_v
+    assert kernel.angle_deg == 0.0
 
 
 @pytest.mark.parametrize('name', ['vgiss_1_nac', 'vgiss_1_wac'])

@@ -26,6 +26,7 @@ from util.sim_realism.sim_realism_limb_peak import (
 )
 
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 
 _MARGIN_VU = (5, 7)
 _OBS = SimpleNamespace(extfov_margin_vu=_MARGIN_VU)
@@ -41,11 +42,13 @@ def _sphere_scene(center_vu: tuple[float, float], radius: float) -> dict[str, An
                 'name': 'REALISM_BODY',
                 'center_v': center_vu[0],
                 'center_u': center_vu[1],
-                'semi_a_px': radius,
-                'semi_b_px': radius,
-                'semi_c_px': radius,
+                'semi_a_km': radius,
+                'semi_b_km': radius,
+                'semi_c_km': radius,
+                'range_km': 1.0 / resolve_frame_rad_per_px('coiss_nac', 1),
             }
         ],
+        'instrument': 'coiss_nac',
         'sun': {'illumination_angle': 90.0, 'phase_angle': 30.0},
     }
 
@@ -96,7 +99,7 @@ def test_the_matched_silhouette_is_the_scenes_circle() -> None:
     """A vertex 0.4 px inside the scene's circle lies 0.4 px from its silhouette."""
     offsets = matched_silhouette_offsets(_sphere_scene((60.5, 60.5), 30.0), _OBS)
     limb = _limb(_CENTER_EXTFOV, 30.0)
-    distances = offsets('body_sim:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
+    distances = offsets('body:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
     assert np.max(np.abs(distances - 0.4)) < 1e-9
 
 
@@ -117,7 +120,7 @@ def _measure(
     return limb_peak_offset(
         image,
         limb,
-        'body_sim:REALISM_BODY',
+        'body:REALISM_BODY',
         shift_vu=-np.asarray(_MARGIN_VU, dtype=np.float64),
         silhouette_offsets=matched_silhouette_offsets(scene, _OBS),
         selection=LimbSelection(

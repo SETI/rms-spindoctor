@@ -39,7 +39,7 @@ preserves the numbers and conclusions that outlive them.
 3. **`collect.py`** — navigates every scene in-process and writes one
    JSONL row per scene: planted truth, geometry angles, and every
    per-technique result from each configured run (multi-body scenes run
-   once per body via `only_models='body_sim:<NAME>'`; ring scenes add a
+   once per body via `only_models='body:<NAME>'`; ring scenes add a
    blob-only run for a shared-layer-independent extra estimator).
 
    ```bash

@@ -32,15 +32,14 @@ def test_a_latitude_past_the_pole_is_refused() -> None:
         validate_sim_params(scene, source='probe')
 
 
-def test_a_mesh_with_no_latitude_bands_is_refused() -> None:
-    """A mesh latitude count below 2 is refused inside the override, as on the body."""
-    scene = body_scene(body={'nav_override': {'shape_model': 'polyhedral_mesh', 'mesh_n_lat': 0}})
-    message = 'bodies[0].nav_override.mesh_n_lat: expected an integer from 2 to 256, got 0'
-    with pytest.raises(SimSceneValidationError, match=re.escape(message)):
+def test_a_mesh_key_is_refused_inside_the_override() -> None:
+    """The navigator has no mesh, so a mesh key is not a key of the override."""
+    scene = body_scene(body={'nav_override': {'mesh_lumpiness': 0.0}})
+    with pytest.raises(SimSceneValidationError, match=re.escape('bodies[0].nav_override')):
         validate_sim_params(scene, source='probe')
 
 
 def test_an_override_needs_no_size() -> None:
     """An override that leaves the semi-axes out keeps the body's, so it is accepted."""
-    scene = body_scene(body={'nav_override': {'mesh_lumpiness': 0.0}})
+    scene = body_scene(body={'nav_override': {'sub_observer_lat_deg': 10.0}})
     assert validate_sim_params(scene, source='probe') is scene

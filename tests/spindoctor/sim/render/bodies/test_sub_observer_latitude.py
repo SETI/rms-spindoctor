@@ -13,11 +13,9 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, lit_body
 
-from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -97,44 +95,17 @@ def test_the_inventory_reports_the_foreshortened_outline() -> None:
     The pole is 10 px and the equator 20 px, so the outline reaches
     sqrt((10 cos 60)**2 + (20 sin 60)**2) = 18.03 px along the pole.
     """
-    img, info = _render(semi_a_px=10.0, sub_observer_lat_deg=60.0)
+    img, info = _render(semi_a_km=10.0, sub_observer_lat_deg=60.0)
     drawn_rows = int(np.count_nonzero(np.any(img > 0.0, axis=1)))
     assert abs(info['inventory']['v_pixel_size'] - drawn_rows) <= 1.0
 
 
 def test_a_turned_hazy_sphere_renders_as_it_does_equator_on() -> None:
     """The haze turns with the body, so a hazy sphere's image and halo do not change."""
-    haze = {'scale_height_px': 4.0, 'tau_ref': 2.0, 'g': 0.5}
+    haze = {'scale_height_km': 4.0, 'tau_ref': 2.0, 'g': 0.5}
     turned, _ = _render(atmosphere=dict(haze), sub_observer_lat_deg=40.0)
     equator_on, _ = _render(atmosphere=dict(haze))
     np.testing.assert_allclose(turned, equator_on, rtol=0.0, atol=1e-12)
-
-
-def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> None:
-    """A turned triaxial body covers the same pixels in the image and the prediction.
-
-    Most of the disc is night at this phase, which both sides still count.
-    """
-    body = disc_body(
-        _CENTER,
-        _CENTER,
-        _RADIUS,
-        semi_a_px=25.0,
-        semi_c_px=45.0,
-        rotation_z=30.0,
-        sub_observer_lat_deg=40.0,
-    )
-    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    image_mask, _info = render_single_body(
-        img,
-        lit_body(body, illumination_angle=0.0, phase_angle=120.0),
-        0.0,
-        shift_u=0.0,
-        body_streams_seed=7,
-        grid=RenderGrid(img.shape),
-    )
-    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
-    np.testing.assert_array_equal(image_mask, predicted)
 
 
 def test_the_haze_column_at_the_north_limb_lies_below_the_pole() -> None:
@@ -315,8 +286,8 @@ def test_faint_relief_on_a_turned_body_shades_like_the_smooth_body() -> None:
     """
     keys = {
         'photometric_law': 'lambert',
-        'semi_a_px': 25.0,
-        'semi_c_px': 45.0,
+        'semi_a_km': 25.0,
+        'semi_c_km': 45.0,
         'sub_observer_lat_deg': 35.0,
         'anti_aliasing': 1.0,
     }
@@ -410,7 +381,7 @@ def _triaxial(semi_b_px: float, semi_c_px: float, **keys: Any) -> tuple[Any, NDA
         The mask and the image.
     """
     body = disc_body(
-        _CENTER, _CENTER, _RADIUS, semi_a_px=20.0, semi_b_px=semi_b_px, semi_c_px=semi_c_px, **keys
+        _CENTER, _CENTER, _RADIUS, semi_a_km=20.0, semi_b_km=semi_b_px, semi_c_km=semi_c_px, **keys
     )
     img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
     mask, _info = render_single_body(
@@ -452,39 +423,14 @@ def test_an_unturned_triaxial_body_differs_from_the_swapped_body() -> None:
 def test_a_turn_of_zero_about_the_pole_draws_the_body_unturned() -> None:
     """Writing the default longitude draws the same pixels as leaving it out."""
     keys: dict[str, Any] = {
-        'semi_a_px': 25.0,
-        'semi_c_px': 45.0,
+        'semi_a_km': 25.0,
+        'semi_c_km': 45.0,
         'rotation_z': 30.0,
         'sub_observer_lat_deg': 40.0,
     }
     plain, _ = _render(**keys)
     turned, _ = _render(sub_observer_lon_deg=0.0, **keys)
     np.testing.assert_array_equal(turned, plain)
-
-
-def test_the_image_and_the_navigators_prediction_share_a_pole_turned_outline() -> None:
-    """A body turned about its pole covers the same pixels in the image and the prediction."""
-    body = disc_body(
-        _CENTER,
-        _CENTER,
-        _RADIUS,
-        semi_a_px=25.0,
-        semi_c_px=18.0,
-        rotation_z=30.0,
-        sub_observer_lat_deg=25.0,
-        sub_observer_lon_deg=50.0,
-    )
-    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    image_mask, _info = render_single_body(
-        img,
-        lit_body(body, illumination_angle=0.0, phase_angle=60.0),
-        0.0,
-        shift_u=0.0,
-        body_streams_seed=7,
-        grid=RenderGrid(img.shape),
-    )
-    predicted = predicted_silhouette(parse_body(body), (_SIZE, _SIZE))
-    np.testing.assert_array_equal(image_mask, predicted)
 
 
 @pytest.mark.parametrize(('lat_deg', 'lon_deg'), [(0.0, 90.0), (25.0, 40.0), (-60.0, 130.0)])

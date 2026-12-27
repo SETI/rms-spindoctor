@@ -169,6 +169,8 @@ class _Context:
         self.image_noise_sigma = 1.0
         self.saturation_mask_ext = np.zeros(shape_vu, dtype=bool)
         self.cosmic_ray_mask_ext = np.zeros(shape_vu, dtype=bool)
+        self.unread_mask_ext = np.zeros(shape_vu, dtype=bool)
+        self.image_ext = np.zeros(shape_vu)
 
 
 def _predicted_vu(star: MutableStar, *, extfov_margin: int) -> tuple[float, float]:
@@ -206,6 +208,7 @@ def test_boresight_star_predicts_the_position_its_image_centroids_to() -> None:
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert measured is not None
     assert measured[0] == pytest.approx(_boresight_centric(), abs=1e-9)
@@ -243,6 +246,7 @@ def test_the_margin_does_not_disturb_the_conversion() -> None:
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert measured is not None
     assert measured[0] == pytest.approx(_boresight_centric() + margin, abs=1e-9)
@@ -330,6 +334,7 @@ def test_a_scene_star_predicts_where_the_renderer_draws_it(tmp_path: Path) -> No
         refuse_outshone=False,
         missing_mask_ext=None,
         saturated_mask_ext=None,
+        min_energy_fraction=0.75,
     )
     assert measured is not None
     assert predicted[0] == pytest.approx(measured[0], abs=_RENDER_CENTROID_TOL_PX)

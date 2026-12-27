@@ -37,10 +37,10 @@ def _conflict_body_list(obs: ObsSnapshotInst, config: Config) -> list[str]:
     """Return the bodies the star pipeline checks for occlusion conflicts.
 
     A real frame's are its closest planet and the planet's configured satellites, and a
-    simulated frame's are the bodies of its scene that oops holds (see
+    simulated frame's are the bodies of its scene (see
     :meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.candidate_bodies`).
     """
-    return [name for name in obs.candidate_bodies(config) if obs.is_in_oops(name)]
+    return list(obs.candidate_bodies(config))
 
 
 def _ring_opaque_fraction(

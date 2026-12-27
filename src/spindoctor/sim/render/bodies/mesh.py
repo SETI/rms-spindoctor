@@ -1,14 +1,13 @@
 """Image-side polyhedral-mesh body rendering.
 
 The mesh primitives live in the shared :mod:`spindoctor.sim.shared.mesh`
-module so the rendered mesh and the navigator's predicted mesh are the same
-shape by construction.  On top of that shared geometry this image side adds
-its truth-key upgrades, none of which the navigator's prediction consumes:
+module, unread by the navigator: it predicts the body as an ellipsoid.  On top
+of that shared geometry this image side adds its truth-key upgrades, none of which the
+navigator's prediction consumes:
 
 - ``shading`` selects the shared rasterizer's mode for the RENDERED image
   ('flat' default, 'gouraud' per-vertex smooth shading).  The rasterizer
-  capability is shared; each side chooses its own mode, and the navigator's
-  predicted mesh keeps flat shading because the key is truth-side.
+  capability is shared, and the key is truth-side.
 - ``limb_relief_rms`` / ``limb_relief_corr_deg`` apply the same relief-field
   machinery the ellipsoid path uses, here as a per-vertex radial
   perturbation of the unit mesh (its own seeded 'relief' stream).  The
@@ -53,6 +52,7 @@ from spindoctor.sim.scene.truth_body import (
     DEFAULT_LIMB_RELIEF_CORR_DEG,
     DEFAULT_SHADING,
     Body,
+    LitBody,
 )
 from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 from spindoctor.sim.shared.body_view import (
@@ -157,8 +157,7 @@ def _render_mesh_shape(
 
     The truth-side upgrades (shading mode, relief field) are part of the cache key
     of ``_render_mesh_shape_cached``; at their defaults ('flat', relief off) the
-    intensity is exactly the shared ``render_mesh_body_image`` result the navigator
-    predicts.
+    intensity is exactly the shared ``render_mesh_body_image`` result.
     """
     return render_polyhedral_body(
         size=shape,
@@ -192,7 +191,7 @@ def clear_mesh_shape_caches() -> None:
 
 def render_single_mesh_body(
     img: NDArrayFloatType,
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,
@@ -289,7 +288,7 @@ def render_single_mesh_body(
 
 def place_mesh_body(
     image_shape: tuple[int, int],
-    body: Body,
+    body: LitBody,
     *,
     center_v: float,
     center_u: float,

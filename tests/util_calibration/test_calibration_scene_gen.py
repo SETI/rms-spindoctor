@@ -51,6 +51,11 @@ _MANY = 150
 _ANCHOR_TOLERANCE_PX = 31.0
 
 
+def _semi_px(body: dict[str, Any], axis: str) -> float:
+    """A body's semi-axis ``a``, ``b``, or ``c`` on the frame, in pixels: km over km per pixel."""
+    return float(body[f'semi_{axis}_km']) / (float(body['range_km']) * _NAC_RAD_PER_PX)
+
+
 def _load_scene_gen() -> ModuleType:
     """Load ``util/calibration/scene_gen.py`` as a uniquely named module."""
     spec = importlib.util.spec_from_file_location('calibration_scene_gen', _SCENE_GEN_PATH)
@@ -93,7 +98,6 @@ def _bodies(
     irregular_fraction: float,
     count: int = 60,
     radius: float = 40.0,
-    pose_error_deg: float = 0.0,
 ) -> list[dict[str, Any]]:
     """Build ``count`` catalog bodies from one seeded generator.
 
@@ -101,7 +105,6 @@ def _bodies(
         irregular_fraction: Probability of drawing an irregular-catalog body.
         count: Number of bodies to build.
         radius: Apparent body radius (px).
-        pose_error_deg: Pose error handed to every body.
 
     Returns:
         The body entries.
@@ -114,7 +117,6 @@ def _bodies(
             center_u=100.0,
             radius=radius,
             irregular_fraction=irregular_fraction,
-            pose_error_deg=pose_error_deg,
         )
         for _ in range(count)
     ]
@@ -184,7 +186,7 @@ def test_a_titan_scene_does_not_clip_its_haze() -> None:
 def test_catalog_body_width_is_twice_its_radius() -> None:
     """A catalog body's semi-axis a is its radius, so it is twice the radius across."""
     body = _bodies(irregular_fraction=0.0, count=1)[0]
-    assert 2.0 * body['semi_a_px'] == 80.0
+    assert 2.0 * _semi_px(body, 'a') == pytest.approx(80.0)
 
 
 @pytest.mark.parametrize(
@@ -199,8 +201,8 @@ def test_semi_axes_scale_from_the_radius(
 ) -> None:
     """Semi-axes b and c are drawn fractions of the full radius, not of half of it."""
     for body in _bodies(irregular_fraction=irregular_fraction):
-        assert b_range[0] * 40.0 <= body['semi_b_px'] <= b_range[1] * 40.0
-        assert c_range[0] * 40.0 <= body['semi_c_px'] <= c_range[1] * 40.0
+        assert b_range[0] * 40.0 <= _semi_px(body, 'b') <= b_range[1] * 40.0
+        assert c_range[0] * 40.0 <= _semi_px(body, 'c') <= c_range[1] * 40.0
 
 
 @pytest.mark.parametrize('irregular_fraction', [0.0, 1.0], ids=['regular', 'irregular'])
@@ -211,7 +213,7 @@ def test_drawn_mean_radius_in_km_is_the_catalog_mean_radius(
     instrument = scene_gen._base(random.Random(_SEED), size=100)['instrument']
     rad_per_px = resolve_frame_rad_per_px(instrument, 1)
     for body in _bodies(irregular_fraction=irregular_fraction):
-        mean_radius_px = (body['semi_a_px'] + body['semi_b_px'] + body['semi_c_px']) / 3.0
+        mean_radius_px = sum(_semi_px(body, axis) for axis in 'abc') / 3.0
         catalog_mean_radius_km = scene_gen._catalog()[body['name']][0]
         assert body['range_km'] * rad_per_px * mean_radius_px == pytest.approx(
             catalog_mean_radius_km
@@ -266,18 +268,10 @@ def test_meshes_draw_pose_scatter_and_shading(key: str) -> None:
     assert len(drawn) < len(bodies)
 
 
-def test_ellipsoid_pose_error_is_added_to_the_navigator_rotation() -> None:
-    """A pose error shifts the navigator's predicted ellipsoid rotation by that amount."""
-    for body in _bodies(irregular_fraction=0.0, count=10, pose_error_deg=12.0):
-        assert body['nav_override']['rotation_z'] == pytest.approx(body['rotation_z'] + 12.0)
-
-
-def test_mesh_pose_error_is_added_to_the_navigator_pose() -> None:
-    """A pose error shifts the navigator's predicted mesh pose by that amount."""
-    for body in _bodies(irregular_fraction=1.0, count=10, pose_error_deg=12.0):
-        drawn = body['pose_euler_deg']
-        predicted = body['nav_override']['pose_euler_deg']
-        assert predicted[1] == pytest.approx(drawn[1] + 12.0)
+def test_a_catalog_body_has_no_navigator_override() -> None:
+    """The navigator reads every body as the scene states it."""
+    for body in _bodies(irregular_fraction=0.5, count=_MANY):
+        assert 'nav_override' not in body
 
 
 def test_disc_family_draws_the_banded_disc_on_some_ellipsoids() -> None:
@@ -300,7 +294,7 @@ def test_transiting_moon_is_a_fraction_of_the_body_radius() -> None:
     """A transiting moon's radius is 0.10 to 0.25 of the body's radius."""
     bodies = _disc_bodies(4 * _MANY)
     moon_fractions = [
-        transit['moon']['radius_px'] / body['semi_a_px']
+        transit['moon']['radius_km'] / body['semi_a_km']
         for body in bodies
         for transit in body.get('transits', [])
     ]
@@ -312,7 +306,7 @@ def test_transiting_moon_is_a_fraction_of_the_body_radius() -> None:
 def test_blob_family_spans_below_the_emission_floor() -> None:
     """Some blob bodies are narrower than the 5 px BodyBlobNav emission floor."""
     rng = random.Random(_SEED)
-    widths = [2.0 * scene_gen.gen_blob(rng)['bodies'][0]['semi_a_px'] for _ in range(_MANY)]
+    widths = [2.0 * _semi_px(scene_gen.gen_blob(rng)['bodies'][0], 'a') for _ in range(_MANY)]
     assert min(widths) < 5.0
     assert max(widths) > 5.0
 

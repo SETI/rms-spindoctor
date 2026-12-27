@@ -17,9 +17,9 @@ from spindoctor.sim.seeds import body_identity_seed, derive_effect_seed
 
 # The bodies are fully lit, where craters show only under the Lambert law.
 _BODY_GEOMETRY: dict[str, Any] = {
-    'semi_a_px': 20.0,
-    'semi_b_px': 16.0,
-    'semi_c_px': 16.0,
+    'semi_a_km': 20.0,
+    'semi_b_km': 16.0,
+    'semi_c_km': 16.0,
     'crater_fill': 0.4,
     'photometric_law': 'lambert',
 }

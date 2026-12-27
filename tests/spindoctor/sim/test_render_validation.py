@@ -27,8 +27,8 @@ def _scene(**extra: Any) -> dict[str, Any]:
         'name': 'PEBBLE',
         'center_v': _SIZE / 2.0,
         'center_u': _SIZE / 2.0,
-        'semi_a_px': 6.0,
-        'semi_b_px': 5.0,
+        'semi_a_km': 6.0,
+        'semi_b_km': 5.0,
     }
     scene = frame_scene(size=_SIZE, bodies=[body])
     scene.update(extra)

@@ -59,6 +59,11 @@ _QUIET_VIDICON = {'vidicon': {'read_noise_line_dn': 0.0, 'read_noise_pixel_dn': 
 _SHUTTER = {'probability': 1.0, 'top_factor': 1.5, 'bottom_factor': 1.05}
 
 
+# An exposure that leaves each camera's lit body below its ADC ceiling.  The Galileo
+# camera's clear-filter rate is about 45 times the others' nominal scale.
+_LIT_EXPOSURE_SEC = {'gossi': 0.003, 'vgiss_1_nac': 0.15}
+
+
 def _lit_frame(
     instrument: str, noise: dict[str, Any], artifacts: dict[str, Any]
 ) -> tuple[NDArrayFloatType, dict[str, Any]]:
@@ -66,7 +71,7 @@ def _lit_frame(
     scene = frame_scene(
         instrument=instrument,
         size=64,
-        exposure_sec=0.15,
+        exposure_sec=_LIT_EXPOSURE_SEC[instrument],
         bodies=[disc_body(32, 32, 300.0)],
         noise=noise,
         detector={'quantization': 'exact', **zero_bias()},

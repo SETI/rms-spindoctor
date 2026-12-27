@@ -55,9 +55,11 @@ def add_serial_tail(
 
     An antiblooming CCD shows no column bloom; a hard-saturated compact source
     instead drives an amplifier undershoot along the readout (serial) direction:
-    a short bright overshoot immediately after the source, then a longer dark
-    undershoot.  Every pixel at or above ``saturation_frac`` of the ADC ceiling
-    seeds a tail of ``length_px`` in ``direction``.  A zero amplitude or length,
+    a one-pixel bright overshoot immediately after the source, then ``length_px - 1``
+    dark undershoot pixels that fade toward zero.  Every pixel at or above
+    ``saturation_frac`` of the ADC ceiling seeds a tail that changes exactly
+    ``length_px`` pixels in ``direction`` (fewer where it runs off the image), so a
+    one-pixel tail is the overshoot alone.  A zero amplitude or length,
     or no saturated pixel, is a no-op.
 
     Parameters:
@@ -65,7 +67,7 @@ def add_serial_tail(
         saturation_dn: The ADC ceiling (DN).
         saturation_frac: Fraction of the ceiling that counts as saturated.
         amplitude_dn: Peak tail amplitude (DN).
-        length_px: Tail length in pixels.
+        length_px: Tail length in pixels, counting the overshoot pixel.
         direction: 'right' (+u readout) or 'left' (-u readout).
 
     Returns:
@@ -79,17 +81,17 @@ def add_serial_tail(
         return {'active': False, 'sources': 0}
     size_u = dn.shape[1]
     step = 1 if direction == 'right' else -1
-    # The pixel just past the source shows a bright overshoot; the pixels beyond
-    # it show a dark undershoot decaying back to zero over the tail length.  The
-    # profile is sized at least 2 so a 1-px tail (whose loop writes nothing past
-    # the source) still builds without indexing past the array.
-    profile = np.zeros(max(length_px, 2), dtype=np.float64)
+    # The profile is indexed by offset from the source, 1 through length_px.  The
+    # pixel just past the source shows a bright overshoot; the length_px - 1 pixels
+    # beyond it show a dark undershoot decaying toward zero.  A 1-px tail is the
+    # overshoot alone.  Index 0 is the source itself and is never written.
+    profile = np.zeros(length_px + 1, dtype=np.float64)
     profile[1] = amplitude_dn
-    if length_px > 2:
-        decay = np.linspace(1.0, 0.0, length_px - 2, endpoint=False)
+    if length_px > 1:
+        decay = np.linspace(1.0, 0.0, length_px - 1, endpoint=False)
         profile[2:] = -amplitude_dn * decay
     for v, u in zip(vs.tolist(), us.tolist(), strict=True):
-        for k in range(1, length_px):
+        for k in range(1, length_px + 1):
             uu = u + step * k
             if 0 <= uu < size_u:
                 dn[v, uu] += profile[k]

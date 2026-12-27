@@ -23,8 +23,8 @@ _RINGLET = {
     'name': 'RINGLET',
     'kind': 'ringlet',
     'tau': 1.0,
-    'width_px': 4.0,
-    'orbit': {'a_px': 20.0},
+    'width_km': 4.0,
+    'orbit': {'a_km': 20.0},
 }
 
 # Each block helper inside the frame it is used in.

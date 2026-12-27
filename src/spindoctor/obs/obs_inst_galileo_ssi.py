@@ -9,8 +9,8 @@ from filecache import FCPath
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
 from spindoctor.support.sclk import exposure_counts, fractional_count
-from spindoctor.support.time import et_to_utc
-from spindoctor.support.types import NDArrayAnyType, PathLike
+from spindoctor.support.time import et_to_utc, utc_to_et
+from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
 
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
@@ -100,8 +100,6 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
     This class provides specialized functionality for accessing and analyzing Galileo
     SSI image data.
     """
-
-    model_source = 'spice'
 
     filter: str
     """The filter, as the PDS3 label writes it; absent when no label gives one."""
@@ -243,7 +241,23 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             gain_state=gain_item,
             mode=mode,
             filter_name=self.subfields.get('filter', ''),
+            throughput=self._aperture_cover_transmission(),
         )
+
+    def _aperture_cover_transmission(self) -> float:
+        """Return the fraction of a star's light the front aperture cover passes.
+
+        The camera flew with the cover through the Venus and Earth-1 encounters, and a frame
+        whose exposure starts before the block's ``aperture_cover.end_time`` is read through
+        it.
+
+        Returns:
+            The cover's transmission for a frame that starts before its end time, else 1.
+        """
+        cover = self._star_photometry(_STAR_PHOTOMETRY).aperture_cover
+        if cover is None or self.time[0] >= utc_to_et(cover.end_time):
+            return 1.0
+        return cover.transmission
 
     @property
     def readout_mode(self) -> GalileoSSIReadoutMode:
@@ -288,6 +302,24 @@ class ObsGalileoSSI(ObsSnapshotInst, HostLabel):
             ValueError: If the block has no ``star_photometry``.
         """
         return self._star_photometry(_STAR_PHOTOMETRY).color_term
+
+    def extfov_window_mask(self) -> NDArrayBoolType:
+        """Return the mask of the window the frame was cut out to.
+
+        The label's ``CUT_OUT_WINDOW`` item gives the window as the first line, the first
+        sample, the number of lines, and the number of samples, counted from 1.  A label
+        without the item describes a whole frame.
+
+        Returns:
+            Boolean array with the shape of ``extdata``; True inside the window.
+        """
+        window = self.dict.get('CUT_OUT_WINDOW', None)
+        if window is None:
+            return super().extfov_window_mask()
+        first_line, first_sample, n_lines, n_samples = (int(item) for item in window)
+        return self._window_mask_from_rects(
+            [(first_line - 1, first_sample - 1, n_lines, n_samples)]
+        )
 
     @property
     def camera(self) -> str:

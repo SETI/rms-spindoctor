@@ -366,12 +366,44 @@ magnitude of headroom multiplies the effective SNR by one Pogson ratio (``2.512`
 matching the flux ratio per magnitude. ``SNR_FLOOR`` (``0.1``) keeps the covariance away
 from the zero-SNR huge-variance branch.
 
-When the per-image smear length exceeds the anisotropic-smear threshold the PSF is
-replaced by a smear-aware kernel built from the per-image smear vector via
-:func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`; the kernel has elongated
+When a star's own smear length exceeds the anisotropic-smear threshold its PSF is
+replaced by a smear-aware kernel built from that star's smear vector; the kernel has elongated
 support, and the smear vector also rotates the CRLB covariance along the smear direction.
 Stars whose smear length exceeds the per-instrument ``max_smear`` cap are dropped from the
 emission set, as are stars fainter than the limiting magnitude.
+
+The pointing kernels can miss image motion during an exposure. On many Galileo full frames
+of 0.8 s and longer every star is a streak 8 to 10 px long where the pointing predicts zero
+smear. When the median predicted smear of the frame's stars is under 1.5 px
+(``_NEGLIGIBLE_PREDICTED_SMEAR_PX``),
+:func:`~spindoctor.nav_model.stars.smeared_psf.measure_image_smear` measures the smear from
+the frame's own bright sources, and that one vector replaces every star's predicted smear.
+It is carried where a predicted smear is read: the ``max_smear`` cut, the CRLB covariance,
+and the smear length of the emitted features, from which the star techniques set their
+isolation radii and their matcher's cohort. A predicted smear of 1.5 px or more stays authoritative.
+
+The measurement takes the local maxima (over an 11 x 11 window) of the image less the
+median of its read pixels that rise above 15 noise sigma, brightest first; a run of equal
+peak pixels, as integer DN make common, is one peak, taken at the run's middle. Each peak's
+29 x 29 stamp must lie inside the image, and every pixel of it must be read and unsaturated. A row or column raised across the whole stamp
+is a readout line, not starlight, and is removed first. The source is the pixels connected
+to the peak, eight-connected so that a diagonal streak touching only at corners is one
+source, above 15% of the peak or 4 noise sigma, whichever is higher. A source cut by the
+stamp's edge claims nothing and is left to a later peak whose stamp holds all of it; a
+source of fewer than 5 or more than 120 pixels is skipped. The population second moments
+of the source's flux give its axis and its length, :math:`\sqrt{12(\lambda_1 -
+\lambda_2)}` from the two eigenvalues, which is the length of a uniform streak. A source
+is measured only when it has width across its axis (a flux-weighted cross-axis sigma of at
+least 0.15 px) and faint wings on both sides of its flux-weighted axis, which a star
+narrower than a pixel has and a readout line lacks. Up to 30 sources are measured.
+
+The frame's smear is the median length of the largest set of sources whose axes lie within
+25 degrees of one source's axis, along the mean axis of that set. It is measured only when
+at least 4 sources, and at least half of those measured, are in the set, when their
+lengths agree to within 12% of the median (by their median absolute deviation), and when
+the median is at least 4 px (``MIN_MEASURED_SMEAR_PX``). A real smear is one vector for
+every star, while a charge tail or a stray line gives each source its own length; with no
+smear measured, the predicted smear stands.
 
 :mod:`spindoctor.nav_model.stars.predicted_snr` retains a separate raw-DN ``predicted_snr``
 photometry helper for diagnostics; it is not the gate consulted by the navigator's star
@@ -648,8 +680,8 @@ Public methods (autodocumented at :doc:`/api_reference/api_nav_model`):
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.instances_for_obs` — always
   returns ``[NavModelStars('stars', obs)]`` (one instance per observation).
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.create_model` — runs catalog
-  reduction, computes the smear vector, marks conflicts, applies the magnitude
-  detectability gate, and populates the per-star CRLB covariance.
+  reduction, computes the frame-center smear vector, marks conflicts, logs that vector and
+  the per-star smear statistics, applies the magnitude detectability gate, and populates the per-star CRLB covariance.
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.to_features` — emits one
   :data:`~spindoctor.feature.feature_type.NavFeatureType.STAR` feature per surviving catalog star.
 - :meth:`~spindoctor.nav_model.stars.nav_model_stars.NavModelStars.to_annotations` — emits
@@ -727,13 +759,17 @@ Call path traced through
 
 1. Open a logged section. Read the per-image observation epoch and configured catalog
    list.
-2. Compute the per-image motion smear vector via
-   :func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`. Stars whose smear
-   length exceeds ``max_smear`` are dropped from the emission set at feature-build time.
-3. Reduce the configured catalogs into a deduplicated star list via
+2. Reduce the configured catalogs into a deduplicated star list via
    :func:`~spindoctor.nav_model.stars.catalog.catalog_reduce.reduce_catalogs`. The function returns a list of
    mutable star records carrying RA/Dec, magnitude, spectral class, parallax, proper
    motion, and per-catalog provenance.
+3. Compute the frame-center motion smear vector via
+   :func:`~spindoctor.nav_model.stars.smeared_psf.compute_smear_vector_px`, which is logged
+   and used for nothing else; a roll about the boresight leaves it at zero. The log also
+   gives the median and maximum of the per-star smear lengths of the reduced star list,
+   which do show a roll. Stars
+   whose smear length exceeds ``max_smear`` are dropped from the emission set at
+   feature-build time.
 4. Mark body / ring conflicts on each star via
    :func:`~spindoctor.nav_model.stars.conflicts.mark_body_and_ring_conflicts`. The function
    consults the per-image inventory and the YAML's ``ring_occlusion_radii_km`` and

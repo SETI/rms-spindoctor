@@ -172,7 +172,6 @@ def test_it_is_one_line_per_image(tmp_path: Path) -> None:
 class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for an observation the driver can navigate."""
 
-    model_source = 'spice'
     closest_planet = None
     config = DEFAULT_CONFIG
 
@@ -199,6 +198,14 @@ class _FakeSnapshot(OopsSeam):
             An all-true mask the shape of the data.
         """
         return np.ones(self.data.shape, bool)
+
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
 
     def get_public_metadata(self) -> dict[str, Any]:
         """Publish no fact about the image beyond what the driver records itself.

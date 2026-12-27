@@ -744,3 +744,78 @@ def test_ring_annulus_correlation_reads_the_configured_upsample_factor(
     context = make_nav_context(image, extfov_margin_vu=(16, 16))
     RingAnnulusNav(config=upsample_override_config).navigate([feature], context)
     assert seen[0] == OVERRIDDEN_UPSAMPLE_FACTOR
+
+
+def test_ring_annulus_correlation_leaves_out_the_missing_pixels(
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The correlation's data mask holds the pixels that were read, and it finds the offset.
+
+    The missing lines hold zeros, and the planted offset is recovered to within half a pixel.
+    """
+    shape = (180, 180)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0)
+    feature = _make_annulus_feature(
+        'SATURN',
+        extfov_shape=shape,
+        image_center_vu=(90.0, 90.0),
+        inner_radius=14.0,
+        outer_radius=28.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    missing = np.zeros(shape, dtype=bool)
+    missing[100:, :] = True
+    image[missing] = 0.0
+    masks: list[NDArrayBoolType] = []
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        masks.append(kwargs['data_mask'])
+        return navigate_with_pyramid_kpeaks(*args, **kwargs)
+
+    monkeypatch.setattr(annulus_module, 'navigate_with_pyramid_kpeaks', _spy)
+    context = dataclasses.replace(
+        make_nav_context(image, extfov_margin_vu=(16, 16)), missing_data_mask_ext=missing
+    )
+    result = RingAnnulusNav().navigate([feature], context)
+    assert len(masks) == 1
+    assert np.array_equal(masks[0], ~missing)
+    assert result.offset_px == pytest.approx((2.0, -3.0), abs=0.5)
+
+
+def test_ring_annulus_correlation_accepts_a_lock_over_every_third_row_lost(
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 20 DN sky with every third row lost still gives the planted offset, accepted.
+
+    The coarse pyramid levels blur the lost rows into their neighbors, so the
+    correlator has to leave them out itself.
+    """
+    shape = (180, 180)
+    image = _render_annulus_image(shape, (90.0, 90.0), 14.0, 28.0) + 20.0
+    feature = _make_annulus_feature(
+        'SATURN',
+        extfov_shape=shape,
+        image_center_vu=(90.0, 90.0),
+        inner_radius=14.0,
+        outer_radius=28.0,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    missing = np.zeros(shape, dtype=bool)
+    missing[::3, :] = True
+    image[missing] = 0.0
+    context = dataclasses.replace(
+        make_nav_context(image, extfov_margin_vu=(16, 16)), missing_data_mask_ext=missing
+    )
+    flags: list[bool] = []
+
+    def _spy(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        found = navigate_with_pyramid_kpeaks(*args, **kwargs)
+        flags.append(bool(found['spurious']))
+        return found
+
+    monkeypatch.setattr(annulus_module, 'navigate_with_pyramid_kpeaks', _spy)
+    result = RingAnnulusNav().navigate([feature], context)
+    assert flags == [False]
+    assert result.offset_px == pytest.approx((2.0, -3.0), abs=0.5)

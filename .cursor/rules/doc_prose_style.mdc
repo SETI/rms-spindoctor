@@ -15,7 +15,7 @@ sentence and that one governs the outline.
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
 it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
 `--diff BASE` runs four of those heuristics, the verb + "no" check, the names
-check, the "says so" check, and the dropped-"that" check, over the lines a branch
+check, the "says so" check, and the object-clause check, over the lines a branch
 has added since it left `BASE` in every file other than the documentation files above and `plans/`: the
 docstrings, comments, and messages, along with the code around them. Run
 `scripts/check-doc-prose.sh --diff origin/<base>`, where `<base>` is the branch the
@@ -34,7 +34,7 @@ that they read the prose does not count, and a review of the change's accuracy i
 a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
-The verb + "no" rule, the names rule, the "says so" rule, and the dropped-"that"
+The verb + "no" rule, the names rule, the "says so" rule, and the object-clause
 rule in section 2 apply to all of that prose.
 The rest of this rule applies only to the files under `docs/`, `README.md`, and
 `CONTRIBUTING.md`.
@@ -84,7 +84,7 @@ technique in one plain sentence and cross-reference the developer guide with
 | "one kind of refusal is recorded nowhere" | "this kind of refusal is not recorded" | You cannot record something nowhere. |
 | "an image with no usable pointing" | "an image that has no usable pointing" | You cannot be *with* an absent thing. |
 | "an image the results index has no row for" | "an image that has no row in the results index" | No inverted relative clause with a stranded preposition. |
-| "a count the host does not give is published as None", "the file the host reads" | "a count not given by the host is published as None", "the file read by the host" | A clause that drops "that" and makes the noun its object leaves the reader to find where it ends. See the dropped-"that" rule below. |
+| "a count (that) the host does not give is published as None", "the file (that) the host reads" | "a count not given by the host is published as None", "the file read by the host" | A clause that makes the noun its object, with or without "that", leaves the reader to find where it ends. See the object-clause rule below. |
 | "an image whose metadata document the ingest could not read" | "an image whose metadata document could not be read" | Same. |
 | "one image that cannot be processed is not in the run" | "an image that cannot be processed is not in the run" | "one" reads as a count. |
 | "the frame passes the system-level gate" | "the frame is accepted only when its uncertainty is below N pixels" | Name what is tested. |
@@ -149,16 +149,21 @@ the fact, say that instead.
 `--diff BASE` flags it in the lines a branch adds elsewhere. Read each hit before
 changing it.
 
-### The dropped-"that" rule
+### The object-clause rule
 
-Do not follow a noun with a relative clause that drops "that" and makes the noun its
-object: "a count the host does not give", "the file the host reads", "a label the
-caller gives", "the text its label writes". Write the participle instead: "a count
-not given by the host", "the file read by the host", "a label given by the caller",
-"the text written in its label". Where the participle reads badly, put "that" back or
-rewrite the sentence. A clause that ends in a preposition is the same mistake: "an
-image the results index has no row for" becomes "an image that has no row in the
-results index".
+Do not follow a noun with a relative clause that makes the noun its object, with or
+without "that": "a count the host does not give", "a count that the host does not
+give", "the file (that) the host reads", "a label (that) the caller gives", "the text
+(that) its label writes", "the wing (that) the simulator draws". Write the participle
+instead: "a count not given by the host", "the file read by the host", "a label given
+by the caller", "the text written in its label", "the wing drawn by the simulator".
+Where the participle reads badly, rewrite the sentence; putting "that" back does not
+fix it. A clause that ends in a preposition is the same mistake: "an image the results
+index has no row for" becomes "an image that has no row in the results index".
+
+Two other uses of "that" are fine. A clause whose noun is its subject reads in order:
+"a scene that sets a filter", "a star that peaks above 100 DN". A "that" that opens
+what a verb reports is not a relative clause: "the fits show that the effect exists".
 
 `scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
 files, and `--diff BASE` flags them in the lines a branch adds elsewhere. The check

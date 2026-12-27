@@ -40,6 +40,7 @@ from spindoctor.nav_technique.titan_fitting import (
     resample_rotated_grid,
     symmetry_scan,
 )
+from spindoctor.nav_technique.titan_fitting.grid import sample_cubic_read
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 SHAPE_VU = (170, 170)
@@ -1107,6 +1108,98 @@ def test_resample_rotated_grid_marks_off_frame_samples_invalid() -> None:
         t_half_extent_px=20.0,
     )
     assert not bool(grid_valid[0, 0])
+
+
+def test_resample_reads_a_flat_surface_beside_a_lost_row() -> None:
+    """Samples whose stencil clears a lost row of a constant surface read it exactly."""
+    image = np.full(SHAPE_VU, 100.0)
+    valid = all_valid(SHAPE_VU)
+    valid[40, :] = False
+    image[40, :] = 1.0e12
+    grid, grid_valid = resample_rotated_grid(
+        image,
+        valid,
+        (36.4, 60.0),
+        theta_rad=0.0,
+        s_half_extent_px=3.0,
+        t_half_extent_px=6.0,
+    )
+    assert grid_valid.any()
+    assert not grid_valid.all()
+    assert np.abs(grid[grid_valid] - 100.0).max() < 1e-9
+
+
+def test_sample_cubic_read_drops_a_sample_whose_stencil_touches_an_unread_pixel() -> None:
+    """A sample whose 4 x 4 stencil holds one unread pixel is not valid."""
+    image = np.zeros((10, 10))
+    read = np.ones((10, 10), dtype=bool)
+    read[5, 5] = False
+    vv = np.array([2.5, 4.5, 6.5, 7.5])
+    uu = np.full(4, 5.0)
+    _, valid = sample_cubic_read(image, read, vv, uu)
+    assert valid.tolist() == [True, False, False, True]
+
+
+def test_resample_rotated_grid_ignores_the_values_of_unread_pixels() -> None:
+    """Garbage at a lost stripe and at the padding leaves the grid bit-identical."""
+    scene = render_haze_scene(SHAPE_VU, CENTER_VU)
+    valid = all_valid(SHAPE_VU)
+    # The rotated grid spans about 46 to 124 px on each axis, so the lost stripe crosses it.
+    valid[80:83, :] = False
+    valid[:, :6] = False
+    results = []
+    for garbage in (-1.0e12, 1.0e12, 3.0e6):
+        image = np.where(valid, scene, garbage)
+        results.append(
+            resample_rotated_grid(
+                image,
+                valid,
+                CENTER_VU,
+                theta_rad=0.4,
+                s_half_extent_px=30.0,
+                t_half_extent_px=30.0,
+            )
+        )
+    assert results[0][1].any()
+    assert not results[0][1].all()
+    assert np.array_equal(results[0][0], results[1][0])
+    assert np.array_equal(results[0][0], results[2][0])
+    assert np.array_equal(results[0][1], results[1][1])
+
+
+def test_fit_titan_center_ignores_the_values_of_unread_pixels() -> None:
+    """A lost stripe and padding set to garbage leave the Titan fit bit-identical."""
+    scene = render_haze_scene(SHAPE_VU, CENTER_VU)
+    valid = all_valid(SHAPE_VU)
+    valid[40:42, :] = False
+    valid[:, :5] = False
+    valid[-5:, :] = False
+    fits = []
+    for garbage in (-1.0e12, 1.0e12, 2.5e6):
+        fits.append(
+            fit_titan_center(
+                np.where(valid, scene, garbage),
+                valid,
+                CENTER_VU,
+                contaminant_mask=None,
+                theta0_rad=0.0,
+                r_solid_px=R_SOLID_PX,
+                r_env_px=R_ENV_PX,
+                window_px=WINDOW_PX,
+                sym_params=SYM_PARAMS,
+                arc_params=ARC_PARAMS,
+                recenter_threshold_px=RECENTER_PX,
+            )
+        )
+    assert fits[0][0].gate_failed is None
+    assert fits[0][1].gate_failed is None
+    assert fits[0][2] == pytest.approx((0.0, 0.0), abs=CASE1_ALONG_PX)
+    assert fits[0][2] == fits[1][2]
+    assert fits[0][2] == fits[2][2]
+    assert fits[0][0] == fits[1][0]
+    assert fits[0][0] == fits[2][0]
+    assert fits[0][1] == fits[1][1]
+    assert fits[0][1] == fits[2][1]
 
 
 def test_resample_rotated_grid_rejects_a_mismatched_valid_mask() -> None:

@@ -4,7 +4,7 @@ instrument: gossi
 size_v: 800
 size_u: 800
 random_seed: 7
-exposure_sec: 0.1
+exposure_sec: 0.00215
 # A Galileo SSI frame of a moon 240 px across, at a phase of 40 deg, with a
 # pointing error of 286 px, the larger of the library's two Galileo
 # scattered-light offsets, in a different direction.  The search window is
@@ -21,6 +21,12 @@ exposure_sec: 0.1
 # because simulated Galileo skies are about four times quieter than real ones
 # (#979).
 #
+# The exposure, 2.15 ms, gives the disc the DN level it had at 0.1 s before the camera's
+# CLEAR rate at 5.2 AU set the scale of a scene without a filter (#1701): that rate is
+# 46.5 times the earlier nominal one at Jupiter's mean distance, and 0.1 s at the new
+# scale saturates 97% of the disc.  The brightest 1% of the disc reads 158 DN above the
+# sky.
+#
 # The roll is the camera's measured twist, -0.0526 deg, planted with roll
 # fitting off as the camera ships.
 artifacts:
@@ -31,9 +37,7 @@ bodies:
   - name: EUROPA
     center_v: 330.0
     center_u: 470.0
-    semi_a_px: 120.0
-    semi_b_px: 120.0
-    semi_c_px: 120.0
+    range_km: 1281070.3752843887
     normal_albedo: 0.922
 sun:
   illumination_angle: 250.0

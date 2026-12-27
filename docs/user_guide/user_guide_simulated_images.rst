@@ -22,9 +22,14 @@ What a simulated check measures
 
 Recovering a simulated frame's known offset measures **reproducibility** -- how tightly
 the navigation techniques converge -- rather than accuracy on real frames. On a simulated
-frame the navigator predicts the scene with simulated models that share the simulator's
-own geometry and shading, so a scene that matches that model is the model's own picture
-plus a shift and noise, and its recovery error is a **self-consistency floor**.
+frame the navigator predicts each body as a smooth ellipsoid, as it does on a real frame,
+and predicts the stars and rings from the scene's catalog values. A scene that matches
+those predictions is the navigator's own picture plus a shift and noise, and its recovery
+error is a **self-consistency floor**. A body drawn as an irregular mesh is the exception,
+because the navigator has no model of the mesh and predicts it as the ellipsoid of its
+radii, turned to the nominal pose of the mesh. A positive pose scatter perturbs only the
+drawn mesh, so the drawn pose can differ from the predicted one, and a mesh scene measures
+that orientation mismatch along with the shape mismatch.
 Sensitivity is reported through **model-mismatch sweeps**: recovery error measured as a
 function of how far the rendered image departs from the navigator's model. Each
 instrument's **realism match** compares simulated frames with real ones; a close match is
@@ -206,26 +211,24 @@ zero length that turns a bloom off, and its tooltip gives the simulator's value.
 holds in every tab. Checking the box of a blank row writes the setting's default, or else
 the control's smallest value. While the scene is refused, the simulator cannot work out
 any value, so every clear box whose setting has no default of its own is blank. Checking
-such a box enables the blank control, and the setting joins the scene once you type a value. A body's two semi-axes are always set. A new body sets its name, its range, and its semi-axes, and leaves every
+such a box enables the blank control, and the setting joins the scene once you type a value. A body's range is always set, and so are its semi-axes unless its name is in the table of body radii. A new body sets its name, its range, and its two semi-axes in kilometers, and leaves every
 other setting out.
 
 The Frame panel has a field of view row below the frame size. It shows the camera's field
 of view across the frame's width, in degrees, until you type one. A typed value sets the
 angle that one pixel spans for the whole scene. A line below the row gives the field of
 view across the width and across the height. A body's range and the ring system's range
-each have a line beside them. It gives the kilometers per pixel at that range. For a body
-that the navigator's table of body radii lists, it also gives the body's diameter in
-pixels. For a ring system, it also gives the radius of the outermost feature, in pixels
+each have a line beside them. It gives the kilometers per pixel at that range. For a body,
+it also gives the body's apparent radius in pixels, from the mean of its three semi-axes. For a ring system, it also gives the radius of the outermost feature, in pixels
 and in kilometers. These lines change as you edit the range, the size, the binning, or the
 field of view.
 
 Each control shows the value used by the simulator to draw the frame. If the scene does not
 set a body's name, the editor shows the name given to it by the simulator, such as
 ``SIM-BODY-1`` for the first body in the list. If the scene does not set a body's
-center, the editor shows the center of the frame. Semi-axis c shows the smaller of the
-other two. The range shows the distance at which the mean of a named body's table radii spans the
-mean of its semi-axes, or else the distance at which one pixel spans about 10 km. The
-span grows by 0.1 percent for each body ahead of it in the scene's list. If the
+center, the editor shows the center of the frame. A semi-axis left out of the scene
+shows the table radius of the body's name, and semi-axis c of a body missing from the
+table shows the smaller of the other two. If the
 scene does not set a body's limb roughness, the editor shows the roughness given by that
 body's name. On the Navigator page, each setting left out of the
 navigator's override shows the body's own value, which the navigator uses in its place.
@@ -265,8 +268,9 @@ this body's hills have an RMS height of 0.2 percent of its radius:
 
    bodies:
      - name: Mimas
-       semi_a_px: 200
-       semi_b_px: 200
+       semi_a_km: 200
+       semi_b_km: 200
+       range_km: 1000000.0
        limb_roughness_rms: 0.002
 
 Only ellipsoid bodies use the key. A body whose shape model is a polyhedral mesh
@@ -296,7 +300,8 @@ and the tooltip lists the kinds that take them. A setting stays set when you cha
 kind, and the tab shows why the scene is refused until you clear it. If the new kind needs a
 setting that the scene leaves out, such as a wave train's wavelength, the tab shows that
 too until you set it. A new feature is a ringlet with its name, optical depth, width,
-and semimajor axis, and a new ring system sets only its observer opening angle. The last
+and semimajor axis, and a new ring system sets its observer opening angle and a range at
+which one ring-plane pixel spans about 1 km. The last
 feature cannot be deleted while the ring system has azimuthal structure or moonlets,
 because their page is on that feature's tab.
 
@@ -312,9 +317,9 @@ semimajor axis and an eccentricity term below it. The spokes' inner radius alway
 below their outer radius. A feature's name is checked against
 the other features when you finish typing it, as a body's is.
 
-With a spacecraft ephemeris error in the scene, the ring system needs a range. The
-editor leaves the range for you to set: until you check its box on the Ring system page,
-that page and the ephemeris error group show why the scene is refused.
+A ring system needs a range. A loaded scene whose ring system leaves it out keeps it
+unset for you to set: until you check its box on the Ring system page, that page shows why
+the scene is refused.
 
 Each star has a tab of its own. If the scene does not set a star's name, the editor
 shows the name given to it by the simulator, such as ``SIM-1`` for the first star, and a
@@ -407,8 +412,11 @@ reads 0, as it does in the real products.
   raw counts (DN). The dark sky sits a little above 0.
 * ``coiss_calib_nac``, ``coiss_calib_wac``, and the four ``vgiss`` cameras' frames
   are in I/F, like the calibrated Cassini products and the geometrically corrected
-  Voyager products. The dark sky never reads exactly 0: it sits at about 0.012 on a
-  Voyager frame, and at about 0.00004 on a calibrated Cassini frame.
+  Voyager products. The dark sky never reads exactly 0. On a Voyager frame it sits 1.5 DN
+  above 0 on the frame's own DN scale. That scale follows the filter, the exposure, and
+  the Sun's distance. For a Voyager 1 narrow angle frame through the clear filter,
+  exposed 1 second at the Saturn distance, the dark sky is about 0.0035 in I/F. On a
+  calibrated Cassini frame it sits at about 0.00004.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.
@@ -464,10 +472,10 @@ The gain state, binning, downlink table, and filter rows list the camera's own c
 its gain states in the chosen readout mode, its readout modes, its downlink tables, and
 its filters. A row whose setting the scene's camera does not use is grayed out, and its
 tooltip says why. A noise setting that the camera's detector ignores is grayed out, such
-as shot noise on a vidicon camera, and so is the reference exposure on a vidicon camera,
-whose signal does not scale with the exposure. The same holds for a filter or downlink table on a
-camera that has none, and for a downlink table or contour step that the scene's
-quantization does not read.
+as shot noise on a vidicon camera. The reference exposure is grayed out on a Voyager
+camera too, whose signal follows its exposure and the Sun distance instead. The same
+holds for a filter or downlink table on a camera that has none, and for a downlink
+table or contour step not read by the scene's quantization.
 The binning menu grays each binning unavailable with the camera's detector model. A
 vidicon camera, for example, reads out only unbinned frames. The tooltip of a grayed
 binning gives the reason. If the scene sets a binning missing from the camera's list, the
@@ -492,7 +500,12 @@ oversampling.
 The General tab works the same way. Its frame group has a row for each setting of the
 whole frame: the camera, the frame size, the exposure, the planted pointing offset and
 roll, the seeds, the star catalog scatter, the star smear, the camera-rotation fit, the
-midtime, the closest planet, and the two times used by the rings. A scene must set the camera, the
+midtime, the closest planet, and the two times used by the rings. The time and the ring epoch
+are text boxes that take TDB seconds or an ISO date such as ``2008-06-15T12:00:00``. The scene
+keeps each as typed, so a date stays a date and seconds stay seconds, and a date refused by
+the scene is marked with the reason. Seven or eight digits, such as ``20080615``, read as a
+compact date in a box holding a date and as seconds in any other box, and a signed number is
+always seconds. A scene must set the camera, the
 frame size, and the random seed, so their check boxes stay checked. While the noise seed
 is unchecked, its row shows the random seed, which the detector noise then follows. A
 random seed above 2147483647, the largest noise seed, leaves both rows blank, and the
@@ -636,6 +649,59 @@ defect or its detector can't produce it, the defect's entry is disabled, and its
 says why. If the scene already includes that defect, its entry stays enabled so that you
 can turn it off. The editor won't save the scene until you do.
 
+The size of a body
+==================
+
+A body states its size in kilometers and its distance in kilometers, and the frame's
+pixel scale turns them into the body's size in the picture. The body's apparent radius
+in pixels is its radius over the kilometers spanned by one pixel at the body:
+
+.. code-block:: text
+
+   apparent radius in pixels = radius_km / (range_km * radians per pixel)
+
+The radians per pixel are the camera's angle per pixel, times the binning when the frame
+is summed. A scene can set the camera's angle per pixel with
+``detector.sky_pixel_scale_arcsec``. The same body at twice the range therefore appears half
+as large, on any camera.
+
+Every body sets ``range_km``, the distance from the observer. A nearer body is drawn in
+front of a farther one. A body sets its three radii with ``semi_a_km``, ``semi_b_km``, and
+``semi_c_km``: ``semi_a_km`` is half the extent along the body's pole, which points up the
+frame when the body is not turned; ``semi_b_km`` is half the extent across the frame; and
+``semi_c_km`` is the radius toward the camera. If the table of body radii lists the body's
+``name``, each radius left out by the body comes from the table. A body whose name is not
+in the table and that leaves out ``semi_c_km`` takes the smaller of the other two. The
+table lists the radii of a moon along three axes, and the scene reads the table's first
+radius as ``semi_b_km``, its second as ``semi_c_km``, and its third as ``semi_a_km``. A
+body whose name is not in the table states ``semi_a_km`` and ``semi_b_km`` itself, and a
+body that states its radii keeps them, whatever its name.
+
+To choose the range for a size you want, solve the same relation for the range:
+
+.. code-block:: text
+
+   range_km = radius_km / (apparent radius in pixels * radians per pixel)
+
+For example, on a Cassini narrow-angle frame a pixel spans 1.2376 arcsec, or 6.0e-6 radians,
+so a body of radius 250 km that should span 40 pixels in radius sits at
+250 / (40 * 6.0e-6), about 1.04 million km. A scene that states a body of one size
+at two ranges draws it at two sizes, so a test of how the navigator does as a body
+shrinks changes the range and leaves the radii alone.
+
+The sizes of the features on a body are kilometers too, so they keep their size on the
+body when the range changes. These are the correlation length of the albedo texture
+(``corr_km``), the radius of a transiting moon and of its shadow (``radius_km``), and, in
+the atmosphere, the haze's scale height (``scale_height_km``), the reference altitude
+(``ref_altitude_km``), the altitude of a detached shell (``detached_km``), and the width of
+a cloud (``sigma_km``). An albedo texture block must give ``corr_km``, and each moon and
+each shadow of a transit must give ``radius_km``; a scene that leaves one out is refused. A
+feature's offset from the body's center stays in pixels, as the body's own center does.
+
+A body's ``range_km`` also sets how far a spacecraft-position error moves it. The scene
+states the error's displacement at a reference range, and the displacement of a body is that
+value times the reference range over the body's range.
+
 A body of your own
 ==================
 
@@ -672,8 +738,9 @@ keys too, to give the navigator values that differ from the body's own.
      - name: ROUGHY
        shape_model: polyhedral_mesh
        mesh_lumpiness: 0.5
-       semi_a_px: 40
-       semi_b_px: 40
+       semi_a_km: 40
+       semi_b_km: 40
+       range_km: 1000000.0
        ellipsoid_rms_residual_km: 12.0
        crater_scale_km: 3.0
        albedo_variation: 0.4
@@ -698,8 +765,9 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
      - name: SMALLMOON
        center_v: 104.5
        center_u: 64.5
-       semi_a_px: 0.4
-       semi_b_px: 0.4
+       semi_a_km: 4.0
+       semi_b_km: 4.0
+       range_km: 1000000.0
        navigable: false
 
 Rings in a scene
@@ -711,11 +779,13 @@ orbit. Each length and angle in the section carries its unit in its name, apart 
 the ring center ``center_v`` and ``center_u``, which are positions on the image in
 pixels.
 
-* A name ending in ``_px`` is a distance in the ring plane, measured in detector pixels.
-  On a face-on ring it is the distance measured on the image. On a tilted ring it
-  shrinks across the line of nodes, as the ring does. A moonlet's ``radius_px`` is the
-  exception: the moonlet is drawn as a disc on the image, so its radius is in image
-  pixels and doesn't shrink.
+* A name ending in ``_km`` is a distance in the ring plane, in kilometers. The scene's
+  ``range_km`` and the camera turn it into pixels, so the same scene seen from another
+  range draws the same ring at another size. On a face-on ring the distance measured on the
+  image is the length divided by the kilometers one pixel spans. On a tilted ring it
+  shrinks across the line of nodes, as the ring does. A moonlet's ``radius_km`` is the
+  exception: the moonlet is drawn as a disc on the image, so its radius doesn't
+  shrink. A moonlet that leaves it out is drawn as a disc one image pixel in radius.
 * Every angle is in degrees, and its name carries ``_deg``. Every longitude is measured
   in the ring plane from the ascending node. An edge wave's damping length
   ``edge_wave_damping_deg`` is in degrees of longitude, at most ``360 / pi``, about
@@ -724,7 +794,8 @@ pixels.
 The ``geometry`` part of the section places the ring plane on the image: the ring
 center, the opening angle toward the camera (``opening_deg_obs``), the direction of the
 line of nodes (``node_deg``). Every ring system states its planet and its ``range_km``, and a
-scene that leaves either out is refused. The system is drawn as a camera at that range sees
+scene that leaves either out is refused. A ring length has no size on the image without the
+range. The system is drawn as a camera at that range sees
 it: the near side of the rings looks larger than the far side, and circular orbits of
 different radii are drawn as ellipses with different centers when the view is inclined and
 the whole orbit lies in front of the camera. Points of an orbit at or behind the camera's
@@ -749,52 +820,51 @@ than the simulator draws them.
    # The planet sits at the frame center with its pole on the ring pole.
    bodies:
      - name: SATURN
-       semi_a_px: 18.0
-       semi_b_px: 20.0
-       semi_c_px: 20.0
+       semi_a_km: 180.0
+       semi_b_km: 200.0
+       semi_c_km: 200.0
        sub_observer_lat_deg: 50.0
        rotation_z: 150.0
        range_km: 1666650.0
        normal_albedo: 0.5
    ring_system:
      planet: SATURN
+     # On a Cassini narrow-angle frame this range gives 10 km per pixel.
      range_km: 1666650.0
      geometry: {opening_deg_obs: 50.0, node_deg: 30.0}
      features:
        - name: SHEET
          kind: edge
          tau: 1.2
-         orbit: {a_px: 95.0}
+         orbit: {a_km: 950.0}
        - name: WAVYGAP
          kind: gap
          tau: 1.2
-         width_px: 6.0
+         width_km: 60.0
          navigable: true
          orbit:
-           a_px: 60.0
+           a_km: 600.0
            edge_wave:
-             amp_px: 2.0
-             wavelength_px: 10.0
+             amp_km: 20.0
+             wavelength_km: 100.0
              edge_wave_damping_deg: 34.4
              lam0_deg: 45.0
 
 Every feature needs a ``kind``, an optical depth ``tau``, and an orbit with its radius
-``a_px``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
-radial width ``width_px``. An edge and a ramp may name the ``side`` of the orbit that
+``a_km``. Each kind then takes its own keys. A ringlet, a gap, and a ramp need a
+radial width ``width_km``. An edge and a ramp may name the ``side`` of the orbit that
 carries the optical depth, ``in`` or ``out``. A wave needs a radial wavelength
-``wavelength_px`` and a radial damping length ``density_wave_damping_px``. An envelope is
-a smooth halo drawn about the orbit: it needs exactly one of three keys. A Gaussian
-takes ``fwhm_px`` or ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
+``wavelength_km`` and a radial damping length ``density_wave_damping_km``. An envelope is
+a smooth halo drawn about the orbit: it needs exactly one of two keys. A Gaussian
+takes ``fwhm_km`` (its full width at half maximum, with ``tau`` its peak),
 and is centered on the orbit. A tabulated envelope takes a ``profile`` list of at least two
-samples, each with a ``level`` and an offset from the orbit in ``offset_px`` or ``offset_km``
-(every sample in the same unit). The offsets increase from one sample to the next, no level is
+samples, each with a ``level`` and an offset from the orbit in ``offset_km``. The offsets increase from one sample to the next, no level is
 negative, and at least one level is above 0. The largest level in a profile is scaled to
 ``tau``, and the orbit is the zero of the offsets, so a table may peak anywhere relative to it. An
-envelope with none of the three keys, or with more than one, is refused, as is a key on a kind
+envelope that states both keys or omits both is refused, as is a key on a kind
 that doesn't take it, because it would draw a different feature than the one intended.
 
-A Gaussian width in ``fwhm_km`` or a profile in ``offset_km`` is a length in kilometers, so
-it is placed through the ring system's ``range_km``, even for an orbit given in pixels. This example draws a dusty halo
+This example draws a dusty halo
 of peak optical depth 0.03 whose profile rises linearly from zero 400 km inside the orbit
 to a peak at the orbit and falls linearly back to zero 400 km outside it. The offsets
 increase from one sample to the next, and the largest level is scaled to ``tau``. The
@@ -805,9 +875,9 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
 
    bodies:
      - name: SATURN
-       semi_a_px: 18.0
-       semi_b_px: 20.0
-       semi_c_px: 20.0
+       semi_a_km: 180.0
+       semi_b_km: 200.0
+       semi_c_km: 200.0
        sub_observer_lat_deg: 18.0
        rotation_z: 186.0
        range_km: 1666650.0
@@ -821,14 +891,14 @@ halo leaves the navigator without an edge to fit, whether or not it is marked
        - name: HALO
          kind: envelope
          tau: 0.03
-         orbit: {a_px: 140.0}
+         orbit: {a_km: 1400.0}
          profile:
            - {offset_km: -400.0, level: 0.0}
            - {offset_km: 0.0, level: 1.0}
            - {offset_km: 400.0, level: 0.0}
 
 An edge fills every radius on one side of its orbit, by default everything inward of
-``a_px``. Two edges therefore can't bound a band. They overlap, and the band shows up only
+``a_km``. Two edges therefore can't bound a band. They overlap, and the band shows up only
 as the stretch where the optical depth doubles. Draw a band as a ringlet, or cut it into a
 sheet as a gap.
 
@@ -855,7 +925,7 @@ states the rule:
   at the ring system's ``range_km``.
 * Its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and
   ``rotation_z`` is 180 minus ``node_deg``.
-* Its equator is round: ``semi_c_px`` equals ``semi_b_px``, and ``semi_a_px`` is the
+* Its equator is round: ``semi_c_km`` equals ``semi_b_km``, and ``semi_a_km`` is the
   polar radius.
 
 .. code-block:: yaml
@@ -865,9 +935,9 @@ states the rule:
    detector: {sky_pixel_scale_arcsec: 24.9}
    bodies:
      - name: SATURN
-       semi_a_px: 80.3
-       semi_b_px: 89.0
-       semi_c_px: 89.0
+       semi_a_km: 54364.0
+       semi_b_km: 60268.0
+       semi_c_km: 60268.0
        sub_observer_lat_deg: 20.0
        rotation_z: 180.0
        range_km: 5600000.0

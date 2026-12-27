@@ -46,7 +46,6 @@ from spindoctor.nav_orchestrator.image_classifier_result import (
 from spindoctor.nav_orchestrator.image_derivatives import (
     ImageDerivativesConfig,
     compute_all_image_derivatives,
-    fill_missing_pixels,
 )
 from spindoctor.nav_orchestrator.instrument_config import (
     InstrumentSettings,
@@ -75,7 +74,11 @@ from spindoctor.support.exceptions import (
     NavInternalError,
     NavPointingError,
 )
-from spindoctor.support.filters import NavFilterKind, NavFilterSpec, apply_filter
+from spindoctor.support.filters import (
+    NavFilterKind,
+    NavFilterSpec,
+    apply_filter_to_read_pixels,
+)
 from spindoctor.support.image_class import ImageQualityThresholds, missing_data_mask
 from spindoctor.support.image_quality import cosmic_ray_mask, saturation_mask
 from spindoctor.support.memory import release_transient_memory
@@ -306,6 +309,81 @@ def _bodies_with_non_spurious_primary(
             continue
         covered.update(r.source_bodies)
     return frozenset(covered)
+
+
+@dataclass(frozen=True)
+class ImageRead:
+    """The image of one observation and the decision of which pixels were read.
+
+    Attributes:
+        raw_image: The extended-FOV image with the missing-data marker and the exterior of
+            the commanded window replaced by 0.0.
+        sensor_mask: ``True`` on the sensor's data pixels.
+        missing_mask: ``True`` at every pixel holding the missing-data marker.
+        sensor_missing: ``True`` at a missing sensor pixel or one outside the window.
+        unread: ``True`` at every pixel that is not a read sensor pixel; equal to
+            ``NavContext.unread_mask_ext`` of the context built from it.
+        settings: The instrument settings of the frame.
+    """
+
+    raw_image: np.ndarray
+    sensor_mask: np.ndarray
+    missing_mask: np.ndarray
+    sensor_missing: np.ndarray
+    unread: np.ndarray
+    settings: InstrumentSettings
+
+
+def read_image(obs: ObsSnapshotInst) -> ImageRead:
+    """Read the image of ``obs`` and decide which of its pixels hold a measurement.
+
+    A pixel is unread when it is a missing sensor pixel or is off the sensor: the
+    extended-FOV padding, the exterior of a commanded window, an unreliable edge
+    column.  The image holds 0.0 at the unread pixels, and nothing downstream may
+    use the value of one.
+
+    Parameters:
+        obs: The observation.
+
+    Returns:
+        The sanitized image, the masks, and the instrument settings.
+    """
+    settings = instrument_settings_from_obs(obs)
+    # The frame's own level: an instrument whose full well depends on the readout mode
+    # and gain state gives it, and the others give their one level (#1350).
+    settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
+    raw_image = obs.extdata.astype('float64')
+    sensor_mask = obs.extfov_data_sensor_mask()
+    # A camera block may set the missing-data marker to NaN.  ``missing_mask`` is
+    # computed for both the ``== marker`` case and the ``isnan(marker)`` case, and the
+    # matching pixels are replaced with 0.0 so that no NaN reaches a filter; the
+    # unread mask, not that value, is what keeps them out of every measurement.  The
+    # mask is threaded into the classifier so missing/dropout detection still fires for
+    # calibrated images and the unread lines of a truncated readout are found (#1207).
+    missing_mask = missing_data_mask(raw_image, settings.marker_value)
+    if missing_mask.any():
+        raw_image = np.where(missing_mask, 0.0, raw_image)
+    # The area outside the frame's commanded window has no data, so the techniques
+    # see it as missing, whatever the product wrote there.  The classifier counts
+    # missing data over the window alone.
+    frame = np.zeros(sensor_mask.shape, dtype=bool)
+    margin_v, margin_u = obs.extfov_margin_vu
+    data_v, data_u = obs.data_shape_vu
+    frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
+    outside_window = frame & ~obs.extfov_window_mask()
+    sensor_missing = (missing_mask & sensor_mask) | outside_window
+    # Everything that is not a read sensor pixel: the missing pixels, the padding, the
+    # exterior of the window, and the unreliable edge columns of a summed frame.
+    unread = sensor_missing | ~sensor_mask
+    raw_image = np.where(unread, 0.0, raw_image)
+    return ImageRead(
+        raw_image=raw_image,
+        sensor_mask=sensor_mask,
+        missing_mask=missing_mask,
+        sensor_missing=sensor_missing,
+        unread=unread,
+        settings=settings,
+    )
 
 
 class NavOrchestrator(NavBase):
@@ -1318,45 +1396,43 @@ class NavOrchestrator(NavBase):
         live on the *extended FOV* (zero-padded around the original sensor
         rectangle).  ``obs.extdata`` is the canonical source for the
         extfov-shaped image and matches the extfov sensor mask shape
-        regardless of the per-instrument ``extfov_margin_vu``.
+        regardless of the per-instrument ``extfov_margin_vu``.  The work is two
+        steps: :func:`read_image` decides which pixels were read, and
+        :meth:`_build_context` derives everything else from the image and that mask.
         """
-        settings = instrument_settings_from_obs(obs)
-        # The frame's own level: an instrument whose full well depends on the readout mode
-        # and gain state gives it, and the others give their one level (#1350).
-        settings = dataclasses.replace(settings, saturation_dn=obs.saturation_level())
-        raw_image = obs.extdata.astype('float64')
-        sensor_mask = obs.extfov_data_sensor_mask()
-        # Sanitize the missing-data sentinel before any finite-only
-        # computation.  For calibrated-IF instruments the sentinel is
-        # literally NaN (CISS CALIB ``marker_value: NaN``); leaving those
-        # NaN in place would make ``_smooth_and_compute_gradients`` raise
-        # (its finite-only guard), and that ValueError would propagate out
-        # of ``navigate``, violating the orchestrator's never-raise
-        # contract.  ``missing_mask`` is computed for both the ``==
-        # marker`` case and the ``isnan(marker)`` case, then the matching
-        # pixels are replaced with a finite fill (0.0) so the gradient /
-        # noise path always sees finite data.  The mask itself is threaded
-        # into the classifier so missing/dropout detection still fires for
-        # calibrated images and the unread lines of a truncated readout are
-        # found, and the sensor part of the mask rides on the context so a
-        # technique can leave the filled pixels out of its measurement (#1207).
-        missing_mask = missing_data_mask(raw_image, settings.marker_value)
-        if missing_mask.any():
-            raw_image = np.where(missing_mask, 0.0, raw_image)
-        sensor_missing = missing_mask & sensor_mask
+        return self._build_context(obs, read_image(obs), provenance)
+
+    def _build_context(
+        self, obs: ObsSnapshotInst, read: ImageRead, provenance: Provenance
+    ) -> tuple[NavContext, NavImageClassifierResult]:
+        """Derive the image-side products of a NavContext from a read image.
+
+        No value an unread pixel holds reaches any product: the classifier, the
+        saturation, noise and cosmic-ray estimates, and the gradient and edge
+        distance-transform images each read the unread mask.
+
+        Parameters:
+            obs: The observation.
+            read: The result of :func:`read_image`.
+            provenance: The per-image provenance envelope.
+
+        Returns:
+            The context and the classifier result.
+        """
+        settings = read.settings
+        raw_image = read.raw_image
+        sensor_mask = read.sensor_mask
+        sensor_missing = read.sensor_missing
+        unread = read.unread
         image, pre_filter = self._apply_source_image_filter(
-            raw_image,
-            settings.source_image_filter,
-            missing_mask=sensor_missing,
-            sensor_mask=sensor_mask,
+            raw_image, settings.source_image_filter, unread_mask=unread
         )
         # The classifier and the saturation mask read the *raw* image, not the
         # source-image-filtered ``image``: their absolute-DN gates (blank /
         # saturation / overexposed, and the full-well saturation mask) are
         # physical properties of the sensor data and become meaningless after a
         # DC-removing filter such as BANDPASS_DOG (a near-full-well region comes
-        # out near zero post-DoG).  ``raw_image`` is already NaN-free (markers
-        # were filled above), and the true missing mask is supplied
+        # out near zero post-DoG).  The true missing mask is supplied
         # explicitly so the NaN sentinel still drives ``mostly_missing_data`` /
         # ``partial_dropout``.  (With every shipped source_image_filter disabled
         # today, ``image is raw_image`` and this is a no-op.)
@@ -1366,30 +1442,23 @@ class NavOrchestrator(NavBase):
             else settings.thresholds
         )
         classifier = NavImageClassifier(thresholds=classifier_thresholds)
-        classifier_result = classifier.classify(raw_image, sensor_mask, missing_mask=missing_mask)
-        sat_mask = self._build_saturation_mask(raw_image, sensor_mask, settings)
+        classifier_result = classifier.classify(
+            raw_image, sensor_mask, missing_mask=read.missing_mask
+        )
+        sat_mask = self._build_saturation_mask(
+            raw_image, sensor_mask, settings, missing_mask=sensor_missing
+        )
         # Cosmic-ray detection and the derivative DT threshold operate on the
         # *filtered* working ``image``, so their noise sigma is estimated from
         # that image (not the raw classifier sigma) to stay self-consistent with
         # the gradients the DT techniques actually fit.  A near-zero estimate is
         # clamped to a tiny value so the CR mask is well-defined on near-blank
-        # inputs.  The missing pixels are fill, so the noise estimate,
-        # the CR mask, and the derivatives all leave them out (#1251); a frame
-        # with no pixel read has a noise sigma of 0.
-        read_mask = sensor_mask & ~sensor_missing
+        # inputs.  The noise estimate, the CR mask, and the derivatives all read
+        # the read pixels alone (#1251); a frame with no pixel read has a noise sigma of 0.
+        read_mask = ~unread
         noise_sigma = estimate_image_noise_sigma(image, read_mask) if read_mask.any() else 0.0
         cr_noise_sigma = max(noise_sigma, 1e-6)
-        cr_mask = cosmic_ray_mask(
-            image, image_noise_sigma=cr_noise_sigma, missing_mask=sensor_missing
-        )
-        # A pixel the sensor mask excludes inside the frame (the unreliable edge columns
-        # of a summed frame) is not read, so the smoothing treats it as a missing pixel
-        # and fills it from the read pixels, as it fills the missing ones.
-        frame = np.zeros(sensor_mask.shape, dtype=bool)
-        margin_v, margin_u = obs.extfov_margin_vu
-        data_v, data_u = obs.data_shape_vu
-        frame[margin_v : margin_v + data_v, margin_u : margin_u + data_u] = True
-        unread = sensor_missing | (frame & ~sensor_mask)
+        cr_mask = cosmic_ray_mask(image, image_noise_sigma=cr_noise_sigma, unread_mask=unread)
         # Single-pass derivative computation: one gaussian + sobel pair
         # produces gradient magnitude, edge DT, and the signed gradient
         # vector image together rather than doing the heavy smoothing
@@ -1398,8 +1467,7 @@ class NavOrchestrator(NavBase):
             image,
             noise_sigma,
             config=self._image_derivatives_config,
-            missing_mask=unread,
-            sensor_mask=sensor_mask,
+            unread_mask=unread,
         )
         context = NavContext(
             obs=obs,
@@ -1425,6 +1493,8 @@ class NavOrchestrator(NavBase):
         image: np.ndarray,
         sensor_mask: np.ndarray,
         settings: InstrumentSettings,
+        *,
+        missing_mask: np.ndarray | None = None,
     ) -> np.ndarray:
         """Construct the per-image saturation mask.
 
@@ -1436,11 +1506,13 @@ class NavOrchestrator(NavBase):
         calibration.  The orchestrator therefore returns an empty mask
         without any logging; operators who need saturation flags on a
         Cassini scene must navigate the corresponding raw frame.  A pixel the sensor
-        mask excludes is never flagged.
+        mask excludes, or ``missing_mask`` marks missing, is never flagged.
         """
         if settings.saturation_dn is not None:
             flagged: np.ndarray = saturation_mask(image, full_well_dn=settings.saturation_dn)
             masked: np.ndarray = flagged & sensor_mask
+            if missing_mask is not None:
+                masked &= ~missing_mask
             return masked
         return np.zeros(image.shape, dtype=bool)
 
@@ -1449,23 +1521,21 @@ class NavOrchestrator(NavBase):
         image: np.ndarray,
         block: SourceImageFilter,
         *,
-        missing_mask: np.ndarray,
-        sensor_mask: np.ndarray,
+        unread_mask: np.ndarray,
     ) -> tuple[np.ndarray, NavFilterSpec | None]:
         """Apply the camera's source-image filter when it is enabled.
 
-        The missing pixels hold only fill, and a filter wider than a pixel would carry
-        it into the read pixels around them.  So the filter reads a copy in which they
-        are filled from the read pixels by :func:`fill_missing_pixels`, and in the
-        filtered image they are 0.0 again, as in an image that is not filtered.
+        The filter reads the read pixels alone.  Each Gaussian it holds is a normalized
+        convolution, a difference of Gaussians is valid where both are, and a gradient or
+        a dilation uses only valid or read pixels (see
+        :func:`~spindoctor.support.filters.apply_filter_to_read_pixels`).  The filtered
+        image is 0.0 wherever it is not valid, which includes every unread pixel; the
+        unread mask tells a technique that the pixel was not measured.
 
         Parameters:
             image: The image to filter.
             block: The camera's ``source_image_filter`` block.
-            missing_mask: ``True`` where a sensor pixel is missing, of the same shape as
-                ``image``.
-            sensor_mask: ``True`` where a pixel holds sensor data, of the same shape as
-                ``image``.
+            unread_mask: ``True`` where a pixel is unread, of the same shape as ``image``.
 
         Returns:
             The filtered image and the ``NavFilterSpec`` that produced it (so
@@ -1475,16 +1545,14 @@ class NavOrchestrator(NavBase):
         if not block.enabled:
             return image, None
         kind = NavFilterKind[block.kind]
+        read = ~unread_mask
         if isinstance(block, BandpassFilter):
             spec = NavFilterSpec(
                 kind=kind, bandpass_cutoffs_px=(block.lo_sigma_px, block.hi_sigma_px)
             )
         else:
             spec = NavFilterSpec(kind=kind, sigma_xy=(block.sigma_px, block.sigma_px))
-        if not missing_mask.any():
-            return apply_filter(image, spec), spec
-        filled = fill_missing_pixels(image, missing_mask, sensor_mask=sensor_mask)
-        return np.where(missing_mask, 0.0, apply_filter(filled, spec)), spec
+        return apply_filter_to_read_pixels(image, spec, read), spec
 
     def _make_provenance(self, obs: ObsSnapshotInst) -> Provenance:
         """Build the per-image Provenance envelope.

@@ -28,8 +28,8 @@ run, and :func:`compare_with_record` lists the held statistics of a fresh run th
 beyond their bands.  After a deliberate change to the simulator or to the statistics,
 regenerate the record and then remeasure the bands::
 
-    /seti/newnav/capped-run.sh python -m util.sim_realism.sim_realism
-    /seti/newnav/capped-run.sh python -m util.sim_realism.realism_regression
+    python -m util.sim_realism.sim_realism
+    python -m util.sim_realism.realism_regression
 """
 
 from __future__ import annotations

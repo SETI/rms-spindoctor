@@ -82,11 +82,9 @@ gossi:
   detector:
     detector_model: ccd
     full_well_e: 108.0e+3  # published (~108k e-; 432k summed)
-    # The nominal surface scale: the electrons a native pixel collects over the
-    # reference exposure at I/F 1.0 in a scene that does not set a filter, half the full
-    # well as before the scale was declared on its own.
-    signal_full_scale_e: 54.0e+3
-    exposure_ref_sec: 0.2  # estimated (a typical science exposure)
+    # The surface scale comes from the filter table and the Sun distance under
+    # filters below, so the entry leaves out signal_full_scale_e and
+    # exposure_ref_sec.
     # Published gain states ~1822/377/187/39 e-/DN; state 2 is the common
     # science state.
     gain_e_per_dn_by_state: {0: 1822.0, 1: 377.0, 2: 187.0, 3: 39.0}
@@ -166,11 +164,16 @@ gossi:
   # entries keep the published values.  The sky beside each body reads 2 to 8 DN in every
   # filter, the bias and dark level.
   #
-  # The entry states no reference Sun distance, so a scene renders the 5.2 AU rate at any
-  # distance, and a scene that sets no filter takes the nominal scale of the detector
-  # block.  The Venus and Earth frames of 1990 were taken through the optics cover, which
-  # the report's Table 3-9 puts at 0.39 of the CLEAR value; the simulator does not model
-  # the cover.
+  # A scene without a filter takes the CLEAR entry, and the rate follows the inverse
+  # square of the scene's Sun distance from the table's 5.2 AU, as the Cassini entries'
+  # rates do (#1701).  A scene takes Jupiter's distance unless it states one.
+  #
+  # The report states that early flight data may be taken with the cover still in place
+  # (report page 27).  Its Table 3-9 on report page 28, "SSI Sensitivity in Radiometric Units with
+  # Optics Cover On (gain state 2)", gives DN per ms of a surface of unit reflectivity at
+  # 5.2 AU: CLEAR 12.46, GREEN 2.063, RED 2.336, VIOLET 0.2002, IR-7560 0.3259, IR-9680
+  # 0.03466, IR-7270 0.1913, and IR-8890 0.04817.  optics_cover_factor is each value over
+  # Table 3-8's, to four figures, applied by a scene with detector.optics_cover.
   filters:
     throughput_e_per_s_per_if:
       CLEAR: 12100000.0
@@ -182,6 +185,35 @@ gossi:
       IR-8890: 46500.0
       IR-9680: 42400.0
     clear: CLEAR
+    # The Sun distance at which Table 3-8 holds ("for solar illumination at a range of
+    # 5.2 A.U."), and the body whose distance is taken by a scene that states none.
+    reference_sun_distance_au: 5.2
+    default_sun_distance_body: JUPITER
+    optics_cover_factor:
+      CLEAR: 0.3874
+      GREEN: 0.4051
+      RED: 0.4346
+      VIOLET: 0.1585
+      IR-7270: 0.4437
+      IR-7560: 0.4420
+      IR-8890: 0.3907
+      IR-9680: 0.3084
+
+  # The center wavelength of each filter, in nm, from the instrument catalog of the
+  # calibration volume GO_0001 (CATALOG/INST.CAT, CENTER_FILTER_WAVELENGTH, in microns):
+  # CLEAR 0.611, VIOLET 0.404, GREEN 0.559, RED 0.671, METHANE7270 (IR-7270) 0.734,
+  # CONTINUUM (IR-7560) 0.756, METHANE8890 (IR-8890) 0.887, and INFRARED (IR-9680) 0.986.
+  # They are center wavelengths of the filters, not effective wavelengths (#1704).  The
+  # simulator chooses a body's measured photometry by them.
+  effective_wavelength_nm:
+    CLEAR: 611.0
+    VIOLET: 404.0
+    GREEN: 559.0
+    RED: 671.0
+    IR-7270: 734.0
+    IR-7560: 756.0
+    IR-8890: 887.0
+    IR-9680: 986.0
 
   artifact_modes:
     offered:

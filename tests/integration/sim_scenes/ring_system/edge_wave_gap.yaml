@@ -42,9 +42,6 @@ bodies:
 - name: SATURN
   center_v: -70772.55
   center_u: 512.0
-  semi_a_px: 27182.027
-  semi_b_px: 30134.03
-  semi_c_px: 30134.03
   sub_observer_lat_deg: 50.0
   rotation_z: 180.0
   range_km: 333330.327
@@ -80,8 +77,8 @@ ring_system:
       long_peri_deg: 0.0
       rate_peri_deg_per_day: 0.0
       edge_wave:
-        amp_px: 8.0
-        wavelength_px: 12.0
+        amp_km: 16
+        wavelength_km: 24
         edge_wave_damping_deg: 0.2
         lam0_deg: 269.72
 artifacts:

@@ -7,12 +7,13 @@ writes such a scene from the real observation, so that the twin holds what the r
 frame holds, each object drawn where its line of sight falls in the real frame.
 
 A twin holds the camera and its settings, the planted pointing error, the catalog stars
-(see :mod:`spindoctor.sim.twin_stars`), each body on the detector, the Sun, and, for
-Saturn, the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness
-measured on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  What of the rings
-a twin leaves out, and the planets whose rings it cannot draw, :func:`undrawn_in_view` names
-so that nobody mistakes the twin of a ring frame for a whole one.  A body whose shape class
-is irregular is drawn as the ellipsoid of its radii, which the twin's notes state.
+(see :mod:`spindoctor.sim.twin_stars`), the stars fainter than the catalog's limit as a
+``sky_counts`` block, each body on the detector, the Sun, and, for Saturn, the main rings
+(:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured on the real frame
+(:mod:`spindoctor.sim.twin_ring_brightness`).  What of the rings a twin leaves out, and the
+planets whose rings it cannot draw, :func:`undrawn_in_view` names so that nobody mistakes the
+twin of a ring frame for a whole one.  A body whose shape class is irregular is drawn as the
+ellipsoid of its radii, which the twin's notes state.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
 SPICE pointing, through the flat camera's projection
@@ -330,8 +331,8 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     The center is the flat-camera position of the body center's apparent line of sight. The
     scene sees a body from ``range_km`` along that line of sight (the renderer's
     :class:`~spindoctor.sim.shared.body_view.BodyView` and the simulated observation's body
-    both stand on it), so the range is the distance to the center, and each semi-axis in
-    pixels is the radius over that distance and the flat camera's angle per pixel.  The
+    both stand on it), so the range is the distance to the center and each semi-axis is the
+    body's radius in km.  The
     scene's semi-axis a is the body's pole, its z axis; its semi-axis b is the body's x axis,
     which for a synchronously turning moon points at the planet, and its semi-axis c the y
     axis, so the three stay right-handed.  A body whose equatorial radii are equal leaves the
@@ -348,7 +349,6 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
     center = np.asarray(body.center_km, dtype=np.float64)
     distance = float(np.linalg.norm(center))
     v, u = (float(value) for value in flat.flat_from_los(center))
-    per_px = distance * flat.rad_per_px
     radius_x, radius_y, radius_z = body.radii_km
     axes = np.asarray(body.axes, dtype=np.float64)
     scene_axes = np.stack([axes[:, 2], axes[:, 0], axes[:, 1]], axis=-1)
@@ -357,11 +357,9 @@ def body_entry(body: BodyGeometry, *, flat: FlatCamera) -> dict[str, Any]:
         'name': body.name,
         'center_v': round(v, 4),
         'center_u': round(u, 4),
-        # Ten significant digits keep the semi-axes of a moon far below a pixel positive and
-        # place the limb of a planet many frames across to well under a thousandth of a pixel.
-        'semi_a_px': float(f'{radius_z / per_px:.10g}'),
-        'semi_b_px': float(f'{radius_x / per_px:.10g}'),
-        'semi_c_px': float(f'{radius_y / per_px:.10g}'),
+        'semi_a_km': float(radius_z),
+        'semi_b_km': float(radius_x),
+        'semi_c_km': float(radius_y),
         'range_km': round(distance, 3),
         'rotation_z': round(rotation_z, 5),
         'sub_observer_lat_deg': round(latitude, 5),
@@ -681,8 +679,9 @@ def build_twin_scene(
         The scene and what it leaves out.
 
     Raises:
-        ValueError: If no simulated instrument emulates the frame's camera, or the frame's
-            exposure is not positive.
+        ValueError: If no simulated instrument emulates the frame's camera, the frame's
+            exposure is not positive, or the frame's filter is not cataloged by the
+            instrument.
     """
     instrument = sim_instrument_for_camera(observation_camera(obs, config))
     entry = load_instrument_catalog().entry(instrument)
@@ -703,7 +702,13 @@ def build_twin_scene(
         if canonical_filter(instrument, settings.filter_name) in cataloged_filters(instrument):
             detector['filter'] = canonical_filter(instrument, settings.filter_name)
         else:
-            notes.append(f'filter {settings.filter_name} is not cataloged for {instrument}')
+            # A scene refuses an uncataloged filter, and a twin that dropped it would
+            # stand in at the camera's CLEAR or nominal scale.
+            raise ValueError(
+                f'the frame filter {settings.filter_name} is not cataloged for sim '
+                f'instrument {instrument!r}, so no twin can render in it; cataloged filters: '
+                f'{list(cataloged_filters(instrument))}'
+            )
     if settings.gain_state is not None:
         detector['gain_state'] = settings.gain_state
     scene: dict[str, Any] = {
@@ -730,6 +735,8 @@ def build_twin_scene(
         planted_offset_vu=planted_offset_vu,
         proper_motion=config.sky.stars.proper_motion,
     )
+    if selection.sky_counts is not None:
+        scene['sky_counts'] = selection.sky_counts
     flat = FlatCamera.of_scene(scene)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
     ring_host = ring_planet(obs, config)
@@ -802,6 +809,12 @@ def build_twin_scene(
             scene['ring_epoch'] = rings.ring_epoch
             notes.extend(rings.notes)
             drawn_regions = list(factors)
+    elif has_surface_scale(
+        instrument, detector_model=resolve_detector_defaults(instrument, binning).detector_model
+    ):
+        # No body gives the Sun's geometry, so the scene states the spacecraft's own
+        # distance; the DN scale would otherwise take the camera's default distance.
+        scene['sun'] = {'distance_au': round(obs.sun_distance_au(), 6)}
     return TwinScene(
         scene=scene,
         undrawn=undrawn_in_view(obs, config, drawn=drawn_regions, reasons=ring_reasons),

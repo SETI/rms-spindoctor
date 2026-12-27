@@ -2,10 +2,14 @@
 
 A camera whose filter table states a reference Sun distance
 (``filters.reference_sun_distance_au``) collects light from a surface in proportion to
-the inverse square of the surface's distance from the Sun.  A scene states that distance
+the inverse square of the surface's distance from the Sun, and so does a vidicon camera
+whose detector states a DN scale.  A scene states that distance
 with ``sun.distance_au``, or selects a body with ``sun.distance_body`` whose heliocentric
 distance it takes, or leaves both out and takes the distance of the camera's primary
-target (``filters.default_sun_distance_body``).
+target (``filters.default_sun_distance_body``).  A vidicon camera has no primary target,
+because each Voyager spacecraft imaged several planets.  Its entry states the reference
+Sun distance of its DN scale (``detector.vidicon.reference_sun_distance_au``), and a scene
+that does not state such a key takes that distance, which leaves the DN scale uncorrected.
 
 :func:`resolve_sun_distance_au` finds a body's distance from SPICE at the scene's
 ``time`` when the scene states one and oops has the body's ephemeris loaded.  Otherwise
@@ -30,6 +34,7 @@ from typing import Any
 from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import (
     default_sun_distance_body,
+    default_sun_distance_body_or_none,
     has_surface_scale,
     resolve_filter_throughput,
     resolve_sky_pixel_scale_arcsec,
@@ -175,15 +180,23 @@ def resolve_sun_distance_au(
             leaves the process-wide warning filters alone.
 
     Returns:
-        ``distance_au`` when the scene states it.  Else the heliocentric distance of
-        ``distance_body``, or of the camera's default body, from SPICE at ``time_tdb`` when
-        that is possible, and else the table's mean for the body.
+        ``distance_au`` when the scene states it.  Else, for a scene that does not state a body on a
+        camera without a default body, the reference Sun distance of the camera's vidicon
+        chain.  Else the heliocentric distance of ``distance_body``, or of the camera's
+        default body, from SPICE at ``time_tdb`` when that is possible, and else the table's
+        mean for the body.
 
     Raises:
-        ValueError: If the body lacks a row in the table and a SPICE distance.
+        ValueError: If the body lacks a row in the table and a SPICE distance, or the
+            scene does not state a body and the camera has no default body and no vidicon
+            chain.
     """
     if distance_au is not None:
         return distance_au
+    if distance_body is None and default_sun_distance_body_or_none(instrument) is None:
+        chain = instrument_entry(instrument).detector.vidicon
+        if chain is not None:
+            return chain.reference_sun_distance_au
     body = distance_body or default_sun_distance_body(instrument)
     if time_tdb is not None:
         found = _spice_distance_au(body, time_tdb)
@@ -226,8 +239,8 @@ def render_cache_distance_au(sim_params: dict[str, Any]) -> float | None:
     ):
         return None
     time_tdb = utc_to_et(time) if isinstance(time, str) else float(time)
-    body = sun.get('distance_body') or default_sun_distance_body(instrument)
-    return _spice_distance_au(body, time_tdb)
+    body = sun.get('distance_body') or default_sun_distance_body_or_none(instrument)
+    return None if body is None else _spice_distance_au(body, time_tdb)
 
 
 def surface_star_ratio(

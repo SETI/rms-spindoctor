@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
+from annotated_types import Gt, Le
 from pydantic import AfterValidator
 
 from spindoctor.schema import (
@@ -50,7 +51,13 @@ from spindoctor.schema import (
 )
 from spindoctor.sim.artifact_modes import ARTIFACT_MODES, DETECTOR_MODE_ORDER
 from spindoctor.sim.artifact_modes.params import mode_scene_map
-from spindoctor.sim.instruments.schema_detector import Detector, ReadoutModes
+from spindoctor.sim.instruments.schema_detector import (
+    VIDICON_CLEAR_FILTER,
+    Detector,
+    FilterCombination,
+    ReadoutModes,
+    canonical_filter_elements,
+)
 
 __all__ = [
     'GENERIC_INSTRUMENT',
@@ -74,7 +81,6 @@ __all__ = [
     'ShapeDefaults',
     'StarFlux',
     'StarPhotometryState',
-    'canonical_filter_elements',
     'mode_table_maps',
     'parametric_decoded_dn',
 ]
@@ -101,21 +107,6 @@ _MODEL_PATH: KeyPath = ('detector', 'detector_model')
 _MIN_TABLE_CODES = 2
 
 
-def canonical_filter_elements(filter_name: str) -> list[str]:
-    """Split a filter combination into its elements as the catalog spells them.
-
-    Each ``+``-separated element is stripped of surrounding whitespace and
-    upper-cased, which is how a scene's ``detector.filter`` is read before lookup.
-
-    Parameters:
-        filter_name: A filter combination, such as ``'cl1 + grn'``.
-
-    Returns:
-        The elements, such as ``['CL1', 'GRN']``.
-    """
-    return [element.strip().upper() for element in filter_name.split('+')]
-
-
 def _registered_mode(name: str) -> str:
     """Return ``name`` if it is a registered artifact mode.
 
@@ -124,27 +115,6 @@ def _registered_mode(name: str) -> str:
     """
     if name not in ARTIFACT_MODES:
         raise ValueError(f'{name!r} is not a registered artifact mode')
-    return name
-
-
-def _canonical_combination(name: str) -> str:
-    """Return a filter combination if a scene's filter could fold onto its spelling.
-
-    A scene's filter is stripped and upper-cased element by element before lookup,
-    so a key spelled any other way could never be selected.
-
-    Raises:
-        ValueError: If an element is empty or the spelling is not canonical.
-    """
-    elements = canonical_filter_elements(name)
-    if '' in elements:
-        raise ValueError(f'{name!r} has an empty filter element')
-    canonical = '+'.join(elements)
-    if canonical != name:
-        raise ValueError(
-            f'{name!r} is not in canonical form; write {canonical!r} (a scene filter is read '
-            'stripped and upper-cased)'
-        )
     return name
 
 
@@ -188,7 +158,6 @@ def _decoded_levels(decoded: list[float]) -> list[float]:
 
 
 ModeName = Annotated[Str, AfterValidator(_registered_mode)]
-FilterCombination = Annotated[Str, AfterValidator(_canonical_combination)]
 TableCodes = Annotated[PositiveInt, AfterValidator(_at_least_two_codes)]
 DecodedLevels = Annotated[list[NonNeg], AfterValidator(_decoded_levels)]
 
@@ -314,11 +283,19 @@ PsfWing = Annotated[MoffatWing | PowerLawWing, tagged('form')]
 class PsfKernel:
     """The native whole-scene PSF kernel: a Gaussian core with a wing of a stated form.
 
+    The core is elliptical when ``sigma_v`` differs from ``sigma_u``.  Its two principal
+    axes lie along v and u when ``angle_deg`` is 0, and turn together by ``angle_deg``
+    otherwise; the wing is isotropic.
+
     Parameters:
-        sigma_v: The core's sigma along v, in native pixels.
-        sigma_u: The core's sigma along u, in native pixels.
+        sigma_v: The core's sigma along its second principal axis (along v when the angle
+            is 0), in native pixels.
+        sigma_u: The core's sigma along its first principal axis (along u when the angle is
+            0), in native pixels.
         w: The wing's share of the energy.
         wing: The wing's form and its parameters.
+        angle_deg: The angle of the first principal axis from the u axis toward the v axis,
+            in degrees, above -90 and at most 90.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -327,6 +304,7 @@ class PsfKernel:
     sigma_u: Positive
     w: Unit
     wing: PsfWing
+    angle_deg: Annotated[Float, Gt(-90.0), Le(90.0)] = 0.0
 
 
 @dataclass(frozen=True)
@@ -573,6 +551,11 @@ class Filters:
         default_sun_distance_body: The body whose heliocentric distance a scene that
             does not state a Sun distance takes, the camera's primary target, in its SPICE
             name.  None for a camera without one.
+        optics_cover_factor: For a camera whose protective optics cover was closed on
+            some frames, each combination's rate with the cover on over its rate with the
+            cover off, keyed as ``throughput_e_per_s_per_if`` is.  A scene that sets
+            ``detector.optics_cover`` multiplies the surface rate by it.  None for a
+            camera without a cover.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -583,14 +566,23 @@ class Filters:
     polarizer_clear: dict[Str, Str] | None = None
     reference_sun_distance_au: Positive | None = None
     default_sun_distance_body: Str | None = None
+    optics_cover_factor: dict[FilterCombination, Positive] | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a table without a default Sun-distance body, a clear or polarizer error."""
+        """Refuse a table without a default Sun-distance body, a cover factor without a
+        reference Sun distance, or a clear or polarizer error."""
         if self.reference_sun_distance_au is not None and self.default_sun_distance_body is None:
             raise RuleError(
                 'a table with a reference Sun distance needs the default Sun-distance body',
                 at='default_sun_distance_body',
                 reads=('reference_sun_distance_au', 'default_sun_distance_body'),
+            )
+        if self.optics_cover_factor is not None and self.reference_sun_distance_au is None:
+            raise RuleError(
+                'a table with optics_cover_factor needs a reference Sun distance, which sets '
+                'the surface scale scaled by the cover',
+                at='optics_cover_factor',
+                reads=('optics_cover_factor', 'reference_sun_distance_au'),
             )
         table = 'throughput_e_per_s_per_if'
         if self.clear not in self.throughput_e_per_s_per_if:
@@ -606,6 +598,14 @@ class Filters:
                     at='polarizer_clear',
                     reads=('polarizer_clear',),
                 )
+        if self.optics_cover_factor is not None and set(self.optics_cover_factor) != set(
+            self.throughput_e_per_s_per_if
+        ):
+            raise RuleError(
+                f'optics_cover_factor states every combination of {table}, and no other',
+                at='optics_cover_factor',
+                reads=('optics_cover_factor', table),
+            )
         for combination in self.throughput_e_per_s_per_if:
             counterpart = self.clear_counterpart(combination)
             if counterpart not in self.throughput_e_per_s_per_if:
@@ -835,6 +835,12 @@ class InstrumentEntry:
         distortion_residual: The residual distortion, or None for none.
         downlink_tables: Its downlink tables, or None for none.
         filters: Its filter table, or None for none.
+        effective_wavelength_nm: The wavelength, in nm, of each filter whose published
+            wavelength the simulator chooses a body's measured photometry by, keyed by
+            the filter name of the frame labels.  The Cassini entries leave it out, because
+            their passband tables give the wavelength.  A camera without a filter table
+            has one passband, keyed ``CLEAR``.  A filter left out takes the camera's
+            default curve.  None when no filter has a published wavelength.
         realism_cohort: The real cameras whose products it emulates.
     """
 
@@ -854,6 +860,7 @@ class InstrumentEntry:
     distortion_residual: DistortionResidual | None = None
     downlink_tables: DownlinkTables | None = None
     filters: Filters | None = None
+    effective_wavelength_nm: dict[Str, Positive] | None = None
     realism_cohort: list[CohortCamera] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -883,6 +890,7 @@ class InstrumentEntry:
                 reads=('filters', _MODEL_PATH),
             )
         self._check_surface_scale_keys(model)
+        self._check_effective_wavelengths()
         offset = ('detector', 'shutter_offset_sec')
         if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
             raise RuleError(
@@ -893,6 +901,33 @@ class InstrumentEntry:
             )
         self._check_filter_psf()
         self._check_mode_chains()
+
+    def _check_effective_wavelengths(self) -> None:
+        """Check that each wavelength belongs to a filter of the entry."""
+        stated = self.effective_wavelength_nm
+        if stated is None:
+            return
+        at = 'effective_wavelength_nm'
+        if self.filters is not None and self.filters.passbands is not None:
+            raise RuleError(
+                'a passband table gives the effective wavelength, so the entry states no '
+                'effective_wavelength_nm',
+                at=at,
+                reads=(at, ('filters', 'passbands')),
+            )
+        if self.filters is not None:
+            table = set(self.filters.throughput_e_per_s_per_if)
+        elif self.detector.vidicon is not None:
+            table = set(self.detector.vidicon.dn_per_s_per_if)
+        else:
+            table = {VIDICON_CLEAR_FILTER}
+        for name in stated:
+            if name not in table:
+                raise RuleError(
+                    f'{name!r} is not a filter of the camera: {sorted(table)}',
+                    at=(at, name),
+                    reads=((at, name), 'filters', ('detector', 'vidicon')),
+                )
 
     def _check_surface_scale_keys(self, model: str) -> None:
         """Check the detector and readout modes for the surface-scale keys the table sets.
@@ -986,6 +1021,19 @@ class InstrumentEntry:
                     at=path,
                     reads=(path, _MODEL_PATH),
                 )
+            if self.detector.vidicon is not None:
+                for key, why in (
+                    ('signal_full_scale_frac', 'takes its signal scale from the DN scale'),
+                    ('calibrated_sky_if', 'takes its sky pedestal from calibrated_sky_dn'),
+                ):
+                    if getattr(mode, key) is not None:
+                        path_key = (*path, key)
+                        raise RuleError(
+                            f'a detector with a vidicon chain {why} of its chain, so a '
+                            f'readout mode cannot state {key}',
+                            at=path_key,
+                            reads=(path_key, ('detector', 'vidicon')),
+                        )
             table = mode.gain_e_per_dn_by_state
             if table is None:
                 table = base_table

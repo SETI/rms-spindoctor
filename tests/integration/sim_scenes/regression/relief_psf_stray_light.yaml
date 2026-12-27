@@ -58,9 +58,10 @@ bodies:
     shape_model: ellipsoid
     center_v: 128.0
     center_u: 128.0
-    semi_a_px: 70.0
-    semi_b_px: 70.0
-    semi_c_px: 70.0
+    range_km: 1666651.634187915
+    semi_a_km: 700.0
+    semi_b_km: 700.0
+    semi_c_km: 700.0
     limb_relief_rms: 0.02
     limb_relief_corr_deg: 12.0
 sun:

@@ -41,8 +41,9 @@ from spindoctor.sim.scene.boundary import TOP_LEVEL_KEYS
 from spindoctor.sim.scene.declare import scene_key, typed_blocks
 from spindoctor.sim.scene.io import load_sim_scene, save_sim_scene
 from spindoctor.sim.scene.truth import Scene
-from spindoctor.support.time import utc_to_et
+from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
+from spindoctor.ui.sim_editor import field_row as field_row_module
 from spindoctor.ui.sim_editor.block_controls import EntryList
 from spindoctor.ui.sim_editor.field_row import FieldRow
 
@@ -133,9 +134,9 @@ _FULL_SCENE: dict[str, Any] = {
             'shape_model': 'polyhedral_mesh',
             'center_v': 40.0,
             'center_u': 40.0,
-            'semi_a_px': 30.0,
-            'semi_b_px': 25.0,
-            'semi_c_px': 22.5,
+            'semi_a_km': 30.0,
+            'semi_b_km': 25.0,
+            'semi_c_km': 22.5,
             'range_km': 1000.0,
             'mesh_lumpiness': 0.4,
             'mesh_n_lat': 20,
@@ -148,19 +149,15 @@ _FULL_SCENE: dict[str, Any] = {
             'shading': 'gouraud',
             'pose_scatter': {'sigma_deg': 1.5},
             'anti_aliasing': 0.5,
-            'nav_override': {
-                'shape_model': 'ellipsoid',
-                'mesh_lumpiness': 0.0,
-                'pose_euler_deg': [10.0, 35.0, 0.0],
-            },
+            'nav_override': {'semi_a_km': 40.0},
         },
         {
             'name': 'Tethys',
             'center_v': 96.0,
             'center_u': 96.0,
-            'semi_a_px': 22.0,
-            'semi_b_px': 18.0,
-            'semi_c_px': 16.0,
+            'semi_a_km': 22.0,
+            'semi_b_km': 18.0,
+            'semi_c_km': 16.0,
             'rotation_z': 12.0,
             'sub_observer_lat_deg': 8.0,
             'range_km': 3000.0,
@@ -175,7 +172,7 @@ _FULL_SCENE: dict[str, Any] = {
             'opposition_surge': {'amplitude': 0.4, 'width_deg': 5.0},
             'albedo_texture': {
                 'rms': 0.05,
-                'corr_px': 18.0,
+                'corr_km': 18.0,
                 'spots': [
                     {'lat_deg': 10.0, 'lon_deg': 45.0, 'radius_deg': 8.0, 'albedo_factor': 0.7}
                 ],
@@ -190,16 +187,16 @@ _FULL_SCENE: dict[str, Any] = {
             },
             'transits': [
                 {
-                    'moon': {'dv_px': 10.0, 'du_px': -5.0, 'radius_px': 6.0, 'albedo_factor': 0.9},
-                    'shadow': {'dv_px': 12.0, 'du_px': -4.0, 'radius_px': 6.0, 'darkness': 0.8},
+                    'moon': {'dv_px': 10.0, 'du_px': -5.0, 'radius_km': 6.0, 'albedo_factor': 0.9},
+                    'shadow': {'dv_px': 12.0, 'du_px': -4.0, 'radius_km': 6.0, 'darkness': 0.8},
                 }
             ],
             'atmosphere': {
-                'scale_height_px': 4.0,
+                'scale_height_km': 4.0,
                 'tau_ref': 1.5,
-                'ref_altitude_px': 1.0,
+                'ref_altitude_km': 1.0,
                 'g': 0.6,
-                'detached_px': 8.0,
+                'detached_km': 8.0,
             },
         },
         # The planet that the ring system circles, at the ring center and range.
@@ -207,9 +204,9 @@ _FULL_SCENE: dict[str, Any] = {
             'name': 'SATURN',
             'center_v': 64.0,
             'center_u': 64.0,
-            'semi_a_px': 10.0,
-            'semi_b_px': 10.0,
-            'semi_c_px': 10.0,
+            'semi_a_km': 10.0,
+            'semi_b_km': 10.0,
+            'semi_c_km': 10.0,
             'sub_observer_lat_deg': 35.0,
             'rotation_z': 160.0,
             'range_km': 2000.0,
@@ -229,23 +226,23 @@ _FULL_SCENE: dict[str, Any] = {
                 'name': 'RingA',
                 'kind': 'ringlet',
                 'tau': 1.2,
-                'width_px': 20.0,
+                'width_km': 20.0,
                 'navigable': True,
                 'orbit': {
-                    'a_px': 100.0,
-                    'ae_px': 2.0,
+                    'a_km': 100.0,
+                    'ae_km': 2.0,
                     'long_peri_deg': 10.0,
                     'rate_peri_deg_per_day': 0.5,
-                    'modes': [{'m': 2, 'amp_px': 1.5, 'peri_deg': 70.0}],
+                    'modes': [{'m': 2, 'amp_km': 1.5, 'peri_deg': 70.0}],
                     'edge_wave': {
-                        'amp_px': 1.0,
-                        'wavelength_px': 8.0,
+                        'amp_km': 1.0,
+                        'wavelength_km': 8.0,
                         'edge_wave_damping_deg': 30.0,
                         'lam0_deg': 90.0,
                     },
                 },
-                'declared_orbit_sigma': {'sigma_a_px': 0.5, 'sigma_ae_px': 0.2},
-                'orbit_error': {'delta_a_px': 1.0, 'delta_long_peri_deg': 5.0},
+                'declared_orbit_sigma': {'sigma_a_km': 0.5, 'sigma_ae_km': 0.2},
+                'orbit_error': {'delta_a_km': 1.0, 'delta_long_peri_deg': 5.0},
                 'albedo': 0.6,
                 'phase_g': -0.2,
             },
@@ -253,28 +250,28 @@ _FULL_SCENE: dict[str, Any] = {
                 'name': 'WaveTrain',
                 'kind': 'wave',
                 'tau': 0.4,
-                'wavelength_px': 6.0,
-                'density_wave_damping_px': 12.0,
-                'orbit': {'a_px': 130.0},
+                'wavelength_km': 6.0,
+                'density_wave_damping_km': 12.0,
+                'orbit': {'a_km': 130.0},
             },
         ],
         'azimuthal': {
             'modulation': {'amplitude': 0.2, 'm': 2, 'brightness_peak_longitude_deg': 30.0},
             'spokes': {
                 'count': 3,
-                'r_inner_px': 90.0,
-                'r_outer_px': 120.0,
+                'r_inner_km': 90.0,
+                'r_outer_km': 120.0,
                 'contrast': -0.4,
                 'width_deg': 12.0,
             },
         },
         'moonlets': [
             {
-                'a_px': 110.0,
+                'a_km': 110.0,
                 'lam_deg': 45.0,
-                'radius_px': 1.5,
+                'radius_km': 1.5,
                 'amplitude': 0.4,
-                'propeller': {'length_deg': 20.0, 'width_px': 2.0, 'contrast': -0.6},
+                'propeller': {'length_deg': 20.0, 'width_km': 2.0, 'contrast': -0.6},
             }
         ],
     },
@@ -522,7 +519,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
         'size_v': 64,
         'size_u': 64,
         'random_seed': 1,
-        'detector': {'exposure_ref_sec': 2.0},
+        'detector': {'bias_dn': 2.0},
     }
     src = tmp_path / 'vgiss.yaml'
     save_sim_scene(scene, src)
@@ -535,7 +532,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     panel = model._detector_panel
     panel.show_effective(model.sim_params)
     assert panel.controls.rows['detector_model'].editor.currentText() == 'vidicon'
-    panel.controls.rows['exposure_ref_sec'].editor.setValue(3.0)
+    panel.controls.rows['bias_dn'].editor.setValue(3.0)
 
     out = tmp_path / 'vgiss_edited.yaml'
     monkeypatch.setattr(
@@ -543,7 +540,7 @@ def test_vgiss_scene_stays_vidicon_through_an_edit(
     )
     model.scene_files.save()
     resaved = load_sim_scene(out)
-    assert resaved['detector'] == {'exposure_ref_sec': 3.0}
+    assert resaved['detector'] == {'bias_dn': 3.0}
 
     assert settings_for(resaved).detector.detector_model == 'vidicon'
 
@@ -820,53 +817,219 @@ def test_every_scene_key_has_an_editor_control_that_writes_it(model: Any) -> Non
     assert not missing, f'scene keys not reachable from the editor: {sorted(missing)}'
 
 
-@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
-def test_iso_time_loads_as_tdb_and_saves_as_authored(
-    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
-) -> None:
-    """A scene time written as an ISO string loads, shows TDB seconds, and saves as written."""
-    src = tmp_path / 'iso.yaml'
+_TIME_FRAME: dict[str, Any] = {
+    'instrument': 'coiss_nac',
+    'size_v': 64,
+    'size_u': 64,
+    'random_seed': 1,
+}
+
+
+def _load_time_scene(
+    monkeypatch: pytest.MonkeyPatch, model: Any, path: Path, key: str, value: Any
+) -> Any:
+    """Load a scene that sets ``key`` to ``value``, and return the key's row."""
     save_sim_scene(
         {
             'instrument': 'coiss_nac',
             'size_v': 64,
             'size_u': 64,
             'random_seed': 1,
-            key: '2010-01-01T00:00:00',
+            key: value,
         },
-        src,
+        path,
     )
     monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
+        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(path), 'YAML'))
     )
     _no_critical(monkeypatch)
     model.scene_files.load()
-    row = model._general_panel.controls.all_rows()[key]
-    assert row.editor.value() == pytest.approx(utc_to_et('2010-01-01T00:00:00'), abs=0.1)
+    return model._general_panel.controls.all_rows()[key]
+
+
+def _type_time(row: Any, text: str) -> None:
+    """Type ``text`` into a time row's text box and press Return."""
+    row.set_check.setChecked(True)
+    row.editor.setText(text)
+    row.editor.editingFinished.emit()
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_iso_time_loads_as_text_and_saves_as_authored(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A scene time written as an ISO string loads, shows that text, and saves as written."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'iso.yaml', key, '2010-01-01T00:00:00')
+    assert row.editor.text() == '2010-01-01T00:00:00'
     assert row.value() == '2010-01-01T00:00:00'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_iso_time_scene_file_round_trips_unchanged(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A scene file holding an ISO date is written back with the same text."""
+    src = tmp_path / 'iso_file.yaml'
+    _load_time_scene(monkeypatch, model, src, key, '2010-01-01T00:00:00')
+    out = tmp_path / 'saved.yaml'
+    save_sim_scene(model.sim_params, out)
+    assert load_sim_scene(out)[key] == '2010-01-01T00:00:00'
 
 
 @pytest.mark.parametrize('key', ['time', 'ring_epoch'])
 def test_return_without_an_edit_keeps_an_iso_time(
     monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
 ) -> None:
-    """Return on a loaded ISO time re-emits its rounded value, which keeps the string."""
-    src = tmp_path / 'iso_return.yaml'
-    save_sim_scene(
-        {
-            'instrument': 'coiss_nac',
-            'size_v': 64,
-            'size_u': 64,
-            'random_seed': 1,
-            key: '2010-01-01T00:00:00',
-        },
-        src,
+    """Return on a loaded ISO time keeps the string."""
+    row = _load_time_scene(
+        monkeypatch, model, tmp_path / 'iso_return.yaml', key, '2010-01-01T00:00:00'
     )
-    monkeypatch.setattr(
-        QFileDialog, 'getOpenFileName', staticmethod(lambda *a, **k: (str(src), 'YAML'))
-    )
-    _no_critical(monkeypatch)
-    model.scene_files.load()
-    row = model._general_panel.controls.all_rows()[key]
-    row.editor.valueChanged.emit(row.editor.value())
+    row.editor.editingFinished.emit()
     assert row.value() == '2010-01-01T00:00:00'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_typed_iso_date_is_saved_as_typed(model: Any, key: str) -> None:
+    """An ISO date typed into a time row is accepted and written as the text typed."""
+    model.apply_scene(_TIME_FRAME)
+    row = model._general_panel.controls.all_rows()[key]
+    _type_time(row, '2008-06-15T12:00:00')
+    validate_sim_params(dict(model.sim_params), source='typed date')
+    assert model.sim_params[key] == '2008-06-15T12:00:00'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_typed_seconds_are_saved_as_a_number(model: Any, key: str) -> None:
+    """Seconds typed into a time row are accepted and written as a number."""
+    model.apply_scene(_TIME_FRAME)
+    row = model._general_panel.controls.all_rows()[key]
+    _type_time(row, '315576066.5')
+    validate_sim_params(dict(model.sim_params), source='typed seconds')
+    assert model.sim_params[key] == 315576066.5
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_bad_date_is_refused_with_the_parsers_reason(model: Any, key: str) -> None:
+    """A bad date is refused, and the row shows the reason given by the scene's parser."""
+    model.apply_scene(_TIME_FRAME)
+    row = model._general_panel.controls.all_rows()[key]
+    _type_time(row, 'not a date')
+    model._updater.immediate_update()
+    reason = row.label.toolTip()
+    assert 'TDB seconds or an ISO date-time such as 2008-01-01T12:00:00' in reason
+    assert 'not a date' in reason
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_edited_compact_date_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Digits typed into a row loaded with a compact ISO date are written as a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'compact.yaml', key, '20080615')
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == '20080616'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_whole_seconds_typed_over_a_date_are_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Whole seconds typed into a row loaded with an ISO date are written as a number."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'whole.yaml', key, '2010-01-01T00:00:00')
+    _type_time(row, '315576066')
+    assert model.sim_params[key] == 315576066.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_edited_fractional_compact_date_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date with a fractional day, typed over a loaded date, is written as a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'frac.yaml', key, '20080615.5')
+    _type_time(row, '20080616.5')
+    assert model.sim_params[key] == '20080616.5'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_signed_seconds_typed_over_a_date_are_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Signed seconds typed into a row loaded with an ISO date are written as a number."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'signed.yaml', key, '2010-01-01T00:00:00')
+    _type_time(row, '-43200')
+    assert model.sim_params[key] == -43200.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_cleared_date_row_takes_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A row loaded with a date, cleared and set again, writes typed digits as seconds."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'cleared.yaml', key, '20080615')
+    row.set_check.setChecked(False)
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == 20080616.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_overlong_date_is_refused_with_a_reason(model: Any, key: str) -> None:
+    """A date with more fractional digits than the parser holds is refused with a reason."""
+    model.apply_scene(_TIME_FRAME)
+    row = model._general_panel.controls.all_rows()[key]
+    _type_time(row, '2008-01-01T12:00:00.12345678901234567890')
+    model._updater.immediate_update()
+    assert 'TDB seconds or an ISO date-time' in row.label.toolTip()
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_digits_follow_the_last_entered_seconds(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Eight digits typed after seconds replace a loaded date are written as seconds."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'last.yaml', key, '20080615')
+    _type_time(row, '86400')
+    _type_time(row, '20080616')
+    assert model.sim_params[key] == 20080616.0
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_overlong_compact_date_stays_text(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date too long for the parser, typed over a date, stays text to refuse."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'long.yaml', key, '20080615')
+    _type_time(row, '20080616.12345678901234567890')
+    assert model.sim_params[key] == '20080616.12345678901234567890'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_a_compact_date_ending_in_a_point_stays_a_date(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """A compact date ending in a decimal point, typed over a date, stays a date."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'point.yaml', key, '20080616.5')
+    _type_time(row, '20080616.')
+    assert model.sim_params[key] == '20080616.'
+
+
+@pytest.mark.parametrize('key', ['time', 'ring_epoch'])
+def test_an_entered_time_cannot_be_undone(
+    monkeypatch: pytest.MonkeyPatch, model: Any, tmp_path: Path, key: str
+) -> None:
+    """Entering a time clears the box's undo history."""
+    row = _load_time_scene(monkeypatch, model, tmp_path / 'undo.yaml', key, '20080615')
+    row.editor.selectAll()
+    row.editor.insert('86400')
+    row.editor.editingFinished.emit()
+    assert not row.editor.isUndoAvailable()
+
+
+def test_a_locale_decimal_comma_reads_as_seconds() -> None:
+    """Seconds typed with a decimal comma read as a number where the comma is the point."""
+    assert field_row_module._number_or_text('315576066,5', point=',') == 315576066.5
+
+
+def test_a_compact_date_with_a_decimal_comma_stays_a_date() -> None:
+    """A compact date typed with the locale's decimal comma, in a date row, is date text."""
+    value = field_row_module._number_or_text('20080616,5', point=',', dates_as_text=True)
+    assert value == '20080616.5'

@@ -20,7 +20,7 @@ of transmission:
 4. Archive-processing scars, applied after the losses.  A ground
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
-   on the lattice) then ``resample_texture`` (the resample warp, blank border, and
+   at the camera's reseau marks) then ``resample_texture`` (the resample warp, blank border, and
    missing-line interpolation banding).
 
 After the loop come the missing-data markers: the generic per-pixel

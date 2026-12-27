@@ -146,8 +146,17 @@ class FrameSettings:
             product, in the frame's shape, or None when the reader cannot tell.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which adds block artifacts to its sky that the matched frame does not draw.
-        silhouette_radii_km: Radii in km, longest first, keyed by body name, that the
-            real silhouettes use in place of the radii the frame's kernels give.
+        silhouette_radii_km: Radii in km, longest first, keyed by body name, used by the
+            real silhouettes in place of the radii from the frame's kernels.
+        bias_subtracted_dn: The bias, in DN, subtracted from the product: 0 for a
+            product that carries its bias, NaN for a bias-subtracted product whose bias
+            is unrecorded.  The product's full scale is the camera's less this.
+        sun_distance_au: The frame's distance from the Sun in AU, used by a camera whose
+            surface scale follows it to render the matched scene, or None to take
+            the instrument's default distance.
+        excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
+            whose label gives a filter without a measured scale for the instrument is
+            left out, since its twin could not render in that filter.
     """
 
     filter_name: str | None = None
@@ -156,6 +165,9 @@ class FrameSettings:
     clipped: NDArrayBoolType | None = None
     lossy_compression: bool = False
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
+    bias_subtracted_dn: float = 0.0
+    sun_distance_au: float | None = None
+    excluded_reason: str | None = None
 
 
 # A reader of a real frame's commanded settings: it takes the real observation and
@@ -464,8 +476,8 @@ def largest_body(
 def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -> str:
     """The name of the model a simulated frame emitted for one body.
 
-    An ellipsoid body is built by the production model (``body:NAME``) and a mesh body by
-    the simulated mesh model (``body_sim:NAME``), so the name comes from the frame.
+    A simulated body is built by the production model, ``body:NAME``, whatever shape the
+    renderer draws it with.
 
     Parameters:
         model_metadata: Per-model metadata of the frame, keyed by model name.
@@ -477,10 +489,9 @@ def twin_body_model(model_metadata: dict[str, dict[str, Any]], body_name: str) -
     Raises:
         ValueError: If the frame holds no model for the body.
     """
-    for prefix in ('body', 'body_sim'):
-        name = f'{prefix}:{body_name}'
-        if name in model_metadata:
-            return name
+    name = f'body:{body_name}'
+    if name in model_metadata:
+        return name
     raise ValueError(f'frame has no body model for {body_name!r}: {sorted(model_metadata)}')
 
 
@@ -510,8 +521,7 @@ def prepare_frame_features(
     # applying them here would leave the matched high-phase and small-body
     # scenes with no sim-side limb geometry -- their FOM 3 strata would
     # silently compare different scene mixtures.  Gates off, every body model
-    # of a simulated frame (the production ellipsoid model and the simulated
-    # mesh model alike) emits the lit geometric limb.  A real frame keeps the
+    # of a simulated frame emits the lit geometric limb.  A real frame keeps the
     # gates on, so the real side is what the navigator emits.
     if isinstance(obs, ObsSim):
         for model in models:

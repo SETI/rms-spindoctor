@@ -12,9 +12,9 @@ frame and the prediction.
 
 The ellipsoid renderer reads the crater, scattering, texture, and transit keys, and a
 mesh body refuses them (:data:`~spindoctor.sim.scene.fields.MESH_UNSUPPORTED_KEYS`).
-The mesh renderer reads ``shading`` and ``pose_scatter``, and an ellipsoid body refuses
-them (:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the
-relief keys.
+The mesh renderer reads ``shading``, ``pose_scatter``, and ``pose_euler_deg``, and an
+ellipsoid body refuses them
+(:data:`~spindoctor.sim.scene.fields.ELLIPSOID_UNSUPPORTED_KEYS`).  Both read the relief keys.
 
 The constants here are the defaults and limits the renderer and the scene editor read
 too, so each is written once.
@@ -23,27 +23,46 @@ too, so each is written once.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from typing import Annotated, Literal, Self, get_args
+from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
 
 from pydantic import AfterValidator
 
-from spindoctor.schema import SCHEMA_CONFIG, Bool, Float, NonNeg, Positive, RuleError, Unit
-from spindoctor.sim.scene.declare import EditorHint, FloatWithin, optional, required
+from spindoctor.schema import (
+    SCHEMA_CONFIG,
+    Bool,
+    Float,
+    Int,
+    NonNeg,
+    Positive,
+    RuleError,
+    Unit,
+)
+from spindoctor.sim.scene.declare import EditorHint, FloatWithin, IntWithin, optional, required
 from spindoctor.sim.scene.fields import (
     ELLIPSOID_UNSUPPORTED_KEYS,
     MAX_LIMB_ROUGHNESS_RMS,
     MESH_UNSUPPORTED_KEYS,
     default_limb_roughness_rms,
+    ellipsoid_override_unsupported_message,
     ellipsoid_unsupported_message,
+    mesh_override_unsupported_message,
     mesh_unsupported_message,
     value_or,
 )
-from spindoctor.sim.scene.idealized import IdealizedBody
+from spindoctor.sim.scene.idealized import IdealizedBody, table_semi_axes_km
 from spindoctor.sim.scene.truth_atmosphere import BodyAtmosphere
 from spindoctor.sim.shared.body_view import BodyView
+from spindoctor.sim.shared.mesh import (
+    DEFAULT_MESH_LUMPINESS,
+    DEFAULT_MESH_N_LAT,
+    DEFAULT_MESH_N_LON,
+    MeshBodySpec,
+)
+
+if TYPE_CHECKING:
+    from spindoctor.config.sections_models import AlbedoMinnaertCurve
 
 __all__ = [
-    'DEFAULT_ALBEDO_CORR_PX',
     'DEFAULT_ANTI_ALIASING',
     'DEFAULT_BAND_WAVENUMBER',
     'DEFAULT_CRATER_MAX_RADIUS',
@@ -57,20 +76,27 @@ __all__ = [
     'DEFAULT_PHOTOMETRIC_LAW',
     'DEFAULT_SHADING',
     'DEFAULT_SHADOW_DARKNESS',
+    'DEFAULT_SHAPE_MODEL',
     'DEFAULT_SPOT_ALBEDO_FACTOR',
     'DEFAULT_SPOT_LON_DEG',
     'DEFAULT_SPOT_RADIUS_DEG',
     'DEFAULT_SURGE_WIDTH_DEG',
-    'DEFAULT_TRANSIT_RADIUS_PX',
     'MAX_LIMB_RELIEF_RMS',
     'MAX_LIMB_ROUGHNESS_RMS',
+    'MAX_MESH_LUMPINESS',
+    'MAX_MESH_N_LAT',
+    'MAX_MESH_N_LON',
+    'MAX_MESH_SEED',
     'MAX_MINNAERT_K',
     'MIN_LIMB_RELIEF_CORR_DEG',
+    'MIN_MESH_N_LAT',
+    'MIN_MESH_N_LON',
     'PHOTOMETRIC_LAWS',
     'Body',
     'BodyAlbedoTexture',
     'BodyDiscTexture',
     'BodyOppositionSurge',
+    'BodyPhotometry',
     'BodyPoseScatter',
     'BodySurfaceSpot',
     'BodyTransit',
@@ -79,6 +105,7 @@ __all__ = [
     'LitBody',
     'MeshShading',
     'PhotometricLaw',
+    'ShapeModel',
 ]
 
 #: The surface scattering laws an ellipsoid body can take.
@@ -87,6 +114,31 @@ PhotometricLaw = Literal['lambert', 'lommel_seeliger', 'minnaert', 'lunar_lamber
 PHOTOMETRIC_LAWS: frozenset[str] = frozenset(get_args(PhotometricLaw))
 #: How a mesh body is shaded: per face, or smoothly between vertices.
 MeshShading = Literal['flat', 'gouraud']
+#: The two body shapes: a triaxial ellipsoid, or an irregular polyhedral mesh.
+ShapeModel = Literal['ellipsoid', 'polyhedral_mesh']
+
+#: The shape of a body that leaves ``shape_model`` out.
+DEFAULT_SHAPE_MODEL: ShapeModel = 'ellipsoid'
+#: The fewest latitude bands a mesh can have.
+MIN_MESH_N_LAT = 2
+#: The most latitude bands a mesh can have, the editor's limit.
+MAX_MESH_N_LAT = 256
+#: The fewest longitude divisions a mesh can have.
+MIN_MESH_N_LON = 3
+#: The most longitude divisions a mesh can have, the editor's limit.
+MAX_MESH_N_LON = 512
+#: The largest mesh seed, the editor's limit.
+MAX_MESH_SEED = 2147483647
+#: The most detail octaves a mesh can have. The relief's highest harmonic degree is 5
+#: times 2 to the power of the octaves, and its coefficient array grows as the square of
+#: the degree, so 8 octaves keep the largest array near 30 MB.
+MAX_MESH_DETAIL_OCTAVES = 8
+#: The largest mesh lumpiness, the editor's limit. The renderer sizes a small mesh body's
+#: drawing box from its farthest vertex, so an unbounded lumpiness made that box, and its
+#: memory, unbounded. At this value the lumpiness alone keeps every vertex within twice
+#: the semi-axis (measured in the developer guide section "Mesh shading, detail, relief,
+#: and pose scatter"); limb relief and the box's pixel padding add to that.
+MAX_MESH_LUMPINESS = 1.0
 
 #: The smallest crater radius a body draws when it leaves the key out, as a fraction of
 #: semi-axis a.
@@ -116,9 +168,6 @@ DEFAULT_NORMAL_ALBEDO = 1.0
 DEFAULT_SURGE_WIDTH_DEG = 6.0
 #: The shading of a mesh body that leaves ``shading`` out.
 DEFAULT_SHADING: MeshShading = 'flat'
-#: The albedo noise field's correlation length, in detector pixels on the disc, when
-#: the block leaves ``corr_px`` out.
-DEFAULT_ALBEDO_CORR_PX = 20.0
 #: The longitude, in degrees, of a spot or storm that leaves ``lon_deg`` out: the
 #: sub-observer meridian of a body seen equator-on.
 DEFAULT_SPOT_LON_DEG = 90.0
@@ -129,9 +178,6 @@ DEFAULT_SPOT_ALBEDO_FACTOR = 0.7
 #: The band pattern's cosine cycles per radian of latitude when the block leaves
 #: ``band_wavenumber`` out.
 DEFAULT_BAND_WAVENUMBER = 8.0
-#: The radius, in detector pixels, of a transiting moon or shadow that leaves
-#: ``radius_px`` out.
-DEFAULT_TRANSIT_RADIUS_PX = 5.0
 #: The brightness factor of a transiting moon that leaves ``albedo_factor`` out.
 DEFAULT_MOON_ALBEDO_FACTOR = 1.0
 #: The darkness of a transit shadow that leaves ``darkness`` out.
@@ -157,6 +203,16 @@ MAX_LIMB_RELIEF_RMS = 0.1
 # RMS).
 MIN_LIMB_RELIEF_CORR_DEG = 1.0
 
+#: A mesh's relief amplitude.
+MeshLumpiness = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_MESH_LUMPINESS))]
+#: A mesh's number of latitude bands.
+MeshLatitudeBands = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LAT, MAX_MESH_N_LAT))]
+#: A mesh's number of longitude divisions.
+MeshLongitudeDivisions = Annotated[Int, AfterValidator(IntWithin(MIN_MESH_N_LON, MAX_MESH_N_LON))]
+#: A mesh's seed.
+MeshSeed = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_SEED))]
+#: A mesh's number of detail octaves.
+MeshDetailOctaves = Annotated[Int, AfterValidator(IntWithin(0, MAX_MESH_DETAIL_OCTAVES))]
 #: A limb-relief RMS, a fraction of the body radius.
 LimbReliefRms = Annotated[Float, AfterValidator(FloatWithin(0.0, MAX_LIMB_RELIEF_RMS))]
 #: A limb-roughness RMS, a fraction of the body radius.
@@ -212,8 +268,8 @@ class BodyPoseScatter:
     sigma_deg: NonNeg | None = optional(
         'truth',
         "The sigma, in degrees, of a seeded Gaussian added to each of the rendered mesh's "
-        'three Euler angles. The navigator predicts the catalog pose. Zero turns the '
-        'scatter off.',
+        'three Euler angles. The navigator orients its ellipsoid by the pose without the '
+        'scatter. Zero turns the scatter off.',
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=45.0, decimals=3, step=0.5),
     )
@@ -270,7 +326,7 @@ class BodyAlbedoTexture:
 
     Parameters:
         rms: The standard deviation of the multiplicative noise field.
-        corr_px: The noise field's correlation length, in detector pixels.
+        corr_km: The noise field's correlation length, in km on the surface.
         spots: The circular albedo spots.
     """
 
@@ -283,12 +339,11 @@ class BodyAlbedoTexture:
         default=0.0,
         editor=EditorHint(minimum=0.0, maximum=2.0, decimals=4, step=0.01),
     )
-    corr_px: Positive | None = optional(
+    corr_km: Positive = required(
         'truth',
-        "The noise field's correlation length, in detector pixels on the disc, exact "
-        'where the surface faces the observer and foreshortened toward the limb.',
-        default=DEFAULT_ALBEDO_CORR_PX,
-        editor=EditorHint(minimum=0.01, maximum=1000.0, decimals=2, step=1.0),
+        "The noise field's correlation length, in km on the surface, exact where the "
+        'surface faces the observer and foreshortened toward the limb.',
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     spots: tuple[BodySurfaceSpot, ...] | None = optional(
         'truth',
@@ -347,7 +402,7 @@ class BodyTransitMoon:
     Parameters:
         dv_px: The disc center's offset from the body center along v, in pixels.
         du_px: The disc center's offset from the body center along u, in pixels.
-        radius_px: The disc's radius, in pixels.
+        radius_km: The disc's radius, in km.
         albedo_factor: The disc's brightness relative to the body's smooth shading.
     """
 
@@ -366,11 +421,10 @@ class BodyTransitMoon:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_px: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
-        "The disc's radius, in detector pixels. It shows only where it overlaps the body.",
-        default=DEFAULT_TRANSIT_RADIUS_PX,
-        editor=EditorHint(minimum=0.01, maximum=5000.0, decimals=2, step=1.0),
+        "The disc's radius, in km. It shows only where it overlaps the body.",
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     albedo_factor: NonNeg | None = optional(
         'truth',
@@ -387,7 +441,7 @@ class BodyTransitShadow:
     Parameters:
         dv_px: The shadow center's offset from the body center along v, in pixels.
         du_px: The shadow center's offset from the body center along u, in pixels.
-        radius_px: The shadow's radius, in pixels.
+        radius_km: The shadow's radius, in km.
         darkness: The fraction of the surface brightness the shadow takes away.
     """
 
@@ -406,11 +460,10 @@ class BodyTransitShadow:
         default=0.0,
         editor=EditorHint(minimum=-5000.0, maximum=5000.0, decimals=2, step=1.0),
     )
-    radius_px: Positive | None = optional(
+    radius_km: Positive = required(
         'truth',
-        "The shadow's radius, in detector pixels.",
-        default=DEFAULT_TRANSIT_RADIUS_PX,
-        editor=EditorHint(minimum=0.01, maximum=5000.0, decimals=2, step=1.0),
+        "The shadow's radius, in km.",
+        editor=EditorHint(minimum=0.01, maximum=100000.0, decimals=2, step=10.0),
     )
     darkness: Unit | None = optional(
         'truth',
@@ -468,8 +521,13 @@ class Body(IdealizedBody):
     """A whole ``bodies`` entry: the idealized keys and the keys only the test knows.
 
     Parameters:
-        semi_a_px: Semi-axis a, in pixels.
-        semi_b_px: Semi-axis b, in pixels.
+        range_km: The body's distance from the observer, in km.
+        shape_model: The body's shape.
+        mesh_lumpiness: A mesh body's relief amplitude.
+        mesh_n_lat: A mesh body's latitude bands.
+        mesh_n_lon: A mesh body's longitude divisions.
+        mesh_seed: The seed of a mesh body's shape.
+        mesh_detail_octaves: The higher-degree relief bands of a mesh body.
         crater_fill: The fraction of the surface the craters cover.
         crater_min_radius: The smallest crater radius, a fraction of semi-axis a.
         crater_max_radius: The largest crater radius, a fraction of semi-axis a.
@@ -494,18 +552,54 @@ class Body(IdealizedBody):
         navigable: Whether the navigator is told about the body.
     """
 
-    semi_a_px: Positive = required(
+    range_km: Positive = required(
         'idealized',
-        "Semi-axis a, in pixels: half the body's extent along v before ``rotation_z`` "
-        "turns it. The body's pole lies along it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis a (px)',
+        "The body's distance from the observer, in km. A nearer body is drawn in front of "
+        "a farther one, and a scene's ``spk_error`` moves each body in inverse proportion "
+        "to it. The range times the frame's angular pixel scale is the body's km per pixel, "
+        'which sets its size in pixels.',
+        editor=EditorHint(minimum=0.001, maximum=1e9, decimals=3),
     )
-    semi_b_px: Positive = required(
-        'idealized',
-        "Semi-axis b, in pixels: half the body's extent along u before ``rotation_z`` turns it.",
-        editor=EditorHint(minimum=0.05, maximum=2500.0, decimals=2, step=0.5),
-        label='Semi-axis b (px)',
+    shape_model: ShapeModel | None = optional(
+        'truth',
+        "The body's shape: ``ellipsoid`` draws a triaxial ellipsoid, and "
+        '``polyhedral_mesh`` draws an irregular mesh built from the ``mesh_*`` keys and '
+        'posed by ``pose_euler_deg``.',
+        default=DEFAULT_SHAPE_MODEL,
+    )
+    mesh_lumpiness: MeshLumpiness | None = optional(
+        'truth',
+        "A mesh body's relief amplitude: the relief that departs from an ellipsoid has an "
+        'RMS of one eighth of it, as a fraction of the radius. At most 1, at which this '
+        "relief alone keeps every vertex within twice the body's semi-axes.",
+        default=DEFAULT_MESH_LUMPINESS,
+        editor=EditorHint(minimum=0.0, maximum=MAX_MESH_LUMPINESS, decimals=3, step=0.01),
+    )
+    mesh_n_lat: MeshLatitudeBands | None = optional(
+        'truth',
+        "A mesh body's latitude bands, at least 2.",
+        default=DEFAULT_MESH_N_LAT,
+        editor=EditorHint(minimum=MIN_MESH_N_LAT, maximum=MAX_MESH_N_LAT),
+        label='Mesh latitude bands',
+    )
+    mesh_n_lon: MeshLongitudeDivisions | None = optional(
+        'truth',
+        "A mesh body's longitude divisions, at least 3.",
+        default=DEFAULT_MESH_N_LON,
+        editor=EditorHint(minimum=MIN_MESH_N_LON, maximum=MAX_MESH_N_LON),
+        label='Mesh longitude divisions',
+    )
+    mesh_seed: MeshSeed | None = optional(
+        'truth',
+        "The seed that chooses a mesh body's irregular shape.",
+        default=0,
+        editor=EditorHint(minimum=0, maximum=MAX_MESH_SEED),
+    )
+    mesh_detail_octaves: MeshDetailOctaves | None = optional(
+        'truth',
+        "The bands of higher harmonic degrees added to a mesh body's relief. The mesh "
+        'needs more longitude divisions to show each band it adds.',
+        default=0,
     )
     crater_fill: NonNeg | None = optional(
         'truth',
@@ -614,8 +708,7 @@ class Body(IdealizedBody):
     )
     shading: MeshShading | None = optional(
         'truth',
-        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between '
-        "vertices. The navigator's predicted mesh is always shaded flat.",
+        'How a mesh body is shaded: ``flat`` per face, or ``gouraud``, smoothly between vertices.',
         default=DEFAULT_SHADING,
     )
     pose_scatter: BodyPoseScatter | None = optional(
@@ -660,22 +753,79 @@ class Body(IdealizedBody):
         label='Known to the navigator',
     )
 
+    def effective_shape_model(self) -> ShapeModel:
+        """The body's shape, with the declared default when the entry leaves it out.
+
+        Returns:
+            ``shape_model``, or :data:`DEFAULT_SHAPE_MODEL`.
+        """
+        return value_or(self.shape_model, DEFAULT_SHAPE_MODEL)
+
+    def mesh_spec(self) -> MeshBodySpec:
+        """The body's mesh shape and pose, with each key left out of the entry at its default.
+
+        Returns:
+            The spec built from the ``mesh_*`` keys and ``pose_euler_deg``.
+        """
+        return MeshBodySpec(
+            lumpiness=value_or(self.mesh_lumpiness, DEFAULT_MESH_LUMPINESS),
+            n_lat=value_or(self.mesh_n_lat, DEFAULT_MESH_N_LAT),
+            n_lon=value_or(self.mesh_n_lon, DEFAULT_MESH_N_LON),
+            seed=value_or(self.mesh_seed, 0),
+            pose_euler_deg=value_or(self.pose_euler_deg, (0.0, 0.0, 0.0)),
+            detail_octaves=value_or(self.mesh_detail_octaves, 0),
+        )
+
     def __post_init__(self) -> None:
-        """Refuse keys the body's shape ignores and an empty crater band.
+        """Refuse keys the body's shape ignores, a body of unknown size, and an empty crater band.
 
         Raises:
-            RuleError: If the body sets a key its shape model does not draw, a key that a
-                body turned about its pole does not draw, or the crater radius band is
-                empty.
+            RuleError: If the body sets a key not drawn by its shape model, sets a key
+                not drawn for a body turned about its pole, leaves out ``semi_a_km`` or
+                ``semi_b_km`` while missing from the body-shape table, or has an empty
+                crater radius band.
         """
+        if table_semi_axes_km(self.name) is None:
+            for key in ('semi_a_km', 'semi_b_km'):
+                if getattr(self, key) is None:
+                    raise RuleError(
+                        'is required unless the body-shape table lists the body by its name '
+                        'with radii',
+                        at=(key,),
+                        reads=('name', key),
+                    )
         if self.shape_model == 'polyhedral_mesh':
             refused = [key for key in MESH_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(mesh_unsupported_message(refused), at=(), reads=refused)
+            override = self.nav_override
+            if override is not None:
+                ignored = [
+                    key for key in MESH_UNSUPPORTED_KEYS if getattr(override, key, None) is not None
+                ]
+                if ignored:
+                    raise RuleError(
+                        mesh_override_unsupported_message(ignored),
+                        at=('nav_override',),
+                        reads=[('nav_override', key) for key in ignored],
+                    )
         else:
             refused = [key for key in ELLIPSOID_UNSUPPORTED_KEYS if getattr(self, key) is not None]
             if refused:
                 raise RuleError(ellipsoid_unsupported_message(refused), at=(), reads=refused)
+            override = self.nav_override
+            if override is not None:
+                ignored = [
+                    key
+                    for key in ELLIPSOID_UNSUPPORTED_KEYS
+                    if getattr(override, key, None) is not None
+                ]
+                if ignored:
+                    raise RuleError(
+                        ellipsoid_override_unsupported_message(ignored),
+                        at=('nav_override',),
+                        reads=[('nav_override', key) for key in ignored],
+                    )
             if value_or(self.sub_observer_lon_deg, 0.0) != 0.0:
                 turned = [key for key in UNTURNED_ONLY_KEYS if getattr(self, key)]
                 if turned:
@@ -713,6 +863,25 @@ class Body(IdealizedBody):
         return value_or(self.limb_roughness_rms, default_limb_roughness_rms(self.name))
 
 
+@dataclass(frozen=True)
+class BodyPhotometry:
+    """How a body is shaded and how bright it is, as the scene's renderer resolves it.
+
+    Parameters:
+        law: The photometric law, one of :data:`PHOTOMETRIC_LAWS`.
+        minnaert_k: The Minnaert exponent, which only the Minnaert law reads.
+        normal_albedo: The normal albedo the body states, or None when it states none.
+        curve: The measured Minnaert curve of the body's row that gives its normal albedo at
+            the scene's phase, or None when the body states a normal albedo or is not drawn
+            with the curve's law and exponent.
+    """
+
+    law: str
+    minnaert_k: float
+    normal_albedo: float | None
+    curve: AlbedoMinnaertCurve | None
+
+
 @dataclass(frozen=True, kw_only=True)
 class LitBody(Body):
     """A scene body with the light of the scene's Sun on it, as the renderer draws it.
@@ -724,25 +893,55 @@ class LitBody(Body):
     Parameters:
         illumination_angle: The image-plane direction of the light, in degrees.
         phase_angle: The phase angle, in degrees.
+        photometry: The body's resolved law, exponent, and albedo.
         view: The pinhole camera that sees the body, on the render grid, or None for the
             orthographic view.
+        km_per_pixel: The km spanned by one pixel of the render grid at the body, which turns
+            the body's km semi-axes into its drawn size in pixels.
     """
 
     illumination_angle: float = 0.0
     phase_angle: float = 0.0
+    photometry: BodyPhotometry
     view: BodyView | None = None
+    km_per_pixel: float
 
     @classmethod
-    def lit(cls, body: Body, *, illumination_angle: float, phase_angle: float) -> Self:
+    def lit(
+        cls,
+        body: Body,
+        *,
+        illumination_angle: float,
+        phase_angle: float,
+        photometry: BodyPhotometry,
+        km_per_pixel: float,
+    ) -> Self:
         """The body with the light on it.
 
         Parameters:
             body: The scene body.
             illumination_angle: The image-plane direction of the light, in degrees.
             phase_angle: The phase angle, in degrees.
+            photometry: The body's resolved law, exponent, and albedo.
+            km_per_pixel: The km spanned by one pixel of the render grid at the body.
 
         Returns:
-            The body, with every key of ``body`` and the two angles, and with the view left out.
+            The body, with every key of ``body``, the two angles, the photometry, and the
+            scale, and with the view left out.
         """
         keys = {field.name: getattr(body, field.name) for field in fields(Body)}
-        return cls(**keys, illumination_angle=illumination_angle, phase_angle=phase_angle)
+        return cls(
+            **keys,
+            illumination_angle=illumination_angle,
+            phase_angle=phase_angle,
+            photometry=photometry,
+            km_per_pixel=km_per_pixel,
+        )
+
+    def drawn_semi_axes_px(self) -> tuple[float, float, float]:
+        """The body's three semi-axes, in pixels of the render grid.
+
+        Returns:
+            Semi-axes a, b, and c in km divided by ``km_per_pixel``.
+        """
+        return self.semi_axes_px(self.km_per_pixel)

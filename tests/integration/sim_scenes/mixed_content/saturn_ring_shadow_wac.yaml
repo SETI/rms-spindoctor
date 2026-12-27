@@ -22,21 +22,23 @@ exposure_sec: 0.06
 # edge at a different longitude, and the rings' shadow lies in a dark band across the
 # planet just south of the rings.
 #
-# The rings' orbits are their inner edges, each drawn outward by its width at 672 km/px,
-# from the real radii that full_frame_cameras/vgiss_1_wac_saturn cites: inner edges of
-# 74,658 km (C), 92,000 km (B), and 122,170 km (A), and outer edges of 92,000, 117,577,
-# and 136,775 km.  The C ring is a_px 74,658 / 672 = 111.1 with width (92,000 - 74,658)
-# / 672 = 25.81.  The B ring is a_px 92,000 / 672 = 136.9 with width (117,577 - 92,000)
-# / 672 = 38.06.  The A ring is a_px 122,170 / 672 = 181.8 with width (136,775 -
-# 122,170) / 672 = 21.73.
+# The rings' orbits are their inner edges, each drawn outward by its width: inner edges of
+# 74,658 km (C), 92,000 km (B), and 122,050.08 km (A), and outer edges of 92,000,
+# 117,569.41, and 136,770.41 km.  Three of those edges come from the ring catalog: the B
+# ring's outer edge is the Huygens gap's inner edge (huygens_gap), the A ring's inner edge
+# is a_ring_inner_edge, and its outer edge is the circular solution in the outer data of
+# the keeler_a_ring_oe entries.  The C ring's inner
+# edge and the B ring's inner edge (the C ring's outer edge) are approximate round
+# values that are not in the ring catalog.  The widths are the differences, 17,342,
+# 25,569.41, and 14,720.33 km, which at 672 km/px are 25.81, 38.05, and 21.91 px.
 #
-# The fused answer lands 0.313 to 0.315 px off over the 24 draws (the committed seed,
-# random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.52 of its reported
+# The fused answer lands 0.221 to 0.223 px off over the 24 draws (the committed seed,
+# random_seed 101 to 1515, and noise_seed 2101 to 2808), 0.39 of its reported
 # sigma.  The navigator's production ring model removes the shadowed pixels from the annulus
 # template and keeps the ring edges that lie inside the planet's shadow.  BodyDiscCorrelateNav
-# lands 0.295 to 0.301 px off, BodyLimbNav 0.349 to 0.364 px, and RingAnnulusNav 0.312 to
-# 0.315 px.  BodyBlobNav lands 4.386 to 4.473 px off at confidence 0 and does not flag it
-# (#975).  The frame is a success at medium tier on every draw (confidence 0.911).
+# lands 0.313 px off, BodyLimbNav 0.335 to 0.371 px, and RingAnnulusNav 0.211 to
+# 0.213 px.  BodyBlobNav lands 3.079 to 3.155 px off at confidence 0 and does not flag it
+# (#975).  The frame is a success at medium tier on every draw (confidence 0.914).
 #
 # The pointing error is a WAC-sized one, pointing down and to the left, and the twist
 # is the WAC's measured -0.0115 degrees, unfit, as the camera ships.
@@ -52,9 +54,6 @@ bodies:
   - name: SATURN
     center_v: 270.0
     center_u: 250.0
-    semi_a_px: 80.9
-    semi_b_px: 89.7
-    semi_c_px: 89.7
     sub_observer_lat_deg: 20.0
     rotation_z: 180.0
     range_km: 5600000.0
@@ -70,20 +69,20 @@ ring_system:
     - name: C_RING
       kind: ringlet
       tau: 0.1
-      width_px: 25.81
-      orbit: {a_px: 111.1, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      width_km: 17342
+      orbit: {a_km: 74658, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: B_RING
       kind: ringlet
       tau: 1.5
-      width_px: 38.06
+      width_km: 25569.41
       navigable: true
-      orbit: {a_px: 136.9, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 92000, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
     - name: A_RING
       kind: ringlet
       tau: 0.6
-      width_px: 21.73
+      width_km: 14720.33
       navigable: true
-      orbit: {a_px: 181.8, ae_px: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
+      orbit: {a_km: 122050.08, ae_km: 0.0, long_peri_deg: 0.0, rate_peri_deg_per_day: 0.0}
 offset_v: 0.94
 offset_u: -1.38
 offset_rotation_deg: -0.0115
@@ -91,9 +90,9 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 0.314, worst_px: 0.315, spread_px: 0.002, margin_px: 0.07}
-      sigma_band: {smallest: 0.518, largest: 0.522, margin: 0.1, low: 0.418, high: 0.622}
+      tolerance: {error_px: 0.222, worst_px: 0.223, spread_px: 0.002, margin_px: 0.05}
+      sigma_band: {smallest: 0.390, largest: 0.394, margin: 0.1, low: 0.290, high: 0.494}
     RingAnnulusNav:
-      known_error: {smallest: 0.312, largest: 0.315, margin: 0.05, low: 0.262, high: 0.365}
+      known_error: {smallest: 0.210, largest: 0.214, margin: 0.05, low: 0.160, high: 0.264}
     BodyBlobNav:
-      known_error: {smallest: 4.386, largest: 4.473, margin: 0.05, low: 4.336, high: 4.523}
+      known_error: {smallest: 3.078, largest: 3.156, margin: 0.05, low: 3.028, high: 3.206}

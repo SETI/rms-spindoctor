@@ -55,7 +55,6 @@ from spindoctor.support.summary_png import (
 class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for ObsSnapshotInst used by the driver tests."""
 
-    model_source = 'spice'
     closest_planet = None
     config = DEFAULT_CONFIG
 
@@ -140,6 +139,14 @@ class _FakeSnapshot(OopsSeam):
             zero extfov margin, so no pixel falls outside the detector.
         """
         return self._sensor_mask
+
+    def extfov_window_mask(self) -> np.ndarray:
+        """Report the whole frame as the window.
+
+        Returns:
+            The sensor mask.
+        """
+        return self.extfov_data_sensor_mask()
 
 
 @pytest.fixture(autouse=True)

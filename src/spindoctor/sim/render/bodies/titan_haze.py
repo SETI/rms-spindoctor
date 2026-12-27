@@ -30,9 +30,8 @@ solar-weighted passband (:mod:`spindoctor.sim.instruments.passbands`).
   haze phase function between 80 and 200 km, both from Tomasko et al. (2008).  Between
   those wavelengths each quantity is interpolated linearly; beyond them it takes the
   end value.
-- *Size.*  Titan's mean radius is 2575 km.  The haze's altitudes are in km, and the
-  caller gives the km that one pixel spans at the body: its range times the frame's
-  angular pixel scale.
+- *Size.*  Titan's mean radius is 2575 km.  The haze's altitudes are in km, the
+  scene's own unit for them, so the block resolves to the same keys at any range.
 
 **Over a passband.**  Each quantity is averaged over the passband's solar-weighted
 transmission.  The optical depth is averaged in its logarithm, since the limb's height
@@ -158,7 +157,7 @@ def effective_titan_haze(passband: Passband) -> TitanHaze:
 
 
 def resolve_model_atmosphere(
-    body: Body, *, instrument: str | None, filter_name: str | None, km_per_pixel: float
+    body: Body, *, instrument: str | None, filter_name: str | None
 ) -> Body:
     """Replace a ``haze_model: titan`` atmosphere block with Titan's haze in explicit keys.
 
@@ -168,7 +167,6 @@ def resolve_model_atmosphere(
         body: One body of the scene.
         instrument: The scene's instrument.
         filter_name: The scene's ``detector.filter``, or None for the clear filter.
-        km_per_pixel: The km one pixel spans at the body: its range times the frame's scale.
 
     Returns:
         The body, with its atmosphere block resolved.
@@ -177,13 +175,12 @@ def resolve_model_atmosphere(
     if atmosphere is None or atmosphere.haze_model != TITAN_HAZE_MODEL:
         return body
     haze = effective_titan_haze(solar_weighted_passband(instrument, filter_name))
-    km_per_px = km_per_pixel
     resolved = replace(
         atmosphere,
         haze_model=None,
-        scale_height_px=SCALE_HEIGHT_KM / km_per_px,
+        scale_height_km=SCALE_HEIGHT_KM,
         tau_ref=haze.tangent_depth,
-        ref_altitude_px=REFERENCE_ALTITUDE_KM / km_per_px,
+        ref_altitude_km=REFERENCE_ALTITUDE_KM,
         g=haze.g,
         g2=haze.g2,
         g2_fraction=haze.g2_fraction,

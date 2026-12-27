@@ -342,14 +342,11 @@ Manual
 Stage 7 — Simulated images
 ==========================
 
-Goal: understand the synthetic-image renderer and the simulated-image
-body model, which covers the mesh bodies. These are used both by
+Goal: understand the synthetic-image renderer and the observation that registers
+a simulated scene's bodies in oops. These are used both by
 ``sd_create_simulated_image`` and by tests.
 
-- :doc:`dev_guide_navigation_models_body_simulated`
 - :mod:`spindoctor.obs.sim_star_catalog`
-- :mod:`spindoctor.nav_model.simulated.body`
-- :mod:`spindoctor.nav_model.simulated.body_arcs`
 - :mod:`spindoctor.sim` — the scene schema, the image-side renderer, and the
   geometry helpers shared across the information boundary:
 
@@ -367,9 +364,8 @@ body model, which covers the mesh bodies. These are used both by
   - :mod:`spindoctor.sim.png_export`
 
 - The production body, ring, and haze models navigate a simulated frame through the
-  observation seams. The simulated body model covers its mesh bodies. It draws an ellipsoid
-  occluder's outline with the shared
-  :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage`.
+  observation seams. The observation registers every body of the scene in oops as an
+  ellipsoid, a mesh body included.
 
 - ``src/spindoctor/dataset/dataset_sim.py`` and ``src/spindoctor/obs/obs_inst_sim.py``
   — the simulated-image dataset and observation wrappers (not autodoc'd).

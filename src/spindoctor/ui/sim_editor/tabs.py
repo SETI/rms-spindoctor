@@ -17,12 +17,14 @@ from typing import Any
 
 from PyQt6.QtWidgets import QLabel, QMessageBox, QTabWidget, QWidget
 
+from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.scene.fields import (
+    DEFAULT_BINNING,
     default_body_name,
     default_ring_feature_name,
     default_star_name,
 )
-from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km
+from spindoctor.ui.sim_editor.body import BodyPanel, body_ranges_km, new_body_semi_axes_km
 from spindoctor.ui.sim_editor.ring import (
     RingFeaturePanel,
     RingSystemPanel,
@@ -47,6 +49,25 @@ def _ring_title(features: list[dict[str, Any]], index: int) -> str:
 def _star_title(stars: list[dict[str, Any]], index: int) -> str:
     """A star's tab title: its name, or the positional name given by the renderer."""
     return str(stars[index].get('name', default_star_name(index)))
+
+
+def _frame_rad_per_px(scene: dict[str, Any]) -> float:
+    """The angle one pixel of the scene's frame spans, in radians, from the scene as it stands.
+
+    Parameters:
+        scene: The scene mapping, whose ``instrument`` and ``detector`` blocks may be partial.
+
+    Returns:
+        The plate scale times the binning, with the instrument's plate scale when the
+        detector block leaves it out.
+    """
+    detector = scene.get('detector')
+    detector = detector if isinstance(detector, dict) else {}
+    return resolve_frame_rad_per_px(
+        scene.get('instrument'),
+        int(detector.get('binning') or DEFAULT_BINNING),
+        detector.get('sky_pixel_scale_arcsec'),
+    )
 
 
 class ObjectTabs:
@@ -218,15 +239,17 @@ class ObjectTabs:
         """Add a body to the scene and show its tab.
 
         A new body sets its name, a range that orders it apart from the other bodies, and
-        the required semi-axes; every other key is left out of the scene.
+        semi-axes of 50 by 40 pixels at that range; every other key is left out of the scene.
         """
         bodies = self._scene().setdefault('bodies', [])
+        range_km = self._find_unique_range()
+        semi_a_km, semi_b_km = new_body_semi_axes_km(self._scene(), range_km)
         bodies.append(
             {
                 'name': self._find_unique_name(f'Body{len(bodies) + 1}'),
-                'range_km': self._find_unique_range(),
-                'semi_a_px': 50.0,
-                'semi_b_px': 40.0,
+                'range_km': range_km,
+                'semi_a_km': semi_a_km,
+                'semi_b_km': semi_b_km,
             }
         )
         self._show_objects(selected=('body', len(bodies) - 1))
@@ -234,12 +257,20 @@ class ObjectTabs:
     def add_ring(self) -> None:
         """Add a ring feature to the scene, with a ring system if it has none, and show it.
 
-        A new ring system sets only the opening angle toward the observer, which it
-        requires.  A new feature
-        sets its name and the keys required by a ringlet.
+        A new ring system sets the opening angle toward the observer and a range, both of
+        which it requires.  The range puts one ring-plane pixel at about 1 km, rounded to
+        0.1 km so that the ring and body range controls both show it exactly and a planet
+        can be given the same range.  A new feature sets its name and the keys required by
+        a ringlet, a width of 20 km and a semimajor axis of 100 km: about 20 and 100
+        ring-plane pixels at that range.
         """
-        ring_system = self._scene().setdefault(
-            'ring_system', {'geometry': {'opening_deg_obs': 90.0}}
+        scene = self._scene()
+        ring_system = scene.setdefault(
+            'ring_system',
+            {
+                'geometry': {'opening_deg_obs': 90.0},
+                'range_km': round(1.0 / _frame_rad_per_px(scene), 1),
+            },
         )
         features = ring_system.setdefault('features', [])
         features.append(
@@ -247,8 +278,8 @@ class ObjectTabs:
                 'name': self._find_unique_name(f'Ring{len(features) + 1}'),
                 'kind': 'ringlet',
                 'tau': 1.0,
-                'width_px': 20.0,
-                'orbit': {'a_px': 100.0},
+                'width_km': 20.0,
+                'orbit': {'a_km': 100.0},
             }
         )
         self._show_objects(selected=('ring', len(features) - 1))
@@ -388,12 +419,19 @@ class ObjectTabs:
         return [(self.body_panels[i].widget, _body_title(bodies, i)) for i in self._body_order()]
 
     def _body_order(self) -> list[int]:
-        """The indices of the bodies, nearest first, then by name."""
+        """The indices of the bodies, nearest first, then by name.
+
+        A body whose range is unset follows every body with a range.
+        """
         bodies = self._scene_list('bodies')
         ranges = self._body_ranges_km()
         return sorted(
             range(len(bodies)),
-            key=lambda i: (ranges[i], _body_title(bodies, i).lower()),
+            key=lambda i: (
+                math.isnan(ranges[i]),
+                0.0 if math.isnan(ranges[i]) else ranges[i],
+                _body_title(bodies, i).lower(),
+            ),
         )
 
     def _star_order(self) -> list[int]:
@@ -452,13 +490,13 @@ class ObjectTabs:
         return body_ranges_km(self._scene())
 
     def _find_unique_range(self) -> float:
-        """The smallest whole range, from 1 km up, that differs from each body's and the
+        """The smallest whole range, from a million km up, that differs from each body's and the
         ring system's."""
         taken = set(self._body_ranges_km())
         ring_system = self._scene().get('ring_system')
         if isinstance(ring_system, dict) and ring_system.get('range_km') is not None:
             taken.add(float(ring_system['range_km']))
-        candidate = 1.0
+        candidate = 1.0e6
         while candidate in taken:
             candidate += 1.0
         return candidate
