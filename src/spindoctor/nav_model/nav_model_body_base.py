@@ -2,8 +2,7 @@
 
 ``NavModelBodyBase`` carries the limb-mask helper and the body-label
 annotation pipeline shared between every concrete body NavModel.  It is
-abstract -- registered subclasses (``NavModelBodySimulated`` today, plus
-the real-scene body model when it lands) inherit the helpers and supply
+abstract -- a registered subclass inherits the helpers and supplies
 the per-image rendering.
 
 Anti-aliasing math lives separately in
@@ -123,15 +122,13 @@ class NavModelBodyBase(NavModel):
 
     The BODY_BLOB construction (``_build_blob_feature`` and its
     ``_phase_irregularity_factor`` / ``_lit_weighted_centroid_vu``
-    helpers) lives here so the SPICE-backed ``NavModelBody`` and the
-    simulated ``NavModelBodySimulated`` share one implementation rather
-    than two copies of the same phase-and-irregularity calibration math.
+    helpers) lives here, in one implementation of the phase-and-irregularity
+    calibration math.
     Subclasses populate the attributes the helpers read: ``_model_img``,
     ``_body_mask``, ``_predicted_center_vu``, ``_predicted_diameter_px``,
     ``_km_per_pixel_at_limb``, ``_subject_range_km``, ``_bbox_extfov_vu``,
     ``_overflow_fraction``, and ``_metadata['phase_angle_deg']``.  The
-    BODY_BLOB gate on the silhouette overflow lives here too, so both models
-    withhold a clipped body's blob at the same fraction.
+    BODY_BLOB gate on the silhouette overflow lives here too.
     """
 
     apply_limb_emission_gates: bool = True
@@ -143,8 +140,7 @@ class NavModelBodyBase(NavModel):
     ``LIMB_ARC_MAX_UNCERTAINTY_PX``.  Measurement callers (the realism match) set this to
     ``False``: the silhouette geometry exists whether or not a limb fit would be
     reliable, so a model with the gates off skips that rule and emits the lit geometric
-    limb whenever it has any vertex.  Both ``NavModelBody`` and ``NavModelBodySimulated``
-    honor it.
+    limb whenever it has any vertex.  ``NavModelBody`` honors it.
     """
 
     _body_name: str

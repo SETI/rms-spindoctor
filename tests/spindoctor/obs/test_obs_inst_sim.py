@@ -33,10 +33,13 @@ from oops.frame import Frame
 from oops.path import Path as OopsPath
 from starcat import Star
 from tests.packaged_sections import NavConfigWith
+from tests.shims import bare_nav_context
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER
 from spindoctor.config.logging_config import LogLevels, set_log_levels
+from spindoctor.feature.feature_type import NavFeatureType
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.rings.ring_feature import RingFeature
 from spindoctor.nav_model.rings.ring_render_context import RingsRenderContext
 from spindoctor.nav_model.stars.conflicts import _check_one_star
@@ -48,6 +51,8 @@ from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_star_catalog import SimStarCatalog
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
+from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized import body_km_per_pixel, frame_rad_per_px
 from spindoctor.sim.scene.idealized_ring import RingSystemGeometry
@@ -383,17 +388,6 @@ def test_each_body_spans_its_range_times_the_plate_scale() -> None:
     for name, range_km in (('PEBBLE', 1.0e6), ('BOULDER', 2.0e6)):
         inventory = obs.inventory([name], return_type='full')[name]
         assert scale * float(inventory['range']) == pytest.approx(range_km * rad_per_px)
-
-
-def test_body_range_is_the_range_oops_holds() -> None:
-    """A body's model range is its scene range, which is the distance oops holds it at."""
-    scene = _body_scene()
-    body = cast(list[dict[str, Any]], scene['bodies'])[0]
-    body['range_km'] = 2.0e6
-    obs = ObsSim.from_file('sim://range', sim_params=scene)
-    oops_range = float(obs.inventory(['PEBBLE'], return_type='full')['PEBBLE']['range'])
-    assert obs.body_range_km('PEBBLE', oops_range) == 2.0e6
-    assert oops_range == pytest.approx(2.0e6)
 
 
 def test_the_production_models_incidence_follows_the_scene_sun() -> None:
@@ -1193,38 +1187,6 @@ def test_the_navigator_view_carries_the_plate_scale_and_the_ranges() -> None:
     assert obs.nav_params.body_km_per_pixel(0) == pytest.approx(truth_km, rel=1e-12)
 
 
-@pytest.mark.parametrize(
-    ('offset_v', 'offset_u'),
-    [(20.0, 0.0), (0.0, 15.0), (-12.0, 0.0), (0.0, -18.0), (20.0, -15.0)],
-    ids=['down', 'right', 'up', 'left', 'down-left'],
-)
-def test_the_navigator_body_view_follows_the_scene_projection(
-    offset_v: float, offset_u: float
-) -> None:
-    """A body of the scene is seen through the focal length of the plate scale, off the axis."""
-    scene = _body_scene()
-    scene['detector'] = {'sky_pixel_scale_arcsec': 500.0}
-    scene['bodies'][0]['center_v'] = _SIZE / 2.0 + offset_v
-    scene['bodies'][0]['center_u'] = _SIZE / 2.0 + offset_u
-    scene['camera_projection'] = 'perspective'
-    obs = ObsSim.from_file('sim://body_view', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    view = obs.body_view(obs.nav_params.bodies[0])
-    assert view is not None
-    assert view.focal == pytest.approx(1.0 / obs.nav_params.rad_per_px())
-    assert view.axis_dv == offset_v
-    assert view.axis_du == offset_u
-
-
-def test_the_navigator_body_view_is_orthographic_when_the_scene_asks() -> None:
-    """A scene that asks for the orthographic drawing leaves its bodies without a view."""
-    scene = _body_scene()
-    scene['camera_projection'] = 'orthographic'
-    obs = ObsSim.from_file('sim://body_view_ortho', sim_params=scene)
-    assert obs.nav_params.bodies is not None
-    assert obs.body_view(obs.nav_params.bodies[0]) is None
-
-
 def test_an_off_axis_ellipsoids_limb_in_oops_matches_the_renderers_perspective_limb() -> None:
     """A radius-40 sphere 80 px off the axis at focal length 200 spans one set of columns.
 
@@ -1657,3 +1619,106 @@ def test_a_configured_radii_override_reaches_every_navigator_reader(
     obs = ObsSim.from_file('sim://radii_override', sim_params=scene, config=config)
     view = (obs.nav_params.bodies or ())[0]
     assert (view.semi_a_km, view.semi_b_km, view.semi_c_km) == (70.0, 90.0, 80.0)
+
+
+_MESH_SIZE = 128
+_MESH_CENTER = (60.5, 70.5)
+# Semi-axes a, b, and c, in pixels, of a body whose outline changes a good deal with its pose.
+_MESH_SEMI_AXES_PX = (26.0, 8.0, 20.0)
+# The largest share of the drawn body's pixels on which the predicted and drawn silhouettes
+# differ.  The drawn mask keeps every anti-aliased limb pixel, and the predicted one keeps
+# only the pixels covered by the limb, so the two always differ by a rim; at the poses below the
+# measured shares are 0.084, 0.071, and 0.101.  A navigator that ignores the pose differs
+# on 0.42 and 0.94 of the pixels at the second and third pose.
+_MESH_MAX_SILHOUETTE_MISMATCH = 0.12
+
+
+def _mesh_pose_scene(pose: tuple[float, float, float]) -> dict[str, Any]:
+    """A smooth mesh body, a triaxial ellipsoid, drawn at ``pose`` without a planted offset."""
+    range_km = 1.0e6
+    km_per_px = range_km * resolve_frame_rad_per_px('coiss_nac', 1)
+    semi_a, semi_b, semi_c = (px * km_per_px for px in _MESH_SEMI_AXES_PX)
+    body = {
+        'name': 'MESHY',
+        'center_v': _MESH_CENTER[0],
+        'center_u': _MESH_CENTER[1],
+        'semi_a_km': semi_a,
+        'semi_b_km': semi_b,
+        'semi_c_km': semi_c,
+        'range_km': range_km,
+        'shape_model': 'polyhedral_mesh',
+        'mesh_lumpiness': 0.0,
+        'pose_euler_deg': list(pose),
+    }
+    return frame_scene(size=_MESH_SIZE, exposure_sec=1.0, bodies=[body])
+
+
+@pytest.mark.parametrize('pose', [(0.0, 0.0, 0.0), (10.0, 35.0, 0.0), (40.0, -20.0, 70.0)], ids=str)
+def test_the_navigators_ellipsoid_has_the_drawn_meshs_silhouette(
+    pose: tuple[float, float, float],
+) -> None:
+    """The disc the body model predicts for a smooth mesh body lies where the mesh is drawn."""
+    scene = _mesh_pose_scene(pose)
+    _image, meta = render_scene(scene)
+    drawn = meta['body_mask_map']['MESHY']
+    obs = ObsSim.from_file('sim://mesh_pose', sim_params=scene)
+    margin_v, margin_u = int(obs.extfov_margin_v), int(obs.extfov_margin_u)
+    image_ext = np.zeros(obs.extdata_shape_vu, dtype=np.float64)
+    image_ext[margin_v : margin_v + _MESH_SIZE, margin_u : margin_u + _MESH_SIZE] = np.asarray(
+        obs.data
+    )
+    (model,) = NavModelBody.instances_for_obs(obs, config=DEFAULT_CONFIG)
+    model.create_model()
+    (disc,) = [
+        feature
+        for feature in model.to_features(bare_nav_context(obs, image_ext))
+        if feature.feature_type == NavFeatureType.BODY_DISC
+    ]
+    assert disc.template_mask is not None
+    predicted = np.zeros(obs.extdata_shape_vu, dtype=bool)
+    box_v, box_u = disc.geometry.bbox_extfov_vu[:2]
+    mask = disc.template_mask
+    predicted[box_v : box_v + mask.shape[0], box_u : box_u + mask.shape[1]] = mask
+    predicted = predicted[margin_v : margin_v + _MESH_SIZE, margin_u : margin_u + _MESH_SIZE]
+    mismatch = int(np.logical_xor(predicted, drawn).sum()) / int(drawn.sum())
+    assert mismatch < _MESH_MAX_SILHOUETTE_MISMATCH
+
+
+_AXES_BODY = {'semi_a_km': 20.0, 'semi_b_km': 30.0, 'range_km': 1.0}
+_MESH_AXES_BODY = _AXES_BODY | {'shape_model': 'polyhedral_mesh'}
+
+
+def test_a_mesh_pose_of_zero_orients_the_ellipsoid_as_an_unposed_body() -> None:
+    """A mesh body at pose zero has the axes of an ellipsoid body at no turn."""
+    posed = _body_axes(parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [0.0, 0.0, 0.0]}))
+    unposed = _body_axes(parse_body(_AXES_BODY))
+    for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
+        assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_mesh_body_without_a_pose_has_the_axes_of_an_unposed_body() -> None:
+    """A mesh body that leaves its pose out takes the zero-pose axes."""
+    posed = _body_axes(parse_body(_MESH_AXES_BODY))
+    unposed = _body_axes(parse_body(_AXES_BODY))
+    for posed_axis, unposed_axis in zip(posed, unposed, strict=True):
+        assert posed_axis == pytest.approx(unposed_axis)
+
+
+def test_a_pose_in_a_mesh_bodys_override_orients_the_navigators_axes() -> None:
+    """The navigator's ellipsoid for a mesh body takes the pose stated in nav_override."""
+    scene = _mesh_pose_scene((0.0, 0.0, 0.0))
+    scene['bodies'][0]['nav_override'] = {'pose_euler_deg': [10.0, 35.0, 25.0]}
+    views = build_nav_params(parse_scene(scene)).bodies
+    assert views is not None
+    (view,) = views
+    expected = _body_axes(parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [10.0, 35.0, 25.0]}))
+    for axis, expected_axis in zip(_body_axes(view), expected, strict=True):
+        assert axis == pytest.approx(expected_axis)
+
+
+def test_the_axes_of_a_posed_mesh_body_stay_right_handed() -> None:
+    """Pole cross semi-axis b is semi-axis c for a mesh body at a pose."""
+    pole, axis_b, axis_c = _body_axes(
+        parse_body(_MESH_AXES_BODY | {'pose_euler_deg': [10.0, 35.0, 25.0]})
+    )
+    assert np.allclose(np.cross(pole, axis_b), axis_c, atol=1.0e-12)

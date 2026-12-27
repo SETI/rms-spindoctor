@@ -55,15 +55,45 @@ Source detection
 
 Detections come from a matched-filter search over the extfov image: the image is
 correlated with a Gaussian PSF kernel of the configured ``psf_sigma_px``, and local maxima
-of the response above ``detection_sigma * image_noise_sigma`` are candidates. A candidate
-is kept only when it is isolated: over an annulus of radii ``source_isolation_inner_px``
-to ``source_isolation_outer_px`` around it, the brightest response exceeds the annulus
-mean by less than ``source_isolation_max_ratio`` of the candidate's own height above that
-mean. A star's light falls to the background well inside the annulus, so its annulus is
+of the response above ``detection_sigma * image_noise_sigma`` are candidates. The
+response reads only the pixels that were read. At each pixel the kernel is cut to the
+read pixels under it and re-centered (its mean over them subtracted), and the response is
+the least-squares amplitude of that kernel against them. It counts only where the read
+pixels carry at least ``min_read_energy_fraction`` of the kernel's energy (the sum of the
+squares of the kernel less its mean) and the kernel's core, the pixels within 1 px of its
+center, is read in full; anywhere else it is invalid and can be neither a maximum nor a
+neighbor that hides one. The pixels beyond the array count as unread, and no unread
+pixel's value enters the sums. A star whose own core falls on a lost line is therefore
+found from the response on either side of the line, which are one source (a detection
+within 1 px of a brighter one is dropped). A candidate is kept only when it is isolated:
+over an annulus of radii ``source_isolation_inner_px``
+to ``source_isolation_outer_px`` around it, the brightest valid response exceeds the
+annulus mean of the valid responses by less than ``source_isolation_max_ratio`` of the
+candidate's own height above that mean, and at least
+``source_isolation_min_valid_fraction`` of the annulus holds a valid response. A star's light falls to the background well inside the annulus, so its annulus is
 flat; a ridge along a ring or a limb runs through the annulus at nearly the peak's height
-and is refused. Both radii move out by half the frame's median expected star smear, so a
+and is refused. A saturated star's own bleed would refuse it the same way, so a saturated
+peak that fails is judged again with its bleed left out of the annulus
+(:func:`~spindoctor.nav_technique._star_isolation.isolated_beside_bleed`), and the valid
+fraction is then counted over the pixels left in. The bleed is the unbroken run of rows
+holding saturated pixels within the core's columns, grown by ``centroid_box_half_px``, the
+matched filter's reach. It is the star's own bleed only when the run reaches at least 3
+rows farther along the column than its widest row is wide, the peak sits at a core at least
+as wide as every row of the run, and some row of the run is narrower than the widest. A
+saturated row through a peak is a line of the image and is not a bleed; a peak on a bleed's
+tail or on a saturated column of one width is not a star; and a round saturated core, or
+one that tapers over a row on each side, leaves its neighbors in the annulus. Both radii
+move out by half the frame's median expected star smear, rounded up to a whole pixel, so a
 star streaked by the spacecraft's motion does not cross its own annulus. A
-brightness-weighted moment around each kept peak gives the sub-pixel centroid, and up to
+brightness-weighted moment around each kept peak gives the sub-pixel centroid, measured
+against the median of the box's pixels that were read. A box that holds a lost pixel, or a pixel off the sensor (the extfov padding), is centered instead by the
+fit described under Saturated stars, which reads only the pixels that were read: the light
+a lost line took from a star would otherwise pull a moment off it by up to 0.44 px, and
+every star so pulled moves the fitted offset. A star whose fit fails on such a box is left
+out, unless the box also holds a saturated pixel; that box falls back to the moment, as
+`Saturated stars`_ describes, and the sky the moment is measured against is then the median
+of the box's pixels that were read, and the moment's weights are zero at the lost pixels,
+so that the fill does not pull the sky down or the centroid toward the lost lines. Up to
 ``max_sources`` detections feed the hash-space search; the catalog side is capped at the
 ``max_sources`` brightest stars. Before the cap, the matcher leaves out every catalog star that no offset
 within the extended-FOV margin would put on a sensor pixel that was read. Deep in the unread
@@ -178,8 +208,9 @@ the same three inliers become statistically decisive. The guard quantifies this 
 chance-alignment significance under a uniform-detection null. A single catalog star coincides
 with some detection within ``inlier_tolerance_px`` of a fixed offset with probability
 :math:`p = N_{\text{det}}\,\pi\,\tau^{2} / A`, where :math:`\tau` is the inlier tolerance and
-:math:`A` the extfov image area, so a seed reaches :math:`k` inliers with probability
-:math:`P(\mathrm{Binom}(N_{\text{cat}} - 1,\, p) \ge k - 1)`. Multiplying by the number of
+:math:`A` the area of the pixels read by the sensor (the window of a windowed frame less the
+pixels lost in it, not the padded extended frame), so a seed reaches :math:`k` inliers
+with probability :math:`P(\mathrm{Binom}(N_{\text{cat}} - 1,\, p) \ge k - 1)`. Multiplying by the number of
 distinct seed offsets evaluated gives the expected number of chance locks
 :math:`E`; by the Markov bound the probability of any chance lock is at most :math:`E`. A
 candidate is accepted only when :math:`E` falls at or below ``wide_offset_false_lock_budget``.
@@ -336,21 +367,43 @@ at the technique's ``psf_sigma_px`` and are free: with the width held at its nom
 a star 30% wider than that is missed by 0.03 to 0.06 px, and with the widths free by about
 0.001 px. Here the box is the one the source was found in; ``StarUniqueMatchNav`` and
 ``StarRefineNav`` fit their re-centered box. The PSF refinement skips a star whose
-refinement box holds a saturated pixel, whatever its SNR, so it leaves the fitted
-centroid in place.
+refinement box holds a saturated pixel or a lost pixel, whatever its SNR, so it leaves the
+fitted centroid in place.
 
-Six kinds of box keep the moment. A box without a saturated pixel does, so an
-unsaturated star is measured as before. So does a box whose clipped pixels run as long as
-the box along either axis (``2 * centroid_box_half_px + 1``): that is a column bleed,
-where charge past the full well has moved along the column into the clipped pixels and
-the unclipped ones beside them, or a streak, and no point-spread function describes the
-pixels around it. On the simulated Galileo field ``gossi_star_field_short_exposure``,
-fitting a star bled over 12 rows put the fused offset 0.19 px from the planted one,
-against 0.043 px with the moment over its whole core. The fit also fails to return a center, so
-the moment stands, when the technique's ``psf_sigma_px`` is below the fit's width floor of
-0.05 px, when the box has at most six unclipped pixels left after its missing pixels are
-left out (the fit's six free parameters), when the fit does not converge, and when the
-fitted center leaves the box.
+The same fit centers an unsaturated star whose box holds a lost pixel. No pixel of such a
+box is clipped, so the fit bounds none from below. The detector drops that star when the
+fit does not return a center, and ``StarUniqueMatchNav`` and ``StarRefineNav`` drop the star of a
+box whose fit fails in the same way.
+
+A one-sided column bleed is fitted without its wake. When the clipped pixels are
+elongated (at least 4 px long and 2.5 times as long as they are wide), their widest rows,
+the core, are at least 2 px wide, and a run of two or more narrower rows lies past the core
+on one side only, :func:`~spindoctor.nav_model.stars.detection._bleed_wake` marks those rows
+and the row after them, the unclipped skirt of the bleed. The fit leaves them out and the
+core's clipped pixels bound it, so the center is the point-spread function's, not the
+bleed's.
+
+A box without a saturated or lost pixel keeps the moment, so an unsaturated star with every
+pixel read is measured as before. A box whose clipped pixels, with any wake left out, still
+run as long as the box along either axis (``2 * centroid_box_half_px + 1``) is a column
+bleed, where charge past the full well has moved along the column into the clipped pixels
+and the unclipped ones beside them, or a streak, and no point-spread function describes the
+pixels around it, so the fit does not return a center. A box with a clipped pixel also falls back
+to the moment when the fit fails to return a center: when the
+technique's ``psf_sigma_px`` is below the fit's width floor of 0.05 px, when the box has at
+most six unclipped pixels left after its missing pixels are left out (the fit's six free
+parameters), when those pixels lie in fewer than three rows or fewer than three columns (a
+free-width axis read along fewer than three lines cannot tell its center, width, and flux
+apart; a count of lines, not a rank test of the fit's Jacobian, which a fit started at a
+poor width can pass), when the fit does not converge, and when the fitted center leaves the box.
+The moment of such a box sits near the middle of its clipped pixels. Where those pixels
+run as long as the box, the box keeps the moment only when the run past the core is as
+long on one side as on the other, to within one row, so that the middle is the star; a run
+longer on one side, or one of a single width all along with no wider core, would pull the
+moment along it, and the star is left out
+(:func:`~spindoctor.nav_model.stars.detection.moment_follows_bleed`). A box with a lost
+pixel and no clipped one is dropped whenever the fit fails. ``StarUniqueMatchNav`` and
+``StarRefineNav`` follow the same rules.
 
 The mask holds the raw image's pixels at or above the camera's ``noise.saturation_dn``.
 A calibrated (I/F) camera has none, so its saturated stars keep the moment. A plateau that
@@ -464,6 +517,10 @@ are the ones in the packaged file.
   set.
 - ``centroid_box_half_px`` — int, packaged value ``3`` px. Half-width of the
   brightness-weighted moment box around each accepted peak.
+- ``min_read_energy_fraction`` — float, packaged value ``0.75`` (dimensionless). Least
+  fraction of the matched-filter kernel's energy that the read pixels under it must carry
+  for the response there to count; the kernel's core must also be read in full. See
+  Source detection.
 - ``source_isolation_inner_px`` — int, packaged value ``4`` px. Inner radius of the
   annulus over which a candidate source's isolation is measured.
 - ``source_isolation_outer_px`` — int, packaged value ``6`` px. Outer radius of that
@@ -473,6 +530,10 @@ are the ones in the packaged file.
   candidate's own height above that mean. The matched-filter response to a star of sigma 1
   px is under 2 percent of its peak at 4 px, so a star's ratio is set by the noise; a
   ridge's is close to 1.
+- ``source_isolation_min_valid_fraction`` — float, packaged value ``0.5``
+  (dimensionless). Least fraction of the annulus that must hold a valid response for a
+  candidate to be judged isolated; a peak beside a gap is not judged from the few pixels
+  that remain.
 - ``hash_match_tolerance`` — float, packaged value ``0.05`` (dimensionless). Match radius
   in the (ratio, ratio, angle_rad) hash space; weighted Euclidean. An empirical value for
   centroid sigma ~0.1 px against typical triplet scales.

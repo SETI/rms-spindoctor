@@ -612,9 +612,8 @@ def apply_atmosphere(
     multiple = _multiple_table(spec, phase_angle)
     # The whole disc carries haze, because the column down to the surface is never
     # zero, and the halo reaches as far out as the detached shell does.
-    size_v, size_u = out.shape
     box = HazeBox.around(
-        (size_v, size_u),
+        out.shape,
         center_v=center_v,
         center_u=center_u,
         geometry=EllipsoidGeometry(
@@ -636,7 +635,6 @@ def apply_atmosphere(
     bands = HazeBands.of(box, outline_box)
     if not bands.disc.any() and not bands.above_limb.any():
         return _clear_layers(out, emission, transmission)
-
     columns = HazeColumns.build(
         spec,
         box,
@@ -645,15 +643,8 @@ def apply_atmosphere(
         r_mean=r_mean,
         illumination_angle=illumination_angle,
     )
-    out_box = out[box.rows, box.cols]
-    emission_box = emission[box.rows, box.cols]
-    if bands.disc.any():
-        columns.disc(out_box, outline_box, bands.disc)
-    if bands.above_limb.any():
-        columns.above_limb(
-            out_box, outline_box, (emission_box, transmission[box.rows, box.cols]), bands
-        )
-    columns.structure(out_box, outline_box, emission_box)
+    layers = (out[box.rows, box.cols], emission[box.rows, box.cols])
+    _evaluate_haze(columns, bands, outline_box, (*layers, transmission[box.rows, box.cols]))
     return AtmosphereLayers(
         disc=out,
         halo=HaloScreen(
@@ -664,6 +655,30 @@ def apply_atmosphere(
             mask=bands.halo,
         ),
     )
+
+
+def _evaluate_haze(
+    columns: HazeColumns,
+    bands: HazeBands,
+    outline_box: NDArrayFloatType,
+    layers: tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+) -> None:
+    """Evaluate the haze over the disc, above the limb, and as disc-side structure.
+
+    Parameters:
+        columns: The haze columns of the body's bounding box.
+        bands: The box's pixels by compositing role.
+        outline_box: The fraction of each pixel the body's solid outline covers, over
+            the box.
+        layers: The box's views of the disc radiance, the halo screen's emission, and the
+            halo screen's transmission; each is updated in place.
+    """
+    out_box, emission_box, transmission_box = layers
+    if bands.disc.any():
+        columns.disc(out_box, outline_box, bands.disc)
+    if bands.above_limb.any():
+        columns.above_limb(out_box, outline_box, (emission_box, transmission_box), bands)
+    columns.structure(out_box, outline_box, emission_box)
 
 
 def _clear_layers(

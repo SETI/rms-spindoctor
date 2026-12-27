@@ -79,8 +79,6 @@ class ObsNewHorizonsLORRI(ObsSnapshotInst, HostLabel):
     Horizons LORRI image data.
     """
 
-    model_source = 'spice'
-
     # A twin does not state a filter or gain for this camera, so ``twin_frame_settings`` is the
     # base method's: the simulated ``nhlorri`` instrument has no filter table, and its one
     # gain state is the camera's only one.

@@ -12,6 +12,7 @@ from tests.packaged_sections import (
     NavConfigWith,
     calibrated_camera,
     camera_mapping,
+    packaged_camera,
     packaged_sections,
     raw_camera,
 )
@@ -205,4 +206,36 @@ def test_a_detection_limit_table_by_gain_state_gives_every_gain_state() -> None:
             r"\['LOW'\] for the mode 'FULL', but gain gives \['HIGH', 'LOW'\]"
         ),
     ):
+        parse(CameraBlock, raw, source='camera')
+
+
+def _galileo_with_cover(cover: dict[str, Any]) -> dict[str, Any]:
+    """Return the packaged Galileo camera as a mapping, its aperture cover replaced."""
+    raw = camera_mapping(packaged_camera('galileo_ssi'))
+    raw['star_photometry']['aperture_cover'] = cover
+    return raw
+
+
+def test_the_packaged_galileo_camera_has_an_aperture_cover() -> None:
+    """The cover is read as its end time and transmission."""
+    cover = packaged_camera('galileo_ssi').star_photometry.aperture_cover  # type: ignore[union-attr]
+    assert cover is not None
+    assert cover.end_time == '1991-10-28'
+    assert cover.transmission == pytest.approx(10 ** (-0.4 * 1.46), abs=1e-4)
+
+
+@pytest.mark.parametrize('transmission', [0.0, -0.1, 1.5])
+def test_an_aperture_cover_transmission_outside_zero_to_one_is_refused(
+    transmission: float,
+) -> None:
+    """A transmission must lie in (0, 1]."""
+    raw = _galileo_with_cover({'end_time': '1991-10-28', 'transmission': transmission})
+    with pytest.raises(SchemaError, match=r'camera: star_photometry\.aperture_cover\.transmission'):
+        parse(CameraBlock, raw, source='camera')
+
+
+def test_an_aperture_cover_end_time_that_is_not_a_time_is_refused() -> None:
+    """The end time must read as a UTC time."""
+    raw = _galileo_with_cover({'end_time': 'after Gaspra', 'transmission': 0.26})
+    with pytest.raises(SchemaError, match=r'camera: star_photometry\.aperture_cover\.end_time'):
         parse(CameraBlock, raw, source='camera')

@@ -1,5 +1,5 @@
 {
-  "code_commit": "a0a24594c395d9231e9b17f53f7f41ca68229540",
+  "code_commit": "46218d983f23260ba1f63995400e56fe5f68cbe0",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -32,12 +32,12 @@
         "sky_psd": {
           "n_real_curves": 26,
           "n_real_frames": 26,
-          "n_sim_curves": 26,
-          "n_sim_frames": 26,
+          "n_sim_curves": 28,
+          "n_sim_frames": 28,
           "real_iqr": 0.28125,
           "support": "supported",
-          "w1": 0.0138547,
-          "w1_normalized": 0.0492613
+          "w1": 0.0140958,
+          "w1_normalized": 0.0501183
         },
         "star_profile": {
           "n_real_curves": 12,
@@ -1962,10 +1962,10 @@
           "n_real_frames": 2,
           "n_sim_curves": 2,
           "n_sim_frames": 2,
-          "real_iqr": 0.25,
+          "real_iqr": 0.28125,
           "support": "limited",
-          "w1": 0.0402249,
-          "w1_normalized": 0.1609
+          "w1": 0.0191282,
+          "w1_normalized": 0.0680113
         },
         "star_profile": {
           "n_real_curves": 2,
@@ -2521,8 +2521,8 @@
           "n_sim_frames": 8,
           "real_iqr": 0.28125,
           "support": "limited",
-          "w1": 0.104898,
-          "w1_normalized": 0.372971
+          "w1": 0.104034,
+          "w1_normalized": 0.369898
         }
       },
       "disc_profiles": {},
@@ -3215,8 +3215,8 @@
           "n_sim_frames": 2,
           "real_iqr": 0.125,
           "support": "limited",
-          "w1": 0.0946814,
-          "w1_normalized": 0.757451
+          "w1": 0.0618421,
+          "w1_normalized": 0.494737
         }
       },
       "disc_profiles": {},
@@ -3228,7 +3228,7 @@
           "n_sim_frames": 2,
           "real_iqr": null,
           "real_median": 0.0140281,
-          "sim_median": 0.0,
+          "sim_median": 0.0160321,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3251,8 +3251,8 @@
           "n_sim": 2,
           "n_sim_frames": 2,
           "real_iqr": null,
-          "real_median": 0.124945,
-          "sim_median": 0.1034,
+          "real_median": 0.0320204,
+          "sim_median": 0.0715374,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3263,8 +3263,8 @@
           "n_sim": 2,
           "n_sim_frames": 2,
           "real_iqr": null,
-          "real_median": 0.00752625,
-          "sim_median": 0.00464321,
+          "real_median": 0.00719175,
+          "sim_median": 0.00365052,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3275,8 +3275,8 @@
           "n_sim": 2,
           "n_sim_frames": 2,
           "real_iqr": null,
-          "real_median": 0.042816,
-          "sim_median": 0.00464321,
+          "real_median": 0.072921,
+          "sim_median": 0.00457871,
           "support": "limited",
           "w1": null,
           "w1_normalized": null
@@ -3284,38 +3284,38 @@
         "signal_sigma": {
           "n_real": 1224,
           "n_real_frames": 2,
-          "n_sim": 1439,
+          "n_sim": 1260,
           "n_sim_frames": 2,
           "real_iqr": 0.00036768,
           "real_median": 0.0021327,
-          "sim_median": 0.00179638,
+          "sim_median": 0.00134498,
           "support": "limited",
-          "w1": 0.000317848,
-          "w1_normalized": 0.864471
+          "w1": 0.000776737,
+          "w1_normalized": 2.11254
         },
         "sky_mean_minus_floor": {
           "n_real": 409,
           "n_real_frames": 2,
-          "n_sim": 483,
+          "n_sim": 422,
           "n_sim_frames": 2,
           "real_iqr": 0.00130403,
-          "real_median": 0.00574759,
-          "sim_median": 0.00447908,
+          "real_median": 0.00608209,
+          "sim_median": 0.00441963,
           "support": "limited",
-          "w1": 0.00118245,
-          "w1_normalized": 0.906768
+          "w1": 0.00149335,
+          "w1_normalized": 1.14519
         },
         "sky_sigma": {
           "n_real": 409,
           "n_real_frames": 2,
-          "n_sim": 483,
+          "n_sim": 422,
           "n_sim_frames": 2,
           "real_iqr": 0.0003711,
           "real_median": 0.00168972,
-          "sim_median": 0.00181046,
+          "sim_median": 0.00135068,
           "support": "limited",
-          "w1": 0.000180974,
-          "w1_normalized": 0.487668
+          "w1": 0.000325477,
+          "w1_normalized": 0.877059
         }
       },
       "fom7_rows": [],
@@ -3374,13 +3374,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 205,
             "n_real_patches": 205,
-            "n_sim_kept": 242,
-            "n_sim_patches": 242,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00471763,
             "real_step_dn": null,
-            "sigma_ratio": 1.09,
-            "sim_level": 0.00678247,
+            "sigma_ratio": 0.797,
+            "sim_level": 0.00680943,
             "sim_step_dn": null,
             "status": "not_judged"
           },
@@ -3390,13 +3390,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 204,
             "n_real_patches": 204,
-            "n_sim_kept": 241,
-            "n_sim_patches": 241,
+            "n_sim_kept": 211,
+            "n_sim_patches": 211,
             "noise_dn": null,
             "real_level": 0.00476189,
             "real_step_dn": null,
-            "sigma_ratio": 1.04,
-            "sim_level": 0.00681618,
+            "sigma_ratio": 0.796,
+            "sim_level": 0.00681544,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -3426,8 +3426,8 @@
           "n_sim_frames": 1,
           "real_iqr": 0.1875,
           "support": "unsupported",
-          "w1": 0.065227,
-          "w1_normalized": 0.347877
+          "w1": 0.033235,
+          "w1_normalized": 0.177254
         },
         "star_profile": {
           "n_real_curves": 1,
@@ -3436,8 +3436,8 @@
           "n_sim_frames": 1,
           "real_iqr": 1.0,
           "support": "unsupported",
-          "w1": 0.21109,
-          "w1_normalized": 0.21109
+          "w1": 0.138611,
+          "w1_normalized": 0.138611
         }
       },
       "disc_profiles": {},
@@ -3449,7 +3449,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 0.0160321,
-          "sim_median": 0.0,
+          "sim_median": 0.0170341,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3461,7 +3461,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.8e-05,
-          "sim_median": 3.3e-05,
+          "sim_median": 3e-05,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3472,8 +3472,8 @@
           "n_sim": 1,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 0.144568,
-          "sim_median": 0.109907,
+          "real_median": 0.0385757,
+          "sim_median": 0.0926285,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3484,8 +3484,8 @@
           "n_sim": 1,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 0.0302,
-          "sim_median": 0.0322853,
+          "real_median": 0.0289,
+          "sim_median": 0.0269073,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3496,7 +3496,7 @@
           "n_sim": 1,
           "n_sim_frames": 1,
           "real_iqr": null,
-          "real_median": 0.0447,
+          "real_median": 0.0433,
           "sim_median": 0.0322853,
           "support": "unsupported",
           "w1": null,
@@ -3505,38 +3505,38 @@
         "signal_sigma": {
           "n_real": 606,
           "n_real_frames": 1,
-          "n_sim": 716,
+          "n_sim": 619,
           "n_sim_frames": 1,
           "real_iqr": 0.00135819,
           "real_median": 0.0090158,
-          "sim_median": 0.012516,
+          "sim_median": 0.0106352,
           "support": "unsupported",
-          "w1": 0.00343186,
-          "w1_normalized": 2.52678
+          "w1": 0.0016171,
+          "w1_normalized": 1.19062
         },
         "sky_mean_minus_floor": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 240,
+          "n_sim": 207,
           "n_sim_frames": 1,
           "real_iqr": 0.00685806,
-          "real_median": 0.0208794,
-          "sim_median": 0.0302044,
+          "real_median": 0.0213794,
+          "sim_median": 0.031038,
           "support": "unsupported",
-          "w1": 0.0101882,
-          "w1_normalized": 1.48558
+          "w1": 0.0104667,
+          "w1_normalized": 1.5262
         },
         "sky_sigma": {
           "n_real": 203,
           "n_real_frames": 1,
-          "n_sim": 240,
+          "n_sim": 207,
           "n_sim_frames": 1,
           "real_iqr": 0.00134157,
           "real_median": 0.00687247,
-          "sim_median": 0.0129481,
+          "sim_median": 0.0105543,
           "support": "unsupported",
-          "w1": 0.00622022,
-          "w1_normalized": 4.63653
+          "w1": 0.00384382,
+          "w1_normalized": 2.86517
         },
         "star_ee50": {
           "n_real": 6,
@@ -3545,7 +3545,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 1.2523,
-          "sim_median": 1.02753,
+          "sim_median": 1.13611,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3557,7 +3557,7 @@
           "n_sim_frames": 1,
           "real_iqr": null,
           "real_median": 2.20438,
-          "sim_median": 1.68325,
+          "sim_median": 1.91114,
           "support": "unsupported",
           "w1": null,
           "w1_normalized": null
@@ -3604,11 +3604,11 @@
           "confidence": 0.9405017532214732,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_residual_px": 0.5602966164715506,
+          "median_residual_px": 0.5142697826619806,
           "n_catalog_predicted": 8,
           "n_detected_sources": 30,
           "n_inliers": 8,
-          "n_triplets_evaluated": 982,
+          "n_triplets_evaluated": 1082,
           "rotation_below_separability_floor": false,
           "side": "sim",
           "technique": "StarFieldFromCatalogNav",
@@ -3617,22 +3617,22 @@
         },
         {
           "brightness_margin_mag": -1.9000932665595034,
-          "confidence": 0.7685729880169472,
+          "confidence": 0.7676790838092508,
           "detection_peak_ratio": 0.0,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
           "predicted_snr": 131.24002680845524,
-          "residual_px": 0.09681668640982313,
+          "residual_px": 0.18643956861970737,
           "side": "sim",
           "technique": "StarUniqueMatchNav"
         },
         {
-          "confidence": 0.9290057640701821,
+          "confidence": 0.9262509828851655,
           "image_id": "C1205021_GEOMED",
           "instrument": "vgiss_2_nac",
-          "median_pos_err_px": 0.5573873410710031,
+          "median_pos_err_px": 0.6080523828646008,
           "n_stars_used": 8,
-          "residual_scatter_px": 0.580254109113732,
+          "residual_scatter_px": 0.5689197163183517,
           "side": "sim",
           "technique": "StarRefineNav"
         }
@@ -3693,13 +3693,13 @@
             "level_excluded_reason": null,
             "n_real_kept": 203,
             "n_real_patches": 203,
-            "n_sim_kept": 240,
-            "n_sim_patches": 240,
+            "n_sim_kept": 207,
+            "n_sim_patches": 207,
             "noise_dn": null,
             "real_level": 0.0204794,
             "real_step_dn": null,
-            "sigma_ratio": 1.88,
-            "sim_level": 0.046347,
+            "sigma_ratio": 1.54,
+            "sim_level": 0.0471806,
             "sim_step_dn": null,
             "status": "not_judged"
           }
@@ -6405,5 +6405,5 @@
       }
     }
   },
-  "runtime_sec": 3715.2
+  "runtime_sec": 3563.5
 }

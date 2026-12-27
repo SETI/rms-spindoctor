@@ -1,8 +1,10 @@
-"""Conventions the renderer and the navigator-side simulated models share.
+"""Conventions the renderer and the navigator's simulated frames share.
 
 Both sides of the information boundary import these modules, so the image the
-renderer draws and the prediction the navigator makes follow the same geometry, and
-the planted scene error is the only error in a recovery measurement:
+renderer draws and the prediction the navigator makes follow the same conventions.  The
+body geometry is not always shared: the renderer draws a mesh body as a polyhedral mesh and
+the navigator predicts it as an ellipsoid, so a mesh scene's recovery error includes the
+shape mismatch as well as the planted scene error:
 
 - :mod:`spindoctor.sim.shared.albedo`: the conversion between a published geometric albedo
   and a normal albedo.  The renderer and the navigator's body model share it.

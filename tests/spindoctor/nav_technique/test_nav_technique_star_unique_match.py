@@ -655,6 +655,7 @@ def test_is_isolated_point_source_accepts_a_star_and_refuses_a_track(
         outer_px=6,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )
@@ -667,6 +668,7 @@ def test_is_isolated_point_source_accepts_a_star_and_refuses_a_track(
         outer_px=6,
         max_ratio=0.5,
         missing_mask_ext=None,
+        saturated_mask_ext=None,
         min_energy_fraction=0.75,
         min_valid_fraction=0.5,
     )

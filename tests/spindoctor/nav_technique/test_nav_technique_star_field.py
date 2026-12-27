@@ -2366,3 +2366,57 @@ def test_detect_image_sources_leaves_out_an_unsaturated_star_whose_masked_fit_fa
         min_energy_fraction=0.75,
     )
     assert detected == []
+
+
+def _symmetric_bleeding_star() -> tuple[np.ndarray, np.ndarray]:
+    """Return a frame with one clipped star and a one-pixel column bleed 6 px either side."""
+    image = np.zeros((80, 80), dtype=np.float64)
+    image[34:47, 40] = 255.0
+    image[39:42, 39:42] = 255.0
+    for dv, level in ((0, 120.0), (-1, 60.0), (1, 60.0)):
+        image[40 + dv, 38] = level
+        image[40 + dv, 42] = level
+    return image, image >= 255.0
+
+
+def test_detect_image_sources_finds_no_star_in_a_saturated_column_with_no_core() -> None:
+    """A saturated column of one width, with no wider core, is not a star anywhere along it."""
+    image = np.zeros((80, 80), dtype=np.float64)
+    image[20:61, 40:42] = 255.0
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.0,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=0.5,
+        saturated_mask=image >= 255.0,
+        missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert detected == []
+
+
+def test_detect_image_sources_centers_a_two_sided_bleed_at_its_middle() -> None:
+    """A bleed as long as the box on both sides of the core is measured at its middle."""
+    image, saturated = _symmetric_bleeding_star()
+    detected = _detect_image_sources(
+        image,
+        image_noise_sigma=1.0,
+        sigma_px=1.0,
+        detection_sigma=4.0,
+        centroid_box_half_px=3,
+        isolation_inner_px=4,
+        isolation_outer_px=6,
+        isolation_max_ratio=0.5,
+        saturated_mask=saturated,
+        missing_mask=np.zeros(image.shape, dtype=bool),
+        isolation_min_valid_fraction=0.5,
+        min_energy_fraction=0.75,
+    )
+    assert len(detected) == 1
+    assert detected[0].v == pytest.approx(40.0, abs=0.1)
+    assert detected[0].u == pytest.approx(40.0, abs=0.1)

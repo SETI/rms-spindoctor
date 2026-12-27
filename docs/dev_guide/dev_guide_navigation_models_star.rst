@@ -372,6 +372,39 @@ support, and the smear vector also rotates the CRLB covariance along the smear d
 Stars whose smear length exceeds the per-instrument ``max_smear`` cap are dropped from the
 emission set, as are stars fainter than the limiting magnitude.
 
+The pointing kernels can miss image motion during an exposure. On many Galileo full frames
+of 0.8 s and longer every star is a streak 8 to 10 px long where the pointing predicts zero
+smear. When the median predicted smear of the frame's stars is under 1.5 px
+(``_NEGLIGIBLE_PREDICTED_SMEAR_PX``),
+:func:`~spindoctor.nav_model.stars.smeared_psf.measure_image_smear` measures the smear from
+the frame's own bright sources, and that one vector replaces every star's predicted smear.
+It is carried where a predicted smear is read: the ``max_smear`` cut, the CRLB covariance,
+and the smear length of the emitted features, from which the star techniques set their
+isolation radii and their matcher's cohort. A predicted smear of 1.5 px or more stays authoritative.
+
+The measurement takes the local maxima (over an 11 x 11 window) of the image less the
+median of its read pixels that rise above 15 noise sigma, brightest first; a run of equal
+peak pixels, as integer DN make common, is one peak, taken at the run's middle. Each peak's
+29 x 29 stamp must lie inside the image, and every pixel of it must be read and unsaturated. A row or column raised across the whole stamp
+is a readout line, not starlight, and is removed first. The source is the pixels connected
+to the peak, eight-connected so that a diagonal streak touching only at corners is one
+source, above 15% of the peak or 4 noise sigma, whichever is higher. A source cut by the
+stamp's edge claims nothing and is left to a later peak whose stamp holds all of it; a
+source of fewer than 5 or more than 120 pixels is skipped. The population second moments
+of the source's flux give its axis and its length, :math:`\sqrt{12(\lambda_1 -
+\lambda_2)}` from the two eigenvalues, which is the length of a uniform streak. A source
+is measured only when it has width across its axis (a flux-weighted cross-axis sigma of at
+least 0.15 px) and faint wings on both sides of its flux-weighted axis, which a star
+narrower than a pixel has and a readout line lacks. Up to 30 sources are measured.
+
+The frame's smear is the median length of the largest set of sources whose axes lie within
+25 degrees of one source's axis, along the mean axis of that set. It is measured only when
+at least 4 sources, and at least half of those measured, are in the set, when their
+lengths agree to within 12% of the median (by their median absolute deviation), and when
+the median is at least 4 px (``MIN_MEASURED_SMEAR_PX``). A real smear is one vector for
+every star, while a charge tail or a stray line gives each source its own length; with no
+smear measured, the predicted smear stands.
+
 :mod:`spindoctor.nav_model.stars.predicted_snr` retains a separate raw-DN ``predicted_snr``
 photometry helper for diagnostics; it is not the gate consulted by the navigator's star
 path.

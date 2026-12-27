@@ -15,7 +15,12 @@ import pytest
 from tests.spindoctor.sim.scenes import frame_scene
 
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS, mesh_unsupported_message
+from spindoctor.sim.scene.fields import (
+    MESH_UNSUPPORTED_KEYS,
+    ellipsoid_override_unsupported_message,
+    mesh_override_unsupported_message,
+    mesh_unsupported_message,
+)
 from spindoctor.sim.scene.validate import validate_sim_params
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -37,6 +42,7 @@ _EXPECTED_KEYS = {
     'crater_power_law_exponent',
     'crater_relief_scale',
     'limb_roughness_rms',
+    'rotation_z',
     'sub_observer_lat_deg',
     'sub_observer_lon_deg',
 }
@@ -56,6 +62,7 @@ _VALID_VALUES: dict[str, Any] = {
     'crater_power_law_exponent': 2.5,
     'crater_relief_scale': 0.5,
     'limb_roughness_rms': 0.002,
+    'rotation_z': 12.0,
     'sub_observer_lat_deg': 20.0,
     'sub_observer_lon_deg': 30.0,
 }
@@ -80,8 +87,8 @@ def _mesh_body(**extra: Any) -> dict[str, Any]:
     }
 
 
-def test_the_table_holds_exactly_the_fifteen_ellipsoid_only_keys() -> None:
-    """MESH_UNSUPPORTED_KEYS is the pinned fifteen-key table, without duplicates."""
+def test_the_table_holds_exactly_the_sixteen_ellipsoid_only_keys() -> None:
+    """MESH_UNSUPPORTED_KEYS is the pinned sixteen-key table, without duplicates."""
     assert set(MESH_UNSUPPORTED_KEYS) == _EXPECTED_KEYS
     assert len(MESH_UNSUPPORTED_KEYS) == len(_EXPECTED_KEYS)
 
@@ -106,6 +113,33 @@ def test_the_validator_refuses_the_key_with_the_shared_sentence(key: str) -> Non
     with pytest.raises(SimSceneValidationError) as excinfo:
         validate_sim_params(scene, source='scene.yaml')
     assert str(excinfo.value) == f'scene.yaml: bodies[0]: {mesh_unsupported_message([key])}'
+
+
+def test_the_validator_refuses_an_orientation_override_on_a_mesh_body() -> None:
+    """A mesh body's nav_override carrying rotation_z fails with the override sentence."""
+    scene = _scene(_mesh_body(nav_override={'rotation_z': 12.0}))
+    with pytest.raises(SimSceneValidationError) as excinfo:
+        validate_sim_params(scene, source='scene.yaml')
+    expected = f'bodies[0].nav_override: {mesh_override_unsupported_message(["rotation_z"])}'
+    assert str(excinfo.value) == f'scene.yaml: {expected}'
+
+
+def test_the_validator_refuses_a_pose_override_on_an_ellipsoid_body() -> None:
+    """An ellipsoid body's nav_override carrying pose_euler_deg fails with the override sentence."""
+    body = {
+        'name': 'ROUND',
+        'center_v': 64.0,
+        'center_u': 64.0,
+        'semi_a_km': 15.0,
+        'semi_b_km': 15.0,
+        'nav_override': {'pose_euler_deg': [1.0, 2.0, 3.0]},
+    }
+    with pytest.raises(SimSceneValidationError) as excinfo:
+        validate_sim_params(_scene(body), source='scene.yaml')
+    expected = (
+        f'bodies[0].nav_override: {ellipsoid_override_unsupported_message(["pose_euler_deg"])}'
+    )
+    assert str(excinfo.value) == f'scene.yaml: {expected}'
 
 
 def test_the_sentence_lists_the_keys_sorted() -> None:

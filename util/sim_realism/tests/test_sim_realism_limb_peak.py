@@ -99,7 +99,7 @@ def test_the_matched_silhouette_is_the_scenes_circle() -> None:
     """A vertex 0.4 px inside the scene's circle lies 0.4 px from its silhouette."""
     offsets = matched_silhouette_offsets(_sphere_scene((60.5, 60.5), 30.0), _OBS)
     limb = _limb(_CENTER_EXTFOV, 30.0)
-    distances = offsets('body_sim:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
+    distances = offsets('body:REALISM_BODY', limb.vertices_vu, limb.normals_vu)
     assert np.max(np.abs(distances - 0.4)) < 1e-9
 
 
@@ -120,7 +120,7 @@ def _measure(
     return limb_peak_offset(
         image,
         limb,
-        'body_sim:REALISM_BODY',
+        'body:REALISM_BODY',
         shift_vu=-np.asarray(_MARGIN_VU, dtype=np.float64),
         silhouette_offsets=matched_silhouette_offsets(scene, _OBS),
         selection=LimbSelection(

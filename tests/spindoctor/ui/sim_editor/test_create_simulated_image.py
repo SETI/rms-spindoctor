@@ -552,11 +552,7 @@ def test_full_parameter_round_trip(
                     'mesh_n_lon': 40,
                     'pose_euler_deg': [10.0, 35.0, 0.0],
                     'range_km': 833319.4,
-                    'nav_override': {
-                        'shape_model': 'ellipsoid',
-                        'mesh_lumpiness': 0.0,
-                        'pose_euler_deg': [10.0, 35.0, 0.0],
-                    },
+                    'nav_override': {'semi_a_km': 40.0},
                 }
             ],
             'star_smear': [1.0, -2.0],
@@ -594,7 +590,7 @@ def test_full_parameter_round_trip(
     assert body['mesh_n_lat'] == 20
     assert body['mesh_n_lon'] == 40
     assert body['range_km'] == 833319.4
-    assert body['nav_override']['shape_model'] == 'ellipsoid'
+    assert body['nav_override']['semi_a_km'] == 40.0
     star = p['stars'][0]
     assert p['star_smear'] == [1.0, -2.0]
     assert star['spectral_class'] == 'K5'

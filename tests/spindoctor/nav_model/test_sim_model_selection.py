@@ -17,7 +17,6 @@ from spindoctor.nav_model import NavModel, build_models_for_obs
 from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.nav_model.titan_geometry import STAR_MASK_SIM_MIN_VMAG
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -95,17 +94,11 @@ def test_sim_ellipsoid_body_builds_the_production_body_model() -> None:
     assert [m.name for m in models if isinstance(m, NavModelBody)] == ['body:RHEA']
 
 
-def test_sim_ellipsoid_body_builds_no_simulated_body_model() -> None:
-    """An ellipsoid body is never modeled twice."""
-    models = build_models_for_obs(_sim_obs([_body('RHEA', 48.0)]))
-    assert not any(isinstance(m, NavModelBodySimulated) for m in models)
-
-
-def test_sim_mesh_body_builds_the_simulated_body_model() -> None:
-    """A mesh body, which oops cannot draw, keeps the simulated body model."""
+def test_sim_mesh_body_builds_the_production_body_model() -> None:
+    """A mesh body is modeled by the production NavModelBody, as an ellipsoid."""
     mesh = {**_body('RHEA', 48.0), 'shape_model': 'polyhedral_mesh'}
     models = build_models_for_obs(_sim_obs([mesh]))
-    assert [m.name for m in models if isinstance(m, NavModelBodySimulated)] == ['body_sim:RHEA']
+    assert [m.name for m in models if isinstance(m, NavModelBody)] == ['body:RHEA']
 
 
 def test_sim_obs_builds_one_model_per_body() -> None:
@@ -122,13 +115,13 @@ def test_sim_titan_builds_the_haze_model() -> None:
 
 
 def test_sim_titan_does_not_build_a_body_model() -> None:
-    """The generic simulated body model declines Titan.
+    """The body model declines Titan.
 
     Without the exclusion both models would claim the same body, and the
     shape-based techniques would fit an ellipsoid limb the haze hides.
     """
     models = build_models_for_obs(_sim_obs([_titan_body()]))
-    assert not any(isinstance(m, (NavModelBody, NavModelBodySimulated)) for m in models)
+    assert not any(isinstance(m, NavModelBody) for m in models)
 
 
 def test_sim_non_titan_body_is_unaffected_by_the_exclusion() -> None:
@@ -152,8 +145,8 @@ def test_sim_mixed_scene_routes_each_body_once() -> None:
     assert [m.name for m in haze_models] == ['titan:TITAN']
 
 
-def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
-    """The shipped models register real-then-simulated, family by family.
+def test_registry_lists_the_shipped_models_in_build_order() -> None:
+    """The shipped models register family by family.
 
     ``build_models_for_obs`` builds models in registration order, and the order comes from
     the import blocks in ``spindoctor.nav_model``; re-sorting those imports would change it.
@@ -164,7 +157,6 @@ def test_registry_lists_each_real_model_before_its_simulated_sibling() -> None:
     assert shipped == [
         'NavModelStars',
         'NavModelBody',
-        'NavModelBodySimulated',
         'NavModelRings',
         'NavModelTitan',
     ]
@@ -176,7 +168,7 @@ def test_sim_ellipsoid_body_model_ranges_in_the_scene_unit() -> None:
     obs = _sim_obs([body])
     model = next(m for m in build_models_for_obs(obs) if isinstance(m, NavModelBody))
     model.create_model()
-    assert cast(Any, model)._subject_range_km == 2.0e6
+    assert cast(Any, model)._subject_range_km == pytest.approx(2.0e6, rel=1e-9)
 
 
 def test_sim_sibling_ranges_are_in_the_scene_unit() -> None:
@@ -200,7 +192,7 @@ def _occluded_pixels(mesh_range_km: float) -> tuple[int, int]:
     ellipsoid = _body('RHEA', 40.0, range_km=1000.0)
     mesh = {**_body('MESH', 56.0, range_km=mesh_range_km), 'shape_model': 'polyhedral_mesh'}
     models = build_models_for_obs(_sim_obs([ellipsoid, mesh]))
-    (model,) = [m for m in models if isinstance(m, NavModelBody)]
+    (model,) = [m for m in models if isinstance(m, NavModelBody) and m.name == 'body:RHEA']
     model.create_model()
     occluder = model._occluder_mask
     assert occluder is not None

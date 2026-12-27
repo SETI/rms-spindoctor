@@ -13,7 +13,7 @@ import math
 from collections.abc import Callable
 
 import numpy as np
-from scipy.ndimage import correlate, maximum_filter
+from scipy.ndimage import binary_dilation, correlate, label, maximum_filter
 
 from spindoctor.nav_model.stars.detection import masked_matched_filter_image
 from spindoctor.nav_technique._star_helpers import gaussian_psf_kernel
@@ -21,10 +21,15 @@ from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'is_isolated_point_source',
+    'isolated_beside_bleed',
     'isolated_response',
     'isolation_lookup',
     'isolation_radii',
 ]
+
+#: A bleed runs at least this many rows farther along its column than its saturated core is
+#: wide; a round saturated core, or one that tapers over a row on each side, is not one.
+_BLEED_MIN_EXTRA_ROWS = 3
 
 
 def isolation_radii(inner_px: int, outer_px: int, smear_px: float) -> tuple[int, int]:
@@ -118,8 +123,168 @@ def isolated_response(
     return isolated
 
 
+def _own_bleed(
+    saturated: NDArrayBoolType,
+    peak_vu: tuple[int, int],
+    *,
+    reach_px: int,
+    margin_px: int,
+) -> NDArrayBoolType | None:
+    """Return the pixels of a saturated source's own bleed, else None.
+
+    The core is the saturated pixels within one pixel of the peak.  The bleed is the
+    run of consecutive rows that hold a saturated pixel within the core's columns,
+    measured from ``saturated`` itself; charge past the full well moves along a column of
+    the sensor, so a bleed runs along the rows' index and a saturated row (a line of
+    saturated pixels along a line of the image) is not one.  The pixels of the run grow by
+    ``margin_px`` on every side, the reach of the matched filter over its edge.  A saturated
+    ridge that crosses the run is left in the annulus beyond the margin, and one that does
+    not touch it is not part of it.  The run reaches at least ``_BLEED_MIN_EXTRA_ROWS``
+    rows farther than the core is wide, as a round saturated core has no bleed and leaving
+    out its surroundings would hide a neighbor.  A star's core is wider than the charge it
+    bleeds, so the peak must sit at the widest rows of the saturated pixels joined to the
+    core over the run, and some row of the run must be narrower: a peak along a bleed's
+    tail, or on a saturated column of one width, has no core of its own.
+
+    Parameters:
+        saturated: ``True`` where a pixel is saturated.
+        peak_vu: ``(v, u)`` pixel of the source's matched-filter peak, in the array.
+        reach_px: Radius in pixels of the neighborhood read around the peak.
+        margin_px: Pixels the run grows by on every side.
+
+    Returns:
+        A boolean array of ``saturated``'s shape, True on the bleed; ``None`` when no
+        saturated pixel lies within one pixel of the peak, when the saturated run is
+        under ``_BLEED_MIN_EXTRA_ROWS`` rows longer than the core is wide, which is not a
+        bleed, or when the peak is not at a core wider than its bleed.
+    """
+    peak_v, peak_u = peak_vu
+    h, w = saturated.shape
+    v_lo, v_hi = max(0, peak_v - reach_px), min(h, peak_v + reach_px + 1)
+    u_lo, u_hi = max(0, peak_u - reach_px), min(w, peak_u + reach_px + 1)
+    sub = saturated[v_lo:v_hi, u_lo:u_hi]
+    cv, cu = peak_v - v_lo, peak_u - u_lo
+    core = np.zeros_like(sub)
+    core[max(0, cv - 1) : cv + 2, max(0, cu - 1) : cu + 2] = True
+    core &= sub
+    if not core.any():
+        return None
+    core_rows = np.flatnonzero(core.any(axis=1))
+    core_cols = np.flatnonzero(core.any(axis=0))
+    # The lines (rows) of columns [first, last] that hold a saturated pixel, in an unbroken
+    # run through the core.
+    in_band = np.zeros_like(sub)
+    in_band[:, core_cols[0] : core_cols[-1] + 1] = sub[:, core_cols[0] : core_cols[-1] + 1]
+    first, last = _unbroken(in_band.any(axis=1), int(core_rows[0]), int(core_rows[-1]))
+    labels, _ = label(sub, structure=np.ones((3, 3), dtype=bool))
+    joined = np.isin(labels, np.unique(labels[core]))
+    widths = joined[first : last + 1].sum(axis=1)
+    if last - first + 1 < int(widths.max()) + _BLEED_MIN_EXTRA_ROWS:
+        return None
+    core_widths = joined[core_rows[0] : core_rows[-1] + 1].sum(axis=1)
+    if core_widths.max() < widths.max() or widths.min() == widths.max():
+        return None
+    run = np.zeros_like(sub)
+    run[first : last + 1, :] = in_band[first : last + 1, :]
+    # SciPy repeats a dilation of zero iterations until nothing changes, so none is run.
+    grown = (
+        binary_dilation(run, structure=np.ones((3, 3), dtype=bool), iterations=margin_px)
+        if margin_px > 0
+        else run
+    )
+    out = np.zeros_like(saturated)
+    out[v_lo:v_hi, u_lo:u_hi] = grown
+    return out
+
+
+def _unbroken(held: NDArrayBoolType, first: int, last: int) -> tuple[int, int]:
+    """Return the span of an unbroken run of True entries that contains ``[first, last]``.
+
+    Parameters:
+        held: ``True`` where a line holds a saturated pixel.
+        first: First index of the core, which ``held`` holds.
+        last: Last index of the core, which ``held`` holds.
+
+    Returns:
+        ``(start, stop)``, both inclusive.
+    """
+    start, stop = first, last
+    while start > 0 and held[start - 1]:
+        start -= 1
+    while stop < held.size - 1 and held[stop + 1]:
+        stop += 1
+    return start, stop
+
+
+def isolated_beside_bleed(
+    response: NDArrayFloatType,
+    saturated: NDArrayBoolType,
+    peak_vu: tuple[int, int],
+    *,
+    inner_px: int,
+    outer_px: int,
+    max_ratio: float,
+    min_valid_fraction: float,
+    margin_px: int,
+) -> bool:
+    """Return whether a saturated source is isolated once its own bleed is left out.
+
+    A saturated star bleeds along a column of the sensor farther than its isolation
+    annulus is wide, so its own light crosses the annulus and the star fails
+    :func:`isolated_response`.  This test is that one for a single peak with the
+    pixels of the star's own bleed (:func:`_own_bleed`) left out of the annulus: a
+    ridge of a ring or a limb still lifts the annulus maximum wherever it crosses
+    what remains.  The annulus's validity fraction is judged over the pixels not left
+    out.  A peak with no saturated pixel in its core has no bleed, and is not isolated
+    here.
+
+    Parameters:
+        response: Matched-filter response image, ``-inf`` where invalid.
+        saturated: ``True`` where a pixel of the image is saturated, in ``response``'s
+            shape.
+        peak_vu: ``(v, u)`` pixel of the source's peak.
+        inner_px: Inner annulus radius in pixels.
+        outer_px: Outer annulus radius in pixels.
+        max_ratio: Largest allowed ratio of the annulus maximum's excess over the annulus
+            mean to the peak's excess over it.
+        min_valid_fraction: Least fraction of the annulus's remaining pixels that must be
+            valid.
+        margin_px: Pixels the bleed is grown by on every side (:func:`_own_bleed`).
+
+    Returns:
+        True when the peak is isolated apart from its own bleed.
+    """
+    bleed = _own_bleed(saturated, peak_vu, reach_px=outer_px + margin_px + 1, margin_px=margin_px)
+    if bleed is None:
+        return False
+    peak_v, peak_u = peak_vu
+    own = float(response[peak_v, peak_u])
+    if not math.isfinite(own):
+        return False
+    h, w = response.shape
+    grid_v, grid_u = np.mgrid[-outer_px : outer_px + 1, -outer_px : outer_px + 1]
+    radius = np.hypot(grid_v, grid_u)
+    ring = (radius >= inner_px) & (radius <= outer_px)
+    ring_v = grid_v[ring] + peak_v
+    ring_u = grid_u[ring] + peak_u
+    inside = (ring_v >= 0) & (ring_v < h) & (ring_u >= 0) & (ring_u < w)
+    kept = np.ones(ring_v.shape, bool)
+    kept[inside] = ~bleed[ring_v[inside], ring_u[inside]]
+    n_kept = int(kept.sum())
+    if n_kept == 0:
+        return False
+    values = np.full(ring_v.shape, -np.inf)
+    values[inside] = response[ring_v[inside], ring_u[inside]]
+    values = values[kept]
+    finite = np.isfinite(values)
+    if int(finite.sum()) < min_valid_fraction * n_kept or not finite.any():
+        return False
+    mean = float(values[finite].mean())
+    return bool(float(values[finite].max()) - mean < max_ratio * (own - mean))
+
+
 def _padded_patch(
-    image_ext: NDArrayFloatType,
+    image_ext: NDArrayFloatType | NDArrayBoolType,
     missing_mask_ext: NDArrayBoolType | None,
     rows: tuple[int, int],
     cols: tuple[int, int],
@@ -127,7 +292,8 @@ def _padded_patch(
     """Return the image rows and columns ``[lo, hi)``, the part beyond the image unread.
 
     Parameters:
-        image_ext: 2-D extfov image array.
+        image_ext: 2-D extfov image array, or a boolean mask, read as ``1.0`` where
+            ``True``; only the patch is converted.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
         rows: ``(lo, hi)`` rows of the patch, which may reach beyond the image.
         cols: ``(lo, hi)`` columns of the patch, which may reach beyond the image.
@@ -161,6 +327,7 @@ def is_isolated_point_source(
     outer_px: int,
     max_ratio: float,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
     min_energy_fraction: float,
     min_valid_fraction: float,
 ) -> bool:
@@ -171,7 +338,8 @@ def is_isolated_point_source(
     of the detection's centroid.  This is the test the star field's source
     detection applies to every source, applied to one detection.  The response is the
     masked one, which skips every unread pixel; a detection near the array edge gets a
-    patch completed with unread pixels.
+    patch completed with unread pixels.  A saturated source that fails is tested again
+    with its own bleed left out of the annulus (:func:`isolated_beside_bleed`).
 
     Parameters:
         image_ext: 2-D extfov image array the detection was made in.
@@ -183,6 +351,7 @@ def is_isolated_point_source(
         max_ratio: Largest allowed ratio of the annulus maximum's excess over
             the annulus mean to the peak's excess over it.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
         min_energy_fraction: Least fraction of the kernel's energy on the read pixels
             for the response to be valid.
         min_valid_fraction: Least fraction of the annulus that must hold a valid
@@ -216,7 +385,25 @@ def is_isolated_point_source(
     )
     core = response[reach - 1 : reach + 2, reach - 1 : reach + 2]
     dv, du = np.unravel_index(int(np.argmax(core)), core.shape)
-    return bool(isolated[reach - 1 + int(dv), reach - 1 + int(du)])
+    peak = (reach - 1 + int(dv), reach - 1 + int(du))
+    if isolated[peak] or saturated_mask_ext is None:
+        return bool(isolated[peak])
+    saturated, _ = _padded_patch(
+        saturated_mask_ext,
+        None,
+        (v_c - reach, v_c + reach + 1),
+        (u_c - reach, u_c + reach + 1),
+    )
+    return isolated_beside_bleed(
+        response,
+        saturated > 0.5,
+        peak,
+        inner_px=inner_px,
+        outer_px=outer_px,
+        max_ratio=max_ratio,
+        min_valid_fraction=min_valid_fraction,
+        margin_px=kernel_half_px,
+    )
 
 
 def isolation_lookup(
@@ -229,6 +416,7 @@ def isolation_lookup(
     outer_px: int,
     max_ratio: float,
     missing_mask_ext: NDArrayBoolType | None,
+    saturated_mask_ext: NDArrayBoolType | None,
     min_energy_fraction: float,
     min_valid_fraction: float,
 ) -> Callable[[tuple[float, float]], bool]:
@@ -238,7 +426,9 @@ def isolation_lookup(
     grown by the reach the single-detection test reads, with the image completed by
     unread pixels beyond its edges as that test completes it, so each lookup returns what
     :func:`is_isolated_point_source` returns for a detection in the window, at the cost of
-    one array read instead of one filter pass per detection.
+    one array read instead of one filter pass per detection.  A saturated source that fails
+    is tested again with its own bleed left out of the annulus
+    (:func:`isolated_beside_bleed`); an unsaturated one costs nothing more.
 
     Parameters:
         image_ext: 2-D extfov image array.
@@ -251,6 +441,7 @@ def isolation_lookup(
         max_ratio: Largest allowed ratio of the annulus maximum's excess over the annulus
             mean to the peak's excess over it.
         missing_mask_ext: ``True`` where a pixel is unread; ``None`` when none is.
+        saturated_mask_ext: ``True`` where a pixel is saturated; ``None`` when none is.
         min_energy_fraction: Least fraction of the kernel's energy on the read pixels
             for the response to be valid.
         min_valid_fraction: Least fraction of the annulus that must hold a valid
@@ -280,11 +471,28 @@ def isolation_lookup(
         min_valid_fraction=min_valid_fraction,
     )
 
+    saturated: NDArrayBoolType | None = None
+    if saturated_mask_ext is not None:
+        padded, _ = _padded_patch(saturated_mask_ext, None, (pv_lo, pv_hi), (pu_lo, pu_hi))
+        saturated = padded > 0.5
+
     def lookup(detection_vu: tuple[float, float]) -> bool:
         v_c = min(max(round(detection_vu[0]), 0), h - 1) - pv_lo
         u_c = min(max(round(detection_vu[1]), 0), w - 1) - pu_lo
         core = response[v_c - 1 : v_c + 2, u_c - 1 : u_c + 2]
         dv, du = np.unravel_index(int(np.argmax(core)), core.shape)
-        return bool(isolated[v_c - 1 + int(dv), u_c - 1 + int(du)])
+        peak = (v_c - 1 + int(dv), u_c - 1 + int(du))
+        if isolated[peak] or saturated is None:
+            return bool(isolated[peak])
+        return isolated_beside_bleed(
+            response,
+            saturated,
+            peak,
+            inner_px=inner_px,
+            outer_px=outer_px,
+            max_ratio=max_ratio,
+            min_valid_fraction=min_valid_fraction,
+            margin_px=kernel_half_px,
+        )
 
     return lookup

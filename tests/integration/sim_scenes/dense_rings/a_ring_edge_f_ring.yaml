@@ -4,20 +4,23 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 29
-exposure_sec: 0.38
-# The scene is shot through CL1 + CL2 for 0.38 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's A ring, matched to the scene's
-# ring opening of 18 degrees, Sun elevation of 10.5 degrees (the Sun and the observer on
-# the same side of the ring plane), and phase of 35 degrees. The windows are plus or minus
-# 90 degrees in phase and 12 degrees in each ring angle. The frames cover ring radii of
-# 122,000 to 137,000 km. Among 177 real frames in those windows (Cassini ISS PDS3 index
-# tables, gain state 2), CL1 + CL2 is the most common broadband combination and 0.38 s is
-# its median exposure.
+exposure_sec: 0.82
+# The scene is shot through CL1 + CL2 for 0.82 s.  They are the most common broadband
+# combination, and its median exposure, among 4,094 real full-frame NAC frames of the unlit face
+# of Saturn's A and F rings (Cassini ISS PDS3 index tables read with pdstable, gain state 2;
+# the windows are plus or minus 12 degrees around this scene's ring opening of 18 degrees and
+# Sun elevation of 26.7 degrees, the Sun and the observer on opposite sides of the ring plane,
+# plus or minus 90 degrees around its phase of 156 degrees, and ring radii overlapping 120,000
+# to 145,000 km).  CL1 + CL2 is 3,646 of them, with a median exposure of 820 ms; of the 2,816
+# whose radii include the F ring's core, the median is 680 ms.  Of 14 real frames of the class at
+# 820 ms with radii that include the core, 12 clip, at 27 to 4,533 pixels each (median of the
+# 14, about 1,150), against 1,616 clipped pixels here.  On the committed draw the brightest
+# pixel, in the F ring's core, reads 4,095 DN, the A ring's bulk 1,453 DN, and the sky 19 DN.
 detector:
   filter: CL1+CL2
-# The outer A ring at 10 km/px, lit, near the ansa, with the F ring drawn at
-# its real distance outside the A ring's edge and the navigator told only
-# about the cataloged edges.
+# The outer A ring at 10 km/px, seen from its unlit face 18 degrees from the ring plane at
+# phase 156 degrees, with the F ring drawn at its real distance outside the A ring's edge
+# and the navigator told only about the cataloged edges.
 #
 # The cataloged edges, all from config_171_sky_rings_saturn.yaml: the Encke gap,
 # 133,423.24 to 133,744.84 km; the Keeler gap, 136,484.91 to 136,522.087 km;
@@ -25,69 +28,160 @@ detector:
 # catalog uses after 2013-08.  All three are navigable.
 #
 # Structure the navigator does not know about, none of it in the catalog:
-# - the F ring at 140,224 km, its core's semimajor axis rounded from Bosh et
-#   al. (2002, Icarus 157, 57), 3,454 km (345 px) outside the A ring's edge.
-#   The core's eccentricity, about 350 km in ae, moves it nearer or farther
-#   around the ring; this scene draws it at its mean distance.  The core is
-#   20 km wide at tau 0.5; three strands 10 km wide at tau 0.05 sit 115 km
-#   inside and 70 and 155 km outside it, in a 500 km envelope at tau 0.01.
-#   These widths and depths are illustrative, not measured.  The strands and
-#   the envelope scatter like dust (albedo 0.9, g = +0.6).
-# - the Encke gap's central ringlet on Pan's orbit, 133,584 km: 20 km wide,
+# - the F ring, drawn as the measured structure of f_ring_dusty_halo with one more strand.
+#   It has a core 12.8 km wide at tau 0.3308 (albedo 0.9, g = +0.35); three strands, drawn as
+#   envelopes, of 25 km FWHM 96 km inside the core's centroid, 9 km FWHM 42 km inside it,
+#   and 13 km FWHM 79 km outside it; and a dust envelope of three Gaussians (118, 360, and
+#   1,360 km FWHM, at tau 0.01075, 0.00382, and 0.00051, centered 26 km outside, 180 km
+#   inside, and 517 km inside the centroid), all at albedo 0.9 and g = +0.6 (the strands and
+#   the envelope).  Every F-ring feature is flagged navigable: false, so none of it is in
+#   the catalog or in the navigator's view; it is drawn on the image alone.  The core's
+#   orbit radius, its inner edge, is 140,209.6624 km, the value of f_ring_dusty_halo, so
+#   its centroid lies at 140,216.06 km and the strands and the envelope keep the offsets
+#   from the centroid at which they were measured there; the inner edge lies 3,439.25 km
+#   (344 px) outside the A ring's edge.  (The issue that asked for
+#   this scene gives 140,220 km; this scene takes the value of f_ring_dusty_halo.)  The
+#   core's eccentricity, about 350 km in ae, moves it nearer or farther around the ring;
+#   this scene draws it at the fixed orbit radius.  The widths and optical depths are those
+#   of f_ring_dusty_halo, where they were measured on two calibrated frames of the unlit
+#   face at phase 156 deg and its comment gives their derivation and what the simulator
+#   does not draw.
+#   The third strand.  The strand 42 km inside the centroid (FWHM 9 km, peak I/F 0.0084)
+#   was measured on frame N1870725911 and the strand 96 km inside it on N1862691489;
+#   f_ring_dusty_halo draws the second frame's outer strand and the first frame's inner
+#   one, and this scene draws the second frame's inner strand as well, so no one frame
+#   shows all three.  Its optical depth, 0.00795 at albedo 0.9 and g = +0.6 like the
+#   other strands, was solved on the render of f_ring_dusty_halo's frame as that scene draws
+#   it, with the line of sight meeting the core at 49.5 deg and the Sun 26.7 deg above
+#   the ring plane, 2.6 km/px radially, through coiss_calib_nac at 0.22 s: the median radial
+#   profiles of eight longitude chunks in 2 km bins, recentered on the core's centroid and
+#   stacked, give a peak above the profile drawn without the strand of 0.0084 (0.00841 at
+#   this optical depth).  At this scene's 10 km/px the 9 km strand is narrower than a pixel,
+#   and at this scene's geometry its stacked peak is 0.0111 (see Photometry).
+#   Photometry.  The optical depths are those of f_ring_dusty_halo.  They are properties of
+#   the ring, each solved against a render of f_ring_dusty_halo's frame whose line of sight
+#   meets the F ring core 49.5 deg below the ring plane, with the Sun 26.7 deg above the
+#   plane and a phase of 156 deg, the angles of the measured frames.  That includes the third
+#   strand's, solved on the same render.  This scene looks at the ring from 18 deg below it
+#   with the Sun at the same 26.7 deg, so the F ring's brightness here follows from those
+#   depths and was not measured at this geometry.  The chosen g (0.35 for the core, 0.6
+#   for the rest) changes the tau of a thin feature by the ratio of the phase functions and
+#   leaves its render the same.  The core is not thin: at this geometry, with the factor
+#   of ring_reflection_factor, albedo over 4, and the phase function, its closed-form I/F
+#   is 0.256 for g = 0.35 and tau 0.3308, and 0.061 for g = 0 and tau 0.865 (the same
+#   product of tau and phase function), so a change to the core's phase function needs the
+#   scattering equation solved again for its tau.  A render of a 300 km wide core at each
+#   setting reads 0.256 and 0.061.  At the Sun's 26.7 deg the slant optical depth for
+#   sunlight, tau over the sine of the elevation (0.449), is 0.74 for the core and 0.02 or
+#   less for each strand and envelope component.  Measured on a render of this frame through
+#   coiss_calib_nac at 0.22 s, without kinks, the way f_ring_dusty_halo's frames were
+#   measured (stacked profiles recentered on the core's centroid, here at 10 km/px, so the
+#   narrow features are smoothed by the pixel): the stacked profile peaks at I/F 0.162 at
+#   the core's centroid, and the core adds 0.124 of that to the envelope's 0.038; the peaks
+#   of the strands above their local baselines are 0.0214 (96 km inside), 0.0111 (42 km
+#   inside), and 0.0133 (79 km outside).  The three envelope Gaussians together peak at
+#   0.0397 at 27 km outside the centroid and read 0.0142 at 100 km inside, 0.0146 at 180 km
+#   inside, and 0.0029 at 517 km inside.  The A ring's bulk reads 0.041, so the stacked peak
+#   is 4.0 times the A ring's I/F, the envelope's peak 0.97 times it, and its inner wings
+#   0.35 times (100 km inside) and 0.36 times (180 km inside).  At 0.82 s that is 1,453 DN in
+#   the A ring's bulk, 4,095 DN (the detector's limit) in 1,616 pixels of the F ring's core,
+#   whose unclipped peak would read about 5,900 DN, and 19 DN of sky.
+#   Kinks (illustrative).  The repository has no measurement of the F ring's kinks.  The
+#   core and each strand carry two kinks whose longitudes, widths, and amplitudes are
+#   illustrative, chosen inside the frame's longitudes at the F ring (-6.7 to +6.9 deg from
+#   the node; the kinks lie at -2.2 to +2.0 deg, frame rows 360 to 660) and large enough to
+#   show at 10 km/px: the core's are +100 km at -1.7 deg
+#   (FWHM 0.8 deg) and -80 km at +1.2 deg (FWHM 1.0 deg); the strand 96 km inside has +70 km
+#   at -0.4 deg (1.0 deg) and -50 km at +2.0 deg (0.6 deg); the strand 42 km inside shares
+#   the core's first kink and has -60 km at +0.6 deg (0.8 deg); the strand 79 km outside
+#   shares the core's second kink and has +60 km at -2.2 deg (0.6 deg).  They are
+#   structure.kinks of features flagged navigable: false, so they are drawn on the image
+#   alone.  The dust envelope is not kinked.
+# - the Encke gap's central ringlet centered on Pan's orbit, 133,584 km: 20 km wide from
+#   its inner edge at 133,574 km,
 #   tau 0.05, dusty like the strands, with illustrative width and depth.
-# The A ring itself is a uniform sheet at tau 0.5 inside its edge.
+# The A ring itself is a uniform sheet at tau 0.5 inside its edge, at albedo 0.9 and the
+# default g of -0.3.  Its brightness at this geometry rests on those three values, none of
+# which was measured here, and on the Sun's elevation.  At the Sun's 26.7 deg the slant optical
+# depth for sunlight is 1.1, and the observer sees the unlit face through the ring at a slant
+# depth of 1.6 (0.5 over the sine of 18 deg), so the ring's I/F of 0.041 is the single
+# scattering of the light crossing it.  A different g would change it by the ratio of the
+# phase functions at 156 deg (0.43 for g = -0.3 against 1.00 for g = 0).
 #
-# Geometry: B = -18 deg to the observer and -10.5 deg to the Sun (the lit
-# face), phase 35 deg, ring longitudes -8.4 to +6.6 deg from the node, so
-# every edge is a curved arc.  The planted twist, +0.0115 deg, is the NAC's
-# measured twist (the twist table of the FOV distortion report), with roll
-# fitting off as the camera ships.
+# Geometry: the observer is 18 deg below the ring plane (B = -18 deg) and the Sun 26.7 deg above
+# it, on the other side, so the observer sees the unlit face as in the measured frames; the
+# phase is 156 deg.  The Sun's elevation is the measured frames' 26.7 deg, the geometry at which
+# every F ring optical depth was solved.  With the Sun and the observer on opposite sides, the
+# phase can range from the sum of the two elevations, 44.7 deg, to 180 deg less their
+# difference, 171.3 deg, so 156 deg is reachable.  The keys agree: sub_observer_lat_deg and
+# opening_deg_obs are both -18, and the sun block's illumination_angle of 64.42063 deg and
+# phase_angle of 156 deg put the Sun 26.7000 deg above the ring plane at the ring center, the
+# value the renderer's ring frame gives and sun_for_ring_elevation returns for them.  The
+# renderer's own view cosine puts the line of sight 17.8 to 18.1 deg above the ring plane
+# along the A ring's edge and 17.8 to 17.9 deg along the F ring's core.  The geometric phase
+# there is 160.0 to 160.2 deg; the stated 156 deg is the ring center's, and the renderer's phase
+# function takes the stated value everywhere.  Saturn's shadow, cast at the Sun's 26.7 deg
+# elevation, ends about 123,700 km from Saturn's center (the renderer's shadow function, for
+# Saturn's radii of 60,268 and 54,364 km), short of the Encke gap at 133,423 km, so Saturn's shadow
+# does not fall in the frame.  Ring longitudes run -7.2 to +7.2 deg from
+# the node at the frame's corners, with node_deg 0 (no roll; Saturn's rotation_z is 180
+# deg).  The ring's ansa lies a quarter of the way down the frame,
+# where the arcs curve most, with a radius of curvature of about 1,300 px.  Every edge is a
+# curved arc, and the A ring's edge bows 100 px across the frame.  The Encke gap's inner edge
+# leaves the frame's left side 80 px above its lower left corner, and the F ring's core lies
+# 130 to 400 px from the right edge.  The planted twist, +0.0115 deg, is the NAC's measured
+# twist (the twist table of the FOV distortion report), with roll fitting off as the camera
+# ships.  It slides an edge of this curvature along itself by about 0.26 px.
 #
 # Measured outcome: the frame is drawn in perspective at the range of the real frame, 10 km/px over
-# the NAC's plate scale.  It succeeds on every draw (confidence 0.84 to 0.941), at medium tier on 18
-# draws and high tier on 6, with RingEdgeNav the only technique in the consensus.  It lands 0.628 to
-# 0.634 px from the planted offset at 17.6 to 17.8 times the reported sigma.  The reported sigma
-# does not cover the error.  Removing the planted twist does not remove it: on the committed draw
-# the answer then lands 0.821 px off at 28.5 times the reported sigma.  The measurement covers the
+# the NAC's plate scale.  It succeeds on every draw (confidence 0.84 to 0.941), at medium tier on 6
+# draws and high tier on 18, with RingEdgeNav the only technique in the consensus.  It lands 0.598 to
+# 0.607 px from the planted offset at 16.41 to 16.57 times the reported sigma.  The reported sigma
+# does not cover the error, which lies mostly along the edges: the edge-normal error is 0.152 to
+# 0.154 px.  Removing the planted twist does not remove it: on the committed draw the answer then
+# lands 0.821 px off at 28.3 times the reported sigma.  The F ring and its kinks do not move the
+# answer: on the committed draw, drawing the frame without the F ring, or without any kink, lands
+# the same error and sigma to every digit (0.607 px at 16.56 sigma).  The measurement covers the
 # committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws
 # (the noise seeds do not repeat the random seeds, because the random seed draws only the detector
 # noise).  The error band puts each end max(0.05 px, a fifth of the spread) outside the measured
-# range: [0.577, 0.685] px.  The sigma band puts each end max(0.1, a fifth of the spread) outside
-# the measured range, in sigma units, which is the 0.1 floor here: [17.506, 17.884].  The confidence
-# is 0.84 on 18 draws, 0.01 below the high tier's 0.85 floor, and 0.941 on the other 6.  The scene
+# range: [0.548, 0.657] px.  The sigma band puts each end max(0.1, a fifth of the spread) outside
+# the measured range, in sigma units, which is the 0.1 floor here: [16.307, 16.675].  The confidence
+# is 0.84 on 6 draws, 0.01 below the high tier's 0.85 floor, and 0.941 on the other 18.  The scene
 # is therefore marked as sitting on that threshold: the tier is not pinned, a success is required,
 # and its error must stay within the top of the error band above (#1418).
 expected:
   status: success
-  max_success_error_px: 0.685
+  max_success_error_px: 0.657
   techniques:
-    # RingEdgeNav lands 0.6 px off.  The reported sigma does not cover the error.
+    # RingEdgeNav lands 0.6 px off, along the edges.  The reported sigma does not cover the
+    # error.
     fused:
-      sigma_band: {smallest: 17.606, largest: 17.783, margin: 0.1, low: 17.506, high: 17.884}
+      sigma_band: {smallest: 16.407, largest: 16.575, margin: 0.1, low: 16.307, high: 16.675}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 6,027 px in equatorial radius.
 # Its limb and its shadow lie outside the frame.
 bodies:
 - name: SATURN
-  center_v: -869.64
-  center_u: -13182.117
+  center_v: 484.87
+  center_u: -13154.244
   sub_observer_lat_deg: -18.0
-  rotation_z: 186.0
+  rotation_z: 180.0
   range_km: 1666651.634
 sun:
-  illumination_angle: 88.53243
-  phase_angle: 35.0
+  illumination_angle: 64.42063
+  phase_angle: 156.0
 ring_system:
   planet: SATURN
   # The range of the modeled frame: its scale of 10 km/px over the NAC's
   # plate scale of 6.00005 urad per pixel.
   range_km: 1666651.634
   geometry:
-    center_v: -869.64
-    center_u: -13182.117
+    center_v: 484.87
+    center_u: -13154.244
     opening_deg_obs: -18.0
-    node_deg: -6.0
+    node_deg: 0.0
   features:
     - name: A_RING
       kind: edge
@@ -109,11 +203,72 @@ ring_system:
       navigable: true
       orbit: {a_km: 136484.91}
     - {kind: ringlet, tau: 0.05, width_km: 20, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 133574}}
-    - {kind: ringlet, tau: 0.01, width_km: 500, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 139973.7}}
-    - {kind: ringlet, tau: 0.5, width_km: 20, albedo: 0.9, orbit: {a_km: 140213.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140103.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140288.7}}
-    - {kind: ringlet, tau: 0.05, width_km: 10, albedo: 0.9, phase_g: 0.6, orbit: {a_km: 140373.7}}
+    - name: F_RING_CORE
+      kind: ringlet
+      tau: 0.3308
+      width_km: 12.7991
+      albedo: 0.9
+      phase_g: 0.35
+      navigable: false
+      orbit: {a_km: 140209.6624}
+      structure:
+        kinks:
+          - {lam_deg: -1.7, fwhm_deg: 0.8, amp_km: 100.0}
+          - {lam_deg: 1.2, fwhm_deg: 1.0, amp_km: -80.0}
+    - kind: envelope
+      tau: 0.00886
+      fwhm_km: 24.9992
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140120.0648}
+      structure:
+        kinks:
+          - {lam_deg: -0.4, fwhm_deg: 1.0, amp_km: 70.0}
+          - {lam_deg: 2.0, fwhm_deg: 0.6, amp_km: -50.0}
+    - kind: envelope
+      tau: 0.00795
+      fwhm_km: 9.0
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140174.062}
+      structure:
+        kinks:
+          - {lam_deg: -1.7, fwhm_deg: 0.8, amp_km: 100.0}
+          - {lam_deg: 0.6, fwhm_deg: 0.8, amp_km: -60.0}
+    - kind: envelope
+      tau: 0.00747
+      fwhm_km: 13.2004
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140295.0609}
+      structure:
+        kinks:
+          - {lam_deg: 1.2, fwhm_deg: 1.0, amp_km: -80.0}
+          - {lam_deg: -2.2, fwhm_deg: 0.6, amp_km: 60.0}
+    - kind: envelope
+      tau: 0.01075
+      fwhm_km: 117.7976
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140242.362}
+    - kind: envelope
+      tau: 0.00382
+      fwhm_km: 359.99
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 140036.068}
+    - kind: envelope
+      tau: 0.00051
+      fwhm_km: 1359.9625
+      albedo: 0.9
+      phase_g: 0.6
+      navigable: false
+      orbit: {a_km: 139699.377}
 offset_v: 27.63
 offset_u: -12.41
 offset_rotation_deg: 0.0115

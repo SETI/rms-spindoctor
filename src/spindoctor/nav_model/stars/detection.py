@@ -55,10 +55,12 @@ __all__ = [
     'apply_shape_cuts',
     'centroid_fit_masked',
     'centroid_gaussian_fit',
+    'clipped_run_is_bleed',
     'detect_ccd_bloom_columns',
     'detect_sources',
     'masked_matched_filter_image',
     'matched_filter_image',
+    'moment_follows_bleed',
 ]
 
 
@@ -321,6 +323,18 @@ _SATURATED_FIT_MIN_SIGMA_PX = 0.05
 """Smallest Gaussian width the saturated-star fit may reach, which keeps it finite."""
 
 _CENTER_BOUND_TOLERANCE_PX = 1.0e-6
+
+#: A clipped region is a bleed when it extends this many times farther along one axis than
+#: across it, and at least ``_BLEED_MIN_LENGTH_PX`` pixels.
+_BLEED_MIN_ASPECT = 2.5
+_BLEED_MIN_LENGTH_PX = 4
+
+#: Rows of clipped pixels past the widest rows that make a bleed rather than the core's taper.
+_BLEED_MIN_TAIL_ROWS = 2
+
+#: Most rows by which a bleed's clipped run past the core on one side may outrun the other
+#: for the run's middle to stay the star's center.
+_BLEED_MAX_TAIL_IMBALANCE_ROWS = 1
 """How near a bound of the box a fitted center may lie and still count as at the bound.
 
 The bounded solver keeps its solution strictly inside the bound, by a rounding error, so a
@@ -350,6 +364,109 @@ def _pixel_integrated_gaussian(
     return model
 
 
+def _bleed_wake(clipped: NDArrayBoolType) -> NDArrayBoolType | None:
+    """Return the pixels of a one-sided column bleed's wake, else None.
+
+    A saturated star whose charge runs past the full well along a column clips a long
+    narrow run beyond its core.  The core is the widest rows of the clipped region; the
+    run of at least two narrower rows past it on one side is the wake, the charge the core spilled,
+    which says nothing about where the core is.  The wake is those rows, the row after
+    them (the unclipped skirt of the bleed), and everything in them.  A region that is
+    not elongated, whose widest part is a single pixel (the core cannot be told from the
+    run), or whose narrow rows lie on both sides of the core (a symmetric bleed, whose
+    middle is the center) has no wake to leave out.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+
+    Returns:
+        A boolean array of ``clipped``'s shape, True on the wake; ``None`` when there is
+        none to leave out.
+    """
+    for transposed in (False, True):
+        grid = clipped.T if transposed else clipped
+        rows = np.flatnonzero(grid.any(axis=1))
+        cols = np.flatnonzero(grid.any(axis=0))
+        length = int(rows[-1] - rows[0] + 1) if rows.size else 0
+        width = int(cols[-1] - cols[0] + 1) if cols.size else 0
+        if length < _BLEED_MIN_LENGTH_PX or length < _BLEED_MIN_ASPECT * width:
+            continue
+        widths = grid.sum(axis=1)
+        widest = int(widths.max())
+        if widest < 2:
+            return None
+        core = np.flatnonzero(widths == widest)
+        # A row or two of taper either side of the widest rows is the core's own roundness;
+        # a run of at least two rows past it is the bleed.
+        narrow_before = int(core[0] - rows[0]) >= _BLEED_MIN_TAIL_ROWS
+        narrow_after = int(rows[-1] - core[-1]) >= _BLEED_MIN_TAIL_ROWS
+        if narrow_before == narrow_after:
+            return None
+        wake = np.zeros_like(grid)
+        if narrow_after:
+            last = int(rows[-1])
+            wake[core[-1] + 1 : min(last + 2, grid.shape[0]), :] = True
+        else:
+            first = int(rows[0])
+            wake[max(first - 1, 0) : core[0], :] = True
+        out: NDArrayBoolType = wake.T if transposed else wake
+        return out
+    return None
+
+
+def clipped_run_is_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
+    """Return whether the clipped pixels run as long as a bleed or a streak.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a streak.
+
+    Returns:
+        True when the clipped pixels extend ``max_core_px`` or more along either axis.
+    """
+    rows = np.flatnonzero(clipped.any(axis=1))
+    cols = np.flatnonzero(clipped.any(axis=0))
+    return bool(
+        rows.size
+        and (rows[-1] - rows[0] + 1 >= max_core_px or cols[-1] - cols[0] + 1 >= max_core_px)
+    )
+
+
+def moment_follows_bleed(clipped: NDArrayBoolType, max_core_px: int) -> bool:
+    """Return whether a bleed pulls a brightness moment off the star.
+
+    The moment of a bleed is near the middle of its clipped pixels.  Along the bleed's
+    longer axis the core is the widest rows; when the clipped run past the core on one
+    side is the length of the run on the other, to within
+    ``_BLEED_MAX_TAIL_IMBALANCE_ROWS``, the middle is the star.  When one side's run is
+    longer, or no row of the run is narrower than its widest so that no core can be told
+    from it, the moment is pulled along the bleed.
+
+    Parameters:
+        clipped: ``True`` where a pixel of the box is saturated.
+        max_core_px: The shortest clipped extent, along either axis, of a bleed or a streak.
+
+    Returns:
+        True when the clipped pixels are a bleed or a streak (:func:`clipped_run_is_bleed`)
+        whose runs past the core differ by more than ``_BLEED_MAX_TAIL_IMBALANCE_ROWS``, or
+        that has no core wider than the run.
+    """
+    if not clipped_run_is_bleed(clipped, max_core_px):
+        return False
+    rows = np.flatnonzero(clipped.any(axis=1))
+    cols = np.flatnonzero(clipped.any(axis=0))
+    grid = clipped if rows[-1] - rows[0] >= cols[-1] - cols[0] else clipped.T
+    widths = grid.sum(axis=1)
+    along = np.flatnonzero(widths)
+    widest = int(widths.max())
+    if np.all(widths[along] == widest):
+        return True
+    core = np.flatnonzero(widths == widest)
+    before = int(core[0] - along[0])
+    after = int(along[-1] - core[-1])
+    return abs(before - after) > _BLEED_MAX_TAIL_IMBALANCE_ROWS
+
+
 def centroid_fit_masked(
     box: NDArrayFloatType,
     clipped: NDArrayBoolType | None,
@@ -374,6 +491,10 @@ def centroid_fit_masked(
     A box with no clipped pixel (``clipped`` ``None``) is a star with lost pixels: the fit
     reads the pixels that remain, so the lost light does not pull the center the way a
     moment over zero-filled pixels does.
+
+    A one-sided column bleed (a core with a longer, narrower clipped run past it on one
+    side, :func:`_bleed_wake`) is fitted without that wake: the core's clipped pixels bound
+    the fit and the pixels around them that follow the point-spread function center it.
 
     A clipped run as long as ``max_core_px`` along either axis is a column bleed, where
     charge past the full well has moved along the column into the clipped pixels and the
@@ -401,12 +522,13 @@ def centroid_fit_masked(
     data = np.asarray(box, np.float64)
     if clipped is None:
         clipped = np.zeros(data.shape, dtype=bool)
-    rows_clipped = np.flatnonzero(clipped.any(axis=1))
-    cols_clipped = np.flatnonzero(clipped.any(axis=0))
-    if rows_clipped.size and (
-        rows_clipped[-1] - rows_clipped[0] + 1 >= max_core_px
-        or cols_clipped[-1] - cols_clipped[0] + 1 >= max_core_px
-    ):
+    wake = _bleed_wake(clipped)
+    if wake is not None:
+        # The wake of a one-sided bleed is left out of the fit and the core's clipped
+        # pixels bound it, so the center is the PSF's, not the bleed's.
+        ignored = wake if ignored is None else (ignored | wake)
+        clipped = clipped & ~wake
+    if clipped_run_is_bleed(clipped, max_core_px):
         return None
     used = np.ones(data.shape, dtype=bool) if ignored is None else ~ignored
     free = used & ~clipped

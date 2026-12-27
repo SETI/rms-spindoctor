@@ -13,10 +13,9 @@ contribute features and annotations to the navigation pipeline:
 
 Concrete NavModel subclasses self-register via ``__init_subclass__``.  The
 module-level ``build_models_for_obs`` function iterates the registry and asks
-each subclass to construct whatever instances apply to the observation, skipping
-a subclass whose ``inputs`` does not match the observation's ``model_source``;
-this is what the top-level navigation driver uses so it does not need to know
-which scene categories exist.
+each subclass to construct whatever instances apply to the observation; this is what
+the top-level navigation driver uses so it does not need to know which scene
+categories exist.
 
 Every NavModel inherits from ``NavBase`` so it gets the project logger and
 config plumbing automatically.
@@ -31,7 +30,6 @@ from spindoctor.annotation import Annotations
 from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.obs.obs_inst import ModelSource
 from spindoctor.support.nav_base import NavBase
 
 if TYPE_CHECKING:  # pragma: no cover - typing-only import
@@ -44,11 +42,6 @@ class NavModel(NavBase, ABC):
     """Base class for predicted-scene generators.
 
     Class attributes:
-        inputs: What the class predicts the scene from, ``'spice'`` or
-            ``'scene_view'``.  Every concrete subclass sets it in its own class
-            body, and the class is built only for observations whose
-            ``model_source`` matches.  A class whose rule differs overrides
-            ``applies_to``.
         _registry: List of every concrete subclass discovered at import
             time.  Iterated by ``build_models_for_obs`` to construct the
             per-image NavModel set.
@@ -61,7 +54,6 @@ class NavModel(NavBase, ABC):
         config: Optional ``Config`` override (defaults to ``DEFAULT_CONFIG``).
     """
 
-    inputs: ClassVar[ModelSource]
     _registry: ClassVar[list[type[NavModel]]] = []
     _abstract: ClassVar[bool] = True
 
@@ -74,17 +66,15 @@ class NavModel(NavBase, ABC):
         constructed directly.
 
         Raises:
-            TypeError: If a concrete subclass does not set ``inputs`` in its own
-                class body.  Inheriting it does not count: a simulated model that
-                subclasses a real one would otherwise quietly inherit ``'spice'``.
+            TypeError: If a registering subclass does not define ``applies_to`` in its
+                own class body.  Inheriting it does not count: a subclass of a concrete
+                model would otherwise build a second set of that model's instances.
         """
         super().__init_subclass__(**kwargs)
         if cls.__dict__.get('_abstract', False):
             return
-        if 'inputs' not in cls.__dict__:
-            raise TypeError(
-                f"{cls.__qualname__} must set inputs ('spice' or 'scene_view') in its class body"
-            )
+        if 'applies_to' not in cls.__dict__:
+            raise TypeError(f'{cls.__qualname__} must define applies_to in its class body')
         NavModel._registry.append(cls)
 
     def __init__(self, name: str, obs: ObsSnapshotInst, *, config: Config | None = None) -> None:
@@ -109,21 +99,23 @@ class NavModel(NavBase, ABC):
         return self._metadata
 
     @classmethod
+    @abstractmethod
     def applies_to(cls, obs: ObsSnapshotInst) -> bool:
         """Whether this class builds models for ``obs``.
 
-        ``build_models_for_obs`` calls this for every registered class.  The default
-        compares the class's ``inputs`` with the observation's ``model_source``; a class
-        with another rule (``NavModelBody`` applies to any observation that holds bodies
-        in oops) overrides it.
+        ``build_models_for_obs`` calls this for every registered class.
 
         Parameters:
             obs: Observation snapshot to inspect.
 
         Returns:
             True when ``instances_for_obs`` should be called for ``obs``.
+
+        Raises:
+            NotImplementedError: From this base body, which only a direct call on the
+                base class reaches.
         """
-        return cls.inputs == obs.model_source
+        raise NotImplementedError(f'{cls.__name__} must override applies_to')
 
     @classmethod
     def instances_for_obs(cls, obs: ObsSnapshotInst, *, config: Config) -> list[NavModel]:
@@ -197,10 +189,7 @@ def build_models_for_obs(obs: ObsSnapshotInst) -> list[NavModel]:
 
     Iterates ``NavModel._registry`` and lets each registered concrete
     subclass for which ``applies_to(obs)`` is true build whatever instances
-    apply.  The default ``applies_to`` compares the class's ``inputs`` with
-    ``obs.model_source``, which keeps the SPICE-based models off simulated
-    frames and the simulated models off real ones; ``NavModelBody`` overrides
-    it for observations that hold bodies in oops.  The top-level
+    apply.  The top-level
     navigation driver uses this so the choice of which scene categories are
     represented (stars, body, rings, ...) lives entirely inside the NavModel
     subclasses, not in the driver.

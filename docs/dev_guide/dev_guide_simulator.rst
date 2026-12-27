@@ -18,8 +18,8 @@ single-variable sensitivity sweeps, and the sensitivity report
 Its results are reproducibility and self-consistency results, measured mostly on
 the Cassini NAC. On a simulated frame the production star model navigates the scene's stars. The
 production body, ring, and haze models navigate whatever the scene registers in oops.
-The simulated body model shares the renderer's geometry and navigates the mesh
-bodies. An edge-on ring system does not supply ring features. A body shades as the
+The navigator predicts every body, a mesh body included, as an ellipsoid, because it
+has no shape model of any body. An edge-on ring system does not supply ring features. A body shades as the
 navigator's Lambert template does only when its scene states
 ``photometric_law: lambert``. The default law is lunar-Lambert, and below about 104
 degrees phase it differs from the template, so there a recovery also measures the
@@ -52,8 +52,8 @@ hold a scene to the same rules: every render validates its scene first, whether
 the scene came from a file, a Python dict, or the editor. The editor's fast preview
 and its full render are both such renders. The navigator side -- how a simulated
 frame is turned into ``NavFeature`` objects and navigated -- is documented in the
-simulated-model chapters
-(:doc:`dev_guide_navigation_models_body_simulated`) and, for stars, in
+navigation-model chapters
+(:doc:`dev_guide_navigation_models`) and, for stars, in
 :ref:`star-simulated-frames`; this chapter documents the
 architecture, the rendering side, and the scene formats.
 
@@ -164,7 +164,16 @@ relative to ``sim/render/``):
      - The optical-depth ring-system renderer: radial tau features on
        perturbed orbits, projected through the shared opening-angle
        geometry, lit by the single-scattering closed forms, and composited
-       as a transmission screen (see :ref:`sim-ring-system`).
+       as a transmission screen (see :ref:`sim-ring-system`). Its steps are named
+       functions: the drawn opening angle and lit face, the closed forms at the pixel
+       centers, the integration of the pixels cut by a boundary or ramp, the azimuthal
+       structure, the moonlet discs, and the planet's shadow.
+   * - ``rings/plane.py`` / ``rings/optical_depth.py``
+     - The ring plane as the render grid sees it (the ring-plane radius, longitude, and
+       radial scale of every pixel center, and the bounding boxes they give a feature),
+       and the features' composed optical depth: the tau and emission weights at the
+       pixel centers, the boundaries and ramp bands inside pixel footprints, and the
+       propeller lobes.
    * - ``radiance/stars.py`` / ``radiance/sky.py``
      - The catalog-star renderer with the point-mass deposit, and the background
        sky field.
@@ -197,7 +206,7 @@ relative to ``sim/render/``):
    * - ``telemetry/artifacts.py``
      - Telemetry-stage artifacts beyond packet loss: lossy DCT compression
        blockiness and the scars of a ground pipeline's geometric correction
-       (reseau-removal patches at a camera's reseau marks and the resample texture).
+       (reseau-removal patches at a camera's reseau marks).
    * - ``feature_loci.py``
      - Navigation-feature loci (body / ring rows, limb and star pixels)
        extracted from the frame truth for adversarial artifact placement.
@@ -270,36 +279,32 @@ registry beside it in :mod:`spindoctor.sim` (paths are relative to ``sim/``):
 **The navigator side** predicts what the scene *should* look like, standing in
 for the SPICE-backed models that predict a real frame. The production models navigate a
 simulated frame through the observation seams: the star model, which reads the scene's
-stars, the body model for the ellipsoid bodies, the ring model for a ring system that the
+stars, the body model for every body, the ring model for a ring system that the
 observation holds in oops, and the haze model for Titan. Every ring system of a scene states
 its planet and its range, so the scene is refused otherwise. The production models build their
 predictions from the scene's published geometry through oops and share no outline, ring
 projection, or flux routine with the renderer, so a recovery test through them can detect an
-error in the renderer's. A mesh body is the exception, because oops does not hold it. The
-simulated body model stands in for the SPICE-backed body model only for the polyhedral-mesh
-bodies. It predicts a mesh body's occluding outline with ``render_polyhedral_body``, the
-routine that renders it, so a recovery test cannot detect an error in that routine through a
-mesh occluder. Its predictions share the renderer's geometry, point-spread function, and star
-flux. Its body template shades with the Lambert law, and a body's shading matches it only when
-the scene states
+error in the renderer's. A body drawn by the renderer as a polyhedral mesh is registered in
+oops as the ellipsoid of its semi-axes, because the navigator's view of the scene leaves out
+the mesh and the relief. The navigator orients that ellipsoid by the mesh's ``pose_euler_deg``,
+as a real frame takes a body's orientation from the kernels, so the semi-axes lie along
+the posed mesh's body axes. The navigator therefore predicts a mesh body as a smooth
+ellipsoid, and the difference between that prediction and the drawn mesh is the shape
+mismatch measured by a mesh scene. A body named in the body-shape table takes the table's
+radii as defaults: semi-axes stated by the scene, on the body or in its ``nav_override``,
+take precedence, and a body the table does not hold takes the semi-axes in kilometers that
+the scene states. The body's shape class comes from the table or from the scene's ``shape_class_hint``,
+so the production body model withholds the limb, terminator, and disc of a resolved body of
+the highly irregular class, as it does on a real frame. The body model's template shades
+with the Lambert law, and a body's shading matches it only when the scene states
 ``photometric_law: lambert``, since the default law is lunar-Lambert (see
 :ref:`sim-photometric-laws`). A scene that states the Lambert law and plants no other
 deliberate mismatch is the navigator's own template plus a shift and noise. For stars
 that holds only when the scene's PSF is the navigator's own,
 ``optics: {psf: {match_navigator: true}}`` (see :ref:`sim-floor`); without an
 ``optics`` block a star renders as a point, which the navigator's Gaussian
-doesn't match. The simulated body model lives under
-``nav_model/simulated/`` so the package layout states who owns it.
-:class:`~spindoctor.nav_model.simulated.body.NavModelBodySimulated`
-emits its templates as features. A ``polyhedral_mesh`` body is drawn by
-:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`, and the body
-model emits that image as its template. The shared
-:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` draws the outline of an
-ellipsoid that hides part of a mesh body. The body model draws its
-template and its occluders through
-:mod:`spindoctor.nav_model.simulated.predicted_body`. That module chooses between
-the two renderers by the body's shape model and puts a body that states no center at
-the frame center, as the renderer does.
+doesn't match. A ``polyhedral_mesh`` body is drawn by
+:func:`~spindoctor.sim.shared.mesh.render_mesh_body_image`.
 The catalog of a scene's stars, :class:`~spindoctor.obs.sim_star_catalog.SimStarCatalog`,
 takes its defaults from the shared star record builder. The production haze model masks
 the stars of that catalog. A scene's frame never queries a real catalog.
@@ -318,7 +323,7 @@ catalog positions and magnitudes, and the per-star ``navigable`` flag.
 pointing offset and roll, the RNG realization, the noise and stray-light blocks,
 crater terrain and the limb-relief field, the surface photometric law and
 opposition surge, the albedo and disc textures and transiting moons and their
-shadows, the mesh shading mode and per-frame pose scatter, the per-star PSF
+shadows, the mesh shape, relief, tessellation, shading mode, and per-frame pose scatter, the per-star PSF
 anomaly and planted catalog error, the background sky, the ``nav_override``
 channel, and the per-body ``navigable`` flag. **Test-only** keys are the
 scene's declared navigation outcome (the ``expected`` block), read only by the
@@ -485,23 +490,22 @@ feature's radial layout: the width of its band, where its optical depth steps or
 which of its boundaries the navigator fits, and how far its optical depth reaches. Each
 side then reads the layout without asking which kind the feature is, and a kind that is
 added later needs one entry in the builder's table. A body's mesh shape comes from
-:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.mesh_spec`. Each side passes its
-own objects: the navigator the idealized ones from its view, and the renderer the
-truth-bearing ones, which extend them. Either way, only idealized fields are read.
+:meth:`~spindoctor.sim.scene.truth_body.Body.mesh_spec`, a truth-side method that only
+the renderer calls, since the navigator's view leaves out the mesh. The renderer passes the
+truth-bearing objects, which extend the idealized ones read by the navigator.
 
-An ellipsoid body shows how far the sharing goes. The navigator's predicted outline
-of an occluding ellipsoid and the image-side ellipsoid renderer both place the body on
-a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`, which
-returns an :class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`. The
-navigator takes the outline as
-:func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_coverage` of that projection. The
-image-side renderer projects each body onto its working grid and its detector grid (see
+An ellipsoid body shows how far the sharing goes. The image-side ellipsoid renderer places
+the body on a pixel grid with :func:`~spindoctor.sim.shared.ellipsoid.project_ellipsoid`,
+which returns an :class:`~spindoctor.sim.shared.ellipsoid.EllipsoidProjection`. The renderer
+projects each body onto its working grid and its detector grid (see
 :ref:`sim-shading-grids`), takes the surface normals from
 :func:`~spindoctor.sim.shared.ellipsoid.ellipsoid_image_normals`, and builds its own
-image from there, with relief, craters, photometric laws, and textures. For a smooth
-body the two sides agree on which pixels the body covers, but each draws its own limb.  A
-body drawn with relief is the deliberate exception: relief displaces its silhouette from
-the reference ellipsoid, so the pixels it covers differ from the navigator's outline.
+image from there, with relief, craters, photometric laws, and textures. The navigator's
+prediction comes from the body registered by the observation in oops, so the two sides
+share no outline routine. For a smooth body they agree on which pixels the body covers,
+but each draws its own limb. A body drawn with relief is the deliberate exception: relief
+displaces its silhouette from the reference ellipsoid, so the pixels it covers differ from
+the navigator's outline.
 
 The shared helpers live in :mod:`spindoctor.sim.shared`. A module under
 ``nav_model/``, ``nav_technique/``, or ``nav_orchestrator/`` may import that package
@@ -649,10 +653,10 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the irregularity sweep's extreme
-  step it declines 1 to 5 of 13 irregular shapes per noise draw, but some of
-  the others still end disc-carried successes 5.4 to 11.7 px wrong at 0.69 to
-  0.92 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode: at the extreme lumpiness of the
+  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
+  with the ``body_shape_lock_suspect`` reason, but some of the others end
+  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own
@@ -706,8 +710,9 @@ scene (:mod:`spindoctor.sim.render.pipeline`):
    * - Downsampling
      - :func:`~spindoctor.sim.render.stages.downsample_to_detector`
      - Cuts the frame out of the margin, then box-downsamples the oversampled
-       planes to the detector grid. A scene with an active PSF renders on a 4x
-       oversampled grid and downsamples here; with no PSF the factor is 1 and
+       planes to the detector grid. A frame carried to a raw grid keeps the margin
+       until the raw pixels' footprints are averaged. A scene with an active PSF renders
+       on a 4x oversampled grid and downsamples here; with no PSF the factor is 1 and
        the downsample is a no-op.
    * - Detector
      - :func:`~spindoctor.sim.render.detector.apply_detector`
@@ -905,15 +910,18 @@ deterministic sorted-key JSON, validates the scene with
 :func:`spindoctor.sim.scene.validate.validate_sim_params`, runs the pipeline on a fresh frame,
 and caches the result on a key built from that JSON. The render cache holds three
 entries (``lru_cache(maxsize=3)``), one each for the scene editor's fast preview, its
-full render, and the frame that the navigator reads. The star renderer, the background sky, the ellipsoid
-and mesh body renderers, the relief field, and the PSF keep small caches of their own,
-and each of their modules has a public function that drops them:
+full render, and the frame read by the navigator. The star renderer (with its broadening
+kernels), the background sky, the ellipsoid and mesh body renderers, the relief field, the
+PSF, the distortion, and the raw-grid maps keep small caches of their own. Each of their
+modules has a public function that drops them:
 :func:`~spindoctor.sim.render.radiance.stars.clear_star_caches`,
 :func:`~spindoctor.sim.render.radiance.sky.clear_sky_caches`,
 :func:`~spindoctor.sim.render.bodies.render.clear_ellipsoid_shape_caches`,
 :func:`~spindoctor.sim.render.bodies.mesh.clear_mesh_shape_caches`,
-:func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`, and
-:func:`~spindoctor.sim.render.optics.psf.clear_psf_caches`.
+:func:`~spindoctor.sim.render.bodies.relief.clear_relief_caches`,
+:func:`~spindoctor.sim.render.optics.psf.clear_psf_caches`,
+:func:`~spindoctor.sim.render.optics.distortion.clear_distortion_caches`, and
+:func:`~spindoctor.sim.render.raw_grid.clear_raw_grid_caches`.
 :func:`~spindoctor.sim.render.driver.clear_render_caches` calls each of them and also
 drops the scene and validation caches, so a determinism test can render from cold
 caches. The caching contract: scene parameters are JSON-serializable scalars, lists,
@@ -1240,6 +1248,16 @@ widens the margin to 362 pixels: the frame renders in 10.4 s, against 5.8 s with
 margin, and takes about 400 MB more memory. A smear of 150 pixels widens it to 115
 pixels, and the frame renders in 8.2 s against 6.7 s.
 
+A camera that broadens a bright star's core adds the reach of that spread to the margin
+(:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
+spreads the light delivered by a star after the foreground has dimmed it. A scene with a
+body or a ring system therefore draws its bodies and rings as far past the frame as the
+spread reaches. The spread reaches as far as that of a star as bright as any in the
+scene's sky or star catalog (magnitude -2), at the scene's exposure and filter. A camera
+whose full frame is carried to a raw grid adds the reach of the raw pixels' footprints
+(:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
+keeps the margin until it has averaged them.
+
 Every source of light is drawn across the margin: bodies with their halos, the ring
 system, catalog stars, and the background sky. The sky stars of the margin draw from a
 stream of their own, so the stars in the frame are the same whatever the margin.
@@ -1247,7 +1265,9 @@ Everything that depends on the frame's size still uses the frame alone: the fram
 center, the roll pivot, the distortion's optical center and normalizing radius, and
 where each body is drawn and its craters are laid out. The non-radial distortion
 wander is defined over the frame and repeats its edge value across the margin. Stray
-light is added to the frame alone, because no later step spreads it.
+light is added to the frame, because no later step spreads it. On a frame drawn on the
+camera's raw grid it is also added to the footprint reach. There the field continues the
+frame's ramp, and a negative value is set to zero.
 
 The margin therefore changes none of the frame's radiance before the optics. A sky
 star less than a pixel past the frame lights the edge pixels whether the frame has a
@@ -1955,6 +1975,13 @@ The keys of an entry, all directly under the instrument's top-level key:
          stated.
        * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
          in place of ``calibrated_sky_if``.
+       * ``star_broadening``, optional: the broadening of a bright star's core, drawn
+         with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
+         magnitude-0 star would have per second through the clear filter if it kept the
+         faint stars' linear response), ``onset_peak_dn``, and ``slope_px2_per_dn`` (the
+         variance added per DN of linear predicted peak above the onset, in GEOMED pixels
+         squared). A camera whose point-source response is unmeasured leaves it out and
+         its stars keep the kernel's width.
 
        Optional: the cosmic-ray dwell, amplitude, and spread, and
        ``extra_integration_sec``, the time a CCD collects light beyond the commanded
@@ -2279,8 +2306,8 @@ entries.
      - reseau-removal smudges at the camera's reseau marks (archive processing)
      - vgiss_*
      - ``probability``
-   * - ``resample_texture``
-     - geometric resample warp, blank border, and missing-line interpolation
+   * - ``despike``
+     - pixels sharply brighter than both line neighbors replaced by their mean
        (archive processing)
      - vgiss_*
      - ``probability``
@@ -2296,8 +2323,13 @@ finds each mode's applier in
 which compression and the block and line losses leave clean. Lossy compression comes
 next (a codec compresses, then packets drop), then the structured losses, then the
 archive-processing scars, applied after the losses: the marks a ground
-pipeline leaves when it removes reseau marks and resamples the frame onto a
-corrected geometry (see :doc:`instruments/voyager_iss`).
+pipeline leaves when it removes reseau marks and replaces spikes (see
+:doc:`instruments/voyager_iss`). On a frame drawn on the camera's raw grid, these two
+modes run first, on the raw grid, where the archive applies them. The stage then
+resamples the frame to the product grid and runs the losses. On the raw grid the scars
+sit at the raw columns of the positions table set by the scene. The resample leaves the
+product's border at the missing-data marker. Line garble and pixel spikes write only to
+covered pixels, so their truth records list only the pixels changed by them.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on
@@ -2642,8 +2674,9 @@ other twelve:
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
-- In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
-  themselves.
+- In ``a_ring_edge_f_ring``, the edge fit lands 0.598 to 0.607 px off along arcs that bow
+  100 px across the frame, at 16.4 to 16.6 times its reported sigma. The unfit camera
+  twist slides the edges along themselves, and removing it leaves the fit 0.82 px off.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
@@ -2769,7 +2802,7 @@ technique:
   a 1024 px frame centered on an ansa of the ring's middle radius. The ring center is
   6,000 px from the boresight. The ring's two edges cross the frame as nested hairpins,
   so the edge fit constrains both axes. It recovers the planted roll of -0.1 degrees only in
-  part, at -0.087 to -0.056 degrees over the 24 draws. The edge regime of the production
+  part: over the 24 draws its roll lies 0.016 to 0.051 degrees from the planted one. The edge regime of the production
   ring model, described under :ref:`the ring catalog scenes <sim-ring-catalog-scenes>`, applies at 20 km/px.
 - ``roll_disc``: an elongated moon at 30 degrees phase, built for
   ``BodyDiscCorrelateNav``. Its limb uncertainty is under the 3 px that the emission rule
@@ -2824,13 +2857,10 @@ comes from the production body model, which builds the outline from the body's p
 geometry through oops and does not use the renderer's outline code, so a placement error in
 the renderer shows up as a bias.
 
-The harness refuses a scene whose body model is the simulated one. A polyhedral mesh body
-builds only the simulated body model, which uses the renderer's own rasterizer, so
-``require_production_body_models`` raises a ``ValueError`` for that scene in both the
-navigation measurement and the silhouette comparison. Without the refusal, the prediction
-and the rendered frame would share one outline routine, and a placement error in it would
-cancel out of the measurement. A bias reported by the harness therefore comes from the
-production prediction.
+The harness requires the production body model. ``require_production_body_models`` raises
+a ``ValueError`` for a scene whose observation does not build a body model, in both the
+navigation measurement and the silhouette comparison. A bias reported by the harness
+therefore comes from the production prediction.
 
 The phase sweep covers 0 to 60 degrees and then 90, 120, and 135 degrees. The probe is a
 160 px sphere lit from 25 degrees. The measured results are in
@@ -2930,8 +2960,7 @@ sweeps and their floors:
 The remaining Section 8 axes are covered by pre-existing sweeps
 (``noise_read_noise`` and its calibrated twin ``noise_read_noise_calib``, the
 calibrated exposure walk ``noise_exposure_calib``, which has no raw twin,
-``artifact_missing_lines``, ``irregularity_shape_mismatch``,
-``pose_disagreement``, ``star_confounder_density``, ``star_catalog_scatter``, and
+``artifact_missing_lines``, ``star_confounder_density``, ``star_catalog_scatter``, and
 the per-technique ``*_offset_fine`` / ``*_offset_wide`` body-ephemeris sweeps) or
 by scene classes where a single-parameter sweep is not the right shape (the
 ``ring_system`` clutter scenes and the ``mutual_event`` occluded-limb scenes).
@@ -2954,9 +2983,9 @@ production body model predicts an ellipsoid body as a Lambert disc, so every one
 plants a known model error the technique must survive. The default lunar-Lambert
 law is one of them below about 104 degrees phase, where it is not yet Lambert. The
 navigator predicts a
-mesh body as the same mesh without the limb relief, flat-shaded, and at the catalog
-pose, unless ``nav_override`` changes it. A mesh body's limb relief, ``shading``,
-and ``pose_scatter`` are among the errors it plants.
+mesh body as the ellipsoid of its semi-axes, oriented by the mesh's pose, because the
+mesh and its relief are truth keys while the pose is an idealized key. A mesh body's
+shape, limb relief, ``shading``, and ``pose_scatter`` are among the errors it plants.
 
 **The modules.** :func:`~spindoctor.sim.render.bodies.render.render_single_body` reads
 ``shape_model`` and sends the body to the mesh renderer or down the ellipsoid path,
@@ -3592,8 +3621,7 @@ toward it. The blob centroid lands 0.27 px away from the Sun. Over noise draws e
 of these errors varies by 0.02 px or less. The 120 degree crescents shade Lambert,
 and their blob centroids land within 0.02 px. The truth checks hold these answers to
 bands around their known errors, so a change to the template shows up as a change. A
-mesh body has no law key and always shades Lambert, through the rasterizer the
-navigator's predicted mesh shares.
+mesh body has no law key and always shades Lambert.
 
 .. The template bias is tracked in #1110.
 
@@ -3834,8 +3862,9 @@ being true.
 Mesh shading, detail, relief, and pose scatter
 ----------------------------------------------
 
-The mesh renderer builds the same irregular polyhedron the navigator predicts
-(the primitives live in the shared :mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
+The mesh renderer builds an irregular polyhedron hidden from the navigator: it predicts
+the ellipsoid of the body's semi-axes instead, turned by the mesh's pose (the primitives live in the shared
+:mod:`spindoctor.sim.shared.mesh` module). The polyhedron is a
 latitude-longitude sphere of ``mesh_n_lat`` bands and ``mesh_n_lon`` divisions.
 Each vertex sits at radius ``1 + mesh_lumpiness * h(u)`` along its unit direction
 ``u``, floored at 0.2. The relief ``h`` is a random sum of real spherical
@@ -3878,59 +3907,54 @@ which shape the seed draws, one realization can land anywhere in the
 population's spread. Such a scene picks its seed by a rule fixed before it
 navigates and states the rule in the scene file, its single-seed assertions are
 a tripwire on that realization, and any property claimed for irregular bodies in
-general is asserted over a population of seeds. ``planted_offset_shapemismatch``
-takes the seed with the median silhouette mismatch at its sweep's extreme step,
-and ``test_sim_irregularity_population`` asserts the veto's behavior over mesh seeds
-0 to 12 on five noise draws. The rule is ``tests/integration/sim_mesh_seed_rule.py``,
-which prints the ranking when run with ``python -m``, and ``test_sim_mesh_seed_rule``
-fails when a change to the relief or the renderer moves the median away from the
-scene's seed.
+general is asserted over a population of seeds, as ``test_sim_irregularity_population``
+does for the veto's behavior over mesh seeds 0 to 12 on five noise draws.
 
 Faceting is a sampling effect. At the default 16 by 32 tessellation a large body
 shows rings of flat-shaded quadrilaterals around the mesh pole and a polygonal
 silhouette. The shipped mesh scenes and the gallery's other mesh panels use 64
 by 128, at which
 neither is visible on a body up to about 150 pixels across. Because
-``mesh_n_lat`` and ``mesh_n_lon`` are idealized keys, the navigator's predicted
-mesh uses the same tessellation, so a finer mesh never plants a mismatch.
+``mesh_n_lat`` and ``mesh_n_lon`` are truth keys, the tessellation changes only the
+rendered image.
 ``gouraud`` shading also hides the facets inside the silhouette, but it is
 truth-side: it changes only the rendered image, and it leaves the silhouette a
 polygon.
 
-The renderer then adds its own truth-key upgrades on top, none of which the
+The mesh keys are all truth keys. The renderer adds these on top, none of which the
 prediction consumes:
 
 - ``shading`` (truth) selects the shared rasterizer's mode for the *rendered*
   image: ``flat`` (default) or ``gouraud`` per-vertex smooth shading. The
-  rasterizer capability is shared, and each side chooses its own mode; the
-  navigator's predicted mesh keeps flat shading because the key never crosses
+  rasterizer capability is shared with the renderer's own users, and the key never crosses
   the boundary. The gallery renders the same body flat and gouraud so the
   difference is visible.
-- ``mesh_detail_octaves`` (idealized) adds bands of higher harmonic degrees to
+- ``mesh_detail_octaves`` (truth) adds bands of higher harmonic degrees to
   the base relief (0 = base only). Octave ``k`` covers degrees ``5 * 2**(k-1) + 1``
   to ``5 * 2**k`` at an RMS of ``0.5**k`` times the base's non-ellipsoidal RMS, so
-  ``mesh_n_lon`` should be at least ``20 * 2**k``. It is idealized because a
-  published shape model carries its own detail.
+  ``mesh_n_lon`` should be at least ``20 * 2**k``.
 - ``limb_relief_rms`` / ``limb_relief_corr_deg`` (truth) apply the same relief
   machinery as a per-vertex radial perturbation of the unit mesh, sampled in
   body-fixed coordinates so the terrain rotates with the pose.
 - ``pose_scatter`` (truth): a seeded per-frame Gaussian perturbation
   (``sigma_deg`` per Euler axis) added to the *rendered* pose only. The
-  navigator predicts the catalog pose, so the drawn rotation is a known-wrong
-  rotation state; the draw is recorded in the render truth as
+  navigator orients its ellipsoid by the pose without the scatter, so the drawn rotation
+  is a known-wrong rotation state; the draw is recorded in the render truth as
   ``pose_scatter_drawn_deg``.
 
 The non-Lambert photometric laws, opposition surge, crater carving, limb
 roughness, the surface-texture and transit families, and the atmosphere halo are
 ellipsoid-path features; a mesh body carries the relief, shading, detail, and
-pose-scatter keys. The scene validator *rejects* each of fifteen ellipsoid-only
+pose-scatter keys. The scene validator *rejects* each of sixteen ellipsoid-only
 keys on a ``polyhedral_mesh`` body: the appearance keys ``atmosphere``,
 ``photometric_law``, ``minnaert_k``, ``opposition_surge``, ``albedo_texture``,
 ``disc_texture``, ``transits``, ``crater_fill``, ``crater_min_radius``,
 ``crater_max_radius``, ``crater_power_law_exponent``, ``crater_relief_scale``, and
-``limb_roughness_rms``, and the orientation keys ``sub_observer_lat_deg`` and
+``limb_roughness_rms``, and the orientation keys ``rotation_z``, ``sub_observer_lat_deg``, and
 ``sub_observer_lon_deg``, since a mesh body is turned by its ``pose_euler_deg``
-instead. The mesh renderer
+instead. The validator refuses the same keys in the ``nav_override`` of a mesh
+body, which orients the navigator's ellipsoid by the pose, so a planted
+orientation error there is stated through ``nav_override.pose_euler_deg``. The mesh renderer
 would silently ignore these keys, and a scene that asks for an effect must render
 it or fail loudly. The list is ``MESH_UNSUPPORTED_KEYS`` in
 :mod:`spindoctor.sim.scene.fields`, and ``mesh_unsupported_message`` there
@@ -3938,12 +3962,12 @@ builds the refusal. The sim editor reads the list: on a mesh body it grays out
 each of these keys, with the reason in its tooltip, and a key that the body sets
 stays set, with the refusal shown in the body's panel (see :ref:`sim-gui`).
 
-The reverse rule holds too. The validator rejects the three
-mesh-only appearance keys, ``shading``, ``mesh_detail_octaves``, and
-``pose_scatter``, on an ellipsoid body, including a body that doesn't state a
+The reverse rule holds too. The validator rejects the mesh-only
+keys ``shading``, ``mesh_detail_octaves``, ``pose_euler_deg``, and
+``pose_scatter`` on an ellipsoid body, including a body that doesn't state a
 ``shape_model``. The ellipsoid renderer would silently ignore them. That list is
 ``ELLIPSOID_UNSUPPORTED_KEYS`` beside ``MESH_UNSUPPORTED_KEYS``. The editor
-grays them out on an ellipsoid body, with the mesh's shape and pose keys.
+grays them out on an ellipsoid body, with the mesh's shape keys.
 
 Silhouette ``anti_aliasing`` is consumed at oversample 1 only, on both render
 paths (an oversampled scene already resolves the limb on its own grid).
@@ -3963,9 +3987,8 @@ records the outcome in the render truth (``body_occlusion``): each body's
 visible fraction and the angular extent of any hidden limb arc. This is
 bookkeeping the test can read, not something the navigator sees.
 
-Both body models -- the simulated one and the SPICE-backed
-:class:`~spindoctor.nav_model.nav_model_body.NavModelBody` -- are occlusion-aware.
-Each per-body model knows the other bodies' idealized geometry and explicit
+The body model, :class:`~spindoctor.nav_model.nav_model_body.NavModelBody`, is
+occlusion-aware. Each per-body model knows the other bodies' idealized geometry and explicit
 nearer-or-farther depth order (``range_km`` in the sim; the inventory center
 range under SPICE), and from that it drops the hidden limb and terminator
 vertices from its predicted polylines, reports a ``visible_arc_fraction`` that
@@ -3991,7 +4014,7 @@ the far body's disc is over 90 percent hidden, so its ``visible_lit_fraction`` c
 and its disc feature is dropped for low reliability. The far body's crescent still shows
 beside the near body's limb, and the disc template, which holds only the near body,
 leaves it out, so the crescent and the template bias pull the disc correlation 0.445 to
-0.452 px off. The limb fit runs on arcs that the image shows, and the robust Tukey
+0.452 px off. The limb fit runs on arcs shown in the image, and the robust Tukey
 biweight loss guards against a stray vertex. It lands 0.21 to 0.23 px off, but it flags
 itself spurious on every draw, and the disc correlation alone sets the answer. The deep
 scene holds that error to a band. All 24 draws of each scene are medium-tier
@@ -4334,7 +4357,7 @@ costs an array where the base haze costs a scalar, and ``test_sim_perf.py``
 carries cold-render budgets for the structureless path.
 
 The layer is a truth key: the navigator's predicted body (see
-:doc:`dev_guide_navigation_models_body_simulated`) keeps a hard limb at the
+:doc:`dev_guide_navigation_models_body`) keeps a hard limb at the
 reference radius and never learns the haze exists, so the soft rendered limb is
 a deliberate model mismatch. A navigator that fits a haze-hidden disc as if it
 were the solid body reads the haze's edge as the limb and recovers an offset
@@ -4386,7 +4409,8 @@ The ring renderer
 =================
 
 The whole ring system of a scene is one ``ring_system`` block drawn by one
-renderer (``rings/render.py``): a list of radial optical-depth features
+renderer (``rings/render.py``, with ``rings/plane.py`` and
+``rings/optical_depth.py``): a list of radial optical-depth features
 composed into a single tau map in ring-plane coordinates, projected through
 the shared opening-angle geometry, lit by the single-scattering closed forms,
 and composited over the body stack as a per-pixel transmission screen. The
@@ -4725,8 +4749,8 @@ The catalog scenes carry clutter that is present and unmodeled. ``spoked_sheet``
 spokes over the outer half of the B ring's width) recovers the planted offset from the
 catalog edges alone. ``moonlet_propeller`` (an Encke-style non-navigable gap with a
 bright moonlet at its center, plus a propeller moonlet in the sheet) returns an answer
-from the catalog edges alone, but the answer lands 2.912 to 2.913 px from the planted offset, at
-7.99 to 8.10 times its reported sigma. The cause of that error is not established. The
+from the catalog edges alone, but the answer lands 2.907 px from the planted offset, at
+7.57 times its reported sigma. The cause of that error is not established. The
 scene holds the fused answer to a band on the error.
 
 The production ring model emits ring edges only when the ring plane's radial resolution,
@@ -4989,7 +5013,7 @@ The panels below are rendered by ``python -m util.sim_reports.sim_doc_images``
    The same mesh body at the default 16 by 32 tessellation under ``gouraud``
    smooth shading. The shading hides the facets inside the silhouette, while the
    silhouette itself stays a polygon. The panel above uses 64 by 128 and flat
-   shading. The navigator's predicted mesh keeps flat shading.
+   shading.
 
 .. figure:: _sim_images/body_craters.png
    :width: 45%
@@ -5474,18 +5498,15 @@ orthographic one only where the two differ by less than the cutoff. A scene that
 ``orthographic`` and has a navigable ring feature is refused, because the navigator would
 predict that ring from a plane the drawing does not match.
 
-The navigator's predicted outline of a simulated mesh body is drawn through the same
-view. The observation supplies the focal length from the frame's plate scale, as a real
-frame does. The body's entry in the navigator's view applies the same ``auto`` rule. The
-mesh body model, the occluders of other bodies, and the haze model's contaminant boxes
-all take that view. The navigator's view omits a body's atmosphere. The ``auto`` rule in
-that view counts the body alone.
-
-An ellipsoid is the exception. The observation holds an ellipsoid in the oops model of
-the scene. Oops sees it as a pinhole camera does, whatever the scene's
-``camera_projection`` is. A scene that asks for ``orthographic`` draws the ellipsoid
-orthographically. The navigator's outline of that ellipsoid then differs from the drawing
-by the gap between the two views.
+The observation registers every body in oops through one path, a flat field of view and an
+ellipsoid surface, with the focal length from the frame's plate scale, as a real frame
+has. A polyhedral mesh is registered as the ellipsoid of its semi-axes, so a mesh and an
+ellipsoid share the projection. Oops sees a body as a pinhole camera does, whatever the
+scene's ``camera_projection`` is. A scene that asks for ``orthographic`` draws the body
+orthographically, and the navigator's outline of the registered ellipsoid then differs
+from the drawing by the gap between the two views. A mesh body carries the same caveat as
+an ellipsoid. The occluders of other bodies and the haze model's contaminant boxes take
+the navigator's view, which omits a body's atmosphere.
 
 .. _sim-body-params:
 
@@ -5496,11 +5517,11 @@ Each entry of ``bodies`` is a mapping. The :doc:`dev_guide_simulator_scene_schem
 lists every key of a body entry and of the blocks inside it, with its type, range,
 default, side, and meaning. Every body sets ``range_km``, and a body missing from the
 body-shape table sets ``semi_a_km`` and ``semi_b_km``; every other key may be left out.
-The geometry, pose, lighting, and physical scale are idealized (the
-published shape model of a body is catalog knowledge, so a scene plants shape error
-through ``nav_override``). A ``nav_override`` may set only the idealized keys, and each
-value it sets has the range the body's own value has, so a two-angle ``pose_euler_deg``
-or a ``mesh_n_lat`` of 0 is refused there with the override's key path.
+The geometry, lighting, physical scale, and pose are idealized. The mesh shape, relief,
+and tessellation are truth, because the navigator has no shape model, and a scene
+plants shape error by drawing a mesh. A ``nav_override`` may set only the idealized keys,
+and each value it sets has the range the body's own value has, so a ``semi_a_km`` of 0 is
+refused there with the override's key path.
 
 **Sizes in km.** A body's size is physical, and the frame's pixel scale turns it into
 pixels at one seam. The body's km per pixel is its ``range_km`` times the frame's radians
@@ -5602,15 +5623,15 @@ refuses the keys whose drawing assumes a pole that only the latitude tips: the
 ``atmosphere``, ``limb_relief_rms``, ``crater_fill``, ``albedo_texture``,
 ``disc_texture``, and ``transits`` keys (``UNTURNED_ONLY_KEYS`` in
 :mod:`spindoctor.sim.scene.truth_body`). The planet of a ring system keeps the
-longitude at 0, since its equator is a circle. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the idealized
+longitude at 0, since its equator is a circle. Mesh bodies (``shape_model: polyhedral_mesh``) instead read the truth-side
 mesh keys and ``pose_euler_deg``; 64 latitude bands and 128 longitude divisions hide the
 facets on a large body.
 
 The truth-side body keys never reach the navigator, which predicts each body as
 described in :ref:`sim-body-renderer`. The ellipsoid renderer reads the crater,
 photometry, texture, transit, and ``atmosphere`` keys, and a ``polyhedral_mesh`` body
-refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading`` and
-``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
+refuses them (see :ref:`sim-mesh-appearance`). The mesh renderer reads ``shading``,
+``pose_euler_deg``, and ``pose_scatter``, and an ellipsoid body refuses them. Both read the relief keys,
 ``normal_albedo``, and ``anti_aliasing``. A body that leaves ``photometric_law`` out
 shades with the lunar-Lambert law (see :ref:`sim-photometric-laws`), and its
 ``normal_albedo``, 1 when left out of a body that is not a row of the albedo table,
@@ -5626,16 +5647,19 @@ multiplies the law's value. The haze layer's glow does not take it.
 
 **Render geometry vs navigation geometry.** By default the navigator predicts
 the body from the same idealized parameters the renderer drew, so it knows the
-geometry exactly. A body may carry an optional ``nav_override`` mapping that
+geometry exactly, except that it predicts a body drawn as a mesh as the ellipsoid of its
+semi-axes. A body may carry an optional ``nav_override`` mapping that
 the boundary filter (:func:`spindoctor.sim.scene.boundary.build_nav_params`) overlays
 onto the body's idealized view before the navigator sees it -- the renderer
 ignores it and always draws the true geometry, and the overridden true values
 never cross. This separates the *render geometry* (ground truth) from the
-*navigation geometry* (what the navigator assumes): the channel the
-irregular-body scenarios use to render a lumpy mesh but predict its smooth
-(ellipsoidal) limit, or to predict the same body at a disagreeing pose. The
-override never moves the center, so the planted offset is still recoverable.
-See :doc:`dev_guide_navigation_models_body_simulated`.
+*navigation geometry* (what the navigator assumes). The override takes only
+idealized keys, so it can state different semi-axes or another name, and it cannot
+state a mesh or relief. On a mesh body it may state ``pose_euler_deg``, which orients the
+navigator's ellipsoid; the orientation keys ``rotation_z``, ``sub_observer_lat_deg``, and
+``sub_observer_lon_deg`` belong to an ellipsoid body, and ``pose_euler_deg`` is refused
+there. The override never moves the center, so the planted offset
+is still recoverable.
 
 **Body-shape attributes.** Four idealized body keys, ``ellipsoid_rms_residual_km``,
 ``crater_scale_km``, ``albedo_variation``, and ``shape_class_hint``
@@ -6642,17 +6666,22 @@ saturation undershoot tail), ``beam_bend`` and ``residual_image`` (Voyager
 brightness-dependent limb bias and erase-cycle ghost), and ``fixed_pattern``
 (stitch combs, vignetting, dust donuts, jail bars, PRNU).
 
-**Telemetry-artifact modes** flank the structured loss loop in the telemetry
-stage (:mod:`spindoctor.sim.render.telemetry.artifacts`):
-``compression_dct`` runs first (the lossy 8x8 DCT blockiness a codec plants
-before packets drop, leaving any commanded ``truth_window`` clean; on a calibrated
-frame it quantizes the DN the spacecraft transmitted, pedestal included, and maps
-the result back to I/F, so its ``scale_factor`` step is in DN on every frame), and
-the archive-processing scars run last -- ``reseau_scars`` (smudges where a ground
-pipeline removed the reseau marks, at the camera's own mark positions) then
-``resample_texture`` (the warp, blank border, and missing-line interpolation
-banding of the pipeline's geometric resample). :doc:`instruments/voyager_iss`
-gives the camera's marks and product.
+**Telemetry-artifact modes** flank the structured loss loop in the telemetry stage
+(:mod:`spindoctor.sim.render.telemetry.artifacts`). They run in this order:
+
+* ``compression_dct`` runs first, before any packet drops. It plants the lossy 8x8 DCT
+  blockiness of a codec. It leaves any commanded ``truth_window`` clean. On a calibrated
+  frame it quantizes the DN transmitted by the spacecraft, pedestal included, and maps the
+  result back to I/F. Its ``scale_factor`` step is therefore in DN on every frame.
+* ``reseau_scars`` runs after the losses. It draws the smudges left where a ground
+  pipeline removed the reseau marks, at the camera's own mark positions.
+* ``despike`` runs last. It replaces a pixel sharply brighter than both its line
+  neighbors by their mean, as the ground pipeline does, with the camera's measured
+  probability.
+
+On a frame drawn on the camera's raw grid, the two archive steps run first instead. They
+act on the raw grid before the resample and the other modes, which is where the archive
+applies them. :doc:`instruments/voyager_iss` gives the camera's marks and product.
 
 **Adversarial placement.** With ``adversarial: true`` the stochastic modes place
 their events preferentially on the navigation features (a limb arc, a ring edge,
@@ -7397,25 +7426,20 @@ The ``sim`` dataset (``DataSetSim``) builds an :class:`~spindoctor.obs.obs_inst_
 that loads the scene via :func:`spindoctor.sim.scene.io.load_sim_scene`, renders the
 frame with the simulator's renderer, and exposes the navigator view
 ``obs.nav_params`` to the navigator (see
-:ref:`sim-information-boundary`). Because ``ObsSim``'s ``model_source`` is
-``scene_view``, the navigator builds the simulated body model (``NavModelBodySimulated``),
-which reads that navigator view, the production star model, which reads the scene's stars
+:ref:`sim-information-boundary`). The navigator builds the production star model, which reads the scene's stars
 as the ``sim`` catalog, and the production body, ring, and haze models wherever the
 observation registers what they read in oops. From there the same techniques run and produce the same ``NavResult``.
 
 Which model navigates a simulated frame follows from what the scene states:
 
-- A body that oops draws, which is every ellipsoid, is navigated by ``NavModelBody``.
-  A polyhedral mesh is navigated by ``NavModelBodySimulated``, because oops does not hold
-  it.
+- A body is navigated by ``NavModelBody``, which reads the ellipsoid that the observation
+  registers in oops. A polyhedral mesh is registered as the ellipsoid of its semi-axes, so it
+  is navigated as that ellipsoid.
 - A body named ``TITAN`` is navigated by ``NavModelTitan``, which reads its radius, its
   center, and its sunward axis from oops, and masks the stars of the scene's catalog. A
-  navigable body that is named ``TITAN`` after its ``nav_override`` and is a polyhedral mesh
-  after that override is refused when the scene loads. The check reads the shape the
-  navigator is given. A ``nav_override`` can change that shape from the rendered shape.
-  A body marked ``navigable: false`` is skipped.
-- Every ring system states its ``planet``, which is an ellipsoid body that the navigator is
-  given (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
+  navigable body that is named ``TITAN``, by its own name or after its ``nav_override``, and is
+  a polyhedral mesh is refused when the scene loads. A body marked ``navigable: false`` is skipped.
+- Every ring system states its ``planet``, which is a body given to the navigator (a body marked ``navigable: false`` is not), and its ``range_km``. The scene is
   refused otherwise. A ring system whose opening angle is not zero holds a ring plane in
   oops. Its navigable features are published as the ring catalog of the planet, in km, and
   ``NavModelRings`` navigates them: it hides the ring edges behind the planet, removes the
@@ -7903,9 +7927,10 @@ resampled after readout, such as a geometrically corrected frame, mixes each pix
 with its neighbors, so its differences read the noise low.  On the 205 sky patches of
 the Voyager frame C3446143, for example, the differences gave a median of 1.68e-3 I/F.
 The fit gave 2.55e-3 on the same patches, so the differences read about a third
-lower.  The simulator can resample a Voyager frame the same way, but the matched scene
-does not turn that on.  On such a product, the two sides of the comparison are
-therefore measured differently.
+lower.  The simulator resamples a Voyager frame the same way.  It draws the frame on the
+camera's raw grid and resamples it to the GEOMED grid, and it does so for the matched
+scenes.  Both sides of the comparison therefore carry the correlated noise and are
+measured the same way.
 
 On a resampled product, a patch near two steps would get one estimate or the other by
 chance.  Noise of 3 DN smoothed across neighbors reads about 1.7 DN from its
@@ -8907,8 +8932,8 @@ navigation pairs.  Outputs:
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
 holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 62 minutes (3,715 seconds), with other heavy runs
-sharing the machine.  ``--skip-law-study`` leaves the study out.
+committed record of 2026-12-26 took 59 minutes (3,564 seconds).  ``--skip-law-study``
+leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
@@ -8930,7 +8955,7 @@ measured when, replacing what.
 See also
 ========
 
-- :doc:`dev_guide_navigation_models_body_simulated`
+- :doc:`dev_guide_navigation_models_body`
   and :ref:`star-simulated-frames` -- the navigator side.
 - :doc:`dev_guide_testing` -- the test kinds the simulator drives, including
   the information-boundary test.

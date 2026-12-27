@@ -13,11 +13,9 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, lit_body
 
-from spindoctor.nav_model.simulated.predicted_body import predicted_silhouette
 from spindoctor.sim.render.bodies import haze_geometry
 from spindoctor.sim.render.bodies.render import render_single_body
 from spindoctor.sim.render.stages import RenderGrid
-from spindoctor.sim.scene.validate import parse_body
 from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidGeometry,
@@ -108,37 +106,6 @@ def test_a_turned_hazy_sphere_renders_as_it_does_equator_on() -> None:
     turned, _ = _render(atmosphere=dict(haze), sub_observer_lat_deg=40.0)
     equator_on, _ = _render(atmosphere=dict(haze))
     np.testing.assert_allclose(turned, equator_on, rtol=0.0, atol=1e-12)
-
-
-def test_the_image_and_the_navigators_prediction_share_the_turned_outline() -> None:
-    """A turned triaxial body covers the same pixels in the image and the prediction.
-
-    Most of the disc is night at this phase, which both sides still count.
-    """
-    body = disc_body(
-        _CENTER,
-        _CENTER,
-        _RADIUS,
-        semi_a_km=25.0,
-        semi_c_km=45.0,
-        rotation_z=30.0,
-        sub_observer_lat_deg=40.0,
-    )
-    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    image_mask, _info = render_single_body(
-        img,
-        lit_body(body, illumination_angle=0.0, phase_angle=120.0),
-        0.0,
-        shift_u=0.0,
-        body_streams_seed=7,
-        grid=RenderGrid(img.shape),
-    )
-    predicted = predicted_silhouette(
-        parse_body({'range_km': 1.0, **body}),
-        (_SIZE, _SIZE),
-        km_per_pixel=1.0,
-    )
-    np.testing.assert_array_equal(image_mask, predicted)
 
 
 def test_the_haze_column_at_the_north_limb_lies_below_the_pole() -> None:
@@ -464,35 +431,6 @@ def test_a_turn_of_zero_about_the_pole_draws_the_body_unturned() -> None:
     plain, _ = _render(**keys)
     turned, _ = _render(sub_observer_lon_deg=0.0, **keys)
     np.testing.assert_array_equal(turned, plain)
-
-
-def test_the_image_and_the_navigators_prediction_share_a_pole_turned_outline() -> None:
-    """A body turned about its pole covers the same pixels in the image and the prediction."""
-    body = disc_body(
-        _CENTER,
-        _CENTER,
-        _RADIUS,
-        semi_a_km=25.0,
-        semi_c_km=18.0,
-        rotation_z=30.0,
-        sub_observer_lat_deg=25.0,
-        sub_observer_lon_deg=50.0,
-    )
-    img = np.zeros((_SIZE, _SIZE), dtype=np.float64)
-    image_mask, _info = render_single_body(
-        img,
-        lit_body(body, illumination_angle=0.0, phase_angle=60.0),
-        0.0,
-        shift_u=0.0,
-        body_streams_seed=7,
-        grid=RenderGrid(img.shape),
-    )
-    predicted = predicted_silhouette(
-        parse_body({'range_km': 1.0, **body}),
-        (_SIZE, _SIZE),
-        km_per_pixel=1.0,
-    )
-    np.testing.assert_array_equal(image_mask, predicted)
 
 
 @pytest.mark.parametrize(('lat_deg', 'lon_deg'), [(0.0, 90.0), (25.0, 40.0), (-60.0, 130.0)])

@@ -207,11 +207,8 @@ def perspective_view(
     axis, depth included, or its mesh's farthest vertex.  The fine pixel is the default
     anti-aliasing supersample of the detector grid.  The body's own anti-aliasing
     setting and the render grid's factor do not enter, since the navigator cannot read
-    them.  The navigator's view of the body
-    (:meth:`~spindoctor.sim.scene.idealized.IdealizedBody.perspective_view`) applies the
-    same rule to the body's semi-axes alone, since haze stays out of the navigator's
-    inputs.  A hazy body near the cutoff can therefore be drawn in perspective and
-    navigated orthographically.
+    them.  The navigator registers every body in oops as an ellipsoid on its line of
+    sight, as the perspective view places it.
 
     Parameters:
         body: The body, lit and on the render grid.

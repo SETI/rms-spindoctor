@@ -33,8 +33,9 @@ from spindoctor.sim.render.bodies.photometry import (
 )
 from spindoctor.sim.render.bodies.placement import BodyCoverage, UncoveredFraction
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.plane import GRID_STRIP_ROWS, RingDrawing, ring_plane
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
-from spindoctor.sim.render.rings.render import _GRID_STRIP_ROWS, _ring_plane_grid
+from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.shared.ellipsoid import (
     EllipsoidProjection,
@@ -264,10 +265,19 @@ def test_ring_radial_scale_is_its_plain_expression() -> None:
 
 def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
     """Mapped a strip of rows at a time, the grid has the whole-grid mapping's bits."""
-    shape = (_GRID_STRIP_ROWS + 37, 41)
+    shape = (GRID_STRIP_ROWS + 37, 41)
     view = RingProjection(23.7, 11.3)
-    r, lam, radial_scale, xy = _ring_plane_grid(
-        shape, center_v=150.3, center_u=20.7, projection=view
+    plane = ring_plane(
+        RingDrawing(
+            shape=shape,
+            center_v=150.3,
+            center_u=20.7,
+            projection=view,
+            grid=RenderGrid(shape),
+            km_per_pixel=1.0,
+            epoch=0.0,
+            time=0.0,
+        )
     )
     v_grid, u_grid = np.meshgrid(
         np.arange(shape[0], dtype=np.float64) + PIXEL_CENTER_TO_CORNER_PX,
@@ -279,7 +289,8 @@ def test_the_ring_plane_grid_is_the_whole_grid_mapped_at_once() -> None:
     )
     scale_all = _plain_ring_radial_scale(r_all, x_all, y_all, projection=view)
     _assert_all_identical(
-        (r, lam, radial_scale, xy[0], xy[1]), (r_all, lam_all, scale_all, x_all, y_all)
+        (plane.r, plane.lam, plane.radial_scale, plane.x, plane.y),
+        (r_all, lam_all, scale_all, x_all, y_all),
     )
 
 

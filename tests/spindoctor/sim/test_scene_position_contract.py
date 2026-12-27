@@ -3,7 +3,7 @@
 A scene states every position as a pixel corner, so ``(60.5, 60.5)`` is the
 center of array pixel ``(60, 60)``.  A star, a lit body, a Titan with its haze,
 and a face-on ringlet each stated there must render centered on that pixel, and
-the simulated body model and the Titan model must predict their objects there too: the
+the body model and the Titan model must predict their objects there too: the
 body's disc and blob payloads and the Titan limb payload, in pixel centric extfov
 coordinates less the margin.  The ring model predicts the frame center for its annulus,
 so only the painted template is checked for the ringlet.  The body disc and
@@ -30,9 +30,9 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.nav_model.nav_model import NavModel
+from spindoctor.nav_model.nav_model_body import NavModelBody
 from spindoctor.nav_model.nav_model_rings import NavModelRings
 from spindoctor.nav_model.nav_model_titan import NavModelTitan
-from spindoctor.nav_model.simulated.body import NavModelBodySimulated
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
@@ -134,19 +134,9 @@ def test_a_stated_corner_position_renders_on_its_pixel(kind: str) -> None:
 
 
 def _models(kind: str, obs: ObsSim) -> list[NavModel]:
-    """The simulated navigation models a scene of ``kind`` builds."""
+    """The navigation models a scene of ``kind`` builds."""
     if kind == 'body':
-        assert obs.nav_params.bodies is not None
-        return [
-            NavModelBodySimulated(
-                'body',
-                obs,
-                'BODY',
-                obs.nav_params.bodies[0],
-                km_per_pixel=obs.nav_params.body_km_per_pixel(0),
-                rad_per_px=obs.nav_params.rad_per_px(),
-            )
-        ]
+        return NavModelBody.instances_for_obs(obs, config=DEFAULT_CONFIG)
     if kind == 'titan':
         return NavModelTitan.instances_for_obs(obs, config=DEFAULT_CONFIG)
     return NavModelRings.instances_for_obs(obs, config=DEFAULT_CONFIG)

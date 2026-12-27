@@ -123,7 +123,7 @@ def parse_scene(raw: Mapping[str, Any], *, source: str = 'sim_params') -> Scene:
     This is the scene validator.  A scene either sets a key or leaves it out to take
     its default.  A null is refused at any depth, as a key of the scene, of a block,
     or of a mapping in a list, and as a list entry, and the message gives the full key
-    path, such as ``bodies[1].nav_override.mesh_lumpiness``.  A scene takes only what a
+    path, such as ``bodies[1].nav_override.center_v``.  A scene takes only what a
     scene file holds: mappings, lists, and JSON scalars.  A mapping's keys are
     strings, or integers, which YAML reads from a key written as a number.  A tuple, a
     set, a generator, or a typed instance is refused.  Every other problem with a key

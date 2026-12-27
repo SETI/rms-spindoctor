@@ -63,7 +63,11 @@ from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.flags import StarFlags
-from spindoctor.nav_model.stars.detection import centroid_fit_masked, masked_matched_filter_image
+from spindoctor.nav_model.stars.detection import (
+    centroid_fit_masked,
+    masked_matched_filter_image,
+    moment_follows_bleed,
+)
 from spindoctor.nav_technique._star_helpers import (
     SAME_SOURCE_PX,
     SimilarityFit,
@@ -76,6 +80,7 @@ from spindoctor.nav_technique._star_helpers import (
     usable_stars,
 )
 from spindoctor.nav_technique._star_isolation import (
+    isolated_beside_bleed,
     isolated_response,
     isolation_radii,
 )
@@ -345,16 +350,22 @@ def _detect_image_sources(
        bright ring is a local maximum brighter than any star, and the
        ``max_sources`` brightest detections are all ring.  The annulus is judged over
        its valid response pixels, and a peak with under ``isolation_min_valid_fraction``
-       of its annulus valid is not isolated.
+       of its annulus valid is not isolated.  A saturated peak that fails is judged again
+       with the pixels of its own bleed (the saturated run through its core, grown by
+       ``centroid_box_half_px``) left out of the annulus
+       (:func:`~spindoctor.nav_technique._star_isolation.isolated_beside_bleed`).
     4. For each surviving peak, fit a brightness-weighted moment in a
        small box around the peak to pull a sub-pixel centroid.  A box that
        holds a saturated pixel (``saturated_mask``) or a lost pixel (``missing_mask``) is
        centered instead by the fit of
        :func:`~spindoctor.nav_model.stars.detection.centroid_fit_masked`, which fits the
        pixels that were read and bounds the fit below at the clipped ones.  A saturated
-       box the fit does not center (a bleed or streak as long as the box, for one) keeps
-       the moment; a box with lost pixels and no saturated one is dropped, since a moment
-       over its zero-filled pixels is pulled off the star.
+       box the fit does not center keeps the moment, which sits at the middle of a bleed
+       reaching as far past its core on each side.  A bleed or streak as long as the box
+       that reaches farther past its core on one side, or has no core wider than the run
+       (:func:`~spindoctor.nav_model.stars.detection.moment_follows_bleed`), is dropped,
+       as a moment over it is pulled along it; so is a box with lost pixels and no
+       saturated one, since a moment over its zero-filled pixels is pulled off the star.
 
     Detections are ranked by ``(peak_dn descending, v ascending,
     u ascending)``, a detection within ``SAME_SOURCE_PX`` of a brighter one is that
@@ -394,17 +405,29 @@ def _detect_image_sources(
     )
     threshold = detection_sigma * image_noise_sigma
     local_max = maximum_filter(response, size=kernel_size, mode='constant', cval=-np.inf)
-    candidate_mask = (
-        (response == local_max)
-        & (response > threshold)
-        & isolated_response(
-            response,
-            inner_px=isolation_inner_px,
-            outer_px=isolation_outer_px,
-            max_ratio=isolation_max_ratio,
-            min_valid_fraction=isolation_min_valid_fraction,
-        )
+    peaks = (response == local_max) & (response > threshold)
+    isolated = isolated_response(
+        response,
+        inner_px=isolation_inner_px,
+        outer_px=isolation_outer_px,
+        max_ratio=isolation_max_ratio,
+        min_valid_fraction=isolation_min_valid_fraction,
     )
+    candidate_mask = peaks & isolated
+    if saturated_mask is not None:
+        # A saturated peak that fails is tested again without its own bleed.
+        for v_idx, u_idx in np.argwhere(peaks & ~isolated):
+            if saturated_mask[max(0, v_idx - 1) : v_idx + 2, max(0, u_idx - 1) : u_idx + 2].any():
+                candidate_mask[v_idx, u_idx] = isolated_beside_bleed(
+                    response,
+                    saturated_mask,
+                    (int(v_idx), int(u_idx)),
+                    inner_px=isolation_inner_px,
+                    outer_px=isolation_outer_px,
+                    max_ratio=isolation_max_ratio,
+                    min_valid_fraction=isolation_min_valid_fraction,
+                    margin_px=centroid_box_half_px,
+                )
     h, w = image.shape
     out: list[_DetectedSource] = []
     for v_idx, u_idx in np.argwhere(candidate_mask):
@@ -431,9 +454,11 @@ def _detect_image_sources(
                 peak = float(response[v_i, u_i])
                 out.append(_DetectedSource(v=v_lo + center[0], u=u_lo + center[1], peak_dn=peak))
                 continue
-            if clipped is None:
-                # Lost light cannot be recovered by a moment; a star whose fit fails
-                # is left out rather than measured off its zero-filled pixels.
+            if clipped is None or moment_follows_bleed(clipped, kernel_size):
+                # Lost light cannot be recovered by a moment, nor can the pull of a bleed
+                # that runs farther on one side of its core; a star whose fit fails is left
+                # out rather than measured by one.  A bleed even on both sides has its
+                # moment at its middle, the star.
                 continue
         # The sky around the source is that of the pixels read, and a lost pixel weighs
         # nothing.  The response is valid only where the core is read, so the box holds

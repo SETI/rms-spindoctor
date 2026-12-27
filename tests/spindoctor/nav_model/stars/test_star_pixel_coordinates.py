@@ -169,6 +169,8 @@ class _Context:
         self.image_noise_sigma = 1.0
         self.saturation_mask_ext = np.zeros(shape_vu, dtype=bool)
         self.cosmic_ray_mask_ext = np.zeros(shape_vu, dtype=bool)
+        self.unread_mask_ext = np.zeros(shape_vu, dtype=bool)
+        self.image_ext = np.zeros(shape_vu)
 
 
 def _predicted_vu(star: MutableStar, *, extfov_margin: int) -> tuple[float, float]:

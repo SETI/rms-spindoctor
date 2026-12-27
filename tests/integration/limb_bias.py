@@ -36,7 +36,7 @@ from typing import Any
 
 import numpy as np
 
-from spindoctor.nav_model import NavModel, NavModelBody, NavModelBodySimulated, build_models_for_obs
+from spindoctor.nav_model import NavModel, NavModelBody, build_models_for_obs
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
@@ -249,26 +249,14 @@ def compare_model_to_render(sim_params: dict[str, Any], body_name: str) -> Silho
 
 
 def require_production_body_models(models: list[NavModel]) -> None:
-    """Refuse a model list whose body models are not the production ``NavModelBody``.
-
-    ``NavModelBodySimulated`` predicts a body from the simulator's own geometry, so
-    a bias measured with it would come from code shared with the renderer and not
-    from the production prediction.  A scene with a body that only the simulated
-    model can predict, such as a polyhedral mesh, is refused for the same reason.
+    """Refuse a model list that has no production ``NavModelBody``.
 
     Parameters:
         models: The models built for one observation.
 
     Raises:
-        ValueError: If any body model is a ``NavModelBodySimulated``, or if the
-            list has no ``NavModelBody`` among its models.
+        ValueError: If the list has no ``NavModelBody`` among its models.
     """
-    simulated = [m.name for m in models if isinstance(m, NavModelBodySimulated)]
-    if simulated:
-        raise ValueError(
-            f'limb-bias measurement needs the production NavModelBody, but the scene '
-            f'built the simulated body model for {simulated}'
-        )
     if not any(isinstance(m, NavModelBody) for m in models):
         raise ValueError('limb-bias measurement needs a NavModelBody and the scene built none')
 

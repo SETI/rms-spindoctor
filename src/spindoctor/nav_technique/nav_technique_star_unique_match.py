@@ -518,6 +518,7 @@ class StarUniqueMatchNav(NavTechnique):
                 outer_px=outer_px,
                 max_ratio=self.tuning.source_isolation_max_ratio,
                 missing_mask_ext=missing_mask_ext,
+                saturated_mask_ext=saturated_mask_ext,
                 min_energy_fraction=self.tuning.min_read_energy_fraction,
                 min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
             ),
@@ -559,7 +560,11 @@ class StarUniqueMatchNav(NavTechnique):
             min_energy_fraction=self.tuning.min_read_energy_fraction,
         )
         if det is None or not self._is_point_source(
-            image_ext, det, smear_px=smear_length_px(star), missing_mask_ext=missing_mask_ext
+            image_ext,
+            det,
+            smear_px=smear_length_px(star),
+            missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
         ):
             return None
         return det
@@ -995,6 +1000,7 @@ class StarUniqueMatchNav(NavTechnique):
         *,
         smear_px: float,
         missing_mask_ext: NDArrayBoolType,
+        saturated_mask_ext: NDArrayBoolType,
     ) -> bool:
         """Return whether a window's detection is an isolated point source of the image.
 
@@ -1003,13 +1009,17 @@ class StarUniqueMatchNav(NavTechnique):
         (:func:`is_isolated_point_source`, the test the star field's source detection
         applies): a ridge of a ring or a limb, or a cosmic-ray track, is a peak but not a
         star.  The annulus moves out by half the star's expected smear
-        (:func:`isolation_radii`), so a smeared star's own streak does not fail it.
+        (:func:`isolation_radii`), so a smeared star's own streak does not fail it, and the
+        pixels of a saturated source's own bleed are left out of it
+        (:func:`is_isolated_point_source`).
 
         Parameters:
             image_ext: The extended-FOV image.
             detection_vu: ``(v, u)`` centroid :func:`local_centroid` returned.
             smear_px: The star's expected smear length in pixels.
             missing_mask_ext: ``True`` where a pixel of the extended-FOV image is unread.
+            saturated_mask_ext: ``True`` where a pixel of the extended-FOV image is
+                saturated.
 
         Returns:
             True when the detection is isolated.
@@ -1026,6 +1036,7 @@ class StarUniqueMatchNav(NavTechnique):
             outer_px=outer_px,
             max_ratio=self.tuning.source_isolation_max_ratio,
             missing_mask_ext=missing_mask_ext,
+            saturated_mask_ext=saturated_mask_ext,
             min_energy_fraction=self.tuning.min_read_energy_fraction,
             min_valid_fraction=self.tuning.source_isolation_min_valid_fraction,
         )

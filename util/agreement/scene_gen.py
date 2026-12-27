@@ -188,7 +188,7 @@ def _base(rng: random.Random) -> dict[str, Any]:
 def _framed_body(rng: random.Random) -> tuple[dict[str, Any], dict[str, Any], float, float]:
     """One smooth ellipsoid body fully inside the frame, limb-eligible.
 
-    The diameter range (104-130 px) clears the simulated body model's
+    The diameter range (104-130 px) clears the body model's
     100 px limb-emission floor with rasterization margin while leaving the
     whole silhouette inside the frame, so BodyLimbNav (closed,
     near-isotropic limb) and BodyDiscCorrelateNav both run.
