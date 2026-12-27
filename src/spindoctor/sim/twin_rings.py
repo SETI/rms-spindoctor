@@ -634,6 +634,12 @@ def _sheet_features(
     base = float(orbit['a_km'])
     inside = (radius > low) & (radius < high)
     radii = np.concatenate([[low], radius[inside], [high]])
+    # The profile serializes its offsets to four decimals, which must still increase, so points
+    # that round to one offset, as a table sample and a sheet edge within 1e-4 km do, are one.
+    offsets = [round(float(r) - base, 4) for r in radii]
+    distinct = [0] + [i for i in range(1, len(radii)) if offsets[i] > offsets[i - 1]]
+    radii = radii[distinct]
+    offsets = [offsets[i] for i in distinct]
     levels = np.interp(radii, radius, tau)
     if float(levels.max()) <= 0.0:
         return []
@@ -662,8 +668,8 @@ def _sheet_features(
                 'orbit': dict(orbit),
                 'albedo': float(factor * value),
                 'profile': [
-                    {'offset_km': round(float(r) - base, 4), 'level': float(f'{t:.6g}')}
-                    for r, t in zip(radii, part_levels, strict=True)
+                    {'offset_km': offset, 'level': float(f'{t:.6g}')}
+                    for offset, t in zip(offsets, part_levels, strict=True)
                 ],
             }
         )

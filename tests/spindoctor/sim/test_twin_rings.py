@@ -512,6 +512,20 @@ def test_a_region_is_two_sheets_that_carry_the_tables_depth_and_albedo() -> None
     assert weighted[thick] == pytest.approx(expected[thick], rel=0.05)
 
 
+def test_a_table_sample_and_a_sheet_edge_that_round_to_one_offset_are_one_point() -> None:
+    """A view whose widened edge lies 1e-5 km past a table sample keeps strictly rising offsets."""
+    rings = ring_features_for_view(
+        time=_TIME,
+        radii_km=(125300.00001, 125700.00001),
+        factors={'A': 1.0},
+        config=DEFAULT_CONFIG,
+    )
+    for sheet in _sheets(rings):
+        offsets = [point['offset_km'] for point in sheet['profile']]
+        assert all(later > earlier for earlier, later in pairwise(offsets))
+        assert offsets[-1] == 1000.0
+
+
 def test_a_sheet_narrower_than_the_tables_spacing_is_drawn() -> None:
     """A view whose widened edge overlaps a region by less than a table step still draws it."""
     rings = ring_features_for_view(
