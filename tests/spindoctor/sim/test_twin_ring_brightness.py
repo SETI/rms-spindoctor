@@ -16,6 +16,8 @@ from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.sim import twin_ring_brightness
 from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
+    _dilate,
+    _erode,
     _model_scene,
     _outliers,
     _sky_scene,
@@ -327,6 +329,24 @@ def test_the_background_stays_clear_of_ring_light_within_the_pointing_margin(
     real[:, 100:120] += 20.0
     result = _measure(monkeypatch, with_rings=ring, real=real, unknown_offset=True)
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_the_pointing_margin_reaches_the_same_distance_along_a_diagonal() -> None:
+    """A displacement of (17, 17) pixels is 24 pixels away, inside a 25 pixel margin."""
+    mask = np.zeros((101, 101), dtype=bool)
+    mask[30, 30] = True
+    grown = _dilate(mask, 25)
+    assert grown[47, 47]
+    assert not grown[56, 56]
+
+
+def test_the_erosion_margin_reaches_the_same_distance_along_a_diagonal() -> None:
+    """A pixel at (17, 17) pixels from a dark one is 24 pixels away, inside a 25 pixel margin."""
+    bright = np.ones((151, 151), dtype=bool)
+    bright[50, 50] = False
+    kept = _erode(bright, 25)
+    assert not kept[67, 67]
+    assert kept[76, 76]
 
 
 def test_the_sky_scene_has_no_body_and_no_ring_system() -> None:

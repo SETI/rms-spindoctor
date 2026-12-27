@@ -50,7 +50,7 @@ from typing import Any
 import numpy as np
 from oops import Meshgrid
 from oops.backplane import Backplane
-from scipy.ndimage import binary_dilation, binary_erosion, median_filter
+from scipy.ndimage import distance_transform_edt, median_filter
 
 from spindoctor.config import Config
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
@@ -196,11 +196,20 @@ def fit_region(
 
 
 def _dilate(mask: NDArrayBoolType, pixels: int) -> NDArrayBoolType:
-    """A mask grown by a number of pixels."""
+    """A mask grown by a Euclidean distance in pixels, the same in every direction."""
+    if pixels <= 0 or not mask.any():
+        return mask
+    grown: NDArrayBoolType = distance_transform_edt(~mask) <= pixels
+    return grown
+
+
+def _erode(mask: NDArrayBoolType, pixels: int) -> NDArrayBoolType:
+    """A mask shrunk by a Euclidean distance in pixels, the frame's edge counting as outside."""
     if pixels <= 0:
         return mask
-    grown: NDArrayBoolType = binary_dilation(mask, iterations=pixels)
-    return grown
+    padded = np.pad(mask, 1, constant_values=False)
+    kept: NDArrayBoolType = distance_transform_edt(padded)[1:-1, 1:-1] > pixels
+    return kept
 
 
 def _outliers(image: NDArrayFloatType) -> NDArrayBoolType:
@@ -433,7 +442,7 @@ def measure_ring_factors(
         # The model floor is eroded on the region's own pixels, so that the pixels the data
         # exclude (outliers, bad pixels, bodies) do not widen by the margin a second time.
         bright = in_region & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
-        clear: NDArrayBoolType = binary_erosion(bright, iterations=margin) if margin > 0 else bright
+        clear = _erode(bright, margin)
         clean = clear & away & inside
         factor, count, reason = fit_region(observed, ring_signal, radius, clean)
         pixels[region] = count
