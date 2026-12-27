@@ -1973,8 +1973,8 @@ The keys of an entry, all directly under the instrument's top-level key:
          filters.
        * ``reference_sun_distance_au``, the distance at which ``dn_per_s_per_if`` is
          stated.
-       * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
-         in place of ``calibrated_sky_if``.
+       * ``calibrated_sky_dn``, the calibrated sky level in raw DN, 0 or above, stated by
+         a ``vidicon`` entry in place of ``calibrated_sky_if``.
        * ``star_broadening``, optional: the broadening of a bright star's core, drawn
          with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
          magnitude-0 star would have per second through the clear filter if it kept the

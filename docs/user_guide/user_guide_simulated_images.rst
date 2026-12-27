@@ -408,19 +408,18 @@ reads 0, as it does in the real products.
   raw counts (DN). The dark sky sits a little above 0.
 * ``coiss_calib_nac``, ``coiss_calib_wac``, and the four ``vgiss`` cameras' frames
   are in I/F, like the calibrated Cassini products and the geometrically corrected
-  Voyager products. The dark sky never reads exactly 0. On a Voyager frame it sits 1.5 DN
-  above 0 on the frame's own DN scale. That scale follows the filter, the exposure, and
-  the Sun's distance. For a Voyager 1 narrow angle frame through the clear filter,
-  exposed 1 second at the Saturn distance, the dark sky is about 0.0035 in I/F. On a
-  calibrated Cassini frame it sits at about 0.00004.
+  Voyager products. The dark sky never reads exactly 0. On a Voyager frame it sits at
+  the camera's measured sky level, under half a DN on the frame's own DN scale. That
+  scale follows the filter, the exposure, and the Sun's distance. The developer guide's
+  Voyager ISS page gives each camera's level.
 
 An I/F frame spans roughly 0 to 1, where a DN frame of the same scene can reach
 4095, so a display or threshold scaled for counts shows an I/F frame as black.
 With the camera's noise turned on, read noise moves the dark sky about. On a
 calibrated Cassini frame it scatters around 0, and more than a quarter of the
 pixels of a disc scene sit slightly below 0, as on the real frames. On a Voyager
-frame it stays above 0 on all but about 7 pixels in 100,000, as the real Voyager
-sky stays above 0. The editor's status bar shows the units and value range of each
+frame it also scatters around its level near 0, and part of the sky sits below 0, as
+on the real frames. The editor's status bar shows the units and value range of each
 render.
 
 The status bar also warns when the navigator would refuse a render: when more than 30%

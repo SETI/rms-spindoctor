@@ -1607,7 +1607,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.51 px against 0.40 px).
+  simulated inliers sit farther from their predictions (0.53 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
@@ -2850,13 +2850,11 @@ The realism match above compares exactly that path against the real
 calibrated cohorts.
 
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
-and Voyager GEOMED products do, and the calibration inverse adds a calibrated sky
-residual so a dark sky never reads as missing data. On the four ``vgiss`` cameras the
-residual is 1.5 DN on each frame's own DN scale. For a ``vgiss_1_nac`` frame through
-CLEAR at 1 s at the 9.5 AU reference distance, that is 0.0035 I/F (1.5 over 427). It is
-above 0, as the GEOMED sky is. On the calibrated Cassini cameras the residual is 4.0e-5
-I/F, and their real sky scatters around 0. The disc scene with a planted (3, -2) px offset
-recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
+and Voyager GEOMED products do. The calibration inverse adds a calibrated sky
+residual and moves a pixel that lands exactly on 0 to the next float above it, so a
+dark sky never reads as missing data. Each camera's residual, and the real sky
+measurement behind it, is on its instrument page. The disc scene with a planted
+(3, -2) px offset recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
 the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
 :doc:`/dev_guide/instruments/voyager_iss`).
 
