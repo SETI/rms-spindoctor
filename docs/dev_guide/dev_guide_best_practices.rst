@@ -6,8 +6,8 @@ Project conventions for all new and modified code live in
 ``.claude/rules/python.md``. Its peer rules in ``.claude/rules/`` cover
 dependency management, documentation and its prose, the development environment,
 file access, logging, testing, and security. Procedures such as commits and pull
-requests are skills in ``.claude/skills/``. These files are the authoritative standard. This page lists
-the rules that come up most often.
+requests are skills in ``.claude/skills/``. These files are the authoritative
+standard. This page lists the rules that come up most often.
 
 Code style
 ----------
