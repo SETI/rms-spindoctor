@@ -21,18 +21,18 @@ detector:
 # The Keeler gap at the outer edge of the A ring, with its whole satellite edge wave in one frame:
 # 1,024 px wide and 512 px tall, at 2 km/px at the planet (range 333,330 km).  The view is
 # inclined (B = 50 deg, node 0) and centered on ring longitude 270 deg, on the near side of the
-# ring plane.  The near side lies 87,700 km closer to the camera than the planet.  The scale at
-# the gap is therefore 1.47 km/px.  The edges run along the frame's rows.  The ring center lies
+# ring plane.  The gap lies 266,900 km from the camera.  The scale at the gap is
+# therefore 1.6 km/px.  The edges run along the frame's rows.  The ring center lies
 # 70,800 px above the frame.  The edges bend by under 2 px across it.  The gap runs from its
 # cataloged inner edge, 136,485 km, to the cataloged inner edge of the A ring's outer ringlet,
 # 136,522 km: about 22 px wide.  The A ring fills inward from its outer edge, 136,770 km.  That
 # outer edge lies about 145 px below the gap.  Saturn is the planet at the ring center, 30,134 px
 # in equatorial radius.  It lies far outside the frame.
 # The wave is launched at ring longitude 269.72 deg, 95 px from the frame's left side.  It runs
-# to the right.  Its radial amplitude is planted at 8 px (16 km), about 8 px in the frame.  The
-# wavelength is 12 px of arc (24 km), about 16 px in the frame.  Each of the 50 crests therefore
-# spans several pixels.  The damping length is 0.20 deg of longitude (476 km), about 310 px.
-# The amplitude falls to 1 px about 650 px downstream of the source and stays under 1 px to the
+# to the right.  Its radial amplitude is planted at 8 px (16 km), about 10 px in the frame.  The
+# wavelength is 12 px of arc (24 km), about 15 px in the frame.  Each of the 62 crests therefore
+# spans several pixels.  The damping length is 0.20 deg of longitude (476 km), about 300 px.
+# The amplitude falls to 1 px about 670 px downstream of the source and stays under 1 px to the
 # frame's right side.  The planted values stand in for the real ones.  The catalog does not
 # list edge waves.  A satellite wave in this gap is a few km (about 2 px at this scale).  A
 # wave damped over a large part of the ring's circumference, as a real one is, fills any frame
