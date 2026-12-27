@@ -5,8 +5,8 @@ Library frames for each Voyager camera, navigated with the production navigator
 table at the navigator's offset on 2026-12-27. Each frame's sidecar is under `images/<class>/`,
 except six that repeat another frame's camera, exposure stratum, and content; those are under
 `realism_only/<class>/` (marked in the Class column), where the realism tools read them and the
-regression suite does not navigate them. The second table holds the frames the navigator failed on, or whose
-result was weaker than the frames kept; an operator can navigate them by hand.
+regression suite does not navigate them. The second table holds the frames on which the navigator failed,
+or whose result was weaker than the frames kept. An operator can navigate them by hand.
 Exposure strata of the realism match: under 0.05 s, 0.05 to 0.5 s, 0.5 to 5 s, and 5 s or more.
 
 | Camera | Frame | Exposure (s) | Filter | Content | Navigator result | Techniques | Matched stars | Class |

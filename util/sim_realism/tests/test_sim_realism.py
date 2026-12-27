@@ -97,7 +97,7 @@ def _full_frame(instrument: str) -> tuple[int, int]:
 
 
 def test_the_cohort_holds_every_voyager_camera_and_no_titan_frame() -> None:
-    """Each Voyager camera has a cohort, and the Voyager 1 Titan frame is in none."""
+    """Each Voyager camera has a cohort, and the Voyager 1 Titan frame is not in any of them."""
     cohort = discover_cohort()
     assert {'vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac'} <= set(cohort)
     assert 'C3487016_GEOMED' not in {s.image_id for group in cohort.values() for s in group}
