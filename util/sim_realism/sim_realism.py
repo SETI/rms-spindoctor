@@ -117,6 +117,7 @@ from spindoctor.sim.instruments.catalog import realism_cohort_instruments
 from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
 )
+from spindoctor.support.image_class import missing_data_marker
 from spindoctor.support.memory import release_transient_memory
 
 __all__ = [
@@ -456,7 +457,10 @@ def _frame_samples_real(
         )
     record.saturation_measured = bool(np.isfinite(saturation))
     samples, rates = extract_pixel_samples(
-        data, exposure_stratum=stratum, saturation_level=saturation
+        data,
+        exposure_stratum=stratum,
+        saturation_level=saturation,
+        marker_value=missing_data_marker(obs.inst_config),
     )
     if only_models is not None:
         image, features, model_metadata = prepare_frame_features(obs, only_models=only_models)
@@ -563,6 +567,7 @@ def _frame_samples_sim(record: FrameRecord) -> tuple[FrameSamples, ArtifactRates
         np.asarray(obs.data, dtype=np.float64),
         exposure_stratum=record.stratum,
         saturation_level=saturation,
+        marker_value=missing_data_marker(obs.inst_config),
     )
     only_models = MODELS_FOR_CLASS.get(record.scene_class)
     if only_models is not None:

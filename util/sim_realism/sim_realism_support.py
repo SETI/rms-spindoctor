@@ -32,7 +32,7 @@ from util.sim_realism.artifact_rates import (
     ArtifactRates,
     measure_artifact_rates,
 )
-from util.sim_realism.dynamic_range import frame_dynamic_range
+from util.sim_realism.dynamic_range import covered_pixel_mask, frame_dynamic_range
 from util.sim_realism.noise import (
     SkyPatch,
     find_uniform_patches,
@@ -226,7 +226,7 @@ class FrameSky:
         floor: The frame's floor (1st percentile) in native units.
         psd_freq: The spatial-frequency grid of the sky power spectra.
         psd_tiles: ``(cells, unit-total power)`` for up to four 64-px tiles, where
-            ``cells`` are the four sky patches that make up the tile.
+            ``cells`` are the four near-uniform patches that make up the tile.
     """
 
     patches: list[SkyPatch]
@@ -307,28 +307,29 @@ def _sky_and_signal_patches(image: NDArrayFloatType) -> tuple[list[SkyPatch], li
 
 
 def _sky_psd_tiles(
-    image: NDArrayFloatType, sky: list[SkyPatch]
+    image: NDArrayFloatType, patches: list[SkyPatch]
 ) -> list[tuple[tuple[SkyPatch, ...], NDArrayFloatType]]:
-    """Sky power spectra from up to four 64-px tiles made wholly of sky patches.
+    """Sky power spectra from up to four 64-px tiles of near-uniform patches.
 
     The patches lie on a 32-px grid, so each 64-px tile covers four of them.  A
-    tile is a candidate only when all four are sky patches, so that light from a
-    ring or a limb beside one patch never reaches the spectrum.  The candidates
+    tile is a candidate when all four are noisy near-uniform patches.  The candidates
     are ranked by their brightest patch, and up to four of the darkest are
     measured.  Each spectrum is normalized to unit total power, because sky_sigma
-    measures the amplitude.
+    measures the amplitude.  :func:`add_sky_samples` keeps a tile only when its
+    brightest patch lies at or below the frame's sky level, so that light from a
+    ring or a limb beside one patch never reaches the spectrum.
 
     Parameters:
         image: The frame in its native units.
-        sky: The frame's sky patches.
+        patches: The frame's noisy near-uniform patches, sky and signal strata alike.
 
     Returns:
         ``(cells, unit-total power)`` per measured tile, where ``cells`` are the
-        tile's four sky patches.
+        tile's four patches.
     """
-    by_corner = {(p.v0, p.u0): p for p in sky}
+    by_corner = {(p.v0, p.u0): p for p in patches}
     candidates: list[tuple[SkyPatch, ...]] = []
-    for p in sky:
+    for p in patches:
         corners = ((p.v0, p.u0), (p.v0, p.u0 + 32), (p.v0 + 32, p.u0), (p.v0 + 32, p.u0 + 32))
         if all(corner in by_corner for corner in corners):
             candidates.append(tuple(by_corner[corner] for corner in corners))
@@ -350,6 +351,7 @@ def extract_pixel_samples(
     *,
     exposure_stratum: str,
     saturation_level: float,
+    marker_value: float,
 ) -> tuple[FrameSamples, ArtifactRates]:
     """FOM 1, 5, and 6 samples from raw frame pixels.
 
@@ -365,6 +367,9 @@ def extract_pixel_samples(
         saturation_level: Full-scale value in the frame's units, or NaN
             when the cohort's units do not define one (calibrated I/F
             products); the saturated fraction is then not measured.
+        marker_value: The camera's missing-data marker, possibly NaN.  The frame's
+            floor and dynamic-range statistics leave out the resample border, the
+            marker region that reaches the frame's edge.
 
     Returns:
         ``(samples, rates)``: the frame's samples, plus the raw
@@ -383,11 +388,12 @@ def extract_pixel_samples(
     # runner has tested them against the matched frame's.  Only patches on
     # comparable content enter the pooled sky statistics (see
     # :func:`add_sky_samples`).
-    frame_floor = float(np.percentile(arr[np.isfinite(arr)], 1.0)) if arr.size else 0.0
+    covered = arr[covered_pixel_mask(arr, marker_value) & np.isfinite(arr)]
+    frame_floor = float(np.percentile(covered, 1.0)) if covered.size else 0.0
     sky, signal = _sky_and_signal_patches(arr)
     if sky:
         out.add('signal_sigma', [p.sigma for p in signal])
-        psd_tiles = _sky_psd_tiles(arr, sky)
+        psd_tiles = _sky_psd_tiles(arr, [*sky, *signal])
         freq, _ = radial_power_spectrum(arr[:64, :64], n_bins=16)
         out.sky = FrameSky(patches=sky, floor=frame_floor, psd_freq=freq, psd_tiles=psd_tiles)
         sky_sigma = float(np.median([p.sigma for p in sky]))
@@ -396,7 +402,9 @@ def extract_pixel_samples(
 
     # FOM 5: dynamic range within the exposure stratum.
     level = saturation_level if np.isfinite(saturation_level) else float('inf')
-    stats = frame_dynamic_range(arr, saturation_level=level, noise_sigma=sky_sigma)
+    stats = frame_dynamic_range(
+        arr, saturation_level=level, noise_sigma=sky_sigma, marker_value=marker_value
+    )
     if np.isfinite(saturation_level):
         out.add(f'frac_saturated_{exposure_stratum}', [stats.frac_saturated])
     out.add(f'frac_near_floor_{exposure_stratum}', [stats.frac_near_floor])
@@ -423,7 +431,8 @@ def add_sky_samples(
         frame: The frame, whose ``sky`` holds its floor and power spectra.
         patches: The sky patches kept for the comparison (a subset of
             ``frame.sky.patches``).  A tile's power spectrum goes into the
-            frame-averaged sky spectrum only when all four of its patches were kept.
+            frame-averaged sky spectrum only when its brightest patch lies at or below
+            the brightest kept patch.
         with_level: Whether the patches' levels above the frame's floor enter the
             pool.  A frame whose sky level is left out of the comparison adds its
             noise and spectrum only.
@@ -434,8 +443,8 @@ def add_sky_samples(
     frame.add('sky_sigma', [p.sigma for p in patches])
     if with_level:
         frame.add('sky_mean_minus_floor', [p.mean - sky.floor for p in patches])
-    kept = set(patches)
-    psd_curves = [power for cells, power in sky.psd_tiles if all(c in kept for c in cells)]
+    ceiling = max(p.mean for p in patches)
+    psd_curves = [power for cells, power in sky.psd_tiles if max(c.mean for c in cells) <= ceiling]
     if psd_curves:
         with warnings.catch_warnings():
             # A frequency bin empty in every tile is legitimately NaN.

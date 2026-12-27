@@ -12,11 +12,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from scipy import ndimage
 
-from spindoctor.support.types import NDArrayFloatType
+from spindoctor.support.image_class import missing_data_mask
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
 __all__ = [
     'DynamicRangeStats',
+    'covered_pixel_mask',
     'frame_dynamic_range',
     'stratify_by_exposure',
 ]
@@ -46,10 +49,37 @@ class DynamicRangeStats:
     percentiles: tuple[float, ...]
 
 
+def covered_pixel_mask(image: NDArrayFloatType, marker_value: float) -> NDArrayBoolType:
+    """The pixels of a frame outside its resample border.
+
+    A product resampled onto a geometric grid fills the part of the grid the raw frame
+    does not cover with the camera's missing-data marker, as a connected region that
+    reaches the frame's edge.  Marker pixels inside the frame, such as lost lines and
+    dropouts, don't reach the edge and stay covered.  A frame without a border loses
+    no pixel.
+
+    Parameters:
+        image: 2-D frame.
+        marker_value: The camera's missing-data marker, possibly NaN.
+
+    Returns:
+        A boolean array, False on the border.
+    """
+    arr = np.asarray(image, dtype=np.float64)
+    labels, _count = ndimage.label(missing_data_mask(arr, marker_value))
+    edge = np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
+    touching = np.unique(edge[edge > 0])
+    return np.asarray(~np.isin(labels, touching))
+
+
 def frame_dynamic_range(
-    image: NDArrayFloatType, *, saturation_level: float, noise_sigma: float
+    image: NDArrayFloatType, *, saturation_level: float, noise_sigma: float, marker_value: float
 ) -> DynamicRangeStats:
-    """Dynamic-range statistics of one frame in its native units.
+    """Dynamic-range statistics of one frame's covered pixels in its native units.
+
+    The resample border (see :func:`covered_pixel_mask`) is left out of every
+    statistic, so the floor is the frame's own and a real and a simulated frame
+    compare on the same pixels.
 
     Parameters:
         image: 2-D frame.
@@ -61,11 +91,13 @@ def frame_dynamic_range(
             the value for a frame lacking a sky patch, takes the frame's robust
             sigma instead: 1.4826 times the median absolute deviation of its pixels
             about their median.  Real and simulated frames alike take this rule.
+        marker_value: The camera's missing-data marker, possibly NaN.
 
     Returns:
         The per-frame statistics.
     """
-    arr = np.asarray(image, dtype=np.float64).ravel()
+    frame = np.asarray(image, dtype=np.float64)
+    arr = frame[covered_pixel_mask(frame, marker_value)]
     arr = arr[np.isfinite(arr)]
     if arr.size == 0:
         nan_percentiles = tuple(float('nan') for _ in SIGNAL_PERCENTILES)

@@ -50,6 +50,7 @@ from util.sim_realism.sim_realism_support import (
     add_sky_samples,
     diagnostic_rows,
     extract_feature_samples,
+    extract_pixel_samples,
     prepare_frame_features,
     twin_body_model,
 )
@@ -520,8 +521,8 @@ def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
 
 
-def test_a_tile_enters_the_sky_spectrum_only_when_all_its_patches_were_kept() -> None:
-    """A tile whose anchor patch was kept but whose neighbor lies on a ring is left out."""
+def test_a_tile_enters_the_sky_spectrum_only_when_no_patch_is_brighter_than_the_sky() -> None:
+    """A tile with a patch above the kept sky level is left out; a tile of kept sky stays."""
     corner, top, ring = _grid_patch(0, 0), _grid_patch(0, 32), _grid_patch(0, 64, mean=0.076)
     left, middle, right = _grid_patch(32, 0), _grid_patch(32, 32), _grid_patch(32, 64)
     kept = [corner, top, left, middle, right]
@@ -536,7 +537,69 @@ def test_a_tile_enters_the_sky_spectrum_only_when_all_its_patches_were_kept() ->
     )
     frame = FrameSamples(sky=sky)
     add_sky_samples(frame, kept)
+    assert len(frame.curves['sky_psd']) == 1
     assert np.array_equal(frame.curves['sky_psd'][0][1], whole_power)
+
+
+def test_a_tile_may_hold_a_patch_outside_the_kept_set_when_it_is_not_brighter() -> None:
+    """A tile whose cell was not kept but sits at the sky level enters the spectrum."""
+    cells = tuple(_grid_patch(v, u) for v in (0, 32) for u in (0, 32))
+    sky = FrameSky(
+        patches=list(cells),
+        floor=0.0,
+        psd_freq=np.linspace(0.0, 0.5, 16),
+        psd_tiles=[(cells, np.ones(16))],
+    )
+    frame = FrameSamples(sky=sky)
+    add_sky_samples(frame, [_grid_patch(64, 64)])
+    assert len(frame.curves['sky_psd']) == 1
+
+
+def _scattered_sky_frame() -> np.ndarray:
+    """A flat noisy 128-px frame whose darkest quarter of patches forms no aligned square.
+
+    The patch grid is 4 x 4; the four darkest patches sit at the even rows and columns,
+    so no two of them are neighbors.
+    """
+    image = np.random.default_rng(3).normal(100.0, 1.0, (128, 128))
+    for v in (0, 64):
+        for u in (0, 64):
+            image[v : v + 32, u : u + 32] -= 0.5
+    return image
+
+
+def test_a_flat_sky_frame_whose_darkest_patches_are_scattered_still_yields_tiles() -> None:
+    """The tiles come from all near-uniform patches, not only from the sky stratum."""
+    samples, _rates = extract_pixel_samples(
+        _scattered_sky_frame(),
+        exposure_stratum='s',
+        saturation_level=float('nan'),
+        marker_value=float('nan'),
+    )
+    assert samples.sky is not None
+    assert len(samples.sky.psd_tiles) == 4
+
+
+def test_the_frame_floor_takes_the_interior_when_a_zero_border_reaches_the_edge() -> None:
+    """A zero border is not the floor of a frame with a noisy interior."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == pytest.approx(np.percentile(image[16:112, 16:112], 1.0))
+
+
+def test_the_frame_floor_keeps_interior_zeros() -> None:
+    """Zeros that do not touch the edge stay in the floor."""
+    image = np.random.default_rng(4).normal(100.0, 1.0, (128, 128))
+    image[50:70, 50:70] = 0.0
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
 
 
 def _pooled_star_comparison(n_real: int, n_sim: int) -> InstrumentComparison:
@@ -611,6 +674,7 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
         data=np.zeros((64, 64)),
         data_shape_vu=(64, 64),
         texp=1.0,
+        inst_config=DEFAULT_CONFIG.camera_block('cassini_iss_calib', 'nac'),
     )
     monkeypatch.setattr('util.sim_realism.sim_realism._load_real_obs', lambda _sidecar: frame)
     monkeypatch.setattr('util.sim_realism.sim_realism.MODELS_FOR_CLASS', {})
