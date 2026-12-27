@@ -17,9 +17,10 @@ Analyze all of a project's documentation and produce a **report only** — do no
 
 ## Project rules
 
-If the repo contains a `.claude/` directory, treat these documentation standards as authoritative and cite them by name in findings. `doc_python` is a rule in `.claude/rules/` (always loaded); the others are skills in `.claude/skills/` (read each `SKILL.md` directly):
+If the repo contains a `.claude/` directory, treat these documentation standards as authoritative and cite them by name in findings. `doc_python` and `doc_prose_style` are rules in `.claude/rules/` (always loaded); the others are skills in `.claude/skills/` (read each `SKILL.md` directly):
 
 - `doc_python` (`.claude/rules/doc_python.md`) — the **foundation**: documentation system, prose conventions, Sphinx `conf.py` essentials, docstrings, cross-reference completeness, and the build discipline (`-W` warnings-as-errors **and** `-n` nitpicky). Every other doc rule builds on it.
+- `doc_prose_style` (`.claude/rules/doc_prose_style.md`) — the words of the documentation: audience separation between the guides, forbidden constructions, terminology, the clarity rules, and the mechanical prose check (`scripts/check-doc-prose.sh`).
 - `doc-readme` (`.claude/skills/doc-readme/SKILL.md`) — the top-level README: badges, the docs-inclusion marker, required sections, quickstart, and links.
 - `doc-user-guide` (`.claude/skills/doc-user-guide/SKILL.md`) — the end-user manual: file layout, landing page + `toctree`, required content, configuration, and per-command-line-program references.
 - `doc-dev-guide` (`.claude/skills/doc-dev-guide/SKILL.md`) — the developer/contributor manual: layout, required chapters, class diagrams, per-module prose, extension recipes, and the API reference.
@@ -31,12 +32,12 @@ Not every project ships every rule. **If a referenced rule file does not exist, 
 
 Apply these criteria to the documentation set. Map each finding to the rule file it supports (above) and skip any area whose rule is absent.
 
-### 1. Documentation system and build (`doc_python`)
+### 1. Documentation system and build (`doc_python`, `doc_prose_style`)
 
 - **Single source tree:** All docs live under one `docs/` tree with one `conf.py`; build outputs are not committed.
-- **Sphinx config:** `conf.py` enables the expected extensions (autodoc, napoleon, viewcode, intersphinx, a diagram extension when diagrams are used, and a Markdown parser when Markdown is included). The source root is on `sys.path`; the version derives from package metadata; heavy/optional imports are mocked for autodoc.
+- **Sphinx config:** `conf.py` enables the expected extensions (autodoc, napoleon, linkcode with a `linkcode_resolve` function, intersphinx, a diagram extension when diagrams are used, and a Markdown parser when Markdown is included). The source root is on `sys.path`; the version derives from package metadata; heavy/optional imports are mocked for autodoc.
 - **Build cleanliness:** The docs build clean under BOTH `sphinx-build -W` (warnings-as-errors) and `sphinx-build -n` (nitpicky). Note any warnings, broken `toctree` entries, documents not in any `toctree`, or unresolved cross-references. Note `nitpick_ignore` entries that suppress symbols the project actually owns.
-- **Prose conventions:** American spelling; one space after sentence-ending periods; terms defined on first use; **no time-anchored or migration framing** ("new", "legacy", "now", "recently", "backwards compatible"). No unicode smart quotes/em-dashes/arrows inside `.py` files.
+- **Prose conventions:** American spelling; one space after sentence-ending periods; terms defined on first use; **no time-anchored or migration framing** ("new", "legacy", "now", "recently", "backwards compatible"). No unicode smart quotes/em-dashes/arrows inside `.py` files. Where `doc_prose_style` is present, apply its checklist to the prose of the guides, README, and `CONTRIBUTING`, and report what `scripts/check-doc-prose.sh` (and its `--warnings` tier) finds.
 
 ### 2. Docstrings and API reference (`doc_python`, `doc-dev-guide`)
 
@@ -136,13 +137,13 @@ Produce a single markdown report with the following structure. Do **not** edit a
 [Self-contained prompt for an AI to apply the fixes. Include:
 - The report sections as context.
 - **Build gate:** The docs must build clean under BOTH `sphinx-build -W` and `sphinx-build -n` before the work is considered done.
-- Instruction to fix documentation according to the report and the present documentation standards (`.claude/rules/doc_python.md` and the `.claude/skills/doc-*/SKILL.md` skills), without changing production code behavior.
+- Instruction to fix documentation according to the report and the present documentation standards (`.claude/rules/doc_python.md`, `.claude/rules/doc_prose_style.md`, and the `.claude/skills/doc-*/SKILL.md` skills), without changing production code behavior.
 - Instruction to update every cross-reference and the README/guides in the same change when a symbol or page is renamed or moved.]
 ```
 
 ## Execution steps
 
-1. **Inventory rules:** List which of `.claude/rules/doc_python.md` and `.claude/skills/doc-*/SKILL.md` exist. Critique only against those; record which are absent so their checklist areas are skipped.
+1. **Inventory rules:** List which of `.claude/rules/doc_python.md`, `.claude/rules/doc_prose_style.md`, and `.claude/skills/doc-*/SKILL.md` exist. Critique only against those; record which are absent so their checklist areas are skipped.
 2. **Gather docs:** List the README and `docs/` tree (note the `toctree` structure and which pages are user guide vs. developer guide vs. how-to vs. API reference). Read `docs/conf.py`.
 3. **Build:** Run `sphinx-build -W -b html docs <out>` and `sphinx-build -n -b html docs <out>` (or the project's documented build) and capture warnings. If the docs cannot be built in this environment, say so and critique statically.
 4. **Read:** Sample the README, each guide landing page and representative chapters, a how-to, and a cross-section of docstrings. Grep for stale references, bare API symbols in prose, and time-anchored phrasing.
