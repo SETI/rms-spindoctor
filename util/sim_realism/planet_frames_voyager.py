@@ -2,11 +2,11 @@
 
 Voyager 1 and 2 imaged Jupiter, and Voyager 2 imaged Uranus and Neptune.  Each planet's
 archive volumes (``VGISS_5xxx`` for Jupiter, ``VGISS_7xxx`` for Uranus, ``VGISS_8xxx`` for
-Neptune) end in a volume whose index and summary tables cover every frame of the planet:
-``VGISS_5999``, ``VGISS_7999``, and ``VGISS_8999``.  The summary table is keyed by the RAW
-product of each frame, and the index lists each frame's CALIB, CLEANED, GEOMA, and GEOMED
-products.  A frame with a CALIB product has the archive's I/F calibration.  Both cameras
-return an 800 by 800 pixel frame.
+Neptune) end in a volume whose PDS3 index and summary tables cover every frame of the
+planet: ``VGISS_5999``, ``VGISS_7999``, and ``VGISS_8999``.  The summary table is keyed
+by the RAW product of each frame, and the PDS3 index lists each frame's CALIB, CLEANED,
+GEOMA, and GEOMED products.  A frame with a CALIB product has the archive's I/F
+calibration.  Both cameras return an 800 by 800 pixel frame.
 
 The measurement loads the frame's GEOMED product, the CALIB image resampled onto a 1000 by
 1000 grid without the cameras' distortion, through ``ObsVoyagerISS``, which converts the
@@ -48,7 +48,7 @@ _VOLUMES = {
     'NEPTUNE': 'VGISS_8xxx/VGISS_8999',
 }
 _FRAME_PX = 800
-# The index gives the spacecraft in ``SPACECRAFT_NAME`` for Jupiter's volumes and in
+# The PDS3 index gives the spacecraft in ``SPACECRAFT_NAME`` for Jupiter's volumes and in
 # ``INSTRUMENT_HOST_NAME`` for the other planets'.
 _HOST_COLUMN = {
     'JUPITER': 'SPACECRAFT_NAME',
@@ -77,11 +77,11 @@ _CAMERAS = {'NARROW ANGLE CAMERA': 'ISSNA', 'WIDE ANGLE CAMERA': 'ISSWA'}
 
 
 def _start_time(image_time: str, exposure_s: float | None) -> str:
-    """The exposure's start in ISO form: the index's shutter-close time less the exposure.
+    """The exposure's start in ISO form: the shutter-close time less the exposure.
 
     Parameters:
-        image_time: The index's ``IMAGE_TIME``, the time the shutter closed, in UTC.
-        exposure_s: The exposure in seconds, None when the index gives none.
+        image_time: The PDS3 index's ``IMAGE_TIME``, the shutter-close time, in UTC.
+        exposure_s: The exposure in seconds, None when the PDS3 index does not give one.
 
     Returns:
         The start time to the millisecond, or an empty string when the exposure is missing
@@ -102,21 +102,22 @@ def _stem(spec: Any) -> str:
 
 
 def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[PlanetFrame]:
-    """Read the Voyager ISS frames of a planet from its summary and index tables.
+    """Read the Voyager ISS frames of a planet from its summary table and PDS3 index.
 
     Parameters:
         metadata_root: The PDS3 ``metadata`` directory.
         body: The planet, ``'JUPITER'``, ``'URANUS'``, or ``'NEPTUNE'``.
 
     Returns:
-        One frame for each image the summary table lists with a valid resolution, phase, and
-        incidence and emission ranges.  The camera is the spacecraft and the camera together
-        (``VG2 ISSNA``).  The frame is ``'iof_product'`` when the index lists a CALIB product
-        for the image and ``'raw_only'`` otherwise.  The exposure is that of the index.  The
-        index's image time is the shutter-close time, so the frame's ``time`` is the image
-        time less the exposure (empty when the exposure or time is unreadable).  ``volume``
-        is the volume of the index row, which holds the frame's products, and ``product`` is
-        the frame's GEOMED product below the ``volumes`` directory.
+        One frame for each image listed by the summary table with a valid resolution,
+        phase, and incidence and emission ranges.  The ``camera`` field joins the
+        spacecraft and the camera (``VG2 ISSNA``).  The frame is ``'iof_product'`` when
+        the PDS3 index lists a CALIB product for the image and ``'raw_only'`` otherwise.
+        The exposure is that of the PDS3 index.  The PDS3 index's image time is the
+        shutter-close time, so the frame's ``time`` is the image time less the exposure
+        (empty when the exposure or time is unreadable).  ``volume`` is the volume of the
+        PDS3 index row, which holds the frame's products, and ``product`` is the frame's
+        GEOMED product below the ``volumes`` directory.
     """
     directory = FCPath(metadata_root) / _VOLUMES[body]
     summary_volume = _VOLUMES[body].split('/')[-1]
@@ -242,14 +243,15 @@ def moon_candidates(
 ) -> tuple[list[str], list[str]]:
     """Moons that could cover a planet's disc, and moons whose shadow could fall on it.
 
-    The test is conservative: a moon of any size is taken as 2,600 km in radius.  A moon is
-    a front candidate when it is nearer the camera than the planet and within the planet's
-    angular radius plus its own.  It is a shadow candidate when it is on the Sun side of
-    the planet within the planet's radius plus its own of the planet-Sun axis.  The moons
-    are the planet's configured satellites.  The front test uses the time the frame's light
-    arrives, and the shadow test the time the planet's light left, one light time earlier.
-    The two tests look up the moon separately: a moon whose position the kernels lack at one
-    of the two times is still tested at the other.
+    The test is conservative: a moon of any size is taken as 2,600 km in radius.  A moon
+    is a front candidate when it is nearer the camera than the planet and within the
+    planet's angular radius plus its own.  It is a shadow candidate when it is on the Sun
+    side of the planet and its distance from the planet-Sun axis is less than the planet's
+    radius plus its own.  The moons are the planet's configured satellites.  The front
+    test uses the arrival time of the frame's light, and the shadow test the departure
+    time of the planet's light, one light time earlier.  The two tests look up the moon
+    separately, so a moon whose position is missing from the kernels at one of the two
+    times is still tested at the other.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
@@ -272,7 +274,7 @@ def moon_candidates(
     for moon in DEFAULT_CONFIG.satellites(body):
         try:
             pos, _ = cspyce.spkpos(moon, et, 'J2000', 'LT+S', observer)
-        except Exception:  # a position the kernels lack cannot be tested
+        except Exception:  # a position missing from the kernels cannot be tested
             pos = None
         try:
             rel, _ = cspyce.spkpos(moon, shadow_et, 'J2000', 'LT+S', body)
@@ -302,8 +304,8 @@ class VoyagerMeasurement:
     Parameters:
         reason: Why the frame could not be measured, or None.  ``'no_if_factor'`` when no
             label gives its I/F factor, and ``'moon_mask_failed'`` when the backplane of a
-            moon that could cover the disc or shadow it raised, so that its pixels cannot be
-            masked.
+            moon that could cover the disc or shadow it raised an exception, so that its
+            pixels cannot be masked.
         pixels: The selected pixels, None when ``reason`` is set.
         if_scale: The label's I/F factor.
         moons_front: The moons masked as in front of the disc.
@@ -347,9 +349,9 @@ def moon_masks(
 ) -> tuple[NDArrayBoolType, NDArrayBoolType, list[str]]:
     """The pixels where a candidate moon covers the disc or its shadow falls on it.
 
-    :func:`moon_candidates` leaves out a moon whose position the kernels cannot give, so
-    every moon here has a position.  A candidate whose backplane raises leaves its pixels
-    unmasked, and the failure is returned so that the caller rejects the frame.
+    :func:`moon_candidates` leaves out a moon whose position is missing from the kernels,
+    so every moon here has a position.  A candidate whose backplane raises leaves its
+    pixels unmasked, and the failure is returned so that the caller rejects the frame.
 
     Parameters:
         backplane: The observation's ``Backplane``.
@@ -359,8 +361,8 @@ def moon_masks(
         shape: The image shape.
 
     Returns:
-        The mask of pixels a moon covers, the mask of pixels a moon shadows, and the failed
-        masks, each as ``'front NAME'`` or ``'shadow NAME'``.
+        The mask of pixels covered by a moon, the mask of pixels shadowed by a moon, and
+        the failed masks, each as ``'front NAME'`` or ``'shadow NAME'``.
     """
     hidden = np.zeros(shape, dtype=bool)
     shadowed = np.zeros(shape, dtype=bool)

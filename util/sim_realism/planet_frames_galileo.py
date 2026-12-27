@@ -1,12 +1,13 @@
 """Read Galileo SSI frames of a giant planet from the PDS3 metadata tables.
 
-The Galileo SSI volumes ``GO_0002`` to ``GO_0023`` each carry a body summary table, one row
-for each body in each frame, and an index of the frame's label.  A planet's rows are those
-whose body is the planet.  The summary gives the disc's resolution at its center and the
-phase there, and masks the incidence and emission ranges when the frame does not show the
-disc's lit surface.  The camera returns an 800 by 800 pixel frame in full-frame mode; the
-index does not give the readout mode, so the width is 800 for every frame.  The archive
-holds only the raw edited records (``REDR``) of the camera: no product in I/F.
+The Galileo SSI volumes ``GO_0002`` to ``GO_0023`` each carry a body summary table, one
+row for each body in each frame, and a PDS3 index of the frames' labels.  A planet's rows
+are those whose body is the planet.  The summary gives the disc's resolution at its center
+and the phase there, and masks the incidence and emission ranges when the frame does not
+show the disc's lit surface.  The camera returns an 800 by 800 pixel frame in full-frame
+mode.  The PDS3 index does not give the readout mode, so the width is 800 for every
+frame.  The archive holds only the raw edited records (``REDR``) of the camera: no product
+in I/F.
 """
 
 from __future__ import annotations
@@ -46,16 +47,17 @@ def _stem(spec: object) -> str:
 
 
 def read_galileo_frames(metadata_root: str | Path | FCPath, body: str) -> list[PlanetFrame]:
-    """Read the Galileo SSI frames of a planet from the body summary tables and indexes.
+    """Read a planet's Galileo SSI frames from the body summary tables and PDS3 indexes.
 
     Parameters:
         metadata_root: The PDS3 ``metadata`` directory.
         body: The planet, ``'JUPITER'``.
 
     Returns:
-        One frame for each summary row of the planet with valid geometry.  The exposure is the
-        index's, in seconds.  The calibration is ``'raw_only'``: the archive's product is the
-        raw edited record, and the repository has no I/F calibration of the camera.
+        One frame for each summary row of the planet with valid geometry.  The exposure is
+        the PDS3 index's, in seconds.  The calibration is ``'raw_only'``: the archive's
+        product is the raw edited record, and the repository has no I/F calibration of the
+        camera.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:

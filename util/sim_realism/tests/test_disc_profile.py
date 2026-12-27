@@ -492,7 +492,7 @@ def test_a_fit_counts_the_pixels_it_keeps() -> None:
 
 
 def test_a_free_exponent_from_pixels_of_one_geometry_is_not_a_fit() -> None:
-    """1,800 head-on pixels and 200 outliers above and below the model fit a flat line."""
+    """1,800 head-on pixels and 200 outliers give a free fit that has no slope."""
     inc = np.concatenate([np.zeros(1800), np.full(200, 80.0)])
     em = inc.copy()
     iof = np.full(2000, 0.6)
@@ -545,7 +545,7 @@ def test_a_fit_with_a_nonfinite_coefficient_or_residual_is_left_out() -> None:
 
 
 def test_the_selected_pixels_carry_their_own_phases() -> None:
-    """With the right of the disc saturated and its phase 30 degrees, the left's 90 remains."""
+    """Saturating the right half (phase 30) leaves only left-half pixels (phase 90)."""
     iof, disc, (inc, em, _) = _frame_disc()
     phase = np.full(iof.shape, 30.0)
     phase[:, : _FRAME // 2] = 90.0
@@ -568,7 +568,7 @@ def _centered_discs(image_radius: float) -> tuple[np.ndarray, np.ndarray]:
 
 
 def test_a_limb_fit_that_loses_its_points_in_the_rejection_fails() -> None:
-    """A disc 6 px larger than the backplane's cannot be a translation, so the clipping empties."""
+    """A disc 6 px larger than the backplane's leaves too few points after rejection."""
     iof, disc = _centered_discs(116.0)
     found = limb_shift(
         iof, disc, np.zeros_like(disc), half_window=64.0, sides=(0.8, 1.0), edge_skip=40

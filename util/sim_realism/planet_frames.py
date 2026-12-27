@@ -4,19 +4,19 @@ The Minnaert curve of Saturn's row in the albedo table was measured on calibrate
 the disc, chosen from the geometry summary tables by the rules below.  This module applies
 the same rules to any planet and any mission whose holdings carry a summary table of the
 planet, so the curve of Jupiter, Uranus, or Neptune is measured on frames chosen the same
-way.  It reads the index and summary tables with ``pdstable``; the measurement of a
+way.  It reads the PDS3 index and summary tables with ``pdstable``.  The measurement of a
 picked frame is in ``disc_profile`` and the mission reader.
 
-**Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above that the
-bins are 142.5 to 147.5, 147.5 to 152.5, and so on in steps of 5 degrees, with the first
-from 135 to 142.5, up to 162.5 degrees.  A curve takes at most 5 frames in each bin, and a
-bin needs at least 3 usable frames; a curve does not span an empty or thin bin, so it ends
-at the last frame of the run of bins that have enough.  The picks of a bin are at least
-:data:`PICK_SPACING_S` apart in time where the picks allow it, since a run of frames minutes
-apart views one longitude under one lighting.  The picks are taken in turn, passing over a
-frame within that time of one already picked, and a bin left short is filled with the frames
-passed over; an earlier pick is not reconsidered, so the result can hold a closer pair than an
-exhaustive search would.
+**Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above 135
+degrees the first bin runs to 142.5 degrees, and the bins after it are 5 degrees wide up
+to 162.5.  A curve takes at most 5 frames in each bin.  A bin needs at least 3 usable
+frames, and a curve does not span a bin that has fewer.  A curve therefore ends at the
+last frame of its run of bins.  The picks of a bin are at least 10 minutes apart in time
+(:data:`PICK_SPACING_S`) where the bin's frames allow it, since a run of frames minutes
+apart views one longitude under one lighting.  The picks are taken in turn, and a frame
+within that time of one already picked is passed over.  A bin left short is filled with
+the frames passed over.  An earlier pick is not reconsidered, so the result can hold a
+closer pair than an exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the center.
@@ -44,12 +44,12 @@ reason and is not counted.
 **The curve.**  :func:`build_curve` takes the frames measured by a mission's reader (the
 pixels of :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the
 exponent from the frames' free fits, the coefficient of each bin from its first 5 valid
-frames, and the longest run of bins that have 3.
+frames, and the longest run of bins that each have at least 3 usable frames.
 
 The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
-``planet_frames_galileo``, and ``planet_frames_newhorizons``; each returns the frames of
-one planet as :class:`PlanetFrame` objects.  ``main`` runs the readers, forms the bins, and
-writes the selection, the ranked list of frames to measure, and the table.
+``planet_frames_galileo``, and ``planet_frames_newhorizons``.  Each reads the frames of
+one planet into :class:`PlanetFrame` objects.  ``main`` runs the readers, forms the bins,
+and writes the selection, the ranked list of frames to measure, and the table.
 """
 
 from __future__ import annotations
@@ -138,11 +138,11 @@ PICKS_PER_BIN = 5
 """The most frames a curve takes in one bin."""
 
 PICK_SPACING_S = 600.0
-"""The time, in seconds, that a bin's picks keep between frames where they can.  A sequence
-of frames taken minutes apart views one longitude of the planet under one lighting, so the
-picks of a bin avoid repeating it, as Saturn's picks did.  Picks are taken in turn, passing
-over a frame within this time of one already picked; a bin left short takes the frames passed
-over."""
+"""The least time, in seconds, between two frames picked in a bin, kept where the bin's
+frames allow it.  A sequence of frames taken minutes apart views one longitude of the
+planet under one lighting, so the picks of a bin avoid repeating it, as Saturn's picks
+did.  Picks are taken in turn, and a frame within this time of one already picked is
+passed over.  A bin left short takes the frames passed over."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
@@ -153,10 +153,10 @@ MAX_BACKUPS_PER_BIN = 25
 MEASUREMENT_RULE = (
     'Each bin lists its picks first, then its backups in order of phase (ties by image '
     f'identifier), at most {MAX_BACKUPS_PER_BIN} backups.  Measure a bin from rank 0 in rank '
-    'order and, while fewer than 5 of the measured frames pass the limits of '
-    "`frame_limit_reason` at the curve's final exponent, measure the next ranked frames, one "
-    'for each frame short; stop '
-    'when the bin has 5 that pass or its list ends.  The list carries only the bins of '
+    'order.  While fewer than 5 measured frames meet the frame limits (a limb fit, the limb '
+    "margin, the pixel count, and the fit residual) at the curve's final exponent, measure "
+    'one more ranked frame for each frame missing.  Stop when the bin has 5 frames that meet '
+    'the limits or its list ends.  The list carries only the bins of '
     f'{MIN_FRAMES_PER_BIN} or more candidate frames.'
 )
 """How the frames of the ranked list are measured, written beside it in the selection.
@@ -167,8 +167,8 @@ identifiers, so the committed coefficients can be rebuilt from the record.
 """
 
 MIN_RANGE_DEG = 15.0
-"""The least phase range, one bin's width, a curve's longest run must span for its phase
-dependence to be fitted."""
+"""The smallest phase range, in degrees, over which a curve's longest run is fitted with a
+phase dependence.  A run whose frames span less is pooled into one bin."""
 
 CRESCENT_PHASE_DEG = 135.0
 
@@ -191,7 +191,7 @@ _RESULTS_ROOT = Path(__file__).resolve().parent / 'realism_results'
 
 @dataclass(frozen=True)
 class PlanetFrame:
-    """One frame of a planet's disc, as its index and summary tables describe it.
+    """One frame of a planet's disc, as described by its PDS3 index and summary tables.
 
     Attributes:
         mission: The SPICE coverage key of the mission (``COISS``, ``VGISS``, ``GOSSI``,
@@ -213,8 +213,8 @@ class PlanetFrame:
         calibration: How the measurement reads the frame's brightness: ``'iof_product'`` when
             the archive carries a product in I/F, ``'dn_product'`` when the archive carries
             a calibrated product in other units, and ``'raw_only'`` otherwise.
-        product: The path of the product the measurement loads, below the PDS3 ``volumes``
-            directory, or an empty string when the reader gives none.
+        product: The path of the product loaded by the measurement, below the PDS3
+            ``volumes`` directory, or an empty string when the reader does not give one.
     """
 
     mission: str
@@ -244,10 +244,10 @@ def read_table(
     Parameters:
         label: The table's label file.
         columns: The column names to keep.
-        widen_to_formats: Widen each column its ``FORMAT`` says is wider than its ``BYTES``
-            (the Voyager ISS indexes declare ``EXPOSURE_DURATION`` 7 bytes for an ``F9.4``
-            field), through the label reader the cohort curation tools use.  A remote label is
-            retrieved to a local file for that reader first.
+        widen_to_formats: Widen each column whose ``FORMAT`` is wider than its ``BYTES``
+            (the Voyager ISS PDS3 indexes declare ``EXPOSURE_DURATION`` 7 bytes for an
+            ``F9.4`` field), through the label reader used by the cohort curation tools.
+            A remote label is retrieved to a local file for that reader first.
 
     Returns:
         The table, with ``column_values`` and ``column_masks``.
@@ -268,8 +268,9 @@ def classify(frame: PlanetFrame) -> str | None:
         frame: The frame.
 
     Returns:
-        ``'whole'``, ``'part'``, or ``'crescent'``, or None when the frame fits none of them.
-        A frame that fits two classes below 135 degrees is ``'whole'``.
+        ``'whole'``, ``'part'``, ``'crescent'``, or ``'crescent_loose'`` (a crescent that
+        meets only the looser rule), or None when the frame does not fit any of them.  A
+        frame that fits two classes below 135 degrees is ``'whole'``.
     """
     if not frame.min_incidence_deg <= frame.max_incidence_deg:
         return None
@@ -353,7 +354,8 @@ def unusable_reason(
         ``'spice'`` when the epoch lies outside the kernels' usable window,
         ``'no_exposure'`` when the tables give a missing or non-positive exposure,
         ``'raw_only'`` when the archive has no product the measurement can calibrate,
-        ``'geometry'`` when the summary table matches none of the frame classes, or None.
+        ``'geometry'`` when the summary table does not match any of the frame classes, or
+        None.
     """
     if not epoch_in_windows(frame.mission, frame.time, windows):
         return 'spice'
@@ -431,16 +433,17 @@ def pick_frames(
 
     Parameters:
         frames: Frames that passed :func:`unusable_reason`, of one camera and filter.
-        min_spacing_s: The time between two frames picked in a bin that the picks keep when
-            the bin allows it, in seconds.
+        min_spacing_s: The least time, in seconds, between two frames picked in a bin,
+            kept where the bin's frames allow it.
 
     Returns:
         By bin index (into :data:`BIN_EDGES_DEG`): the frames picked, at most 5, spread
         over the bin's phase and ``min_spacing_s`` apart in time where the bin allows it
-        (see :func:`_spread`), and every frame of the bin's rule.  A bin below 135 degrees uses
-        its whole-disc frames when it has 5 or more, otherwise whole-disc and part-disc
-        frames.  A bin from 135 degrees uses crescent frames, and loose crescent frames when
-        it has fewer than 5.  A bin without a usable frame is left out.
+        (see :func:`_spread`), and every frame admitted by the bin's class rule.  The
+        class rule of a bin below 135 degrees admits its whole-disc frames when it has 5
+        or more, and otherwise whole-disc and part-disc frames.  The class rule of a bin
+        from 135 degrees admits crescent frames, and loose crescent frames when it has
+        fewer than 5.  A bin without a usable frame is left out.
     """
     by_bin: dict[int, list[PlanetFrame]] = defaultdict(list)
     for frame in frames:
@@ -549,16 +552,17 @@ class CoverageRow:
         mission: The mission key.
         camera: The camera.
         filter_name: The filter.
-        frames: The frames of the cell that pass :func:`unusable_reason`.
-        phase_min_deg: The smallest phase of those frames, None when there are none.
-        phase_max_deg: The largest phase of those frames, None when there are none.
+        frames: How many of the group's frames pass :func:`unusable_reason`.
+        phase_min_deg: The smallest phase of those frames, None when no frame passes.
+        phase_max_deg: The largest phase of those frames, None when no frame passes.
         bins_with_frames: The bins that have a usable frame, as ``index: count`` of the
-            frames of the bin's rule.
+            frames admitted by the bin's class rule (see :func:`pick_frames`).
         bins_enough: How many bins hold at least :data:`MIN_FRAMES_PER_BIN` frames.
         range_deg: The measured range the curve would carry, from :func:`measured_range`.
         run_bins: The bins in the run that gives that range.
-        thin: Whether the cell is too thin to fit a curve: its longest run spans less than
-            :data:`MIN_RANGE_DEG` of phase, or it has fewer than 5 frames picked.
+        thin: Whether the group is too thin to fit a phase dependence: its longest run
+            spans less than :data:`MIN_RANGE_DEG` of phase, or it has fewer than 5 frames
+            picked.  :func:`build_curve` pools such a run into one bin.
         geometry_ok: How many frames of the group pass the geometry and exposure rules, whatever
             their calibration or epoch.
         runs: Every run of bins with enough frames, as the smallest phase, the largest phase,
@@ -699,8 +703,8 @@ class CurveBin:
         phase_min_deg: The bin's lower edge.
         phase_max_deg: The bin's upper edge.
         coefficient: The median coefficient K of the bin's frames, to 3 decimals.
-        frames: The frames the median is of.
-        image_ids: Those frames.
+        frames: How many frames the median is taken over.
+        image_ids: The identifiers of those frames.
         phases_deg: Their phases.
     """
 
@@ -748,19 +752,19 @@ class Curve:
 
     @property
     def curve_ids(self) -> tuple[str, ...]:
-        """The frames the bins' coefficients were built from, sorted, each once."""
+        """The frames used to build the bins' coefficients, sorted, each once."""
         return tuple(sorted({name for item in self.bins for name in item.image_ids}))
 
 
 def curve_record(curve: Curve) -> dict[str, Any]:
-    """The curve as a plain record for the fit output, with the frames it was built from.
+    """The curve as a plain record for the fit output, with the frames used to build it.
 
     Parameters:
         curve: A curve from :func:`build_curve`.
 
     Returns:
-        The curve's exponent, bins, and runs, with ``curve_ids``, the frames the bins were
-        built from, and ``measured_ids``, the full measured set, so that the committed
+        The curve's exponent, bins, and runs, with ``curve_ids``, the frames used to build
+        the bins, and ``measured_ids``, the full measured set, so that the committed
         coefficients can be rebuilt from the record and the measured frames.
     """
     return {
@@ -773,7 +777,7 @@ def curve_record(curve: Curve) -> dict[str, Any]:
 
 
 FREE_K_MAX_PHASE_DEG = 120.0
-"""The frames the curve's exponent is read from lie below this phase."""
+"""The curve's exponent is read from frames below this phase, in degrees."""
 
 FREE_K_MIN_SPAN = 1.0
 """A frame gives an exponent when its pixels span this much of ``ln(mu0 mu)``."""
@@ -822,29 +826,37 @@ def build_curve(
 ) -> Curve | None:
     """Fit a curve to the measured frames of one planet in one passband.
 
-    The exponent is read first: every frame that meets the limits at ``initial_k`` gives its
-    free exponent, and the curve's exponent is their median.  Every frame is then fitted at
-    that exponent, a frame that fails the limits there is left out (see
-    :func:`~util.sim_realism.disc_profile.frame_limit_reason`), and the first
-    :data:`PICKS_PER_BIN` valid frames of each phase bin in rank order give the bin's
-    coefficient, the median of their coefficients.  The bin is the one of the frame's
-    phase, the mean over the pixels its fit at the curve's exponent keeps, and its frames are
-    at least ``min_spacing_s`` apart in time when enough are: a frame within the spacing of
-    one already taken waits, and fills a vacancy afterward, the one farthest in time from the
-    bin's frames first.  A bin needs
-    :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of consecutive
-    bins that have them.  A run whose frames span less than :data:`MIN_RANGE_DEG` of phase
-    is pooled into one bin, whose edges are the smallest and largest phase of the frames (to
-    0.1 degree, outward; one rounding unit wider on each side when they coincide), since
-    its frames do not fit a phase dependence.
+    The exponent is read first.  Each frame is fitted at ``initial_k``.  A frame that
+    meets the frame limits there (see
+    :func:`~util.sim_realism.disc_profile.frame_limit_reason`) gives its free exponent
+    when its phase is below :data:`FREE_K_MAX_PHASE_DEG`, its free fit keeps at least
+    :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels, its span of
+    ``ln(mu0 mu)`` is at least :data:`FREE_K_MIN_SPAN`, and its free exponent is
+    positive.  The curve's exponent is the median of these free exponents.  Every frame is
+    then fitted at that exponent, and a frame that fails the limits there is left out.
+
+    A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
+    and that phase sets its bin.  The first :data:`PICKS_PER_BIN` valid frames of a bin,
+    in rank order, give the bin's coefficient, the median of their coefficients.  A bin's
+    frames are at least ``min_spacing_s`` apart in time when enough of them are.  A frame
+    too close to one already taken waits, and then fills a vacancy, the waiting frame
+    farthest in time from the taken frames first.
+
+    A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
+    consecutive bins that have them.  The frames of a run that spans less than
+    :data:`MIN_RANGE_DEG` of phase do not fit a phase dependence, so the run is pooled
+    into one bin.  The edges of that bin are the smallest and largest phase of its frames,
+    rounded outward to 0.1 degree, and widened by 0.1 degree on each side when they
+    coincide.
 
     Parameters:
         frames: The measured frames.  A frame listed again under one image identifier counts
             once, the first listing.
-        initial_k: The exponent the frames are first tested at.
-        min_spacing_s: The time between two frames of a bin, in seconds, that the picks keep
-            where they can: a frame within it of one already picked is passed over, and fills
-            a vacancy afterward.
+        initial_k: The exponent at which every frame is first fitted, to find the frames
+            that give a free exponent.  The default is 0.85.
+        min_spacing_s: The least time, in seconds, between two frames of a bin, kept where
+            the bin's frames allow it.  A frame within this time of one already taken
+            waits, and fills a vacancy afterward.
 
     Returns:
         The curve, or None when no frame or bin qualifies.
@@ -974,13 +986,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('metadata_root', type=Path, help='The PDS3 holdings metadata directory.')
-    parser.add_argument('--body', action='append', choices=sorted(MISSIONS_BY_BODY))
+    parser.add_argument(
+        '--body',
+        action='append',
+        choices=sorted(MISSIONS_BY_BODY),
+        help='A planet to read; repeat the option for more.  Every planet when left out.',
+    )
     parser.add_argument(
         '--merge-cameras',
         action='store_true',
         help="Group a filter's frames of every camera of a mission together.",
     )
-    parser.add_argument('--out', type=Path, default=_RESULTS_ROOT / 'planet_frames.json')
+    parser.add_argument(
+        '--out',
+        type=Path,
+        default=_RESULTS_ROOT / 'planet_frames.json',
+        help='The JSON file written with the selection, the ranked list, and the table.',
+    )
     args = parser.parse_args(argv)
     readers = _readers()
     frames: list[PlanetFrame] = []

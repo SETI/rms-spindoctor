@@ -87,7 +87,7 @@ def test_a_disc_that_fits_the_frame_with_a_center_and_a_limb_is_whole() -> None:
 
 
 def test_a_disc_wider_than_the_frame_allowance_is_not_whole() -> None:
-    """A disc of 400 px radius in an 800 px frame does not fit, and it is too large to be part."""
+    """A disc of 400 px radius does not fit inside 0.92 of an 800 px frame: part."""
     assert classify(_frame(radius_px=400.0)) == 'part'
 
 
@@ -174,7 +174,7 @@ def test_a_frame_outside_the_window_is_left_out_for_spice() -> None:
 
 
 def test_a_frame_without_an_exposure_is_left_out() -> None:
-    """A frame whose index leaves its exposure out cannot be put on a scale."""
+    """A frame without an exposure in the PDS3 index is left out."""
     assert unusable_reason(_frame(exposure_s=None), _WINDOWS) == 'no_exposure'
 
 
@@ -184,7 +184,7 @@ def test_a_frame_with_only_a_raw_product_is_left_out() -> None:
 
 
 def test_a_frame_that_suits_no_class_is_left_out_for_geometry() -> None:
-    """A frame whose summary matches none of the classes is left out last."""
+    """A frame whose summary does not match any class is left out last."""
     assert unusable_reason(_frame(min_emission_deg=50.0), _WINDOWS) == 'geometry'
 
 
@@ -675,7 +675,7 @@ def test_picks_take_the_farthest_in_time_when_no_later_frame_is_far_enough() -> 
 
 
 def test_a_spacing_of_zero_picks_by_phase_alone() -> None:
-    """With no spacing, frames in one second give the evenly spread phases."""
+    """With no spacing, frames that share one time give evenly spread phases."""
     frames = [
         _frame(image_id=f'C{i}', phase_deg=15.0 + 0.5 * i, time='1979-03-01T00:00:00')
         for i in range(9)
@@ -692,7 +692,7 @@ def test_a_frame_without_a_time_keeps_no_spacing() -> None:
 
 
 def test_a_frame_is_never_picked_twice_when_closely_timed_frames_precede_untimed_ones() -> None:
-    """Four frames share a time and five have none: the picks are five different frames."""
+    """Four frames share a time and five have no time: five different picks."""
     frames = [
         _frame(
             image_id=f'C{i}',
@@ -771,7 +771,7 @@ def test_a_voyager_frame_starts_its_exposure_before_the_index_image_time(
 def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apart_by_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The review's pair is 576 s apart at the shutter close and 619.2 s apart at the start."""
+    """C0965109 and C0965121 are 576 s apart at shutter close, 619.2 s at start."""
     frames = _neptune_clear_frames(monkeypatch)
     first, second = clock_s(frames['C0965109']), clock_s(frames['C0965121'])
     assert first is not None
@@ -946,7 +946,7 @@ def test_the_curve_takes_the_longest_run_of_bins_and_lists_every_run() -> None:
 
 
 def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
-    """Seven valid frames in a bin leave the two of the highest rank out."""
+    """Seven valid frames in a bin leave out the last two in rank order."""
     curve = build_curve(_bin_frames(15.0, 7))
     assert curve is not None
     assert curve.bins[0].frames == PICKS_PER_BIN
@@ -954,7 +954,7 @@ def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
 
 
 def test_a_bin_keeps_its_frames_ten_minutes_apart_when_backups_allow() -> None:
-    """Three frames within 4 minutes of the first wait while later frames, hours apart, fill."""
+    """Frames within 4 minutes of the first are passed over for frames hours later."""
     times = [0.0, 120.0, 240.0, 7200.0, 14400.0, 21600.0, 28800.0]
     frames = [_curve_frame(f'15.0_{i}', 16.0 + i, rank=i, time_s=t) for i, t in enumerate(times)]
     curve = build_curve(frames)
@@ -963,7 +963,7 @@ def test_a_bin_keeps_its_frames_ten_minutes_apart_when_backups_allow() -> None:
 
 
 def test_a_bin_short_of_spaced_frames_takes_the_farthest_waiting_ones() -> None:
-    """With only the first frame and two close ones, the later frame of the two is kept."""
+    """The first frame and two close ones all enter the bin, the farther one first."""
     times = [0.0, 60.0, 300.0]
     frames = [_curve_frame(f'15.0_{i}', 16.0 + i, rank=i, time_s=t) for i, t in enumerate(times)]
     curve = build_curve(frames)
@@ -1180,7 +1180,7 @@ def test_a_moon_the_kernels_lack_is_skipped(monkeypatch: pytest.MonkeyPatch) -> 
 def test_every_configured_moon_of_a_planet_is_a_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Naiad, a configured Neptune moon the old list left out, can shadow the disc."""
+    """Naiad, a configured Neptune moon, can shadow the disc."""
     _fake_spice(
         monkeypatch,
         {
@@ -1266,7 +1266,7 @@ def test_a_frames_bin_phase_is_the_mean_over_the_pixels_its_fit_keeps() -> None:
 
 
 def test_a_free_exponent_from_a_fit_keeping_too_few_pixels_is_left_out_of_the_median() -> None:
-    """Frames whose free fit keeps 1,399 pixels are left out of the exponent median."""
+    """Free fits that keep about 1,400 of the 1,500 pixels needed are left out."""
     frames = [_scattered_frame(f'g{i}', i, 0.65, 200, 1600) for i in range(5)]
     assert build_curve(frames) is None
 

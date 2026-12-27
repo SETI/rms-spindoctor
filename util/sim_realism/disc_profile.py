@@ -458,17 +458,18 @@ def profile_residual(real: NDArrayFloatType, twin: NDArrayFloatType) -> float | 
     return float(np.sqrt(np.mean((ratio - 1.0) ** 2)))
 
 
-# The measurement of one planet frame.  These are the masks and limits of the Minnaert curves
-# of Saturn's row (PRs 1678 and 1692), which any planet's frame meets alike.
+# The measurement of one planet frame.  These are the masks and limits of the Minnaert
+# curves of Saturn's row (PRs 1678 and 1692), and they apply to any planet's frame.
 
 MAX_LIMB_MARGIN_PX = 15.0
-"""The widest margin from the limb, in pixels, a frame may leave out of its fit."""
+"""The widest margin from the limb, in pixels, that may be left out of a frame's fit."""
 
 MAX_FIT_RESIDUAL = 0.25
 """The largest standard deviation, in ln I/F, of a frame's pixels about its Minnaert fit."""
 
 MIN_FRAME_PIXELS = 1500
-"""The fewest decimated pixels a frame's fit needs."""
+"""The fewest sampled pixels needed for a frame's fit, sampling every third pixel in each
+direction."""
 
 _DECIMATION = 3
 _MAX_INCIDENCE_DEG = 85.0
@@ -483,9 +484,10 @@ class LimbShift:
     """The whole-frame shift of the image's limb from the backplane's limb.
 
     Parameters:
-        ok: Whether enough limb points gave a shift.
+        ok: Whether a shift was found: enough limb points, with normals that resolve both
+            directions of the shift.
         n: The limb points found.
-        n_used: The points the shift's fit kept.
+        n_used: The points kept by the shift's fit.
         shift_u: The shift along the samples, in pixels.
         shift_v: The shift along the lines, in pixels.
         raw_rms: The rms of the kept points' offsets before the shift.
@@ -522,12 +524,13 @@ def limb_shift(
 
     Parameters:
         iof: The image.
-        disc: The pixels the backplane puts on the planet.
+        disc: The pixels placed on the planet by the backplane.
         bad: Pixels that hide the limb, whose neighborhood is skipped.
         half_window: How far each side of the backplane's limb the profile reaches, in pixels.
         sides: The fractions of ``half_window`` between which the inner and outer levels
             are taken.
-        edge_skip: Limb points nearer the frame's edge than this are skipped.
+        edge_skip: Limb points nearer than this many pixels to the frame's edge are
+            skipped.
 
     Returns:
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
@@ -624,7 +627,7 @@ class DiscPixels:
     Parameters:
         limb: The limb shift found.
         margin_px: The width from the limb, in pixels, left out of the fit.
-        n_disc: The pixels the backplane puts on the planet.
+        n_disc: The number of pixels placed on the planet by the backplane.
         n_valid: The pixels that pass every mask.
         n_saturated: The planet pixels that are saturated.
         inc: The incidence angle, in degrees, of every ``_DECIMATION``-th valid pixel
@@ -667,16 +670,17 @@ def locate_disc_pixels(
     """Shift a frame onto its backplane and select the pixels of its fit.
 
     The shift is found in two passes, as the pointing error before navigation is several
-    pixels: the first looks 64 px each side of the limb, with the far ends of the profile as
-    the inner and outer levels, and the second looks 8 px on the shifted image.  The margin
-    left out at the limb is the larger of 3 px and twice the 90th percentile of the final
-    offsets plus 1 px.  A pixel is kept when it is on the planet, beyond the margin, inside
-    the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated pixel,
-    with a finite phase, an incidence under 85 degrees, and a positive I/F.
+    pixels: the first looks 64 px each side of the limb, with the far ends of the profile
+    as the inner and outer levels, and the second looks 8 px on the shifted image.  The
+    margin left out at the limb is the larger of 3 px and 1 px plus twice the 90th
+    percentile of the final offsets.  A pixel is kept when it is on the planet, beyond the
+    margin, inside the shifted frame, and farther than 3 px from a hidden, shadowed, or
+    saturated pixel, with a finite phase, an incidence under 85 degrees, and a positive
+    I/F.
 
     Parameters:
         iof: The image in I/F.
-        disc: The pixels the backplane puts on the planet.
+        disc: The pixels placed on the planet by the backplane.
         geometry: The incidence, emission, and phase angles at each pixel, in degrees, NaN
             where the planet is not.
         hidden: Pixels where a nearer body covers the planet, which also hide the limb.
@@ -751,20 +755,21 @@ class FrameFit:
     """One frame's Minnaert coefficient at a fixed exponent, and its free fit.
 
     Parameters:
-        k_fixed: The exponent the coefficient was fitted with.
+        k_fixed: The exponent used in the coefficient's fit.
         coefficient: The coefficient K of ``I/F = K mu0**k mu**(k - 1)``, the exponential of
             the clipped mean of ``ln(I/F / (mu0**k mu**(k - 1)))``.
         rms: The standard deviation of that logarithm over the kept pixels.
         free_coefficient: K from the fit with the exponent free.
         free_k: The exponent of that fit.
-        x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the pixels
-            the free fit keeps, 0 when they have one value and the fit has no slope.
-        free_n_pixels: The decimated pixels the free fit keeps after clipping.
-        phase_deg: The mean phase angle, in degrees, over the pixels the fixed-exponent fit
-            keeps.
+        x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the
+            pixels kept by the free fit, 0 when they have one value and the fit has no
+            slope.
+        free_n_pixels: The sampled pixels kept by the free fit after clipping.
+        phase_deg: The mean phase angle, in degrees, over the pixels kept by the
+            fixed-exponent fit.
         inc_p5: The 5th percentile of the incidence in degrees.
         inc_p95: The 95th percentile of the incidence in degrees.
-        n_pixels: The decimated pixels the fixed-exponent fit keeps after clipping.
+        n_pixels: The sampled pixels kept by the fixed-exponent fit after clipping.
     """
 
     k_fixed: float
@@ -799,12 +804,12 @@ def _clip_mad(values: NDArrayFloatType) -> NDArrayBoolType:
 def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
     """Fit a frame's pixels with Minnaert's law at an exponent, and with the exponent free.
 
-    The pixels are those with a positive I/F, an incidence under 85 degrees, and an emission
-    under 88.  The fixed-exponent coefficient is the exponential of the mean of the
-    logarithm of I/F over ``mu0**k * mu**(k - 1)`` after clipping at 3.5 robust standard
-    deviations, and the free fit is the line ``ln(I/F) + ln(mu) = ln K + k ln(mu0 mu)``
-    with the same clip, repeated 5 times.  The frame's phase is the mean over the pixels the
-    fixed-exponent fit keeps.
+    The pixels are those with a positive I/F, an incidence under 85 degrees, and an
+    emission under 88.  The fixed-exponent coefficient is the exponential of the mean of
+    the logarithm of I/F over ``mu0**k * mu**(k - 1)`` after clipping at 3.5 robust
+    standard deviations, and the free fit is the line
+    ``ln(I/F) + ln(mu) = ln K + k ln(mu0 mu)`` with the same clip, repeated 5 times.  The
+    frame's phase is the mean over the pixels kept by the fixed-exponent fit.
 
     Parameters:
         pixels: The frame's selected pixels.

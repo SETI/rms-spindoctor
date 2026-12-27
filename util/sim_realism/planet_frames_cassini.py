@@ -1,10 +1,10 @@
 """Read Cassini ISS frames of a giant planet from the PDS3 metadata tables.
 
-Cassini imaged Jupiter on its flyby, from 2000 October to 2001 March, and the narrow-angle
-and wide-angle cameras returned 1,024 by 1,024 pixel frames in full-frame mode.  The cruise
-volumes ``COISS_1001`` to ``COISS_1007`` hold those frames, each with a Jupiter summary table
-beside its index.  The archive carries a calibrated product of every frame under
-``calibrated/``.
+Cassini imaged Jupiter on its flyby, and the narrow-angle and wide-angle cameras returned
+1,024 by 1,024 pixel frames in full-frame mode.  The cruise volumes ``COISS_1001`` to
+``COISS_1007`` hold those frames, from 2000 October to 2002 May, each with a Jupiter
+summary table beside its PDS3 index.  The archive carries a calibrated product of every
+frame under ``calibrated/``.
 """
 
 from __future__ import annotations
@@ -47,20 +47,20 @@ def _stem(spec: object) -> str:
 
 
 def _iso(day_of_year_time: str) -> str:
-    """An ISO calendar time from the index's day-of-year time, ``2000-275T08:43:15.492``."""
+    """An ISO time from a PDS3 index's day-of-year time, ``2000-275T08:43:15.492``."""
     return datetime.strptime(day_of_year_time, '%Y-%jT%H:%M:%S.%f').isoformat()
 
 
 def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[PlanetFrame]:
-    """Read the Cassini ISS full-frame images of a planet from its summary and index tables.
+    """Read a planet's Cassini ISS full frames from its summary table and PDS3 index.
 
     Parameters:
         metadata_root: The PDS3 ``metadata`` directory.
         body: The planet, ``'JUPITER'``.
 
     Returns:
-        One frame for each full-frame image the summary table lists with valid geometry.  The
-        filter is the filters of the two wheels joined by ``+``.  The frame is
+        One frame for each full frame listed by the summary table with valid geometry.
+        The filter is the filters of the two wheels joined by ``+``.  The frame is
         ``'iof_product'`` because the archive's calibrated product is in I/F.
     """
     out: list[PlanetFrame] = []

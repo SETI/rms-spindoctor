@@ -1,11 +1,11 @@
 """Read New Horizons LORRI frames of Jupiter from the PDS3 metadata tables.
 
-New Horizons imaged Jupiter from 2007 January to June.  The volume ``NHJULO_2001`` holds the
-level 2 (``sci``) products of those frames, with a Jupiter summary table, an index, and a
-supplemental index that gives each frame's exposure and binning.  LORRI has no filter, so
-every frame's filter is ``PANCHROMATIC``.  A frame is 1,024 pixels wide in 1 by 1 binning and
-256 in 4 by 4.  The archive's level 2 product is calibrated, and its I/F conversion is
-carried by the product's header, which these tables do not give.
+New Horizons imaged Jupiter from 2007 January to June.  The volume ``NHJULO_2001`` holds
+the level 2 (``sci``) products of those frames, with a Jupiter summary table, a PDS3
+index, and a supplemental PDS3 index that gives each frame's exposure and binning.  LORRI
+has no filter, so every frame's filter is ``PANCHROMATIC``.  A frame is 1,024 pixels wide
+in 1 by 1 binning and 256 in 4 by 4.  The archive's level 2 product is calibrated, and its
+I/F conversion is carried by the product's header, which these tables do not give.
 """
 
 from __future__ import annotations
@@ -41,15 +41,15 @@ def _stem(spec: object) -> str:
 
 
 def read_lorri_frames(metadata_root: str | Path | FCPath, body: str) -> list[PlanetFrame]:
-    """Read the LORRI frames of a planet from its summary, index, and supplemental index.
+    """Read the LORRI frames of a planet from its summary table and PDS3 indexes.
 
     Parameters:
         metadata_root: The PDS3 ``metadata`` directory.
         body: The planet, ``'JUPITER'``.
 
     Returns:
-        One frame for each image the summary table lists with valid geometry and a binning
-        of 1 by 1 or 4 by 4.  The calibration is ``'dn_product'``.
+        One frame for each image listed by the summary table with valid geometry and a
+        binning of 1 by 1 or 4 by 4.  The calibration is ``'dn_product'``.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:
