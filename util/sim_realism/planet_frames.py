@@ -158,7 +158,8 @@ MEASUREMENT_RULE = (
 )
 """How the frames of the ranked list are measured, written beside it in the selection.
 
-The fit output of :func:`curve_record` holds the measured set, each curve's frame
+``util/sim_realism/realism_results/planet_curves.json`` holds :func:`curve_record` for
+each Voyager group, with the frames attempted, the frames measured, and each curve's frame
 identifiers, so the committed coefficients can be rebuilt from the record.
 """
 
