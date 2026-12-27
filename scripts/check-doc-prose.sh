@@ -40,6 +40,7 @@ set -uo pipefail
 
 # Without errexit a failed cd would carry on and check the caller's directory,
 # or find nothing and report success.
+CALLER_DIR=$PWD
 if ! cd "$(dirname "$0")/.."; then
     echo 'check-doc-prose: FAILED -- cannot reach the repository root' >&2
     exit 1
@@ -100,6 +101,11 @@ done
 if [[ -n "$DIFF_BASE" && ${#FILES[@]} -gt 0 ]]; then
     echo 'check-doc-prose: FAILED -- --diff cannot be combined with FILE arguments' >&2
     exit 1
+fi
+# A relative --body path names a file beside the caller, not beside this script's
+# repository root, where the script now stands.
+if [[ -n "$BODY_FILE" && "$BODY_FILE" != /* ]]; then
+    BODY_FILE="$CALLER_DIR/$BODY_FILE"
 fi
 if [[ -n "$BODY_FILE" && ${#FILES[@]} -gt 0 ]]; then
     echo 'check-doc-prose: FAILED -- --body cannot be combined with FILE arguments' >&2
@@ -293,15 +299,16 @@ verb_no_comparative+='smaller|wider|further|better|worse'
 verb_no_be='(?<=\S\s)(?<!\bthere\s)(?:is|are|was|were|be|been|being)(?!\s+no\s+longer\b)'
 VERB_NO="(?i)\\b(?:(?:${verb_no_stems_e})(?:s|d)?|${verb_no_ing}|${verb_no_be}"
 VERB_NO+="|(?:${verb_no_stems})(?:s|es|ed|ing)?"
-VERB_NO+="|${verb_no_irregular}|${verb_no_on})\\s+no\\b(?!\\s+(?:matter|one)\\b(?!-[A-Za-z])"
-VERB_NO+="|\\s+(?:${verb_no_comparative})(?:\\s+than\\b|\\s*[.,;:)]))"
+verb_no_exempt="(?!\\s+(?:matter|one)\\b(?!-[A-Za-z])"
+verb_no_exempt+="|\\s+(?:${verb_no_comparative})(?:\\s+than\\b|\\s*[.,;:)]))"
+VERB_NO+="|${verb_no_irregular}|${verb_no_on})\\s+no\\b${verb_no_exempt}"
 # Any other word in the present or the past that ends in "-s" or "-ed" counts as a verb
 # as well ("lights no", "sampled no"). Such a word is often a plural noun ("the frames no
 # longer carry"), so after it "no longer", "no larger", "no more", "no one", and "no
 # matter" are left out wherever they stand. "Has no" stays out, and so do "is no" and
 # "was no", whose exemptions are the ones above.
 VERB_NO+="|\\b(?!(?:${not_verb})\\b)[a-z]+(?:s|ed)\\s+no\\b"
-VERB_NO+="(?!\\s+(?:longer|larger|more|one|matter)\\b)"
+VERB_NO+="(?!\\s+(?:longer|larger|more|one|matter)\\b)${verb_no_exempt}"
 VERB_NO_MSG='verb + "no" + noun -- write "does not make a", "has no", or say what does happen'
 
 # Two ways to match the verb. "names the", "naming a", "names no" and the like are
@@ -350,7 +357,8 @@ object_clause_verbs+='took|taken|saw|seen|wrote|written|kept|left|found|held|put
 object_clause_verbs+='thought|meant|built|sent|cast|cut|hit|let|got|ran'
 object_clause_not_noun='of|in|on|at|to|for|with|by|from|into|onto|and|or|but|nor|not|than|'
 object_clause_not_noun+='then|so|if|when|where|while|are|were|be|been|can|could|will|would|'
-object_clause_not_noun+="may|might|must|should|that|which|who|${not_verb}"
+object_clause_not_noun+="may|might|must|should|that|which|who|"
+object_clause_not_noun+="is|was|has|this|its|as|us|his|yes|less|unless|thus|plus|minus|across"
 object_clause_noun="(?!(?:${object_clause_not_noun})\\b)[a-z]+"
 object_clause_verb="(?:${object_clause_verbs}|(?!(?:${not_verb})\\b)[a-z]+(?:s|ed))"
 OBJECT_CLAUSE="(?i)\\b(?:a|an|any|each|every|the|one|no|this|its|their|our)\\s+"
@@ -396,6 +404,8 @@ HONEST_MSG='"honest" judges a value -- say what the value is or what it measures
 # so is a word right after a dot or right before "(", which is code ("datetime.now()").
 HISTORY='(?i)(?<!\.)\b(?:now|already|still|no\s+longer|unchanged|new(?!\s+horizons\b)|legacy)\b'
 HISTORY+='(?!\()'
+# Matched against the text of a "path:line:text" record, never its path.
+HISTORY_RECORD="(?i)^[^:]*:[0-9]+:.*?${HISTORY#(?i)}"
 HISTORY_MSG='history or process word -- describe the current state, without "now", "already", "still", "no longer", "unchanged", "new", or "legacy"'
 
 # "Nothing" and "neither" state a fact by its negation. Saying what does happen is
@@ -540,7 +550,7 @@ if [[ -n "$DIFF_BASE" || -n "$BODY_FILE" ]]; then
     report WARNING "$TRAILING_NEGATION_MSG" "$(hits "$TRAILING_NEGATION" "$ADDED")"
     report WARNING "$HONEST_MSG" "$(hits "$HONEST" "$ADDED")"
     changed=$(printf '%s\n%s\n' "$ADDED" "$ADDED_DOCS")
-    report WARNING "$HISTORY_MSG" "$(hits "$HISTORY" "$changed")"
+    report WARNING "$HISTORY_MSG" "$(hits "$HISTORY_RECORD" "$changed")"
     report WARNING "$HIDDEN_NEGATION_MSG" "$(hits "$HIDDEN_NEGATION" "$changed")"
     finish
 fi

@@ -17,6 +17,8 @@ _SCRIPT = Path(__file__).resolve().parents[2] / 'scripts' / 'check-doc-prose.sh'
 
 # The lines added outside the documentation files, one construction per line.
 _ADDED_CODE = """\
+# The code reads the radius the host gives.
+# The loader takes no fewer than two frames.
 # The tool follows the lines of sight the view draws.
 # The filter drops the rows it kept.
 # This is a rule only the render checks.
@@ -50,6 +52,18 @@ _VERB_NONE = 'verb + "none"'
 _VERB_NO = 'verb + "no"'
 _HISTORY = 'history or process word'
 _X_NOT_Y = 'X-not-Y'
+
+
+@pytest.fixture(scope='module', autouse=True)
+def _require_bash_and_pcre_grep() -> None:
+    """Skip the module when bash is missing or grep lacks ``-P``."""
+    if shutil.which('bash') is None:
+        pytest.skip('bash is not installed')
+    probe = subprocess.run(
+        ['grep', '-P', 'a+'], input='a\n', capture_output=True, text=True, check=False
+    )
+    if probe.returncode != 0:
+        pytest.skip('grep does not support -P')
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -136,6 +150,7 @@ def scratch_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     with (repo / 'docs' / 'index.rst').open('a') as doc:
         doc.write(_ADDED_DOC)
     (repo / 'body.md').write_text(_BODY)
+    (repo / 'new-body.md').write_text('The summary is plain.\n')
     _git(repo, 'add', 'example.py', 'docs/index.rst')
     _git(repo, 'commit', '-q', '-m', 'add')
     return repo, base
@@ -230,3 +245,46 @@ def test_body_cuts_release_notes(body_report: dict[str, list[str]]) -> None:
     """--body reads nothing after the release-notes marker."""
     listed = _listed(body_report, _OBJECT_CLAUSE)
     assert listed == []
+
+
+def test_diff_object_clause_keeps_nouns_that_end_in_s(diff_report: dict[str, list[str]]) -> None:
+    """A noun such as "radius" still starts an object clause."""
+    listed = _listed(diff_report, _OBJECT_CLAUSE)
+    assert any('the radius the host gives' in line.lower() for line in listed)
+
+
+def test_diff_verb_no_skips_comparatives(diff_report: dict[str, list[str]]) -> None:
+    """A comparison after a verb is not read as a verb followed by "no" and a noun."""
+    listed = _listed(diff_report, _VERB_NO)
+    assert not any('no fewer than' in line for line in listed)
+
+
+def test_body_history_ignores_the_file_name(
+    scratch_repo: tuple[Path, str],
+) -> None:
+    """A history word in the description's path is not a history word in its text."""
+    repo, _base = scratch_repo
+    completed = subprocess.run(
+        ['bash', str(repo / 'scripts' / 'check-doc-prose.sh'), '--body', str(repo / 'new-body.md')],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert _listed(_sections(completed.stdout), _HISTORY) == []
+
+
+@pytest.mark.parametrize('form', ['separate', 'joined'])
+def test_body_resolves_relative_path_from_caller(scratch_repo: tuple[Path, str], form: str) -> None:
+    """A relative --body path names a file beside the caller, in either option form."""
+    repo, _base = scratch_repo
+    caller = repo / 'docs'
+    (caller / 'caller_body.md').write_text('The band matches none of the entries.\n')
+    option = ['--body', 'caller_body.md'] if form == 'separate' else ['--body=caller_body.md']
+    completed = subprocess.run(
+        ['bash', str(repo / 'scripts' / 'check-doc-prose.sh'), *option],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=caller,
+    )
+    assert any('matches none' in line for line in _listed(_sections(completed.stdout), _VERB_NONE))
