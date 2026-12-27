@@ -1,4 +1,4 @@
-"""Derive the packaged Saturn ring optical-depth and albedo profile from Voyager ISS profiles.
+"""Derive the packaged Saturn ring optical-depth and albedo table from Voyager ISS profiles.
 
 Usage::
 
@@ -6,45 +6,51 @@ Usage::
 
 ``<VG_2810 volume directory>`` is the Voyager ISS radial ring profile volume of the PDS
 archive (``VG_2810``, data set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``, Showalter and Gordon
-2004).  The builder reads two of its products at the 4 km sampling: the lit-side profile of
-Voyager 2 (``IS2_P0001_V01_KM004``) and the dark-side profile of Voyager 1
-(``IS1_P0001_V01_KM004``).  It writes ``src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``
-by default, which the twin generator draws the rings of a real frame from
-(:mod:`spindoctor.sim.twin_rings`).  The table holds the optical depth and the albedo at
-each radius.
+2004).  The builder reads two of its products at the 4 km sampling: the lit-side profile
+of Voyager 2 (``IS2_P0001_V01_KM004``) and the dark-side profile of Voyager 1
+(``IS1_P0001_V01_KM004``).  By default it writes
+``src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``.  The twin generator draws the
+rings of a real frame from that table (:mod:`spindoctor.sim.twin_rings`).  The table holds
+an optical depth and an albedo at each radius.
 
-The profiles are brightness at one geometry each, and a ring's brightness at another
-geometry depends on its optical depth.  The two profiles look at the same rings from the lit
-and the dark side, and the dark side separates the two causes: the ratio of the dark to the
-lit brightness of the renderer's single-scattering photometry
-(:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor`) falls steadily as
-the optical depth rises.  The builder therefore finds, for each radius, the effective
-optical depth and the single-scattering albedo for which the renderer's photometry gives
-both measured brightnesses at each profile's own geometry, which the product labels state.
-Both are kept: one albedo for a whole region cannot reproduce both profiles (the albedo
-differs between a region's radii by more than the closure allows), and the twin scales each
-region's albedo profile by the brightness it measures on the real frame.
+Each profile measures the rings' brightness at a single geometry.  At another geometry,
+the brightness depends on the optical depth as well as the albedo, so one profile cannot
+fix both.  The two profiles see the same rings, one from the lit face and one from the
+unlit face.  In the renderer's single-scattering photometry
+(:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor`), the ratio of the
+unlit-face brightness to the lit-face brightness falls as the optical depth rises.  The
+pair of profiles therefore fixes both quantities.  At each radius, the builder finds the
+effective optical depth and the single-scattering albedo for which the photometry gives
+both measured brightnesses.  Each brightness is computed at its own profile's geometry, as
+stated in the product labels.
+
+The table keeps the albedo at each radius.  A single albedo for a whole region cannot
+reproduce both profiles, because the albedo varies across a region's radii by more than
+the closure allows.  The twin scales each region's albedo profile by a brightness factor
+measured on the real frame.
 
 The steps:
 
-1. Read each profile with ``pdstable``.  The labels name the table object ``SERIES``, which
-   ``pdstable`` does not read, so the label text is read with that word renamed ``TABLE``.
+1. Read each profile with ``pdstable``.  The labels name the table object ``SERIES``,
+   which ``pdstable`` does not read, so the label text is read with that word renamed
+   ``TABLE``.
 2. Register the dark profile to the lit one.  The same feature lies up to several km apart
    in the two profiles.  In windows of 1000 km that overlap by half, the dark profile is
-   shifted by up to 12 km to best match the lit profile's absolute radial gradient, and a
-   window whose best correlation is below 0.6 keeps a shift of zero.  The shift at each radius
-   is interpolated between the window centers.
-3. At each radius, search the optical depths of a fixed grid.  For each, the albedo is the
-   weighted least-squares value that fits both brightnesses (bounded to 0.05-4), and the
-   weights are the inverse variances of the profile noise, which each profile's
-   sample-to-sample scatter gives, plus 5 percent of the measured value.  Take the smallest
-   optical depth whose chi-square is within 0.5 of the minimum.  The dark side cannot tell
-   an optical depth above about 1.5 from a larger one, so a thick ring's value is the
-   smallest consistent one.
+   shifted by up to 12 km to best match the lit profile's absolute radial gradient.  A
+   window whose best correlation is below 0.6 keeps a shift of zero.  The shift at each
+   radius is interpolated between the window centers.
+3. At each radius, search a fixed grid of optical depths.  For each, the albedo is the
+   weighted least-squares value that fits both brightnesses, bounded to 0.05 through 4.
+   Each weight is the inverse variance of the profile's noise.  The noise combines the
+   profile's sample-to-sample scatter with 5 percent of the measured value.  Take the
+   smallest optical depth whose chi-square is within 0.5 of the minimum.  The unlit face
+   cannot separate an optical depth above about 1.5 from a larger one, so a thick ring
+   gets the smallest consistent value.
 
 The photometry uses the default asymmetry of the renderer's ring features.  The product
 labels' ``PHASE_ANGLE``, ``INCIDENCE_ANGLE``, and ``EMISSION_ANGLE`` give each profile's
-geometry; the dark profile's emission angle above 90 degrees marks the unlit face.
+geometry.  The dark profile's emission angle is above 90 degrees, which puts the observer
+on the unlit face.
 """
 
 from __future__ import annotations
@@ -82,7 +88,7 @@ OUT_FILE = REPO / 'src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv'
 LIT_LABEL = 'DATA/IS2_P0001_V01_KM004.LBL'
 DARK_LABEL = 'DATA/IS1_P0001_V01_KM004.LBL'
 
-#: The radial regions of the main rings that the closure report covers.
+#: The radial regions of the main rings covered by the closure report.
 REGIONS = SATURN_RING_REGIONS
 
 # Registration of the dark profile to the lit one.
@@ -103,11 +109,12 @@ _CHI_SQUARE_TIE = 0.5
 
 @dataclass(frozen=True)
 class Geometry:
-    """The viewing geometry that a profile's label states.
+    """The viewing geometry stated in a profile's label.
 
     Parameters:
         incidence_deg: The incidence angle, in degrees.
-        emission_deg: The emission angle, in degrees; above 90 is the unlit face.
+        emission_deg: The emission angle, in degrees.  Above 90 degrees, the observer
+            sees the unlit face.
         phase_deg: The phase angle, in degrees.
     """
 
@@ -142,11 +149,11 @@ class Profile:
 
     Parameters:
         label: The product's label file name.
-        radius_km: The sample radii.
+        radius_km: The sample radii, in km.
         i_over_f: The measured I/F at each radius.
         geometry: The label's viewing geometry.
         start_time: The label's start time.
-        interval_km: The label's sampling interval.
+        interval_km: The label's radial sampling interval, in km.
     """
 
     label: str
@@ -192,8 +199,8 @@ def register_dark(lit: Profile, dark: Profile) -> tuple[NDArrayFloatType, NDArra
         dark: The dark-side profile.
 
     Returns:
-        The dark I/F at each lit radius after the shift, and the shift (km) applied at each
-        radius: the dark profile is read at the radius plus the shift.
+        The dark I/F at each lit radius after the shift.  Then the shift applied at each
+        radius, in km; the dark profile is read at the radius plus the shift.
     """
     radius = lit.radius_km
     lit_gradient = np.abs(np.gradient(lit.i_over_f))
@@ -274,11 +281,11 @@ def invert(
 
 @dataclass(frozen=True)
 class Closure:
-    """How well the renderer's photometry of the packaged optical depth reproduces a profile.
+    """How well the photometry of the packaged optical depth reproduces one profile.
 
     Parameters:
         region: The region's name.
-        side: ``lit`` or ``dark``.
+        side: ``lit`` or ``dark``, the face seen by the profile.
         measured: The region's mean measured I/F.
         predicted: The renderer's mean I/F with the region's best single albedo.
         albedo: That albedo.
@@ -303,17 +310,18 @@ def closure(
 ) -> list[Closure]:
     """The residual of each region's profiles against the renderer's photometry of ``tau``.
 
-    The twin gives each region one albedo.  Here each region's albedo is the one value that
-    best fits both of its profiles together, weighted by the inverse square of each
-    profile's mean, so the residual is what a single albedo cannot reproduce.  With
-    ``albedo_at`` each radius takes its own albedo instead, which shows how well the
-    inversion itself fits.
+    By default, each region gets a single albedo, the value that best fits both of its
+    profiles together.  Each profile is weighted by the inverse square of its mean.  The
+    residual then shows how much a single albedo for the region fails to reproduce.  With
+    ``albedo_at``, each radius takes its own albedo instead, and the residual shows how
+    well the inversion itself fits.
 
     Parameters:
         tau: The packaged optical depth at ``radius_km``.
-        radius_km: The sample radii.
+        radius_km: The sample radii, in km.
         profiles: For each side name, the measured I/F at ``radius_km`` and its geometry.
-        albedo_at: The albedo at each radius, or None for one albedo for each region.
+        albedo_at: The albedo at each radius.  None, the default, fits a single albedo for
+            each region.
 
     Returns:
         One entry for each region and side.
@@ -366,9 +374,9 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         volume: The ``VG_2810`` volume directory.
 
     Returns:
-        The CSV text, the closure of the packaged optical depth at each profile's own
-        geometry with one albedo for each region, and the same with the packaged albedo at
-        each radius.
+        The CSV text, then two closure reports of the packaged optical depth at each
+        profile's own geometry.  The first fits a single albedo for each region, and the
+        second uses the packaged albedo at each radius.
     """
     lit = read_profile(volume / LIT_LABEL)
     dark = read_profile(volume / DARK_LABEL)

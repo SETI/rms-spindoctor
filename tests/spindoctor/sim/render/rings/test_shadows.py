@@ -104,10 +104,10 @@ def test_scene_sun_for_an_elevation_reaches_it() -> None:
 
 
 def test_scene_sun_for_an_elevation_reaches_it_off_axis() -> None:
-    """The scene Sun solved for a perspective view stands at the elevation that view draws.
+    """The scene Sun solved for a perspective view stands at the wanted elevation in that view.
 
-    A face-on ring whose center stands off the optical axis has a pole tilted toward the
-    camera's axes, so the solve for the on-axis view lands at a lower elevation.
+    The ring is face-on to the line of sight to its center, which lies off the optical
+    axis.  Its pole is therefore tilted from the optical axis.
     """
     view = RingProjection(90.0, 0.0, distance=500.0, axis_dv=200.0, axis_du=-150.0)
     illumination, phase = sun_for_ring_elevation(
@@ -125,11 +125,11 @@ def test_scene_sun_for_an_elevation_reaches_it_off_axis() -> None:
 
 
 def test_scene_sun_for_an_elevation_reaches_it_off_axis_orthographic() -> None:
-    """An orthographic solve inverts the turn the renderer makes for the center's offset.
+    """An orthographic solve undoes the turn made by the renderer for the center's offset.
 
-    The renderer lights an off-axis orthographic system with the boresight Sun turned by
-    :func:`body_light`, so the solved boresight Sun must turn into the Sun at the wanted
-    elevation.  A center 1000 pixels below the axis at 0.00006 rad per pixel turns the Sun 3.4 deg.
+    The renderer lights an off-axis orthographic system with the stated Sun turned to the
+    system's center (:func:`body_light`).  The solved Sun, once turned, must stand at the
+    wanted elevation.  The center lies 0.06 radians below the optical axis.
     """
     illumination, phase = sun_for_ring_elevation(
         opening_deg_obs=2.0,
@@ -147,12 +147,13 @@ def test_scene_sun_for_an_elevation_reaches_it_off_axis_orthographic() -> None:
     assert sun.elevation_deg == pytest.approx(2.0, abs=1e-9)
 
 
-def test_off_axis_orthographic_solve_keeps_an_attainable_boresight_phase() -> None:
-    """A phase angle both openings allow comes back as asked for a center off the axis.
+def test_off_axis_orthographic_solve_keeps_an_attainable_optical_axis_phase() -> None:
+    """An attainable phase angle at the optical axis comes back as asked, off the axis.
 
-    Both openings at 30 deg allow a phase angle from 0 to 120 deg.  A center 1000 pixels
-    off the axis at 0.0001 rad per pixel turns the Sun 5.7 deg, and the 40 deg asked for is
-    the boresight's, at the wanted elevation in the center's frame.
+    The center lies 0.1 radians off the optical axis.  The opening angle and the Sun's
+    elevation are both 30 degrees, and the 40 degrees asked for lies inside the range they
+    allow.  The solve returns 40 degrees, and the Sun, once turned to the center, stands
+    at the wanted elevation.
     """
     illumination, phase = sun_for_ring_elevation(
         opening_deg_obs=30.0,
@@ -326,11 +327,12 @@ def test_the_caster_looks_at_an_orthographic_planet_along_parallel_lines() -> No
 
 
 def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axis() -> None:
-    """A perspective view takes the Sun in the camera's frame, so a Sun toward the observer is at B.
+    """A Sun behind the observer stands at the opening angle in a perspective view.
 
-    The Sun is the direction from the ring center to the observer, stated in the camera's
-    frame (its illumination and phase angles are those of that vector).  The Sun then stands at
-    the observer's opening angle, whatever the ring center's offset from the optical axis.
+    The Sun lies along the direction from the ring center to the camera.  Its illumination
+    and phase angles are those of that direction in the camera frame, where a perspective
+    view reads them.  Its elevation then equals the opening angle toward the observer,
+    whatever the ring center's offset from the optical axis.
     """
     view = RingProjection(30.0, 20.0, distance=100.0, axis_dv=15.0, axis_du=-40.0)
     norm = math.sqrt(15.0**2 + 40.0**2 + 100.0**2)
@@ -346,11 +348,12 @@ def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axi
 
 
 def test_a_perspective_ring_takes_the_sun_along_the_axes_its_sight_rays_use() -> None:
-    """The Sun's elevation is its component along the pole of the camera-space axes.
+    """A perspective view reads the Sun's elevation along the ring pole of its sight rays.
 
-    An oblique node far off the axis turns those axes about the line of sight, away from the
-    frame seen along it: this Sun stands 3 degrees below the plane in that frame and 5 above
-    it along the axes the sight rays use.
+    Far off the optical axis and with an oblique node, these axes differ from the shortest
+    turn of the camera frame onto the line of sight to the center.  This Sun stands 5
+    degrees above the ring plane along the axes used by the sight rays.  Turned to the
+    center as a body's Sun is, it would stand 3 degrees below the plane.
     """
     view = RingProjection(10.0, -45.0, distance=1.0e4, axis_dv=0.0, axis_du=1.0e4)
     sun = ring_sun(

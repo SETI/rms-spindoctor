@@ -53,7 +53,9 @@ _PLANTED_OFFSET = (5.0, -3.0)
 # camera (step 2's measurement), and the navigator's star fit adds its own noise on a
 # noiseless frame well below that, so the planted offset must be recovered within 0.1 px.
 _RECOVERY_TOLERANCE_PX = 0.1
-#: Ring edges recover less exactly than stars: the catalog's edges are fitted to a km.
+#: How far, in pixels, a ring twin's navigated offset may lie from the planted one.  Ring
+#: edges recover the offset less exactly than stars, since the catalog's edges are fitted
+#: to about a km.
 _RING_RECOVERY_TOLERANCE_PX = 1.0
 
 
@@ -264,7 +266,7 @@ def test_the_planted_offset_widens_the_inventory() -> None:
 def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Jupiter's main ring in view is named, though the packaged configuration has no catalog."""
+    """Jupiter's main ring in view is listed, though the configuration lacks its catalog."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([125000.0]))
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert 'JUPITER' not in DEFAULT_CONFIG.sky.rings.ring_features
@@ -276,7 +278,7 @@ def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
 def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame of Jupiter whose ring plane is in view only past the ring limit lists nothing."""
+    """A frame of Jupiter that sees its ring plane only past the ring limit gets an empty list."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]
@@ -285,7 +287,7 @@ def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
 def test_the_ring_samples_are_read_where_the_planted_offset_puts_the_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The pixel q of the frame shows the pointing's prediction at q - d, so q - d is sampled."""
+    """The twin's pixel q shows the pointing's prediction at q - d, so q - d is sampled."""
     monkeypatch.setattr(twin, '_RING_SAMPLE_STEP_PX', 8)
     obs = SimpleNamespace(fov=FlatFOV((1.0e-3, 1.0e-3), (32, 32)))
     plain = twin._ring_sample_meshgrid(obs, (0.0, 0.0))  # type: ignore[arg-type]
@@ -306,7 +308,7 @@ def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
 def test_saturn_rings_without_a_configured_catalog_are_undrawn_with_the_reason(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A configuration that omits Saturn's ring catalog draws no rings and says why."""
+    """Without Saturn's ring catalog, the twin leaves out every ring and lists the reason."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0]))
     config = SimpleNamespace(sky=SimpleNamespace(rings=SimpleNamespace(ring_features={})))
     obs = SimpleNamespace(closest_planet='Saturn')
@@ -430,7 +432,7 @@ def test_a_bodyless_twin_states_the_spacecrafts_sun_distance(
 def test_rings_seen_with_saturn_behind_the_camera_are_undrawn_with_the_reason(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A planet whose center has a negative camera-frame Z is not drawn, and the rings say why."""
+    """A planet behind the camera is not drawn, and the undrawn list gives the reason."""
     monkeypatch.setattr(
         twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
     )
@@ -792,14 +794,15 @@ def test_a_ring_twin_draws_its_planet_though_the_planet_is_off_the_detector(
 def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     ring_twin: tuple[Any, twin.TwinScene],
 ) -> None:
-    """The opening read from oops's ring frame is the planet's own sub-observer latitude.
+    """The opening angle read from oops's ring frame is the planet's own sub-observer latitude.
 
-    The ring pole of Saturn is the planet's pole, so the two readings of the same angle agree
-    to 5 millidegrees: the plane through oops's ring points differs from oops's pole by tens of
-    microradians.  The planet's turn about the line of sight does not agree: the planet's
-    own observer frame carries the optical axis onto the sight by the shortest turn, and the
-    ring plane's node does not, so the two differ by the turn between the conventions, which
-    grows with the planet's distance from the axis.
+    Saturn's ring pole is the planet's pole, so the two readings of the angle agree to 5
+    millidegrees.  The residual comes from the plane through oops's ring points, which
+    differs from oops's pole by tens of microradians.  The planet's rotation about the
+    line of sight is not compared.  The planet's observer frame carries the optical axis
+    onto the line of sight by the shortest turn, and the ring plane's node does not.  The
+    two conventions differ by a turn that grows with the planet's distance from the
+    optical axis.
     """
     real, written = ring_twin
     flat = FlatCamera.of_scene(written.scene)
@@ -810,8 +813,8 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
 
 #: The radii of the Encke gap's edges, from the navigator's ring catalog, in km.
 _ENCKE_EDGES_KM = (133423.23793, 133744.84)
-#: How far a catalog edge the twin draws may lie from the production ring model's, in pixels.
-#: Set before the first measurement.
+#: How far a catalog edge the twin draws may lie from the production ring model's, in
+#: pixels.  Set before the first measurement.
 _EDGE_PLACEMENT_TOLERANCE_PX = 0.1
 
 
@@ -829,14 +832,14 @@ class _EdgeMeasurement:
 
     @property
     def kept(self) -> int:
-        """The number of rows the measurement kept."""
+        """The number of rows kept by the measurement."""
         return len(self.residuals)
 
 
 def _clip_level(scene: dict[str, Any], real: Any) -> Any:
-    """The value a clipped pixel of the scene's render reads, in the frame's units, per pixel.
+    """The value read by a clipped pixel of the scene's render, in the frame's units, per pixel.
 
-    A pixel clips at the full well or at the ADC ceiling, whichever is lower, and a
+    A pixel clips at the full well or at the ADC ceiling, whichever is lower.  A
     calibrated frame maps that DN to I/F as the render does.
     """
     dp = resolve_render_settings(parse_scene(scene)).detector
@@ -860,17 +863,17 @@ def _edge_residuals_px(
 ) -> _EdgeMeasurement:
     """Where the rendered edge crosses its half level, as pixels from the model's radius.
 
-    For each row (``axis`` 1) or column (``axis`` 0) the crossing of the half level between
-    the edge's two sides is found by linear interpolation, the model's radius is read there,
-    and its difference from the edge's radius is converted to pixels by the local gradient.
+    Each row (``axis`` 1) or column (``axis`` 0) gives one residual.  The crossing of the
+    half level between the edge's two sides is found by linear interpolation.  The model's
+    radius is read at the crossing, and its difference from the edge's radius is converted
+    to pixels by the local gradient.
 
-    A row whose stretch around the edge holds a pixel at ``clip_level`` (an array shaped
-    like the image, the value a clipped pixel reads there) is dropped, and
-    counted in ``clipped``.  The detector clips a bright plateau at the full well or the ADC
-    ceiling, so the half of the clipped plateau is reached short of the edge's true half
-    level and the crossing moves outward (+0.4 px on a bright Keeler outer edge, +0.003 px
-    at a low albedo); a clipped row does not measure where the edge was drawn.  The
-    measurement reports the rows it kept in ``kept``.
+    The detector clips a bright plateau at the full well or the ADC ceiling.  The half
+    level of a clipped plateau is lower than the edge's true half level, so the crossing
+    moves outward, and the row does not measure where the edge was drawn.  A row is
+    therefore dropped, and counted in ``clipped``, when a pixel near the edge reaches
+    ``clip_level``.  That array has the image's dimensions and holds the value read by a
+    clipped pixel.  On a bright Keeler outer edge, clipping moves the crossing by +0.4 px.
     """
     gradient = np.gradient(radius_km, axis=axis)
     residuals: list[float] = []
@@ -962,8 +965,9 @@ def ring_edge_placement(
 ) -> dict[float, _EdgeMeasurement]:
     """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame.
 
-    The twin is the zero-offset twin with only its A sheet and catalog gaps, no stars, no
-    PSF, and no noise.  The model's radius is oops's ring radius at the real frame's pixels.
+    The twin is the zero-offset twin cut down to its A sheet and catalog gaps, without
+    stars, PSF, or noise.  The model's radius is oops's ring radius at the real frame's
+    pixels.
     """
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
@@ -1004,7 +1008,8 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     """On a frame 57 km per pixel across, a flat sheet puts both edges within 0.1 px.
 
     The sheet is one level, so the table's own structure beside the gap does not move the
-    edge the measurement reads.  The frame is ``N1747232897``, the main rings in view whole.
+    edge the measurement reads.  The frame is ``N1747232897``, the main rings in view
+    whole.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)

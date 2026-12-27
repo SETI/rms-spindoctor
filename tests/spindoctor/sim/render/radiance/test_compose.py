@@ -183,12 +183,12 @@ def test_the_bodies_and_rings_layers_sum_to_the_composite() -> None:
 def test_a_ring_system_takes_the_light_of_a_body_at_its_center(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The system's Sun is turned for the center's offset from the boresight, as a body's is."""
+    """The ring system asks for the Sun seen from its center, as a body there does."""
     calls: list[dict[str, float]] = []
     real_light = lighting.body_light
 
     def spy(illumination: float, phase: float, **keys: float) -> tuple[float, float]:
-        """Record the offsets the ring asks the light for."""
+        """Record the offsets passed in for the ring system's light."""
         calls.append(keys)
         return real_light(illumination, phase, **keys)
 
@@ -200,10 +200,10 @@ def test_a_ring_system_takes_the_light_of_a_body_at_its_center(
     assert calls[0]['rad_per_px'] > 0.0
 
 
-def test_a_ring_system_off_the_boresight_keeps_the_stated_phase_for_its_photometry(
+def test_a_ring_system_off_the_optical_axis_keeps_the_stated_phase_for_its_photometry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The Sun is turned for the center, but the phase function takes the stated phase."""
+    """The Sun is turned to the center, and the phase function takes the stated phase angle."""
     seen: list[dict[str, Any]] = []
 
     def spy(*args: Any, **keys: Any) -> Any:
@@ -222,10 +222,10 @@ def test_a_ring_system_off_the_boresight_keeps_the_stated_phase_for_its_photomet
     assert seen[0]['phase_angle_deg'] != pytest.approx(50.0, abs=1e-3)
 
 
-def test_a_perspective_ring_system_takes_the_boresights_sun(
+def test_a_perspective_ring_system_takes_the_stated_sun(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A perspective view finds the Sun in the camera's frame, so the stated Sun is passed."""
+    """A perspective view reads the Sun in the camera frame, so it gets the stated angles."""
     seen: list[dict[str, Any]] = []
 
     def spy(*args: Any, **keys: Any) -> Any:

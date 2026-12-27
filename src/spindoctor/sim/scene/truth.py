@@ -973,12 +973,14 @@ def _check_ring_planet(scene: Scene) -> None:
     """Refuse a ring system without a planet, and a planet that does not sit where it puts it.
 
     The planet's shadow on the rings and the rings' shadow on the planet are cast in the
-    ring frame, around the ring system's center, so the ring system's planet is
-    an ellipsoid body at that center and range, with its pole on the ring pole (its
-    sub-observer latitude the opening angle toward the observer, and its in-plane
-    rotation the turn that puts its pole on the ring pole, which is 180 degrees minus the node
-    angle on the optical axis and in an orthographic drawing), an equator that is a circle
-    (``semi_c_km`` equal to ``semi_b_km``).
+    ring frame, around the ring system's center.  The ring system's planet is therefore an
+    ellipsoid body at that center and range, with a circular equator (``semi_c_km`` equal
+    to ``semi_b_km``) and its pole on the ring pole.  Two keys put the pole there.  The
+    sub-observer latitude equals the opening angle toward the observer.  The in-plane
+    rotation ``rotation_z`` is 180 degrees minus the node angle in an orthographic drawing
+    and for a center on the optical axis.  A perspective drawing of a center off the axis
+    takes the rotation given by
+    :func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`.
 
     Parameters:
         scene: The scene.
@@ -1091,8 +1093,9 @@ def _check_ring_planet(scene: Scene) -> None:
     )
     perspective = ring_planet_rotation_z_deg(projection)
     mode = value_or(scene.camera_projection, 'auto')
-    # Off the optical axis the two drawings carry the pole differently, and an automatic
-    # scene draws in either, so it takes either.
+    # Off the optical axis, the two drawings turn the pole differently.  A scene whose
+    # camera projection is automatic may be drawn either way, so it accepts either
+    # rotation.
     accepted = {'orthographic': [orthographic], 'perspective': [perspective]}.get(
         mode, [orthographic, perspective]
     )

@@ -175,8 +175,8 @@ def write_twin(
             real_frame,
             config=config,
             planted_offset_vu=offset,
-            # Without a record the real frame's pointing error is unknown, and the ring
-            # brightness fit leaves wider margins.
+            # Without a navigation record, the real frame's pointing error is unknown, and
+            # the ring brightness fit keeps wider margins around rings and bodies.
             planted_offset_known=pointing_source is not None and reason is None,
         )
         for note in twin.notes:

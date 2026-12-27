@@ -1,48 +1,53 @@
-"""The brightness of each region of Saturn's rings in a simulated twin, measured on the real frame.
+"""The brightness of each region of Saturn's rings in a twin, measured on the real frame.
 
-The twin's ring sheets carry the optical depth and the albedo profile of the packaged table,
-and the renderer turns both into brightness at the frame's own geometry (see
-:mod:`spindoctor.sim.twin_rings`).  The brightness factor of a region, the factor that scales
-its albedo profile, is measured on the real frame, through the twin's own scene, in the real
-frame's own units:
+The twin's ring sheets carry the optical depth and the albedo profile of the packaged
+table.  The renderer turns both into brightness at the frame's own geometry (see
+:mod:`spindoctor.sim.twin_rings`).  Each region's brightness factor scales its albedo
+profile.  The factor is measured on the real frame, through the twin's own scene, in the
+real frame's own units.
 
-1. A model scene is the twin's scene without its stars, with the camera's optics (its PSF)
-   and no noise, cosmic rays, or artifacts, and with every region at a factor of 1, which is
-   the packaged albedo profile as it is.  It is drawn through the twin's camera map, so the
-   planted pointing error lands in the model as it does in the twin.  A second drawing
-   leaves the rings out.  Both are in the units that the real camera's frame holds, whatever
-   those are, because they come through the same detector chain.
-2. The renderer is linear in the albedo, so the ratio of the real frame to the model, taken
-   over the region's clean pixels, is the region's factor.  It is fitted through the origin
-   with Tukey biweight weights, after the real frame's background is removed.  The background
-   is the median of the real frame over its empty sky: the pixels at least the pointing margin
-   from any ring or body that the model draws.  The model's bodies are found against a third
-   drawing with no body and no ring system, the camera's own blank sky, so a planet that fills
-   most of the frame is not read as sky.  A frame with fewer than ``MIN_CLEAN_PIXELS`` of
-   empty sky, one that rings fill, takes each region's background from the blank-sky drawing
-   instead: its median over the region's pixels.  That background is the model's, so the real
-   frame's own unmodeled offset stays in the factor.
-3. A pixel is clean when it is in the region, is finite in the real frame, is not a
-   point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
-   every body and of the planet's disc, wings and all (the drawing without rings is above 1
-   percent of the rings' median), is below the detector's ceiling in the model and in the
-   real frame, has a model of at least 5 percent of the region's largest, and lies at least
-   ``BOUNDARY_MARGIN_PX`` pixels from the region's radial boundaries and from any pixel of the
-   region that fails the model floor.  The margin when the frame has no navigation
-   record is :data:`UNKNOWN_OFFSET_MARGIN_PX`, since the pointing error is then unknown.
-4. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels in at least
-   ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM`` with at least ``MIN_BIN_PIXELS`` each.
-   A region that is not measured is not drawn, and the reason is returned.  The model of
-   the first pass draws every region.  When a region in view is not measured, the measured
-   regions are drawn alone and fitted once more, since the sheet beside an omitted region
-   differs from the first pass's, and a region that this second pass cannot measure is dropped.
+1. The model scene is the twin's scene without its stars, noise, cosmic rays, or
+   artifacts.  It keeps the camera's PSF, and it draws every region at a factor of 1, the
+   packaged albedo profile as it is.  The model is drawn through the twin's camera map, so
+   the planted pointing error moves it as it moves the twin.  A second drawing leaves the
+   rings out.  Both drawings pass through the same detector chain as the twin, so they are
+   in the real frame's units.
+2. The renderer's brightness is proportional to the albedo.  The region's factor is
+   therefore the ratio of the real frame to the model over the region's clean pixels.  The
+   ratio is fitted through the origin with Tukey biweight weights, after the real frame's
+   background is removed.
+3. The background is the median of the real frame over its empty sky.  Empty sky lies at
+   least the pointing margin from every ring region in view and from every body.  A third
+   drawing, of the camera's blank sky without bodies or rings, locates the bodies.  A
+   planet that fills most of the frame is then not mistaken for sky.  A frame filled by
+   rings may have fewer than ``MIN_CLEAN_PIXELS`` pixels of empty sky.  Each region then
+   takes its background from the blank-sky drawing, as the median over the region's
+   pixels.  That background is the model's, so the real frame's own unmodeled offset stays
+   in the factor.
+4. A clean pixel lies in the region and is finite in the real frame.  It is not a
+   point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
+   including the planet's disc and its wings.  It is below the detector's clip level in
+   the model and in the real frame.  Its model value is at least 5 percent of the region's
+   largest.  It lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial
+   boundaries and from any pixel of the region below that 5 percent floor.  Without a
+   navigation record, the pointing error is unknown, and the margin is
+   :data:`UNKNOWN_OFFSET_MARGIN_PX`.
+5. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels.  They must
+   fill at least ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM``, each holding at
+   least ``MIN_BIN_PIXELS``.  A region that is not measured is not drawn, and the reason
+   is returned.
+6. The first pass draws every region in the model.  The sheet beside an omitted region
+   differs from the first pass's.  So when a region in view is not measured, the measured
+   regions are drawn alone and fitted a second time.  A region that fails the second pass
+   is dropped.
 
 The minimums were fixed before any frame was measured.
 
-Known biases: the planet's stray light in the real frame is read as ring brightness, and the
-twin then adds its own on top.  The brightness of a region is one number, so the geometry
-dependence that the single-scattering photometry does not carry is absorbed into the level
-and not the structure within the region.
+The measurement has two known biases.  The planet's stray light in the real frame is read
+as ring brightness, and the twin then adds its own stray light on top.  A region's
+brightness is one number, so any dependence on geometry beyond the single-scattering
+photometry goes into the region's level.  It does not change the structure within the
+region.
 """
 
 from __future__ import annotations
@@ -86,26 +91,30 @@ __all__ = [
 
 #: The fewest clean pixels a region needs to be measured.
 MIN_CLEAN_PIXELS = 500
-#: A region's clean pixels must fill this many radial bins of :data:`RADIAL_BIN_KM`, each
-#: with at least :data:`MIN_BIN_PIXELS`, so that a single ring edge cannot give a mean.
+#: The fewest radial bins a region's clean pixels must fill, so that the pixels along a
+#: single ring edge cannot give a region's factor.
 MIN_RADIAL_BINS = 2
+#: The width of a radial bin, in km.
 RADIAL_BIN_KM = 20.0
+#: The fewest clean pixels a radial bin needs to count as filled.
 MIN_BIN_PIXELS = 50
-#: How far a clean pixel lies from a region's boundary, in pixels, when the frame's
-#: navigation record gives the pointing error.
+#: The smallest distance, in pixels, from a clean pixel to a region's boundary, when the
+#: frame's navigation record gives the pointing error.
 BOUNDARY_MARGIN_PX = 3
-#: The margin, in pixels, when the pointing error is unknown and the model may sit that far
-#: from the real frame.
+#: The margin, in pixels, when the pointing error is unknown.  The model may then sit this
+#: far from the real frame.
 UNKNOWN_OFFSET_MARGIN_PX = 25
-#: The smallest model brightness, as a fraction of the region's largest, a clean pixel has.
+#: The smallest model brightness of a clean pixel, as a fraction of the region's largest.
 MODEL_FLOOR_FRACTION = 0.05
-#: A model of the frame without rings above this fraction of the rings' median brightness is
-#: a body's light.
+#: A pixel belongs to a body when the bodies' light there exceeds this fraction of the
+#: rings' median brightness.  The bodies' light is the drawing without rings less the
+#: blank sky.
 _BODY_FRACTION = 0.01
-#: A model of the frame below this fraction of the rings' median brightness is empty sky, from
-#: which the real frame's background is read.
+#: A pixel is empty sky when the model's rings and bodies there are below this fraction of
+#: the rings' median brightness.  The real frame's background is read from empty sky.
 _BACKGROUND_FRACTION = 1.0e-3
-#: The sigma, over the local 5 by 5 median, beyond which a real pixel is a point-like outlier.
+#: The sigma, over the local 5 by 5 median, beyond which a real pixel is a point-like
+#: outlier.
 _OUTLIER_SIGMA = 5.0
 #: A point-like pixel also exceeds its local median by this fraction of it.
 _OUTLIER_FRACTION = 0.5
@@ -113,7 +122,8 @@ _TUKEY_C = 4.685
 _TUKEY_ITERATIONS = 50
 #: A pixel at or above this fraction of the detector's ceiling is saturated.
 _SATURATION_FRACTION = 0.999
-#: The factor of the model scene's rings, which the fit divides out.
+#: The brightness factor of every region in the model scene.  The fitted scale times this
+#: factor is the region's factor.
 _REFERENCE_FACTOR = 1.0
 
 
@@ -133,7 +143,7 @@ class RingBrightness:
 
 
 def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
-    """The factor that scales a model to data, through the origin, with Tukey biweight weights.
+    """The factor that scales a model to data, fitted through the origin with Tukey weights.
 
     Parameters:
         observed: The data.
@@ -142,9 +152,10 @@ def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
     Returns:
         The factor ``k`` of ``observed ~ k * model``.
     """
-    # The start is the median of the ratios, which a minority of outliers does not move.  A
-    # residual scale of zero, as a quantized plateau gives, then ends the fit at the majority's
-    # factor, where a least-squares start would keep the outliers' pull.
+    # The fit starts from the median of the ratios, which is robust to a minority of
+    # outliers.  A quantized plateau can give a residual scale of 0, which ends the fit at
+    # once.  The fit then ends at the majority's factor, where a least-squares start would
+    # keep the outliers' pull.
     scale = float(np.median(observed / model))
     for _ in range(_TUKEY_ITERATIONS):
         residual = observed - scale * model
@@ -174,13 +185,13 @@ def fit_region(
 
     Parameters:
         observed: The real frame, with its background removed.
-        model: The model of the region at a factor of :data:`_REFERENCE_FACTOR`.
-        radius_km: The ring-plane radius of each pixel.
+        model: The model's ring brightness, drawn at a factor of :data:`_REFERENCE_FACTOR`.
+        radius_km: The ring-plane radius of each pixel, in km.
         clean: The region's clean pixels.
 
     Returns:
-        The factor, or None; the number of clean pixels; and the reason when there is no
-        factor.
+        The factor, or None when the region cannot be measured.  Then the number of clean
+        pixels.  Last, a message explaining the failure, or None when the factor is given.
     """
     count = int(clean.sum())
     if count < MIN_CLEAN_PIXELS:
@@ -221,8 +232,9 @@ def _erode(mask: NDArrayBoolType, pixels: int) -> NDArrayBoolType:
 def _outliers(image: NDArrayFloatType) -> NDArrayBoolType:
     """The point-like pixels of the real frame: stars and cosmic rays, grown by two pixels.
 
-    A pixel is point-like when it exceeds its 5 by 5 median by more than 5 sigma, the sigma
-    taken from the whole frame's scatter about that median, and by more than half the median.
+    A pixel is point-like when it exceeds the median of its 5 by 5 neighborhood by more
+    than 5 sigma, and by more than half that median.  The sigma is the whole frame's
+    robust scatter about the local medians.
     """
     finite = np.isfinite(image)
     filled = np.where(finite, image, 0.0)
@@ -242,17 +254,17 @@ def _ring_radius_map(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The ring-plane radius at each pixel of the real frame, and its gradient in km per pixel.
 
-    The pixel ``q`` of the frame shows what the SPICE pointing predicts at ``q - d`` for the
-    planted offset ``d``, so the radius is read there.
+    The twin's pixel ``q`` shows what the SPICE pointing predicts at ``q - d``, where
+    ``d`` is the planted offset.  The radius is therefore read at ``q - d``.
 
     Parameters:
         obs: The real observation.
         planet: The ring planet's name.
-        planted_offset_vu: The ``(dv, du)`` offset.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
-        The radius of each pixel (NaN where the pixel does not look at the ring plane), and
-        the magnitude of its gradient.
+        The radius of each pixel in km, NaN where the pixel misses the ring plane.  Then
+        the magnitude of the radius's gradient, in km per pixel.
     """
     rows, cols = (int(n) for n in obs.data_shape_vu)
     v, u = np.mgrid[0:rows, 0:cols].astype(np.float64)
@@ -273,12 +285,13 @@ def _clip_levels(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType | None]:
     """The levels at which the model and the real frame clip, in the frame's own units.
 
-    The model clips at the lower of the detector's full well, with the bias, and the ADC
-    ceiling (see :mod:`spindoctor.sim.render.detector.chain`), mapped through the frame's
-    calibration when the frame is in I/F.  A raw-DN real frame clips at the level its own
-    readout mode and gain state give (:meth:`ObsSnapshotInst.saturation_level`).  A
-    calibrated real frame has no fixed level of its own: the twin's calibration is the one
-    that frame went through, so it clips where the model does.
+    The model clips at the ADC ceiling (see :mod:`spindoctor.sim.render.detector.chain`).
+    A CCD clips at its full well plus the bias when that is lower.  When the frame is in
+    I/F, the level is mapped through the frame's calibration.  A raw-DN real frame clips
+    at the level set by its own readout mode and gain state
+    (:meth:`ObsSnapshotInst.saturation_level`).  A calibrated real frame has no fixed
+    level of its own.  It went through the same calibration as the twin, so it clips where
+    the model does.
 
     Parameters:
         obs: The real observation.
@@ -286,8 +299,8 @@ def _clip_levels(
         shape_vu: The frame's shape.
 
     Returns:
-        The model's level at each pixel, scaled by :data:`_SATURATION_FRACTION`, and the real
-        frame's, or None when the camera states no level.
+        The model's level at each pixel, then the real frame's, or None when the camera
+        does not state one.  Both are scaled by :data:`_SATURATION_FRACTION`.
     """
     ceiling = detector.saturation_dn
     if detector.detector_model == 'ccd':
@@ -307,17 +320,19 @@ def _clip_levels(
 def _model_scene(
     scene: Mapping[str, Any], rings: dict[str, Any] | None, ring_epoch: float | None = None
 ) -> dict[str, Any]:
-    """The twin's scene made into a model for the fit: no stars or noise, with the PSF.
+    """The twin's scene made into a model for the fit, without stars or noise.
+
+    The model keeps the camera's PSF and leaves out every other artifact.
 
     Parameters:
         scene: The twin's scene.
-        rings: The scene's ring features at the reference factor, or None to leave the rings
-            out.
-        ring_epoch: The ring catalog's epoch, in TDB seconds, which the twin's scene takes
-            for its rings, or None to leave the scene's own.
+        rings: A mapping whose ``features`` entry holds the ring features at the reference
+            factor, or None to leave the rings out.
+        ring_epoch: The ring catalog's epoch, in TDB seconds, as used by the twin's scene.
+            None, the default, keeps the scene's own epoch.
 
     Returns:
-        The model scene, without the faint stars of a ``sky_counts`` block either.
+        The model scene.  The faint stars of a ``sky_counts`` block are left out too.
     """
     model = copy.deepcopy(dict(scene))
     model['stars'] = []
@@ -333,7 +348,7 @@ def _model_scene(
 
 
 def _sky_scene(scene: Mapping[str, Any], ring_epoch: float) -> dict[str, Any]:
-    """The model scene with no body and no ring system: the camera's own blank-sky drawing.
+    """The model scene without bodies or rings, which draws the camera's own blank sky.
 
     Parameters:
         scene: The twin's scene.
@@ -361,20 +376,21 @@ def _fit_pass(
     config: Config,
     catalog_longitude_deg: float = 0.0,
 ) -> RingBrightness:
-    """Fit the brightness factor of each of the regions on the real frame, drawn alone.
+    """Fit each region's brightness factor on the real frame, with a model of those regions.
 
     Parameters:
         obs: The real observation.
         scene: The twin's scene with its ring plane and planet, and without ring features.
-        regions: The regions the model draws, and so the regions that are fitted.
+        regions: The regions drawn in the model, which are the regions fitted.
         planet: The ring planet's name.
         time: The scene's time, in TDB seconds.
-        radii_km: The innermost and outermost ring-plane radius of the view.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error.
+        radii_km: The innermost and outermost ring-plane radius of the view, in km.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
         offset_known: Whether the offset is the frame's navigated one.  When it is not, the
             model may sit far from the real frame, and the margins grow.
         config: The configuration.
-        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
+            in degrees.  The default is 0.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.
@@ -395,24 +411,24 @@ def _fit_pass(
     ).detector
     real = np.asarray(obs.data, dtype=np.float64)
     shape_vu = (int(real.shape[0]), int(real.shape[1]))
-    # A pixel that carries the camera's missing-data marker was not read.
+    # A pixel holding the camera's missing-data marker was not read.
     read = np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker())
     radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
     margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
     ring_signal = with_rings - without_rings
     positive = ring_signal[ring_signal > 0.0]
     median_signal = float(np.median(positive)) if positive.size else 0.0
-    # The camera's blank-sky drawing is what the model holds where nothing is drawn, so the
-    # light of the bodies is the drawing without rings less it.  A planet that covers most of
-    # the frame leaves that light intact, where a median of the drawing would read the planet.
+    # The blank-sky drawing holds the model's level away from the rings and bodies.  The
+    # bodies' light is the drawing without rings less the blank sky.  A median of the
+    # drawing would mistake a planet covering most of the frame for sky.
     blank_sky, _meta = render_navigated_frame(_sky_scene(scene, built.ring_epoch), obs)
     body_light = without_rings - blank_sky
     bodies = _dilate(body_light > _BODY_FRACTION * median_signal, margin)
     # The real frame's pointing may differ from the model's by the margin, so a pixel near
     # the modeled rings or bodies may hold their light.
     quiet = _BACKGROUND_FRACTION * median_signal
-    # The sky is read away from every region in view, drawn or not: a region the pass leaves
-    # out still lights the real frame, so its pixels are not sky.
+    # Empty sky lies away from every region in view, drawn in this pass or not.  A region
+    # left out of the pass lights the real frame all the same.
     sky_signal = ring_signal
     if tuple(regions) != tuple(SATURN_RING_REGIONS):
         every = ring_features_for_view(
@@ -429,10 +445,11 @@ def _fit_pass(
     drawn = _dilate((sky_signal > quiet) | (body_light > quiet), margin)
     empty = ~drawn & read
     empty &= ~_outliers(real)
-    # The real frame's background is its detector pedestal and its sky, which the model's
-    # difference of drawings does not carry.  A frame that rings fill has too little empty sky
-    # to read it from, and each region then takes the blank-sky drawing's level as its
-    # background: the real frame's own offset from the model stays in the factor.
+    # The real frame's background is its detector pedestal and its sky.  The difference of
+    # the model's drawings leaves both out.  A frame filled by rings has too little empty
+    # sky to read the background from.  Each region then takes the blank-sky drawing's
+    # level as its background, and the real frame's own offset from the model stays in the
+    # factor.
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
     # A pixel at the detector's clip level in either frame does not scale with the albedo.
     model_level, real_level = _clip_levels(obs, detector, shape_vu)
@@ -456,14 +473,15 @@ def _fit_pass(
             sky_pixels = blank_sky[in_region & read]
             level = float(np.median(sky_pixels)) if sky_pixels.size else 0.0
         observed = real - level
-        # A pixel within the margin of a radial boundary: the distance in km over the km per
-        # pixel there.
+        # The distance in pixels to each radial boundary is the distance in km divided by
+        # the km per pixel there.
         away = (radius - low) / safe_gradient >= margin
         away &= (high - radius) / safe_gradient >= margin
         model = np.where(inside, ring_signal, 0.0)
         top = float(model.max()) if inside.any() else 0.0
-        # The model floor is eroded on the region's own pixels, so that the pixels the data
-        # exclude (outliers, bad pixels, bodies) do not widen by the margin a second time.
+        # The model floor is eroded on the region's own pixels.  Pixels excluded by the
+        # data, such as outliers, bad pixels, and bodies, then do not widen by the margin
+        # twice.
         bright = in_region & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
         clear = _erode(bright, margin)
         clean = clear & away & inside
@@ -490,12 +508,13 @@ def measure_ring_factors(
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
-    The first pass draws every region.  The twin draws only the regions that are measured, and
-    the sheet beside an omitted region is not the one that the first pass drew (the Huygens gap
-    of the Cassini Division reaches into the B ring), so when some region in view is not
-    measured, the measured regions are drawn alone and fitted once more.  That pass reads the
-    real frame's sky away from every region, the omitted ones included.  A region that the
-    second pass cannot measure is dropped, and its reason names the pass.  There is no third
+    The first pass draws every region.  The twin draws only the measured regions.  The
+    sheet beside an omitted region differs from the sheet drawn in the first pass.  For
+    example, the window of the Huygens gap, in the Cassini Division, reaches into the B
+    ring.  So when a region in view is not measured, the measured regions are drawn alone
+    and fitted a second time.  That pass reads the real frame's sky away from every
+    region, omitted regions included.  A region that fails the second pass is dropped, and
+    its reason states that the second pass failed it.  The fit stops after the second
     pass.
 
     Parameters:
@@ -503,12 +522,13 @@ def measure_ring_factors(
         scene: The twin's scene with its ring plane and planet, and without ring features.
         planet: The ring planet's name.
         time: The scene's time, in TDB seconds.
-        radii_km: The innermost and outermost ring-plane radius of the view.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error.
+        radii_km: The innermost and outermost ring-plane radius of the view, in km.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
         offset_known: Whether the offset is the frame's navigated one.  When it is not, the
             model may sit far from the real frame, and the margins grow.
         config: The configuration.
-        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
+            in degrees.  The default is 0.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.

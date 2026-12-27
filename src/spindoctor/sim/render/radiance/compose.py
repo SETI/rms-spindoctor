@@ -441,20 +441,26 @@ def _place_ring_system(
 ) -> RingSystemMaps | None:
     """Place the ring system on the render grid and render its per-pixel maps.
 
-    The pointing error places the system's center as it places a body's, the
-    parallax taken at the system's range (see
-    :meth:`~spindoctor.sim.render.roll.Pointing.place`), and the roll adds to the node
-    angle, which turns the whole projected pattern.  A perspective view looks at the
-    ring center along the line of sight through its stated position turned by the
-    roll, which turns the frame about the optical axis; the planted offset and the
-    parallax move the drawn system as they move every other object, so the system
-    predicted by the navigator and the one drawn differ by the planted pointing alone.
-    The scene's Sun lights the system, turned by the roll as a body's light is, and the
-    system's planet casts its shadow on it, along the lines of sight the view draws.  The
-    Sun is turned for the system's center, as a body's is, for its direction in the ring
-    frame: its elevation above the ring plane, the lit face, and the shadow.  The phase
-    function takes the scene's stated phase angle, since the visible ring pixels lie
-    near the boresight and not at the center.
+    The pointing error places the system's center as it places a body's, the parallax
+    taken at the system's range (see :meth:`~spindoctor.sim.render.roll.Pointing.place`),
+    and the roll adds to the node angle, which turns the whole projected pattern.  A
+    perspective view looks at the ring center along the line of sight through its stated
+    position turned by the roll, which turns the frame about the optical axis; the planted
+    offset and the parallax move the drawn system as they move every other object, so the
+    system predicted by the navigator and the one drawn differ by the planted pointing
+    alone.  The scene's Sun lights the system, and the roll turns the Sun's direction as
+    it turns a body's light.  The system's planet casts its shadow on the rings, along the
+    line of sight through each pixel.
+
+    The scene states the Sun's illumination angle and phase angle at the optical axis.  An
+    orthographic drawing treats the whole system as one object at its center.  It
+    therefore lights the system with the Sun direction seen by a body at that center
+    (:func:`~spindoctor.sim.shared.lighting.body_light`).  A perspective drawing works in
+    the camera frame, where the stated angles give the Sun's direction directly.  In
+    either drawing, the Sun's direction fixes its elevation above the ring plane, the lit
+    face, and the planet's shadow.  The phase function of the ring brightness takes the
+    stated phase angle in both drawings.  The visible ring pixels lie near the optical
+    axis, while the system's center may lie far outside the frame.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.
@@ -480,10 +486,10 @@ def _place_ring_system(
     sun = scene.sun
     illumination_deg = 0.0 if sun is None else float(declared_value(sun, 'illumination_angle'))
     phase_deg = 0.0 if sun is None else float(declared_value(sun, 'phase_angle'))
-    # The Sun is stated for the boresight; the system's center stands off it as a body's
-    # does, so an orthographic view takes the direction a body at that position takes.  The
-    # phase function keeps the stated phase angle: the visible pixels are near the boresight.
-    boresight_illumination_deg = illumination_deg
+    # The scene states the Sun's angles at the optical axis.  An orthographic drawing
+    # treats the system as one object at its center, so it takes the angles of a body
+    # there.
+    stated_illumination_deg = illumination_deg
     stated_phase_deg = phase_deg
     illumination_deg, phase_deg = body_light(
         illumination_deg,
@@ -525,9 +531,9 @@ def _place_ring_system(
             axis_dv=axis_dv,
             axis_du=axis_du,
         )
-        # A perspective view finds the Sun in the camera's own frame, along the axes its sight
-        # rays use.  The boresight's Sun is that vector, so it is not turned to the center.
-        illumination_deg = boresight_illumination_deg
+        # A perspective drawing works in the camera frame, where the stated angles give
+        # the Sun's direction, so it keeps them.
+        illumination_deg = stated_illumination_deg
         phase_deg = stated_phase_deg
     # The margin moves the frame's first pixel into the planes.
     margin = frame.margin
@@ -839,7 +845,7 @@ def _render_sky(
         margin: How many pixels the plane extends past the frame on each side.
         shift: The planted offset turned by the roll, ``(v, u)`` on the render grid
             (see :func:`~spindoctor.sim.render.roll.boresight_shift`), so the roll
-            turns the field about the boresight.
+            turns the field about the optical axis.
     """
     sky = scene.sky_counts
     if sky is None:

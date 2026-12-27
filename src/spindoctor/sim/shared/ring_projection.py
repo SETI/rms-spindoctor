@@ -511,16 +511,18 @@ def ring_camera_axes(
 def ring_planet_rotation_z_deg(projection: RingProjection) -> float:
     """The ``rotation_z`` that puts a planet's pole on the ring pole, in degrees.
 
-    The ring renderer lifts the line of nodes onto the plane perpendicular to the line of
-    sight to the ring center, and the planet's up direction is that line turned toward
-    ``-v``.  The body renderer carries ``rotation_z`` through the shortest turn from the
-    optical axis to that line of sight (:func:`~spindoctor.sim.shared.body_view.view_axes`).
-    This function inverts that carry for the up direction.  The planet's pole is then the
-    ring pole, given the sub-observer latitude equal to the opening angle.  On the optical
-    axis, and for an orthographic view, the result is 180 degrees less the node angle.
+    The planet's sub-observer latitude is taken to equal the ring plane's opening angle.
+    In an orthographic view, and for a ring center on the optical axis, the rotation is
+    180 degrees minus the node angle.  A perspective view of a center off the axis needs
+    another rotation.  There the ring renderer lifts the line of nodes onto the plane
+    perpendicular to the line of sight to the ring center.  The planet's up direction is
+    perpendicular to both that line of nodes and the line of sight.  The body renderer
+    carries ``rotation_z`` from the optical axis to the line of sight by the shortest turn
+    (:func:`~spindoctor.sim.shared.body_view.view_axes`).  This function undoes that turn
+    for the up direction.
 
     Parameters:
-        projection: The view the rings are drawn in.
+        projection: The view in which the rings are drawn.
 
     Returns:
         The rotation, in degrees in [0, 360).

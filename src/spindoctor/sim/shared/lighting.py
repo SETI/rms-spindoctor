@@ -37,20 +37,21 @@ def body_light(
 ) -> tuple[float, float]:
     """The light on a body, from the Sun and from where the body stands in the frame.
 
-    The Sun is far enough away that its direction is the same everywhere in the scene;
-    its angles are stated for a body on the boresight.  A body off the boresight sees
-    the observer along a line tilted by its angular offset, so the Sun's angle to that
-    line, its phase angle, differs from the boresight value, and its in-plane
-    direction turns a little with it.  With ``rad_per_px`` of 0 (a scene in pixels, with
-    no stated physical scale) the body stands on the boresight and takes the Sun's
-    angles unchanged.
+    The Sun is far enough away that its direction is the same everywhere in the scene.
+    The scene states its angles for a body on the optical axis.  A body off the optical
+    axis sees the observer along a line tilted by its angular offset.  The Sun's angle to
+    that line, the body's phase angle, then differs from its value on the optical axis,
+    and the Sun's in-plane direction turns a little with it.  A ``rad_per_px`` of 0 means
+    a scene in pixels, without a physical scale; the body then stands on the optical axis
+    and takes the Sun's angles as given.
 
     Parameters:
-        sun_illumination_deg: The Sun's image-plane direction on the boresight, in degrees.
-        sun_phase_deg: The Sun's phase angle on the boresight, in degrees.
+        sun_illumination_deg: The Sun's image-plane direction on the optical axis, in
+            degrees.
+        sun_phase_deg: The Sun's phase angle on the optical axis, in degrees.
         offset_v_px: The body center's offset from the frame center along v, in pixels.
         offset_u_px: The body center's offset from the frame center along u, in pixels.
-        rad_per_px: The angle one pixel subtends at the body, in radians.
+        rad_per_px: The angle subtended by one pixel at the camera, in radians.
 
     Returns:
         The body's illumination and phase angles, in degrees, in that order.
@@ -84,21 +85,22 @@ def _tilt_to_observer(
 ) -> NDArray[np.float64]:
     """Turn a (v, u, z) vector between the camera frame and a body's observer frame.
 
-    The body-to-observer line of a body off the boresight is tilted from the camera's z
+    The body-to-observer line of a body off the optical axis is tilted from the camera's z
     axis by the body's angular offset.  The observer frame has that line as its z axis.
 
     Parameters:
         vector: The vector, in (v, u, z) components.
         offset_v_px: The body center's offset from the frame center along v, in pixels.
         offset_u_px: The body center's offset from the frame center along u, in pixels.
-        rad_per_px: The angle one pixel subtends at the body, in radians.
+        rad_per_px: The angle subtended by one pixel at the camera, in radians.
         inverse: False turns a camera-frame vector into the observer frame; True turns
             an observer-frame vector into the camera frame.
 
     Returns:
         The turned vector.
     """
-    # The body-to-observer line, in the frame whose z axis is the boresight.
+    # The body-to-observer line, in the camera frame, whose z axis runs along the optical
+    # axis toward the camera.
     to_observer = np.array(
         [-offset_v_px * rad_per_px, -offset_u_px * rad_per_px, 1.0], dtype=np.float64
     )
@@ -141,7 +143,7 @@ def camera_frame_light(
         phase_deg: The body's phase angle, in degrees, as :func:`body_light` gives it.
         offset_v_px: The body center's offset from the frame center along v, in pixels.
         offset_u_px: The body center's offset from the frame center along u, in pixels.
-        rad_per_px: The angle one pixel subtends at the body, in radians.
+        rad_per_px: The angle subtended by one pixel at the camera, in radians.
 
     Returns:
         The (v, u, z) components of the unit direction, with z toward the camera.
@@ -169,16 +171,20 @@ def camera_frame_vector(
 ) -> tuple[float, float, float]:
     """A direction in a body's observer frame, turned into the camera frame.
 
+    The turn is the inverse of the one :func:`body_light` makes, the shortest turn between
+    the line from the body to the observer and the optical axis.
+
     Parameters:
-        vector: The (v, u, z) components of the direction in the observer frame of the body,
-            whose z axis is the line from the body to the observer.
+        vector: The (v, u, z) components of the direction in the observer frame of the
+            body, whose z axis is the line from the body to the observer.
         offset_v_px: The body center's offset from the frame center along v, in pixels.
         offset_u_px: The body center's offset from the frame center along u, in pixels.
-        rad_per_px: The angle one pixel subtends at the body, in radians.
+        rad_per_px: The angle subtended by one pixel at the camera, in radians.
 
     Returns:
-        The (v, u, z) components of the direction in the camera frame, whose z axis is the
-        boresight; the vector itself when the body stands on the boresight.
+        The (v, u, z) components of the direction in the camera frame, whose z axis runs
+        along the optical axis toward the camera.  A body on the optical axis gets the
+        vector back as given.
     """
     if rad_per_px == 0.0 or (offset_v_px == 0.0 and offset_u_px == 0.0):
         return vector

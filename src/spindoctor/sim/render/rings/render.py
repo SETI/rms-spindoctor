@@ -86,14 +86,17 @@ the feature's tau agrees), kinks that displace its edges (a term of the drawn or
 a brightness factor that scales only that feature's light.  The features are placed by
 :mod:`spindoctor.sim.render.rings.placement`.
 
-The scene's Sun lights the rings: its elevation above the ring plane gives the
-photometry's ``mu0`` and the lit or unlit face, and its phase angle the phase
-function's.  The two can differ: a caller that turns the Sun's direction for a
-system center off the boresight passes the stated phase angle for the phase function
-separately (``photometric_phase_angle_deg``).  When the ring system gives its planet,
-the planet's shadow scales the emitted intensity by the lit fraction of each pixel, and
-the rendered maps carry what the planet's renderer needs to cast the rings' shadow back
-on it
+The scene's Sun lights the rings.  Its elevation above the ring plane gives the
+photometry's ``mu0`` and the lit or unlit face.  A phase angle is the angle at a point
+between the directions to the Sun and to the observer.  The renderer takes two phase
+angles.  The first, with the illumination angle, fixes the Sun's direction in the view's
+frame.  The second sets the phase function's value.  The compose stage passes the phase
+angle at the optical axis as the second, since the visible ring pixels lie near the
+optical axis.
+
+When the ring system gives its planet, the planet's shadow scales the emitted intensity
+by the lit fraction of each pixel.  The rendered maps also carry what the planet's
+renderer needs to cast the rings' shadow back on the planet
 (:mod:`spindoctor.sim.render.rings.shadows`).
 
 Each feature is evaluated only inside its radial annulus: the orbit's exact
@@ -242,13 +245,17 @@ def render_ring_system(
             and its node angle including the camera roll.
         illumination_angle_deg: The image-plane direction of the scene's sunlight,
             in degrees, with the camera roll applied, as it is to a body's.
-        phase_angle_deg: The phase angle of the Sun's direction in the ring frame, in
-            degrees: with the illumination angle, it gives the Sun's elevation above the
-            ring plane, the lit face, and the planet's shadow.
-        photometric_phase_angle_deg: The phase angle the phase function takes, in degrees,
-            or None for ``phase_angle_deg``.  The visible ring pixels lie near the
-            boresight, so this is the scene's stated phase angle even when the Sun's
-            direction was turned for a system center that stands off the boresight.
+        phase_angle_deg: The Sun's phase angle, in degrees, at the point from which the
+            view's frame is seen.  That point is the ring system's center in an
+            orthographic view, and a point on the optical axis in a perspective one (see
+            :func:`~spindoctor.sim.render.rings.shadows.ring_frame`).  With the
+            illumination angle, it fixes the Sun's direction, and so the Sun's elevation
+            above the ring plane, the lit face, and the planet's shadow.  The default is 0.
+        photometric_phase_angle_deg: The phase angle used by the phase function, in
+            degrees.  The compose stage passes the scene's stated phase angle, the phase
+            angle at the optical axis.  The visible ring pixels lie near the optical axis,
+            while the system's center may lie far outside the frame.  None, the default,
+            uses ``phase_angle_deg``.
         planet: The planet the rings circle, in render-grid units, or None.
         km_per_pixel: The ring plane's scale, in km per ring-plane pixel: the system's
             range times the frame's angular pixel scale.

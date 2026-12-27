@@ -9,16 +9,18 @@ A twin of a frame that shows Saturn's rings draws them from three things:
 - the navigator's own ring catalog, whose gaps, ringlets, and edges draw the sharp
   features where production predicts them.
 
-The packaged profile is the effective normal optical depth and the albedo at each radius of
-the lit and the dark Voyager profile together, so that the renderer's photometry gives both
-measured brightnesses at each profile's own geometry.  A twin scales each region's albedo
-profile by one factor, which it measures on the real frame (see
-:mod:`spindoctor.sim.twin_ring_brightness`).  The renderer gives a feature one albedo, and
-takes the albedo of overlapping features as their mean weighted by optical depth, so a
-region's albedo profile is drawn as two sheets of the same radii: one at the region's highest
-albedo and one at its lowest, whose optical depths add to the table's and share it in the
-proportion that gives the table's albedo at each radius.
-``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume.
+The packaged table holds an effective normal optical depth and a single-scattering albedo
+at each radius.  The pair is chosen so that the renderer's photometry reproduces both the
+lit-face and the unlit-face Voyager brightness, each at its own profile's geometry.
+``util/ring_profiles/derive_saturn_tau.py`` builds the table from the Voyager volume.
+
+A twin scales each region's albedo profile by a brightness factor measured on the real
+frame (see :mod:`spindoctor.sim.twin_ring_brightness`).  The renderer gives each feature a
+single albedo.  Where features overlap, it takes the mean of their albedos, weighted by
+optical depth.  A region is therefore drawn as two sheets over the same radii.  One sheet
+carries the region's highest albedo, and the other its lowest.  At each radius, the
+table's optical depth is split between them so that the weighted mean equals the table's
+albedo.
 """
 
 from __future__ import annotations
@@ -68,9 +70,10 @@ _TABLE_HEADER = 'radius_km,tau,albedo'
 # The catalog feature whose orbit the A ring's sheet starts on.
 _A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
 
-# How a catalog feature's neighborhood is read from the table.  The Voyager profile resolves
-# 5 km, so the builder reads a feature's levels from samples at least 10 km inside its drawn
-# edges, and its excess or deficit from a window 15 km wider than the feature.
+# How a catalog feature's neighborhood is read from the table.  The Voyager profile
+# resolves 5 km.  A feature's levels are therefore read from samples at least 10 km inside
+# its drawn edges.  Its excess or deficit is read over the feature widened by 15 km on
+# each side.
 _RESOLUTION_KM = 5.0
 _WINDOW_MARGIN_KM = 10.0
 _SHOULDER_KM = 8.0
@@ -79,32 +82,34 @@ _EXCESS_MARGIN_KM = 15.0
 _MIN_INTERIOR_SAMPLES = 3
 # The table's step, from its 4 km sampling.
 _TABLE_STEP_KM = 4.0
-# A feature's drawn edges stray from its catalog radius by the orbit's reach; the plateau a
-# one-sided region start is read from lies this far beyond the edge.
+# A feature's drawn edges stray from its catalog radius by the orbit's reach.  The A
+# ring's plateau is read between these two distances outward from its inner edge, and it
+# replaces the table between the edge and the nearer distance.
 _PLATEAU_NEAR_KM = 15.0
 _PLATEAU_FAR_KM = 60.0
 
 # The passes that move the origin of the radii to agree with oops's radii.
 _ORIGIN_PASSES = 4
-# A mean unit direction shorter than this is the mean of directions spread all around the
-# origin, which gives no direction to move it along.
+# A mean unit direction shorter than this comes from directions spread all around the
+# origin.  The origin then has no direction to move along.
 _SYMMETRIC_REACH = 1.0e-9
 
-# A region whose albedo varies by less than this, across the radii that have optical depth, is
-# drawn as one sheet.
+# A region whose albedo varies by less than this, across the radii that have optical
+# depth, is drawn as one sheet.
 _ALBEDO_SPAN_FLOOR = 1.0e-4
 
 # Below this cosine the opening angle is within a nanoradian of face-on.
 _FACE_ON_COS = 1.0e-9
 
-#: The radial regions of Saturn's main rings that a twin gives one brightness each, in km
-#: from the planet's center: name and ``(inner, outer)`` radius.  The inner end of the C ring
-#: is the profile's own.  The C and B rings meet at oops's ``SATURN_C_RING`` /
-#: ``SATURN_B_RING`` boundary, and the B ring ends at oops's ``SATURN_B_RING`` outer radius,
-#: since the navigator's ring catalog lists either edge.  The inner edge of the A ring is the
-#: catalog's ``a_ring_inner_edge``, and its outer edge is the catalog's Keeler gap A-ring
-#: outer edge entry dated 2006 to 2009.  Each of these four boundaries lies within 15 km of
-#: the half-level radius of the Voyager profile's step, lit and dark.
+#: The radial regions of Saturn's main rings, each drawn at its own brightness factor in a
+#: twin.  Each entry maps a region's name to its ``(inner, outer)`` radius, in km from the
+#: planet's center.  The C ring starts at the profile's first radius.  The C and B rings
+#: meet at oops's boundary between ``SATURN_C_RING`` and ``SATURN_B_RING``, and the B ring
+#: ends at the outer radius of oops's ``SATURN_B_RING``.  The navigator's ring catalog has
+#: no entry named for either B-ring edge.  The A ring's inner edge is the catalog's
+#: ``a_ring_inner_edge``.  Its outer edge is the catalog's Keeler gap A-ring outer edge
+#: entry dated 2006 to 2009.  Each of these four boundaries lies within 15 km of the
+#: half-level radius of the Voyager profile's step, on the lit face and on the unlit face.
 SATURN_RING_REGIONS: dict[str, tuple[float, float]] = {
     'C': (74000.0, 91975.0),
     'B': (91975.0, 117507.0),
@@ -159,9 +164,10 @@ class RingPlane:
         opening_deg: The ring plane's opening angle toward the observer, in degrees, signed:
             positive when the observer is on the side the ring pole points to.
         node_deg: The sky position angle of the ascending node, in degrees.
-        catalog_longitude_deg: The longitude, in degrees from the ring frame's x axis (the
-            reference of the catalog's longitudes), of the scene's longitude origin, which is
-            the line where the ring plane crosses the sky plane.
+        catalog_longitude_deg: The longitude of the scene's longitude origin, in degrees,
+            counted from the x axis of oops's ring frame, where the catalog's longitudes
+            start.  The scene's origin is the ascending node, where the ring plane crosses
+            the sky plane.  The default is 0.
     """
 
     planet: str
@@ -183,24 +189,25 @@ def ring_plane_geometry(
 ) -> RingPlane:
     """The scene's ring-plane keys for a ring plane known by its center and pole.
 
-    The scene states the plane by the line of sight to its center, the opening angle, and the
-    node, and its renderer rebuilds the pole from them as ``-sin(opening) sight + cos(opening)
-    up``, with ``up`` perpendicular to the sight and to the ascending node
-    (:func:`spindoctor.obs.sim_oops_ring._ring_axes`).  This inverts that construction.  The
-    node is the image direction ``(cos node, -sin node)`` carried onto the plane perpendicular
-    to the sight, so the angle is read from the node axis after undoing that projection, which
-    matters when the center is far from the optical axis.
+    The scene states the plane by the line of sight to its center, the opening angle, and
+    the node angle.  The renderer rebuilds the pole from them as ``-sin(opening) sight +
+    cos(opening) up``.  Here ``up`` is perpendicular to the line of sight and to the
+    ascending node (:func:`spindoctor.obs.sim_oops_ring._ring_axes`).  This function
+    inverts that construction.  The renderer lifts the image direction ``(cos node, -sin
+    node)`` onto the plane perpendicular to the line of sight to get the node axis.  The
+    node angle is read after undoing that lift, which matters when the center is far from
+    the optical axis.
 
     Parameters:
-        center_km: The apparent position of the planet's center, in km, in the camera frame
-            (+X along u, +Y along v, +Z along the optical axis).
-        pole: The ring plane's pole in the camera frame, in the sense the oops ring frame's z
-            axis points; it need not be a unit vector.
+        center_km: The apparent position of the planet's center, in km, in the camera
+            frame (+X along u, +Y along v, +Z along the optical axis).
+        pole: The ring plane's pole in the camera frame, pointing the same way as the z
+            axis of oops's ring frame.  It need not be a unit vector.
         flat: The flat camera of the scene.
         planet: The planet's name.
-        ring_x: The x axis of the oops ring frame in the camera frame, the reference of the
-            catalog's longitudes; None when the catalog's longitudes are to be read from
-            the scene's own origin.
+        ring_x: The x axis of oops's ring frame in the camera frame, where the catalog's
+            longitudes start.  None, the default, counts the catalog's longitudes from the
+            scene's own origin.
 
     Returns:
         The ring plane.
@@ -213,7 +220,8 @@ def ring_plane_geometry(
     cos_opening = math.sqrt(1.0 - sin_opening * sin_opening)
     v, u = (float(value) for value in flat.flat_from_los(center))
     if cos_opening < _FACE_ON_COS:
-        # Face on, the node has no direction; the scene's default of 0 draws the same plane.
+        # Face on, the node has no direction; the scene's default of 0 draws the same
+        # plane.
         node = 0.0
         axis_x = np.array([1.0, 0.0, 0.0]) - sight[0] * sight
         axis_x = axis_x / float(np.linalg.norm(axis_x))
@@ -228,8 +236,9 @@ def ring_plane_geometry(
         )
     catalog_longitude = 0.0
     if ring_x is not None:
-        # The scene's longitudes count from the line where the plane meets the sky plane; the
-        # catalog's from the ring frame's x axis.  The first axis is read in the second's terms.
+        # The scene's longitudes count from the line where the plane meets the sky plane.
+        # The catalog's longitudes count from the ring frame's x axis.  This finds the
+        # scene's origin in the catalog's longitudes.
         reference_x = np.asarray(ring_x, dtype=np.float64)
         reference_x = reference_x - _dot3(reference_x, unit_pole) * unit_pole
         reference_x = reference_x / float(np.linalg.norm(reference_x))
@@ -262,22 +271,22 @@ def fit_ring_plane(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """The ring plane that holds ring points as the camera sees them, and its origin.
 
-    The points are where oops puts the ring points that a frame's pixels look at, in the
-    camera frame: each is the pixel's apparent line of sight times the photon's path length
-    to the ring point.  Oops finds each ring point from the arrival direction that stellar
-    aberration moves off the apparent one, and takes the ring frame and the planet's
-    position at the time the light left that point, so these points lie in a plane that
-    differs from the plane through the planet's apparent center and the ring frame's pole
-    by the aberration's rotation and the planet's motion during the light's travel across
-    the rings.  The plane is the least-squares plane of the points.  Its normal is taken on
+    Each point is a ring point seen by one of the frame's pixels, in the camera frame.  It
+    is the pixel's apparent line of sight times the photon's path length to the ring.
+    Oops locates each ring point after removing stellar aberration from the apparent
+    direction.  It takes the ring frame and the planet's position from when the light left
+    that point.  The points therefore lie in a plane slightly tilted and shifted from the
+    plane through the planet's apparent center with the ring frame's pole.  The aberration
+    causes the tilt, and the planet's motion while the light crosses the rings causes the
+    shift.  This function fits the least-squares plane of the points, with its normal on
     the pole's side.
 
-    The origin of the radii is the planet's apparent center carried to the plane along the
-    normal, then moved along the radial direction of the points until the median of their
-    distances from it equals the median of oops's radii.  The light-time shift of the
-    planet's position is a different shift at each ring point, which no single origin
-    reproduces; the median over the frame's ring pixels is the origin that agrees with
-    oops across the frame.
+    The origin of the radii starts at the planet's apparent center, carried to the plane
+    along the normal.  It then moves along the points' mean radial direction until the
+    median of their distances from it equals the median of oops's radii.  The light-time
+    shift of the planet's position differs from one ring point to the next, so no single
+    origin reproduces every radius.  The median gives the origin that best agrees with
+    oops across the frame's ring pixels.
 
     Parameters:
         points_km: The ring points, one row each, in km in the camera frame.
@@ -297,8 +306,8 @@ def fit_ring_plane(
         offset = points_km - origin
         offset = offset - np.outer(stable_matmul3(offset, normal), normal)
         distance = np.linalg.norm(offset, axis=1)
-        # A point at the origin has no direction from it, and points all around the origin
-        # have a mean direction of zero, along which no shift can be made.
+        # A point at the origin has no direction from it.  Points all around the origin
+        # have a mean direction of zero, and then the shift has no direction.
         apart = distance > 0.0
         if not apart.any():
             break
@@ -334,16 +343,18 @@ def ring_system_entry(plane: RingPlane) -> dict[str, object]:
 def ring_planet_entry(
     body: dict[str, Any], plane: RingPlane, *, flat: FlatCamera
 ) -> dict[str, Any]:
-    """A ring planet's body entry, with its pose stated by the ring plane.
+    """A ring planet's body entry, with its pose taken from the ring plane.
 
-    The scene refuses a ring planet whose center, range, latitude, or turn differs from the
-    ring system's by more than a millionth, because the planet is the ring plane's own: its
-    pole is the ring pole and its equator is in the plane.  The body entry that
-    :func:`spindoctor.sim.twin.body_entry` writes from the planet's own frame holds the same
-    values to the rounding of its keys, so each is replaced by the ring system's.  The
-    turn is the one that puts the planet's pole on the ring pole in the body renderer's
-    frame, which differs from the node angle's off the optical axis
-    (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).
+    The planet's pole is the ring pole, and its equator lies in the ring plane.  The scene
+    refuses a ring planet whose range differs from the ring system's.  It also refuses one
+    whose center, sub-observer latitude, or rotation differs from the ring system's by
+    more than 1e-6 pixels or degrees.  The entry written by
+    :func:`spindoctor.sim.twin.body_entry` agrees with the ring system only to the
+    rounding of its keys.  This function therefore replaces each of these values with the
+    ring system's.  The rotation puts the planet's pole on the ring pole in the body
+    renderer's frame
+    (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).  Off the
+    optical axis, it differs from 180 degrees minus the node angle.
 
     Parameters:
         body: The planet's entry from the observed body.
@@ -351,8 +362,8 @@ def ring_planet_entry(
         flat: The flat camera of the scene.
 
     Returns:
-        The entry with the ring system's center, range, latitude, and turn, and no
-        sub-observer longitude (the equator is circular).
+        The entry with the ring system's center, range, latitude, and rotation.  The
+        sub-observer longitude is removed, since the equator is circular.
     """
     ring = ring_system_entry(plane)
     geometry = cast(dict[str, float], ring['geometry'])
@@ -399,7 +410,18 @@ class RingFeatures:
 
 @dataclass
 class _Band:
-    """A two-sided catalog feature, read against the table."""
+    """A catalog gap or ringlet with both edges, and the optical depth the table gives it.
+
+    Parameters:
+        feature: The feature's scene entry.  Reading the table sets its ``tau``.
+        inner: The inner edge's semimajor axis, in km.
+        outer: The outer edge's semimajor axis, in km.
+        reach_inner: How far the inner edge's drawn radius can stray from ``inner``, in km.
+        reach_outer: How far the outer edge's drawn radius can stray from ``outer``, in km.
+        parent: The smallest band that holds this one, or None.
+        level: The optical depth of the sheet inside the band, once the table is read.
+        albedo: A ringlet's albedo from the table, or None for a gap.
+    """
 
     feature: dict[str, Any]
     inner: float
@@ -427,7 +449,8 @@ def _orbit_reach_km(orbit: Mapping[str, Any], sigma_km: float) -> float:
         sigma_km: The edge's declared uncertainty in ``a``.
 
     Returns:
-        The eccentric term, the amplitudes of every radial mode, and the uncertainty.
+        The sum of the eccentric term ``a e``, the amplitudes of every radial mode, and
+        the uncertainty, in km.
     """
     modes = orbit.get('modes') or ()
     return (
@@ -517,7 +540,7 @@ def _clusters(bands: Sequence[_Band]) -> list[tuple[float, float]]:
     return spans
 
 
-def _excess_km(
+def _band_excess(
     radius: NDArrayFloatType, tau: NDArrayFloatType, band: _Band, baseline: float
 ) -> tuple[float, float]:
     """The table's excess and deficit over a baseline across a band, as optical depth.
@@ -529,9 +552,10 @@ def _excess_km(
         baseline: The sheet's level under the band.
 
     Returns:
-        The mean excess and the mean deficit of the table over the baseline in a window
-        15 km wider than the band, each spread over the band's width.  Both integrals keep
-        the equivalent width of a feature narrower than the profile's resolution.
+        The table's excess over the baseline and its deficit below it.  Each is summed
+        over the band widened by 15 km on each side, then divided by the band's width.
+        The sum keeps the equivalent width of a feature narrower than the profile's
+        resolution.
     """
     inside = (radius >= band.inner - _EXCESS_MARGIN_KM) & (radius <= band.outer + _EXCESS_MARGIN_KM)
     width = band.outer - band.inner
@@ -550,15 +574,18 @@ def _read_bands(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType, list[tuple[float, float, float]]]:
     """Give each band its optical depth, and the table its sheet under each cluster of bands.
 
-    Within each span where the bands' windows overlap, the table is replaced by one sheet
-    level, the smaller of the two levels just outside the span, so the catalog's gaps and
-    ringlets, and not the profile's own blurred ones, draw every edge in it.  A gap's depth
-    is the sheet's level less the table's median over its interior, which leaves out its
-    nested bands, or the table's deficit spread over the width when the interior holds too
-    few samples.  A ringlet's optical depth is the table's excess over the level of the
-    sheet it lies on, spread over its width.  Both write the band's ``tau``, and a band
-    that needs none is left at 0.  The albedo under a cluster is the table's, weighted by its
-    optical depth, over the span, and a ringlet's albedo is the table's over the ringlet.
+    A cluster is a span where the bands' windows overlap.  Inside each cluster, the table
+    is replaced by a flat sheet.  The sheet's level is the smaller of the two table levels
+    just outside the span.  The catalog's gaps and ringlets then draw every edge in the
+    span, in place of the profile's blurred edges.
+
+    A gap's depth is the sheet's level less the table's median over the gap's interior.
+    That interior leaves out any band nested in the gap.  When the interior holds too few
+    samples, the depth is the table's deficit spread over the gap's width.  A ringlet's
+    optical depth is the table's excess over its sheet's level, spread over its width.
+    Either result goes into the band's ``tau``, and it may be 0.  The albedo under a
+    cluster is the table's albedo over the span, weighted by optical depth.  A ringlet's
+    albedo is the table's albedo over the ringlet, weighted the same way.
 
     Parameters:
         radius: The table's radii.
@@ -567,8 +594,8 @@ def _read_bands(
         bands: The two-sided catalog bands.
 
     Returns:
-        The table's optical depth and albedo with each cluster replaced by its sheet, and each
-        cluster's span and sheet level.
+        The table's optical depth and albedo with each cluster replaced by its sheet, and
+        each cluster's span and sheet level.
     """
     filled = tau.copy()
     filled_albedo = albedo.copy()
@@ -590,7 +617,7 @@ def _read_bands(
             band.level = sheet
             kind = band.feature['kind']
             if kind == 'ringlet':
-                excess, _deficit = _excess_km(radius, tau, band, sheet)
+                excess, _deficit = _band_excess(radius, tau, band, sheet)
                 band.feature['tau'] = excess
                 band.albedo = _weighted_albedo(radius, tau, albedo, band.inner, band.outer)
                 band.level = sheet + excess
@@ -605,10 +632,10 @@ def _read_bands(
             if int(inside.sum()) >= _MIN_INTERIOR_SAMPLES:
                 depth = sheet - float(np.median(tau[inside]))
             else:
-                _excess, depth = _excess_km(radius, tau, band, sheet)
+                _excess, depth = _band_excess(radius, tau, band, sheet)
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
-        # A band that draws no ring leaves its sheet's level to the bands inside it.
+        # A band whose optical depth is 0 passes its sheet's level to the bands inside it.
     return filled, filled_albedo, clusters
 
 
@@ -625,11 +652,12 @@ def _sheet_features(
 ) -> list[dict[str, Any]]:
     """One region's sheets: envelopes that follow the table's optical depth and albedo.
 
-    The renderer gives each feature one albedo and takes the albedo where features overlap as
-    their mean weighted by optical depth.  Two sheets over the same radii, one at the highest
-    albedo of the region's table and one at the lowest, carry the table's optical depth
-    between them in the proportion that makes that mean the table's albedo at each radius,
-    and their optical depths add to the table's.
+    The renderer gives each feature a single albedo.  Where features overlap, it takes the
+    mean of their albedos, weighted by optical depth.  The region is therefore drawn as
+    two sheets over the same radii.  One carries the highest albedo in the region's table,
+    and the other the lowest.  At each radius, their optical depths add to the table's.
+    The split between them makes the weighted mean equal the table's albedo.  A region
+    whose albedo varies by less than ``_ALBEDO_SPAN_FLOOR`` is drawn as one sheet.
 
     Parameters:
         radius: The table's radii, in km.
@@ -640,29 +668,32 @@ def _sheet_features(
         high: The sheet's outer radius, in km.
         orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
             from.
-        factor: The factor that scales the region's albedo profile.
+        factor: The region's brightness factor, which scales its albedo profile.
 
     Returns:
-        The sheets, the one at the higher albedo first; empty when the table is zero across
-        the sheet or the sheet has fewer than two distinct serialized offsets.
+        The sheets, the one at the higher albedo first.  The list is empty when the
+        table's optical depth is 0 across the sheet.  It is also empty when the sheet has
+        fewer than two distinct offsets at the four-decimal precision stored in the scene.
     """
     base = float(orbit['a_km'])
     inside = (radius > low) & (radius < high)
     radii = np.concatenate([[low], radius[inside], [high]])
-    # The profile serializes its offsets to four decimals, which must still increase, so points
-    # that round to one offset, as a table sample and a sheet edge within 1e-4 km do, are one.
+    # The scene stores the profile's offsets to four decimals, and they must increase.
+    # Points that round to the same offset are merged.  A table sample within 1e-4 km of a
+    # sheet edge is one such case.
     offsets = [round(float(r) - base, 4) for r in radii]
     distinct = [0] + [i for i in range(1, len(radii)) if offsets[i] > offsets[i - 1]]
     radii = radii[distinct]
     offsets = [offsets[i] for i in distinct]
     if len(offsets) < 2:
-        # A view that overlaps the sheet by less than the serialized precision has no profile.
+        # The view overlaps the sheet by less than the stored precision of 1e-4 km.
         return []
     levels = np.interp(radii, radius, tau)
     if float(levels.max()) <= 0.0:
         return []
-    # The extrema are those of the interpolated albedo at the sheet's radii, so a sheet
-    # narrower than the table's spacing, with no table sample in it, has them too.
+    # The extremes come from the albedo interpolated at the sheet's radii.  A sheet
+    # narrower than the table's spacing, without a table sample inside it, then has them
+    # too.
     edge_albedo = np.interp(radii, radius, albedo)[levels > 0.0]
     top = float(edge_albedo.max())
     bottom = float(edge_albedo.min())
@@ -697,9 +728,10 @@ def _sheet_features(
 def _orbit_in_scene_longitudes(orbit: Mapping[str, Any], origin_deg: float) -> dict[str, Any]:
     """An orbit with its longitudes and phases counted from the scene's longitude origin.
 
-    A mode ``cos(m (lam - peri))`` of the catalog, whose longitude ``lam`` counts from the ring
-    frame's x axis, is the scene's mode with ``peri`` less the angle from that axis to the
-    scene's origin.  A breathing mode's phase is a time phase and stays.
+    The catalog writes a radial mode as ``cos(m (lam - peri))``, with the longitude
+    ``lam`` counted from the ring frame's x axis.  In the scene's longitudes, the same
+    mode has ``peri`` less the angle from that axis to the scene's origin.  The phase of a
+    breathing mode, whose ``m`` is 0, is a phase in time, and it is kept as it is.
 
     Parameters:
         orbit: The orbit, in the catalog's longitudes.
@@ -727,28 +759,27 @@ def ring_features_for_view(
     config: Config,
     catalog_longitude_deg: float = 0.0,
 ) -> RingFeatures:
-    """The ring features of a twin of Saturn's rings: region sheets with the catalog's features.
+    """The ring features of a twin of Saturn's rings: region sheets and catalog features.
 
-    Each region with a factor gets the sheets that follow the packaged table, with its albedo
-    profile scaled by the factor (:func:`_sheet_features`).  The
-    catalog's gaps and ringlets with two edges draw their edges at the catalog's orbits, on a
-    sheet that replaces the table inside each feature's window (:func:`_read_bands`).  The
-    A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, so its inner
-    edge follows the catalog's, and the Cassini Division's sheet ends there.  A region without a
-    factor is not drawn, and a catalog feature in it is not drawn either.  The catalog's
-    one-sided edges, other than the A ring's, are drawn by the table alone, at its radius, and
-    the notes name them.
+    Each region with a factor gets the sheets that follow the packaged table, with its
+    albedo profile scaled by the factor (:func:`_sheet_features`).  Each catalog gap or
+    ringlet with two edges is drawn at the catalog's orbits.  Inside its window, a flat
+    sheet replaces the table (:func:`_read_bands`).  The A ring's sheet starts on the
+    orbit of the catalog's inner edge of the A ring, and the Cassini Division's sheet ends
+    there.  A region without a factor is not drawn, and the catalog features in it are
+    left out too.  The table alone draws each one-sided catalog edge other than the A
+    ring's, at the table's own radius, and a note lists each such edge.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
-        radii_km: The innermost and outermost ring-plane radius of the view, in km, which
-            the features are cut to, widened by a margin.
-        factors: The factor that scales the albedo profile of each region to draw, by region
-            name.
+        radii_km: The innermost and outermost ring-plane radius of the view, in km.  The
+            features are cut to this span, widened by a margin.
+        factors: The brightness factor of each region to draw, by region name.  A factor
+            scales the region's albedo profile.
         config: The configuration holding the ring catalog.
-        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame
-            (:attr:`RingPlane.catalog_longitude_deg`), which turns the catalog's phases
-            into the scene's.
+        catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
+            in degrees (:attr:`RingPlane.catalog_longitude_deg`).  It converts the
+            catalog's phases into the scene's.  The default is 0.
 
     Returns:
         The features, the catalog's epoch, and the notes.
@@ -777,8 +808,9 @@ def ring_features_for_view(
             for key in ('orbit', 'outer_orbit'):
                 if key in feature:
                     feature[key] = _orbit_in_scene_longitudes(feature[key], catalog_longitude_deg)
-    # Only a band whose feature is drawn replaces the table: the table beside an omitted band
-    # (the Huygens gap of the Cassini Division, whose window reaches into the B ring) stays.
+    # Only a band whose feature is drawn replaces the table, and the table stays beside an
+    # omitted band.  The Huygens gap is one such band when the Cassini Division is not
+    # drawn, and its window reaches into the B ring.
     bands = [
         band
         for band in _two_sided_bands(catalog_features)
@@ -814,8 +846,8 @@ def ring_features_for_view(
             orbit = dict(anchor['orbit'])
             region_low = float(orbit['a_km'])
         elif region == 'CD' and anchor is not None:
-            # The Cassini Division's sheet ends where the A ring's starts, on the catalog's
-            # radius, so no interval between them lacks an optical depth.
+            # The Cassini Division's sheet ends where the A ring's starts, on the
+            # catalog's radius, so every radius between them has an optical depth.
             region_high = float(anchor['orbit']['a_km'])
         low = max(region_low, wanted[0])
         high = min(region_high, wanted[1])
@@ -858,9 +890,9 @@ def ring_features_for_view(
     return RingFeatures(features=drawn, ring_epoch=catalog.ring_epoch, notes=notes)
 
 
-#: The radii, in km, of Saturn's rings that the twin lists when they are in view and not
-#: drawn: the inner edge of the D ring and the outer limit of the F ring, both oops's
-#: ``SATURN_D_RING`` and ``SATURN_F_RING_LIMIT`` constants.
+#: The inner edge of Saturn's D ring and the outer limit of its F ring, in km, from oops's
+#: ``SATURN_D_RING`` and ``SATURN_F_RING_LIMIT`` constants.  The twin's list of undrawn
+#: rings covers the radii between them and beyond them.
 SATURN_D_RING_INNER_KM = 66900.0
 SATURN_F_RING_LIMIT_KM = 140612.0
 
@@ -875,15 +907,17 @@ def undrawn_rings(
 
     Parameters:
         radii_km: The ring-plane radii of the frame's sampled pixels, in km.
-        drawn: The regions the twin draws.
-        reasons: Why each region it does not draw is not drawn, by region name.
+        drawn: The regions drawn in the twin.
+        reasons: The reason each undrawn region is left out, by region name.
 
     Returns:
-        A line for each region of the main rings in view and not drawn, for the D ring and
-        the inner part of the C ring below the table, for the radii above the A ring up to the
-        F ring's outer limit (the F ring), and for the radii beyond it (the G and E rings and
-        any other ring); empty when none of the radii from the D ring to the F ring's limit
-        is in view.
+        One line for each of these parts of the rings in view.  The first is each undrawn
+        region of the main rings.  The next is the D ring with the part of the C ring
+        inside the table's first radius.  The next is the span from the A ring's outer
+        edge to the F ring's outer limit, which holds the F ring.  The last is the span
+        beyond that limit, which holds the G ring, the E ring, and any other ring.  The
+        list is empty when the view misses every radius from the D ring to the F ring's
+        limit.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
     if not ((radii >= SATURN_D_RING_INNER_KM) & (radii <= SATURN_F_RING_LIMIT_KM)).any():

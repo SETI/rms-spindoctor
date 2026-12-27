@@ -168,7 +168,7 @@ def test_the_registration_finds_a_shift_between_the_profiles() -> None:
 
 
 def test_the_closure_of_a_table_made_by_the_renderer_is_exact() -> None:
-    """With the albedo at each radius, a table's own brightnesses leave no residual."""
+    """With the albedo at each radius, a table's own brightnesses close with zero residual."""
     builder = _load_builder()
     lit = builder.Geometry(incidence_deg=81.95, emission_deg=66.7, phase_deg=47.0)
     radius = np.arange(100000.0, 101000.0, 4.0)
@@ -204,7 +204,7 @@ def test_the_renderers_photometry_of_the_table_closes_on_each_profile() -> None:
 
 
 def _off_frame_planet_scene() -> dict[str, Any]:
-    """A 64 by 64 frame whose ring planet stands far off the detector, as a ring twin's does."""
+    """A 64 by 64 frame whose ring planet lies far off the detector, as in a ring twin."""
     return {
         'instrument': 'coiss_nac',
         'size_v': 64,
@@ -323,7 +323,7 @@ def test_the_catalogs_phases_are_turned_into_the_scenes_longitudes() -> None:
 
 
 def test_a_view_that_barely_overlaps_a_region_draws_no_sheet_of_it() -> None:
-    """A view whose widened span overlaps the B ring by 0.00001 km draws no sheet of it."""
+    """A view whose widened span overlaps the B ring by 0.00001 km leaves out the B sheet."""
     features = ring_features_for_view(
         time=_TIME,
         radii_km=(91650.00001, 91750.00001),
@@ -334,7 +334,7 @@ def test_a_view_that_barely_overlaps_a_region_draws_no_sheet_of_it() -> None:
 
 
 def test_a_breathing_modes_phase_is_not_a_longitude() -> None:
-    """A mode of number 0 keeps its phase when the origin turns."""
+    """A breathing mode, whose m is 0, keeps its phase when the origin turns."""
     kwargs: dict[str, Any] = {
         'time': _TIME,
         'radii_km': (77800.0, 77950.0),
@@ -404,7 +404,7 @@ def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
 
 
 def test_a_perspective_scene_refuses_the_node_turn_off_axis() -> None:
-    """Off the optical axis, 180 minus the node angle is not the turn that has the ring pole."""
+    """Off the optical axis, a perspective scene refuses a rotation of 180 minus the node angle."""
     scene = _off_frame_planet_scene()
     scene['bodies'][0]['rotation_z'] = 240.0
     with pytest.raises(SimSceneValidationError, match='the turn that puts the pole'):
@@ -555,7 +555,7 @@ def test_a_table_sample_and_a_sheet_edge_that_round_to_one_offset_are_one_point(
 
 
 def test_a_sheet_narrower_than_the_tables_spacing_is_drawn() -> None:
-    """A view whose widened edge overlaps a region by less than a table step still draws it."""
+    """A view whose widened edge overlaps a region by less than a table step draws the region."""
     rings = ring_features_for_view(
         time=5.4e8,
         radii_km=(91650.5, 91750.5),
@@ -584,7 +584,7 @@ def test_the_a_ring_sheet_starts_on_the_catalogs_inner_edge_orbit() -> None:
 
 
 def test_the_cassini_division_sheet_ends_where_the_a_ring_sheet_starts() -> None:
-    """The two sheets share the catalog's inner edge of the A ring, with no interval between."""
+    """The two sheets meet without a gap at the catalog's inner edge of the A ring."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(121900.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
@@ -597,7 +597,7 @@ def test_the_cassini_division_sheet_ends_where_the_a_ring_sheet_starts() -> None
 
 
 def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
-    """A catalog edge with one side is drawn by the table alone, and the notes name it."""
+    """A one-sided catalog edge is drawn by the table alone, and a note lists it."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(84000.0, 86500.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
@@ -631,7 +631,8 @@ def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -
     sheets = [feature for feature in rings.features if feature['name'].startswith('SHEET-B')]
     base = sheets[0]['orbit']['a_km']
     radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
-    # The sheets split the table's optical depth between their albedos, and add back to it.
+    # The sheets split the table's optical depth between their albedos, and add back to
+    # it.
     levels = np.sum([[point['level'] for point in sheet['profile']] for sheet in sheets], axis=0)
     inside = (radii >= 117440.0) & (radii <= 117500.0)
     assert inside.any()
@@ -660,14 +661,14 @@ def test_the_navigators_view_of_a_ring_twin_holds_no_truth() -> None:
 
 
 def test_rings_in_view_and_not_drawn_are_named_by_region() -> None:
-    """A region in view without a brightness is named with its reason."""
+    """A region in view without a brightness factor is listed with its reason."""
     radii = np.array([100000.0, 125000.0])
     lines = undrawn_rings(radii, drawn=['B'], reasons={'A': 'too few clean pixels'})
     assert lines == ['ring region A (122,050 to 136,770 km): too few clean pixels']
 
 
 def test_the_f_ring_and_what_lies_beyond_are_named() -> None:
-    """Radii from the A ring to the F ring's limit and past it name both."""
+    """Radii from the A ring to the F ring's limit and past it give a line for each span."""
     lines = undrawn_rings(np.array([139000.0, 300000.0]), drawn=[], reasons={})
     assert lines == [
         'the F ring and the radii past the A ring (136,770 to 140,612 km)',
@@ -677,7 +678,7 @@ def test_the_f_ring_and_what_lies_beyond_are_named() -> None:
 
 
 def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
-    """Radii below the table's first radius name the D ring."""
+    """Radii inside the table's first radius give the D ring's line."""
     lines = undrawn_rings(np.array([70000.0]), drawn=[], reasons={})
     assert lines == ['the D ring and the C ring below the table (radii under 74,000 km)']
 

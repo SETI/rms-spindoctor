@@ -139,11 +139,15 @@ def ring_frame(projection: RingProjection) -> RingFrame:
     A ring-plane point at ``(x, y)`` along the node axis and the plane axis appears on
     the sky where :func:`~spindoctor.sim.shared.ring_projection.ring_sky_from_plane`
     draws it, at the depth
-    :func:`~spindoctor.sim.shared.ring_projection.ring_los_depth` gives it.  An orthographic
-    view takes the frame seen along the line of sight to the ring center, so the scene's Sun
-    makes its stated phase angle with the observer at the ring center.  A perspective view
-    takes the axes its sight rays use, in the camera's own frame, which the center's offset
-    from the optical axis turns about the line of sight; the Sun is then the boresight's.
+    :func:`~spindoctor.sim.shared.ring_projection.ring_los_depth` gives it.
+
+    An orthographic view uses the frame seen along the line of sight to the ring center.
+    A Sun direction given in that frame has its phase angle at the ring center.  A
+    perspective view uses the camera-frame axes of its sight rays.  A Sun direction given
+    there has its phase angle at a point on the optical axis.  Off the optical axis, the
+    two frames differ by more than the shortest turn between their lines of sight, because
+    the perspective view lifts the line of nodes onto the plane perpendicular to the line
+    of sight.
 
     Parameters:
         projection: The view, its node angle including the camera roll.
@@ -248,46 +252,53 @@ def sun_for_ring_elevation(
 ) -> tuple[float, float]:
     """Return a scene Sun that stands at a given elevation above a ring plane.
 
-    The elevation is the one the renderer draws in the view the arguments describe.  The
-    view is the one :func:`ring_frame` takes: an orthographic one by default, and a
-    perspective one when ``distance`` is given, whose ring pole the center's offset from the
-    optical axis turns.  The Sun's angle from the observer's direction is at least the gap
-    between the pole's angle from that direction and the Sun's angle from the pole, and at
-    most the smaller of their sum and its supplement.  A phase angle outside that range is
-    moved to its nearer end, so the Sun always stands at the wanted elevation.  Of the two
-    directions that give the elevation at the phase angle, the one at the larger
-    illumination angle, counted from the direction of the pole's image, is returned.
+    The returned angles are the scene's: the Sun's illumination angle, and its phase angle
+    at the optical axis.  The renderer carries them into the frame of the view described
+    by the arguments (see :func:`ring_frame`), and there the Sun stands at the wanted
+    elevation.  The view is orthographic by default, and perspective when ``distance`` is
+    given.
 
-    An orthographic view lights an off-axis system with the Sun the renderer turns for the
-    center's angular offset (see :func:`~spindoctor.sim.shared.lighting.body_light`).  With
-    ``rad_per_px`` and the center's offset given, the pole is turned into the boresight's
-    frame first, so the phase angle is the boresight's and is returned as asked when the
-    pole and the elevation allow it.
+    In an orthographic view, the renderer turns the stated Sun to the ring center, as it
+    turns a body's (:func:`~spindoctor.sim.shared.lighting.body_light`).  When
+    ``rad_per_px`` and the center's offset from the optical axis are given, the solve
+    undoes that turn.  It carries the ring pole from the center's frame into the frame of
+    the optical axis, and solves there.  In a perspective view, the renderer reads the Sun
+    in the camera frame, so the solve uses the ring pole in that frame.
+
+    Let ``P`` be the ring pole's angle from the direction to the observer, and ``S`` the
+    Sun's angle from the pole, which is 90 degrees less the elevation.  The phase angle is
+    then at least ``|P - S|`` and at most the smaller of ``P + S`` and ``360 - P - S``.  A
+    phase angle outside that range is moved to its nearer end, so the Sun always stands at
+    the wanted elevation.  Two Sun directions give the elevation at that phase angle.  The
+    one returned has the larger illumination angle, counted from the direction of the
+    pole's image.
 
     Parameters:
         opening_deg_obs: The ring plane's opening angle toward the observer, in degrees.
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
-        phase_angle_deg: The wanted phase angle, in degrees.
-        distance: The camera's distance from the ring center, in ring-plane pixels, which
-            is also the focal length in pixels; None for an orthographic view.
-        axis_dv: The ring center's v minus the optical axis's v, in pixels.
-        axis_du: The ring center's u minus the optical axis's u, in pixels.
-        rad_per_px: The angle one pixel subtends, in radians.  It is read only for an
-            orthographic view, where 0 puts the center on the boresight.
+        phase_angle_deg: The wanted phase angle at the optical axis, in degrees.
+        distance: For a perspective view, the camera's distance from the ring center in
+            ring-plane pixels, which is also the focal length in pixels.  None, the
+            default, selects an orthographic view.
+        axis_dv: The ring center's offset from the optical axis along v, in pixels.
+        axis_du: The ring center's offset from the optical axis along u, in pixels.
+        rad_per_px: The angle subtended by one pixel at the camera, in radians.  Only an
+            orthographic view reads it, and the default of 0 places the ring center on
+            the optical axis.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in
-        [0, 360), and the phase angle used.  Both are the boresight Sun's.
+        [0, 360), and the phase angle used.  Both are stated at the optical axis.
     """
     projection = RingProjection(
         opening_deg_obs, node_deg, distance=distance, axis_dv=axis_dv, axis_du=axis_du
     )
     pole = ring_frame(projection).pole
     if distance is None and rad_per_px != 0.0 and (axis_dv != 0.0 or axis_du != 0.0):
-        # The renderer turns the boresight Sun for the center's offset, so the elevation is
-        # the one the Sun makes with the pole turned back into the boresight's frame, where
-        # the phase angle is the one asked for.  The frame's (p, q, w) is (u, -v, z).
+        # The renderer turns the stated Sun to the ring center.  Turning the pole the
+        # other way, into the frame of the optical axis, gives the same elevation and lets
+        # the solve use the stated phase angle.  The frame's (p, q, w) is (u, -v, z).
         v, u, z = camera_frame_vector(
             (-pole[1], pole[0], pole[2]),
             offset_v_px=axis_dv,
@@ -309,9 +320,11 @@ def _elevation_sun(
     """Return the illumination angle and phase angle of the Sun at an elevation.
 
     Parameters:
-        pole: The ring pole in the camera frame.
+        pole: The ring pole's ``(p, q, w)`` components, in the frame where the Sun's
+            angles are stated.
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
-        phase: The phase angle to use, in degrees, within reach.
+        phase: The phase angle to use, in degrees, inside the range allowed by the pole
+            and the elevation.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees.
@@ -322,8 +335,9 @@ def _elevation_sun(
     reach = sin_phase * math.hypot(pole[0], pole[1])
     need = math.sin(math.radians(opening_deg_sun)) - math.cos(math.radians(phase)) * pole[2]
     ratio = 1.0 if reach == 0.0 else max(-1.0, min(1.0, need / reach))
-    # The Sun's image-plane direction, counted from +u toward the pole's image, is
-    # ``acos(ratio)`` off it; the illumination angle is counted from the top of the frame.
+    # The Sun's image-plane direction lies acos(ratio) from the pole's image, on the side
+    # of the larger illumination angle.  The image angle counts from +u toward -v, and the
+    # illumination angle counts from the top of the frame toward +u.
     image_angle = math.degrees(math.atan2(pole[1], pole[0]) - math.acos(ratio))
     return (90.0 - image_angle) % 360.0, phase
 

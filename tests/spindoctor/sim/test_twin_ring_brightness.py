@@ -1,4 +1,4 @@
-"""Tests for the brightness that a twin's ring regions take from the real frame.
+"""Tests for the brightness taken by a twin's ring regions from the real frame.
 
 The fit's arithmetic and its minimums are checked on arrays.  The measurement on real ring
 frames is an integration test in the twin tests.
@@ -45,14 +45,14 @@ def test_the_scale_is_recovered_to_one_percent_through_noise_and_outliers() -> N
 
 
 def test_a_quantized_plateau_gives_the_scale_of_the_majority() -> None:
-    """950 pixels at 20 and 50 at 200 over a model of 100 give 0.2, where a plain fit gives 0.29."""
+    """A plateau of 950 pixels and 50 outliers gives the plateau's scale of 0.2."""
     model = np.full(1000, 100.0)
     data = np.where(np.arange(1000) < 950, 20.0, 200.0)
     assert tukey_scale(data, model) == pytest.approx(0.2, rel=1e-12)
 
 
 def test_outliers_would_bias_a_plain_fit() -> None:
-    """The same data's least-squares scale is far above 0.42, so the weights do the work."""
+    """A plain least-squares fit of the same data lands far above 0.42, unlike the Tukey fit."""
     rng = np.random.default_rng(5)
     model = rng.uniform(0.05, 1.0, 4000)
     data = 0.42 * model + rng.normal(0.0, 0.002, model.size)
@@ -70,7 +70,7 @@ def _clean_region(count: int, bins: int) -> tuple[Any, Any, Any, Any]:
 
 
 def test_a_region_with_enough_clean_pixels_is_measured() -> None:
-    """A region with the minimum pixels in two bins gives its albedo and no reason."""
+    """A region with the minimum pixels in two bins gives a factor and a reason of None."""
     observed, model, radius, clean = _clean_region(MIN_CLEAN_PIXELS, 2)
     albedo, count, reason = fit_region(observed, model, radius, clean)
     assert albedo == pytest.approx(0.3)
@@ -79,7 +79,7 @@ def test_a_region_with_enough_clean_pixels_is_measured() -> None:
 
 
 def test_a_region_with_too_few_clean_pixels_is_not_measured() -> None:
-    """One pixel under the minimum gives no albedo, and the reason counts the pixels."""
+    """One pixel under the minimum gives a factor of None and a reason that counts the pixels."""
     observed, model, radius, clean = _clean_region(MIN_CLEAN_PIXELS - 1, 2)
     albedo, count, reason = fit_region(observed, model, radius, clean)
     assert albedo is None
@@ -138,13 +138,13 @@ def test_the_model_scene_without_rings_leaves_the_planet() -> None:
 
 
 def test_the_model_scene_takes_the_catalogs_ring_epoch() -> None:
-    """Both reference drawings place the rings at the epoch the twin's scene will use."""
+    """Both reference drawings place the rings at the epoch used by the twin's scene."""
     model = _model_scene({'ring_epoch': 0.0, 'ring_system': {'planet': 'SATURN'}}, None, 2.5e8)
     assert model['ring_epoch'] == 2.5e8
 
 
 def test_the_model_scene_leaves_out_the_faint_star_sky() -> None:
-    """The ``sky_counts`` block draws stars of its own, which the rings would dim in one drawing."""
+    """The model leaves out the faint stars of the ``sky_counts`` block."""
     model = _model_scene({'sky_counts': {'fit': 1}, 'ring_system': {'planet': 'SATURN'}}, None)
     assert 'sky_counts' not in model
 
@@ -181,10 +181,10 @@ def _measure(
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
     The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
-    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The drawing
-    without rings is ``without_rings``, or blank sky; the drawing without bodies is blank sky,
-    which holds ``sky_level`` everywhere.  A drawing of every region is ``every_rings`` when
-    given, and ``with_rings`` otherwise.
+    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The
+    drawing without rings is ``without_rings``, or blank sky; the drawing without bodies
+    is blank sky, which holds ``sky_level`` everywhere.  A drawing of every region is
+    ``every_rings`` when given, and ``with_rings`` otherwise.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(
@@ -205,7 +205,7 @@ def _measure(
     planet_only = blank if without_rings is None else without_rings
 
     def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
-        """The drawing the scene asks for: rings, the planet alone, or blank sky."""
+        """The drawing requested by the scene: rings, the planet alone, or blank sky."""
         ring_system = model.get('ring_system')
         if ring_system is None:
             return blank, {}
@@ -292,7 +292,7 @@ def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_left_out(
 def test_a_frame_with_no_empty_sky_takes_the_blank_sky_drawing_as_its_background(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Rings that fill the frame leave no sky, so the model's blank sky is the background."""
+    """Rings filling the frame leave too little sky, so the blank-sky drawing is the background."""
     model = np.full((100, 100), 20.0)
     result = _measure(monkeypatch, with_rings=3.0 + model, real=3.0 + 0.5 * model, sky_level=3.0)
     assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
@@ -339,7 +339,7 @@ def test_a_planet_that_fills_most_of_the_frame_is_not_read_as_sky(
 def test_the_background_stays_clear_of_ring_light_within_the_pointing_margin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A real ring that reaches 20 pixels past the model, into a 32 pixel sky strip, is no sky."""
+    """A real ring 20 pixels past the model, inside the 25 pixel margin, is kept out of the sky."""
     rows, cols = 100, 132
     ring = np.zeros((rows, cols))
     ring[:, :100] = 100.0
