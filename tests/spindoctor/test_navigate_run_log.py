@@ -172,7 +172,6 @@ def test_it_is_one_line_per_image(tmp_path: Path) -> None:
 class _FakeSnapshot(OopsSeam):
     """Minimal stand-in for an observation the driver can navigate."""
 
-    model_source = 'spice'
     closest_planet = None
     config = DEFAULT_CONFIG
 

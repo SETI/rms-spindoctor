@@ -152,7 +152,6 @@ class NavModelRings(NavModelRingsBase):
     """
 
     _abstract = False
-    inputs = 'spice'
 
     def __init__(
         self,

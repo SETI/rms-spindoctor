@@ -10,7 +10,7 @@ registry sees.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -48,7 +48,6 @@ from spindoctor.nav_model.stars.smeared_psf import (
     smear_length_px,
 )
 from spindoctor.obs import ObsSnapshotInst
-from spindoctor.obs.obs_inst import ModelSource
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX, containing_pixel
 from spindoctor.support.flux import clean_sclass
 from spindoctor.support.image import draw_rect
@@ -107,7 +106,6 @@ class NavModelStars(NavModel):
     """
 
     _abstract = False
-    inputs: ClassVar[ModelSource] = 'spice'
 
     def __init__(
         self,

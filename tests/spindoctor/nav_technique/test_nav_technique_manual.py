@@ -73,6 +73,11 @@ class _StubStarModel(NavModel):
 
     _abstract = True
 
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
+
     def __init__(self, obs: Any, *, with_template: bool) -> None:
         super().__init__('stars', obs)
         self._with_template = with_template
@@ -224,6 +229,11 @@ class _StubEmptyModel(NavModel):
 
     _abstract = True
 
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
+
     def __init__(self, obs: Any) -> None:
         super().__init__('stars', obs)
 
@@ -267,6 +277,11 @@ class _StubLimbModel(NavModel):
     """NavModel that emits a single LIMB_ARC feature (polyline only, no template)."""
 
     _abstract = True
+
+    @classmethod
+    def applies_to(cls, obs: Any) -> bool:
+        """Never built by ``build_models_for_obs``; a test constructs it directly."""
+        return False
 
     def __init__(self, obs: Any) -> None:
         super().__init__('body', obs)

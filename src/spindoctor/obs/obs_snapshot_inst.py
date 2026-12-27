@@ -12,8 +12,6 @@ from starcat import StarCatalog
 
 from spindoctor.config import Config
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
-from spindoctor.sim.scene.idealized import IdealizedBody
-from spindoctor.sim.shared.body_view import BodyView
 from spindoctor.support import star_catalogs
 from spindoctor.support.types import PathLike
 
@@ -151,8 +149,6 @@ class HostLabel:
 
 class ObsSnapshotInst(ObsSnapshot, ObsInst):
     """Mix-in of ObsSnapshot and ObsInst."""
-
-    _abstract = True
 
     # True on a real frame whose pixels a simulated twin has replaced.  The twin loader
     # sets it; a manual-navigation library entry is operator truth for the real pixels,
@@ -327,71 +323,6 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
             The key to hand to a ``Backplane`` method as the ring plane's event.
         """
         return f'{planet.lower()}:ring'
-
-    def is_in_oops(self, body_name: str) -> bool:
-        """True when oops holds this body, so the production body model draws it.
-
-        Parameters:
-            body_name: The body's name as the navigation models know it.
-
-        Returns:
-            True for every body of a real frame.
-        """
-        return True
-
-    def body_range_km(self, body_name: str, oops_range_km: float) -> float:
-        """The range of a body in the unit the models compare ranges in.
-
-        Parameters:
-            body_name: The body's name as the navigation models know it.
-            oops_range_km: The range of the body in the oops inventory.
-
-        Returns:
-            The oops range, for a real frame.
-        """
-        return oops_range_km
-
-    def unregistered_bodies(self) -> list[IdealizedBody]:
-        """Every body that oops does not hold, whatever its range.
-
-        Returns:
-            An empty list, for a real frame, whose bodies are all in oops.
-        """
-        return []
-
-    def nearer_unregistered_bodies(self, subject_range_km: float) -> list[IdealizedBody]:
-        """The bodies that oops does not hold and that sit in front of a body.
-
-        Parameters:
-            subject_range_km: The range of the body they hide, in the unit of
-                :meth:`body_range_km`.
-
-        Returns:
-            An empty list, for a real frame, whose bodies are all in oops.
-        """
-        return []
-
-    def body_view(self, body: IdealizedBody) -> BodyView | None:
-        """The pinhole camera that sees a body that oops does not hold.
-
-        Parameters:
-            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
-
-        Returns:
-            None.  A real frame holds every body in oops.
-        """
-        return None
-
-    def body_km_per_pixel(self, body: IdealizedBody) -> float:
-        """The km spanned by one pixel at a body not held by oops.
-
-        Parameters:
-            body: One of the bodies that :meth:`nearer_unregistered_bodies` returns.
-
-        Returns:
-            0, a value never read for a real frame, whose oops holds every body.
-        """
-        return 0.0
 
     def oops_surface_key(self, body_name: str) -> str:
         """The key of a body's surface alone, without its light source.

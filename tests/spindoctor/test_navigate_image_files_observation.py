@@ -47,7 +47,6 @@ which of the two the document kept, and the note is null.
 class _BlankSnapshot(OopsSeam):
     """An observation whose image holds no data, publishing the made-up host's facts."""
 
-    model_source = 'spice'
     closest_planet = None
     config = DEFAULT_CONFIG
 
