@@ -51,6 +51,7 @@ def test_fit_logistic_recovers_the_rule() -> None:
     changed = rng.random(m.size) < rule_probability(m, rule)
     fit = fit_logistic(m, changed)
     assert fit['m50_dn'] == pytest.approx(6.0, abs=0.15)
+    assert fit['width_dn'] == pytest.approx(0.8, abs=0.1)
 
 
 def test_fit_logistic_recovers_the_plateau() -> None:
@@ -59,7 +60,9 @@ def test_fit_logistic_recovers_the_plateau() -> None:
     m = rng.uniform(3.0, 15.0, size=60000)
     rule = {'p_max': 0.5, 'm50_dn': 6.0, 'width_dn': 0.8}
     changed = rng.random(m.size) < rule_probability(m, rule)
-    assert fit_logistic(m, changed)['p_max'] == pytest.approx(0.5, abs=0.02)
+    fit = fit_logistic(m, changed)
+    assert fit['p_max'] == pytest.approx(0.5, abs=0.02)
+    assert fit['width_dn'] == pytest.approx(0.8, abs=0.1)
 
 
 def test_rule_probability_is_half_the_plateau_at_the_midpoint() -> None:
