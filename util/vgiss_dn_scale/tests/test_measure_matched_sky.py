@@ -1,0 +1,76 @@
+"""Unit tests for the helpers of the matched-frame sky measurement."""
+
+from __future__ import annotations
+
+# The package applies its NumPy SIMD pin on import, so it comes before NumPy.
+import tests  # noqa: F401  # isort: skip
+
+import numpy as np
+import pytest
+from util.vgiss_dn_scale.measure_matched_sky import (
+    BLOCK_PX,
+    BORDER_PX,
+    DISTANCE_EDGES_PX,
+    block_medians,
+    calib_to_geomed,
+    covered_sky,
+    distance_profile,
+    geomed_to_calib,
+)
+
+
+def _tiepoints() -> np.ndarray:
+    """Tiepoints of a GEOMED grid that is the CALIB grid scaled by 1.25 and shifted."""
+    lines, samples = np.meshgrid(np.linspace(1, 800, 9), np.linspace(1, 800, 9), indexing='ij')
+    calib = np.column_stack([lines.ravel(), samples.ravel()])
+    geomed = 1.25 * calib + np.array([2.0, -3.0])
+    return np.column_stack([geomed, calib])
+
+
+def test_geomed_to_calib_inverts_a_linear_map() -> None:
+    """A GEOMED pixel maps back through a linear tiepoint set exactly."""
+    rows = np.array([[400.0]])
+    cols = np.array([[300.0]])
+    line, sample = geomed_to_calib(_tiepoints(), rows, cols)
+    assert line[0, 0] == pytest.approx((400.0 + 1.0 - 2.0) / 1.25 - 1.0)
+    assert sample[0, 0] == pytest.approx((300.0 + 1.0 + 3.0) / 1.25 - 1.0)
+
+
+def test_calib_to_geomed_is_the_forward_map() -> None:
+    """Every CALIB pixel inside the tiepoints maps forward through the linear map."""
+    row, col = calib_to_geomed(_tiepoints(), (800, 800))
+    assert row[399, 199] == pytest.approx(1.25 * 400.0 + 2.0 - 1.0)
+    assert col[399, 199] == pytest.approx(1.25 * 200.0 - 3.0 - 1.0)
+
+
+def test_covered_sky_drops_the_border_and_its_margin() -> None:
+    """The uncovered border and ``BORDER_PX`` beyond it are left out; an inner zero stays."""
+    frame = np.ones((200, 200))
+    frame[:10] = 0.0
+    frame[100, 100] = 0.0
+    sky = covered_sky(frame)
+    assert not sky[10 + BORDER_PX - 1, 50]
+    assert sky[10 + BORDER_PX, 50]
+    assert sky[100, 100]
+
+
+def test_distance_profile_bins_by_distance() -> None:
+    """Each bin holds the median of the sky pixels at its distances."""
+    level = np.zeros((10, 10))
+    level[:, 5:] = 2.0
+    distance = np.zeros((10, 10))
+    distance[:, 5:] = 15.0
+    profile = distance_profile(level, np.ones((10, 10), dtype=bool), distance)
+    assert len(profile) == len(DISTANCE_EDGES_PX) - 1
+    assert profile[0]['median_dn'] == 0.0
+    assert profile[1]['median_dn'] == 2.0
+    assert profile[2]['median_dn'] is None
+
+
+def test_block_medians_skip_blocks_less_than_half_sky() -> None:
+    """A block that is mostly not sky gives no median."""
+    level = np.full((2 * BLOCK_PX, BLOCK_PX), 1.0)
+    level[BLOCK_PX:] = 3.0
+    sky = np.ones(level.shape, dtype=bool)
+    sky[BLOCK_PX : BLOCK_PX + BLOCK_PX * 3 // 4] = False
+    assert block_medians(level, sky) == [1.0]

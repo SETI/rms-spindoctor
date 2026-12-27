@@ -1,0 +1,2648 @@
+{
+  "frames": [
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.1591989002664222,
+        "median": 1.439465933510948,
+        "min": 0.359866483377737,
+        "p25": 1.1515727468087587,
+        "p75": 1.727359120213138
+      },
+      "calib_dq_dn": 1.019691726678755,
+      "calib_native_dq_dn": 1.0173521356953708,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.1591989002664222,
+          "pixels": 5556,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.7993324168886853,
+          "pixels": 6461,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.6553858235375905,
+          "pixels": 15616,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.5834125268620431,
+          "pixels": 42304,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.5834125268620431,
+          "pixels": 129557,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.5114392301864956,
+          "pixels": 320339,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.223546043484306,
+          "pixels": 324980,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.166806204925,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.169812073456517,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.1505184504707378,
+          "tiles": 5,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.1522053246115709,
+          "tiles": 7,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.1028642559922015,
+          "tiles": 59,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.9401160446130707,
+          "tiles": 132,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 385.9961139700761,
+        "p10": 179.04141695988403
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3446143",
+      "geomed_counts_dq_dn": 1.0150765142463436,
+      "geomed_minus_resampled_dn": 6.38176704498554e-05,
+      "lit_pixels": 9269,
+      "realism_dq_dn": 1.0150765142463436,
+      "realism_dq_if": 0.004717625976562501,
+      "role": "matched",
+      "sky_median_dn": 1.439465933510948,
+      "sky_pixels": 844813,
+      "status": "ok",
+      "step1_patches": 238,
+      "step1_sky_cal_dn": 1.5114392301864956,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.369544785125084,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 205,
+      "tiles_uniform": 819,
+      "uniform_median_dn": 1.515515842693509,
+      "uniform_tile_scatter_dn": 0.4410025430114616,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 63,
+        "max": 2.2275517139359,
+        "median": 1.4371301380231611,
+        "min": 0.43113904140694836,
+        "p25": 1.1497041104185288,
+        "p75": 1.7245561656277935
+      },
+      "calib_dq_dn": 1.0212747723695959,
+      "calib_native_dq_dn": 1.0187950210409966,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.0838387001335836,
+          "pixels": 5594,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.7245561656277935,
+          "pixels": 6135,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.5089866449243192,
+          "pixels": 13981,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.4371301380231611,
+          "pixels": 35276,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.5089866449243192,
+          "pixels": 100431,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.5089866449243192,
+          "pixels": 321165,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.293417124220845,
+          "pixels": 361264,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 214.8176588973335,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.1168634412488592,
+          "tiles": 3,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.1282313651922062,
+          "tiles": 5,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.1198457669747373,
+          "tiles": 12,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.0666901966840856,
+          "tiles": 57,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.9295032132936911,
+          "tiles": 127,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 368.62556982391305,
+        "p10": 163.6462860731682
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3448723",
+      "geomed_counts_dq_dn": 1.0229377239762025,
+      "geomed_minus_resampled_dn": 0.0,
+      "lit_pixels": 10282,
+      "realism_dq_dn": 1.0229377239762025,
+      "realism_dq_if": 0.0047618884277343745,
+      "role": "matched",
+      "sky_median_dn": 1.4371301380231611,
+      "sky_pixels": 843846,
+      "status": "ok",
+      "step1_patches": 241,
+      "step1_sky_cal_dn": 1.5089866449243192,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.377155945174275,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 814,
+      "uniform_median_dn": 1.468497187422397,
+      "uniform_tile_scatter_dn": 0.43612543388272107,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 7.363969696934854,
+        "median": 5.270292038002395,
+        "min": 3.0322228163849405,
+        "p25": 4.54833422457741,
+        "p75": 6.3171308674686255
+      },
+      "calib_dq_dn": 4.2504597303887,
+      "calib_native_dq_dn": 4.251275571684517,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 7.147382352907359,
+          "pixels": 30449,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 6.786403446194866,
+          "pixels": 29396,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 6.353228758139875,
+          "pixels": 46028,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 5.992249851427382,
+          "pixels": 101015,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 5.703466726057387,
+          "pixels": 211777,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 4.9815089126324015,
+          "pixels": 266167,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 4.331746880549915,
+          "pixels": 160253,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 2.5990481283299487,
+          "pixels": 3,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.83193226456973,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 4.4404988265663246,
+          "tiles": 2,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 4.50864064557758,
+          "tiles": 17,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 4.301994322223221,
+          "tiles": 84,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 4.115018529136984,
+          "tiles": 101,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 318.12874117012313,
+        "p10": 161.1072812931466
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3441257",
+      "geomed_counts_dq_dn": 4.251055404234983,
+      "geomed_minus_resampled_dn": -0.00017540220812117566,
+      "lit_pixels": 8954,
+      "realism_dq_dn": 4.251055404234982,
+      "realism_dq_if": 0.019696137451171873,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 5.342487819344894,
+      "sky_pixels": 845088,
+      "status": "ok",
+      "step1_patches": 181,
+      "step1_sky_cal_dn": 4.9815089126324015,
+      "step1_sky_raw_dn": 46.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.355096651893259,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 816,
+      "uniform_median_dn": 5.277906436815863,
+      "uniform_tile_scatter_dn": 1.1876036751474808,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 5.485987964635747,
+        "median": 3.8979388169780305,
+        "min": 1.9489694084890152,
+        "p25": 3.392650451814212,
+        "p75": 4.710009403848455
+      },
+      "calib_dq_dn": 3.125945175694207,
+      "calib_native_dq_dn": 3.1276369957904766,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 4.908515547305668,
+          "pixels": 6969,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 4.691963390806889,
+          "pixels": 10539,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 4.691963390806889,
+          "pixels": 29798,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 4.475411234308109,
+          "pixels": 79653,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 4.475411234308109,
+          "pixels": 205635,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 3.9701228691442907,
+          "pixels": 323601,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 3.2482823474816924,
+          "pixels": 189985,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.79686746266017,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 3.336186168820878,
+          "tiles": 1,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 3.3243787188815723,
+          "tiles": 12,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 3.2444757666057376,
+          "tiles": 75,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 2.9501706711036526,
+          "tiles": 116,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 336.24991276377085,
+        "p10": 187.703126944463
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3441531",
+      "geomed_counts_dq_dn": 3.126577497808794,
+      "geomed_minus_resampled_dn": 1.0519914313297583e-05,
+      "lit_pixels": 7876,
+      "realism_dq_dn": 3.1265774978087943,
+      "realism_dq_if": 0.014488521240234375,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 3.9701228691442907,
+      "sky_pixels": 846180,
+      "status": "ok",
+      "step1_patches": 235,
+      "step1_sky_cal_dn": 3.9701228691442907,
+      "step1_sky_raw_dn": 47.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.3558566751742,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 816,
+      "uniform_median_dn": 3.986723791297761,
+      "uniform_tile_scatter_dn": 0.9774987972774326,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 4.401796622268221,
+        "median": 3.1750664160623234,
+        "min": 1.443212007301056,
+        "p25": 2.6699422135069537,
+        "p75": 3.7703913690740087
+      },
+      "calib_dq_dn": 2.4584585368097813,
+      "calib_native_dq_dn": 2.458508684865317,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 3.8245118193477987,
+          "pixels": 5320,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 3.4637088175225346,
+          "pixels": 6544,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 3.3915482171574816,
+          "pixels": 16750,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 3.247227016427376,
+          "pixels": 45597,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 3.3193876167924286,
+          "pixels": 112042,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 3.3915482171574816,
+          "pixels": 340489,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 2.886424014602112,
+          "pixels": 319406,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 1.9483362098564256,
+          "pixels": 16,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.72675744410404,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 2.6310431398726672,
+          "tiles": 1,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 2.7063748603709503,
+          "tiles": 1,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 2.720539196966043,
+          "tiles": 3,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 2.6256874703143236,
+          "tiles": 8,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 2.578402545661052,
+          "tiles": 53,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 2.3328169086764725,
+          "tiles": 135,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 366.22670574386024,
+        "p10": 197.3854097951518
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3442039",
+      "geomed_counts_dq_dn": 2.457477164580553,
+      "geomed_minus_resampled_dn": -8.826723576411637e-05,
+      "lit_pixels": 7990,
+      "realism_dq_dn": 2.457477164580553,
+      "realism_dq_if": 0.01139161962890625,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 3.1750664160623234,
+      "sky_pixels": 846164,
+      "status": "ok",
+      "step1_patches": 213,
+      "step1_sky_cal_dn": 3.247227016427376,
+      "step1_sky_raw_dn": 46.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.357376852845627,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 201,
+      "tiles_uniform": 803,
+      "uniform_median_dn": 3.1978280116852846,
+      "uniform_tile_scatter_dn": 0.8233898411950901,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 3.173003805716272,
+        "median": 2.2715822700014217,
+        "min": 0.793250951429068,
+        "p25": 1.8749567942868879,
+        "p75": 2.740321468573144
+      },
+      "calib_dq_dn": 1.6902285609360352,
+      "calib_native_dq_dn": 1.6872039191388182,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.88454891428752,
+          "pixels": 5432,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 2.52398030000158,
+          "pixels": 6647,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 2.4518665771443917,
+          "pixels": 16945,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 2.379752854287204,
+          "pixels": 42313,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 2.4518665771443917,
+          "pixels": 109035,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 2.4518665771443917,
+          "pixels": 334262,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.9470705171440759,
+          "pixels": 331200,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 1.2259332885721959,
+          "pixels": 18,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.5866154176024,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.8919640834177582,
+          "tiles": 2,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.862984789515675,
+          "tiles": 7,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.7991810464408586,
+          "tiles": 51,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.59410764706573,
+          "tiles": 145,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 389.97051170569296,
+        "p10": 214.92798303416654
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3443055",
+      "geomed_counts_dq_dn": 1.6859399660166803,
+      "geomed_minus_resampled_dn": -0.00012377855051697557,
+      "lit_pixels": 8303,
+      "realism_dq_dn": 1.6859399660166803,
+      "realism_dq_if": 0.007820244140625,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 2.235525408572828,
+      "sky_pixels": 845852,
+      "status": "ok",
+      "step1_patches": 243,
+      "step1_sky_cal_dn": 2.3076391314300158,
+      "step1_sky_raw_dn": 45.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.360417739008712,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 205,
+      "tiles_uniform": 820,
+      "uniform_median_dn": 2.2988713985240397,
+      "uniform_tile_scatter_dn": 0.6232752939261778,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 3.3161536659384,
+        "median": 2.306889506739757,
+        "min": 0.8650835650274088,
+        "p25": 1.8743477242260522,
+        "p75": 2.739431289253461
+      },
+      "calib_dq_dn": 1.713647164838353,
+      "calib_native_dq_dn": 1.711458914370914,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.8836118834246958,
+          "pixels": 5497,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 2.5231603979966084,
+          "pixels": 6713,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 2.5231603979966084,
+          "pixels": 17067,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 2.451070100910991,
+          "pixels": 44535,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 2.451070100910991,
+          "pixels": 110665,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 2.451070100910991,
+          "pixels": 326253,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.9464380213116697,
+          "pixels": 334946,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.9371738621130261,
+          "pixels": 31,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.5165832155976,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.8974039471709154,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.9052536230742811,
+          "tiles": 3,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.8601267867150224,
+          "tiles": 7,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.7818412297236095,
+          "tiles": 47,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.636182221256674,
+          "tiles": 139,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 392.00439514679124,
+        "p10": 199.69052696383474
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3443603",
+      "geomed_counts_dq_dn": 1.704893285666403,
+      "geomed_minus_resampled_dn": 0.0,
+      "lit_pixels": 8461,
+      "realism_dq_dn": 1.7048932856664027,
+      "realism_dq_if": 0.00791072900390625,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 2.306889506739757,
+      "sky_pixels": 845707,
+      "status": "ok",
+      "step1_patches": 235,
+      "step1_sky_cal_dn": 2.306889506739757,
+      "step1_sky_raw_dn": 45.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.361938451269177,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 198,
+      "tiles_uniform": 792,
+      "uniform_median_dn": 2.31480958332387,
+      "uniform_tile_scatter_dn": 0.6228118860328773,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 3.8914391163740376,
+        "median": 2.5582609005792287,
+        "min": 1.1530189974441594,
+        "p25": 2.2159583857129936,
+        "p75": 3.170802242971438
+      },
+      "calib_dq_dn": 2.008923535697194,
+      "calib_native_dq_dn": 2.0074001161438213,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 3.3149296176519583,
+          "pixels": 5531,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 3.0266748682909186,
+          "pixels": 6765,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 2.882547493610398,
+          "pixels": 17166,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 2.8104838062701383,
+          "pixels": 48195,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 2.8104838062701383,
+          "pixels": 118191,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 2.8104838062701383,
+          "pixels": 312599,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 2.3060379948883187,
+          "pixels": 337088,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.5765094987220797,
+          "pixels": 21,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.43703240735414,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 2.211489592601562,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 2.1276381439043743,
+          "tiles": 5,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 2.1785894228441673,
+          "tiles": 9,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 2.081613093591357,
+          "tiles": 55,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.9306593735280193,
+          "tiles": 134,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 380.6796553534218,
+        "p10": 184.44757850213452
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3444153",
+      "geomed_counts_dq_dn": 2.006452919685695,
+      "geomed_minus_resampled_dn": 0.0,
+      "lit_pixels": 8617,
+      "realism_dq_dn": 2.006452919685695,
+      "realism_dq_if": 0.00931340771484375,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 2.6663564315896187,
+      "sky_pixels": 845556,
+      "status": "ok",
+      "step1_patches": 231,
+      "step1_sky_cal_dn": 2.594292744249359,
+      "step1_sky_raw_dn": 45.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.363666754487495,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 205,
+      "tiles_uniform": 819,
+      "uniform_median_dn": 2.6477071375025396,
+      "uniform_tile_scatter_dn": 0.6986440494219553,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.5927225665531544,
+        "median": 1.7644917466820078,
+        "min": 0.5761605703451455,
+        "p25": 1.4404014258628635,
+        "p75": 2.1606021387942955
+      },
+      "calib_dq_dn": 1.303877393001725,
+      "calib_native_dq_dn": 1.3063967110427723,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.016561996208009,
+          "pixels": 11639,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.7284817110354365,
+          "pixels": 19304,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.656461639742293,
+          "pixels": 58212,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.656461639742293,
+          "pixels": 159750,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.7284817110354365,
+          "pixels": 383948,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.8725218536217225,
+          "pixels": 211625,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.30664063719934,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.439838769055886,
+          "tiles": 2,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.1246806250475123,
+          "tiles": 17,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.2021866002086878,
+          "tiles": 49,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.2998778883201876,
+          "tiles": 85,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.3688736792758258,
+          "tiles": 39,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 102.46834584086285,
+        "p10": 40.454907066953
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3445127",
+      "geomed_counts_dq_dn": 1.302269179749843,
+      "geomed_minus_resampled_dn": -4.416843752166285e-05,
+      "lit_pixels": 9512,
+      "realism_dq_dn": 1.302269179749843,
+      "realism_dq_if": 0.006048439453125,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.7284817110354365,
+      "sky_pixels": 844478,
+      "status": "ok",
+      "step1_patches": 214,
+      "step1_sky_cal_dn": 1.8005017823285794,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.366501688611171,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 192,
+      "tiles_uniform": 766,
+      "uniform_median_dn": 1.837109640832565,
+      "uniform_tile_scatter_dn": 0.5082332927987987,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.303893752040593,
+        "median": 1.5839269545279075,
+        "min": 0.43198007850761116,
+        "p25": 1.2959402355228336,
+        "p75": 1.8719136735329815
+      },
+      "calib_dq_dn": 1.1287923369779582,
+      "calib_native_dq_dn": 1.1327864693122975,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.2318970722893243,
+          "pixels": 5689,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.8719136735329815,
+          "pixels": 6927,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.799916993781713,
+          "pixels": 17488,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.7279203140304447,
+          "pixels": 46925,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.7279203140304447,
+          "pixels": 131901,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.6559236342791759,
+          "pixels": 305803,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.2959402355228336,
+          "pixels": 330200,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.23671076612413,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.2594497308442119,
+          "tiles": 1,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.2774137461532442,
+          "tiles": 4,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.2610668437683126,
+          "tiles": 8,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.2025695414704072,
+          "tiles": 54,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.0487328859081262,
+          "tiles": 137,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 387.87220276794693,
+        "p10": 195.6968674020094
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3445635",
+      "geomed_counts_dq_dn": 1.1291666765677466,
+      "geomed_minus_resampled_dn": 0.0,
+      "lit_pixels": 9198,
+      "realism_dq_dn": 1.1291666765677466,
+      "realism_dq_if": 0.005246162109375,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.5839269545279075,
+      "sky_pixels": 844933,
+      "status": "ok",
+      "step1_patches": 243,
+      "step1_sky_cal_dn": 1.6559236342791759,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.368023141573342,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 815,
+      "uniform_median_dn": 1.6168316870704795,
+      "uniform_tile_scatter_dn": 0.4588667042103652,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.3747330739160537,
+        "median": 1.5831553826107025,
+        "min": 0.4317696498029189,
+        "p25": 1.2953089494087566,
+        "p75": 1.9429634241131348
+      },
+      "calib_dq_dn": 1.1400719776597528,
+      "calib_native_dq_dn": 1.1394982694897093,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.230809857315081,
+          "pixels": 5308,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.8710018158126482,
+          "pixels": 5897,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.7270785992116755,
+          "pixels": 13538,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.5831553826107025,
+          "pixels": 34363,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.655116990911189,
+          "pixels": 98545,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.7270785992116755,
+          "pixels": 317420,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.4392321660097294,
+          "pixels": 369522,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 215.13186337963072,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.2642825333299823,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.259714657803096,
+          "tiles": 4,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.265863721012366,
+          "tiles": 11,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.1965022880117995,
+          "tiles": 56,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.0684612232427697,
+          "tiles": 132,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 374.8626415101937,
+        "p10": 170.0139367025321
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3446417",
+      "geomed_counts_dq_dn": 1.1390876063892434,
+      "geomed_minus_resampled_dn": -5.6932824180646124e-05,
+      "lit_pixels": 9456,
+      "realism_dq_dn": 1.1390876063892432,
+      "realism_dq_if": 0.005294834472656249,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.5831553826107025,
+      "sky_pixels": 844593,
+      "status": "ok",
+      "step1_patches": 239,
+      "step1_sky_cal_dn": 1.655116990911189,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.370305679090343,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 205,
+      "tiles_uniform": 817,
+      "uniform_median_dn": 1.6251095624499512,
+      "uniform_tile_scatter_dn": 0.4652071311348002,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 63,
+        "max": 2.013616521558421,
+        "median": 1.2944677638589852,
+        "min": 0.28765950307977445,
+        "p25": 1.0427656986641824,
+        "p75": 1.5821272669387596
+      },
+      "calib_dq_dn": 0.9060869378444466,
+      "calib_native_dq_dn": 0.9031453509951733,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.013616521558421,
+          "pixels": 5412,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.5821272669387596,
+          "pixels": 5986,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.510212391168816,
+          "pixels": 13703,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.3663826396289287,
+          "pixels": 34707,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.3663826396289287,
+          "pixels": 99307,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.4382975153988722,
+          "pixels": 318975,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.1506380123190978,
+          "pixels": 366057,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 214.99215476814234,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 0.9739058005270439,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.0106708761770105,
+          "tiles": 5,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.0447672357339512,
+          "tiles": 10,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.962001922164734,
+          "tiles": 54,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.8370638713886308,
+          "tiles": 132,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 386.1359864089334,
+        "p10": 173.28552708502482
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3447433",
+      "geomed_counts_dq_dn": 0.9053268198733819,
+      "geomed_minus_resampled_dn": 0.0001600626595086996,
+      "lit_pixels": 9734,
+      "realism_dq_dn": 0.9053268198733819,
+      "realism_dq_if": 0.00421097607421875,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.2944677638589852,
+      "sky_pixels": 844147,
+      "status": "ok",
+      "step1_patches": 241,
+      "step1_sky_cal_dn": 1.3663826396289287,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.373349743164706,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 203,
+      "tiles_uniform": 812,
+      "uniform_median_dn": 1.3606589459030982,
+      "uniform_tile_scatter_dn": 0.41372902627288666,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.156745660448437,
+        "median": 1.437830440298958,
+        "min": 0.3594576100747395,
+        "p25": 1.1502643522391662,
+        "p75": 1.7253965283587496
+      },
+      "calib_dq_dn": 1.0033588982522448,
+      "calib_native_dq_dn": 1.0008108520832628,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.012962616418541,
+          "pixels": 5771,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.6535050063438015,
+          "pixels": 6968,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.5816134843288536,
+          "pixels": 17300,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.509721962313906,
+          "pixels": 40467,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.509721962313906,
+          "pixels": 108703,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.509721962313906,
+          "pixels": 313508,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.222155874254114,
+          "pixels": 351407,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.7908067421644268,
+          "pixels": 3,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 214.92233786232555,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.071633000035317,
+          "tiles": 1,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.14429679425941,
+          "tiles": 1,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.1123879107088301,
+          "tiles": 6,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.1197595999779408,
+          "tiles": 10,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.0628571794768518,
+          "tiles": 56,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.9106142444285954,
+          "tiles": 130,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 381.72433513299234,
+        "p10": 170.2322189884809
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3447941",
+      "geomed_counts_dq_dn": 0.9994606517624982,
+      "geomed_minus_resampled_dn": 0.00011685624981971793,
+      "lit_pixels": 9929,
+      "realism_dq_dn": 0.9994606517624982,
+      "realism_dq_if": 0.0046503339843749995,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.36593891828401,
+      "sky_pixels": 844127,
+      "status": "ok",
+      "step1_patches": 239,
+      "step1_sky_cal_dn": 1.437830440298958,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.374872072450879,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 813,
+      "uniform_median_dn": 1.4614198459601127,
+      "uniform_tile_scatter_dn": 0.43946060196990777,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 64,
+        "max": 2.156045296315832,
+        "median": 1.4373635308772215,
+        "min": 0.43120905926316644,
+        "p25": 1.1498908247017772,
+        "p75": 1.7248362370526658
+      },
+      "calib_dq_dn": 1.0122458506755598,
+      "calib_native_dq_dn": 1.0139566742663702,
+      "camera": "vgiss_1_wac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 2.0841771197719714,
+          "pixels": 5518,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.6529680605088046,
+          "pixels": 6098,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.5092317074210826,
+          "pixels": 13930,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.4373635308772215,
+          "pixels": 35124,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.4373635308772215,
+          "pixels": 100077,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.5092317074210826,
+          "pixels": 320485,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 1.2936271777894994,
+          "pixels": 362679,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.5030772358070275,
+          "pixels": 47,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 214.85254572155776,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 0.935058316497911,
+          "tiles": 1,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.1435391938646489,
+          "tiles": 2,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.1053241331926447,
+          "tiles": 5,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.1194661620731015,
+          "tiles": 16,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.0392110254735847,
+          "tiles": 63,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.9207408282020637,
+          "tiles": 117,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 352.6961111777016,
+        "p10": 150.50481308425734
+      },
+      "exposure_sec": 7.68,
+      "filter": "CH4_JS",
+      "frame": "C3448449",
+      "geomed_counts_dq_dn": 1.011734081023466,
+      "geomed_minus_resampled_dn": -7.3312870883436135e-06,
+      "lit_pixels": 10170,
+      "realism_dq_dn": 1.011734081023466,
+      "realism_dq_if": 0.0047089694824218745,
+      "role": "sequence of C3446143",
+      "sky_median_dn": 1.4373635308772215,
+      "sky_pixels": 843958,
+      "status": "ok",
+      "step1_patches": 244,
+      "step1_sky_cal_dn": 1.5092317074210826,
+      "step1_sky_raw_dn": 44.0,
+      "step1_status": "ok",
+      "sun_distance_au": 9.376394603317648,
+      "target": "SATURN",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 816,
+      "uniform_median_dn": 1.4702797172044388,
+      "uniform_tile_scatter_dn": 0.4455091349666304,
+      "volume": "VGISS_6108"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 61,
+        "max": 1.5703489800945067,
+        "median": 1.0561913258623803,
+        "min": 0.4057509199060757,
+        "p25": 0.8362805219438202,
+        "p75": 1.2048634186523928
+      },
+      "calib_dq_dn": 0.6332893305227779,
+      "calib_native_dq_dn": 0.6352923047341104,
+      "camera": "vgiss_2_nac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 1.2575181181821888,
+          "pixels": 1244,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 1.149111383856138,
+          "pixels": 3164,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 1.1522087191225967,
+          "pixels": 11740,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 1.1522087191225967,
+          "pixels": 41724,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 1.1212353664580108,
+          "pixels": 147033,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 1.1150406959250936,
+          "pixels": 352223,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.7092897760190179,
+          "pixels": 260268,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.4305296020377445,
+          "pixels": 18531,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 30.97335266458593,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.7336480190861966,
+          "tiles": 29,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.604086242910916,
+          "tiles": 155,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.4336329867871454,
+          "tiles": 19,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 436.07912126126837,
+        "p10": 307.7704650403708
+      },
+      "exposure_sec": 0.48,
+      "filter": "CLEAR",
+      "frame": "C1205021",
+      "geomed_counts_dq_dn": 0.6343155091735987,
+      "geomed_minus_resampled_dn": 1.8757537390256725e-05,
+      "lit_pixels": 46,
+      "realism_dq_dn": 0.6343155091735988,
+      "realism_dq_if": 0.02047939453125,
+      "role": "matched",
+      "sky_median_dn": 0.9818552794673739,
+      "sky_pixels": 835927,
+      "status": "ok",
+      "step1_patches": 139,
+      "step1_sky_cal_dn": 0.9772092765676862,
+      "step1_sky_raw_dn": 25.0,
+      "step1_status": "ok",
+      "sun_distance_au": 30.359111453242548,
+      "target": "PLEIADES",
+      "tiles_darkest_quarter": 203,
+      "tiles_uniform": 809,
+      "uniform_median_dn": 1.0230310851141522,
+      "uniform_tile_scatter_dn": 0.2971866025988611,
+      "volume": "VGISS_8210"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 61,
+        "max": 1.0499852527781648,
+        "median": 0.6318495326452673,
+        "min": 0.23229762229605416,
+        "p25": 0.5079574674207051,
+        "p75": 0.7743254076535139
+      },
+      "calib_dq_dn": 0.3705827599695186,
+      "calib_native_dq_dn": 0.369388400130714,
+      "camera": "vgiss_2_nac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 0.6628225489514079,
+          "pixels": 1259,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 0.5760981032942144,
+          "pixels": 3186,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 0.5977792147085127,
+          "pixels": 12037,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 0.5884873098166705,
+          "pixels": 45410,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 0.6318495326452673,
+          "pixels": 162193,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.5977792147085127,
+          "pixels": 418233,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.5884873098166705,
+          "pixels": 193540,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "pixels": 0,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 30.973016306140554,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 0.3966739000938135,
+          "tiles": 4,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 0.3923273938016334,
+          "tiles": 14,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 0.3839459262055088,
+          "tiles": 30,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.41777577980668357,
+          "tiles": 107,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.3129983607292557,
+          "tiles": 50,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 243.50154003619772,
+        "p10": 90.63470561811388
+      },
+      "exposure_sec": 0.48,
+      "filter": "CLEAR",
+      "frame": "C1205106",
+      "geomed_counts_dq_dn": 0.36994001292371353,
+      "geomed_minus_resampled_dn": 1.2747353008993595e-05,
+      "lit_pixels": 54,
+      "realism_dq_dn": 0.36994001292371353,
+      "realism_dq_if": 0.0119439453125,
+      "role": "sequence of C1205021",
+      "sky_median_dn": 0.6008765163391268,
+      "sky_pixels": 835858,
+      "status": "ok",
+      "step1_patches": 146,
+      "step1_sky_cal_dn": 0.6303008818299602,
+      "step1_sky_raw_dn": 24.0,
+      "step1_status": "ok",
+      "sun_distance_au": 30.3592762985987,
+      "target": "PLEIADES",
+      "tiles_darkest_quarter": 205,
+      "tiles_uniform": 817,
+      "uniform_median_dn": 0.6297776072380694,
+      "uniform_tile_scatter_dn": 0.1994675800810086,
+      "volume": "VGISS_8210"
+    },
+    {
+      "block_medians_dn": {
+        "blocks": 61,
+        "max": 0.8083869467413625,
+        "median": 0.4707847352670004,
+        "min": 0.16415520374441459,
+        "p25": 0.37786669541167134,
+        "p75": 0.5698973111126846
+      },
+      "calib_dq_dn": 0.27646491519608973,
+      "calib_native_dq_dn": 0.2739504333203943,
+      "camera": "vgiss_2_nac",
+      "distance_profile": [
+        {
+          "from_px": 0,
+          "median_dn": 0.7092743708956781,
+          "pixels": 917,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": 0.5606055071271517,
+          "pixels": 2202,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": 0.5482164351464412,
+          "pixels": 8183,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": 0.5358273631657307,
+          "pixels": 31412,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 0.5265355591801978,
+          "pixels": 120383,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.4862710752428886,
+          "pixels": 303970,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.4026448393730924,
+          "pixels": 341599,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.18583607971065805,
+          "pixels": 27039,
+          "to_px": 2000
+        }
+      ],
+      "dn_per_if": 30.97267995177634,
+      "dq_by_distance": [
+        {
+          "from_px": 0,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 10
+        },
+        {
+          "from_px": 10,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 20
+        },
+        {
+          "from_px": 20,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 40
+        },
+        {
+          "from_px": 40,
+          "median_dn": null,
+          "tiles": 0,
+          "to_px": 80
+        },
+        {
+          "from_px": 80,
+          "median_dn": 0.3395576643638957,
+          "tiles": 2,
+          "to_px": 160
+        },
+        {
+          "from_px": 160,
+          "median_dn": 0.30453948056099617,
+          "tiles": 57,
+          "to_px": 320
+        },
+        {
+          "from_px": 320,
+          "median_dn": 0.26468484019140814,
+          "tiles": 116,
+          "to_px": 640
+        },
+        {
+          "from_px": 640,
+          "median_dn": 0.18001660351659382,
+          "tiles": 29,
+          "to_px": 2000
+        }
+      ],
+      "dq_tile_distance_px": {
+        "median": 393.2613774664725,
+        "p10": 233.503037364303
+      },
+      "exposure_sec": 0.48,
+      "filter": "CLEAR",
+      "frame": "C1205151",
+      "geomed_counts_dq_dn": 0.2734125421446163,
+      "geomed_minus_resampled_dn": 0.0,
+      "lit_pixels": 55,
+      "realism_dq_dn": 0.27341254214461624,
+      "realism_dq_if": 0.0088275390625,
+      "role": "sequence of C1205021",
+      "sky_median_dn": 0.4491038593007569,
+      "sky_pixels": 835705,
+      "status": "ok",
+      "step1_patches": 145,
+      "step1_sky_cal_dn": 0.4769792712573556,
+      "step1_sky_raw_dn": 24.0,
+      "step1_status": "ok",
+      "sun_distance_au": 30.359441144639952,
+      "target": "PLEIADES",
+      "tiles_darkest_quarter": 204,
+      "tiles_uniform": 815,
+      "uniform_median_dn": 0.47334663564973034,
+      "uniform_tile_scatter_dn": 0.1546170864968894,
+      "volume": "VGISS_8210"
+    }
+  ],
+  "summary": {
+    "vgiss_1_wac matched": {
+      "calib_dq_dn": 1.0204832495241756,
+      "calib_native_dq_dn": 1.0180735783681838,
+      "distance_profile_median_over_frames": [
+        {
+          "frames": 2,
+          "from_px": 0,
+          "median_dn": 2.121518800200003,
+          "to_px": 10
+        },
+        {
+          "frames": 2,
+          "from_px": 10,
+          "median_dn": 1.7619442912582395,
+          "to_px": 20
+        },
+        {
+          "frames": 2,
+          "from_px": 20,
+          "median_dn": 1.5821862342309547,
+          "to_px": 40
+        },
+        {
+          "frames": 2,
+          "from_px": 40,
+          "median_dn": 1.5102713324426023,
+          "to_px": 80
+        },
+        {
+          "frames": 2,
+          "from_px": 80,
+          "median_dn": 1.5461995858931812,
+          "to_px": 160
+        },
+        {
+          "frames": 2,
+          "from_px": 160,
+          "median_dn": 1.5102129375554074,
+          "to_px": 320
+        },
+        {
+          "frames": 2,
+          "from_px": 320,
+          "median_dn": 1.2584815838525754,
+          "to_px": 640
+        },
+        {
+          "frames": 0,
+          "from_px": 640,
+          "median_dn": null,
+          "to_px": 2000
+        }
+      ],
+      "frames": 2,
+      "geomed_minus_resampled_dn": 3.19088352249277e-05,
+      "realism_dq_dn": 1.019007119111273,
+      "sky_median_dn": 1.4382980357670547,
+      "step1_sky_cal_dn": 1.5102129375554074,
+      "uniform_median_dn": 1.4920065150579531,
+      "uniform_tile_scatter_dn": 0.4385639884470913
+    },
+    "vgiss_1_wac sequence of C3446143": {
+      "calib_dq_dn": 1.49705297696888,
+      "calib_native_dq_dn": 1.4968003150907951,
+      "distance_profile_median_over_frames": [
+        {
+          "frames": 12,
+          "from_px": 0,
+          "median_dn": 2.55775447785701,
+          "to_px": 10
+        },
+        {
+          "frames": 12,
+          "from_px": 10,
+          "median_dn": 2.197537035764795,
+          "to_px": 20
+        },
+        {
+          "frames": 12,
+          "from_px": 20,
+          "median_dn": 2.125891785463052,
+          "to_px": 40
+        },
+        {
+          "frames": 12,
+          "from_px": 40,
+          "median_dn": 2.0538365841588244,
+          "to_px": 80
+        },
+        {
+          "frames": 12,
+          "from_px": 80,
+          "median_dn": 2.0897759059732137,
+          "to_px": 160
+        },
+        {
+          "frames": 12,
+          "from_px": 160,
+          "median_dn": 2.161795977266357,
+          "to_px": 320
+        },
+        {
+          "frames": 11,
+          "from_px": 320,
+          "median_dn": 1.9464380213116697,
+          "to_px": 640
+        },
+        {
+          "frames": 7,
+          "from_px": 640,
+          "median_dn": 0.9371738621130261,
+          "to_px": 2000
+        }
+      ],
+      "frames": 12,
+      "geomed_minus_resampled_dn": -3.6656435441718067e-06,
+      "realism_dq_dn": 1.4941045728832616,
+      "sky_median_dn": 1.9820035598041321,
+      "step1_sky_cal_dn": 2.053695644534168,
+      "uniform_median_dn": 2.067990519678302,
+      "uniform_tile_scatter_dn": 0.565522589415838
+    },
+    "vgiss_2_nac matched": {
+      "calib_dq_dn": 0.6332893305227779,
+      "calib_native_dq_dn": 0.6352923047341104,
+      "distance_profile_median_over_frames": [
+        {
+          "frames": 1,
+          "from_px": 0,
+          "median_dn": 1.2575181181821888,
+          "to_px": 10
+        },
+        {
+          "frames": 1,
+          "from_px": 10,
+          "median_dn": 1.149111383856138,
+          "to_px": 20
+        },
+        {
+          "frames": 1,
+          "from_px": 20,
+          "median_dn": 1.1522087191225967,
+          "to_px": 40
+        },
+        {
+          "frames": 1,
+          "from_px": 40,
+          "median_dn": 1.1522087191225967,
+          "to_px": 80
+        },
+        {
+          "frames": 1,
+          "from_px": 80,
+          "median_dn": 1.1212353664580108,
+          "to_px": 160
+        },
+        {
+          "frames": 1,
+          "from_px": 160,
+          "median_dn": 1.1150406959250936,
+          "to_px": 320
+        },
+        {
+          "frames": 1,
+          "from_px": 320,
+          "median_dn": 0.7092897760190179,
+          "to_px": 640
+        },
+        {
+          "frames": 1,
+          "from_px": 640,
+          "median_dn": 0.4305296020377445,
+          "to_px": 2000
+        }
+      ],
+      "frames": 1,
+      "geomed_minus_resampled_dn": 1.8757537390256725e-05,
+      "realism_dq_dn": 0.6343155091735988,
+      "sky_median_dn": 0.9818552794673739,
+      "step1_sky_cal_dn": 0.9772092765676862,
+      "uniform_median_dn": 1.0230310851141522,
+      "uniform_tile_scatter_dn": 0.2971866025988611
+    },
+    "vgiss_2_nac sequence of C1205021": {
+      "calib_dq_dn": 0.3235238375828042,
+      "calib_native_dq_dn": 0.32166941672555416,
+      "distance_profile_median_over_frames": [
+        {
+          "frames": 2,
+          "from_px": 0,
+          "median_dn": 0.686048459923543,
+          "to_px": 10
+        },
+        {
+          "frames": 2,
+          "from_px": 10,
+          "median_dn": 0.5683518052106831,
+          "to_px": 20
+        },
+        {
+          "frames": 2,
+          "from_px": 20,
+          "median_dn": 0.572997824927477,
+          "to_px": 40
+        },
+        {
+          "frames": 2,
+          "from_px": 40,
+          "median_dn": 0.5621573364912006,
+          "to_px": 80
+        },
+        {
+          "frames": 2,
+          "from_px": 80,
+          "median_dn": 0.5791925459127325,
+          "to_px": 160
+        },
+        {
+          "frames": 2,
+          "from_px": 160,
+          "median_dn": 0.5420251449757006,
+          "to_px": 320
+        },
+        {
+          "frames": 2,
+          "from_px": 320,
+          "median_dn": 0.49556607459488144,
+          "to_px": 640
+        },
+        {
+          "frames": 1,
+          "from_px": 640,
+          "median_dn": 0.18583607971065805,
+          "to_px": 2000
+        }
+      ],
+      "frames": 2,
+      "geomed_minus_resampled_dn": 6.3736765044967975e-06,
+      "realism_dq_dn": 0.3216762775341649,
+      "sky_median_dn": 0.5249901878199419,
+      "step1_sky_cal_dn": 0.553640076543658,
+      "uniform_median_dn": 0.5515621214438999,
+      "uniform_tile_scatter_dn": 0.177042333288949
+    }
+  },
+  "unit_notes": "DN are raw 8-bit DN: I/F times the frame DN per unit I/F (filter scale from dn_scale.json x exposure x (9.5 AU / spacecraft Sun distance)^2). Distances are GEOMED pixels from the nearest lit pixel."
+}
