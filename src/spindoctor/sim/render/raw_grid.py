@@ -182,7 +182,7 @@ def _anchors(geo_size: int) -> NDArrayFloatType:
 
 
 def scene_raw_grid(scene: Scene) -> RawGridMap | None:
-    """The raw-grid map of a scene's frame, when the camera draws it on its raw grid.
+    """The raw-grid map of a scene's frame, if it is drawn on the camera's raw grid.
 
     A camera whose vidicon chain states a raw grid has a full frame carried there.  A
     scene whose frame is not the camera's native product frame (a subframe) has no place
@@ -306,8 +306,10 @@ def integrate_to_raw(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Carry the frame's render planes to the raw grid.
 
-    A raw pixel takes the mean of each plane over its footprint, so a value keeps its DN
-    where the grids differ in pixel size, as the archive's resample keeps it.  The planes
+    A raw pixel takes the mean of each plane over its footprint, not the sum.  Its value is
+    therefore the plane's level at that place, although the footprint covers more than one
+    GEOMED pixel.  The archive's resample also carries a pixel's DN level unchanged between
+    grids of different pixel size.  The planes
     carry a margin past the frame.  The margin holds the footprints of the edge raw pixels
     that map beyond the frame (:attr:`RawGridMap.reach_px`).
 

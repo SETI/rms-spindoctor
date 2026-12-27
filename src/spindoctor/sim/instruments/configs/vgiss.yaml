@@ -174,14 +174,15 @@ vgiss_1_nac:
       read_noise_pixel_dn: 0.52
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
-      # the 1000 by 1000 GEOMED grid by bilinear interpolation (its own, see
-      # util/star_photometry/voyager_geomed_stretch.json).  The map between the grids is piecewise
-      # linear over one triangulation of this camera's 202 reseau marks and a ring of anchor points
-      # 60 pixels outside the GEOMED frame.  Each mark sits at its GEOMED and its raw position in
-      # this camera's table (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv, built by
-      # util/reseau/build_reseau_positions.py).  The map reproduces the tiepoint stretch of
-      # util/star_photometry/voyager_geomed_stretch.json to within 0.2% at the center and the median
-      # and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
+      # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
+      # util/star_photometry/voyager_geomed_stretch.json holds that resample's stretch, in GEOMED
+      # pixels per raw pixel, measured on the tiepoints of 40 of this camera's frames.  The map
+      # between the grids is piecewise linear over one triangulation of this camera's 202 reseau
+      # marks and a ring of anchor points 60 pixels outside the GEOMED frame.  Each mark sits at its
+      # GEOMED and its raw position in this camera's table
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv, built by
+      # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
       # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 90 percent of the GEOMED frame.  The rest is the product's resample
@@ -242,8 +243,8 @@ vgiss_1_nac:
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
-    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
-    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # scars, drawn in raw pixels because the chain draws them on the raw grid, ahead of the
+    # resample to the GEOMED grid (see raw_grid below).  The beam bend, residual
     # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 narrow angle camera; the values are the camera model's.
     shape_defaults:
@@ -444,14 +445,15 @@ vgiss_1_wac:
       read_noise_pixel_dn: 0.54
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
-      # the 1000 by 1000 GEOMED grid by bilinear interpolation (its own, see
-      # util/star_photometry/voyager_geomed_stretch.json).  The map between the grids is piecewise
-      # linear over one triangulation of this camera's 202 reseau marks and a ring of anchor points
-      # 60 pixels outside the GEOMED frame.  Each mark sits at its GEOMED and its raw position in
-      # this camera's table (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv, built by
-      # util/reseau/build_reseau_positions.py).  The map reproduces the tiepoint stretch of
-      # util/star_photometry/voyager_geomed_stretch.json to within 0.2% at the center and the median
-      # and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
+      # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
+      # util/star_photometry/voyager_geomed_stretch.json holds that resample's stretch, in GEOMED
+      # pixels per raw pixel, measured on the tiepoints of 40 of this camera's frames.  The map
+      # between the grids is piecewise linear over one triangulation of this camera's 202 reseau
+      # marks and a ring of anchor points 60 pixels outside the GEOMED frame.  Each mark sits at its
+      # GEOMED and its raw position in this camera's table
+      # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv, built by
+      # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
       # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 91 percent of the GEOMED frame.  The rest is the product's resample
@@ -513,8 +515,8 @@ vgiss_1_wac:
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
-    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
-    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # scars, drawn in raw pixels because the chain draws them on the raw grid, ahead of the
+    # resample to the GEOMED grid (see raw_grid below).  The beam bend, residual
     # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 1 wide angle camera; the values are the camera model's.
     shape_defaults:
@@ -790,14 +792,15 @@ vgiss_2_nac:
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
-      # the 1000 by 1000 GEOMED grid by bilinear interpolation (its own, see
-      # util/star_photometry/voyager_geomed_stretch.json).  The map between the grids is piecewise
-      # linear over one triangulation of this camera's 202 reseau marks and a ring of anchor points
-      # 60 pixels outside the GEOMED frame.  Each mark sits at its GEOMED and its raw position in
-      # this camera's table (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv, built by
-      # util/reseau/build_reseau_positions.py).  The map reproduces the tiepoint stretch of
-      # util/star_photometry/voyager_geomed_stretch.json to within 0.2% at the center and the median
-      # and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
+      # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
+      # util/star_photometry/voyager_geomed_stretch.json holds that resample's stretch, in GEOMED
+      # pixels per raw pixel, measured on the tiepoints of 40 of this camera's frames.  The map
+      # between the grids is piecewise linear over one triangulation of this camera's 202 reseau
+      # marks and a ring of anchor points 60 pixels outside the GEOMED frame.  Each mark sits at its
+      # GEOMED and its raw position in this camera's table
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv, built by
+      # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
       # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 89 percent of the GEOMED frame.  The rest is the product's resample
@@ -858,8 +861,8 @@ vgiss_2_nac:
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
-    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
-    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # scars, drawn in raw pixels because the chain draws them on the raw grid, ahead of the
+    # resample to the GEOMED grid (see raw_grid below).  The beam bend, residual
     # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 narrow angle camera; the values are the camera model's.
     shape_defaults:
@@ -1134,14 +1137,15 @@ vgiss_2_wac:
       read_noise_pixel_dn: 0.48
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
       # and the despike act on an 800 by 800 raw frame.  The archive then resamples that frame onto
-      # the 1000 by 1000 GEOMED grid by bilinear interpolation (its own, see
-      # util/star_photometry/voyager_geomed_stretch.json).  The map between the grids is piecewise
-      # linear over one triangulation of this camera's 202 reseau marks and a ring of anchor points
-      # 60 pixels outside the GEOMED frame.  Each mark sits at its GEOMED and its raw position in
-      # this camera's table (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv, built by
-      # util/reseau/build_reseau_positions.py).  The map reproduces the tiepoint stretch of
-      # util/star_photometry/voyager_geomed_stretch.json to within 0.2% at the center and the median
-      # and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
+      # the 1000 by 1000 GEOMED grid by bilinear interpolation through each frame's own tiepoints.
+      # util/star_photometry/voyager_geomed_stretch.json holds that resample's stretch, in GEOMED
+      # pixels per raw pixel, measured on the tiepoints of 40 of this camera's frames.  The map
+      # between the grids is piecewise linear over one triangulation of this camera's 202 reseau
+      # marks and a ring of anchor points 60 pixels outside the GEOMED frame.  Each mark sits at its
+      # GEOMED and its raw position in this camera's table
+      # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv, built by
+      # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
       # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 90 percent of the GEOMED frame.  The rest is the product's resample
@@ -1203,8 +1207,8 @@ vgiss_2_wac:
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
-    # scars, drawn in raw pixels because the chain draws them on the raw grid (the
-    # resample to the GEOMED grid follows them; see raw_grid below).  The beam bend, residual
+    # scars, drawn in raw pixels because the chain draws them on the raw grid, ahead of the
+    # resample to the GEOMED grid (see raw_grid below).  The beam bend, residual
     # image, readout dark, and reseau patch values describe each camera's own vidicon and
     # have not been measured for Voyager 2 wide angle camera; the values are the camera model's.
     shape_defaults:

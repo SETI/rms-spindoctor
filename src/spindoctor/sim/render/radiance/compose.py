@@ -218,7 +218,7 @@ def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) 
 
     The foreground dims a star's light before the camera spreads it.  A plane holding the
     foreground in front of a star must therefore reach as far past the frame as the spread
-    does.  The reach is that of the brightest star held by the sky's counts or the catalog
+    does.  The reach is that of a star as bright as any in the scene's sky or star catalog
     (magnitude :data:`~spindoctor.sim.render.radiance.sky.SKY_BRIGHT_CUTOFF_MAG`), at the
     scene's exposure and filter, plus the one cell of its bilinear deposit.  A scene that
     has neither a body nor a ring system has no foreground to dim a star, so its reach is

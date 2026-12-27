@@ -36,10 +36,10 @@ from beyond it.  They run on planes that extend past the frame by a margin as wi
 the four reach together (:func:`optics_margin_px`), which the radiance stage fills with
 the scene beyond the frame edge.  Each step treats the planes as dark beyond the margin,
 because the frame does not receive any light from there.  Stray light is defined over the
-frame.  No later step spreads it, so it is added to the frame alone.  A camera drawn on
-its raw grid is the exception.  Its raw pixels read the planes over footprints that reach
-past the frame (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), so the field
-also covers that reach and continues the frame's own field there.
+frame.  No later step spreads it, so it is added to the frame alone.  A frame drawn on
+the camera's raw grid is the exception.  Its raw pixels read the planes over footprints
+that reach past the frame (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`),
+so the field also covers that reach and continues the frame's own field there.
 """
 
 import math
@@ -248,8 +248,8 @@ def apply_stray_light(
     ordinary scene.  It is clipped as a rolled ramp is.
 
     ``img`` may carry ``origin`` pixels past the frame on each side, as the planes of a
-    camera drawn on its raw grid do, since the raw pixels' footprints reach past the
-    frame.  The field is the frame's: its span, center, and value at the frame center are
+    frame drawn on the camera's raw grid do, since the raw pixels' footprints reach past
+    the frame.  The field is the frame's: its span, center, and value at the frame center are
     the frame's own.  It continues across the extra pixels by the same rule, and a
     negative value there is set to zero.  The frame's pixels are therefore the same
     whatever ``origin`` is.
@@ -372,7 +372,7 @@ def apply_optics(frame: SimFrame) -> None:
     whose block is absent from the scene ``optics`` mapping contributes nothing.  The
     first four sub-stages run over the frame's margin as well as the frame, and stray
     light is added to the frame, and to the raw pixels' footprint reach past it for a
-    camera drawn on its raw grid (see the module docstring).
+    frame drawn on the camera's raw grid (see the module docstring).
 
     Parameters:
         frame: The frame whose signal and point-source planes are modified.
@@ -425,8 +425,8 @@ def apply_optics(frame: SimFrame) -> None:
         # planted roll turns it; the radial bump is centered by the optics and stays
         # put.  A twin renders unrolled, and its camera map carries the roll.
         model = str(declared_value(stray, 'model'))
-        # A camera drawn on its raw grid reads the planes past the frame as well, over the
-        # raw pixels' footprints, so the field covers that reach too.
+        # A frame drawn on the camera's raw grid reads the planes past the frame as well,
+        # over the raw pixels' footprints, so the field covers that reach too.
         raw_map = scene_raw_grid(scene)
         reach = 0 if raw_map is None else grid.to_render_count(raw_map.reach_px)
         drawing = (
