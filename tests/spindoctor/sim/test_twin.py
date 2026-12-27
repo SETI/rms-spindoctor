@@ -426,6 +426,46 @@ def test_a_bodyless_twin_states_the_spacecrafts_sun_distance(
     assert scene['sun']['distance_au'] == 30.0
 
 
+def test_rings_seen_with_saturn_behind_the_camera_are_undrawn_with_the_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A planet whose center has a negative camera-frame Z is not drawn, and the rings say why."""
+    monkeypatch.setattr(
+        twin, 'observation_camera', lambda obs, config: ('voyager_iss', 'vgiss_2_nac')
+    )
+    monkeypatch.setattr(
+        twin, 'select_twin_stars', lambda *a, **k: SimpleNamespace(stars=[], sky_counts=None)
+    )
+    monkeypatch.setattr(twin, 'bodies_on_detector', lambda *a, **k: [])
+    monkeypatch.setattr(twin, 'ring_planet', lambda *a, **k: 'SATURN')
+    behind = twin.BodyGeometry(
+        name='SATURN',
+        center_km=np.array([0.0, 0.0, -1.0e5]),
+        radii_km=(60268.0, 60268.0, 54364.0),
+        axes=np.eye(3),
+    )
+    monkeypatch.setattr(twin, 'observed_bodies', lambda obs, names: [behind])
+    seen: dict[str, Any] = {}
+    monkeypatch.setattr(twin, 'undrawn_in_view', lambda *a, **k: seen.update(k) or [])
+    monkeypatch.setattr(twin, 'on_axis_plate_scale_arcsec', lambda *a, **k: 1.0)
+    obs = SimpleNamespace(
+        data_shape_vu=(800, 800),
+        texp=1.0,
+        midtime=0.0,
+        twin_frame_settings=lambda: SimpleNamespace(filter_name=None, gain_state=None),
+        sun_distance_au=lambda: 9.5,
+        closest_planet='Saturn',
+    )
+    scene = build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+    ).scene
+    assert 'ring_system' not in scene
+    assert 'bodies' not in scene
+    assert 'behind the camera' in seen['reasons']['B']
+
+
 def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
     """A body 1e6 km away on the optical axis, its pole toward -v, seen at longitude 0."""
     axes = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0]]).T

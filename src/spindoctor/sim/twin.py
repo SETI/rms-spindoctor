@@ -810,8 +810,17 @@ def build_twin_scene(
     ring_reasons: Mapping[str, str] = {}
     if ring_host is not None and ring_host not in names:
         # The rings need their planet in the scene for the shadows and the ring plane, even
-        # when the planet is far off the detector.
-        names = [ring_host, *names]
+        # when the planet is far off the detector.  A flat camera projects only a center in
+        # front of the camera, and a spacecraft inside the rings can look outward with the
+        # planet behind it.
+        if observed_bodies(obs, [ring_host])[0].center_km[2] <= 0.0:
+            ring_reasons = dict.fromkeys(
+                SATURN_RING_REGIONS,
+                f'{ring_host} stands behind the camera, which the twin cannot project',
+            )
+            ring_host = None
+        else:
+            names = [ring_host, *names]
     if names:
         bodies = observed_bodies(obs, names)
         scene['bodies'] = [body_entry(body, flat=flat) for body in bodies]
