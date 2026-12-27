@@ -96,6 +96,13 @@ def _full_frame(instrument: str) -> tuple[int, int]:
     return (size, size)
 
 
+def test_the_cohort_holds_every_voyager_camera_and_no_titan_frame() -> None:
+    """Each Voyager camera has a cohort, and the Voyager 1 Titan frame is in none."""
+    cohort = discover_cohort()
+    assert {'vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac'} <= set(cohort)
+    assert 'C3487016_GEOMED' not in {s.image_id for group in cohort.values() for s in group}
+
+
 @pytest.mark.parametrize('instrument', sorted(set(INSTRUMENT_FOR.values())))
 def test_matched_scenes_validate_per_instrument(instrument: str) -> None:
     """Every scene class builds a schema-valid scene for every instrument."""

@@ -27,6 +27,13 @@
 
 # Voyager 1 narrow-angle camera.
 vgiss_1_nac:
+  # The realism match compares the Voyager 1 narrow-angle GEOMED frames of the image library
+  # and its realism-only set against this entry, and no frame of another camera.
+  # A library sidecar gives the spacecraft as well as the mission and camera for
+  # this reason.
+  realism_cohort:
+    - {mission: VGISS, spacecraft: VG1, camera: NA}
+
   # A GEOMED product is in I/F, which is what the navigator block below expects.
   # The units belong to the product and not to the optics, so all four entries
   # state the same value.
@@ -244,9 +251,10 @@ vgiss_1_nac:
 
 # Voyager 1 wide-angle camera.
 vgiss_1_wac:
-  # The realism match compares the image library's two Voyager 1 wide-angle GEOMED
-  # frames against this entry, and no frame of another camera.  A library sidecar
-  # gives the spacecraft as well as the mission and camera for this reason.
+  # The realism match compares the Voyager 1 wide-angle GEOMED frames of the image library
+  # and its realism-only set against this entry, and no frame of another camera.
+  # A library sidecar gives the spacecraft as well as the mission and camera for
+  # this reason.
   realism_cohort:
     - {mission: VGISS, spacecraft: VG1, camera: WA}
 
@@ -470,8 +478,10 @@ vgiss_1_wac:
 
 # Voyager 2 narrow-angle camera.
 vgiss_2_nac:
-  # The realism match compares the image library's one Voyager 2 narrow-angle GEOMED
-  # frame against this entry, and no frame of another camera.
+  # The realism match compares the Voyager 2 narrow-angle GEOMED frames of the image library
+  # and its realism-only set against this entry, and no frame of another camera.
+  # A library sidecar gives the spacecraft as well as the mission and camera for
+  # this reason.
   realism_cohort:
     - {mission: VGISS, spacecraft: VG2, camera: NA}
 
@@ -739,6 +749,13 @@ vgiss_2_nac:
 
 # Voyager 2 wide-angle camera.
 vgiss_2_wac:
+  # The realism match compares the Voyager 2 wide-angle GEOMED frames of the image library
+  # and its realism-only set against this entry, and no frame of another camera.
+  # A library sidecar gives the spacecraft as well as the mission and camera for
+  # this reason.
+  realism_cohort:
+    - {mission: VGISS, spacecraft: VG2, camera: WA}
+
   # A GEOMED product is in I/F, which is what the navigator block below expects.
   # The units belong to the product and not to the optics, so all four entries
   # state the same value.
