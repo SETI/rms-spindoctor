@@ -29,6 +29,7 @@ from spindoctor.schema import (
     NonNeg,
     NonNegInt,
     Positive,
+    PositiveInt,
     RuleError,
     Str,
     Unit,
@@ -54,6 +55,7 @@ __all__ = [
     'GainState',
     'GainTable',
     'MissingDataRate',
+    'RawGrid',
     'ReadNoiseLineDn',
     'ReadNoisePixelDn',
     'ReadoutMode',
@@ -61,6 +63,7 @@ __all__ = [
     'SaturationDn',
     'ShutterOffsetSec',
     'SignalFullScaleFrac',
+    'StarBroadening',
     'VidiconChain',
     'canonical_filter_elements',
 ]
@@ -258,6 +261,55 @@ VIDICON_CLEAR_FILTER = 'CLEAR'
 
 
 @dataclass(frozen=True)
+class RawGrid:
+    """The raw grid on which a vidicon camera is read out, resampled by the archive.
+
+    A camera that states one has a full frame drawn through its vidicon chain and the
+    archive's raw-grid steps on this grid, and then resampled to the frame's own grid
+    (see :mod:`spindoctor.sim.render.raw_grid`).
+
+    Parameters:
+        size_px: The raw grid's side, in pixels.
+        positions: The name of the camera's table of reseau mark positions on the raw
+            and the archive product grids, which anchors the resample.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    size_px: PositiveInt
+    positions: Str
+
+
+@dataclass(frozen=True)
+class StarBroadening:
+    """The broadening of a bright star's core on a vidicon camera.
+
+    A bright star's raw peak falls below its linear value, while the light in its
+    apertures stays near linear.  The simulator draws this as a core that broadens with
+    the star's brightness.  The renderer spreads a star's deposit with the broadening
+    kernel of added variance ``slope_px2_per_dn * max(x - onset_peak_dn, 0)``.  Here ``x``
+    is the star's linear predicted peak above the sky: ``linear_peak_dn_per_s_vmag0``
+    times the star's flux over the camera's clear-filter zero point.  The spread conserves
+    the star's flux.  A camera whose response is not measured leaves the broadening out,
+    and its stars keep the kernel's width.
+
+    Parameters:
+        linear_peak_dn_per_s_vmag0: The peak, in raw DN above the sky, that a magnitude-0
+            star would have per second of exposure through the clear filter if it kept the
+            linear response of the camera's faint stars.
+        onset_peak_dn: The linear predicted peak, in DN, below which no variance is added.
+        slope_px2_per_dn: The variance added per DN of linear predicted peak above the onset,
+            in GEOMED pixels squared (the kernel's units).
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    linear_peak_dn_per_s_vmag0: Positive
+    onset_peak_dn: NonNeg
+    slope_px2_per_dn: Positive
+
+
+@dataclass(frozen=True)
 class VidiconChain:
     """The DN-domain scale, sky pedestal, and noise of a vidicon's readout.
 
@@ -278,6 +330,10 @@ class VidiconChain:
             frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
+        raw_grid: The raw grid on which the camera is read out, or None for a camera whose
+            frame is drawn on its product grid alone.
+        star_broadening: The broadening of a bright star's core, or None for a camera that
+            does not broaden its stars.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -287,6 +343,8 @@ class VidiconChain:
     calibrated_sky_dn: Positive
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+    raw_grid: RawGrid | None = None
+    star_broadening: StarBroadening | None = None
 
     def __post_init__(self) -> None:
         """Refuse a scale table that lacks the clear filter."""

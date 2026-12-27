@@ -24,6 +24,7 @@ from util.sim_realism.sim_realism import (
     FrameRecord,
     InstrumentComparison,
     _aggregate,
+    _border_marker,
     _frame_samples_real,
     discover_cohort,
     pool_frame_pairs,
@@ -41,6 +42,7 @@ from util.sim_realism.sim_realism_sky import (
     TABLE_LEVEL_EXCLUDED_REASON,
     CodeStepModel,
     SkyPairStatus,
+    _dark_sky_ceiling_level,
     code_step_model,
     pair_sky,
 )
@@ -50,6 +52,7 @@ from util.sim_realism.sim_realism_support import (
     add_sky_samples,
     diagnostic_rows,
     extract_feature_samples,
+    extract_pixel_samples,
     prepare_frame_features,
     twin_body_model,
 )
@@ -527,23 +530,147 @@ def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
     return SkyPatch(v0=v0, u0=u0, size=32, mean=mean, sigma=1e-4)
 
 
-def test_a_tile_enters_the_sky_spectrum_only_when_all_its_patches_were_kept() -> None:
-    """A tile whose anchor patch was kept but whose neighbor lies on a ring is left out."""
-    corner, top, ring = _grid_patch(0, 0), _grid_patch(0, 32), _grid_patch(0, 64, mean=0.076)
-    left, middle, right = _grid_patch(32, 0), _grid_patch(32, 32), _grid_patch(32, 64)
-    kept = [corner, top, left, middle, right]
-    whole_power = np.linspace(1.0, 0.0, 16)
-    whole = (corner, top, left, middle)
-    beside_ring = (top, ring, middle, right)
+def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_level() -> None:
+    """A tile within the patch scatter above the brightest kept patch enters.
+
+    A tile whose brightest patch is farther above the brightest kept patch does not.
+    """
+    # Kept means 1.0, 1.1, 1.2, 1.3, 1.4: the maximum is 1.4 and 1.4826 x MAD is 0.148,
+    # so the ceiling is 1.548.
+    kept = [_grid_patch(64, 32 * i, mean=1.0 + 0.1 * i) for i in range(5)]
+    inside = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (0, 32))
+    inside = (*inside[:3], _grid_patch(32, 32, mean=1.5))
+    beyond = tuple(_grid_patch(v, u, mean=1.0) for v in (0, 32) for u in (64, 96))
+    beyond = (*beyond[:3], _grid_patch(32, 96, mean=1.8))
+    inside_power, beyond_power = np.linspace(1.0, 0.0, 16), np.ones(16)
     sky = FrameSky(
-        patches=[*kept, ring],
+        patches=[*kept, *inside, *beyond],
         floor=0.0,
         psd_freq=np.linspace(0.0, 0.5, 16),
-        psd_tiles=[(whole, whole_power), (beside_ring, np.ones(16))],
+        psd_tiles=[(inside, inside_power), (beyond, beyond_power)],
     )
     frame = FrameSamples(sky=sky)
     add_sky_samples(frame, kept)
-    assert np.array_equal(frame.curves['sky_psd'][0][1], whole_power)
+    assert len(frame.curves['sky_psd']) == 1
+    assert np.array_equal(frame.curves['sky_psd'][0][1], inside_power)
+
+
+def _tiled_sky_frame(kept_means: list[float], bad_mean: float) -> tuple[FrameSamples, np.ndarray]:
+    """A frame with kept sky patches and two tiles, one whose brightest cell is at ``bad_mean``.
+
+    Returns:
+        The frame and the power of its good tile.
+    """
+    kept = [_grid_patch(64, 32 * i, mean=m) for i, m in enumerate(kept_means)]
+    good = tuple(_grid_patch(v, u, mean=kept_means[0]) for v in (0, 32) for u in (0, 32))
+    bad = (*good[:3], _grid_patch(32, 32, mean=bad_mean))
+    good_power = np.linspace(1.0, 0.0, 16)
+    sky = FrameSky(
+        patches=kept,
+        floor=0.0,
+        psd_freq=np.linspace(0.0, 0.5, 16),
+        psd_tiles=[(good, good_power), (bad, np.ones(16))],
+    )
+    return FrameSamples(sky=sky), good_power
+
+
+@pytest.mark.parametrize('limit', ['dark_sky_ceiling', 'code_step'])
+def test_a_tile_cell_beyond_the_ceiling_or_code_step_stays_out_of_the_sky_spectrum(
+    limit: str,
+) -> None:
+    """A tile cell within the kept scatter but beyond the ceiling or the code step is refused."""
+    ceiling = _dark_sky_ceiling_level('coiss_calib_nac')
+    assert ceiling is not None
+    if limit == 'dark_sky_ceiling':
+        # Kept means end at the ceiling.  Their band (1.4826 times the median absolute
+        # deviation of the kept means) reaches 3.0e-5 past it.  A cell at 2e-5 past the
+        # ceiling lies in that band and has no code step model to fail, so only the
+        # ceiling refuses it.
+        kept_means = [ceiling + 2e-5 * (i - 4) for i in range(5)]
+        bad_mean = ceiling + 2e-5
+        code_steps = None
+        band = 1.4826 * float(np.median(np.abs(np.array(kept_means) - np.median(kept_means))))
+        assert bad_mean <= max(kept_means) + band
+    else:
+        # Kept means are at levels of 21 to 25 DN.  Their band (1.4826 times the median
+        # absolute deviation of the kept means) reaches 6.5e-4 past the bias.  A cell at
+        # 26.2 DN lies in that band, but it fails the code step test, because the table's
+        # steps are 5 DN apart above 25 DN.
+        kept_means = [_REF + 1e-4 * (i + 1) for i in range(5)]
+        bad_mean = _REF + 6.2e-4
+        code_steps = replace(
+            _step_model(1.0),
+            levels=np.concatenate([np.arange(0.0, 26.0), np.arange(30.0, 100.0, 5.0)]),
+        )
+        assert not code_steps.allows(_grid_patch(0, 0, mean=bad_mean))
+    real, good_power = _tiled_sky_frame(kept_means, bad_mean)
+    sim, _ = _tiled_sky_frame(kept_means, bad_mean)
+    pair_sky(_sky_record(), real, sim, twins_with_sky=True, code_steps=code_steps)
+    assert len(real.curves['sky_psd']) == 1
+    assert np.array_equal(real.curves['sky_psd'][0][1], good_power)
+
+
+def test_a_calibrated_frame_that_is_not_resampled_has_no_border_marker() -> None:
+    """A Cassini calibrated frame has no resample border, so its lost lines stay covered."""
+    assert _border_marker(None, 'coiss_calib_nac') is None  # type: ignore[arg-type]
+
+
+def _scattered_sky_frame() -> np.ndarray:
+    """A flat noisy 128-px frame whose four darkest patches do not form an aligned square.
+
+    The patch grid is 4 x 4.  The four darkest patches sit at the even rows and columns,
+    so no two of them are neighbors.
+    """
+    image = np.random.default_rng(3).normal(100.0, 1.0, (128, 128))
+    for v in (0, 64):
+        for u in (0, 64):
+            image[v : v + 32, u : u + 32] -= 0.5
+    return image
+
+
+def test_a_flat_sky_frame_whose_darkest_patches_are_scattered_still_yields_tiles() -> None:
+    """The tiles come from all near-uniform patches, the signal stratum included."""
+    samples, _rates = extract_pixel_samples(
+        _scattered_sky_frame(),
+        exposure_stratum='s',
+        saturation_level=float('nan'),
+        marker_value=float('nan'),
+    )
+    assert samples.sky is not None
+    assert len(samples.sky.psd_tiles) == 4
+
+
+def test_the_frame_floor_takes_the_interior_when_a_zero_border_reaches_the_edge() -> None:
+    """A zero border is not the floor of a frame with a noisy interior."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == pytest.approx(np.percentile(image[16:112, 16:112], 1.0))
+
+
+def test_a_raw_count_frame_keeps_its_zero_border() -> None:
+    """With no marker, zeros at the edge are valid readings and stay in the floor."""
+    image = np.zeros((128, 128))
+    image[16:112, 16:112] = np.random.default_rng(4).normal(100.0, 1.0, (96, 96))
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=None
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
+
+
+def test_the_frame_floor_keeps_interior_zeros() -> None:
+    """Zeros that do not touch the edge stay in the floor."""
+    image = np.random.default_rng(4).normal(100.0, 1.0, (128, 128))
+    image[50:70, 50:70] = 0.0
+    samples, _rates = extract_pixel_samples(
+        image, exposure_stratum='s', saturation_level=float('nan'), marker_value=0.0
+    )
+    assert samples.sky is not None
+    assert samples.sky.floor == 0.0
 
 
 def _pooled_star_comparison(n_real: int, n_sim: int) -> InstrumentComparison:
@@ -618,6 +745,7 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
         data=np.zeros((64, 64)),
         data_shape_vu=(64, 64),
         texp=1.0,
+        inst_config=DEFAULT_CONFIG.camera_block('cassini_iss_calib', 'nac'),
     )
     monkeypatch.setattr('util.sim_realism.sim_realism._load_real_obs', lambda _sidecar: frame)
     monkeypatch.setattr('util.sim_realism.sim_realism.MODELS_FOR_CLASS', {})

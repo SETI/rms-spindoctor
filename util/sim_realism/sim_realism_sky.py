@@ -438,8 +438,15 @@ def pair_sky(
         else:
             status = SkyPairStatus.DROPPED
     level_excluded = code_steps is not None
-    add_sky_samples(real, added_real, with_level=not level_excluded)
-    add_sky_samples(sim, added_sim, with_level=not level_excluded)
+
+    def on_dark_sky(patch: SkyPatch) -> bool:
+        """Whether a tile's cell passes the ceiling and the code step test of this pair."""
+        return (ceiling_level is None or patch.mean <= ceiling_level) and (
+            code_steps is None or code_steps.allows(patch)
+        )
+
+    add_sky_samples(real, added_real, with_level=not level_excluded, eligible=on_dark_sky)
+    add_sky_samples(sim, added_sim, with_level=not level_excluded, eligible=on_dark_sky)
     nan = float('nan')
     return SkyPair(
         image_id=record.image_id,

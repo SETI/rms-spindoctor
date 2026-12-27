@@ -133,3 +133,16 @@ def test_a_generic_scene_with_zero_probability_needs_no_positions_table() -> Non
     """A mode that is off does not draw a scar, so the scene need not set a table."""
     scene = frame_scene(instrument='generic', artifacts={'reseau_scars': {'probability': 0.0}})
     validate_sim_params(scene)
+
+
+def test_a_raw_grid_frame_scars_the_raw_marks_of_the_requested_table() -> None:
+    """On a raw-grid frame, the scars sit at the raw columns of the table selected by the scene."""
+    marks = reseau_positions('vgiss_1_nac', raw=True)
+    signal = np.random.default_rng(4).uniform(0.0, 100.0, size=(800, 800))
+    before = signal.copy()
+    cfg = {**_CFG, 'positions': 'vgiss_1_nac', 'mark_count': 202}
+    apply_reseau_scars(signal, cfg, np.random.default_rng(1), telemetry_context(raw_grid=True))
+    v, u = marks[100]
+    vv, uu = np.mgrid[0:800, 0:800]
+    inside = np.hypot(vv - v, uu - u) <= 4
+    assert float((signal[inside] != before[inside]).mean()) > 0.99
