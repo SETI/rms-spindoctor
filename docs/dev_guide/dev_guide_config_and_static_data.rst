@@ -962,8 +962,9 @@ only). The ultraviolet, sodium, and ``CH4_U`` filters and the LORRI camera are n
 measured. The frames are chosen from the geometry summary tables by the rules of Saturn's
 curves, with the same bins, the same limit of 5 frames per bin, a preference for 10 minutes
 between the exposure starts of the frames of a bin (the index time of a Voyager frame is the
-shutter close, so its start is that time less the exposure), with closer frames filling a bin
-that has too few frames far enough apart, and the same pixel limits: a
+shutter close, so its start is that time less the exposure), taken by picking frames in turn,
+passing over one within 10 minutes of a frame already picked, and filling a bin left short with
+the frames passed over, and the same pixel limits: a
 limb margin of at most 15 px, at least 1,500 pixels kept after the fit's clipping, a Minnaert
 fit residual of at most 0.25 in ln I/F, saturated pixels masked, and the planet's configured satellites and their shadows masked. A frame is left out when the mask of a moon
 that could cover its disc, or shadow it, cannot be calculated, and when its limb fit cannot
@@ -978,8 +979,9 @@ filter (460 nm for a scene without a filter), and the ``GREEN`` curve, the defau
 row, only when no wavelength resolves.
 
 Each curve's exponent ``k`` is the median of the free exponents of its frames below 120
-degrees whose free exponent is positive and whose emission span, measured over the pixels
-the free fit keeps, is at least 1, and whose free fit keeps at least 1,500 pixels (the source text of the
+degrees whose free exponent is positive and whose span of ``ln(mu0 mu)``, the 5th to 95th
+percentile over the pixels the free fit keeps, is at least 1 (a span that depends on both the
+incidence and the emission angles), and whose free fit keeps at least 1,500 pixels (the source text of the
 row gives the count and the 16 to 84 percent range). The coefficients are fitted at that exponent. The measured
 curves are:
 

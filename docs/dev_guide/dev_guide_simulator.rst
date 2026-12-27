@@ -3750,8 +3750,9 @@ scene's wavelength is that of its own passband, and it picks the nearest curve: 
 and takes the CL1+GRN curve.
 
 Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
-filter (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter, ``CH4_JS``),
-with the filter's center wavelength as ``wavelength_nm``. Their ranges are short: Jupiter's
+filter measured (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter,
+``CH4_JS``; Uranus's ``CLEAR`` frames give no curve, so a ``CLEAR`` scene of Uranus takes the
+nearest curve, ``BLUE``), with the filter's center wavelength as ``wavelength_nm``. Their ranges are short: Jupiter's
 ``GREEN``, ``ORANGE``, and ``CH4_JS`` curves cover about 12 to 54 degrees, its ``VIOLET``
 curve 116 to 149 degrees, its ``CLEAR`` curve 123 to 147 degrees, and its ``BLUE`` curve
 123 to 142 degrees, Uranus's cover 13.7 to 19.1 degrees as one

@@ -1346,12 +1346,16 @@ def test_the_selection_file_carries_the_ranked_list_and_the_measurement_rule(
     assert len(payload['ranked']['JUPITER|VGISS|all|GREEN']) == 8
 
 
+@pytest.mark.skipif(not hasattr(time, 'tzset'), reason='time.tzset is Unix-only')
 def test_a_time_without_an_offset_is_read_as_utc(monkeypatch: pytest.MonkeyPatch) -> None:
     """The start time of 1989-06-28T00:00:00 is the same instant in any local zone."""
     monkeypatch.setenv('TZ', 'America/Los_Angeles')
     time.tzset()
     try:
-        assert clock_s(_frame(time='1989-06-28T00:00:00.000')) == datetime(1989, 6, 28, tzinfo=UTC).timestamp()
+        assert (
+            clock_s(_frame(time='1989-06-28T00:00:00.000'))
+            == datetime(1989, 6, 28, tzinfo=UTC).timestamp()
+        )
     finally:
         monkeypatch.undo()
         time.tzset()

@@ -12,9 +12,11 @@ bins are 142.5 to 147.5, 147.5 to 152.5, and so on in steps of 5 degrees, with t
 from 135 to 142.5, up to 162.5 degrees.  A curve takes at most 5 frames in each bin, and a
 bin needs at least 3 usable frames; a curve does not span an empty or thin bin, so it ends
 at the last frame of the run of bins that have enough.  The picks of a bin are at least
-:data:`PICK_SPACING_S` apart in time when the bin allows it, since a run of frames minutes
-apart views one longitude under one lighting; a bin whose frames are all closer takes the
-closer frames.
+:data:`PICK_SPACING_S` apart in time where the picks allow it, since a run of frames minutes
+apart views one longitude under one lighting.  The picks are taken in turn, passing over a
+frame within that time of one already picked, and a bin left short is filled with the frames
+passed over; an earlier pick is not reconsidered, so the result can hold a closer pair than an
+exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the center.
@@ -136,10 +138,11 @@ PICKS_PER_BIN = 5
 """The most frames a curve takes in one bin."""
 
 PICK_SPACING_S = 600.0
-"""The time, in seconds, between two frames picked in one bin that the picks keep when the
-bin allows it.  A sequence of frames taken minutes apart views one longitude of the planet
-under one lighting, so the picks of a bin avoid repeating it, as Saturn's picks did; a bin
-with no frame far enough in time takes a closer one."""
+"""The time, in seconds, that a bin's picks keep between frames where they can.  A sequence
+of frames taken minutes apart views one longitude of the planet under one lighting, so the
+picks of a bin avoid repeating it, as Saturn's picks did.  Picks are taken in turn, passing
+over a frame within this time of one already picked; a bin left short takes the frames passed
+over."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
@@ -839,8 +842,9 @@ def build_curve(
         frames: The measured frames.  A frame listed again under one image identifier counts
             once, the first listing.
         initial_k: The exponent the frames are first tested at.
-        min_spacing_s: The least time between two frames of a bin, in seconds, kept when the
-            bin's valid frames allow it.
+        min_spacing_s: The time between two frames of a bin, in seconds, that the picks keep
+            where they can: a frame within it of one already picked is passed over, and fills
+            a vacancy afterward.
 
     Returns:
         The curve, or None when no frame or bin qualifies.
