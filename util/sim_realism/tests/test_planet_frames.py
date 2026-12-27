@@ -981,7 +981,7 @@ def test_a_voyager_pixel_at_the_missing_data_marker_is_passed_as_missing(
 
 def _curve_frame(
     name: str, phase: float, *, rank: int = 0, k: float = 0.85, coefficient: float = 0.6,
-    margin: float = 4.0, time_s: float | None = None,
+    margin: float = 4.0, time_s: float | None = None, ranked_bin: int = 0,
 ) -> CurveFrame:  # fmt: skip
     """A measured frame whose pixels follow Minnaert's law at ``k`` with a little scatter."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
@@ -992,7 +992,7 @@ def _curve_frame(
     pixels = DiscPixels(
         LimbShift(ok=True, n=100), margin, 1, 1, 0, inc, em, np.full(3000, phase), iof
     )
-    return CurveFrame(name, rank, pixels, time_s)
+    return CurveFrame(name, rank, pixels, time_s, ranked_bin)
 
 
 def _bin_frames(low: float, count: int, **changes: Any) -> list[CurveFrame]:
@@ -1039,6 +1039,26 @@ def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
     assert curve is not None
     assert curve.bins[0].frames == PICKS_PER_BIN
     assert curve.bins[0].image_ids == tuple(f'15.0_{i}' for i in range(5))
+
+
+def test_frames_of_equal_rank_are_taken_whatever_their_order() -> None:
+    """Two bins' frames ranked 0 to 2 fall in one measured bin, which takes the same 5.
+
+    The frames ranked 2 tie.  The one ranked in the lower bin is taken, given in either
+    order.
+    """
+    frames = [
+        _curve_frame(f'{index}_{rank}', 16.0 + 3 * rank + index, rank=rank, ranked_bin=index,
+                     coefficient=0.5 + 0.1 * index)
+        for index in (1, 2)
+        for rank in range(3)
+    ]  # fmt: skip
+    forward = build_curve(frames)
+    reverse = build_curve(frames[::-1])
+    assert forward is not None
+    assert reverse is not None
+    assert sorted(forward.bins[0].image_ids) == ['1_0', '1_1', '1_2', '2_0', '2_1']
+    assert reverse.bins[0].image_ids == forward.bins[0].image_ids
 
 
 def test_a_bin_keeps_its_frames_ten_minutes_apart_when_backups_allow() -> None:

@@ -57,12 +57,16 @@ class CurveFrame:
             :mod:`util.sim_realism.disc_profile`.
         time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown, for
             the spacing of the frames of a final bin.
+        ranked_bin: The index of the bin the frame was ranked in, the ``bin`` of its row
+            from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of equal
+            rank are taken in the order of this index, then of their identifiers.
     """
 
     image_id: str
     rank: int
     pixels: DiscPixels
     time_s: float | None = None
+    ranked_bin: int = 0
 
 
 @dataclass(frozen=True)
@@ -231,9 +235,15 @@ def _fits_at(frames: Sequence[CurveFrame], k: float) -> tuple[dict[str, FrameFit
 def _bin_members(
     frames: Sequence[CurveFrame], fits: Mapping[str, FrameFit], min_spacing_s: float
 ) -> dict[int, list[CurveFrame]]:
-    """The frames each phase bin takes, by the measured phase of their fits, in rank order."""
+    """The frames each phase bin takes, by the measured phase of their fits.
+
+    A bin's frames come in rank order.  The ranks are given within the bins the frames were
+    ranked in, so frames of equal rank, from different bins, are taken in the order of the
+    bin each was ranked in and then of their identifiers, whatever the order they are
+    given in.
+    """
     candidates: dict[int, list[CurveFrame]] = defaultdict(list)
-    for item in sorted(frames, key=lambda f: f.rank):
+    for item in sorted(frames, key=lambda f: (f.rank, f.ranked_bin, f.image_id)):
         if item.image_id not in fits:
             continue
         index = bin_of(fits[item.image_id].phase_deg)
@@ -261,10 +271,11 @@ def build_curve(
 
     A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
     and that phase sets its bin.  The first :data:`PICKS_PER_BIN` valid frames of a bin,
-    in rank order, give the bin's coefficient, the median of their coefficients.  A bin's
-    frames are at least ``min_spacing_s`` apart in time when enough of them are.  A frame
-    too close to one already taken waits, and then fills a vacancy, the waiting frame
-    farthest in time from the taken frames first.
+    in rank order, give the bin's coefficient, the median of their coefficients.  Frames of
+    equal rank are taken in the order of the bin each was ranked in, then of their
+    identifiers.  A bin's frames are at least ``min_spacing_s`` apart in time when enough
+    of them are.  A frame too close to one already taken waits, and then fills a vacancy,
+    the waiting frame farthest in time from the taken frames first.
 
     A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
     consecutive bins that have them.  The frames of a run that spans less than
