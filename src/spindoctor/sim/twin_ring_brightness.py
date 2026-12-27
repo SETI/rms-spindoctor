@@ -14,8 +14,11 @@ frame's own units:
    those are, because they come through the same detector chain.
 2. The renderer is linear in the albedo, so the ratio of the real frame to the model, taken
    over the region's clean pixels, is the region's factor.  It is fitted through the origin
-   with Tukey biweight weights, after the real frame's background (the median over the
-   pixels where the model draws no ring) is removed.
+   with Tukey biweight weights, after the real frame's background is removed.  The background
+   is the median of the real frame over its empty sky: the pixels at least the pointing margin
+   from any ring or body that the model draws.  The model's bodies are found against a third
+   drawing with no body and no ring system, the camera's own blank sky, so a planet that fills
+   most of the frame is not read as sky.
 3. A pixel is clean when it is in the region, is finite in the real frame, is not a
    point-like outlier (a star or a cosmic ray: 5 sigma above its 5 by 5 median), is clear of
    every body and of the planet's disc, wings and all (the drawing without rings is above 1
@@ -133,7 +136,10 @@ def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
     Returns:
         The factor ``k`` of ``observed ~ k * model``.
     """
-    scale = float(np.sum(observed * model) / np.sum(model * model))
+    # The start is the median of the ratios, which a minority of outliers does not move.  A
+    # residual scale of zero, as a quantized plateau gives, then ends the fit at the majority's
+    # factor, where a least-squares start would keep the outliers' pull.
+    scale = float(np.median(observed / model))
     for _ in range(_TUKEY_ITERATIONS):
         residual = observed - scale * model
         sigma = 1.4826 * float(np.median(np.abs(residual - np.median(residual))))
@@ -311,6 +317,22 @@ def _model_scene(
     return model
 
 
+def _sky_scene(scene: Mapping[str, Any], ring_epoch: float) -> dict[str, Any]:
+    """The model scene with no body and no ring system: the camera's own blank-sky drawing.
+
+    Parameters:
+        scene: The twin's scene.
+        ring_epoch: The ring catalog's epoch, in TDB seconds.
+
+    Returns:
+        The model scene without bodies and without a ring system.
+    """
+    sky = _model_scene(scene, None, ring_epoch)
+    sky.pop('bodies', None)
+    sky.pop('ring_system', None)
+    return sky
+
+
 def measure_ring_factors(
     obs: ObsSnapshotInst,
     scene: Mapping[str, Any],
@@ -363,11 +385,17 @@ def measure_ring_factors(
     ring_signal = with_rings - without_rings
     positive = ring_signal[ring_signal > 0.0]
     median_signal = float(np.median(positive)) if positive.size else 0.0
-    # The drawing without rings has a sky level of its own, which is not a body's light.
-    sky = float(np.median(without_rings))
-    bodies = _dilate(without_rings - sky > _BODY_FRACTION * median_signal, margin)
+    # The camera's blank-sky drawing is what the model holds where nothing is drawn, so the
+    # light of the bodies is the drawing without rings less it.  A planet that covers most of
+    # the frame leaves that light intact, where a median of the drawing would read the planet.
+    blank_sky, _meta = render_navigated_frame(_sky_scene(scene, built.ring_epoch), obs)
+    body_light = without_rings - blank_sky
+    bodies = _dilate(body_light > _BODY_FRACTION * median_signal, margin)
+    # The real frame's pointing may differ from the model's by the margin, so a pixel near
+    # the modeled rings or bodies may hold their light.
     quiet = _BACKGROUND_FRACTION * median_signal
-    empty = (ring_signal <= quiet) & (without_rings - sky <= quiet) & read
+    drawn = _dilate((ring_signal > quiet) | (body_light > quiet), margin)
+    empty = ~drawn & read
     empty &= ~_outliers(real)
     # The real frame's background is its detector pedestal and its sky, which the model's
     # difference of drawings does not carry.  Without enough empty sky to read it from, no

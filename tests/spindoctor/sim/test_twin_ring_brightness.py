@@ -18,6 +18,7 @@ from spindoctor.sim.twin_ring_brightness import (
     MIN_CLEAN_PIXELS,
     _model_scene,
     _outliers,
+    _sky_scene,
     fit_region,
     measure_ring_factors,
     tukey_scale,
@@ -38,6 +39,13 @@ def test_the_scale_is_recovered_to_one_percent_through_noise_and_outliers() -> N
     data = 0.42 * model + rng.normal(0.0, 0.002, model.size)
     data[:200] *= 10.0
     assert tukey_scale(data, model) == pytest.approx(0.42, rel=0.01)
+
+
+def test_a_quantized_plateau_gives_the_scale_of_the_majority() -> None:
+    """950 pixels at 20 and 50 at 200 over a model of 100 give 0.2, where a plain fit gives 0.29."""
+    model = np.full(1000, 100.0)
+    data = np.where(np.arange(1000) < 950, 20.0, 200.0)
+    assert tukey_scale(data, model) == pytest.approx(0.2, rel=1e-12)
 
 
 def test_outliers_would_bias_a_plain_fit() -> None:
@@ -156,6 +164,8 @@ def _measure(
     *,
     with_rings: np.ndarray[Any, Any],
     real: np.ndarray[Any, Any],
+    without_rings: np.ndarray[Any, Any] | None = None,
+    unknown_offset: bool = False,
     model_clip_dn: float = 1e9,
     real_clip_dn: float | None = None,
     full_well_dn: float = 1e9,
@@ -164,7 +174,8 @@ def _measure(
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
     The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
-    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.
+    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The drawing
+    without rings is ``without_rings``, or blank sky; the drawing without bodies is blank sky.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(_C_LOW + np.arange(cols, dtype=np.float64), (rows, cols)).copy()
@@ -174,15 +185,17 @@ def _measure(
         'ring_features_for_view',
         lambda **_kw: RingFeatures(features=[], ring_epoch=1.0, notes=[]),
     )
-    monkeypatch.setattr(
-        module,
-        'render_navigated_frame',
-        lambda model, _obs: (
-            (with_rings, {})
-            if model['ring_system'].get('features') is not None
-            else (np.zeros_like(with_rings), {})
-        ),
-    )
+    blank = np.zeros_like(with_rings)
+    planet_only = blank if without_rings is None else without_rings
+
+    def render(model: dict[str, Any], _obs: Any) -> tuple[Any, dict[str, Any]]:
+        """The drawing the scene asks for: rings, the planet alone, or blank sky."""
+        ring_system = model.get('ring_system')
+        if ring_system is None:
+            return blank, {}
+        return (with_rings if ring_system.get('features') is not None else planet_only), {}
+
+    monkeypatch.setattr(module, 'render_navigated_frame', render)
     monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
     monkeypatch.setattr(module, 'parse', lambda _cls, model, **_kw: model, raising=False)
     detector = SimpleNamespace(
@@ -213,7 +226,7 @@ def _measure(
         time=0.0,
         radii_km=(_C_LOW, _C_LOW + cols),
         planted_offset_vu=(0.0, 0.0),
-        offset_known=True,
+        offset_known=not unknown_offset,
         config=DEFAULT_CONFIG,
     )
 
@@ -283,3 +296,43 @@ def test_isolated_bad_pixels_do_not_widen_by_the_boundary_margin(
     real[2::5, 2::5] = 1000.0
     result = _measure(monkeypatch, with_rings=_ring_frame(100.0), real=real)
     assert result.pixels['C'] >= MIN_CLEAN_PIXELS
+
+
+def test_a_planet_that_fills_most_of_the_frame_is_not_read_as_sky(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The background comes from the blank sky, though most of the frame is a lit planet.
+
+    The planet covers 65 percent of the frame, in a ramp, so its dim half lies under the
+    median of the drawing and would be read as sky.
+    """
+    rows, cols = 100, 200
+    planet = np.zeros((rows, cols))
+    planet[:, 70:] = np.linspace(1.0, 60.0, cols - 70)
+    ring = np.zeros((rows, cols))
+    ring[:, :50] = 100.0
+    real = planet + 0.2 * ring + 5.0
+    result = _measure(monkeypatch, with_rings=planet + ring, without_rings=planet, real=real)
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_the_background_stays_clear_of_ring_light_within_the_pointing_margin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real ring that reaches 20 pixels past the model, into a 32 pixel sky strip, is no sky."""
+    rows, cols = 100, 132
+    ring = np.zeros((rows, cols))
+    ring[:, :100] = 100.0
+    real = 0.2 * ring + 5.0
+    real[:, 100:120] += 20.0
+    result = _measure(monkeypatch, with_rings=ring, real=real, unknown_offset=True)
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_the_sky_scene_has_no_body_and_no_ring_system() -> None:
+    """The blank-sky drawing keeps the camera and leaves out every body and the ring system."""
+    scene = {'bodies': [{'name': 'SATURN'}], 'ring_system': {'planet': 'SATURN'}, 'stars': [1]}
+    sky = _sky_scene(scene, 2.5e8)
+    assert 'bodies' not in sky
+    assert 'ring_system' not in sky
+    assert sky['stars'] == []
