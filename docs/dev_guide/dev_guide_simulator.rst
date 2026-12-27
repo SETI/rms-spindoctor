@@ -2637,8 +2637,9 @@ other twelve:
   correlation.
 - In ``keeler_gap_unlit_ansa``, the edge fit lands 1.59 to 1.62 px off along curved edges that
   bend 24 px across the frame.
-- In ``a_ring_edge_f_ring``, the unfit camera twist slides the curved edges along
-  themselves.
+- In ``a_ring_edge_f_ring``, the edge fit lands 0.598 to 0.607 px off along arcs that bow
+  100 px across the frame, at 16.4 to 16.6 times its reported sigma. The unfit camera
+  twist slides the edges along themselves, and removing it leaves the fit 0.82 px off.
 - In ``b_ring_saturated_plateau``, the saturated edge reads farther out than the
   same edge unsaturated, and the twist slides the edges along themselves.
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so

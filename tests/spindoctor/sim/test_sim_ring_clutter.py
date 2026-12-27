@@ -597,6 +597,35 @@ def test_a_kink_works_on_an_edge() -> None:
     assert bool(kinked.mask[_probe(90.0, 22.0)])
 
 
+def _kinked_envelope_pair() -> tuple[RingSystemMaps, RingSystemMaps]:
+    """A Gaussian envelope centered at radius 20, plain and with a 4 px outward kink."""
+    envelope = _feature('envelope', fwhm_km=3.0, orbit={'a_km': 20.0})
+    del envelope['width_km']
+    kink = {'lam_deg': 90.0, 'fwhm_deg': 30.0, 'amp_km': 4.0}
+    kinked = {**envelope, 'structure': {'kinks': [kink]}}
+    return _render_features([envelope]), _render_features([kinked])
+
+
+def test_a_kink_moves_an_envelope_center_off_its_radius() -> None:
+    """The kinked envelope's center, radius 20 plain, has full transmission at 90 degrees."""
+    plain, kinked = _kinked_envelope_pair()
+    assert plain.transmission[_probe(90.0, 20.0)] < 0.5
+    assert kinked.transmission[_probe(90.0, 20.0)] > 0.99
+
+
+def test_a_kink_moves_an_envelope_center_to_the_displaced_radius() -> None:
+    """The kinked envelope's center lies at radius 24 at 90 degrees."""
+    plain, kinked = _kinked_envelope_pair()
+    assert plain.transmission[_probe(90.0, 24.0)] > 0.99
+    assert kinked.transmission[_probe(90.0, 24.0)] < 0.5
+
+
+def test_a_kink_leaves_an_envelope_unchanged_far_from_it() -> None:
+    """Opposite the kink the envelope's transmission is bit for bit the plain one's."""
+    plain, kinked = _kinked_envelope_pair()
+    assert kinked.transmission[_probe(270.0, 20.0)] == plain.transmission[_probe(270.0, 20.0)]
+
+
 def _ramp(**extra: Any) -> dict[str, Any]:
     """An outward ramp whose optical depth rises from radius 15 to 25 and ends at 25."""
     ramp = _feature('ramp', side='out', width_km=10.0, **extra)
