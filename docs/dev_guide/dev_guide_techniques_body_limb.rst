@@ -421,8 +421,9 @@ Call path traced through
    shift. It compares the turn's variance with the shift variances taken with the angle
    held fixed. The marginal shift variances are not used: on an arc whose turn is nearly
    reproduced by a shift, they grow together with the turn's variance, and their ratio
-   would stay small however poorly the turn is fixed. The residual squared times that ratio is the variance of the turn that
-   moves the outline as far as a shift by the residual would
+   would stay small however poorly the turn is fixed. The residual squared times that
+   ratio is the variance of the turn that moves the outline as far as a shift by the
+   residual would
    (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`, which
    ``BodyTerminatorNav`` shares), and it is added to the angle's variance.
 

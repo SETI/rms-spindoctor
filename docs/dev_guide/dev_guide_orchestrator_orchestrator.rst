@@ -76,8 +76,8 @@ Pipeline stages
    ``max_rotation_deg`` is reported as spurious here (see :doc:`dev_guide_rotation`).
    Convert the shift of every pass-1 result that could not measure a roll, so that the
    ensemble compares offsets all stated about the boresight. The conversion uses the
-   angle agreed on by the techniques that fitted one or, when they do not agree on one,
-   0 with the camera's ``max_rotation_deg`` as its uncertainty.
+   angle agreed on by the techniques that fitted a roll. When they do not agree on an
+   angle, it uses 0 with the camera's ``max_rotation_deg`` as its uncertainty.
 6. **Pass-1 ensemble.**  Reconcile the pass-1 results via
    :func:`~spindoctor.nav_orchestrator.ensemble.ensemble`. A ``'success'`` ensemble's
    offset and covariance become the pass-2 prior; a ``'conflicted'`` ensemble installs no
@@ -89,9 +89,9 @@ Pipeline stages
    :meth:`~spindoctor.nav_orchestrator.nav_context.NavContext.with_prior`). When pass 1
    agreed on an angle, the context carries that angle too.
 8. **Final ensemble.**  First convert the shift of every pass-2 result that could not
-   measure a roll. The conversion uses the angle agreed on in pass 1 or, when pass 1 did
-   not agree on one, 0 with the camera's ``max_rotation_deg`` as its uncertainty (see
-   :doc:`dev_guide_rotation`).
+   measure a roll. The conversion uses the angle agreed on in pass 1. When pass 1 did not
+   agree on an angle, it uses 0 with the camera's ``max_rotation_deg`` as its
+   uncertainty (see :doc:`dev_guide_rotation`).
    Then reconcile the union of pass-1 and pass-2 results into the final
    :class:`~spindoctor.nav_orchestrator.nav_result.NavResult`.
 
