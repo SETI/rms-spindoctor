@@ -6,14 +6,15 @@ size_u: 1024
 random_seed: 11
 exposure_sec: 0.26
 # The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
-# full-resolution NAC frame of the lit face of Saturn's C to A ring, matched to the
-# scene's pixel scale of about 2 km per pixel, ring opening of 50 degrees, Sun elevation
-# of 50 degrees (the Sun and the observer on the same side of the ring plane), and phase
-# of 0 degrees.  The windows are a factor of 2 in pixel scale, plus or minus 180 degrees
-# in phase, and 24 degrees in each ring angle. The frames cover ring radii of 74,000 to
-# 137,000 km. Among 116 real frames in those windows (Cassini ISS PDS3 index tables,
-# gain state 2), CL1 + CL2 is the most common broadband combination and 0.26 s is its
-# median exposure.
+# full-resolution NAC frame of the lit face of Saturn's C to A ring. The real frames lie
+# within a factor of 2 of the scene's pixel scale, 2 km per pixel at the planet's
+# distance. The phase is not matched. The observer's elevation above the ring plane and
+# the Sun's each lie between 26 and 74 degrees, with the Sun and the observer on the same
+# side of the plane. That window is centered on 50 degrees, the observer's elevation at
+# the ring center. At the optical axis the observer and the Sun both stand 73.1 degrees
+# above the ring plane. The frames cover ring radii of 74,000 to 137,000 km. Among 116
+# real frames in those windows (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is
+# the most common broadband combination and 0.26 s is its median exposure.
 detector:
   filter: CL1+CL2
 # The Keeler gap at the outer edge of the A ring, with its whole satellite edge wave in one frame:
@@ -45,8 +46,8 @@ bodies:
   sub_observer_lat_deg: 50.0
   rotation_z: 180.0
   range_km: 333330.327
-# The Sun is behind the camera: its phase at the optical axis is 0 degrees, where it stands
-# 73.1 degrees above the ring plane, on the observer's side.
+# The Sun is directly behind the camera.  The phase angle is 0 degrees at the ring point on
+# the optical axis.  The Sun stands 73.1 degrees above the ring plane, on the observer's side.
 sun:
   illumination_angle: 0.0
   phase_angle: 0.0
@@ -90,7 +91,7 @@ offset_rotation_deg: 0.0
 # The draws are the committed seed, random_seed 101, 202, ..., 1515, and noise_seed 2101 to
 # 2808.  Every technique is skipped.  The two gap edges each span 2.0 px of radial extent in the
 # frame, under the 5 px limit that sends a curved edge into the annulus composite.  The
-# composite holds two constituents.  Its reliability is near 0.08, under the 0.30 floor of
+# composite holds two constituents.  Its reliability is 0.27, under the 0.30 floor of
 # RING_ANNULUS.  The gate drops it.  The wave is not the trigger.  The extent is
 # the same 2.0 px with the wave amplitude set to 0.  The wave's 8 px displacement of the
 # published sharp edge therefore does not reach a technique.

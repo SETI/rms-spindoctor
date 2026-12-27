@@ -7,12 +7,13 @@ random_seed: 12
 exposure_sec: 0.26
 # The scene is shot through CL1 + CL2 for 0.26 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's C to A ring, matched in phase
-# only. The scene's pixel scale of about 3 km per pixel, ring opening of 65 degrees, and
-# Sun elevation of 65 degrees are not shared by any real frame: of the frames whose ring
-# radii lie between 74,000 and 137,000 km, none lies within 24 degrees of both angles on
-# the lit side of the ring plane. The phase window is plus or minus 60 degrees. Among
-# 4146 real frames in that window (Cassini ISS PDS3 index tables, gain state 2), CL1 +
-# CL2 is the most common broadband combination and 0.26 s is its median exposure.
+# only. At the optical axis the observer and the Sun both stand 65.2 degrees above the
+# ring plane. The Sun never stands more than 27 degrees above Saturn's ring plane. No real
+# frame whose ring radii lie between 74,000 and 137,000 km comes within 24 degrees of both
+# elevations on the lit side of the ring plane. The phase window is plus or minus 60
+# degrees. Among 4146 real frames in that window (Cassini ISS PDS3 index tables, gain
+# state 2), CL1 + CL2 is the most common broadband combination and 0.26 s is its median
+# exposure.
 detector:
   filter: CL1+CL2
 # A close-up regression fixture of the planted feature in mmode_ringlet: the Huygens gap at the
@@ -45,8 +46,8 @@ bodies:
 time: 255052865.184
 # The stated 9.2741 AU is SPICE's distance of SATURN from the Sun at the scene's time.
 # It keeps the render independent of the SPICE kernels that are loaded.
-# The Sun is behind the camera: its phase at the optical axis is 0 degrees, where it stands
-# 65.2 degrees above the ring plane, on the observer's side.
+# The Sun is directly behind the camera.  The phase angle is 0 degrees at the ring point on
+# the optical axis.  The Sun stands 65.2 degrees above the ring plane, on the observer's side.
 sun:
   distance_au: 9.2741
   illumination_angle: 0.0
@@ -245,9 +246,9 @@ artifacts:
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
-# Measured outcome: success at medium tier on every draw (confidence 0.767 to 0.776).  The
-# fused answer lands 1.659 to 1.660 px from the planted offset at 0.00 to 0.11 times the
-# reported sigma.  RingEdgeNav answers 37.346 to 44.477 px from the planted offset and is not
+# Measured outcome: success at medium tier on every draw (confidence 0.840 to 0.934).  The
+# fused answer lands 1.659 to 1.660 px from the planted offset at 0.03 to 0.06 times the
+# reported sigma.  RingEdgeNav answers 3.708 to 4.693 px from the planted offset and is not
 # flagged spurious.  The measurement covers the committed seed, random_seed 101, 202, ...,
 # 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error
 # plus max(0.05 px, a fifth of that error): 2.00 px.
