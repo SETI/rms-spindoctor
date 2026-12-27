@@ -326,18 +326,10 @@ _DEFAULT_MODES: dict[str, dict[str, dict[str, Any]]] = {
         },
         'bias_structure': {'pedestal_sigma_dn': 1.0, 'row_gradient_dn': 0.5},
     },
-    'vgiss_1_nac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_1_wac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_2_nac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
-    'vgiss_2_wac': {
-        'banding': {'amplitude': 0.25, 'orientation': 'vertical'},
-    },
+    'vgiss_1_nac': {},
+    'vgiss_1_wac': {},
+    'vgiss_2_nac': {},
+    'vgiss_2_wac': {},
 }
 
 

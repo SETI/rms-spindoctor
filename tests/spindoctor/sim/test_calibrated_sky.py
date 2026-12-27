@@ -4,7 +4,7 @@ Every calibrated instrument marks a lost pixel with 0, so a valid pixel must nev
 read exactly 0.  The calibration inverse adds the instrument's calibrated sky
 residual and then moves any pixel that still lands on a numeric marker to the next
 float above it.  The sky then looks the way the real products show it: a Voyager
-GEOMED sky sits above 0, and a Cassini CALIB sky scatters around 0 with negatives.
+GEOMED sky and a Cassini CALIB sky both scatter around a level near 0, with negatives.
 """
 
 from typing import Any
@@ -13,10 +13,11 @@ import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import disc_body, frame_scene, settings_for
 
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import resolve_detector_defaults_native
 from spindoctor.sim.render.driver import render_scene
 
-_CALIBRATED = ('coiss_calib_nac', 'coiss_calib_wac', 'vgiss_1_nac')
+_CALIBRATED = ('coiss_calib_nac', 'coiss_calib_wac', 'vgiss_1_nac', 'vgiss_1_wac')
 _RENDERS = {'floor': {}, 'instrument_defaults': {'artifacts': {'instrument_defaults': True}}}
 
 
@@ -62,10 +63,10 @@ def test_no_pixel_of_a_calibrated_frame_reads_zero(instrument: str, render: str)
     assert int((img == 0.0).sum()) == 0
 
 
-@pytest.mark.parametrize('render', sorted(_RENDERS))
-def test_vgiss_sky_sits_above_zero(render: str) -> None:
-    """A vgiss sky's 1st percentile is positive, as inside a real GEOMED border."""
-    assert float(np.percentile(_sky('vgiss_1_nac', render), 1)) > 0.0
+def test_vgiss_sky_goes_below_zero_under_its_noise() -> None:
+    """Under instrument_defaults part of a vgiss sky is negative, as the real sky is."""
+    negative = float((_sky('vgiss_1_nac', 'instrument_defaults') < 0.0).mean())
+    assert 0.0 < negative < 0.5
 
 
 @pytest.mark.parametrize('instrument', ['coiss_calib_nac', 'coiss_calib_wac'])
@@ -150,8 +151,10 @@ def test_cassini_calibrated_floor_sky_is_the_measured_residual(instrument: str) 
     assert set(np.unique(_sky(instrument, 'floor')).tolist()) == {4.0e-5}
 
 
-def test_vgiss_floor_sky_is_one_and_a_half_dn() -> None:
-    """A noise-free vgiss sky reads 1.5 DN on the frame's own DN scale."""
+def test_vgiss_floor_sky_is_the_camera_level() -> None:
+    """A noise-free vgiss sky reads the camera's sky level on the frame's own DN scale."""
+    vidicon = instrument_entry('vgiss_1_nac').detector.vidicon
+    assert vidicon is not None
     detector = settings_for(_disc('vgiss_1_nac')).detector
     sky = np.unique(_sky('vgiss_1_nac', 'floor'))
-    assert sky.tolist() == [pytest.approx(1.5 / detector.vidicon_dn_per_if)]
+    assert sky.tolist() == [pytest.approx(vidicon.calibrated_sky_dn / detector.vidicon_dn_per_if)]

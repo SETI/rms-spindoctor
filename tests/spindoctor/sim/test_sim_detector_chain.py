@@ -424,12 +424,16 @@ def test_a_ccd_chain_on_a_vidicon_camera_is_refused() -> None:
 
 @pytest.mark.parametrize('filter_name', [None, 'CH4_JS'])
 @pytest.mark.parametrize('exposure_sec', [0.05, 7.68])
-def test_a_vidicon_sky_pedestal_is_the_same_dn_at_every_filter_and_exposure(
+def test_a_vidicon_sky_level_is_the_same_dn_at_every_filter_and_exposure(
     filter_name: str | None, exposure_sec: float
 ) -> None:
-    """The sky reads 1.5 DN above the bias whatever the frame's DN scale."""
-    scene = _vgiss_disc(exposure_sec, 9.5, 0.5, instrument='vgiss_1_wac')
+    """The sky reads the camera's level above the bias whatever the frame's DN scale."""
+    vidicon = instrument_entry('vgiss_2_wac').detector.vidicon
+    assert vidicon is not None
+    scene = _vgiss_disc(exposure_sec, 9.5, 0.5, instrument='vgiss_2_wac')
     if filter_name is not None:
         scene['detector']['filter'] = filter_name
     detector = settings_for(scene).detector
-    assert detector.calibrated_sky_if * detector.vidicon_dn_per_if == pytest.approx(1.5)
+    assert detector.calibrated_sky_if * detector.vidicon_dn_per_if == pytest.approx(
+        vidicon.calibrated_sky_dn
+    )
