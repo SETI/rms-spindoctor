@@ -1543,6 +1543,7 @@ def _measure_lorri(
     monkeypatch: pytest.MonkeyPatch,
     *,
     factors: list[float],
+    header: dict[str, float] | None = None,
     quality: np.ndarray | None = None,
     moon_failure: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
@@ -1551,6 +1552,8 @@ def _measure_lorri(
     Parameters:
         monkeypatch: The fixture that installs the stand-ins.
         factors: The factors of the observation's ``I/F`` calibrations (none or one).
+        header: The FITS header's ``RSOLAR`` and ``RJUPITER``; equal values, 1.0 each, when
+            None.
         quality: The quality map, all zero when None.
         moon_failure: Whether Io is a front candidate whose mask raises.
 
@@ -1566,6 +1569,7 @@ def _measure_lorri(
         subfields={
             'calibrations': [FlatCalib('I/F', f) for f in factors],
             'quality': np.zeros(shape, dtype=np.int32) if quality is None else quality,
+            'header_dict': {'RSOLAR': 1.0, 'RJUPITER': 1.0} if header is None else header,
         },
         data=np.full(shape, 2.0, dtype='>f4'),
         midtime=0.0,
@@ -1621,6 +1625,25 @@ def test_a_lorri_frame_is_converted_to_iof_by_its_calibration(
     result, seen = _measure_lorri(monkeypatch, factors=[0.25])
     assert result.if_scale == pytest.approx(0.25)
     assert seen['iof'] == pytest.approx(np.full((5, 5), 0.5))
+
+
+def test_a_lorri_frames_iof_is_rescaled_to_a_jupiter_spectrum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An I/F of 0.5 by ``RSOLAR`` 266,400 becomes 0.5 * 266,400 / 234,700 by ``RJUPITER``."""
+    header = {'RSOLAR': 266400.0, 'RJUPITER': 234700.0}
+    result, seen = _measure_lorri(monkeypatch, factors=[0.25], header=header)
+    assert result.if_scale == pytest.approx(0.25 * 266400.0 / 234700.0)
+    assert seen['iof'] == pytest.approx(np.full((5, 5), 0.5 * 266400.0 / 234700.0))
+
+
+def test_a_lorri_product_without_rjupiter_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A header at the fill value -1e32 for ``RJUPITER`` gives ``no_if_factor``."""
+    header = {'RSOLAR': 266400.0, 'RJUPITER': -1.0e32}
+    result, _ = _measure_lorri(monkeypatch, factors=[0.25], header=header)
+    assert result.reason == 'no_if_factor'
 
 
 def test_a_lorri_frames_moons_are_looked_up_from_new_horizons(

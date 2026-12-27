@@ -574,16 +574,19 @@ phase takes this value and issues the phase warning.
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
 Control Document in the volume (05310-SOCINST-01, March 2017, page 45):
-``I/F = pi r**2 DN / (t RSOLAR F)``. Here ``t`` is the exposure, ``r`` is Jupiter's
+``I/F = pi r**2 DN / (t RJUPITER F)``. Here ``t`` is the exposure, ``r`` is Jupiter's
 distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot wavelength (176
-erg/cm²/s/Å, from the same page), and ``RSOLAR`` is the FITS header's conversion from DN/s
-per pixel to the radiance of a target with a solar spectrum. The image host attaches this
-conversion to each observation as its I/F calibration. The header also gives ``RJUPITER``,
-the conversion for a target with Jupiter's spectrum. The document prescribes it for the
-radiance of a Jupiter-like target. The curve uses ``RSOLAR``, the solar-normalized I/F
-attached by the image host. For these frames ``RSOLAR`` is 266,400 and ``RJUPITER``
-234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), so the conversion by ``RJUPITER`` would give a
-``K`` 1.135 times as large.
+erg/cm²/s/Å, from the same page), and ``RJUPITER`` is the FITS header's conversion from
+DN/s per pixel to the radiance of a target with a spectrum like Jupiter's. The document
+says that the header's photometry keywords ``RSOLAR``, ``RCHARON``, ``RJUPITER``, and
+``RPHOLUS`` convert count rates into radiance at the pivot wavelength for a target with a
+solar-like, Charon-like, Jupiter-like, or Pholus-like spectrum. The image host attaches
+the conversion by ``RSOLAR`` to each observation as its I/F calibration, so the
+measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both read from the frame's
+header. For the frames of the curve ``RSOLAR`` is 266,400 and ``RJUPITER`` 234,700
+(DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
+
+.. The image host's I/F calibration by RSOLAR is SETI/rms-host-new-horizons issue 29.
 
 The product's quality map flags each pixel saturated in the level 1 data. The measurement
 masks those pixels, grown by one pixel, and the pixels flagged by the map as calibration

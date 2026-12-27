@@ -12,8 +12,10 @@ with a solar spectrum at the LORRI pivot wavelength, 607.62 nm.  The SOC Instrum
 Interface Control Document in the volume (``document/soc_inst_icd.pdf``, 05310-SOCINST-01,
 March 2017, page 45) gives the solar flux at 1 AU at that wavelength, 176
 erg/cm^2/s/Angstrom, and the conversion ``I/F = pi I r^2 / F``.  The image host attaches
-that conversion to the observation as its ``I/F`` calibration, and
-:func:`measure_lorri_frame` reads the frame's I/F through it.  The product's quality map
+that conversion, with ``RSOLAR``, to the observation as its ``I/F`` calibration.  The
+document says to convert a count rate to radiance with ``RJUPITER`` for a target with a
+spectrum like Jupiter's, so :func:`measure_lorri_frame` multiplies the host's I/F by
+``RSOLAR / RJUPITER``, both from the frame's FITS header.  The product's quality map
 flags each pixel saturated in the level 1 data (flag 16, ``catalog/dataset.cat``), each
 pixel missing from the level 1 data (flag 32), and each pixel of a calibration defect (any
 other flag).
@@ -21,6 +23,7 @@ other flag).
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +45,8 @@ _VOLUMES = ['NHJULO_2001']
 _VOLUME_SET = 'NHxxLO_xxxx'
 _OBSERVER = 'NEW HORIZONS'
 _SATURATED_FLAG = 16
+_SOLAR_KEYWORD = 'RSOLAR'
+_JUPITER_KEYWORD = 'RJUPITER'
 _MISSING_FLAG = 32
 _FULL_FRAME_PX = 1024
 _BINNING_FACTOR = {'1x1': 1, '4x4': 4}
@@ -141,7 +146,8 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     """Load a LORRI frame, mask it, and select the pixels of its Minnaert fit.
 
     The frame is read through ``ObsNewHorizonsLORRI``, and its calibrated DN are converted
-    to I/F by the observation's ``I/F`` calibration (see the module docstring).  The
+    to I/F by the observation's ``I/F`` calibration, made with ``RSOLAR``, times
+    ``RSOLAR / RJUPITER`` from the frame's FITS header (see the module docstring).  The
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
     Pixels are masked where a moon could cover the disc or shadow it, where the quality map
     flags a pixel saturated in the level 1 data (dilated by one pixel), and where it flags
@@ -154,7 +160,8 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
 
     Returns:
         The measurement, with ``reason`` ``'no_if_factor'`` when the observation does not
-        carry an ``I/F`` calibration (a product whose header lacks ``RSOLAR``) and
+        carry an ``I/F`` calibration (a product whose header lacks ``RSOLAR``) or its
+        header lacks ``RJUPITER``, and
         ``'moon_mask_failed'`` when the mask of a candidate moon cannot be calculated.
     """
     from oops.backplane import Backplane
@@ -163,9 +170,12 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
 
     obs = ObsNewHorizonsLORRI.from_file(str(volumes / frame.product))
     factors = [c.factor for c in obs.subfields['calibrations'] if c.name == 'I/F']
-    if not factors:
+    header = obs.subfields.get('header_dict') or {}
+    # The header writes -1e32 for a value its pipeline cannot compute.
+    jupiter = float(header.get(_JUPITER_KEYWORD, math.nan))
+    if not factors or not jupiter > 0.0:
         return DiscMeasurement(reason='no_if_factor')
-    scale = float(factors[0].vals)
+    scale = float(factors[0].vals) * float(header[_SOLAR_KEYWORD]) / jupiter
     iof = np.asarray(obs.data, dtype=float) * scale
     backplane = Backplane(obs)
     body = frame.body

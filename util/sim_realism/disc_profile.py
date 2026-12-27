@@ -689,7 +689,7 @@ def locate_disc_pixels(
         shadowed: Pixels in the shadow of another body.
         saturated: Pixels at the camera's full scale in the image's own frame.
         missing: Pixels that hold the product's missing-data marker in the image's own
-            frame.  The default, None, means the frame has none.
+            frame.  The default, None, is a frame without missing pixels.
 
     Returns:
         The selected pixels with the shift and the margin.
