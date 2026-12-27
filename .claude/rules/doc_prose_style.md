@@ -247,8 +247,8 @@ it reads one line at a time, it also skips a form of "be" that starts a line, so
 any other word ending in "-s" or "-ed" before "no" ("lights no", "sampled no"). Such a
 word is often a plural noun ("the frames no longer load"), so the script skips it
 before "no longer", "no larger", "no more", "no one", and "no matter". Some phrases
-are ordinary English, such as "makes no difference", so read each hit before changing it.
-`--warnings` flags the likely cases in the documentation files, and `--diff BASE` and
+are ordinary English, such as "makes no difference", so read each hit before
+changing it. `--warnings` flags the likely cases in the documentation files, and `--diff BASE` and
 `--body FILE` flag them in the lines added by a branch elsewhere and in a pull request
 description.
 

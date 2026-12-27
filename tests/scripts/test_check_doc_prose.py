@@ -271,13 +271,13 @@ def test_body_flags_description(body_report: dict[str, list[str]]) -> None:
 
 
 def test_body_cuts_release_notes(body_report: dict[str, list[str]]) -> None:
-    """--body reads nothing after the release-notes marker."""
+    """--body stops reading at the release-notes marker."""
     listed = _listed(body_report, _OBJECT_CLAUSE)
     assert listed == []
 
 
 def test_diff_object_clause_keeps_nouns_that_end_in_s(diff_report: dict[str, list[str]]) -> None:
-    """A noun such as "radius" still starts an object clause."""
+    """A noun such as "radius" starts an object clause too."""
     listed = _listed(diff_report, _OBJECT_CLAUSE)
     assert any('the radius the host gives' in line.lower() for line in listed)
 
