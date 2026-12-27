@@ -262,7 +262,7 @@ VIDICON_CLEAR_FILTER = 'CLEAR'
 
 @dataclass(frozen=True)
 class RawGrid:
-    """The raw grid a vidicon camera is read out on, resampled by the archive.
+    """The raw grid on which a vidicon camera is read out, resampled by the archive.
 
     A camera that states one has a full frame drawn through its vidicon chain and the
     archive's raw-grid steps on this grid, and then resampled to the frame's own grid
@@ -284,13 +284,14 @@ class RawGrid:
 class StarBroadening:
     """The broadening of a bright star's core on a vidicon camera.
 
-    A bright star's raw peak falls below its linear value while the light in its apertures
-    stays near linear, as drawn by a core that broadens with the star's brightness.  The
-    renderer spreads a star's deposit with a Gaussian of added variance
-    ``slope_px2_per_dn * max(x - onset_peak_dn, 0)``, where ``x`` is the star's linear
-    predicted peak above the sky, ``linear_peak_dn_per_s_vmag0`` times the star's flux over the
-    camera's clear-filter zero point.  The spread conserves the star's flux.  A camera whose
-    response is not measured leaves it out, and its stars keep the kernel's width.
+    A bright star's raw peak falls below its linear value, while the light in its
+    apertures stays near linear.  The simulator draws this as a core that broadens with
+    the star's brightness.  The renderer spreads a star's deposit with the broadening
+    kernel of added variance ``slope_px2_per_dn * max(x - onset_peak_dn, 0)``.  Here ``x``
+    is the star's linear predicted peak above the sky: ``linear_peak_dn_per_s_vmag0``
+    times the star's flux over the camera's clear-filter zero point.  The spread conserves
+    the star's flux.  A camera whose response is not measured leaves the broadening out,
+    and its stars keep the kernel's width.
 
     Parameters:
         linear_peak_dn_per_s_vmag0: The peak, in raw DN above the sky, that a magnitude-0
@@ -298,7 +299,7 @@ class StarBroadening:
             linear response of the camera's faint stars.
         onset_peak_dn: The linear predicted peak, in DN, below which no variance is added.
         slope_px2_per_dn: The variance added per DN of linear predicted peak above the onset,
-            in GEOMED pixels squared (the units the kernel is stated in).
+            in GEOMED pixels squared (the kernel's units).
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -329,10 +330,10 @@ class VidiconChain:
             frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
-        raw_grid: The raw grid the camera is read out on, or None for a camera whose frame
-            is drawn on its product grid alone.
+        raw_grid: The raw grid on which the camera is read out, or None for a camera whose
+            frame is drawn on its product grid alone.
         star_broadening: The broadening of a bright star's core, or None for a camera that
-            draws none.
+            does not broaden its stars.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG

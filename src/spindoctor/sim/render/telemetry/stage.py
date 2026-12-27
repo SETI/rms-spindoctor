@@ -21,12 +21,12 @@ of transmission:
    pipeline leaves them in its product when it removes reseau marks and resamples
    the frame onto a corrected geometry: ``reseau_scars`` (reseau-removal smudges
    at the camera's reseau marks), then ``despike`` (pixels sharply brighter than both line
-   neighbors replaced by their mean).  A camera that draws its frame on a raw
-   grid (:mod:`spindoctor.sim.render.raw_grid`) has the frame on that grid when it reaches
-   this stage, and its ``reseau_scars`` and ``despike`` act first, on the raw grid, where
-   the archive applies them.  The frame is then resampled to the product grid, which leaves
-   the border the raw frame does not cover at the missing-data marker, and the other modes
-   act on the product grid; line garble and pixel spikes write only to covered pixels.
+   neighbors replaced by their mean).  A camera that draws its frame on a raw grid
+   (:mod:`spindoctor.sim.render.raw_grid`) has the frame on that grid when it reaches this
+   stage, and its ``reseau_scars`` and ``despike`` act first, on the raw grid, where the
+   archive applies them.  The frame is then resampled to the product grid, which leaves
+   the border not covered by the raw frame at the missing-data marker.  The other modes
+   act on the product grid, and line garble and pixel spikes write only to covered pixels.
 
 After the loop come the missing-data markers: the generic per-pixel
 ``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an

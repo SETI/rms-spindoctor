@@ -146,8 +146,8 @@ def apply_reseau_scars(
         cfg: The resolved mode config (``probability``, ``positions``,
             ``patch_radius_px``, ``mark_count``).
         rng: The mode's seeded generator (for the activation draw).
-        ctx: The stage's shared context, which says whether the frame is on its camera's raw
-            grid, where the table's raw columns are the marks' positions.
+        ctx: The stage's shared context, which records whether the frame is on its
+            camera's raw grid.  There the table's raw columns give the marks' positions.
 
     Returns:
         The realized scar geometry for the truth record.
@@ -189,17 +189,21 @@ def apply_despike(
 ) -> dict[str, Any]:
     """Replace pixels sharply brighter than both line neighbors, as the archive's DESPIKE does.
 
-    The archive's DESPIKE step erases a pixel that differs too much from its neighbors by
-    the average of the nearest ones.  Measured on RAW against CLEANED products, it acts along
-    the line: a pixel above both its neighbors on the line by a margin ``m`` over the larger
-    of the two is replaced by the mean of the two with probability
-    ``p_max / (1 + exp(-(m - m50_dn) / width_dn))``, and a pixel at or above ``max_margin_dn``
-    or not above both neighbors is left alone, as is a pixel below ``min_margin_dn`` (the rule
-    is measured from there) and a pixel beside a lost pixel (its neighbor holds the missing-data
-    marker, not light).  The core of a faint star is such a pixel, so it loses light.  Every
-    replacement reads the unreplaced neighbors.  The step acts on the DN the spacecraft
-    transmitted, so a calibrated frame is mapped to DN and back.  A mode that does not fire is
-    a no-op.
+    The archive's DESPIKE step replaces a pixel that differs too much from its neighbors
+    with the average of the nearest ones.  Measured on RAW against CLEANED products, it
+    acts along the line.  A pixel above both its line neighbors, by a margin ``m`` over
+    the larger of the two, is replaced by the mean of the two with probability
+    ``p_max / (1 + exp(-(m - m50_dn) / width_dn))``.
+
+    A pixel that is not above both neighbors is left alone.  A pixel whose margin is at or
+    above ``max_margin_dn`` is left alone, and so is a pixel whose margin is below
+    ``min_margin_dn``, where the measured rule starts.  A pixel beside a lost pixel is
+    left alone, because its neighbor holds the missing-data marker, not light.
+
+    The core of a faint star is above both its line neighbors, so it can be replaced, and
+    the star then loses light.  Every replacement reads the unreplaced neighbors.  The
+    step acts on the DN transmitted by the spacecraft, so a calibrated frame is mapped to
+    DN and back.  A mode that does not fire is a no-op.
 
     Parameters:
         signal: The image, modified in place: DN, or I/F when the context carries a
@@ -207,8 +211,8 @@ def apply_despike(
         cfg: The resolved mode config (``probability``, ``p_max``, ``m50_dn``, ``width_dn``,
             ``min_margin_dn``, ``max_margin_dn``).
         rng: The mode's seeded generator (for the activation draw and the replacements).
-        ctx: The stage's shared context, whose calibration, on a calibrated frame, maps the
-            frame to the DN the step acts on.
+        ctx: The stage's shared context.  On a calibrated frame, its calibration maps the
+            frame to the DN used by the step.
 
     Returns:
         The realized replacement summary for the truth record.

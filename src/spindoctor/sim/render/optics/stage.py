@@ -35,11 +35,11 @@ The first four steps move light sideways, so a pixel at the frame edge receives 
 from beyond it.  They run on planes that extend past the frame by a margin as wide as
 the four reach together (:func:`optics_margin_px`), which the radiance stage fills with
 the scene beyond the frame edge.  Each step treats the planes as dark beyond the margin,
-which no light the frame receives comes from.  Stray light is defined over the frame and
-spread by no later step, so it is added to the frame alone, except on a camera drawn on
-its raw grid, whose raw pixels read the planes over footprints that reach past the frame
-(:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`): the field also covers that
-reach, continuing the frame's own field.
+which no light the frame receives comes from.  Stray light is defined over the frame.
+No later step spreads it, so it is added to the frame alone.  A camera drawn on its raw
+grid is the exception.  Its raw pixels read the planes over footprints that reach past
+the frame (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), so the field also
+covers that reach and continues the frame's own field there.
 """
 
 import math
@@ -250,8 +250,9 @@ def apply_stray_light(
     ``img`` may carry ``origin`` pixels past the frame on each side, as the planes of a
     camera drawn on its raw grid do, since the raw pixels' footprints reach past the
     frame.  The field is the frame's: its span, center, and value at the frame center are
-    the frame's own, and it continues across the extra pixels by the same rule, below zero
-    clipped to zero, so the frame's pixels are the same whatever ``origin`` is.
+    the frame's own.  It continues across the extra pixels by the same rule, and a
+    negative value there is set to zero.  The frame's pixels are therefore the same
+    whatever ``origin`` is.
 
     Parameters:
         img: Normalized signal image, modified in place, holding the frame and ``origin``
@@ -268,8 +269,7 @@ def apply_stray_light(
         drawing: A simulated twin's drawing positions of the pixels of ``img``, at which
             the 'linear' ramp is read, or None for an ordinary scene.
         origin: How many pixels ``img`` extends past the frame on each side.  The centers
-            and the frame center are in the frame's coordinates, as the frame's first
-            pixel is the origin.
+            and the frame center are measured from the frame's first pixel.
 
     Raises:
         ValueError: If ``model`` is not 'linear' or 'radial'.

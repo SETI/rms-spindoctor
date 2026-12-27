@@ -93,9 +93,10 @@ class TelemetryContext:
             ``truth_window`` applier sets it, ahead of every mode that reads it.
         raw_grid: Whether the frame is on its camera's raw grid, where the reseau mode reads
             the raw columns of its positions table rather than the product-grid columns.
-        covered: Which pixels of the product grid the raw frame's resample covered, or None
-            where every pixel is covered.  The modes that write values of their own (line
-            garble, pixel spikes) leave an uncovered pixel at the missing-data marker.
+        covered: The pixels of the product grid covered by the resample of the raw frame,
+            or None when every pixel is covered.  The modes that write values of their own
+            (line garble, pixel spikes) leave an uncovered pixel at the missing-data
+            marker.
     """
 
     marker_dn: float
@@ -730,7 +731,7 @@ def apply_line_garble(
     The garbage is drawn in transmitted DN; on a calibrated frame
     (``calibration`` given) it is written as its I/F, kept off ``marker_dn``.  On a frame
     with an uncovered border the garbage fills only the covered pixels, the record's
-    ``garble_from`` is the first of them, and a line with none is omitted.
+    ``garble_from`` is the first of them, and a line that has no covered pixel is omitted.
     """
     expected_events = float(cfg['expected_events'])
     size_v, size_u = signal.shape
@@ -784,7 +785,7 @@ def apply_pixel_spikes(
     else:
         bits = None
         values = rng.uniform(0.0, ctx.dn_ceiling, size=vs.size)
-    # A pixel the resample left uncovered stays at the marker, and the record omits it.
+    # A pixel left uncovered by the resample stays at the marker, and the record omits it.
     if ctx.covered is not None:
         keep = ctx.covered[vs, us]
         vs, us = vs[keep], us[keep]

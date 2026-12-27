@@ -198,8 +198,8 @@ def _star_broadening(scene: Scene) -> CoreBroadening | None:
         scene: The typed scene.
 
     Returns:
-        The broadening, or None for a camera that states none (a CCD, or a vidicon whose
-        response is not measured).
+        The broadening, or None for a camera that does not state one (a CCD, or a vidicon
+        whose response is not measured).
     """
     vidicon = instrument_entry(scene.instrument).detector.vidicon
     if vidicon is None or vidicon.star_broadening is None:
@@ -216,12 +216,13 @@ def _star_broadening(scene: Scene) -> CoreBroadening | None:
 def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) -> int:
     """How far past the frame a bright star's broadening carries its light, in detector pixels.
 
-    The foreground dims a star's light before the camera spreads it, so a plane that holds
-    the foreground the star sits behind must reach as far past the frame as the spread
-    does.  The reach is that of the brightest star the sky's counts and the catalog hold
-    (magnitude :data:`~spindoctor.sim.render.radiance.sky.SKY_BRIGHT_CUTOFF_MAG`) in the
-    scene's exposure and filter, plus the one cell of its bilinear deposit.  A scene with no
-    body and no ring system has no foreground to dim a star, so its reach is 0.
+    The foreground dims a star's light before the camera spreads it.  A plane holding the
+    foreground in front of a star must therefore reach as far past the frame as the spread
+    does.  The reach is that of the brightest star held by the sky's counts or the catalog
+    (magnitude :data:`~spindoctor.sim.render.radiance.sky.SKY_BRIGHT_CUTOFF_MAG`), at the
+    scene's exposure and filter, plus the one cell of its bilinear deposit.  A scene that
+    has neither a body nor a ring system has no foreground to dim a star, so its reach is
+    0.
 
     Parameters:
         scene: The typed scene.
@@ -229,8 +230,8 @@ def star_broadening_margin_px(scene: Scene, grid: RenderGrid, psf_sigma: float) 
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
 
     Returns:
-        The reach, 0 for a camera that does not broaden a star or a scene without a body or a
-        ring system.
+        The reach, 0 for a camera that does not broaden a star or a scene that has neither
+        a body nor a ring system.
     """
     broadening = _star_broadening(scene)
     if broadening is None or (not scene.bodies and scene.ring_system is None):
@@ -333,10 +334,10 @@ def _occluded_point_sources(
     The foreground dims the point sources: each opaque body scales them by the part of the
     pixel left open, and each translucent ring or halo by its transmission.  The
     camera's broadening of a bright star is a detector response, so it spreads the light
-    a star delivers: the plane is rendered with the broadened stars held back, dimmed, and
-    then the held stars are deposited spread, each with the flux its bare deposit
-    leaves.  A star behind a body then leaves the sky past the body's limb dark, and a star
-    beside it keeps all its delivered flux.
+    delivered by a star.  The plane is therefore rendered with the broadened stars held
+    back, and then dimmed.  The held stars are then deposited spread, each with the flux
+    left by its bare deposit.  A star behind a body then leaves the sky past the body's
+    limb dark, and a star beside it keeps all its delivered flux.
 
     Parameters:
         plane: The point-source plane on the frame's grid, deposited into in place.

@@ -509,7 +509,7 @@ TELEMETRY_LOSS_MODES: tuple[ArtifactMode, ...] = (
 # Telemetry-stage artifact modes beyond the structured loss modes: the lossy
 # compression blockiness (before structured loss) and the
 # archive-processing scars (after structured loss).  They are telemetry modes, not detector
-# modes: they emulate the archive's processing of the frame the pipeline consumes.
+# modes: they emulate the archive's processing of the frame read by the pipeline.
 TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
     telemetry_mode(
         'compression_dct',
@@ -573,7 +573,7 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
         'despike',
         # The archive's DESPIKE step changes a pixel that exceeds both its neighbors on the
         # line with a probability that rises with its margin over the larger of the two, to a
-        # plateau; a camera states its own measured values as shape defaults.
+        # plateau.  A camera states its own measured values as shape defaults.
         ModeParam(
             'p_max',
             Unit,
@@ -603,8 +603,8 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             NonNeg,
             3.0,
             description=(
-                'The margin, in DN, below which a pixel is left alone: the measured rule '
-                'starts there.'
+                'The margin, in DN, below which a pixel is left alone, because the measured '
+                'rule starts there.'
             ),
         ),
         ModeParam(
@@ -612,8 +612,8 @@ TELEMETRY_ARTIFACT_MODES: tuple[ArtifactMode, ...] = (
             NonNeg,
             40.0,
             description=(
-                'The margin, in DN, at and above which a pixel is left alone: the measured '
-                'rule does not reach it.'
+                'The margin, in DN, at and above which a pixel is left alone, because the '
+                'measured rule does not reach that far.'
             ),
         ),
         slot=17,

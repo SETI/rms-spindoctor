@@ -234,18 +234,20 @@ def _sky_beyond_the_frame(
     star beyond the frame is therefore the same whichever tiles are drawn, so a wider
     margin adds the stars of its extra pixels and leaves every other star as it was.
 
-    A star is kept when its deposit puts light on the plane, the frame and its margin: its
-    position then lies less than one cell past the plane's outermost cell centers, because
-    the deposit shares its flux among the cells on either side of the position (see
-    ``deposit_reach`` for the cell), plus the reach of the star's broadening, which spreads
-    a bright star's light further (``broadening_reach``).  Such a star lights the frame's
-    edge through the optics, and a wider margin keeps the same star and more.
-    The tiles drawn are those that meet that range, with the reach of the brightest star's
-    broadening, carried back by the shift, or, under a roll, those that meet a square about
-    the frame center wide enough to hold it at any angle and shift.  Every star turns about
-    the frame center and then moves by the shift, so the rolled sky is the unrolled sky
-    turned with the frame, and with the shift the radiance stage passes, the planted offset
-    turned by the roll, it turns about the boresight.
+    A star is kept when its deposit puts light on the plane, which is the frame and its
+    margin.  Such a star lights the frame's edge through the optics, and a wider margin
+    keeps the same star and more.  The deposit shares its flux among the cells on either
+    side of the star's position (see ``deposit_reach`` for the cell).  A kept star
+    therefore lies less than one cell past the plane's outermost cell centers, plus the
+    reach of its broadening, which spreads a bright star's light further
+    (``broadening_reach``).
+    The tiles drawn are those that meet that range, widened by the reach of the brightest
+    star's broadening and carried back by the shift.  Under a roll, the tiles drawn are
+    those that meet a square about the frame center wide enough to hold that range at any
+    angle and shift.
+    Every star turns about the frame center and then moves by the shift, so the rolled
+    sky is the unrolled sky turned with the frame.  The radiance stage passes the planted
+    offset turned by the roll as the shift, so the sky turns about the boresight.
     The draw does not depend on the roll or the shift, which decide only where each
     star lands and so whether it is kept.  A roll too small to carry any star across
     the plane's edge draws the stars the unrolled plane holds and no others, each
@@ -266,9 +268,9 @@ def _sky_beyond_the_frame(
         margin: How many render-grid pixels the plane extends past the frame.
         shift: The ``(v, u)`` shift applied to every star after the roll, on the
             render grid.
-        light: The camera's broadening of a bright star's core (or None), the flux a
-            magnitude-0 star deposits per second, and the exposure in seconds, which
-            give each star's broadening.
+        light: The camera's broadening of a bright star's core (or None), the flux
+            deposited per second by a magnitude-0 star, and the exposure in seconds,
+            which together give each star's broadening.
 
     Returns:
         The magnitudes and pixel centric v and u positions, measured from the
@@ -280,7 +282,7 @@ def _sky_beyond_the_frame(
     broadening, zero_point, exposure_sec = light
 
     def spread_of(mag: float) -> float:
-        """How far past the bare deposit a star of this magnitude's light is carried."""
+        """How far past the bare deposit the light of a star of this magnitude reaches."""
         flux = total_flux_for_vmag(mag, zero_point=zero_point, exposure_sec=exposure_sec)
         return broadening_reach(grid, psf_sigma, broadening, flux)
 
@@ -328,14 +330,15 @@ def _sky_beyond_the_frame(
 
 
 def _faintest_broadened_mag(light: tuple[CoreBroadening | None, float, float]) -> float:
-    """The magnitude above which a star's core is broadened.
+    """The magnitude below which a star's core is broadened (the brighter stars).
 
     Parameters:
-        light: The camera's broadening, the flux a magnitude-0 star deposits per second,
-            and the exposure in seconds.
+        light: The camera's broadening, the flux deposited per second by a magnitude-0
+            star, and the exposure in seconds.
 
     Returns:
-        The magnitude at the broadening's onset, ``-inf`` for a camera that draws none.
+        The magnitude at the broadening's onset, ``-inf`` for a camera that does not
+        broaden its stars.
     """
     broadening, zero_point, exposure_sec = light
     if broadening is None or zero_point * exposure_sec <= 0.0:
@@ -542,7 +545,8 @@ def render_sky_counts(
         shift_u: U shift (render-grid units) applied to every star after the roll,
             the u component of the same R d.
         broadening: The camera's broadening of a bright star's core, or None for a camera
-            that draws none (see :class:`~spindoctor.sim.render.radiance.stars.CoreBroadening`).
+            that does not broaden its stars (see
+            :class:`~spindoctor.sim.render.radiance.stars.CoreBroadening`).
         late: A list that takes the deposit of every broadened star instead of the plane,
             for the caller to make after the foreground has dimmed the plane; None deposits
             them here.

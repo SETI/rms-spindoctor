@@ -283,9 +283,9 @@ class SimFrame:
             The radiance stage fills it when the settings call for differential smear
             (:attr:`~spindoctor.sim.render.settings.RenderSettings.differential_smear`),
             and the optics stage's smear consumes it and sets it back to None.
-        raw_grid: The map of a camera whose full frame the downsample stage carried to the
-            camera's raw grid, or None.  While it is set the planes are on the raw grid and
-            the telemetry stage resamples them back to the detector grid.
+        raw_grid: The camera's raw-grid map, set when the downsample stage carries a full
+            frame to the raw grid, or None.  While it is set the planes are on the raw
+            grid, and the telemetry stage resamples them back to the detector grid.
     """
 
     signal: NDArrayFloatType
@@ -466,7 +466,7 @@ def downsample_to_detector(frame: SimFrame) -> None:
     """Cut the frame out of the planes, then box-downsample it to the detector grid.
 
     The margin carried by the planes past the frame (see :class:`SimFrame`) is dropped
-    first, so only the frame reaches the detector; a frame carried to the camera's raw
+    first, so only the frame reaches the detector.  A frame carried to the camera's raw
     grid keeps it until the raw pixels' footprints have been averaged.  The box filter is
     a mean over the ``factor**2`` subsamples, so the intensive ``signal`` passes through unchanged
     in level.  The pixel-space truth
@@ -477,10 +477,11 @@ def downsample_to_detector(frame: SimFrame) -> None:
     scalars convert through :meth:`RenderGrid.to_detector`.  On a grid with factor 1
     the downsample only cuts the frame out.
 
-    A frame that the camera's vidicon chain draws on its raw grid (see
-    :mod:`spindoctor.sim.render.raw_grid`) is carried there instead: each raw pixel takes
-    the mean of the planes over its footprint, the planes are then on the raw grid, and the
-    frame records the map for the telemetry stage, which resamples it to the detector grid.
+    A frame drawn on its raw grid by the camera's vidicon chain (see
+    :mod:`spindoctor.sim.render.raw_grid`) is carried there instead.  Each raw pixel takes
+    the mean of the planes over its footprint, and the planes are then on the raw grid.
+    The frame records the map for the telemetry stage, which resamples the frame to the
+    detector grid.
 
     Parameters:
         frame: The frame to downsample in place.

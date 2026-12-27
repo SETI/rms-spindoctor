@@ -7,8 +7,9 @@ vidicon chain has its frame carried to the raw grid, drawn through the vidicon c
 archive's raw-grid steps there, and resampled back.  :class:`RawGridMap` is the camera's
 map between the two grids.  It is built from the camera's reseau table
 (``src/spindoctor/sim/instruments/reseau/<camera>.csv``), which holds each of the 202 marks
-at its GEOMED and its raw position: the map is piecewise linear over the triangulation of
-the marks, as the tool that builds the table maps a frame's marks through its tiepoints.
+at its GEOMED and its raw position.  The map is piecewise linear over the triangulation of
+the marks, the same way the tool that builds the table maps each frame's marks through its
+tiepoints.
 Beyond the outermost marks the map continues over a ring of anchor points, placed on a
 rectangle that reaches :data:`ANCHOR_MARGIN_PX` past the GEOMED frame and carried to the raw
 grid by a thin-plate spline through the marks.  The marks and the anchors share one set of
@@ -97,7 +98,7 @@ class RawGridMap:
         The footprint of a raw pixel is the square, on the GEOMED grid, whose side is the
         pixel's stretch, centered on its mapped position.  The raw frame's edge pixels
         map outside the GEOMED frame on some cameras, so a plane that carries only the
-        GEOMED frame lacks the light their footprints cover.
+        GEOMED frame lacks the light covered by their footprints.
         """
         center = self.raw_to_geo + 0.5
         half = 0.5 * self.stretch
@@ -143,7 +144,7 @@ def _carry(
     """Map points between the mesh's two grids, linearly within each triangle.
 
     Parameters:
-        source: The mesh nodes' positions on the grid the points are on.
+        source: The mesh nodes' positions on the grid of the points.
         target: The mesh nodes' positions on the other grid.
         triangles: The node indices of each triangle.
         points: The points to map, as a ``(count, 2)`` array.
@@ -183,9 +184,9 @@ def _anchors(geo_size: int) -> NDArrayFloatType:
 def scene_raw_grid(scene: Scene) -> RawGridMap | None:
     """The raw-grid map of a scene's frame, when the camera draws it on its raw grid.
 
-    A camera whose vidicon chain states a raw grid has a full frame carried there: a scene
-    whose frame is not the camera's native product frame (a subframe) has no place on the
-    camera's raw grid and is drawn on its own grid.
+    A camera whose vidicon chain states a raw grid has a full frame carried there.  A
+    scene whose frame is not the camera's native product frame (a subframe) has no place
+    on the camera's raw grid and is drawn on its own grid.
 
     Parameters:
         scene: The typed scene.
@@ -213,7 +214,8 @@ def raw_grid_map(name: str, raw_size: int, geo_size: int) -> RawGridMap:
     """Build a camera's map from its reseau table.
 
     Parameters:
-        name: The reseau table's name, the camera's instrument entry (``'vgiss_2_nac'``).
+        name: The reseau table's name, which is the name of the camera's instrument entry
+            (``'vgiss_2_nac'``).
         raw_size: The raw grid's side, in pixels.
         geo_size: The GEOMED grid's side, in pixels.
 
@@ -267,9 +269,8 @@ def _footprint_means(
             GEOMED frame from render pixel ``origin`` on each axis.
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
-        origin: The render pixel of the plane that holds the GEOMED frame's first pixel's
-            corner, the margin carried by the plane past the frame; 0 for a plane cut to
-            the frame.
+        origin: The plane's margin past the frame: the render pixel at which the GEOMED
+            frame's first pixel begins.  0 for a plane cut to the frame.
 
     Returns:
         The raw-grid image.
@@ -307,17 +308,16 @@ def integrate_to_raw(
 
     A raw pixel takes the mean of each plane over its footprint, so a value keeps its DN
     where the grids differ in pixel size, as the archive's resample keeps it.  The planes
-    carry a margin past the frame that holds the footprints of the raw pixels the frame's
-    edge maps beyond (:attr:`RawGridMap.reach_px`).
+    carry a margin past the frame.  The margin holds the footprints of the edge raw pixels
+    that map beyond the frame (:attr:`RawGridMap.reach_px`).
 
     Parameters:
         signal: The intensive-signal plane, ``factor`` render pixels per GEOMED pixel.
         point_e: The point-source plane, scaled the same way.
         rmap: The camera's map.
         factor: The render pixels per GEOMED pixel along each axis.
-        origin: The render pixel of the planes that holds the GEOMED frame's first pixel's
-            corner, the margin carried by the planes past the frame; 0 for planes cut to the
-            frame.
+        origin: The planes' margin past the frame: the render pixel at which the GEOMED
+            frame's first pixel begins.  0 for planes cut to the frame.
 
     Returns:
         The two planes on the raw grid.
@@ -334,7 +334,7 @@ def resample_to_geomed(raw: NDArrayFloatType, rmap: RawGridMap, *, fill: float) 
     Parameters:
         raw: The frame on the raw grid.
         rmap: The camera's map.
-        fill: The value of a GEOMED pixel the raw frame does not cover (the product's
+        fill: The value of a GEOMED pixel not covered by the raw frame (the product's
             resample border).
 
     Returns:

@@ -487,7 +487,7 @@ def drawn_positions(
 
     The warp reads each output pixel from a source position, so a source placed at ``s`` is
     drawn at the output position ``p`` with ``source(p) = s``, found by fixed-point
-    iteration (the displacement is a small fraction of the distance it varies over).
+    iteration (the displacement is a small fraction of the length over which it varies).
 
     Parameters:
         frame: The frame, which gives the render grid and its margin.

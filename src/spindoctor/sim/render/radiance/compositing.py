@@ -360,14 +360,14 @@ def occlude_point_sources(plane: NDArrayFloatType, composite: Composite) -> None
 
 
 def point_source_transmission(composite: Composite, shape: tuple[int, int]) -> NDArrayFloatType:
-    """The fraction of a point source's light the foreground lets through, per pixel.
+    """The fraction of a point source's light let through by the foreground, per pixel.
 
     Parameters:
         composite: The composite's record.
         shape: The point-source plane's shape.
 
     Returns:
-        The transmission, which :func:`occlude_point_sources` applies to a plane.
+        The transmission, as applied to a plane by :func:`occlude_point_sources`.
     """
     transmission = np.ones(shape, dtype=np.float64)
     occlude_point_sources(transmission, composite)

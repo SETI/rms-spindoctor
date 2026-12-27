@@ -67,17 +67,17 @@ STAR_COLOR_REFERENCE_BV = 0.65
 class CoreBroadening:
     """The broadening of a bright star's core, drawn with the star's light kept.
 
-    A bright star's peak reads below its linear value while its aperture light stays near
-    linear, which a spread of the star's deposit before the whole kernel (core and wing)
-    reproduces; :func:`broadening_kernel` is the spread.  Its variance grows linearly with
-    the star's linear predicted peak ``x`` above an onset: ``slope * max(x - onset, 0)``.
-    The star's ``x`` follows from its deposited flux through the measured rate of the
-    camera's linear stars, so it follows the star's magnitude, the exposure, and the scene's
-    filter.
+    A bright star's peak reads below its linear value, while its aperture light stays
+    near linear.  Spreading the star's deposit before the whole kernel (core and wing)
+    reproduces this, and :func:`broadening_kernel` gives the spread.  Its variance grows
+    linearly with the star's linear predicted peak ``x`` above an onset:
+    ``slope * max(x - onset, 0)``.  The star's ``x`` follows from its deposited flux
+    through the measured rate of the camera's linear stars, so it follows the star's
+    magnitude, the exposure, and the scene's filter.
 
     Parameters:
-        peak_dn_per_flux: The linear predicted peak, in DN, per unit of the flux a star
-            deposits (the camera's linear peak rate over its clear-filter zero point).
+        peak_dn_per_flux: The linear predicted peak, in DN, per unit of flux deposited by
+            a star (the camera's linear peak rate over its clear-filter zero point).
         onset_peak_dn: The linear predicted peak, in DN, below which no variance is added.
         slope_px2_per_dn: The added variance per DN above the onset, in detector pixels
             squared.
@@ -88,7 +88,7 @@ class CoreBroadening:
     slope_px2_per_dn: float
 
     def variance_px2(self, flux: float) -> float:
-        """The variance, in detector pixels squared, a star of this flux is spread with.
+        """The variance, in detector pixels squared, of the spread applied to this flux.
 
         Parameters:
             flux: The star's deposited flux, per detector pixel of area.
@@ -117,7 +117,7 @@ def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) 
 
 @lru_cache(maxsize=512)
 def broadening_kernel(variance: float) -> NDArrayFloatType:
-    """The taps of the spread a bright star's deposit is drawn with, for one axis.
+    """The taps, for one axis, of the spread applied to a bright star's deposit.
 
     The taps are at whole-cell offsets, sum to 1, and have a second moment equal to
     ``variance`` at every size.  They are a renormalized, sampled Gaussian whose sigma is set
@@ -166,7 +166,7 @@ def _cell_transmissions(
     margin: int,
     block: int,
 ) -> tuple[float, float, float, float]:
-    """The transmission of the four cells a bilinear deposit shares its mass between.
+    """The transmission of the four cells that share a bilinear deposit's mass.
 
     Parameters:
         transmission: The plane's transmission, on the render grid.
@@ -237,14 +237,14 @@ def _deposit_point_mass(
             only the pixel each share lands on, so a deposit's weights do not depend
             on it.
         block: How many pixels of ``img`` a cell spans along each axis.
-        variance: The variance, in cells squared, of the spread the deposit is drawn with
-            (:func:`broadening_kernel`), which conserves the total and the centroid, or a
-            function that gives it from the flux the deposit delivers.  0 deposits the
-            bare point mass.
-        transmission: The plane's transmission on the render grid, which the deposit
-            applies to the flux it would deliver as a bare point mass, so that it
-            delivers the light left after the foreground, spread by a variance given as a
-            function of that flux.  None delivers all of it.
+        variance: The variance, in cells squared, of the spread applied to the deposit
+            (:func:`broadening_kernel`), which conserves the total and the centroid.  It
+            may instead be a function that gives the variance from the flux delivered by
+            the deposit.  0 deposits the bare point mass.
+        transmission: The plane's transmission on the render grid, or None to deliver all
+            the light.  The deposit scales the flux of a bare point mass by the
+            transmission, so it delivers the light left after the foreground.  A variance
+            given as a function takes that delivered flux.
     """
     track = float(stable_hypot(move_v, move_u))
     n_samples = 1 if track < 1e-9 else max(2, int(np.ceil(track)) + 1)
@@ -399,7 +399,7 @@ def broadening_reach(
         grid: The render grid of the plane.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
         broadening: The camera's broadening of a bright star's core, or None for a camera
-            that draws none.
+            that does not broaden its stars.
         flux: The star's deposited flux, per detector pixel of area.
 
     Returns:
@@ -417,8 +417,9 @@ def broadening_reach(
 class LateDeposit:
     """A bright star's deposit, held until the foreground has dimmed the point sources.
 
-    The arguments are those a deposit takes: the position and drift on the render grid, in
-    pixel centric render pixels, and the flux carrying the grid's block weight.
+    The fields are the arguments of a deposit.  The position and the drift are on the
+    render grid, in pixel centric render pixels, and the flux carries the grid's block
+    weight.
 
     Parameters:
         v: The centroid v.
@@ -454,19 +455,20 @@ def point_deposit(
     grid, each detector pixel's share spread evenly over its block of render pixels,
     and the downsample returns the deposit made by a detector-grid render.
 
-    The broadening is the camera's detector response, so it spreads the light a star
-    delivers.  A star above the onset is therefore deposited in one of two ways: with
-    ``late`` given, its deposit is appended to that list for the caller to make after the
-    foreground has dimmed the plane (:func:`deposit_late`); with ``transmission`` given, it
-    deposits the flux its bare deposit would leave under that transmission, spread by the
-    variance of the width law at that flux, and bare when that flux is below the onset.
+    The broadening is the camera's detector response, so it spreads the light delivered by
+    a star.  A star above the onset is therefore deposited in one of two ways.  With
+    ``late`` given, its deposit is appended to that list, for the caller to make after the
+    foreground has dimmed the plane (:func:`deposit_late`).  With ``transmission`` given,
+    the star deposits the flux left by its bare deposit under that transmission.  That
+    flux is spread by the variance of the width law at that flux, and left bare when it is
+    below the onset.
 
     Parameters:
         grid: The render grid of the plane.
         psf_sigma: The scene PSF core sigma in detector pixels, 0 for no PSF.
         broadening: The camera's broadening of a bright star's core, or None for a camera
-            that draws none.  A star above its onset is deposited spread by the variance
-            of the width law, which conserves its flux.
+            that does not broaden its stars.  A star above its onset is deposited spread
+            by the variance of the width law, which conserves its flux.
         late: A list that takes the deposit of every broadened star instead of making it,
             or None to make it.
         transmission: The plane's transmission on the render grid, or None for a plane
@@ -486,8 +488,9 @@ def point_deposit(
     on_detector = _deposits_on_detector(grid, psf_sigma)
     if not on_detector and broadening is None:
         return _deposit_point_mass
-    # A variance in detector pixels squared is that many times as many cells squared on the
-    # render grid, whose cell is a render pixel; on the detector grid a cell is a detector pixel.
+    # A variance in detector pixels squared is factor**2 times larger in cells squared on the
+    # render grid, whose cell is a render pixel.  On the detector grid a cell is a detector
+    # pixel.
     cells_squared = 1 if on_detector else grid.factor**2
 
     def variance_in_cells(flux: float) -> float:
@@ -556,10 +559,10 @@ def deposit_late(
     broadening: CoreBroadening | None,
     margin: int,
 ) -> None:
-    """Make the deposits a plane held back, spreading the light left after the foreground.
+    """Make a plane's held-back deposits, spreading the light left after the foreground.
 
     Parameters:
-        img: The point-source plane, whose light the foreground has already dimmed.
+        img: The point-source plane, already dimmed by the foreground.
         late: The held deposits.
         transmission: The plane's transmission through the foreground.
         grid: The render grid of the plane.
@@ -711,7 +714,7 @@ class _StarDraw:
         scatter_px: The scene's catalog-scatter sigma in render pixels.
         smear_vu: The scene's star smear ``(v, u)`` over the exposure, in detector pixels.
         broadening: The camera's broadening of a bright star's core, or None for a camera
-            that draws none.
+            that does not broaden its stars.
     """
 
     grid: RenderGrid
@@ -1008,8 +1011,8 @@ def render_stars(
             the exposure, ``(v, u)`` in detector pixels.  Each star renders as a streak
             of that length.
         broadening: The camera's broadening of a bright star's core, or None for a camera
-            that draws none.  A star above its onset deposits spread by a Gaussian, with
-            its flux conserved.
+            that does not broaden its stars.  A star above its onset is deposited spread
+            by the broadening kernel (:func:`broadening_kernel`), with its flux conserved.
         late: A list that takes the deposit of every broadened star instead of the plane,
             for the caller to make after the foreground has dimmed the plane
             (:func:`deposit_late`); None deposits them here.
