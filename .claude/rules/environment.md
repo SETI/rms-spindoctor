@@ -1,6 +1,5 @@
 ---
 description: Git, CI/CD (GitHub Actions), virtual environments, and tooling for development and publishing.
-alwaysApply: true
 ---
 
 # Environment Best Practices

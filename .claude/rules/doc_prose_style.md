@@ -1,6 +1,5 @@
 ---
 description: Prose style for all SpinDoctor documentation -- audience separation, forbidden constructions, terminology, and the mechanical check that enforces them.
-alwaysApply: false
 ---
 
 # Documentation Prose Style

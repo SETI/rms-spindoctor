@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Best practices for using rms-filecache (FCPath) for transparent local/remote file access.
 ---
 

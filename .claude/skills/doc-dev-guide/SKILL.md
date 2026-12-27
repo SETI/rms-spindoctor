@@ -1,5 +1,5 @@
 ---
-alwaysApply: false
+name: doc-dev-guide
 description: Format, layout, and completeness rules for the developer/contributor guide of a Python package, covering repository layout, class diagrams, per-module prose, and the API reference.
 ---
 

@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Security best practices for Python library development — secrets, dependencies, and defensive coding.
 ---
 

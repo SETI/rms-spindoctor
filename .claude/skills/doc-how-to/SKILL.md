@@ -1,6 +1,6 @@
 ---
+name: doc-how-to
 description: Format and completeness rules for task-focused how-to articles that walk a user through a single workflow with prerequisites, steps, and troubleshooting.
-alwaysApply: false
 ---
 
 # How-To Articles

@@ -1,5 +1,5 @@
 ---
-alwaysApply: false
+name: doc-user-guide
 description: Format, layout, and completeness rules for the end-user guide of a Python package, covering overview, configuration, and command-line program references.
 ---
 

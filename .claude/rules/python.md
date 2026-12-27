@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Python coding standards for writing correct, readable, maintainable, and well-tested library code.
 ---
 

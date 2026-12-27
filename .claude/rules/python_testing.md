@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Testing standards for a Python package — pytest, fixtures, parametrization, coverage targets, TDD, and test hygiene.
 ---
 

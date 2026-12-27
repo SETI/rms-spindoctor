@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Standards for declaring, installing, and maintaining Python project dependencies.
 ---
 

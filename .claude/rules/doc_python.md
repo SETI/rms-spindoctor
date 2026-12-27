@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Foundation standards for documenting a Python package with Sphinx, ReadTheDocs, and docstrings; shared by the README, user-guide, dev-guide, and how-to rules.
 ---
 

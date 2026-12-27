@@ -1,6 +1,6 @@
 ---
+name: git-workflow
 description: Conventional commits, branching, and PR workflow for source control and code review.
-alwaysApply: false
 ---
 
 # Git Workflow

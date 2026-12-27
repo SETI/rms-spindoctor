@@ -1,5 +1,5 @@
 ---
-alwaysApply: false
+name: doc-readme
 description: Format and completeness rules for the top-level README of a Python package, including badges, quickstart, and Sphinx inclusion.
 ---
 

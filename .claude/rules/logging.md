@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Generic best practices for logging with PdsLogger (rms-pdslogger), including sectioning, deferred formatting, and FCPath interaction.
 ---
 

@@ -1,5 +1,4 @@
 ---
-alwaysApply: true
 description: Project-specific logger wiring for rms-spindoctor — the two config-driven module loggers, NavBase access, and handler setup.
 ---
 

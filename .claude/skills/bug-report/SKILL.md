@@ -1,6 +1,6 @@
 ---
+name: bug-report
 description: Standards for writing clear, reproducible bug reports with severity, evidence, and environment details.
-alwaysApply: false
 ---
 
 # Bug Report Standards
