@@ -108,7 +108,7 @@ vgiss_1_nac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 4.18e-4 median transient spike fraction over its 5 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
@@ -378,7 +378,7 @@ vgiss_1_wac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 8.2e-5 median transient spike fraction over its 9 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
@@ -704,7 +704,7 @@ vgiss_2_nac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 1.85e-5 median transient spike fraction over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
@@ -1061,7 +1061,7 @@ vgiss_2_wac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 6e-6 median transient spike fraction over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
     # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).

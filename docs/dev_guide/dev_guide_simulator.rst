@@ -8115,7 +8115,7 @@ The committed summary of the realism match is the *record*.  Each run of the mat
 rewrites it, at ``util/sim_realism/realism_results/realism_summary.json``, and a run
 worth keeping is committed.  No test reads it, and CI does not run the match, because
 the match needs the image library's holdings, SPICE kernels, and star catalogs, and
-takes about an hour.  The record is where the simulator report's numbers come from.
+takes about two hours.  The record is where the simulator report's numbers come from.
 
 The summary records the code that made it.  ``code_commit`` is the commit checked
 out, and ``code_dirty`` says whether tracked files differed from that commit.  Both
@@ -8913,8 +8913,8 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run takes 32 to 54 minutes on a workstation with local
-holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 59 minutes (3,564 seconds).  ``--skip-law-study``
+holdings without the photometric-law study, and 45 to 108 minutes with it: the
+committed record of 2026-12-27 took 108 minutes (6,510 seconds).  ``--skip-law-study``
 leaves the study out.
 That includes building the 19 star frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is

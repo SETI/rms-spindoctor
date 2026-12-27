@@ -528,106 +528,204 @@ analysis is per camera too: the realism match, the field-of-view distortion, and
 rotation each use one camera's frames. No simulator entry holds a rotation value today.
 Each entry is read with the block of its own camera in the ``voyager_iss`` section of the
 navigator configuration: ``vgiss_1_nac``, ``vgiss_1_wac``, ``vgiss_2_nac``, and
-``vgiss_2_wac``. The realism match pairs the image library's two Voyager 1 wide angle
-frames with ``vgiss_1_wac`` and its one Voyager 2 narrow angle frame with ``vgiss_2_nac``;
-the other two entries have no frame in the library. A library sidecar for a Voyager frame
+``vgiss_2_wac``. The realism match compares each camera with its own library frames: 5 for
+``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``. A library sidecar for a Voyager frame
 gives its spacecraft (``VG1`` or ``VG2``) beside the mission and the camera, so the match
 can tell the four cameras apart. The entry states ``data_units: calibrated_if``, the units
 of the GEOMED product and of each camera's block, so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-12-26 record in ``util/sim_realism/realism_results/``). The two
-entries without a library frame are left out. The ``vgiss_1_wac`` columns come from two
-Saturn frames. The ``vgiss_2_nac`` columns come from one star field, taken 30.4 AU from
-the Sun. Its matched scene sets the frame's own Sun distance, and the vidicon DN scale
-follows it.
+(the 2026-12-27 record in ``util/sim_realism/realism_results/``): 5 frames for
+``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
+The record leaves out the one Titan frame, whose matched scene would draw a hard-limbed
+body that the production body model leaves out. Each matched scene sets its frame's own
+Sun distance, and the vidicon DN scale follows it.
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
 divided by the real distribution's interquartile range. A value near 1 means the
 simulated distribution is displaced by about one real interquartile range. The patch
-counts are simulated over real.
+counts are simulated over real. The sky and signal statistics are supported on
+``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac`` (8 or more frames), and limited on
+``vgiss_1_nac``. The near-floor fraction and the p95 - p50 spread are taken from the
+frames of the longest exposure stratum only (5 s and longer), which holds 5 frames for ``vgiss_1_wac``,
+2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and none for ``vgiss_1_nac``, so they carry
+no W1/IQR.
 
 .. list-table::
    :header-rows: 1
-   :widths: 22 9 9 8 9 9 9 8 9
+   :widths: 16 24 10 10 10 14
 
-   * - Statistic
-     - ``vgiss_1_wac`` simulated
+   * - Camera
+     - Statistic
+     - Simulated
      - Real
      - W1/IQR
      - Patches
-     - ``vgiss_2_nac`` simulated
-     - Real
-     - W1/IQR
-     - Patches
-   * - Sky noise (I/F)
-     - 1.4e-3
-     - 1.7e-3
-     - 0.88
-     - 422 / 409
-     - 1.1e-2
-     - 6.9e-3
-     - 2.9
-     - 207 / 203
-   * - Sky level above the floor (I/F)
-     - 4.4e-3
-     - 6.1e-3
-     - 1.15
-     - 422 / 409
-     - 3.1e-2
-     - 2.1e-2
-     - 1.5
-     - 207 / 203
-   * - Noise at signal (I/F)
-     - 1.3e-3
-     - 2.1e-3
-     - 2.1
-     - 1260 / 1224
-     - 1.1e-2
-     - 9.0e-3
-     - 1.2
-     - 619 / 606
-   * - Constant-row fraction
-     - 1.6e-2
-     - 1.4e-2
+   * - ``vgiss_1_nac``
+     - Sky noise (I/F)
+     - 4.3e-4
+     - 3.5e-4
+     - 0.18
+     - 1021 / 999
+   * - ``vgiss_1_nac``
+     - Sky level above the floor (I/F)
+     - 1.5e-3
+     - 1.1e-3
+     - 0.30
+     - 1021 / 999
+   * - ``vgiss_1_nac``
+     - Noise at signal (I/F)
+     - 4.4e-4
+     - 2.9e-4
+     - 0.28
+     - 3053 / 2989
+   * - ``vgiss_1_nac``
+     - Constant-row fraction
+     - 0.015
+     - 0.012
      - --
      - --
-     - 1.7e-2
-     - 1.6e-2
+   * - ``vgiss_1_nac``
+     - Near-floor fraction
      - --
      - --
-   * - Near-floor fraction
-     - 0.072
-     - 0.032
      - --
      - --
+   * - ``vgiss_1_nac``
+     - p95 - p50 spread (I/F)
+     - --
+     - --
+     - --
+     - --
+   * - ``vgiss_1_wac``
+     - Sky noise (I/F)
+     - 8.8e-5
+     - 1.1e-4
+     - 0.26
+     - 1789 / 1738
+   * - ``vgiss_1_wac``
+     - Sky level above the floor (I/F)
+     - 2.9e-4
+     - 4.5e-4
+     - 0.21
+     - 1789 / 1738
+   * - ``vgiss_1_wac``
+     - Noise at signal (I/F)
+     - 8.9e-5
+     - 9.6e-5
+     - 0.44
+     - 5357 / 5204
+   * - ``vgiss_1_wac``
+     - Constant-row fraction
+     - 0.016
+     - 0.013
+     - 3.3
+     - --
+   * - ``vgiss_1_wac``
+     - Near-floor fraction
+     - 0.071
+     - 0.025
+     - --
+     - --
+   * - ``vgiss_1_wac``
+     - p95 - p50 spread (I/F)
+     - 3.6e-3
+     - 7.0e-3
+     - --
+     - --
+   * - ``vgiss_2_nac``
+     - Sky noise (I/F)
+     - 5.1e-3
+     - 3.1e-3
+     - 0.41
+     - 1552 / 1487
+   * - ``vgiss_2_nac``
+     - Sky level above the floor (I/F)
+     - 0.015
+     - 0.013
+     - 0.27
+     - 1552 / 1487
+   * - ``vgiss_2_nac``
+     - Noise at signal (I/F)
+     - 5.1e-3
+     - 4.2e-3
+     - 0.12
+     - 4649 / 4445
+   * - ``vgiss_2_nac``
+     - Constant-row fraction
+     - 0.017
+     - 0.016
+     - 3.2
+     - --
+   * - ``vgiss_2_nac``
+     - Near-floor fraction
      - 0.093
      - 0.039
      - --
      - --
-   * - p95 - p50 spread (I/F)
+   * - ``vgiss_2_nac``
+     - p95 - p50 spread (I/F)
+     - 1.6e-4
+     - 1.9e-4
+     - --
+     - --
+   * - ``vgiss_2_wac``
+     - Sky noise (I/F)
+     - 1.0e-3
+     - 1.3e-3
+     - 0.20
+     - 1542 / 1288
+   * - ``vgiss_2_wac``
+     - Sky level above the floor (I/F)
      - 3.7e-3
-     - 7.2e-3
+     - 3.5e-3
+     - 3.6
+     - 1542 / 1288
+   * - ``vgiss_2_wac``
+     - Noise at signal (I/F)
+     - 1.0e-3
+     - 1.1e-3
+     - 0.20
+     - 4612 / 3853
+   * - ``vgiss_2_wac``
+     - Constant-row fraction
+     - 0.016
+     - 0.016
      - --
      - --
-     - 2.7e-2
-     - 2.9e-2
+   * - ``vgiss_2_wac``
+     - Near-floor fraction
+     - 0.038
+     - 0.027
+     - --
+     - --
+   * - ``vgiss_2_wac``
+     - p95 - p50 spread (I/F)
+     - 0.023
+     - 0.024
      - --
      - --
 
-* One of the two ``vgiss_1_wac`` frames is filled by Saturn's cloud deck, so its darkest
-  quarter of tiles is cloud.
+* Two statistics sit well away from the real frames. The constant-row fraction has a
+  W1/IQR of 3.3 on ``vgiss_1_wac`` and 3.2 on ``vgiss_2_nac``, and the sky level above
+  the floor has 3.6 on ``vgiss_2_wac``.
 * On these frames the constant rows are the rows of the product's resample border.
-* The realism match finds its own stars on the ``vgiss_2_nac`` frames. They are not the
-  stars used by the PSF fit (see PSF kernel below). The match finds 6 stars on the real
-  frame, with a median EE50 of 1.25 px. It finds 6 on the matched frame, which holds the
-  field's catalog stars, with a median EE50 of 1.14 px. One frame pair leaves the PSF
-  unconstrained.
-* On the real ``vgiss_2_nac`` frame the star-field fit locks at confidence 0.95 on 7 of 19
-  predicted stars. On the matched frame it locks at 0.94 on 8 of 8.
+* The realism match finds its own stars. They are not the stars used by the PSF fit (see
+  PSF kernel below). The median EE50 is 1.28 px simulated and 1.17 px real on
+  ``vgiss_1_nac`` (5 and 12 stars), 1.08 and 1.47 on ``vgiss_1_wac`` (28 and 26), 1.15
+  and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.52 and 1.44 on ``vgiss_2_wac`` (18 and
+  18).
+* The star-field fit on the diagnostic frame of each camera locks on the real frame at
+  confidence 0.95 on 7 of 17 predicted stars (``vgiss_1_nac``), 0.94 on 7 of 15
+  (``vgiss_1_wac``), and 0.95 on 7 of 19 (``vgiss_2_nac``), and does not lock on
+  ``vgiss_2_wac`` (0 of 5). On the matched frame it locks at 0.95 on 8 of 12
+  (``vgiss_1_wac``), 0.94 on 8 of 8 (``vgiss_2_nac``), and 0.60 on 3 of 4
+  (``vgiss_2_wac``), and does not lock on ``vgiss_1_nac`` (1 of 7).
 
-The real narrow angle frame's sky is about four times as noisy as the wide angle frames'.
+The sky noise differs by camera. The real narrow angle frames' sky is 3.5e-4 I/F on
+``vgiss_1_nac`` and 3.1e-3 on ``vgiss_2_nac``, and the real wide angle frames' is
+1.1e-4 on ``vgiss_1_wac`` and 1.3e-3 on ``vgiss_2_wac``.
 The read noise of each simulated camera is measured on that camera's raw dark frames (see
 Read noise below), and the realism match does not set it. The real frames are resampled
 from the 800 by 800 raw grid onto the 1000 by 1000 GEOMED grid, which correlates
@@ -642,14 +740,15 @@ least 3 pixels thick that reaches the frame's edge. A lost line or a truncated l
 thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level, the darkest
-quarter of the frame's patches, is 6.8e-3 I/F against 4.7e-3 real on the wide angle frames
-and 4.7e-2 against 2.0e-2 on the narrow angle frame. The sky noise differences are stated
-above. On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles
+quarter of the frame's patches, is 1.5e-3 I/F against 1.1e-3 real on ``vgiss_1_nac``,
+2.9e-4 against 4.5e-4 on ``vgiss_1_wac``, 1.5e-2 against 1.3e-2 on ``vgiss_2_nac``, and
+3.7e-3 against 3.5e-3 on ``vgiss_2_wac``. The sky noise differences are stated above.
+On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles
 per pixel that stands about 20 times above the local median. It comes from the 8-pixel
-vertical banding on the raw grid, and the real frames' clean tiles lack it. The narrow
-angle frame's sky spectrum has a simulated curve, from one tile, and its distance to the
-real curve is 0.033 in axis units (0.18 of the real IQR, from a single frame on each
-side).
+vertical banding on the raw grid, and the real frames' clean tiles lack it. The sky
+spectrum curves of the four cameras are 0.083 (``vgiss_1_nac``, 5 frames), 0.17
+(``vgiss_1_wac``, 9), 0.075 (``vgiss_2_nac``, 8), and 0.17 (``vgiss_2_wac``, 7 real and 8
+simulated) of the real IQR from the real curves.
 
 .. Measuring these inputs on real frames is #1738.
 
@@ -1818,7 +1917,9 @@ and at most 0.03% of those pixels are exactly 0.
 pixel per second of exposure, with no readout dwell, and each hit saturates the
 pixels it lands on, with no diffusion (see :ref:`sim-detector-stage`). The
 catalog rate is a retained zero. The cohort
-measures a 3.5e-5 transient fraction, mostly interpolated away by the
+measures a median transient fraction of 4.18e-4, 8.2e-5, 1.85e-5, and 6e-6 on the Voyager 1
+narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle
+cameras, mostly interpolated away by the
 reseau-anchored resampling, so it can't say how many hits the target took.
 
 **Read noise.** Each entry's ``read_noise_line_dn`` and ``read_noise_pixel_dn`` are
