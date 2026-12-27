@@ -85,6 +85,9 @@ _PLATEAU_FAR_KM = 60.0
 
 # The passes that move the origin of the radii to agree with oops's radii.
 _ORIGIN_PASSES = 4
+# A mean unit direction shorter than this is the mean of directions spread all around the
+# origin, which gives no direction to move it along.
+_SYMMETRIC_REACH = 1.0e-9
 
 # A region whose albedo varies by less than this, across the radii that have optical depth, is
 # drawn as one sheet.
@@ -293,8 +296,16 @@ def fit_ring_plane(
         offset = points_km - origin
         offset = offset - np.outer(stable_matmul3(offset, normal), normal)
         distance = np.linalg.norm(offset, axis=1)
-        toward = (offset / distance[:, None]).mean(axis=0)
-        origin = origin + float(np.median(distance - radius_km)) * toward / np.linalg.norm(toward)
+        # A point at the origin has no direction from it, and points all around the origin
+        # have a mean direction of zero, along which no shift can be made.
+        apart = distance > 0.0
+        if not apart.any():
+            break
+        toward = (offset[apart] / distance[apart, None]).mean(axis=0)
+        reach = float(np.linalg.norm(toward))
+        if reach < _SYMMETRIC_REACH:
+            break
+        origin = origin + float(np.median(distance[apart] - radius_km[apart])) * toward / reach
     return origin, normal
 
 

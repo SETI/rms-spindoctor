@@ -53,9 +53,11 @@ from spindoctor.config import Config
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import render_navigated_frame
 from spindoctor.schema import parse
+from spindoctor.sim.render.detector.params import DetectorParams, calibration_map
 from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.truth import Scene
 from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view
+from spindoctor.support.image_class import missing_data_mask
 from spindoctor.support.stable_math import stable_hypot
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -245,6 +247,42 @@ def _ring_radius_map(
     return values, stable_hypot(d_v, d_u)
 
 
+def _clip_levels(
+    obs: ObsSnapshotInst, detector: DetectorParams, shape_vu: tuple[int, int]
+) -> tuple[NDArrayFloatType, NDArrayFloatType | None]:
+    """The levels at which the model and the real frame clip, in the frame's own units.
+
+    The model clips at the lower of the detector's full well, with the bias, and the ADC
+    ceiling (see :mod:`spindoctor.sim.render.detector.chain`), mapped through the frame's
+    calibration when the frame is in I/F.  A raw-DN real frame clips at the level its own
+    readout mode and gain state give (:meth:`ObsSnapshotInst.saturation_level`).  A
+    calibrated real frame has no fixed level of its own: the twin's calibration is the one
+    that frame went through, so it clips where the model does.
+
+    Parameters:
+        obs: The real observation.
+        detector: The twin scene's resolved detector parameters.
+        shape_vu: The frame's shape.
+
+    Returns:
+        The model's level at each pixel, scaled by :data:`_SATURATION_FRACTION`, and the real
+        frame's, or None when the camera states no level.
+    """
+    ceiling = detector.saturation_dn
+    if detector.detector_model == 'ccd':
+        full_well_dn = (
+            detector.full_well_e * detector.binning**2 / detector.gain_e_per_dn + detector.bias_dn
+        )
+        ceiling = min(ceiling, full_well_dn)
+    dn = np.full(shape_vu, _SATURATION_FRACTION * ceiling, dtype=np.float64)
+    calibration = calibration_map(detector, size_u=shape_vu[1])
+    if calibration is None:
+        own = obs.saturation_level()
+        return dn, None if own is None else np.full(shape_vu, _SATURATION_FRACTION * own)
+    mapped: NDArrayFloatType = calibration.to_if(dn)
+    return mapped, mapped
+
+
 def _model_scene(
     scene: Mapping[str, Any], rings: dict[str, Any] | None, ring_epoch: float | None = None
 ) -> dict[str, Any]:
@@ -313,10 +351,13 @@ def measure_ring_factors(
     model_with = _model_scene(scene, {'features': built.features}, built.ring_epoch)
     with_rings, _meta = render_navigated_frame(model_with, obs)
     without_rings, _meta = render_navigated_frame(_model_scene(scene, None, built.ring_epoch), obs)
-    ceiling = resolve_render_settings(
+    detector = resolve_render_settings(
         parse(Scene, model_with, source='twin_ring_brightness'), preview=False
-    ).detector.saturation_dn
+    ).detector
     real = np.asarray(obs.data, dtype=np.float64)
+    shape_vu = (int(real.shape[0]), int(real.shape[1]))
+    # A pixel that carries the camera's missing-data marker was not read.
+    read = np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker())
     radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
     margin = BOUNDARY_MARGIN_PX if offset_known else UNKNOWN_OFFSET_MARGIN_PX
     ring_signal = with_rings - without_rings
@@ -326,15 +367,19 @@ def measure_ring_factors(
     sky = float(np.median(without_rings))
     bodies = _dilate(without_rings - sky > _BODY_FRACTION * median_signal, margin)
     quiet = _BACKGROUND_FRACTION * median_signal
-    empty = (ring_signal <= quiet) & (without_rings - sky <= quiet) & np.isfinite(real)
+    empty = (ring_signal <= quiet) & (without_rings - sky <= quiet) & read
     empty &= ~_outliers(real)
-    background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else 0.0
-    observed = real - background
-    # A pixel at the detector's ceiling in either frame no longer scales with the albedo.
-    unsaturated = (with_rings < _SATURATION_FRACTION * ceiling) & (
-        real < _SATURATION_FRACTION * ceiling
-    )
-    usable = np.isfinite(real) & ~_outliers(real) & ~bodies & np.isfinite(radius) & unsaturated
+    # The real frame's background is its detector pedestal and its sky, which the model's
+    # difference of drawings does not carry.  Without enough empty sky to read it from, no
+    # region can be measured.
+    background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
+    observed = real - (0.0 if background is None else background)
+    # A pixel at the detector's clip level in either frame no longer scales with the albedo.
+    model_level, real_level = _clip_levels(obs, detector, shape_vu)
+    unsaturated = with_rings < model_level
+    if real_level is not None:
+        unsaturated &= real < real_level
+    usable = read & ~_outliers(real) & ~bodies & np.isfinite(radius) & unsaturated
     factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
@@ -342,6 +387,13 @@ def measure_ring_factors(
     for region, (low, high) in SATURN_RING_REGIONS.items():
         in_region = np.isfinite(radius) & (radius >= low) & (radius < high)
         if not in_region.any():
+            continue
+        if background is None:
+            pixels[region] = 0
+            reasons[region] = (
+                f'the frame has fewer than {MIN_CLEAN_PIXELS} pixels of empty sky to read its '
+                'background from'
+            )
             continue
         inside = usable & in_region
         # A pixel within the margin of a radial boundary: the distance in km over the km per

@@ -265,7 +265,7 @@ def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Jupiter's rings in view are named, because no optical-depth profile is stored for them."""
-    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: True)
+    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config, **_kw: True)
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == [  # type: ignore[arg-type]
         'JUPITER rings (no optical-depth profile is stored for the planet)'
@@ -276,9 +276,30 @@ def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A frame of Jupiter that shows no ring names no undrawn ring."""
-    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config: False)
+    monkeypatch.setattr(twin, 'rings_in_view', lambda obs, config, **_kw: False)
     obs = SimpleNamespace(closest_planet='JUPITER')
     assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]
+
+
+def test_the_ring_samples_are_read_where_the_planted_offset_puts_the_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The pixel q of the frame shows the pointing's prediction at q - d, so q - d is sampled."""
+    monkeypatch.setattr(twin, '_RING_SAMPLE_STEP_PX', 8)
+    obs = SimpleNamespace(fov=FlatFOV((1.0e-3, 1.0e-3), (32, 32)))
+    plain = twin._ring_sample_meshgrid(obs, (0.0, 0.0))  # type: ignore[arg-type]
+    moved = twin._ring_sample_meshgrid(obs, (3.0, -2.0))  # type: ignore[arg-type]
+    delta = np.asarray(moved.uv.vals) - np.asarray(plain.uv.vals)
+    assert np.allclose(delta, [2.0, -3.0])
+
+
+def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A view of 74,500 to 74,600 km, in the table and below the catalog's edge, is drawn."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([74500.0, 74600.0]))
+    obs = SimpleNamespace(closest_planet='Saturn')
+    assert twin.ring_planet(obs, DEFAULT_CONFIG) == 'SATURN'  # type: ignore[arg-type]
 
 
 _FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)

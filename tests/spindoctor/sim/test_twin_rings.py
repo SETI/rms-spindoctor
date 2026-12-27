@@ -32,6 +32,7 @@ from spindoctor.sim.twin_rings import (
     SATURN_TAU_FILE,
     _Band,
     _read_bands,
+    fit_ring_plane,
     load_saturn_tau,
     ring_features_for_view,
     ring_plane_geometry,
@@ -611,3 +612,16 @@ def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
 def test_a_view_of_no_main_ring_names_nothing() -> None:
     """A ring plane seen only far beyond the F ring names no ring."""
     assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []
+
+
+def test_a_centered_symmetric_ring_plane_keeps_its_origin() -> None:
+    """Points all around the center, at the radius oops gives, leave the origin where it is."""
+    points = np.array(
+        [[100.0, 0.0, 0.0], [-100.0, 0.0, 0.0], [0.0, 100.0, 0.0], [0.0, -100.0, 0.0]]
+    )
+    origin, normal = fit_ring_plane(
+        points, np.full(4, 100.0), center_km=np.zeros(3), pole=np.array([0.0, 0.0, 1.0])
+    )
+    assert np.all(np.isfinite(origin))
+    assert np.allclose(origin, 0.0)
+    assert np.allclose(normal, [0.0, 0.0, 1.0])

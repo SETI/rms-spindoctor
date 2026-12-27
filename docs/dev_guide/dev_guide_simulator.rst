@@ -6359,8 +6359,11 @@ pole and a constant spin as placeholders, while the moon tumbles.
 A frame that shows Saturn's rings gets a ring plane and its planet (``observed_ring_plane``),
 the main rings' structure, and a list of what it leaves out, which the generator logs for each
 image (``undrawn_in_view``). To find whether rings are in view, the generator samples the frame
-every 16 pixels for a point on the ring plane within the radii of the planet's ring
-catalog. Every ring key a twin writes is in km.
+every 16 pixels, at the pixel shifted by the planted offset (the footprint the twin draws),
+for a point on the ring plane. For Saturn the point must lie within the span of the main ring
+regions, the material that the stored profile covers, and for another planet within the radii
+of its ring catalog. The ring plane fit, the radial bounds of the view, and the undrawn list
+read the same footprint. Every ring key a twin writes is in km.
 
 The ring plane comes from oops at the midtime (see *Placement* below). The planet's apparent
 center gives ``center_v``, ``center_u``, and ``range_km``. The pole is the normal of the plane
@@ -6503,6 +6506,8 @@ and places each point along the apparent line of sight that the flat camera hold
 least-squares plane through the points gives the normal. The origin starts at the planet's
 apparent center carried to the plane along the normal, and is moved along the mean radial
 direction of the points until the median of the points' radii from it equals oops's radii.
+A point at the origin gives no direction and is left out, and the update stops when the mean
+direction is negligible, as it is for points all around a centered origin.
 Aberration and light time enter through oops, so the plane has no fitted constant. Over the
 4096 points of ``N1867601758`` the fitted plane reproduces oops's radii to 0.04 px. Its
 normal differs from oops's ring pole by 36 microradians, and its origin lies 6.2 km from the
@@ -6623,12 +6628,17 @@ I/F or raw DN, and any camera that the twin generator supports needs no conversi
 renderer is linear in the albedo, so the region's factor is the one that scales the model
 to the real frame over the region's clean pixels, fitted through the origin with Tukey
 biweight weights after the real frame's background, the median over the pixels where the
-model draws no ring, is removed.
+model draws no ring, is removed. A frame with fewer than 500 such pixels of empty sky has no
+background to read, so none of its regions is measured and each is named in the undrawn list.
 
 A pixel is clean when it is in the region, has a ring-plane radius, is finite in the real
-frame, is not a point-like outlier, is clear of every body, is below the detector's ceiling in
-the model and in the real frame (a clipped plateau does not scale with the albedo), and has a
-model of at least 5 percent of the region's largest. A point-like outlier, a star or a cosmic ray, exceeds the
+frame, does not carry the camera's missing-data marker, is not a point-like outlier, is clear
+of every body, is below the clip level in the model and in the real frame (a clipped plateau
+does not scale with the albedo), and has a model of at least 5 percent of the region's largest. The model clips at the lower of the detector's full well, with the bias, and the ADC ceiling,
+mapped through the frame's calibration when the frame is in I/F. A raw-DN real frame clips at
+the level of its own readout mode and gain state, where the camera's table gives one below the
+ADC ceiling. A calibrated real frame has no
+fixed level of its own, and it clips where the model does. A point-like outlier, a star or a cosmic ray, exceeds the
 median of its 5 by 5 neighbors by more than 5 sigma and by more than half that median, and
 it is grown by 2 pixels. A body's light is the drawing without rings above its sky level by
 more than 1 percent of the rings' median, grown by the margin below, which includes the planet's disc

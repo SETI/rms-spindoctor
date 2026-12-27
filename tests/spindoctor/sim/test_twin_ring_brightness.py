@@ -141,14 +141,31 @@ def test_the_model_scene_leaves_out_the_faint_star_sky() -> None:
 _C_LOW = SATURN_RING_REGIONS['C'][0] + 1000.0
 
 
+_SKY_COLUMNS = 80
+
+
+def _ring_frame(level: float) -> np.ndarray[Any, Any]:
+    """A 100 by 100 model that holds the level over the C ring and 0 over the empty sky."""
+    frame = np.zeros((100, 100))
+    frame[:, :_SKY_COLUMNS] = level
+    return frame
+
+
 def _measure(
     monkeypatch: pytest.MonkeyPatch,
     *,
     with_rings: np.ndarray[Any, Any],
     real: np.ndarray[Any, Any],
-    ceiling: float,
+    model_clip_dn: float = 1e9,
+    real_clip_dn: float | None = None,
+    full_well_dn: float = 1e9,
+    marker: float = float('nan'),
 ) -> Any:
-    """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame."""
+    """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
+
+    The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
+    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.
+    """
     rows, cols = real.shape
     radius = np.broadcast_to(_C_LOW + np.arange(cols, dtype=np.float64), (rows, cols)).copy()
     module = twin_ring_brightness
@@ -168,13 +185,27 @@ def _measure(
     )
     monkeypatch.setattr(module, '_ring_radius_map', lambda *_a: (radius, np.ones_like(radius)))
     monkeypatch.setattr(module, 'parse', lambda _cls, model, **_kw: model, raising=False)
+    detector = SimpleNamespace(
+        detector_model='ccd',
+        data_units='raw_dn',
+        saturation_dn=model_clip_dn,
+        full_well_e=full_well_dn,
+        binning=1,
+        gain_e_per_dn=1.0,
+        bias_dn=0.0,
+    )
     monkeypatch.setattr(
         module,
         'resolve_render_settings',
-        lambda *_a, **_kw: SimpleNamespace(detector=SimpleNamespace(saturation_dn=ceiling)),
+        lambda *_a, **_kw: SimpleNamespace(detector=detector),
         raising=False,
     )
-    obs = SimpleNamespace(data=real, data_shape_vu=real.shape)
+    obs = SimpleNamespace(
+        data=real,
+        data_shape_vu=real.shape,
+        saturation_level=lambda: real_clip_dn,
+        inst_config=SimpleNamespace(noise=SimpleNamespace(marker=lambda: marker)),
+    )
     return measure_ring_factors(
         obs,  # type: ignore[arg-type]
         {'ring_system': {'planet': 'SATURN'}},
@@ -189,11 +220,57 @@ def _measure(
 
 def test_saturated_pixels_do_not_bias_the_fitted_factor(monkeypatch: pytest.MonkeyPatch) -> None:
     """A reference plateau clipped at the ceiling is left out, so the factor is the true 0.2."""
-    true_model = np.full((100, 100), 40.0)
-    true_model[:, :50] = 200.0
+    true_model = _ring_frame(40.0)
+    true_model[:, :40] = 200.0
     with_rings = np.minimum(true_model, 100.0)
     real = 0.2 * true_model
-    result = _measure(monkeypatch, with_rings=with_rings, real=real, ceiling=100.0)
+    result = _measure(monkeypatch, with_rings=with_rings, real=real, model_clip_dn=100.0)
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_a_real_plateau_below_the_adc_ceiling_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real frame that fills its well below the ADC ceiling is cut at the frame's own level."""
+    true_model = _ring_frame(60.0)
+    true_model[:, :40] = 400.0
+    real = np.minimum(0.5 * true_model, 50.0)
+    result = _measure(
+        monkeypatch, with_rings=true_model, real=real, model_clip_dn=4095.0, real_clip_dn=50.0
+    )
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
+
+
+def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The model clips at the full well when it is lower than the ADC ceiling."""
+    true_model = _ring_frame(40.0)
+    true_model[:, :40] = 200.0
+    result = _measure(
+        monkeypatch,
+        with_rings=np.minimum(true_model, 100.0),
+        real=0.2 * true_model,
+        model_clip_dn=4095.0,
+        full_well_dn=100.0,
+    )
+    assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
+
+
+def test_a_frame_with_no_empty_sky_declines_every_region_in_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The background cannot be read from rings that fill the frame, so no factor is given."""
+    model = np.full((100, 100), 20.0)
+    result = _measure(monkeypatch, with_rings=model, real=17.0 + model)
+    assert result.factors == {}
+    assert 'empty sky' in result.reasons['C']
+
+
+def test_missing_data_markers_are_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pixels that carry the missing-data marker leave the fit, so the factor is the true 0.2."""
+    model = _ring_frame(100.0)
+    real = 0.2 * model + 5.0
+    real[:, :40] = 0.0
+    result = _measure(monkeypatch, with_rings=model, real=real, marker=0.0)
     assert result.factors['C'] == pytest.approx(0.2, rel=1e-6)
 
 
@@ -201,7 +278,8 @@ def test_isolated_bad_pixels_do_not_widen_by_the_boundary_margin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A flagged pixel costs the pixels around it, not those eroded by the margin a second time."""
-    real = np.full((100, 100), 20.0)
+    real = np.zeros((100, 100))
+    real[:, :_SKY_COLUMNS] = 20.0
     real[2::5, 2::5] = 1000.0
-    result = _measure(monkeypatch, with_rings=np.full((100, 100), 100.0), real=real, ceiling=1e9)
+    result = _measure(monkeypatch, with_rings=_ring_frame(100.0), real=real)
     assert result.pixels['C'] >= MIN_CLEAN_PIXELS
