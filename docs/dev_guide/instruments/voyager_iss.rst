@@ -1927,9 +1927,9 @@ The added variance grows with the star's linear predicted peak above the sky, ``
 law is ``slope * max(x - onset, 0)`` in raw pixels squared, fitted to the stars' variances by
 least absolute deviations, since the faint stars' ratios are noisy and carry a heavy tail,
 with bootstrap errors over the stars. Two parameters are what the data fix: the onset and
-the slope. The spread is three taps per axis when the variance is at most 2/3 of a render pixel
-squared, and a sampled Gaussian whose sigma is set so that the taps have the requested
-variance above that, so its second moment is the requested variance at every size, on the
+the slope. The spread is a sampled Gaussian per axis whose sigma is set so that the taps have the
+requested variance, which varies continuously with the variance, so its second moment is
+the requested variance at every size, on the
 fit's grid and on the simulator's.
 
 .. list-table::

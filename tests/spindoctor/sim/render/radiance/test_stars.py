@@ -239,13 +239,20 @@ def test_a_shipped_law_delivers_the_variance_it_requests(
         assert added == pytest.approx(requested, rel=1e-6, abs=1e-12)
 
 
-@pytest.mark.parametrize('variance', [0.01, 0.4, 2.0 / 3.0, 0.7, 3.0, 50.0])
+@pytest.mark.parametrize('variance', [1e-9, 0.01, 0.4, 2.0 / 3.0, 0.7, 3.0, 50.0])
 def test_the_broadening_kernel_has_the_requested_second_moment(variance: float) -> None:
     """The taps sum to 1 and their second moment is the variance, at every size."""
     taps = stars.broadening_kernel(variance)
     offsets = np.arange(len(taps)) - (len(taps) - 1) // 2
     assert float(taps.sum()) == pytest.approx(1.0, abs=1e-12)
     assert float((taps * offsets**2).sum()) == pytest.approx(variance, rel=1e-9)
+
+
+def test_the_broadening_kernel_middle_tap_is_continuous_across_two_thirds() -> None:
+    """The middle tap agrees on either side of a variance of 2/3."""
+    below = stars.broadening_kernel(2.0 / 3.0 - 1e-9)
+    above = stars.broadening_kernel(2.0 / 3.0 + 1e-9)
+    assert float(below[len(below) // 2]) == pytest.approx(float(above[len(above) // 2]), abs=1e-6)
 
 
 def _bright_star_scene(*, star_v: float, star_u: float) -> tuple[Any, float]:

@@ -115,20 +115,16 @@ def total_flux_for_vmag(vmag: float, *, zero_point: float, exposure_sec: float) 
     return float(float(zero_point) * 10.0 ** (-0.4 * float(vmag)) * float(exposure_sec))
 
 
-#: The largest variance, in cells squared, the three-tap kernel carries: its middle tap
-#: ``1 - variance`` stays at least as large as each outer tap ``variance / 2``.
-_THREE_TAP_MAX_VARIANCE = 2.0 / 3.0
-
-
 @lru_cache(maxsize=512)
 def broadening_kernel(variance: float) -> NDArrayFloatType:
     """The taps of the spread a bright star's deposit is drawn with, for one axis.
 
     The taps are at whole-cell offsets, sum to 1, and have a second moment equal to
-    ``variance`` at every size.  A variance up to 2/3 is the three taps
-    ``[variance / 2, 1 - variance, variance / 2]``.  A larger one is a renormalized,
-    sampled Gaussian whose sigma is set so that the sampled taps have that variance, which
-    the bare Gaussian does not give once the taps are coarse.
+    ``variance`` at every size.  They are a renormalized, sampled Gaussian whose sigma is set
+    so that the sampled taps have that variance, which the bare Gaussian does not give once
+    the taps are coarse.  For a small variance the taps beyond the first on each side are
+    negligible and the taps are ``[w, 1 - 2 w, w]`` with ``2 w`` equal to the variance.  The
+    taps vary continuously with the variance.
 
     Parameters:
         variance: The variance along the axis, in cells squared.
@@ -137,28 +133,27 @@ def broadening_kernel(variance: float) -> NDArrayFloatType:
         The centered taps, a single tap of 1 for a variance of 0.  The array is read only.
     """
     if variance <= 0.0:
-        taps: NDArrayFloatType = np.ones(1)
-    elif variance <= _THREE_TAP_MAX_VARIANCE:
-        taps = np.array([variance / 2.0, 1.0 - variance, variance / 2.0])
-    else:
-        reach = int(np.ceil(4.0 * np.sqrt(variance))) + 1
-        offsets = np.arange(-reach, reach + 1, dtype=np.float64)
+        single: NDArrayFloatType = np.ones(1)
+        single.setflags(write=False)
+        return single
+    reach = int(np.ceil(4.0 * np.sqrt(variance))) + 1
+    offsets = np.arange(-reach, reach + 1, dtype=np.float64)
 
-        def sampled(sigma: float) -> NDArrayFloatType:
-            """The renormalized Gaussian taps of one sigma."""
-            weights: NDArrayFloatType = np.exp(-0.5 * (offsets / sigma) ** 2)
-            return weights / weights.sum()
+    def sampled(sigma: float) -> NDArrayFloatType:
+        """The renormalized Gaussian taps of one sigma."""
+        weights: NDArrayFloatType = np.exp(-0.5 * (offsets / sigma) ** 2)
+        return weights / weights.sum()
 
-        # The taps' variance rises from 0 with the sigma to that of a flat run, which is
-        # larger than the target, so the sigma that gives the target is found by bisection.
-        low, high = 1e-3, float(np.sqrt(variance)) + 1.0
-        for _ in range(200):
-            middle = 0.5 * (low + high)
-            if float((sampled(middle) * offsets**2).sum()) < variance:
-                low = middle
-            else:
-                high = middle
-        taps = sampled(0.5 * (low + high))
+    # The taps' variance rises from 0 with the sigma to that of a flat run, which is
+    # larger than the target, so the sigma that gives the target is found by bisection.
+    low, high = 1e-3, float(np.sqrt(variance)) + 1.0
+    for _ in range(200):
+        middle = 0.5 * (low + high)
+        if float((sampled(middle) * offsets**2).sum()) < variance:
+            low = middle
+        else:
+            high = middle
+    taps = sampled(0.5 * (low + high))
     taps.setflags(write=False)
     return taps
 
