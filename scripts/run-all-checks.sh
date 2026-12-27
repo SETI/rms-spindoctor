@@ -13,7 +13,8 @@
 #   -s, --sequential Run all checks sequentially (easier to debug)
 #   -c, --code       Run only code checks (ruff, mypy, pytest)
 #   -d, --docs       Run only documentation build (Sphinx + PyMarkdown lint)
-#   -m, --markdown   Run only Markdown lint (PyMarkdown)
+#   -m, --markdown   Run only the text checks (codespell, PyMarkdown, documentation prose)
+#   With no scope flag (-c, -d, -m), all three scopes run.
 #   -i, --integration Include integration tests (slow; require PDS3_HOLDINGS_DIR
 #                    + SPICE kernels).  Default: skipped, except the
 #                    sim_integration tests, which need no external data.
@@ -188,10 +189,11 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# If no scope flag was given, run code and docs (docs includes markdown lint)
+# If no scope flag was given, run all three scopes: code, docs, and markdown
 if [ "$SCOPE_SPECIFIED" = false ]; then
     RUN_CODE=true
     RUN_DOCS=true
+    RUN_MARKDOWN=true
 fi
 
 # Start timer

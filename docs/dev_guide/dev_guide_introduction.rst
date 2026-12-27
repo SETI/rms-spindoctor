@@ -33,7 +33,7 @@ The repo is a standard ``src``-layout Python package:
      README.md                   # PyPI-facing summary
      CONTRIBUTING.md             # contributor checklist
      scripts/
-       run-all-checks.sh         # parallel wrapper: ruff + mypy + pytest + sphinx + pymarkdown
+       run-all-checks.sh         # parallel wrapper: ruff + mypy + pytest + sphinx + pymarkdown + prose
      src/
        nav/                      # importable top-level package (`import spindoctor`)
          config/                 # YAML loader + DEFAULT_CONFIG + logger + path helpers
@@ -245,7 +245,7 @@ The all-in-one wrapper:
 
 .. code-block:: bash
 
-   ./scripts/run-all-checks.sh        # ruff + mypy + pytest + sphinx + pymarkdown, parallel
+   ./scripts/run-all-checks.sh        # ruff + mypy + pytest + sphinx + pymarkdown + prose, parallel
    ./scripts/run-all-checks.sh -i     # same, but include integration tests
 
 Building the documentation

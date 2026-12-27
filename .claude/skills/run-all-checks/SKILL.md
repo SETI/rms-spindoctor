@@ -78,7 +78,7 @@ From project root:
 
 Options:
 
-- **Default**: Run the code checks, the docs build, and the text checks in parallel.
+- **Default** (no `-c`, `-d`, or `-m`): Run all three scopes -- the code checks, the docs build, and the text checks, including the documentation prose check -- in parallel.
 - `-c, --code`: Only ruff, mypy, pytest.
 - `-d, --docs`: Only the Sphinx build, codespell, and PyMarkdown.
 - `-m, --markdown`: Only the text checks (codespell, PyMarkdown, documentation prose).
