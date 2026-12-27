@@ -1236,7 +1236,7 @@ def test_a_frames_bin_phase_is_the_mean_over_the_pixels_its_fit_keeps() -> None:
 
 
 def test_a_free_exponent_from_a_fit_keeping_too_few_pixels_is_left_out_of_the_median() -> None:
-    """Frames whose free fit keeps 1,399 pixels give no exponent, though the fixed fit passes."""
+    """Frames whose free fit keeps 1,399 pixels are left out of the exponent median."""
     frames = [_scattered_frame(f'g{i}', i, 0.65, 200, 1600) for i in range(5)]
     assert build_curve(frames) is None
 
