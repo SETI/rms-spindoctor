@@ -1423,7 +1423,7 @@ profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
 (axis units over the real IQR; ``curve_divergences`` in the summary).
 The sky power spectrum's distance fell from 0.29 in the 2026-11-07
 record.  A tile's spectrum enters only when its brightest patch lies at or below the
-brightest kept sky patch, so light from a ring or a limb beside the tile stays out.
+brightest kept sky patch, which keeps ring and limb light out of the spectrum.
 
 Two caveats apply to every FOM 2/3 width above.  First, registration.
 Each star cutout, real or simulated, is re-centered on its own measured

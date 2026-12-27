@@ -571,7 +571,7 @@ estimate of the sky noise reads the correlated noise on both sides. The simulate
 
 The floor of the sky level, the near-floor fraction, and the p95 - p50 spread are taken over
 the covered pixels of each frame, outside the product's resample border (the zero-valued
-region that reaches the frame's edge), on the real and the simulated frames alike. On the
+region reaching the frame's edge), on the real and the simulated frames alike. On the
 wide angle frames the near-floor fraction is 0.072 simulated against 0.032 real, and the p95 -
 p50 spread is 3.7e-3 against 7.2e-3 I/F. On the narrow angle frame the near-floor fraction
 is 0.093 against 0.039, and the spread is 2.7e-2 against 2.9e-2 I/F.
@@ -581,9 +581,9 @@ of the frame's patches, is 6.8e-3 I/F against 4.7e-3 real on the wide angle fram
 4.7e-2 against 2.0e-2 on the narrow angle frame. The sky noise differences are stated above.
 On the wide angle camera the simulated tiles' spectra hold a line at 0.11 cycles per pixel
 that stands about 20 times above the local median. It comes from the 8-pixel vertical banding
-on the raw grid, and the real frames' clean tiles lack it. The sky spectrum of the narrow angle
-frame has no simulated curve, because the simulated sky is flat and no 64-pixel tile has
-every patch at or below the level of the kept sky patches.
+on the raw grid, and the real frames' clean tiles lack it. The narrow angle frame's sky spectrum
+lacks a simulated curve: the simulated sky is flat, so every 64-pixel tile holds a patch
+above the level of the kept sky patches.
 
 .. Measuring these inputs on real frames is #1738.
 
