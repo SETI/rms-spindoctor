@@ -4,37 +4,37 @@ Usage::
 
     python -m util.star_photometry.voyager_iss_star_broadening [--out-dir DIR]
 
-The vidicon compresses at high signal, and the archive calibration removes that compression
-from an extended source.  A bright star's raw peak, however, falls well below its linear
-prediction, while the light in its apertures falls much less (``voyager_iss_star_psf.py
-response`` writes the stars of each camera to ``voyager_2_*_psf/response.csv``).  The
-simulator draws this as a core that broadens while the star's light is kept.  This tool
-measures that broadening for each Voyager 2 camera.
+The vidicon compresses at high signal, and the archive calibration removes that
+compression from an extended source.  A bright star's raw peak, however, falls well below
+its linear prediction, while the light in its apertures falls much less
+(``voyager_iss_star_psf.py response`` writes the stars of each camera to
+``voyager_2_*_psf/response.csv``).  The simulator draws this as a core that broadens while
+the star's light is kept.  This tool measures that broadening for each Voyager 2 camera.
 
 The model of a star is the one drawn by the simulator for a bright star.  The deposit is
 spread by the simulator's discrete kernel of variance ``sigma_b ** 2`` along each axis
 (``broadening_kernel``, whose second moment is the requested variance at every size).  The
-camera's raw kernel (``voyager_2_*_shape/summary.json``, with the wing held) then convolves the
-spread deposit with its core and its wing together (``kernel_star_image``). The star is
-measured as the real star is (``response_star``), at 48 random sub-pixel centers. For each star
-whose peak is below the full scale, the ratio of its peak to its 3 px aperture sum gives the
-``sigma_b`` that reproduces it. The star's light kept is its aperture sum over the linear
-prediction and over the model's own aperture fraction at that ``sigma_b``, which allows for the
-part of a broadened core that falls outside the aperture. Two linear predictions are used,
-because they rest on different rates.  The first is the median of the camera's linear stars
-in ``response.json``, in the same aperture (the 3 px sum).  The second is the camera's
-catalog zero point, in the 6 px aperture, which is the rate drawn by the simulator
-(``star_flux.dn_per_s_vmag0``, over the GEOMED area factor and the aperture fraction of the
-kernel). The brightness measure is the star's linear predicted peak above the sky, ``x``, from the
-first prediction.
+camera's raw kernel (``voyager_2_*_shape/summary.json``, with the wing held) then
+convolves the spread deposit with its core and its wing together (``kernel_star_image``).
+The star is measured as the real star is (``response_star``), at 48 random sub-pixel
+centers. For each star whose peak is below the full scale, the ratio of its peak to its 3
+px aperture sum gives the ``sigma_b`` that reproduces it. The star's light kept is its
+aperture sum over the linear prediction and over the model's own aperture fraction at that
+``sigma_b``, which allows for the part of a broadened core that falls outside the
+aperture. Two linear predictions are used, because they rest on different rates.  The
+first is the median of the camera's linear stars in ``response.json``, in the same
+aperture (the 3 px sum).  The second is the camera's catalog zero point, in the 6 px
+aperture, which is the rate drawn by the simulator (``star_flux.dn_per_s_vmag0``, over the
+GEOMED area factor and the aperture fraction of the kernel). The brightness measure is the
+star's linear predicted peak above the sky, ``x``, from the first prediction.
 
 The width law is fitted to the stars' added variances, ``sigma_b ** 2``, against ``x``: the
 variance is ``slope * max(x - onset, 0)``.  The onset and the slope are fitted by least
 absolute deviations, which resist the heavy tail of the faint stars' noisy ratios
-(``fit_law``).  A
-star whose peak over its sum lies below the model's lowest value (a core flatter than any
-Gaussian broadening gives, since the 3 px aperture shrinks around a very wide core) is left out
-of the fit, and counted.  The bootstrap over the stars gives the errors.
+(``fit_law``).  A star whose peak over its sum lies below the model's lowest value (a
+core flatter than any Gaussian broadening gives, since the 3 px aperture shrinks around a
+very wide core) is left out of the fit, and counted.  The bootstrap over the stars gives
+the errors.
 
 The law is fitted in raw pixels squared.  The simulator's kernel is stated in GEOMED pixels,
 which are 1 / ``area`` ** 0.5 of a raw pixel, so the slope is carried over as ``slope * area``
@@ -136,7 +136,7 @@ def _bootstrap_median(values: np.ndarray, rng: np.random.Generator) -> float | N
 
 
 def _format_error(error: float | None) -> str:
-    """An uncertainty for the console, or ``n/a`` for a bin of one star, which does not have one."""
+    """An uncertainty for the console, or ``n/a`` for a one-star bin, which has none."""
     return 'n/a' if error is None else f'{error:.2f}'
 
 

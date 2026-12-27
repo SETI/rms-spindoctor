@@ -9,16 +9,17 @@ of a camera's isolated stars with a changed pixel within 2.5 raw pixels of the c
 light the step leaves, by bin of the star's raw peak above the sky.  This tool puts the same
 questions to the simulator's stars, so the two can be compared.
 
-For each camera, the tool renders full-frame scenes of identical stars on a grid, one scene
-per level of brightness, at random sub-pixel positions.  The render stops where the archive's
-despike acts: after the detector stage, on the camera's 800 by 800 raw grid, in DN.  The tool
-applies the camera's despike mode to a copy of that frame.  It measures each star on the frame
-before and after the step, as the real measurement does (``response_star`` of
-``util.star_photometry.voyager_iss_star_psf``, and the changed-pixel rule of
-``measure_despike.changed_pixels``).  The stars are tabulated by the same bins of the raw peak.
-The levels of brightness span the peaks :data:`TARGET_PEAKS_DN`.  They are scaled from a first
-render of a star of a stated total flux, by the rule that a faint star's peak is proportional
-to its flux.  Grid positions within :data:`RESEAU_CLEAR_PX` of a reseau mark are left out.
+For each camera, the tool renders full-frame scenes of identical stars on a grid, one
+scene per level of brightness, at random sub-pixel positions.  The render stops where the
+archive's despike acts: after the detector stage, on the camera's 800 by 800 raw grid, in
+DN.  The tool applies the camera's despike mode to a copy of that frame.  It measures each
+star on the frame before and after the step, as the real measurement does
+(``response_star`` of ``util.star_photometry.voyager_iss_star_psf``, and the changed-pixel
+rule of ``measure_despike.changed_pixels``).  The stars are tabulated by the same bins of
+the raw peak.  The levels of brightness span the peaks :data:`TARGET_PEAKS_DN`.  They are
+scaled from a first render of a star of a stated total flux, by the rule that a faint
+star's peak is proportional to its flux.  Grid positions within :data:`RESEAU_CLEAR_PX` of
+a reseau mark are left out.
 
 Outputs in ``--out-dir``: ``despike_simulated.json``.
 """
@@ -140,8 +141,8 @@ def _positions(rng: np.random.Generator, camera: str) -> Any:
         camera: The instrument entry's name.
 
     Returns:
-        The scene positions of the stars covered by the raw frame, and the raw positions at
-        which they are drawn.
+        The scene positions of the stars covered by the raw frame, and the raw positions
+        at which they are drawn.
     """
     rmap = raw_grid_map(camera, RAW_SIZE_PX, GEOMED_SIZE_PX)
     axis = np.arange(GRID_MARGIN_PX, 1000 - GRID_MARGIN_PX, GRID_SPACING_PX, dtype=np.float64)
@@ -209,7 +210,7 @@ def _measure_level(
 
 
 def _summarize(rows: list[dict[str, float]]) -> list[dict[str, Any]]:
-    """Per bin of raw peak: stars, fraction changed, and the light kept by the changed stars."""
+    """Per bin of raw peak: stars, fraction changed, and light kept by changed stars."""
     bins = []
     for low, high in itertools.pairwise(PEAK_EDGES_DN):
         use = [r for r in rows if low <= r['peak_dn'] < high]

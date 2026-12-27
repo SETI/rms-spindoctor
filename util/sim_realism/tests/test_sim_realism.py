@@ -524,7 +524,10 @@ def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:
 
 
 def test_a_tile_enters_the_sky_spectrum_within_the_patch_scatter_of_the_kept_level() -> None:
-    """A tile within the patch scatter of the kept level enters, and one beyond it does not."""
+    """A tile within the patch scatter above the brightest kept patch enters.
+
+    A tile whose brightest patch is farther above the brightest kept patch does not.
+    """
     # Kept means 1.0, 1.1, 1.2, 1.3, 1.4: the maximum is 1.4 and 1.4826 x MAD is 0.148,
     # so the ceiling is 1.548.
     kept = [_grid_patch(64, 32 * i, mean=1.0 + 0.1 * i) for i in range(5)]

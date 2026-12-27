@@ -412,7 +412,7 @@ def test_a_star_at_a_body_edge_keeps_its_centroid_across_the_onset() -> None:
 def test_only_a_camera_that_broadens_a_star_extends_the_planes_for_its_reach(
     instrument: str, reaches: bool
 ) -> None:
-    """The settings' margin holds the broadening's reach for a camera that broadens a star."""
+    """The settings' margin holds the reach of a broadening camera's star spread."""
     params = frame_scene(
         instrument=instrument,
         size=64,

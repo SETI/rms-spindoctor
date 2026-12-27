@@ -238,9 +238,9 @@ def _sky_beyond_the_frame(
     margin.  Such a star lights the frame's edge through the optics, and a wider margin
     keeps the same star and more.  The deposit shares its flux among the cells on either
     side of the star's position (see ``deposit_reach`` for the cell).  A kept star
-    therefore lies less than one cell past the plane's outermost cell centers, plus the
-    reach of its broadening, which spreads a bright star's light further
-    (``broadening_reach``).
+    therefore lies no farther past the plane's outermost cell centers than one cell plus
+    the reach of its broadening (``broadening_reach``), which spreads a bright star's
+    light further.
     The tiles drawn are those that meet that range, widened by the reach of the brightest
     star's broadening and carried back by the shift.  Under a roll, the tiles drawn are
     those that meet a square about the frame center wide enough to hold that range at any

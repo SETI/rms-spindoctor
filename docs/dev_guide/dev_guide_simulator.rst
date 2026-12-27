@@ -1243,9 +1243,9 @@ A camera that broadens a bright star's core adds the reach of that spread to the
 (:func:`~spindoctor.sim.render.radiance.compose.star_broadening_margin_px`). The camera
 spreads the light delivered by a star after the foreground has dimmed it. A scene with a
 body or a ring system therefore draws its bodies and rings as far past the frame as the
-spread reaches. That reach is the spread of a star as bright as any in the scene's sky or
-star catalog (magnitude -2), at the scene's exposure and filter. A camera whose full frame
-is carried to a raw grid adds the reach of the raw pixels' footprints
+spread reaches. The spread reaches as far as that of a star as bright as any in the
+scene's sky or star catalog (magnitude -2), at the scene's exposure and filter. A camera
+whose full frame is carried to a raw grid adds the reach of the raw pixels' footprints
 (:attr:`~spindoctor.sim.render.raw_grid.RawGridMap.reach_px`), and the downsample stage
 keeps the margin until it has averaged them.
 
@@ -2316,11 +2316,11 @@ next (a codec compresses, then packets drop), then the structured losses, then t
 archive-processing scars, applied after the losses: the marks a ground
 pipeline leaves when it removes reseau marks and replaces spikes (see
 :doc:`instruments/voyager_iss`). On a frame drawn on the camera's raw grid, these two
-modes run first, on the raw grid, as in the archive. The stage then resamples the frame to the
-product grid and runs the losses. On the raw grid the scars sit at the raw columns of the
-positions table set by the scene. The resample leaves the product's border at the
-missing-data marker. Line garble and pixel spikes write only to covered pixels, so their
-truth records list only the pixels changed by them.
+modes run first, on the raw grid, where the archive applies them. The stage then
+resamples the frame to the product grid and runs the losses. On the raw grid the scars
+sit at the raw columns of the positions table set by the scene. The resample leaves the
+product's border at the missing-data marker. Line garble and pixel spikes write only to
+covered pixels, so their truth records list only the pixels changed by them.
 
 Two loss modes draw the forms that a camera's real frames show. One computes its
 loss from the frame's content, and the other draws it from distributions measured on

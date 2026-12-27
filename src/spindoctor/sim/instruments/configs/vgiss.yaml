@@ -182,8 +182,9 @@ vgiss_1_nac:
       # GEOMED and its raw position in this camera's table
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_nac.csv, built by
       # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
-      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
-      # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 90 percent of the GEOMED frame.  The rest is the product's resample
       # border, which takes the missing-data marker.  It is 5, 12, 10, and 17 pixels wide at the
@@ -453,8 +454,9 @@ vgiss_1_wac:
       # GEOMED and its raw position in this camera's table
       # (src/spindoctor/sim/instruments/reseau/vgiss_1_wac.csv, built by
       # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
-      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
-      # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 91 percent of the GEOMED frame.  The rest is the product's resample
       # border, which takes the missing-data marker.  It is 4, 14, 5, and 8 pixels wide at the top,
@@ -758,10 +760,11 @@ vgiss_2_nac:
       # onset of 25.0 +- 24.0 DN and a slope of 9.33e-4 +- 2.7e-4 raw px^2 per DN (bootstrap
       # errors).  The residual is 0.133 px^2 rms over the 39 stars and 0.168 over the 20 above the
       # onset.  The area factor 1.381 carries the slope to GEOMED pixels, the kernel's units
-      # (slope_px2_per_dn 1.29e-3).  The camera's linear peak rate over its faint clear-filter stars
-      # (response.json) is linear_peak_dn_per_s_vmag0.  The spread conserves the star's flux.  It
-      # applies to the light left after the bodies and rings in front of the star, before the kernel
-      # and the vidicon chain, as in the fit.  Extended sources are not broadened.
+      # (slope_px2_per_dn 1.29e-3).  The key linear_peak_dn_per_s_vmag0 holds the camera's linear
+      # peak rate over its faint clear-filter stars (response.json).  The spread conserves the
+      # star's flux.  It applies to the light left after the bodies and rings in front of the
+      # star, before the kernel and the vidicon chain, as in the fit.  Extended sources are not
+      # broadened.
       # The narrow angle light deficit is not drawn.  The light of this camera's stars in 6 px falls
       # to 0.52 to 0.54 of the catalog zero point's at a linear predicted peak of 300 to 700 DN, and
       # to 0.28 above 700 DN.  In 6 px the catalog zero point's light is 1.67 times that of the
@@ -800,8 +803,9 @@ vgiss_2_nac:
       # GEOMED and its raw position in this camera's table
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_nac.csv, built by
       # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
-      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
-      # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 89 percent of the GEOMED frame.  The rest is the product's resample
       # border, which takes the missing-data marker.  It is 10, 9, 10, and 6 pixels wide at the top,
@@ -1108,10 +1112,11 @@ vgiss_2_wac:
       # an onset of 40.0 +- 16.0 DN and a slope of 2.08e-3 +- 2.5e-4 raw px^2 per DN (bootstrap
       # errors).  The residual is 0.185 px^2 rms over the 266 stars and 0.115 over the 46 above the
       # onset.  The area factor 1.391 carries the slope to GEOMED pixels, the kernel's units
-      # (slope_px2_per_dn 2.89e-3).  The camera's linear peak rate over its faint clear-filter stars
-      # (response.json) is linear_peak_dn_per_s_vmag0.  The spread conserves the star's flux.  It
-      # applies to the light left after the bodies and rings in front of the star, before the kernel
-      # and the vidicon chain, as in the fit.  Extended sources are not broadened.
+      # (slope_px2_per_dn 2.89e-3).  The key linear_peak_dn_per_s_vmag0 holds the camera's linear
+      # peak rate over its faint clear-filter stars (response.json).  The spread conserves the
+      # star's flux.  It applies to the light left after the bodies and rings in front of the
+      # star, before the kernel and the vidicon chain, as in the fit.  Extended sources are not
+      # broadened.
       star_broadening:
         linear_peak_dn_per_s_vmag0: 1119
         onset_peak_dn: 40.0
@@ -1145,8 +1150,9 @@ vgiss_2_wac:
       # GEOMED and its raw position in this camera's table
       # (src/spindoctor/sim/instruments/reseau/vgiss_2_wac.csv, built by
       # util/reseau/build_reseau_positions.py).  The map reproduces that measured stretch to within
-      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's geometric correction also fills the GEOMED
-      # area beyond the marks' hull, up to the raw frame's edge.  The anchors extend the map there.
+      # 0.2% at the center and the median and 1.3% at the 90th percentile.  The archive's
+      # geometric correction also fills the GEOMED area beyond the marks' hull, up to the raw
+      # frame's edge.  The anchors extend the map there.
       # A thin-plate spline through the marks places them, and no triangle of the mesh folds.
       # The raw frame covers 90 percent of the GEOMED frame.  The rest is the product's resample
       # border, which takes the missing-data marker.  It is 0, 17, 11, and 22 pixels wide at the

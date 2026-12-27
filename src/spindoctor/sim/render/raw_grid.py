@@ -306,12 +306,12 @@ def integrate_to_raw(
 ) -> tuple[NDArrayFloatType, NDArrayFloatType]:
     """Carry the frame's render planes to the raw grid.
 
-    A raw pixel takes the mean of each plane over its footprint, not the sum.  Its value is
-    therefore the plane's level at that place, although the footprint covers more than one
-    GEOMED pixel.  The archive's resample also carries a pixel's DN level unchanged between
-    grids of different pixel size.  The planes
-    carry a margin past the frame.  The margin holds the footprints of the edge raw pixels
-    that map beyond the frame (:attr:`RawGridMap.reach_px`).
+    A raw pixel takes the mean of each plane over its footprint, not the sum.  Its value
+    is therefore the plane's level at that place, although the footprint covers more than
+    one GEOMED pixel.  The archive's resample also carries a pixel's DN level unchanged
+    between grids of different pixel size.  The planes carry a margin past the frame.  The
+    margin holds the footprints of the edge raw pixels that map beyond the frame
+    (:attr:`RawGridMap.reach_px`).
 
     Parameters:
         signal: The intensive-signal plane, ``factor`` render pixels per GEOMED pixel.

@@ -249,8 +249,8 @@ def apply_stray_light(
 
     ``img`` may carry ``origin`` pixels past the frame on each side, as the planes of a
     frame drawn on the camera's raw grid do, since the raw pixels' footprints reach past
-    the frame.  The field is the frame's: its span, center, and value at the frame center are
-    the frame's own.  It continues across the extra pixels by the same rule, and a
+    the frame.  The field is the frame's: its span, center, and value at the frame center
+    are the frame's own.  It continues across the extra pixels by the same rule, and a
     negative value there is set to zero.  The frame's pixels are therefore the same
     whatever ``origin`` is.
 

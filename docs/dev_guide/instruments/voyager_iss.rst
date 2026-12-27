@@ -537,9 +537,10 @@ of the GEOMED product and of each camera's block, so a simulated frame is in I/F
 
 **Realism match.** The match compares each camera with its own library frames
 (the 2026-12-26 record in ``util/sim_realism/realism_results/``). The two
-entries without a library frame have no row. The ``vgiss_1_wac`` row uses two Saturn
-frames. The ``vgiss_2_nac`` row uses one star field, taken 30.4 AU from the Sun. Its
-matched scene sets the frame's own Sun distance, and the vidicon DN scale follows it.
+entries without a library frame are left out. The ``vgiss_1_wac`` columns come from two
+Saturn frames. The ``vgiss_2_nac`` columns come from one star field, taken 30.4 AU from
+the Sun. Its matched scene sets the frame's own Sun distance, and the vidicon DN scale
+follows it.
 
 The table gives the median of each statistic on the simulated and the real frames.
 W1/IQR is the Wasserstein distance between the simulated and the real distributions,
@@ -1742,8 +1743,8 @@ on its own grid.
 
 The resample correlates the read noise between neighboring GEOMED pixels, so the product's
 sky noise and the star damage of the despike follow from drawing them on the raw grid. The
-resample also lowers white noise: a raw frame of unit-variance white noise resamples
-through each of the four maps to a standard deviation of 0.667, over the covered area 100
+resample also lowers white noise: a raw frame of unit-variance white noise,
+resampled through any of the four maps, has a standard deviation of 0.667, over the covered area 100
 pixels in from the edges (``util/reseau/results/extension_check.json``). The read noise
 values are measured on raw frames and applied on the raw grid, so the resample applies
 this factor once, as it does to the archive's frames.

@@ -58,13 +58,14 @@ light-transfer curve of each camera and filter is read from the ``FICOR77_*.DAT`
 files of volumes VGISS_5120 and VGISS_5214 (:func:`read_light_transfer`) and written beside it.
 Both go to ``response.json``.
 
-**Read noise.**  ``--read-noise`` measures each camera's vidicon read noise on pairs of the
-archive's dark frames (``TARGET_NAME`` DARK, shutter closed, low gain) taken in a row with one
-setting, on the RAW product, ahead of every resample.  The difference of a pair cancels the
-frames' shared structure and holds the noise of both frames.  The per-line mean of a pair's
-difference gives the line component, and the remainder gives the pixel component
-(:func:`_pair_noise`).  Each is corrected for the 8-bit quantization of the two frames
-(:func:`_unquantized_sigma`) and written, with its spread over pairs, to ``read_noise.json``.
+**Read noise.**  ``--read-noise`` measures each camera's vidicon read noise on pairs of
+the archive's dark frames (``TARGET_NAME`` DARK, shutter closed, low gain) taken in a row
+with one setting, on the RAW product, ahead of every resample.  The difference of a pair
+cancels the frames' shared structure and holds the noise of both frames.  The per-line
+mean of a pair's difference gives the line component, and the remainder gives the pixel
+component (:func:`_pair_noise`).  Each is corrected for the 8-bit quantization of the two
+frames (:func:`_unquantized_sigma`) and written, with its spread over pairs, to
+``read_noise.json``.
 """
 
 from __future__ import annotations
@@ -419,10 +420,11 @@ def _frame_fit(row: dict[str, Any]) -> dict[str, Any]:
 def _frame_response(row: dict[str, Any], k_dn_per_if: float, bias_dn: float) -> dict[str, Any]:
     """One frame's raw signal over the fitted line's signal, binned by the line's prediction.
 
-    The line is the frame's own fit (:func:`_frame_fit`), made below ``SATURATION_MARGIN_DN``.
-    This function reads every pixel up to the full scale.  A pixel is used under the same conditions
-    as the fit except the saturation margin: the RAW and CLEANED products agree, it lies off the
-    border, and its CALIB count is not clipped.
+    The line is the frame's own fit (:func:`_frame_fit`), made below
+    ``SATURATION_MARGIN_DN``.  This function reads every pixel up to the full scale.  A
+    pixel is used under the same conditions as the fit except the saturation margin: the
+    RAW and CLEANED products agree, it lies off the border, and its CALIB count is not
+    clipped.
 
     Parameters:
         row: The frame's candidate row (``frame``, ``path``).
@@ -470,11 +472,11 @@ def _header_value(header: str, pattern: str) -> str:
 def read_light_transfer(path: Path) -> dict[str, Any]:
     """Read one ``FICOR77`` calibration file's light-transfer curve, averaged over the pixels.
 
-    The file is a VICAR product whose header gives ``NUM_DATA_PTS`` and ``LUM_VALUES``, the
-    luminances of the flat fields.  The data are, for each of the 800 by 800 pixels, the stored
-    value at each luminance (``NSAMPS_REC`` pixels of ``NUM_DATA_PTS`` values per record,
-    16-bit little-endian), after a header of ``BUFSIZ`` bytes.  Values are divided by
-    :data:`LIGHT_TRANSFER_DN_SCALE` to be raw DN.
+    The file is a VICAR product whose header gives ``NUM_DATA_PTS`` and ``LUM_VALUES``,
+    the luminances of the flat fields.  The data are, for each of the 800 by 800 pixels,
+    the stored value at each luminance (``NSAMPS_REC`` pixels of ``NUM_DATA_PTS`` values
+    per record, 16-bit little-endian), after a header of ``BUFSIZ`` bytes.  Values are
+    divided by :data:`LIGHT_TRANSFER_DN_SCALE` to be raw DN.
 
     Parameters:
         path: The calibration file.
@@ -504,9 +506,9 @@ def read_light_transfer(path: Path) -> dict[str, Any]:
 def _quantized_variance(sigma: float) -> float:
     """The variance of ``round(mu + n)`` for Gaussian ``n`` of ``sigma``, over a uniform ``mu``.
 
-    The two frames of a pair share each pixel's mean level and have independent noise, so a
-    pair's difference has twice this variance.  The variance is ``sigma**2 + 1/12`` to within
-    1% for ``sigma`` above about 0.3 DN, and it falls to 0 as ``sigma`` does.
+    The two frames of a pair share each pixel's mean level and have independent noise, so
+    a pair's difference has twice this variance.  The variance is ``sigma**2 + 1/12`` to
+    within 1% for ``sigma`` above about 0.3 DN, and it falls to 0 as ``sigma`` does.
     """
     if sigma <= 0.0:
         return 0.0

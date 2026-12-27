@@ -184,7 +184,7 @@ def test_a_constant_plane_with_the_footprints_margin_resamples_to_one(camera: st
 
 
 def test_a_plane_cut_to_the_frame_loses_the_light_past_it() -> None:
-    """Without the margin, the wide angle camera's edge pixels do not see any of the frame."""
+    """Without the margin, the wide angle camera's edge pixels see none of the frame."""
     rmap = raw_grid_map('vgiss_2_wac', 800, 1000)
     plane = np.ones((1000, 1000))
     signal, _ = integrate_to_raw(plane, plane, rmap, factor=1)
@@ -346,7 +346,7 @@ def test_line_garble_leaves_the_uncovered_border_at_the_marker() -> None:
 
 
 def test_pixel_spikes_leave_the_uncovered_border_at_the_marker() -> None:
-    """Spiked pixels are covered, and the record lists only the pixels changed by the mode."""
+    """Spiked pixels are covered, and the record lists only pixels the mode changed."""
     frame = _telemetry_frame({'pixel_spikes': {'expected_events': 4000.0}})
     rmap = frame.raw_grid
     assert rmap is not None

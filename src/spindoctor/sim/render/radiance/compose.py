@@ -334,10 +334,10 @@ def _occluded_point_sources(
     The foreground dims the point sources: each opaque body scales them by the part of the
     pixel left open, and each translucent ring or halo by its transmission.  The
     camera's broadening of a bright star is a detector response, so it spreads the light
-    delivered by a star.  The plane is therefore rendered with the broadened stars held
-    back, and then dimmed.  The held stars are then deposited spread, each with the flux
-    left by its bare deposit.  A star behind a body then leaves the sky past the body's
-    limb dark, and a star beside it keeps all its delivered flux.
+    delivered by a star.  The plane is therefore rendered without the broadened stars,
+    and the foreground dims it.  The held stars are deposited spread afterward, each with
+    the flux left by its bare deposit.  A star behind a body then leaves the sky past the
+    body's limb dark, and a star beside it keeps all its delivered flux.
 
     Parameters:
         plane: The point-source plane on the frame's grid, deposited into in place.
