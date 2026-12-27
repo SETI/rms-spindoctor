@@ -1,11 +1,21 @@
-"""Read New Horizons LORRI frames of Jupiter from the PDS3 metadata tables.
+"""Read and measure New Horizons LORRI frames of Jupiter from the PDS3 holdings.
 
 New Horizons imaged Jupiter from 2007 January to June.  The volume ``NHJULO_2001`` holds
 the level 2 (``sci``) products of those frames, with a Jupiter summary table, a PDS3
 index, and a supplemental PDS3 index that gives each frame's exposure and binning.  LORRI
 has no filter, so every frame's filter is ``PANCHROMATIC``.  A frame is 1,024 pixels wide
-in 1 by 1 binning and 256 in 4 by 4.  The archive's level 2 product is calibrated, and its
-I/F conversion is carried by the product's header, which these tables do not give.
+in 1 by 1 binning and 256 in 4 by 4.
+
+The level 2 product is in calibrated DN: bias, smear, and flat field removed.  Its FITS
+header gives ``RSOLAR``, the conversion from DN/s per pixel to the radiance of a target
+with a solar spectrum at the LORRI pivot wavelength, 607.62 nm.  The SOC Instrument
+Interface Control Document in the volume (``document/soc_inst_icd.pdf``, 05310-SOCINST-01,
+March 2017, page 45) gives the solar flux at 1 AU at that wavelength, 176
+erg/cm^2/s/Angstrom, and the conversion ``I/F = pi I r^2 / F``.  The image host attaches
+that conversion to the observation as its ``I/F`` calibration, and
+:func:`measure_lorri_frame` reads the frame's I/F through it.  The product's quality map
+flags each pixel saturated in the level 1 data (flag 16, ``catalog/dataset.cat``) and
+each pixel of a calibration defect (any other flag).
 """
 
 from __future__ import annotations
@@ -14,11 +24,23 @@ from pathlib import Path
 
 import numpy as np
 from filecache import FCPath
+from scipy.ndimage import binary_dilation
+from util.sim_realism.disc_masks import (
+    DiscMeasurement,
+    backplane_degrees,
+    backplane_mask,
+    moon_candidates,
+    moon_masks,
+)
+from util.sim_realism.disc_profile import locate_disc_pixels
 from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
 
-__all__ = ['read_lorri_frames']
+__all__ = ['measure_lorri_frame', 'read_lorri_frames']
 
 _VOLUMES = ['NHJULO_2001']
+_VOLUME_SET = 'NHxxLO_xxxx'
+_OBSERVER = 'NEW HORIZONS'
+_SATURATED_FLAG = 16
 _FULL_FRAME_PX = 1024
 _BINNING_FACTOR = {'1x1': 1, '4x4': 4}
 _INDEX_COLUMNS = ['FILE_SPECIFICATION_NAME', 'START_TIME']
@@ -49,17 +71,22 @@ def read_lorri_frames(metadata_root: str | Path | FCPath, body: str) -> list[Pla
 
     Returns:
         One frame for each image listed by the summary table with valid geometry and a
-        binning of 1 by 1 or 4 by 4.  The calibration is ``'dn_product'``.
+        binning of 1 by 1 or 4 by 4.  The calibration is ``'dn_product'``, and
+        ``product`` is the frame's FITS file below the ``volumes`` directory.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:
-        directory = FCPath(metadata_root) / 'NHxxLO_xxxx' / volume
+        directory = FCPath(metadata_root) / _VOLUME_SET / volume
         summary = read_table(directory / f'{volume}_{body.lower()}_summary.lbl', _SUMMARY_COLUMNS)
         index = read_table(directory / f'{volume}_index.lbl', _INDEX_COLUMNS)
         supplement = read_table(directory / f'{volume}_supplemental_index.lbl', _SUPPLEMENT_COLUMNS)
         times = {
             _stem(spec): str(index.column_values['START_TIME'][row]).strip()
             for row, spec in enumerate(index.column_values['FILE_SPECIFICATION_NAME'])
+        }
+        products = {
+            _stem(spec): f'{_VOLUME_SET}/{volume}/{str(spec).strip().rsplit(".", 1)[0]}.fit'
+            for spec in index.column_values['FILE_SPECIFICATION_NAME']
         }
         sv = supplement.column_values
         sm = supplement.column_masks
@@ -102,6 +129,72 @@ def read_lorri_frames(metadata_root: str | Path | FCPath, body: str) -> list[Pla
                     min_emission_deg=float(values['MINIMUM_EMISSION_ANGLE'][row]),
                     max_emission_deg=float(values['MAXIMUM_EMISSION_ANGLE'][row]),
                     calibration='dn_product',
+                    product=products.get(image, ''),
                 )
             )
     return out
+
+
+def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
+    """Load a LORRI frame, mask it, and select the pixels of its Minnaert fit.
+
+    The frame is read through ``ObsNewHorizonsLORRI``, and its calibrated DN are converted
+    to I/F by the observation's ``I/F`` calibration (see the module docstring).  The
+    planet's disc, incidence, emission, and phase come from the observation's backplanes.
+    Pixels are masked where a moon could cover the disc or shadow it, where the quality map
+    flags a pixel saturated in the level 1 data (dilated by one pixel), and where it flags
+    a calibration defect.
+
+    Parameters:
+        frame: The frame, with its ``product`` path.
+        volumes: The PDS3 ``volumes`` directory.
+
+    Returns:
+        The measurement, with ``reason`` ``'no_if_factor'`` when the observation does not
+        carry an ``I/F`` calibration (a product whose header lacks ``RSOLAR``) and
+        ``'moon_mask_failed'`` when the mask of a candidate moon cannot be calculated.
+    """
+    from oops.backplane import Backplane
+
+    from spindoctor.obs import ObsNewHorizonsLORRI
+
+    obs = ObsNewHorizonsLORRI.from_file(str(volumes / frame.product))
+    factors = [c.factor for c in obs.subfields['calibrations'] if c.name == 'I/F']
+    if not factors:
+        return DiscMeasurement(reason='no_if_factor')
+    scale = float(factors[0].vals)
+    iof = np.asarray(obs.data, dtype=float) * scale
+    backplane = Backplane(obs)
+    body = frame.body
+    inc = backplane_degrees(backplane.incidence_angle(body))
+    em = backplane_degrees(backplane.emission_angle(body))
+    phase = backplane_degrees(backplane.phase_angle(body))
+    disc = backplane_mask(backplane.where_intercepted(body))
+    front, shadow = moon_candidates(float(obs.midtime), body, _OBSERVER, EQUATORIAL_RADIUS_KM[body])
+    hidden, shadowed, failed = moon_masks(backplane, body, front, shadow, disc.shape)
+    if failed:
+        return DiscMeasurement(
+            reason='moon_mask_failed',
+            if_scale=scale,
+            moons_front=tuple(front),
+            moons_shadow=tuple(shadow),
+            moons_failed=tuple(failed),
+        )
+    quality = np.asarray(obs.subfields['quality'], dtype=np.int64)
+    saturated = binary_dilation((quality & _SATURATED_FLAG) != 0, iterations=1)
+    saturated |= (quality & ~_SATURATED_FLAG) != 0
+    pixels = locate_disc_pixels(
+        iof,
+        disc,
+        (inc, em, phase),
+        hidden=hidden,
+        shadowed=shadowed,
+        saturated=saturated,
+    )
+    return DiscMeasurement(
+        reason=None,
+        pixels=pixels,
+        if_scale=scale,
+        moons_front=tuple(front),
+        moons_shadow=tuple(shadow),
+    )

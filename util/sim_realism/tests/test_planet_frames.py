@@ -20,20 +20,24 @@ import util.sim_realism.planet_frames_galileo as galileo_module
 import util.sim_realism.planet_frames_newhorizons as lorri_module
 import util.sim_realism.planet_frames_voyager as voyager_module
 from filecache import FCPath
+from util.sim_realism.disc_masks import (
+    backplane_degrees,
+    backplane_mask,
+    moon_candidates,
+    moon_masks,
+)
 from util.sim_realism.disc_profile import DiscPixels, LimbShift
+from util.sim_realism.planet_curves import CurveFrame, build_curve, curve_record, group_record
 from util.sim_realism.planet_frames import (
     BIN_EDGES_DEG,
     MAX_BACKUPS_PER_BIN,
     MEASUREMENT_RULE,
     PICK_SPACING_S,
     PICKS_PER_BIN,
-    CurveFrame,
     PlanetFrame,
-    build_curve,
     classify,
     clock_s,
     coverage_table,
-    curve_record,
     epoch_in_windows,
     main,
     measured_range,
@@ -46,11 +50,9 @@ from util.sim_realism.planet_frames import (
 )
 from util.sim_realism.planet_frames_cassini import read_cassini_frames
 from util.sim_realism.planet_frames_galileo import read_galileo_frames
-from util.sim_realism.planet_frames_newhorizons import read_lorri_frames
+from util.sim_realism.planet_frames_newhorizons import measure_lorri_frame, read_lorri_frames
 from util.sim_realism.planet_frames_voyager import (
     measure_voyager_frame,
-    moon_candidates,
-    moon_masks,
     read_voyager_frames,
     saturation_on_geomed_grid,
 )
@@ -1285,7 +1287,7 @@ def _polymath_values() -> tuple[Any, Any]:
 def test_a_masked_polymath_angle_is_nan_in_degrees() -> None:
     """The masked middle angle is NaN and the others convert."""
     angle, _ = _polymath_values()
-    degrees = voyager_module._degrees(angle)
+    degrees = backplane_degrees(angle)
     assert degrees[0] == pytest.approx(10.0)
     assert np.isnan(degrees[1])
     assert degrees[2] == pytest.approx(30.0)
@@ -1294,7 +1296,7 @@ def test_a_masked_polymath_angle_is_nan_in_degrees() -> None:
 def test_a_masked_polymath_boolean_is_false() -> None:
     """The masked middle value of a Boolean is False and the others stay True."""
     _, flags = _polymath_values()
-    assert voyager_module._boolean(flags).tolist() == [True, False, True]
+    assert backplane_mask(flags).tolist() == [True, False, True]
 
 
 def test_the_ranked_list_gives_each_bins_picks_then_its_backups_in_phase_order() -> None:
@@ -1385,3 +1387,189 @@ def test_the_curve_record_carries_the_curve_and_measured_frame_identifiers() -> 
     record = curve_record(curve)
     assert record['measured_ids'] == sorted(f.image_id for f in frames)
     assert record['curve_ids'] == ['15.0_0', '15.0_1', '15.0_2']
+
+
+def test_a_group_with_a_curve_records_it_with_the_frames_attempted() -> None:
+    """The record of three good frames carries the curve and the attempted frames."""
+    record = group_record(_bin_frames(15.0, 3), ['15.0_2', 'lost', '15.0_0', '15.0_1'])
+    assert record['attempted_ids'] == ['15.0_0', '15.0_1', '15.0_2', 'lost']
+    assert record['curve_ids'] == ['15.0_0', '15.0_1', '15.0_2']
+
+
+def test_a_group_whose_frames_gave_no_pixels_records_that_no_frame_was_measured() -> None:
+    """Two attempted frames without pixels: no curve, and the attempted frames are kept."""
+    record = group_record([], ['a', 'b'])
+    assert record['no_curve'] == 'no_frame_measured'
+    assert record['attempted_ids'] == ['a', 'b']
+
+
+def test_a_group_without_a_free_exponent_records_why_it_has_no_curve() -> None:
+    """Three frames at 125 degrees do not give a free exponent, so the group has no curve."""
+    frames = [_curve_frame(f'h{i}', 125.0 + i, rank=i) for i in range(3)]
+    record = group_record(frames, [f.image_id for f in frames])
+    assert record['no_curve'] == 'no_free_exponent'
+    assert record['exponent'] is None
+
+
+def test_a_group_without_a_bin_of_three_records_its_exponent_and_frames() -> None:
+    """Two good frames and one over the margin limit do not fill a bin with 3."""
+    frames = [*_bin_frames(15.0, 2), _curve_frame('bad', 20.0, rank=2, margin=100.0)]
+    record = group_record(frames, [f.image_id for f in frames])
+    assert record['no_curve'] == 'no_bin_of_3_usable_frames'
+    assert record['exponent'] == pytest.approx(0.85)
+    assert record['measured_ids'] == ['15.0_0', '15.0_1', 'bad']
+    assert record['rejected'] == {'bad': 'poor_fit'}
+
+
+def test_a_lorri_frame_carries_the_path_of_its_fits_product(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The product is the PDS3 index's label path with the FITS suffix, below its volume."""
+    spec = ['data/20070108_003059/lor_1_sci.lbl']
+    _fake_reader(
+        monkeypatch,
+        lorri_module,
+        {
+            'summary': _table(FILE_SPECIFICATION_NAME=spec, TARGET_NAME=['JUPITER'],
+                              **_SUMMARY_VALUES),
+            'index': _table(FILE_SPECIFICATION_NAME=spec, START_TIME=['2007-01-08T00:00:00']),
+            'supplemental_index': _table(
+                FILE_SPECIFICATION_NAME=spec, BINNING_MODE=['1x1'], EXPOSURE_DURATION=[0.003]
+            ),
+        },
+    )  # fmt: skip
+    frame = read_lorri_frames(Path('.'), 'JUPITER')[0]
+    assert frame.product == 'NHxxLO_xxxx/NHJULO_2001/data/20070108_003059/lor_1_sci.fit'
+
+
+def _lorri_frame() -> PlanetFrame:
+    """A LORRI frame of Jupiter with a product path."""
+    return _frame(
+        mission='NHLORRI',
+        camera='LORRI 1x1',
+        filter_name='PANCHROMATIC',
+        calibration='dn_product',
+        product='NHxxLO_xxxx/NHJULO_2001/data/a/lor_1_sci.fit',
+    )
+
+
+def _measure_lorri(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    factors: list[float],
+    quality: np.ndarray | None = None,
+    moon_failure: bool = False,
+) -> tuple[Any, dict[str, Any]]:
+    """Measure a 5 by 5 LORRI stand-in frame of 2 DN, recording what the pixel selection gets.
+
+    Parameters:
+        monkeypatch: The fixture that installs the stand-ins.
+        factors: The factors of the observation's ``I/F`` calibrations (none or one).
+        quality: The quality map, all zero when None.
+        moon_failure: Whether Io is a front candidate whose mask raises.
+
+    Returns:
+        The measurement, and the arguments the pixel selection was called with (empty when
+        it was not called), with ``observer``, the spacecraft the moons were looked up from.
+    """
+    import oops.backplane
+    from oops.calibration import FlatCalib
+
+    shape = (5, 5)
+    obs = SimpleNamespace(
+        subfields={
+            'calibrations': [FlatCalib('I/F', f) for f in factors],
+            'quality': np.zeros(shape, dtype=np.int32) if quality is None else quality,
+        },
+        data=np.full(shape, 2.0, dtype='>f4'),
+        midtime=0.0,
+    )
+
+    class Backplane(_MoonBackplane):
+        def __init__(self, _obs: Any) -> None:
+            super().__init__({'IO': None})
+
+        def incidence_angle(self, _body: str) -> np.ndarray:
+            return np.full(shape, 0.5)
+
+        emission_angle = phase_angle = incidence_angle
+
+        def where_intercepted(self, moon: str) -> np.ndarray:
+            if moon == 'JUPITER':
+                return np.ones(shape, dtype=bool)
+            return super().where_intercepted(moon)
+
+    seen: dict[str, Any] = {}
+
+    def candidates(_et: float, _body: str, observer: str, _radius: float) -> Any:
+        seen['observer'] = observer
+        return (['IO'] if moon_failure else []), []
+
+    def select(iof: np.ndarray, _disc: Any, _geometry: Any, **masks: Any) -> str:
+        seen['iof'] = iof
+        seen.update(masks)
+        return 'pixels'
+
+    monkeypatch.setattr(
+        'spindoctor.obs.ObsNewHorizonsLORRI.from_file', staticmethod(lambda *_a: obs)
+    )
+    monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
+    monkeypatch.setattr(lorri_module, 'moon_candidates', candidates)
+    monkeypatch.setattr(lorri_module, 'locate_disc_pixels', select)
+    return measure_lorri_frame(_lorri_frame(), Path('/volumes')), seen
+
+
+def test_a_lorri_product_without_an_iof_calibration_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An observation with no ``I/F`` calibration gives ``no_if_factor`` and no pixels."""
+    result, _ = _measure_lorri(monkeypatch, factors=[])
+    assert result.reason == 'no_if_factor'
+    assert result.pixels is None
+
+
+def test_a_lorri_frame_is_converted_to_iof_by_its_calibration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Calibrated values of 2 DN with a factor of 0.25 select pixels at I/F 0.5."""
+    result, seen = _measure_lorri(monkeypatch, factors=[0.25])
+    assert result.if_scale == pytest.approx(0.25)
+    assert seen['iof'] == pytest.approx(np.full((5, 5), 0.5))
+
+
+def test_a_lorri_frames_moons_are_looked_up_from_new_horizons(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The candidate moons are found from the spacecraft's SPICE name."""
+    _, seen = _measure_lorri(monkeypatch, factors=[0.25])
+    assert seen['observer'] == 'NEW HORIZONS'
+
+
+def test_a_lorri_pixel_saturated_in_level_1_is_masked_with_its_neighbors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Quality flag 16 at the center masks the center and its four neighbors."""
+    quality = np.zeros((5, 5), dtype=np.int32)
+    quality[2, 2] = 16
+    _, seen = _measure_lorri(monkeypatch, factors=[0.25], quality=quality)
+    assert np.argwhere(seen['saturated']).tolist() == [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
+
+
+def test_a_lorri_pixel_of_a_calibration_defect_is_masked_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Quality flag 2 (a flat-field defect) at the center masks only the center."""
+    quality = np.zeros((5, 5), dtype=np.int32)
+    quality[2, 2] = 2
+    _, seen = _measure_lorri(monkeypatch, factors=[0.25], quality=quality)
+    assert np.argwhere(seen['saturated']).tolist() == [[2, 2]]
+
+
+def test_a_lorri_frame_whose_candidate_moon_mask_fails_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A front candidate whose mask raises gives ``moon_mask_failed`` with the moon named."""
+    result, seen = _measure_lorri(monkeypatch, factors=[0.25], moon_failure=True)
+    assert result.reason == 'moon_mask_failed'
+    assert result.moons_failed == ('front IO',)
+    assert 'iof' not in seen

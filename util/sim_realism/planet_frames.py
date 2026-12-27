@@ -41,10 +41,7 @@ epoch inside the usable window of its mission's SPICE kernels
 (``util/cohort_curation/spice_coverage.json``).  A frame short of these is listed with the
 reason and is not counted.
 
-**The curve.**  :func:`build_curve` takes the frames measured by a mission's reader (the
-pixels of :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the
-exponent from the frames' free fits, the coefficient of each bin from its first 5 valid
-frames, and the longest run of bins that each have at least 3 usable frames.
+**The curve.**  ``planet_curves`` fits the curve to the measured frames of a group.
 
 The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
 ``planet_frames_galileo``, and ``planet_frames_newhorizons``.  Each reads the frames of
@@ -69,13 +66,6 @@ import numpy as np
 from filecache import FCPath
 from pdstable import PdsTable
 from util.cohort_curation.pdsmeta import _label_widened_to_formats
-from util.sim_realism.disc_profile import (
-    MIN_FRAME_PIXELS,
-    DiscPixels,
-    FrameFit,
-    fit_frame,
-    frame_limit_reason,
-)
 
 __all__ = [
     'BIN_EDGES_DEG',
@@ -87,15 +77,11 @@ __all__ = [
     'PICKS_PER_BIN',
     'PICK_SPACING_S',
     'CoverageRow',
-    'Curve',
-    'CurveBin',
-    'CurveFrame',
     'PlanetFrame',
-    'build_curve',
+    'bin_of',
     'classify',
     'clock_s',
     'coverage_table',
-    'curve_record',
     'epoch_in_windows',
     'measured_range',
     'measured_runs',
@@ -161,9 +147,12 @@ MEASUREMENT_RULE = (
 )
 """How the frames of the ranked list are measured, written beside it in the selection.
 
-``util/sim_realism/realism_results/planet_curves.json`` holds :func:`curve_record` for
-each Voyager group, with the frames attempted, the frames measured, and each curve's frame
-identifiers, so the committed coefficients can be rebuilt from the record.
+``util/sim_realism/realism_results/planet_curves.json`` holds
+:func:`~util.sim_realism.planet_curves.group_record` for
+each measured group, keyed by planet and filter (the Voyager ISS filters, and
+``PANCHROMATIC`` for LORRI): the frames attempted, the frames measured, and each curve's
+frame identifiers, so the committed coefficients can be rebuilt from the record, or the
+reason a group has no curve.
 """
 
 MIN_RANGE_DEG = 15.0
@@ -368,7 +357,15 @@ def unusable_reason(
     return None
 
 
-def _bin_of(phase: float) -> int | None:
+def bin_of(phase: float) -> int | None:
+    """The index of the phase bin (into :data:`BIN_EDGES_DEG`) holding a phase, or None.
+
+    Parameters:
+        phase: The phase in degrees.
+
+    Returns:
+        The bin index, or None for a phase outside every bin.
+    """
     for index, (low, high) in enumerate(pairwise(BIN_EDGES_DEG)):
         if low <= phase < high:
             return index
@@ -447,7 +444,7 @@ def pick_frames(
     """
     by_bin: dict[int, list[PlanetFrame]] = defaultdict(list)
     for frame in frames:
-        index = _bin_of(frame.phase_deg)
+        index = bin_of(frame.phase_deg)
         if index is not None:
             by_bin[index].append(frame)
     out: dict[int, tuple[list[PlanetFrame], list[PlanetFrame]]] = {}
@@ -562,7 +559,8 @@ class CoverageRow:
         run_bins: The bins in the run that gives that range.
         thin: Whether the group is too thin to fit a phase dependence: its longest run
             spans less than :data:`MIN_RANGE_DEG` of phase, or it has fewer than 5 frames
-            picked.  :func:`build_curve` pools such a run into one bin.
+            picked.  :func:`~util.sim_realism.planet_curves.build_curve` pools such a run into
+            one bin.
         geometry_ok: How many frames of the group pass the geometry and exposure rules, whatever
             their calibration or epoch.
         runs: Every run of bins with enough frames, as the smallest phase, the largest phase,
@@ -673,283 +671,6 @@ def coverage_table(
             )
         )
     return rows, selected, ranked
-
-
-@dataclass(frozen=True)
-class CurveFrame:
-    """One measured frame offered to a curve.
-
-    Attributes:
-        image_id: The frame's identifier.
-        rank: The frame's order in its bin's picks: the frames picked first, then the
-            backups in phase order.
-        pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
-            :mod:`util.sim_realism.disc_profile`.
-        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown, for
-            the spacing of the frames of a final bin.
-    """
-
-    image_id: str
-    rank: int
-    pixels: DiscPixels
-    time_s: float | None = None
-
-
-@dataclass(frozen=True)
-class CurveBin:
-    """One phase bin of a curve.
-
-    Attributes:
-        phase_min_deg: The bin's lower edge.
-        phase_max_deg: The bin's upper edge.
-        coefficient: The median coefficient K of the bin's frames, to 3 decimals.
-        frames: How many frames the median is taken over.
-        image_ids: The identifiers of those frames.
-        phases_deg: Their phases.
-    """
-
-    phase_min_deg: float
-    phase_max_deg: float
-    coefficient: float
-    frames: int
-    image_ids: tuple[str, ...]
-    phases_deg: tuple[float, ...]
-
-
-@dataclass(frozen=True)
-class Curve:
-    """A measured Minnaert curve of one planet in one passband.
-
-    Attributes:
-        k: The exponent, the median free exponent of the frames below
-            :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
-            :data:`FREE_K_MIN_SPAN` or more, a positive exponent, and at least
-            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels kept by the free
-            fit, to 2 decimals.
-        k_frames: How many frames gave the exponent.
-        k_spread: The 16th and 84th percentiles of those frames' exponents.
-        bins: The bins of the longest run.
-        measured_min_deg: The smallest phase of the first bin's frames.
-        measured_max_deg: The largest phase of the last bin's frames.
-        runs: Every run of bins with enough frames, as the smallest phase, the largest
-            phase, and the number of bins.
-        rejected: Each frame left out of the fits, with the reason.
-        residuals: The frames' rms in ln I/F at the curve's exponent, by image ID.
-        measured_ids: Every frame offered to :func:`build_curve`, sorted, the full measured
-            set the curve was fitted from.
-    """
-
-    k: float
-    k_frames: int
-    k_spread: tuple[float, float]
-    bins: tuple[CurveBin, ...]
-    measured_min_deg: float
-    measured_max_deg: float
-    runs: tuple[tuple[float, float, int], ...]
-    rejected: dict[str, str]
-    residuals: dict[str, float]
-    measured_ids: tuple[str, ...] = ()
-
-    @property
-    def curve_ids(self) -> tuple[str, ...]:
-        """The frames used to build the bins' coefficients, sorted, each once."""
-        return tuple(sorted({name for item in self.bins for name in item.image_ids}))
-
-
-def curve_record(curve: Curve) -> dict[str, Any]:
-    """The curve as a plain record for the fit output, with the frames used to build it.
-
-    Parameters:
-        curve: A curve from :func:`build_curve`.
-
-    Returns:
-        The curve's exponent, bins, and runs, with ``curve_ids``, the frames used to build
-        the bins, and ``measured_ids``, the full measured set, so that the committed
-        coefficients can be rebuilt from the record and the measured frames.
-    """
-    return {
-        'k': curve.k,
-        'bins': [asdict(item) for item in curve.bins],
-        'runs': [list(run) for run in curve.runs],
-        'curve_ids': list(curve.curve_ids),
-        'measured_ids': list(curve.measured_ids),
-    }
-
-
-FREE_K_MAX_PHASE_DEG = 120.0
-"""The curve's exponent is read from frames below this phase, in degrees."""
-
-FREE_K_MIN_SPAN = 1.0
-"""A frame gives an exponent when its pixels span this much of ``ln(mu0 mu)``."""
-
-
-def _gap_s(a: CurveFrame, b: CurveFrame) -> float:
-    """The time between two frames in seconds, infinite when either has no time."""
-    if a.time_s is None or b.time_s is None:
-        return float('inf')
-    return abs(a.time_s - b.time_s)
-
-
-def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[CurveFrame]:
-    """Take up to :data:`PICKS_PER_BIN` frames of a bin, in rank order, spaced in time.
-
-    Parameters:
-        items: The bin's valid frames in rank order.
-        min_spacing_s: The time preferred between two taken frames, in seconds.
-
-    Returns:
-        The frames taken first, each at least ``min_spacing_s`` from every frame taken
-        before it, and then, while the bin has a vacancy, the frames that were within the
-        spacing, the one farthest in time from the taken frames first.
-    """
-    taken: list[CurveFrame] = []
-    waiting: list[CurveFrame] = []
-    for item in items:
-        if len(taken) == PICKS_PER_BIN:
-            break
-        if any(_gap_s(item, t) < min_spacing_s for t in taken):
-            waiting.append(item)
-        else:
-            taken.append(item)
-    while waiting and len(taken) < PICKS_PER_BIN:
-        best = max(waiting, key=lambda w: min(_gap_s(w, t) for t in taken))
-        waiting.remove(best)
-        taken.append(best)
-    return taken
-
-
-def build_curve(
-    frames: Sequence[CurveFrame],
-    *,
-    initial_k: float = 0.85,
-    min_spacing_s: float = PICK_SPACING_S,
-) -> Curve | None:
-    """Fit a curve to the measured frames of one planet in one passband.
-
-    The exponent is read first.  Each frame is fitted at ``initial_k``.  A frame that
-    meets the frame limits there (see
-    :func:`~util.sim_realism.disc_profile.frame_limit_reason`) gives its free exponent
-    when its phase is below :data:`FREE_K_MAX_PHASE_DEG`, its free fit keeps at least
-    :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels, its span of
-    ``ln(mu0 mu)`` is at least :data:`FREE_K_MIN_SPAN`, and its free exponent is
-    positive.  The curve's exponent is the median of these free exponents.  Every frame is
-    then fitted at that exponent, and a frame that fails the limits there is left out.
-
-    A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
-    and that phase sets its bin.  The first :data:`PICKS_PER_BIN` valid frames of a bin,
-    in rank order, give the bin's coefficient, the median of their coefficients.  A bin's
-    frames are at least ``min_spacing_s`` apart in time when enough of them are.  A frame
-    too close to one already taken waits, and then fills a vacancy, the waiting frame
-    farthest in time from the taken frames first.
-
-    A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
-    consecutive bins that have them.  The frames of a run that spans less than
-    :data:`MIN_RANGE_DEG` of phase do not fit a phase dependence, so the run is pooled
-    into one bin.  The edges of that bin are the smallest and largest phase of its frames,
-    rounded outward to 0.1 degree, and widened by 0.1 degree on each side when they
-    coincide.
-
-    Parameters:
-        frames: The measured frames.  A frame listed again under one image identifier counts
-            once, the first listing.
-        initial_k: The exponent at which every frame is first fitted, to find the frames
-            that give a free exponent.  The default is 0.85.
-        min_spacing_s: The least time, in seconds, between two frames of a bin, kept where
-            the bin's frames allow it.  A frame within this time of one already taken
-            waits, and fills a vacancy afterward.
-
-    Returns:
-        The curve, or None when no frame or bin qualifies.
-    """
-    rejected: dict[str, str] = {}
-    free: list[float] = []
-    first: dict[str, CurveFrame] = {}
-    for item in frames:
-        first.setdefault(item.image_id, item)
-    frames = list(first.values())
-    for item in frames:
-        fit = fit_frame(item.pixels, initial_k)
-        reason = frame_limit_reason(item.pixels, fit)
-        if reason is not None or fit is None:
-            continue
-        if (
-            fit.phase_deg < FREE_K_MAX_PHASE_DEG
-            and fit.free_n_pixels >= MIN_FRAME_PIXELS
-            and fit.x_span >= FREE_K_MIN_SPAN
-            and fit.free_k > 0
-        ):
-            free.append(fit.free_k)
-    if not free:
-        return None
-    k = round(float(np.median(free)), 2)
-    fits: dict[str, FrameFit] = {}
-    for item in frames:
-        fit = fit_frame(item.pixels, k)
-        reason = frame_limit_reason(item.pixels, fit)
-        if reason is not None or fit is None:
-            rejected[item.image_id] = reason or 'few_pixels'
-        else:
-            fits[item.image_id] = fit
-    candidates: dict[int, list[CurveFrame]] = defaultdict(list)
-    for item in sorted(frames, key=lambda f: f.rank):
-        if item.image_id not in fits:
-            continue
-        index = _bin_of(fits[item.image_id].phase_deg)
-        if index is not None:
-            candidates[index].append(item)
-    by_bin = {index: _spaced_members(items, min_spacing_s) for index, items in candidates.items()}
-    good = sorted(i for i, items in by_bin.items() if len(items) >= MIN_FRAMES_PER_BIN)
-    runs: list[list[int]] = []
-    for index in good:
-        if runs and runs[-1][-1] == index - 1:
-            runs[-1].append(index)
-        else:
-            runs.append([index])
-    if not runs:
-        return None
-    run_ranges = tuple(
-        (
-            min(fits[f.image_id].phase_deg for i in run for f in by_bin[i]),
-            max(fits[f.image_id].phase_deg for i in run for f in by_bin[i]),
-            len(run),
-        )
-        for run in runs
-    )
-    longest = max(runs, key=len)
-    members = [f for i in longest for f in by_bin[i]]
-    phases = [fits[f.image_id].phase_deg for f in members]
-    groups: list[tuple[float, float, list[CurveFrame]]]
-    if max(phases) - min(phases) < MIN_RANGE_DEG:
-        low = round(float(np.floor(min(phases) * 10)) / 10, 1)
-        high = round(float(np.ceil(max(phases) * 10)) / 10, 1)
-        if high <= low:
-            low, high = round(low - 0.1, 1), round(high + 0.1, 1)
-        groups = [(low, high, members)]
-    else:
-        groups = [(BIN_EDGES_DEG[i], BIN_EDGES_DEG[i + 1], by_bin[i]) for i in longest]
-    bins = tuple(
-        CurveBin(
-            phase_min_deg=float(low),
-            phase_max_deg=float(high),
-            coefficient=round(float(np.median([fits[f.image_id].coefficient for f in members])), 3),
-            frames=len(members),
-            image_ids=tuple(f.image_id for f in members),
-            phases_deg=tuple(fits[f.image_id].phase_deg for f in members),
-        )
-        for low, high, members in groups
-    )
-    return Curve(
-        k=k,
-        k_frames=len(free),
-        k_spread=(float(np.percentile(free, 16)), float(np.percentile(free, 84))),
-        bins=bins,
-        measured_min_deg=min(p for p in bins[0].phases_deg),
-        measured_max_deg=max(p for p in bins[-1].phases_deg),
-        runs=run_ranges,
-        rejected=rejected,
-        residuals={name: fit.rms for name, fit in fits.items()},
-        measured_ids=tuple(sorted(item.image_id for item in frames)),
-    )
 
 
 def _readers() -> dict[str, Callable[[Path, str], list[PlanetFrame]]]:
