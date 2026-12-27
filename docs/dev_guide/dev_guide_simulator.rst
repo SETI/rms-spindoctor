@@ -6487,7 +6487,8 @@ from the optical-depth table and the navigator's ring catalog, in four parts.
   optical depth is the table's excess over the level of the sheet it lies on, summed over a window
   15 km wider than the ringlet and spread over its width, so a ringlet narrower than the profile's
   5 km resolution keeps its equivalent width. A ringlet inside a gap lies on the gap's interior
-  level. - A catalog edge with one side is drawn by the table alone, at the table's radius, which
+  level. A band whose region the twin omits (the Huygens gap, in the Cassini Division, when
+  only the B ring is drawn) replaces nothing, so the table beside it stays. - A catalog edge with one side is drawn by the table alone, at the table's radius, which
   differs from the catalog's by the profile's few km. The notes list each one that falls in a
   drawn region. The A ring's inner edge is the exception, since it starts the A sheet. - A region
   without a brightness is not drawn, and a catalog feature in it is not drawn either.
