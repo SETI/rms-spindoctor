@@ -460,7 +460,6 @@ def undrawn_in_view(
         ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu),
         drawn=drawn,
         reasons=reasons,
-        unobscured_km=ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, unobscured=True),
     )
 
 

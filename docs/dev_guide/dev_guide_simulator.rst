@@ -6634,16 +6634,12 @@ tolerance is 1 px, wider than the stars' because a ring edge is fitted to about 
 The draw leaves out whatever of the rings is not covered by the table, and the generator lists
 it, one line each (``undrawn_in_view``): a region of the main rings in view without a
 brightness, with the reason; the D ring and the C ring below 74,000 km; the radii from the A
-ring's outer edge to the F ring's outer limit, which hold the F ring; and the G ring and the E
-ring. The D ring's inner edge and the F ring's limit are oops's constants. The G and E rings
-are read from approximate radial spans in the module (166,000 to 175,000 km and 180,000 to
-480,000 km), since oops holds no constants for them, and the spans are to be verified against the
-ring literature. They are listed whenever a pixel that does not look at the planet falls in
-a span, with or without a main ring in view, and a radius that lies only behind the planet's
-disc is not read as a ring. The F ring is outside the profile and is not navigable by the
-production model, so leaving it out changes only what the unmodeled-content stage adds,
-and the navigator's prediction stays as it is. Another planet's rings in view are listed as a whole, since no
-optical-depth profile is stored for them.
+ring's outer edge to the F ring's outer limit, which hold the F ring; and the rings past that
+limit, the G ring and the E ring among them. The D ring's inner edge and the F ring's limit
+are oops's constants. The F ring is outside the profile and is not navigable by the
+production model, so leaving it out changes only what the unmodeled-content stage adds, and
+the navigator's prediction stays as it is. Another planet's rings in view are listed as a
+whole, since no optical-depth profile is stored for them.
 
 **Region brightness.** The table holds the albedo's shape along each region but not its level on a
 frame, so the generator measures one factor for each region of the main rings on the real frame

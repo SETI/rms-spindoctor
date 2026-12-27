@@ -848,14 +848,6 @@ def ring_features_for_view(
 #: ``SATURN_D_RING`` and ``SATURN_F_RING_LIMIT`` constants.
 SATURN_D_RING_INNER_KM = 66900.0
 SATURN_F_RING_LIMIT_KM = 140612.0
-#: The outer rings of Saturn that the twin lists when they are in view and not drawn: name and
-#: approximate radial span in km.  oops holds no constant for them.  The spans are recalled
-#: from the ring literature (Hedman et al. 2007 for the G ring, Showalter et al. 1991 for the E
-#: ring) and have not been checked against those papers: verify them before relying on them.
-SATURN_OUTER_RINGS_KM: dict[str, tuple[float, float]] = {
-    'G': (166000.0, 175000.0),
-    'E': (180000.0, 480000.0),
-}
 
 
 def undrawn_rings(
@@ -863,7 +855,6 @@ def undrawn_rings(
     *,
     drawn: Sequence[str],
     reasons: Mapping[str, str],
-    unobscured_km: NDArrayFloatType | None = None,
 ) -> list[str]:
     """What of Saturn's rings is in view and not drawn, one line each.
 
@@ -871,41 +862,39 @@ def undrawn_rings(
         radii_km: The ring-plane radii of the frame's sampled pixels, in km.
         drawn: The regions the twin draws.
         reasons: Why each region it does not draw is not drawn, by region name.
-        unobscured_km: The radii of the sampled pixels that do not look at the planet, which
-            the outer rings are read from, since the ring plane behind the planet's disc is at
-            radii that no ring in view has; None reads them from ``radii_km``.
 
     Returns:
         A line for each region of the main rings in view and not drawn, for the D ring and
-        the inner part of the C ring below the table, and for the radii above the A ring up to
-        the F ring's outer limit (the F ring), when a radius from the D ring to that limit is in
-        view; and a line for each of the G and E rings (:data:`SATURN_OUTER_RINGS_KM`) that a
-        radius lies in, whether or not the main rings are in view.
+        the inner part of the C ring below the table, for the radii above the A ring up to the
+        F ring's outer limit (the F ring), and for the radii beyond it (the G and E rings and
+        any other ring); empty when none of the radii from the D ring to the F ring's limit
+        is in view.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
-    outer = radii if unobscured_km is None else np.asarray(unobscured_km, dtype=np.float64)
+    if not ((radii >= SATURN_D_RING_INNER_KM) & (radii <= SATURN_F_RING_LIMIT_KM)).any():
+        return []
+
+    def in_view(low: float, high: float) -> bool:
+        return bool(((radii >= low) & (radii < high)).any())
+
     lines: list[str] = []
-    if ((radii >= SATURN_D_RING_INNER_KM) & (radii <= SATURN_F_RING_LIMIT_KM)).any():
-
-        def in_view(low: float, high: float) -> bool:
-            return bool(((radii >= low) & (radii < high)).any())
-
-        if in_view(SATURN_D_RING_INNER_KM, PROFILE_RADII_KM[0]):
-            lines.append(
-                f'the D ring and the C ring below the table '
-                f'(radii under {PROFILE_RADII_KM[0]:,.0f} km)'
-            )
-        for region, (low, high) in SATURN_RING_REGIONS.items():
-            if region not in drawn and in_view(low, high):
-                reason = reasons.get(region, 'no brightness was given for it')
-                lines.append(f'ring region {region} ({low:,.0f} to {high:,.0f} km): {reason}')
-        outer_edge = SATURN_RING_REGIONS['A'][1]
-        if in_view(outer_edge, SATURN_F_RING_LIMIT_KM + 1.0):
-            lines.append(
-                f'the F ring and the radii past the A ring ({outer_edge:,.0f} to '
-                f'{SATURN_F_RING_LIMIT_KM:,.0f} km)'
-            )
-    for name, (low, high) in SATURN_OUTER_RINGS_KM.items():
-        if bool(((outer >= low) & (outer <= high)).any()):
-            lines.append(f'the {name} ring ({low:,.0f} to {high:,.0f} km)')
+    if in_view(SATURN_D_RING_INNER_KM, PROFILE_RADII_KM[0]):
+        lines.append(
+            f'the D ring and the C ring below the table (radii under {PROFILE_RADII_KM[0]:,.0f} km)'
+        )
+    for region, (low, high) in SATURN_RING_REGIONS.items():
+        if region not in drawn and in_view(low, high):
+            reason = reasons.get(region, 'no brightness was given for it')
+            lines.append(f'ring region {region} ({low:,.0f} to {high:,.0f} km): {reason}')
+    outer_edge = SATURN_RING_REGIONS['A'][1]
+    if in_view(outer_edge, SATURN_F_RING_LIMIT_KM + 1.0):
+        lines.append(
+            f'the F ring and the radii past the A ring ({outer_edge:,.0f} to '
+            f'{SATURN_F_RING_LIMIT_KM:,.0f} km)'
+        )
+    if bool((radii > SATURN_F_RING_LIMIT_KM).any()):
+        lines.append(
+            f'the G ring, the E ring, and any other ring past {SATURN_F_RING_LIMIT_KM:,.0f} km '
+            f'(the ring plane in view reaches {float(radii.max()):,.0f} km)'
+        )
     return lines
