@@ -186,10 +186,10 @@ If the repo contains a `.claude/` directory, treat its rule files (`.claude/rule
 | 7 Security and robustness | `security.md` |
 | 8 Dependencies and tooling, 10 Packaging and distribution | `dependency_management.md`, `environment.md` |
 | Process (commits, pull requests, bug reports) | skills `git-workflow`, `pull-request`, `bug-report` |
-| 2 Best practices (logging in library code) | `logging.md` |
+| 2 Best practices (logging in library code) | `logging.md`, `logging_nav.md` |
 | 2 Best practices, 5 Performance (transparent local/remote file I/O) | `filecache.md` |
 
-Not every project ships every rule. **If a referenced rule file does not exist, skip the corresponding part of the analysis** rather than inventing a standard or reporting the rule's absence as a finding. In particular, the `filecache` and `logging` rules are project-specific and are frequently absent; when they are missing, ignore the file-access and logging-convention checks that depend on them.
+Not every project ships every rule. **If a referenced rule file does not exist, skip the corresponding part of the analysis** rather than inventing a standard or reporting the rule's absence as a finding. In particular, the `filecache` and `logging` (and `logging_nav`) rules are project-specific and are frequently absent; when they are missing, ignore the file-access and logging-convention checks that depend on them.
 
 ## Reference
 

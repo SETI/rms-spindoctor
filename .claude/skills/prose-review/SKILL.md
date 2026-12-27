@@ -22,7 +22,7 @@ Skip binary files, data tables, and citation comments in static-data files, whic
 ## Steps
 
 1. Read `.claude/rules/doc_prose_style.md` from start to end. It is the standard for every finding.
-2. Save the description to a file, for example with `gh pr view <number> --json title,body --jq '.title + "\n\n" + .body' > <file>`, and run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`, where `<base>` is the branch the pull request targets (usually `main`). Judge every hit, and report each real one. The script is heuristic, so read for the faults it misses as well.
+2. Save the description to a file, for example with `gh pr view <number> --json title,body --jq '.title + "\n\n" + .body' > <file>`, and run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`, where `<base>` is the pull request's target branch (usually `main`). Judge every hit, and report each real one. The script is heuristic and misses some faults, so read for those as well.
 3. Read every added or changed passage in `git diff origin/<base>...HEAD`, and the description. Read each passage as if aloud. A sentence you had to read twice is a finding even when no other rule applies.
 4. For each passage that gives a number or uses a physical term, read the code, configuration, or scene keys it describes, far enough to judge whether the number is right for the current code and whether the term is used correctly. Recompute a number when a short script can do it, and keep scratch files outside the repository.
 5. Report each finding on one line, grouped by file, the most serious first:

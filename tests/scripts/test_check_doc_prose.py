@@ -1,7 +1,7 @@
 """Tests for the added-line checks of ``scripts/check-doc-prose.sh``.
 
 Each test reads the script's report on a scratch git repository whose second commit adds
-one line per construction. The script checks the repository it belongs to, so a copy of
+one line per construction. The script checks the repository that holds it, so a copy of
 it is placed in the scratch repository's ``scripts/`` directory.
 """
 
@@ -235,7 +235,7 @@ def test_diff_flags(diff_report: dict[str, list[str]], check: str, phrase: str) 
     ids=['has-no', 'subject-clause-plain', 'subject-clause-object', 'python-none'],
 )
 def test_diff_leaves_alone(diff_report: dict[str, list[str]], phrase: str) -> None:
-    """A construction the rule allows is listed under no check."""
+    """An allowed construction is not listed under any check."""
     listed = [line for lines in diff_report.values() for line in lines]
     assert not any(phrase in line for line in listed)
 
@@ -305,7 +305,7 @@ def test_body_history_ignores_the_file_name(
 
 @pytest.mark.parametrize('form', ['separate', 'joined'])
 def test_body_resolves_relative_path_from_caller(scratch_repo: tuple[Path, str], form: str) -> None:
-    """A relative --body path names a file beside the caller, in either option form."""
+    """A relative --body path is read from the caller's directory, in either option form."""
     repo, _base = scratch_repo
     caller = repo / 'docs'
     (caller / 'caller_body.md').write_text('The band matches none of the entries.\n')

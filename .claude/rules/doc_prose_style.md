@@ -13,14 +13,14 @@ governs the sentence and that one governs the outline.
 `scripts/check-doc-prose.sh` enforces the mechanically detectable half. Run it
 before claiming a documentation change is done; `scripts/run-all-checks.sh` runs
 it too. `--warnings` adds the heuristic tier, whose hits a person has to judge.
-`--diff BASE` runs the heuristics for the rules that cover every file (listed
-below) over the lines added by a branch since it left `BASE`, in every file other
-than the documentation files above and `plans/`. Those lines are the docstrings,
-comments, and messages, along with the code around them. It also reads the lines
+`--diff BASE` reads each line added by a branch since it left `BASE`, in every
+file except the documentation files above and `plans/`. It runs the heuristic
+checks for the rules that apply to every file (listed below) on those lines. Those
+lines are the docstrings, comments, and messages, along with the code around them. It also reads the lines
 added to the documentation files for words that tell history and for "nothing" and
 "neither". `--body FILE` runs the same checks over a pull request description saved
 in `FILE`. Run `scripts/check-doc-prose.sh --diff origin/<base> --body <file>`,
-where `<base>` is the branch the pull request targets (usually `main`), before
+where `<base>` is the pull request's target branch (usually `main`), before
 opening the pull request and before its second reading. The rest of this rule is a
 review checklist -- a human or a model has to read the prose to apply it.
 
@@ -36,8 +36,8 @@ that they read the prose does not count, and a review of the change's accuracy i
 a different review. The reading is the first item of the review checklist in
 section 8, and no script can do it for you.
 
-A second reading follows, by a reader who has none of the pull request's history: a
-person, or a model briefed by the `prose-review` skill. It comes after the code has
+A second reading follows. The reader, a person or a model briefed by the
+`prose-review` skill, has none of the pull request's history. It comes after the code has
 converged and before a merge is asked for. The reader reads every added or changed
 passage and the pull request's description against this rule, and checks each
 number and physical term against the code. The reader reports each finding with a
@@ -54,12 +54,15 @@ later push that changes prose needs another reading of the changed lines, and
 another comment at its head. The second reading adds to the opener's reading of the
 whole diff and does not replace it.
 
-These rules apply to all of that prose, and the second reading covers all of it:
+These rules apply to the prose of every file in the diff, as listed above, and the
+second reading covers all of it:
 
 - in section 2, the X-not-Y test and the verb + "no", verb + "none", "only",
-  current-state, names, "says so", and object-clause rules;
-- the clarity rules: physical terms and code names in section 3, the sentence rules
-  in section 4, and the numbers item of the review checklist in section 8.
+  current-state, names, "says so", "honest", and object-clause rules;
+- the clarity rules: physical terms and code names in section 3; one idea per
+  sentence, purpose before mechanism, plain word order, worked examples, sentences
+  read twice, scene and configuration comments, and parameter descriptions in
+  section 4; and the numbers item of the review checklist in section 8.
 
 The rest of this rule applies only to the files under `docs/`, `README.md`, and
 `CONTRIBUTING.md`.
@@ -134,8 +137,9 @@ Y" at all: "never" suggests that Y happens some of the time. Write "X, not Y" wh
 Y is a real expectation, and X alone otherwise.
 
 `scripts/check-doc-prose.sh --warnings` flags each "X, not Y" and "X, never Y" in the
-documentation files. `--diff BASE` and `--body FILE` flag them in the lines added
-by a branch elsewhere, code and YAML comments included, and in a pull request description.
+documentation files. `--diff BASE` flags them in every line added by a branch
+outside the documentation files, code included. `--body FILE` flags them in a pull
+request description.
 
 - Keep: "the offset is measured against the furnished kernels, not against a
   fixed reference" -- a reader might well have assumed a fixed reference.
@@ -194,18 +198,20 @@ fix it. A clause that ends in a preposition is the same mistake: "an image the r
 index has no row for" becomes "an image that has no row in the results index".
 
 Two other uses of "that" are fine. A clause whose noun is its subject reads in order:
-"a scene that sets a filter", "a star that peaks above 100 DN". A "that" that opens
-what a verb reports is not a relative clause: "the fits show that the effect exists".
+"a scene that sets a filter", "a star that peaks above 100 DN". After a verb such as
+"show" or "say", "that" opens what is reported, and it is not a relative clause: "the
+fits show that the effect exists".
 
 `scripts/check-doc-prose.sh --warnings` flags the likely cases in the documentation
 files, and `--diff BASE` and `--body FILE` flag them in the lines added by a branch
 elsewhere and in a pull request description. The check takes any word ending in
-"-s" or "-ed", or a common irregular past such as "kept" or "drawn", as the clause's
-verb: "the lines of sight the view draws", "the rows it kept". It allows "only"
-between the noun and the clause ("a rule only the render checks") and "no" as the
-determiner. It misses a clause after an adjective ("the first frame the camera
-takes"), and it flags some sentences that are fine ("the way the code works"). Read
-each hit.
+"-s" or "-ed", or a common irregular past or past participle such as "kept" or
+"drawn", as the clause's verb: "the lines of sight the view draws", "the rows it
+kept". It also flags a clause with "only" between the noun and the clause ("a rule
+only the render checks"), and a noun after "no" ("no frame the camera takes"). It
+misses a noun that has an adjective before it ("the first frame the camera takes"),
+and it flags some sentences that are fine ("the way the code works"). Read each
+hit.
 
 ### The verb + "no" rule
 
@@ -224,10 +230,10 @@ not" with the verb, use "has no", or say what does happen ("is not a peak").
 not flag "there" right before a form of "be" ("there is no", "there was no") either,
 nor "is no longer", "is no larger than", "no matter", "no one", or "no more". Because
 it reads one line at a time, it also skips a form of "be" that starts a line, so a
-"there" at the end of the line above cannot cause a false hit. Any other word ending
-in "-s" or "-ed" before "no" is flagged as well ("lights no", "sampled no"), except
-before "no longer", "no larger", "no more", "no one", and "no matter", because such a
-word is often a plural noun ("the frames no longer load"). Some phrases are ordinary
+"there" at the end of the line above cannot cause a false hit. The script also flags
+any other word ending in "-s" or "-ed" before "no" ("lights no", "sampled no"). Such a
+word is often a plural noun ("the frames no longer load"), so the script skips it
+before "no longer", "no larger", "no more", "no one", and "no matter". Some phrases are ordinary
 English, such as "makes no difference", so read each hit before changing it.
 `--warnings` flags the likely cases in the documentation files, and `--diff BASE` and
 `--body FILE` flag them in the lines added by a branch elsewhere and in a pull request
@@ -241,8 +247,8 @@ any", "does not match any", or "does not state one", or say what does happen.
 
 - "an unread pixel is in none of them" becomes "an unread pixel is not in any of
   them".
-- "None for a camera that states none" becomes "None for a camera that does not
-  state one".
+- "``None`` for a camera that states none" becomes "``None`` for a camera that does
+  not state one".
 
 "Has none" reads like "has no" and is fine, and so is "there is none". The script
 flags the likely cases wherever it runs the verb + "no" check. It matches only a
@@ -381,8 +387,8 @@ never assumes which instruments exist, or which of them turn a feature on.
 - A comment in a scene or configuration file describes the scene or the setting.
   The code that reads the setting is described in the code.
   - "measured at one phase angle, and the renderer holds this value at other phases
-    with a warning" becomes "measured at one phase angle, so the curve is a
-    constant".
+    with a warning" becomes "measured at one phase angle, so the curve has the same
+    value at every phase angle".
 - A parameter's description says what the value is, its units, and what its
   default means.
   - A description of `edge_skip` that says limb points near the frame's edge are
@@ -442,9 +448,8 @@ never runs one directly**.
 That explanation lives in one place, `user_guide_cloud_tasks` under General
 Concepts. A chapter that documents a program does **not** repeat it: it states
 that program's own JSON task format, which differs from every other program's,
-and links back to the concepts chapter for what cloud tasks is. Repeating the
-general explanation in each chapter is what this rule previously asked for, and
-five copies of it read as distrust of the reader.
+and links back to the concepts chapter for what cloud tasks is. Five copies of the
+general explanation read as distrust of the reader.
 
 ## 8. Review checklist
 

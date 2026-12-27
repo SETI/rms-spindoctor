@@ -31,7 +31,7 @@ and build requirements without repeating them.
 ## 2. Prose Conventions
 
 - One space between a sentence-ending period and the next sentence.
-- American spelling, not British: `center` not `centre`, `color` not `colour`, <!-- codespell:ignore centre,colour: examples of the spelling the rule bans -->
+- American spelling, not British: `center` not `centre`, `color` not `colour`, <!-- codespell:ignore centre,colour: examples of the banned spelling -->
   `normalize` not `normalise`. <!-- codespell:ignore normalise: example of the banned spelling -->
   Enforced by `codespell`; see the allow-list in
   `pyproject.toml` for the terms of art it is told to accept. A line that needs

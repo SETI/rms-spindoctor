@@ -24,7 +24,8 @@
 #
 # Environment:
 #   VENV or VENV_PATH  Path to virtualenv (default: $PROJECT_ROOT/venv)
-#   HEAVY_WORKERS      pytest-xdist worker count (default 4; heavy_slot.sh exports it)
+#   HEAVY_WORKERS      pytest-xdist worker count (default 4; use 8 when no other
+#                      heavy test run is going)
 #
 # Code checks (run from project root with venv activated):
 #   - ruff check (src, tests)
@@ -313,9 +314,9 @@ run_code_checks() {
     fi
     # loadfile keeps every test of one file on one worker, so setup shared by a
     # file's tests is built once; the default scheduling builds it on every worker.
-    # The BLAS/OpenMP thread pins stop each worker from spawning its own threads, and
-    # the worker count is never "auto": 8 when no other heavy run is going and 4 when
-    # one is, which heavy_slot.sh chooses and exports as HEAVY_WORKERS.
+    # Pin BLAS and OpenMP to one thread per worker. Use 8 workers when no other heavy
+    # test run is going and 4 when one is. HEAVY_WORKERS sets the count, and the
+    # default is 4.
     export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
     if python -m pytest tests -q --cov -n "${HEAVY_WORKERS:-4}" --dist=loadfile "${pytest_marker_args[@]}"; then
         print_success "Pytest passed"
@@ -352,10 +353,10 @@ run_code_checks() {
     return 0
 }
 
-# Scan the documentation and the .claude/ rules and skills.  The .claude/ files are
-# written with unwrapped paragraphs and carry a YAML front-matter header, so they get
-# their own configuration (MD013 off, front matter on) and a recursive scan; the
-# configuration applies to nothing else.  Both scans run, so one report shows every finding.
+# Scan the documentation and the .claude/ rules and skills.  Many .claude/ files have
+# unwrapped paragraphs, and all of them have a YAML front-matter header.  They get
+# their own configuration (MD013 off, front matter on), used only for them, and a
+# recursive scan.  Both scans run, so one report shows every finding.
 run_pymarkdown() {
     local rc=0
     python -m pymarkdown scan docs/ README.md CONTRIBUTING.md || rc=1

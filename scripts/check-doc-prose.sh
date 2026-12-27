@@ -18,7 +18,7 @@
 # merge-base BASE HEAD), including changes not yet committed. It runs the
 # warnings-tier checks for the prose rules that cover every file over them: a verb
 # followed by "no" and a noun, a verb followed by "none", "names" used as a verb,
-# "says so", a relative clause that drops "that", "X, not Y" and "X, never Y", a
+# "says so", a clause that makes the noun its object, "X, not Y" and "X, never Y", a
 # limit stated by a trailing negation, and "honest". Two more checks read the lines
 # added by a branch in the documentation files as well, because they judge a change
 # rather than a file: words that describe history or process ("now", "already",
@@ -53,7 +53,7 @@ if [[ ! -d docs || ! -f .claude/rules/doc_prose_style.md ]]; then
     exit 1
 fi
 
-# Every check matches with PCRE. A grep without -P would report no matches, which
+# Every check matches with PCRE. A grep without -P would not report any match, which
 # reads as a clean result that was never checked.
 if ! printf 'a1\n' | grep -qP '\d' 2>/dev/null; then
     echo 'check-doc-prose: FAILED -- grep does not support -P; install GNU grep (on macOS: brew install grep, then put its gnubin directory first on PATH)' >&2
@@ -109,8 +109,8 @@ if [[ -n "$DIFF_BASE" && ${#FILES[@]} -gt 0 ]]; then
     echo 'check-doc-prose: FAILED -- --diff cannot be combined with FILE arguments' >&2
     exit 1
 fi
-# A relative --body path names a file beside the caller, not beside this script's
-# repository root, where the script now stands.
+# A relative --body path is read from the caller's directory. By this point the
+# script has moved to its repository root.
 if [[ -n "$BODY_FILE" && "$BODY_FILE" != /* ]]; then
     BODY_FILE="$CALLER_DIR/$BODY_FILE"
 fi
@@ -324,8 +324,9 @@ VERB_NO+="|${verb_no_irregular}|${verb_no_on})\\s+no\\b${verb_no_exempt}"
 # Any other word in the present or the past that ends in "-s" or "-ed" counts as a verb
 # as well ("lights no", "sampled no"). Such a word is often a plural noun ("the frames no
 # longer carry"), so after it "no longer", "no larger", "no more", "no one", and "no
-# matter" are left out wherever they stand. "Has no" stays out, and so do "is no" and
-# "was no", whose exemptions are the ones above.
+# matter" are left out. "Has", "is", and "was" are not taken as verbs here (see
+# not_verb). The branches above handle "is no" and "was no", each with its own
+# exemptions.
 VERB_NO+="|\\b(?!(?:${not_verb})\\b)[a-z]+(?:s|ed)\\s+no\\b"
 VERB_NO+="(?!\\s+(?:longer|larger|more|one|matter)\\b)${verb_no_exempt}"
 VERB_NO_MSG='verb + "no" + noun -- write "does not make a", "has no", or say what does happen'
@@ -362,15 +363,15 @@ SAYS_SO_MSG='"says so" -- name the message, log line, or entry that records it, 
 # A noun followed by a clause that makes the noun its object, with or without "that":
 # "a count (that) the host does not give", "the file (that) the host reads", "the rows
 # it kept", "the lines of sight the view draws". The clause's verb is any word in the
-# present or the past that ends in "-s" or "-ed", a common irregular past ("kept",
-# "drawn", "written"), or a negated auxiliary ("does not"). "Only" may stand between
-# the noun and the clause ("a rule only the render checks"), and "no" may be the
-# determiner ("no frame the camera takes"). A clause whose noun is its subject ("a scene
-# that sets a filter") and a "that" after a verb ("the fits show that the effect exists")
-# do not match. The first noun is never a preposition, a conjunction, or a form of "be",
-# so "each of the frames passes" does not match either. The pattern flags some
-# sentences that are fine, such as "the way the code works" and a verb with two objects
-# ("gives the frame the offsets"), so read each hit.
+# present or the past that ends in "-s" or "-ed", a common irregular past or past
+# participle ("kept", "drawn", "written"), or a negated auxiliary ("does not").
+# "Only" may stand between the noun and the clause ("a rule only the render checks"),
+# and "no" may be the determiner ("no frame the camera takes"). A clause whose noun
+# is its subject ("a scene that sets a filter") and a "that" after a verb ("the fits
+# show that the effect exists") do not match. The first noun is never a preposition, a
+# conjunction, or a form of "be", so "each of the frames passes" does not match either.
+# The pattern flags some sentences that are fine, such as "the way the code works", so
+# read each hit.
 object_clause_verbs='does not|do not|did not|cannot|give|read|drew|drawn|gave|given|made|'
 object_clause_verbs+='took|taken|saw|seen|wrote|written|kept|left|found|held|put|set|told|'
 object_clause_verbs+='thought|meant|built|sent|cast|cut|hit|let|got|ran'

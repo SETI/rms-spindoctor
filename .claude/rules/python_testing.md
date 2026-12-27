@@ -28,7 +28,8 @@ the same standard as the package they exercise.
   Declare all three in the dev dependency group.
 - Pin `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, and
   `NUMEXPR_NUM_THREADS` to 1 before a test run. Run with `-n 8 --dist=loadfile`
-  when no other heavy run is going and with `-n 4` when one is. Do not use
+  when no other test run or CPU-heavy job is going and with `-n 4` when one
+  is. Do not use
   `-n auto`. Keep `--dist=loadfile`, because the default scheduling crashes
   PyQt6 workers.
 - ALWAYS put type annotations on test functions (parameters and `-> None`),

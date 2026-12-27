@@ -37,7 +37,8 @@ python -m ruff format --check src tests
 python -m mypy src tests
 
 # Tests (pytest); pin the BLAS/OpenMP threads first, never use -n auto, and use
-# 4 workers beside another heavy run (heavy_slot.sh exports HEAVY_WORKERS)
+# 8 workers when no other heavy test run is going and 4 when one is
+# (HEAVY_WORKERS, default 4)
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 python -m pytest tests -q -n "${HEAVY_WORKERS:-4}" --dist=loadfile
 ```
