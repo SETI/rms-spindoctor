@@ -28,10 +28,10 @@ real frame's own units.
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the detector's clip level in
    the model and in the real frame.  Its model value is at least 5 percent of the region's
-   largest, taken over all of the region's pixels before any of these exclusions.  It lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial
-   boundaries and from any pixel of the region below that 5 percent floor.  Without a
-   navigation record, the pointing error is unknown, and the margin is
-   :data:`UNKNOWN_OFFSET_MARGIN_PX`.
+   largest, taken over all of the region's pixels before any of these exclusions.  It
+   lies at least ``BOUNDARY_MARGIN_PX`` pixels from the region's radial boundaries and
+   from any pixel of the region below that 5 percent floor.  Without a navigation record,
+   the pointing error is unknown, and the margin is :data:`UNKNOWN_OFFSET_MARGIN_PX`.
 5. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels.  They must
    fill at least ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM``, each holding at
    least ``MIN_BIN_PIXELS``.  A region that is not measured is not drawn, and the reason
