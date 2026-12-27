@@ -555,7 +555,7 @@ entries without a library frame have no row.
   constant rows, the rows of the product's resample border, is 1.7e-2 simulated against 1.6e-2 real. The
   realism match's star cutouts are its own, separate from the kernel fit's under PSF
   kernel below: the real frame gives 6 (EE50 median 1.25 px), and its matched frame,
-  which holds the field's catalog stars, gives 6 (1.13 px). One frame pair leaves the
+  which holds the field's catalog stars, gives 6 (1.14 px). One frame pair leaves the
   PSF unconstrained. On the real frame the star-field fit locks at 0.95 on 7 of 19
   predicted stars, and on the matched frame at 0.94 on 8 of 8.
 

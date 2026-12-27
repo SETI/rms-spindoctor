@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``7e9f6926`` on 2026-12-26. A separate tool
+The current record was made at commit ``6e0cf2d0`` on 2026-12-26. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -1604,7 +1604,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
   the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
   at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.52 px against 0.40 px).
+  simulated inliers sit farther from their predictions (0.51 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
