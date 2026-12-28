@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``e018484c1`` on 2026-12-27. A separate tool
+The current record was made at commit ``614d609d3`` on 2026-12-27. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
