@@ -706,7 +706,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
 
         The level is the raw camera's for the frame's readout mode and gain state
         (:meth:`raw_saturation_level`).  A full frame at 95 e-/DN fills its full well below
-        the ADC ceiling, so its raw product saturates there.
+        the ADC ceiling, so its raw product saturates at the full well.
 
         Holdings can carry the calibrated tree without the raw one.  When the storage
         confirms that the raw product is not there, one warning gives its path and no mask is

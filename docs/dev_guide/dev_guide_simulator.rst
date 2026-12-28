@@ -7163,7 +7163,10 @@ pixel differences across it. The table gives each circular catalog edge in view.
   the table's structure, and are within it with a flat sheet. The residual therefore comes
   from the table's brightness beside the edge, which moves the measured crossing. The
   plane is where oops puts it.
-- On ``N1486991973``, the Encke medians are within 0.1 px with the table's structure.
+- On ``N1486991973``, every row of both Encke edges clips at a factor of 1, so the table's
+  medians there do not measure where the edges are drawn. With the A ring at a factor of
+  0.05, no row clips. The outer edge's median is then +0.23 px. The inner edge's median is
+  +0.02 px, and the rows of the frame's second half lie near +1.9 px.
 - The outer edge of the Keeler gap lies between the A ring and empty sky. On both frames
   that show it, at 6 and at 170 km per pixel, it sits 0.4 px outside the catalog's radius.
   The drawn A ring reaches the clip level on every row measured there. A clipped plateau
