@@ -1578,13 +1578,51 @@ wavelength of its passband (``Passband.effective_wavelength_nm``), from the entr
 passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
 ``wa_effwl.tab`` (``coiss_wac``) of the Cassini ISS calibration volume, in
 ``COISS_0011/calib/efficiency``, to within 0.02 nm on the combinations used by the
-measured curves: ``coiss_wac`` gives 633.82 nm for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``,
-462.87 nm for ``CL1+BL1``, 647.24 nm for ``CL1+RED``, and 419.80 nm for ``CL1+VIO``
-(419.82 nm in the table), and ``coiss_nac`` gives 651.06 nm for ``CL1+CL2``, 569.24 nm for
-``CL1+GRN``, and 455.47 nm for ``BL1+CL2``. The calibrated entries share the raw entry's
-table. The simulator reads the wavelength to choose a body's measured Minnaert curve (see
-:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its
-camera's clear combination.
+measured curves:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Combination
+     - Passband (nm)
+     - Calibration table (nm)
+   * - ``coiss_wac``
+     - ``CL1+CL2``
+     - 633.82
+     - 633.82
+   * - ``coiss_wac``
+     - ``CL1+GRN``
+     - 568.21
+     - 568.21
+   * - ``coiss_wac``
+     - ``CL1+BL1``
+     - 462.87
+     - 462.86
+   * - ``coiss_wac``
+     - ``CL1+RED``
+     - 647.24
+     - 647.24
+   * - ``coiss_wac``
+     - ``CL1+VIO``
+     - 419.80
+     - 419.82
+   * - ``coiss_nac``
+     - ``CL1+CL2``
+     - 651.06
+     - 651.06
+   * - ``coiss_nac``
+     - ``CL1+GRN``
+     - 569.24
+     - 569.24
+   * - ``coiss_nac``
+     - ``BL1+CL2``
+     - 455.47
+     - 455.47
+
+The calibrated entries share the raw entry's table. The simulator reads the wavelength to
+choose a body's measured Minnaert curve (see :ref:`the simulator guide
+<sim-minnaert-curves>`). A scene without a filter takes its camera's clear combination.
 
 .. _coiss-jupiter-frames:
 
@@ -1620,13 +1658,13 @@ at the planet's center by -0.02 to 0.26 degrees (median 0.13). In the 101 frames
 curves, the limb margin is 3.0 pixels. Six groups give a curve: the narrow-angle
 ``BL1+CL2`` and ``CL1+GRN``, and the wide-angle ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and
 ``CL1+VIO``. The other three have no curve, because no frame of theirs below 120 degrees
-gives a free exponent. Their frames' phases below are those of the summary tables.
+gives a free exponent. The phases in this list are those of the summary tables.
 
 - narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. At the
   exponent 0.85, 41 fail the limb fit, 3 keep fewer than 1,500 sampled pixels, and 5 meet
   the frame limits.
 - narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. At 0.85, 43 fail the limb
-  fit, 20 the residual limit, and 2 the pixel count.
+  fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
 - wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which fail the limb
   fit.
 

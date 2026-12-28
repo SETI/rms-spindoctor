@@ -583,11 +583,11 @@ width, the disc profile, and the law) are unchecked.
 **Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
 on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
 wavelength is 607.62 nm, the pivot wavelength in the FITS header of each product. It is
-Jupiter's curve nearest the camera's wavelength of 607.6 nm, so a LORRI scene of Jupiter
-takes it. The curve is a single pooled bin from 9.4 to 9.9 degrees of phase. It holds 5
-frames of the whole disc, at phases of 9.40 to 9.84 degrees, with an exponent ``k`` of
-0.95 and a coefficient ``K`` of 0.853. A scene at any other phase takes this value and
-issues the phase warning.
+Jupiter's curve nearest the camera's configured wavelength, 607.6 nm, so a LORRI scene of
+Jupiter takes it. The curve is a single pooled bin from 9.4 to 9.9 degrees of phase. It
+holds 5 frames of the whole disc, at phases of 9.40 to 9.84 degrees, with an exponent
+``k`` of 0.95 and a coefficient ``K`` of 0.853. A scene at any other phase takes this
+value and issues the phase warning.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
@@ -603,6 +603,7 @@ image host attaches the conversion by ``RSOLAR`` to each observation as its I/F
 calibration, so the measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both read
 from the frame's header. For the frames of the curve ``RSOLAR`` is 266,400 and
 ``RJUPITER`` 234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
+
 .. The image host's I/F calibration by RSOLAR is SETI/rms-host-new-horizons issue 29.
 
 The product's quality map flags each pixel saturated in the level 1 data. The measurement

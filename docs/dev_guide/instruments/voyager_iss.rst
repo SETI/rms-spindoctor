@@ -1220,11 +1220,10 @@ one.
 
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
 which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. In Jupiter's
-row it lies nearest the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
-frames, and a ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes the
-568.2 nm curve, measured on Cassini wide-angle ``CL1+GRN`` frames. Every filter
-of each camera's DN scale table has a published value. A filter that has none keeps the
-curve of a scene without a wavelength, which is the clear one.
+row the nearest curve is the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
+frames. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes the 568.2
+nm curve, measured on Cassini wide-angle ``CL1+GRN`` frames. Every filter of each camera's
+DN scale table has a published value. A filter without one takes the row's default curve.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
@@ -2363,17 +2362,17 @@ of Jupiter, Uranus, or Neptune is brighter than that in the clear, violet, blue,
 and orange filters. The measurement masks every pixel at the clip, so a frame whose disc
 is clipped has too few pixels left to fit.
 
-The RAW product marks the pixels at the camera's full scale, 255 DN. The measurement masks
-these pixels too, after a dilation of one pixel. The RAW frame is 800 by 800 pixels and
-keeps the camera's geometric distortion, so its mask is moved onto the GEOMED grid by the
-frame's ``*_GEOMA.TAB`` tiepoints. Each tiepoint is a reseau mark, given by its place in
-the RAW frame and its place in the GEOMED frame. The label describes the GEOMED
-coordinates as scaled from the 800 pixel frame, but they are 1-based GEOMED pixels. The
-marks cover 92% of the frame. A pixel between marks is placed by linear interpolation, and
-a pixel beyond them takes the nearest mark. On one Jupiter frame, this mapping carries the
-CALIB image onto its GEOMED product with a median ratio of 1.000 and a root-mean-square
-difference of 0.6%. Both figures are over the pixels that are unclipped and moderately
-bright in the two images.
+In the RAW product a saturated pixel reads 255 DN, the camera's full scale. The
+measurement masks these pixels too, after a dilation of one pixel. The RAW frame is 800 by
+800 pixels and keeps the camera's geometric distortion, so its mask is moved onto the
+GEOMED grid by the frame's ``*_GEOMA.TAB`` tiepoints. Each tiepoint is a reseau mark,
+given by its place in the RAW frame and its place in the GEOMED frame. The label describes
+the GEOMED coordinates as scaled from the 800 pixel frame, but they are 1-based GEOMED
+pixels. The marks cover 92% of the frame. A pixel between marks is placed by linear
+interpolation, and a pixel beyond them takes the nearest mark. On one Jupiter frame, this
+mapping carries the CALIB image onto its GEOMED product with a median ratio of 1.000 and a
+root-mean-square difference of 0.6%. Both figures are over the pixels that are unclipped
+and moderately bright in the two images.
 
 A GEOMED product stores 0, the missing-data marker, at a lost pixel and in its resample
 border. The measurement moves the image by the limb shift, a fraction of a pixel, and
@@ -2394,9 +2393,11 @@ that crosses the frame in a nearly straight arc, and when too little of the lit 
 clear of saturated pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised
 an error because the kernel set has no pointing of the spacecraft at their time. Of the
 1,119 frames measured, 493 failed the limb fit. For each of the 1,119, the kernels give
-every satellite's position at both times of the candidate-moon test. A frame's phase is
-the mean over the pixels kept by its fit. For Jupiter's frames it differs from the summary
-table's phase at the planet's center by up to 4.4 degrees.
+every satellite's position at the two times of the test for a moon that could cover or
+shadow the disc: the arrival of the frame's light (cover) and one light time earlier
+(shadow). A frame's phase is the mean over the pixels kept by its fit. For Jupiter's
+frames it differs from the summary table's phase at the planet's center by up to 4.4
+degrees.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
