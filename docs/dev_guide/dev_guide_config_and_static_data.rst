@@ -1008,8 +1008,8 @@ or not it lies in the curve's run. A frame counts when it meets the limits above
 fit at 0.85, its free exponent is positive, and its free fit keeps at least 1,500 sampled
 pixels. The pixels kept by the free fit must also span at least 1 in ``ln(mu0 mu)``
 between the 5th and 95th percentiles. The row's source text gives the count of these
-frames and the 16 to 84 percent range of their exponents. The coefficients are fitted at
-that exponent. The measured curves are:
+frames and the 16 to 84 percent range of their exponents. Each bin's coefficient is then
+fitted at the curve's exponent ``k``. The measured curves are:
 
 .. list-table::
    :widths: 10 14 8 20 8 14 26
@@ -1024,7 +1024,7 @@ that exponent. The measured curves are:
      - Other runs measured and left out (degrees)
    * - Jupiter
      - ``BLUE`` (480 nm)
-     - 1
+     - 1.00
      - 4, 120 to 152.5 degrees
      - 18
      - 123.1 to 149.2
@@ -1052,7 +1052,7 @@ that exponent. The measured curves are:
      - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
    * - Jupiter
      - ``CH4_JS`` (619 nm)
-     - 1
+     - 1.00
      - 4, 0 to 60 degrees
      - 18
      - 12.5 to 52.0
@@ -1170,47 +1170,41 @@ that exponent. The measured curves are:
      - 13.9 to 15.3
      - 136.3 to 137.5 (1 bin)
 
-The curves have these limits.
+The curves have these limits. A scene at a phase outside its curve's measured range takes
+the end value and issues the phase warning of the :ref:`simulator guide
+<sim-minnaert-curves>`.
 
 - A frame's phase is the mean over the pixels kept by its fit. It can differ from the
-  summary table's phase at the planet's center by up to 4.4 degrees, in Jupiter's Voyager
-  frames. Each camera's instrument chapter gives the difference in its frames. Frames are
-  chosen by the table's phase but binned by their measured phase, so a run of bins is
-  often shorter than the table's phases suggest.
+  summary table's phase at the planet's center, and each camera's instrument chapter gives
+  the difference in its frames. Frames are chosen by the table's phase but binned by their
+  measured phase, so a run of bins is often shorter than the table's phases suggest.
 - Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
   runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
   runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
   bins) is longer than its run of 12 to 54 degrees (4 bins), so the ``VIOLET`` curve holds
-  the high-phase run. A ``VIOLET`` scene at a low phase takes the end value and issues the
-  phase warning of the :ref:`simulator guide <sim-minnaert-curves>`. The ``BLUE`` curve
-  holds only the high-phase run, 123.1 to 149.2 degrees in 4 bins. The ``BLUE`` frames
-  below 120 degrees leave runs of one bin (1.0 to 12.4 and 48.1 to 54.1 degrees). Below
-  120 degrees, 69 ``BLUE`` frames were measured. Of these, 56 failed a limit: 26 the limb
-  fit, and 30 both the limb margin and the residual limit of 0.25 in ln I/F.
-- Jupiter has no Voyager ``CLEAR`` curve, because no ``CLEAR`` frame gives an exponent. Of
-  the 22 ``CLEAR`` frames attempted below 120 degrees, 3 raised an error, 18 failed the
-  limb fit, and 1 keeps fewer than 1,500 sampled pixels.
+  the high-phase run. The ``BLUE`` curve holds only the high-phase run, 123.1 to 149.2
+  degrees in 4 bins. The ``BLUE`` frames below 120 degrees leave runs of one bin (1.0 to
+  12.4 and 48.1 to 54.1 degrees).
+- Jupiter has no Voyager ``CLEAR`` curve, because no ``CLEAR`` frame gives an exponent.
+  The :ref:`Voyager ISS chapter <vgiss-giant-planet-photometry>` gives the limits failed
+  by these frames and by Jupiter's ``BLUE`` frames below 120 degrees.
 - Jupiter's LORRI curve is a single bin of 5 frames at 9.4 to 9.8 degrees, and so is a
   constant. The LORRI crescent frames measured near 151 and 158 degrees do not fill a bin
-  with 3 frames that meet the limits. Of those 13 frames, 12 failed the limb fit, because
-  their lit limb lies near saturated pixels (see the :ref:`LORRI chapter
-  <nhlorri-jupiter-curve>`).
+  with 3 frames that meet the limits. The :ref:`LORRI chapter <nhlorri-jupiter-curve>`
+  gives the limits failed by these frames.
 - Uranus has no Voyager ``CLEAR`` curve, because no phase bin holds 3 ``CLEAR`` frames
-  that meet the frame limits. Of its 108 measured ``CLEAR`` frames, 94 failed the limb
-  fit, and in 35 of these over half the disc's pixels are saturated. Of the 14 others, 12
-  keep fewer than 1,500 sampled pixels and 1 exceeds the limb margin, so 1 frame meets the
-  limits.
+  that meet the frame limits. The :ref:`Voyager ISS chapter
+  <vgiss-giant-planet-photometry>` gives the limits failed by these frames.
 - Uranus's curves of the other filters lie within 13.7 to 19.1 degrees, the phases of the
   approach. That span is under 15 degrees, so each of those curves is a single bin of the
   filter's 5 to 9 frames, and so is a constant. The frames near 145 degrees (the
   departure) form runs of one bin, and so do the ``GREEN`` frames at 152.8 to 157.4
-  degrees. The curves leave these runs out. A Uranus scene at any other phase takes the
-  end value and issues the phase warning.
+  degrees. The curves leave these runs out.
 - Neptune's frames lie within 13.8 to 15.3 degrees of phase and near 137 degrees. The
-  curve of each of the five broad filters is a single bin between 13.8 and 15.3 degrees,
-  with the filter's 7 to 10 frames in it, and so is a constant. A Neptune scene at any
-  other phase takes the end value and issues the phase warning. For four of the filters,
-  the frames near 137 degrees form a second run of one bin, and the curves leave it out.
+  curve of each of Neptune's five filters (``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and
+  ``ORANGE``) is a single bin between 13.8 and 15.3 degrees, with the filter's 7 to 10
+  frames in it, and so is a constant. For four of the filters, the frames near 137 degrees
+  form a second run of one bin, and the curves leave it out.
 - Jupiter's Cassini curves cover 53.2 to 139.1 degrees of phase. The narrow-angle
   ``BL1+CL2`` curve is the longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle
   ``CL1+GRN`` curve holds only its high-phase run, 119.7 to 139.0 degrees. The wide-angle
@@ -1230,11 +1224,9 @@ measured. For a curve, it gives the exponent, the bins, and the frames of each b
 which the table's rows can be rebuilt. For a group without a curve, it gives the reason,
 the median free exponent of its frames, and the limit failed by each frame at that
 exponent. An entry is keyed by planet and filter: the Voyager ISS filter, ``PANCHROMATIC``
-for LORRI, or the Cassini ISS camera and combination, such as ``ISSNA CL1+GRN``. Five
-groups have no curve: Voyager ``CLEAR`` of Jupiter and of Uranus, and the Cassini groups
-``ISSNA RED+CL2``, ``ISSNA CL1+CL2``, and ``ISSWA CL1+CL2``. No frame of Jupiter's
-``CLEAR`` group or of those three Cassini groups gives a free exponent, so their entries
-give the limit failed by each frame at the starting exponent of 0.85.
+for LORRI, or the Cassini ISS camera and combination, such as ``ISSNA CL1+GRN``. When no
+frame of a group gives a free exponent, its entry gives the limit failed by each frame at
+the starting exponent of 0.85.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the

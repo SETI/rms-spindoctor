@@ -1223,7 +1223,7 @@ which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. In Ju
 row the nearest curve is the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
 frames. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes the 568.2
 nm curve, measured on Cassini wide-angle ``CL1+GRN`` frames. Every filter of each camera's
-DN scale table has a published value. A filter without one takes the row's default curve.
+DN scale table has a published value.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).
@@ -2404,6 +2404,17 @@ The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANG
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
 measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter gives an
 exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that meet the frame limits.
+Three groups of frames failed the limits as follows.
+
+- Jupiter ``CLEAR``: of the 22 frames attempted below 120 degrees, 3 raised an error, 18
+  failed the limb fit, and 1 kept fewer than 1,500 sampled pixels.
+- Uranus ``CLEAR``: of the 108 frames measured, 94 failed the limb fit, and in 35 of these
+  over half the disc's pixels are saturated. Of the other 14, 12 kept fewer than 1,500
+  sampled pixels, 1 exceeded the limb margin, and 1 met the limits.
+- Jupiter ``BLUE``: of the 69 frames measured below 120 degrees, 56 failed a limit. Of
+  these, 26 failed the limb fit, and 30 failed both the limb margin and the residual limit
+  of 0.25 in ln I/F.
+
 The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter descriptions
 of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 460 nm,
 ``BLUE`` 480 nm, ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS``

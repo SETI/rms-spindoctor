@@ -792,9 +792,10 @@ width, the disc profile, and the law) are unchecked.
 
 **Jupiter's Minnaert curve.** No curve of Jupiter in the albedo table is measured on
 Galileo frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). The
-measurement needs I/F. The archive holds only the raw edited records of SSI frames, so a
-frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023 list 1,568
-frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame selection:
+measurement needs I/F. The archive holds only the Raw Experiment Data Records (REDR) of
+SSI, so a frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023
+list 1,568 frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame
+selection:
 
 - ``CLEAR``: 8 frames at 9.3 degrees of phase;
 - ``IR-7270``: 1 frame at 155.8 degrees;
@@ -804,10 +805,12 @@ frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame 
 
 A scene of Jupiter takes the row's curve nearest its filter's wavelength. Through
 ``CLEAR``, or without a filter, the wavelength is 611 nm, so the scene takes Jupiter's
-curve at 607.62 nm, the nearest. Through ``GREEN``, at 559 nm, the scene takes the curve
-at 568.21 nm, measured on Cassini wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm)
-and the four infrared filters (734 to 986 nm), it takes the curve at 647.24 nm, measured
-on Cassini wide-angle ``CL1+RED`` frames.
+curve at 607.62 nm, the nearest. Through ``VIOLET``, at 404 nm, the scene takes the
+Voyager ``VIOLET`` curve at 400 nm, measured from 116.0 to 148.5 degrees of phase. Through
+``GREEN``, at 559 nm, the scene takes the curve at 568.21 nm, measured on Cassini
+wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm) and the four infrared filters (734
+to 986 nm), it takes the curve at 647.24 nm, measured on Cassini wide-angle ``CL1+RED``
+frames.
 
 Image library and test coverage
 ===============================

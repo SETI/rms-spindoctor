@@ -3801,11 +3801,9 @@ or 116 to 149 degrees, and its Cassini curves lie within 53.2 to 139.1 degrees. 
 Uranus and Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1
 degrees, and Neptune's 13.8 to 15.3 degrees. Jupiter's LORRI curve is a constant, with a
 measured range of 9.40 to 9.84 degrees. A scene at a phase outside a curve's measured
-range takes the end value and issues the phase warning above. So every Uranus and Neptune
-scene outside its curve's few degrees warns, and so does a Jupiter scene on the LORRI
-curve outside 9.40 to 9.84 degrees. The wavelengths, the measured ranges, the runs left
-out, and the frames not measured are in :ref:`the configuration guide
-<config-body-jupiter-curves>`.
+range takes the end value and issues the phase warning above. The wavelengths, the
+measured ranges, the runs left out, and the frames not measured are in :ref:`the
+configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

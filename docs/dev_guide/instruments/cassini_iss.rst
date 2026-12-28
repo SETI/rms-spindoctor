@@ -1654,8 +1654,9 @@ The nine broadband groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, a
 ``CL1+CL2``, and ``CL1+VIO`` of the wide-angle camera. The narrow-band, methane,
 polarizing, and infrared combinations are not measured.
 
-All 838 frames measured were read, and 323 of them failed the limb fit. At each group's
-exponent, 358 of the wide-angle frames keep fewer than 1,500 sampled pixels. In the 131
+All 838 frames measured were read, and 323 of them failed the limb fit. In the four
+wide-angle groups that give a curve, 358 frames kept fewer than 1,500 sampled pixels at
+the curve's exponent. In the 131
 frames that meet the frame limits, a frame's phase differs from the summary table's phase
 at the planet's center by -0.02 to 0.26 degrees (median 0.13). In the 101 frames of the
 curves, the limb margin is 3.0 pixels. Six groups give a curve: the narrow-angle
@@ -1666,11 +1667,11 @@ this list gives the result of that fit. The phases in the list are those of the 
 tables.
 
 - narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
-  these, 41 fail the limb fit, 3 keep fewer than 1,500 sampled pixels, and 5 meet the
+  these, 41 failed the limb fit, 3 kept fewer than 1,500 sampled pixels, and 5 met the
   frame limits.
-- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. Of these, 43 fail the limb
-  fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
-- wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which fail the limb
+- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. Of these, 43 failed the
+  limb fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
+- wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which failed the limb
   fit.
 
 Each curve's wavelength is the effective wavelength of its camera's combination in
