@@ -2257,19 +2257,21 @@ bright in the two images.
 A GEOMED product stores 0, the missing-data marker, at a lost pixel and in its resample
 border. The measurement moves the image by the limb shift, a fraction of a pixel, and
 interpolates each moved pixel from its neighbors. A neighbor at 0 would dim the moved
-pixel, so the measurement leaves out every moved pixel interpolated from a 0.
+pixel, so the measurement leaves out every moved pixel interpolated from a 0. A 0 would
+also read as a drop in brightness at the limb, so both passes of the limb fit leave out
+the samples of their brightness profiles that draw on a 0.
 
 The frame selection spaces the frames of a phase bin by the start of each exposure. The
 PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
 less the exposure.
 
-The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.81 pixels (median
-0.86) over the 173 frames of the three planets' curves. In those frames the margin left
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.89 pixels (median
+0.93) over the 175 frames of the three planets' curves. In those frames the margin left
 out at the limb is 3.0 to 14.8 pixels (median 3.8). The fit fails when the limb normals
 leave one coordinate of the shift unresolved, as for a limb that crosses the frame in a
-nearly straight arc. Of the 1,129 frames measured, 543 failed the limb fit. Another 21
+nearly straight arc. Of the 1,136 frames measured, 552 failed the limb fit. Another 21
 raised an error because the kernel set has no pointing of the spacecraft at their time.
-For each of the other 1,108 frames, the kernels give every satellite's position at both
+For each of the other 1,115 frames, the kernels give every satellite's position at both
 times of the candidate-moon test. A frame's phase is the mean over the pixels kept by its
 fit. For Jupiter's frames it differs from the summary table's phase at the planet's center
 by up to 4.4 degrees.

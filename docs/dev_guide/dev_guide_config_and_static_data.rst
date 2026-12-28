@@ -981,7 +981,9 @@ with the frames passed over. The pixel limits are also Saturn's:
 A frame is left out when the mask of a moon that could cover or shadow its disc cannot be
 calculated. A frame is also left out when its limb fit cannot resolve both coordinates of
 the shift. A limb that crosses the frame in a nearly straight arc fixes the shift across
-the arc and not along it.
+the arc and not along it. The limb fit leaves the missing pixels out of the brightness
+profiles it reads across the limb, since a missing pixel would read as the limb's drop in
+brightness.
 
 A curve holds the longest run of consecutive bins that each have 3 or more usable frames.
 Its measured range is from the smallest to the largest phase of the frames in that run.
@@ -1018,7 +1020,7 @@ fitted at that exponent. The measured curves are:
      - Other runs measured and left out (degrees)
    * - Jupiter
      - ``CLEAR`` (460 nm)
-     - 0.79
+     - 0.8
      - 3, 120 to 147.5 degrees
      - 11
      - 123.1 to 146.7
@@ -1039,7 +1041,7 @@ fitted at that exponent. The measured curves are:
      - 12.4 to 54.2 (4 bins)
    * - Jupiter
      - ``GREEN`` (585 nm)
-     - 0.99
+     - 0.98
      - 4, 0 to 60 degrees
      - 20
      - 12.5 to 54.3
@@ -1053,7 +1055,7 @@ fitted at that exponent. The measured curves are:
      - 116.0 to 127.3 (2 bins), 143.4 to 146.1 (1 bin)
    * - Jupiter
      - ``CH4_JS`` (619 nm)
-     - 0.99
+     - 0.98
      - 4, 0 to 60 degrees
      - 18
      - 12.5 to 52.0
@@ -1095,10 +1097,10 @@ fitted at that exponent. The measured curves are:
      - 145.2 (1 bin)
    * - Neptune
      - ``CLEAR`` (460 nm)
-     - 0.74
+     - 0.75
      - 1
-     - 5
-     - 13.9 to 15.0
+     - 7
+     - 13.9 to 15.1
      - none
    * - Neptune
      - ``BLUE`` (480 nm)
@@ -1133,7 +1135,7 @@ The curves have these limits.
 
 - A frame's phase is the mean over the pixels kept by its fit. Among the frames that meet
   the limits, it differs from the summary table's phase at the planet's center by -3.1 to
-  4.4 degrees for Jupiter's Voyager frames (the median is 1.0), by less than 0.6 for its
+  4.4 degrees for Jupiter's Voyager frames (the median is 0.9), by less than 0.6 for its
   LORRI frames, by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for Neptune. Frames are
   chosen by the table's phase but binned by their measured phase, so a run of bins is
   often shorter than the table's phases suggest.
@@ -1145,15 +1147,15 @@ The curves have these limits.
   phase warning of the :ref:`simulator guide <sim-minnaert-curves>`. The ``CLEAR`` and
   ``BLUE`` curves hold only the high-phase run. Five ``CLEAR`` frames below 120 degrees
   were measured without an error, and 4 of them failed the limb fit. The ``CLEAR``
-  exponent, 0.79, is the free exponent of the fifth frame alone. The ``BLUE`` frames below
+  exponent, 0.8, is the free exponent of the fifth frame alone. The ``BLUE`` frames below
   120 degrees leave runs of one bin (1.4 to 14.1 and 48.1 to 54.1 degrees). Of those 68
   frames, 55 failed a limit: 25 the limb fit and 30 the residual limit of 0.25 in ln I/F.
 - Jupiter's LORRI curve is a single bin of 5 frames at 9.4 to 9.8 degrees, and so is a
   constant. The LORRI crescent frames measured near 151 and 158 degrees do not fill a bin
   with 3 frames that meet the limits.
 - Uranus has no ``CLEAR`` curve, because no phase bin holds 3 ``CLEAR`` frames that meet
-  the frame limits. Of its 108 measured ``CLEAR`` frames, 92 failed the limb fit, and in
-  33 of these over half the disc's pixels are saturated. Of the 16 others, 13 keep fewer
+  the frame limits. Of its 108 measured ``CLEAR`` frames, 91 failed the limb fit, and in
+  33 of these over half the disc's pixels are saturated. Of the 17 others, 14 keep fewer
   than 1,500 sampled pixels and 2 exceed the limb margin or the residual limit, so 1 frame
   meets the limits. The frames of the other filters lie within 13.7 to 19.1 degrees, the
   phases of the approach. That span is under 15 degrees, so each of those curves is a
@@ -1164,7 +1166,7 @@ The curves have these limits.
   phase takes the end value and issues the phase warning.
 - Neptune's frames lie within 13.7 to 15.3 degrees of phase and near 137 degrees. The
   curve of each of the five broad filters is a single bin between 13.7 and 15.3 degrees,
-  with the filter's 5 to 10 frames in it, and so is a constant. The edges of each bin
+  with the filter's 7 to 10 frames in it, and so is a constant. The edges of each bin
   follow its frames. A Neptune scene at any other phase takes the end value and issues the
   phase warning. For four of the filters, the frames near 137 degrees form a second run of
   one bin, and the curves leave it out.

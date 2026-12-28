@@ -610,7 +610,8 @@ masks those pixels, grown by one pixel, and the pixels flagged by the map as cal
 defects. None of the 5 frames of the curve has a saturated pixel on the disc. The map also
 flags each pixel missing from the level 1 data. The measurement moves the image by the
 limb shift and interpolates each moved pixel from its neighbors, so it leaves out every
-moved pixel interpolated from a missing pixel. In these frames the missing pixels are the
+moved pixel interpolated from a missing pixel. Both passes of the limb fit also leave out
+the samples of their brightness profiles that draw on a missing pixel. In these frames the missing pixels are the
 34 pixels of the housekeeping header, at the start of the first row.
 
 The frame selection reads the Jupiter summary table, and 97 of its frames meet the
