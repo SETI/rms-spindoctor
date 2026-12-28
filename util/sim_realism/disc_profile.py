@@ -479,7 +479,6 @@ _FRAME_CLIP_SIGMAS = 3.5
 _MIN_LIMB_POINTS = 40
 _MISSING_WEIGHT = 0.01
 _MISSING_CLEARANCE_SAMPLES = 4
-_LIT_WIDTH_FRACTION = 0.5
 
 
 @dataclass(frozen=True)
@@ -536,11 +535,11 @@ def limb_shift(
     drop cut off by missing samples is not taken for the limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
-    profile is the terminator, so a limb point is taken only where the disc is lit.  The
-    inner level is taken on the lit side of the terminator: where the lit disc reaches in
-    along the normal less than twice the depth of the inner window, the window is scaled
-    so that its deeper end lies at half that lit width.  A crescent narrower than the
-    window still gives a level.
+    profile is the terminator, so a limb point is taken only where the disc is lit.  Where
+    the lit disc reaches in along the normal less far than the inner window's deeper end,
+    the inner window would lie on the night side, so the inner level is the brightest
+    sample between the limb and that end.  The image's crescent need only overlap that
+    span, so a crescent narrower than the pointing error still gives a level.
 
     Parameters:
         iof: The image.
@@ -610,16 +609,19 @@ def limb_shift(
             kept = np.ones(len(steps), dtype=bool)
         else:
             kept = map_coordinates(tainted, [along_v, along_u], order=1) == 0
-        reach = sides[1] * half_window
+        inner_window = (steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)
+        brightest = False
         if night is not None:
             dark = (map_coordinates(night, [along_v, along_u], order=1) >= 0.5) & (steps < 0)
-            if dark.any():
-                reach = min(reach, _LIT_WIDTH_FRACTION * float(-steps[dark].max()))
-        inner_window = (steps >= -reach) & (steps <= -reach * sides[0] / sides[1])
+            if dark.any() and -float(steps[dark].max()) < sides[1] * half_window:
+                # A crescent narrower than the window: its brightest sample inside the limb.
+                inner_window = (steps >= -sides[1] * half_window) & (steps < 0)
+                brightest = True
         outer_window = (steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)
         if not (kept & inner_window).any() or not (kept & outer_window).any():
             continue
-        inner = np.mean(profile[kept & inner_window])
+        inside = profile[kept & inner_window]
+        inner = float(np.max(inside)) if brightest else float(np.mean(inside))
         outer = np.mean(profile[kept & outer_window])
         if inner < 0.03 or outer > 0.35 * inner:
             continue
@@ -719,7 +721,8 @@ def locate_disc_pixels(
     pixels: the first looks 64 px each side of the limb, with the far ends of the profile
     as the inner and outer levels, and the second looks 8 px on the shifted image.  Both
     passes read only the limb lit in the backplane, where the incidence is under 90
-    degrees, and keep the inner level within half the lit width along each normal.  Both
+    degrees, and take the inner level of a crescent narrower than the inner window as its
+    brightest sample inside the limb.  Both
     passes leave missing pixels out of their profiles, the second with the missing pixels
     moved by the first pass's shift.  The margin left out at the limb is the larger of 3 px
     and 1 px plus twice the 90th percentile of the final offsets.  A pixel is kept when it

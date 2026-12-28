@@ -397,18 +397,23 @@ def test_the_terminator_is_not_taken_for_the_limb() -> None:
     assert fit.free_k == pytest.approx(0.85, abs=0.03)
 
 
-def test_a_crescent_narrower_than_the_first_window_gives_its_shift() -> None:
-    """An aligned disc of radius 420 px at 153 degrees of phase gives no shift.
+@pytest.mark.parametrize(('shift_u', 'shift_v'), [(0.0, 0.0), (-30.0, 10.0)])
+def test_a_crescent_narrower_than_the_first_window_gives_its_shift(
+    shift_u: float, shift_v: float
+) -> None:
+    """A disc of radius 420 px at 153 degrees of phase, aligned or moved across its crescent.
 
     The lit crescent is narrower than the first pass's inner window, 51.2 to 64 px inside
-    the limb, so the window shrinks to half the lit width at each limb point.
+    the limb, so the inner level is the brightest sample inside the limb.  Moved 30 px
+    along the samples, the image's crescent lies mostly outside the backplane's, and the
+    shift is still found within 0.5 px.
     """
-    iof, disc, geometry = _frame_disc(size=1000, radius=420.0, phase_deg=153.0)
+    iof, disc, geometry = _frame_disc(shift_u, shift_v, size=1000, radius=420.0, phase_deg=153.0)
     none = np.zeros_like(disc)
     pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
     assert pixels.limb.ok
-    assert abs(pixels.limb.shift_u) < 0.5
-    assert abs(pixels.limb.shift_v) < 0.5
+    assert pixels.limb.shift_u == pytest.approx(shift_u, abs=0.5)
+    assert pixels.limb.shift_v == pytest.approx(shift_v, abs=0.5)
 
 
 def test_a_frame_with_no_limb_gives_no_shift() -> None:
