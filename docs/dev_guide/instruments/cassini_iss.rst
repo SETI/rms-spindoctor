@@ -1629,27 +1629,30 @@ choose a body's measured Minnaert curve (see :ref:`the simulator guide
 **Jupiter frames.** Jupiter's row in the albedo table carries six curves measured on
 Cassini frames of the 2000 flyby (see :ref:`the configuration guide
 <config-body-jupiter-curves>`). The Jupiter summary tables of COISS_1001 to COISS_1007
-list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11, and 17,213 of them
-meet the geometry rules of the frame selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees
-of phase. The frame selection reads the usable epochs of the SPICE kernel set from the
-table ``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from
-1999-01-09 to 2017-09-14. The window rests on a sample of 141 frames of both cameras, 110
-of them from the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read
-with a backplane of its target, and none failed.
+list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11. The frame selection
+leaves out the 43 ``8LSB`` frames among them (below), and 17,172 of the other 19,716 meet
+its geometry rules, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase. The frame selection
+reads the usable epochs of the SPICE kernel set from the table
+``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from 1999-01-09 to
+2017-09-14. The window rests on a sample of 141 frames of both cameras, 110 of them from
+the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read with a backplane
+of its target, and none failed.
 
 Each camera and filter combination is a group of its own, because the passbands of the two
 cameras differ. The measurement reads the calibrated product, which the archive holds in
 its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
 file name. The calibrated product is in I/F, made by CISSCAL, and stores 0 at a missing
-pixel. Saturated pixels come from the raw product: those at 254 DN or more in a frame of
-8-bit values (``DATA_CONVERSION_TYPE`` ``TABLE``), or at 4000 DN or more in a 12-bit frame
-(``12BIT``), each with the four pixels beside it. An ``8LSB`` frame kept only the low 8
-bits of each value, so a bright pixel wraps around to a low value, and the measurement
-leaves the frame out. The Jupiter summary tables list 43 such frames, and none of them is
-among the frames measured. The nine broadband groups are measured: ``BL1+CL2``,
-``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the narrow-angle camera, and ``CL1+BL1``,
-``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and ``CL1+VIO`` of the wide-angle camera. The
-narrow-band, methane, polarizing, and infrared combinations are not measured.
+pixel. Saturated pixels come from the raw product, each with the four pixels beside it. A
+12-bit frame (``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored, and a frame of 8-bit
+values (``TABLE``) is first decoded to 12-bit DN through the camera's inverse lookup
+table. A pixel is saturated at or above the level that the raw camera block gives for its
+frame's gain state (above). The frames measured are at 12 and 29 e-/DN, where that level
+is 4095 DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so a bright pixel
+wraps around to a low value, and the frame selection leaves the frame out. The nine
+broadband groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of
+the narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and
+``CL1+VIO`` of the wide-angle camera. The narrow-band, methane, polarizing, and infrared
+combinations are not measured.
 
 All 838 frames measured were read, and 323 of them failed the limb fit. At each group's
 exponent, 358 of the wide-angle frames keep fewer than 1,500 sampled pixels. In the 131
