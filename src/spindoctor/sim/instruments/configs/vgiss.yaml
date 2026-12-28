@@ -276,12 +276,15 @@ vgiss_1_nac:
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
     # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
-    # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
-    # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
-    # 2-sigma upper bound on the amplitude is 0.0082 DN over 383 windows of 37 dark frames and
-    # 0.0081 DN over 465 windows of 69 lit frames, against the published 0.25 DN.
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.13 times the noise floor over 383 windows of 37
+    # dark frames and 1.26 times over 465 windows of 69 lit frames, amplitudes of 0.0078 and 0.011
+    # DN.  The 2-sigma upper bound on the amplitude is 0.010 DN on the dark frames and 0.013 DN on
+    # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -307,7 +310,7 @@ vgiss_1_nac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.0082 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.010 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -509,7 +512,7 @@ vgiss_1_wac:
       # The excess, 0.56 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 84 lit frames the same estimator gives 0.86 DN
       # on the RAW product and 0.61 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.48 DN in the
+      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.47 DN in the
       # lowest third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the
       # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.04
@@ -581,12 +584,15 @@ vgiss_1_wac:
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
     # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
-    # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
-    # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
-    # 2-sigma upper bound on the amplitude is 0.014 DN over 287 windows of 40 dark frames and 0.024
-    # DN over 528 windows of 77 lit frames, against the published 0.25 DN.
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.35 times the noise floor over 287 windows of 40
+    # dark frames and 1.61 times over 528 windows of 77 lit frames, amplitudes of 0.020 and 0.035
+    # DN.  The 2-sigma upper bound on the amplitude is 0.023 DN on the dark frames and 0.037 DN on
+    # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -614,7 +620,7 @@ vgiss_1_wac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.014 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.023 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -885,7 +891,7 @@ vgiss_2_nac:
       # The excess, 0.23 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 72 lit frames the same estimator gives 0.67 DN
       # on the RAW product and 0.62 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.59 DN in the
+      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.60 DN in the
       # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 9 to 36 DN), and the
       # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
@@ -956,12 +962,15 @@ vgiss_2_nac:
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
     # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
-    # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
-    # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
-    # 2-sigma upper bound on the amplitude is 0.012 DN over 89 windows of 37 dark frames and 0.0095
-    # DN over 162 windows of 60 lit frames, against the published 0.25 DN.
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.17 times the noise floor over 89 windows of 37
+    # dark frames and 1.07 times over 162 windows of 60 lit frames, amplitudes of 0.0088 and 0.0052
+    # DN.  The 2-sigma upper bound on the amplitude is 0.013 DN on the dark frames and 0.0095 DN on
+    # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -989,7 +998,7 @@ vgiss_2_nac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.012 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.013 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -1269,7 +1278,7 @@ vgiss_2_wac:
       # The excess, 0.36 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 84 lit frames the same estimator gives 0.77 DN
       # on the RAW product and 0.55 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.50 DN in the
+      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
       # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 10 to 48 DN), and the
       # chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.02
@@ -1341,12 +1350,15 @@ vgiss_2_wac:
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
     # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
-    # vidicon banding of shape_defaults is not detected in the archive's frames.  Measured
-    # 2026-12-26 with util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json):
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
     # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
-    # has no line between 0.115 and 0.135 cycles per raw pixel, around the 8-pixel period.  The
-    # 2-sigma upper bound on the amplitude is 0.011 DN over 299 windows of 40 dark frames and 0.013
-    # DN over 368 windows of 71 lit frames, against the published 0.25 DN.
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.28 times the noise floor over 299 windows of 40
+    # dark frames and 1.19 times over 368 windows of 71 lit frames, amplitudes of 0.015 and 0.014
+    # DN.  The 2-sigma upper bound on the amplitude is 0.018 DN on the dark frames and 0.018 DN on
+    # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -1372,7 +1384,7 @@ vgiss_2_wac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.011 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.018 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}

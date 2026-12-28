@@ -862,8 +862,9 @@ Three ``vgiss_1_wac`` and ``vgiss_2_wac`` frames lie outside these two causes.
 The estimator of the camera medians does not find a dark patch on the first two frames.
 
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
-the CALIB product, and the two differ by at most 0.002 DN in the darkest-quarter level on
-the matched frames and their sequences. On the two Saturn frames, light near the limb adds
+the CALIB product: on the same darkest-quarter tiles, the darkest-quarter levels of the
+two differ by at most 0.0049 DN on the matched frames and 0.0096 DN on their sequences
+(C1037019). On the two Saturn frames, light near the limb adds
 0.4 DN within 10 pixels of a lit pixel and 0.1 to 0.2 DN from 10 to 20 pixels, and the excess
 ends by 40 pixels. Their darkest-quarter tiles lie a median of about 340 pixels from the
 nearest lit pixel. Of the 5108 darkest-quarter tiles of the matched frames, 17 lie within
@@ -2125,7 +2126,7 @@ sky. The ceiling bounds a patch only from above, so the four patches of C1036959
 -1.0e-1 I/F (about -35 DN), are kept, and its pair is compared.
 
 **Banding.** The published coherent component of the vidicon readout, vertical bands of
-about 0.5 DN peak to peak at 8 raw pixels, is not detected in the archive's frames.
+about 0.5 DN peak to peak at 8 raw pixels, is not found at that size in the archive's frames.
 ``util/vgiss_dn_scale/measure_sky.py`` measures it on RAW windows of 32 lines by 256
 columns, eight adjacent dark patches, taken from the dark sky of the lit frames above and
 from the archive's dark frames (target DARK, shutter closed, low gain, 1:1 edit mode, 40 per
@@ -2133,8 +2134,10 @@ camera). The mean over a window's 32 lines lowers the pixel noise and keeps a co
 that is the same down a column. The column-mean profile, with its straight-line fit
 removed and a Hann window applied, gives the amplitude at each frequency. A camera's power
 spectrum is the mean over its windows, and its noise floor is the median power between 0.05
-and 0.235 cycles per raw pixel, away from the 8-pixel line and its harmonic, divided by
-ln 2. The amplitude at the line is the root of the peak power between 0.115 and 0.135
+and 0.235 cycles per raw pixel, away from the 8-pixel line and its harmonic, divided by the
+ratio of median to mean of that power. One window's noise power at a frequency follows an
+exponential distribution, so the mean over M windows follows a gamma distribution, whose
+median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line is the root of the peak power between 0.115 and 0.135
 cycles per pixel less the floor, and the 2-sigma upper bound over M windows adds twice the
 floor over the root of M to that difference before the root.
 
@@ -2151,36 +2154,40 @@ floor over the root of M to that difference before the root.
    * - ``vgiss_1_nac``
      - 37
      - 383
-     - 0.0082
+     - 0.010
      - 69
      - 465
-     - 0.0081
+     - 0.013
    * - ``vgiss_1_wac``
      - 40
      - 287
-     - 0.014
+     - 0.023
      - 77
      - 528
-     - 0.024
+     - 0.037
    * - ``vgiss_2_nac``
      - 37
      - 89
-     - 0.012
+     - 0.013
      - 60
      - 162
      - 0.0095
    * - ``vgiss_2_wac``
      - 40
      - 299
-     - 0.011
+     - 0.018
      - 71
      - 368
-     - 0.013
+     - 0.018
 
-The frame counts are the frames that gave at least one window. No camera's spectrum rises
-above its floor at the line, except the lit sky of ``vgiss_1_wac``, whose peak is 1.12
-times the floor, an amplitude of 0.018 DN, which its bound includes. Each bound lies more than ten times below
-the published 0.25 DN amplitude, so no entry turns ``banding`` on by default.
+The frame counts are the frames that gave at least one window. The largest power inside
+the line band is 1.07 to 1.61 times the floor, at 0.115 to 0.135 cycles per pixel, an
+amplitude of 0.005 to 0.035 DN. Noise alone lifts that largest power above the floor,
+because one standard deviation of the mean power is the floor over the root of M, 0.04 to
+0.11 of the floor for these window counts. The highest peak, 1.61 times the floor and
+0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``, and its bound is
+0.037 DN. Each bound lies more than six times below the published 0.25 DN amplitude, so no
+entry turns ``banding`` on by default.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
@@ -2300,7 +2307,7 @@ frame-to-frame values stand.
      - 84
      - 0.86
      - 0.61
-     - 0.48, 0.58, 0.82
+     - 0.47, 0.59, 0.82
    * - ``vgiss_2_nac``
      - 31
      - 0.61
@@ -2309,7 +2316,7 @@ frame-to-frame values stand.
      - 72
      - 0.67
      - 0.62
-     - 0.59, 0.62, 0.62
+     - 0.60, 0.62, 0.62
    * - ``vgiss_2_wac``
      - 24
      - 0.48
@@ -2318,12 +2325,13 @@ frame-to-frame values stand.
      - 84
      - 0.77
      - 0.55
-     - 0.50, 0.56, 0.62
+     - 0.49, 0.56, 0.62
 
 The pairs are those of the read-noise table with at least 8 patches dark in both frames.
 The shared pattern is the root of the difference of the squares of the single-frame and
-frame-to-frame values. The last column takes the CALIB value in each third of the lit
-frames by raw sky level, which spans 7 to 27, 13 to 58, 9 to 36, and 10 to 48 DN on the
+frame-to-frame values. The last column takes the CALIB value in each of three bins of the
+lit frames by raw sky level, split at its 1/3 and 2/3 percentiles, with a frame on a split
+in the upper bin. The level spans 7 to 27, 13 to 58, 9 to 36, and 10 to 48 DN on the
 four cameras in the table's order. On the wide angle cameras the calibrated noise rises with
 the level, and the vidicon chain does not draw a term that grows with it (see Open
 items).
