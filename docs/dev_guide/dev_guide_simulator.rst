@@ -6787,32 +6787,49 @@ the table around each of these features:
 - A feature's window is its edges widened by 10 km and by the orbit's reach. The reach is
   the eccentric term, plus the amplitudes of the radial modes, plus the orbit's
   uncertainty.
-- Overlapping windows merge. Inside a merged window, the table is replaced by one sheet
-  level. The level is the smaller of the table's medians over the 8 km just outside each
-  end. The catalog's features then draw every edge in the window.
-- A gap's optical depth is the sheet's level less the table's median over the gap's
+- Overlapping windows merge. Each end of a merged window has a level and an albedo, read
+  from the table over the 8 km just outside that end. The level is the table's median
+  there, and the albedo is the table's mean there, weighted by optical depth.
+- Inside a merged window, the table is replaced by three flat pieces. The middle piece
+  runs from the innermost feature edge in the window to the outermost, each moved outward
+  by its reach. The catalog's features draw every edge in it. Its level is the smaller of
+  the two end levels. Its albedo is the table's mean over both 8 km spans together,
+  weighted by optical depth.
+- The piece between each end of the window and the middle piece takes that end's level and
+  albedo. The ring beside a gap therefore keeps its own optical depth and albedo up to the
+  gap's edge.
+- The pieces meet in steps. Each step is two samples 0.001 km apart, one with the values
+  on each side. Interpolated between the table's samples, 4 km apart, a change would be a
+  ramp that can reach past an edge.
+- A gap's optical depth is the middle piece's level less the table's median over the gap's
   interior. The interior is the samples at least 10 km inside its widened edges, less any
   feature nested in it. With fewer than 3 such samples, the gap's optical depth is the
-  table's deficit below the sheet's level, spread over the gap's width.
-- A ringlet's optical depth is the table's excess over its sheet's level. The excess is
-  summed from 15 km inside to 15 km outside the ringlet's edges and spread over its width.
-  A ringlet narrower than the profile's resolution thus keeps its equivalent width.
+  table's deficit below the middle piece's level, spread over the gap's width.
+- A ringlet's optical depth is the table's excess over the middle piece's level. The
+  excess is summed from 15 km inside to 15 km outside the ringlet's edges and spread over
+  its width. A ringlet narrower than the profile's resolution thus keeps its equivalent
+  width.
 - A feature nested in another lies on the level of the feature around it. A ringlet inside
   a gap thus lies on the gap's interior level. Two features with the same two edges, such
   as a dated and an undated entry for one ringlet, nest in the catalog's order: the second
   lies on the level of the first.
 
-The albedo inside a merged window is the table's mean over the window, weighted by optical
-depth. The renderer composes the albedo at a radius as the mean of the albedos of the
-features there, weighted by their optical depths, and a gap takes away optical depth but
-none of that weight. The sheet therefore stays in the mean inside a gap, and the twin sets
-its albedo and each ringlet's to compensate:
+Values read from inside a window would draw a dark shelf beside each edge. The table's
+albedo falls from 0.44 to 0.05 across the blurred inner edge of the Encke gap, from
+133,416 to 133,432 km. Its mean over the whole Encke window, gap included, is 0.21. Just
+outside the window's ends, the albedo is 0.46 and 0.49. The two ends' levels can differ
+too. The window of the Maxwell gap has an end level of 0.142 on the C ring side and
+0.0133 outside the gap's outer edge. Its middle piece takes 0.0133, and the C ring beside
+the gap's inner edge keeps 0.142.
+
+The renderer composes the albedo at a radius as the mean of the albedos of the features
+there, weighted by their optical depths, and a gap takes away optical depth but none of
+that weight. The sheet therefore stays in the mean inside a gap, and the twin sets its
+albedo and each ringlet's to compensate:
 
 - Between a gap's edges, each moved inward by its reach, the sheet takes the table's
   albedo over the gap's interior, weighted by optical depth, or the table's median albedo
-  there where the interior has no optical depth. That albedo starts and ends as a step,
-  so the albedo around the gap holds up to the gap's edge. Interpolated between the
-  table's samples, 4 km apart, the change would be a ramp that can reach past the edge.
+  there where the interior has no optical depth. That albedo starts and ends as a step.
 - A ringlet's albedo is chosen so that the composed albedo at its center is the table's
   albedo over the ringlet, weighted by optical depth. The mean counts the sheet and every
   ringlet around it. When the table's albedo over a ringlet is below anything that mean
@@ -6972,9 +6989,9 @@ lower bound on the factor at that pixel. When the median of these bounds exceeds
 factor fitted to the unclipped pixels, the region is not measured. The reason gives the
 share of pixels clipped, the median bound, and the fitted factor. No share of clipped
 pixels is fixed in advance. The test is the contradiction itself. A region without clipped
-pixels is unaffected. On ``N1486991973``, the real frame clips 63 percent of the A ring's
-pixels that pass every other test. The fit to the rest gives 0.97, but the clipped pixels
-put the factor at no less than 1.98. The model does not predict which pixels clip. The
+pixels is unaffected. On ``N1486991973``, the real frame clips 64 percent of the A ring's
+pixels that pass every other test. The fit to the rest gives 0.96, but the clipped pixels
+put the factor at no less than 1.94. The model does not predict which pixels clip. The
 clipped pixels have a lower median model than the unclipped ones.
 
 **Two passes.** The first pass draws every region. A region shapes that drawing when it
@@ -7017,11 +7034,11 @@ from the image library planted, as the generator plants the offset of a navigati
      - Clean pixels
    * - ``N1467344214``
      - C
-     - 0.61
-     - 254,808
+     - 0.63
+     - 295,365
    * - ``N1486991973``
-     - none, the real frame clips 63 percent of the A ring's pixels, and they put its
-       factor at no less than 1.98, above the 0.97 fitted to the rest
+     - none, the real frame clips 64 percent of the A ring's pixels, and they put its
+       factor at no less than 1.94, above the 0.96 fitted to the rest
      -
      -
    * - ``N1747232897``
@@ -7030,20 +7047,20 @@ from the image library planted, as the generator plants the offset of a navigati
      - 65,204
    * - ``N1747232897``
      - Cassini Division
-     - 1.35
-     - 49,719
+     - 1.34
+     - 50,073
    * - ``N1747232897``
      - A
      - 1.40
-     - 277,570
+     - 277,959
    * - ``N1863267861``
      - A
      - 1.33
-     - 971,837
+     - 1,005,202
    * - ``N1867601758``
      - A
-     - 1.80
-     - 284,277
+     - 1.81
+     - 286,213
    * - ``N1492091163``
      - none, the A ring has 0 clean pixels
      -
@@ -7053,8 +7070,9 @@ Placement accuracy
 ^^^^^^^^^^^^^^^^^^
 
 A catalog edge drawn by the twin lies where the production ring model puts it on the real
-frame. Three integration tests measure edges at their half level. A survey measures every
-ring frame of the image library. A fourth test navigates a twin that has a planted offset.
+frame. Three integration tests measure edges at their half level, and a fourth measures
+two of those edges against their full step. A survey measures every ring frame of the
+image library. A fifth test navigates a twin that has a planted offset.
 
 **Edges at the half level.** Two tests render the twin without a planted offset, with only
 its A ring sheet and catalog gaps, and without stars, PSF, or noise. For each row, they
@@ -7063,18 +7081,31 @@ ring radius there on the real frame. They convert its difference from the catalo
 to pixels with the local radial gradient. The tolerance, 0.1 px on the median, was set
 before the first measurement.
 
-- On ``N1867601758``, at 0.44 km per pixel, the medians are -0.01 px and 0.00 px. The
-  largest single row is 0.13 px.
+- On ``N1867601758``, at 0.44 km per pixel, the medians are 0.00 px at the inner edge and
+  +0.05 px at the outer edge. The largest single row is 0.14 px. For 0.81 km outside the
+  outer edge, the orbit's reach, the ring has the middle piece's optical depth of 0.421.
+  Beyond that it has 0.462, and the difference moves the crossing outward by 0.05 px.
 - On ``N1747232897``, at 51 km per pixel, the sheet is held at one level. The table's
-  structure beside the gap then does not move the measured edge. The medians are -0.05 px
-  and 0.05 px.
+  structure beside the gap then does not move the measured edge. The medians are -0.04 px
+  and +0.04 px.
 
-A third test measures the inner edge of the Maxwell ringlet on ``N1467344214``, at 0.5 km
-per pixel. The edge is eccentric by 18.9 km. The test reads the production model's radius
-with the edge's modes. The median is -0.04 px, and the 90th percentile of the residual's
-absolute value is 0.22 px. Without the turn of the longitude origin, the drawn edge lies
-23.7 px from the production model's along the row. The residual then runs from +23.5 px at
-its 10th percentile to +23.9 px at its 90th.
+A third test measures the inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km
+per pixel radially. The edge is eccentric by 18.9 km. The test reads the production
+model's radius with the edge's modes. The median is -0.04 px, and the 90th percentile of
+the residual's absolute value is 0.23 px. Without the turn of the longitude origin, the
+drawn edge lies 23.7 px from the production model's along the row. The residual then runs
+from +23.5 px at its 10th percentile to +23.9 px at its 90th.
+
+**Edges against the full step.** The half-level tests read both levels within a few pixels
+of the edge. When the ring beside an edge is drawn darker than the ring farther out, they
+read the darker level and cannot see the difference. The fourth test therefore measures
+both Encke edges on ``N1867601758`` against half their full step. The step runs from the
+gap's level, 5 to 15 km inside the gap, to the ring's level, 20 to 30 km outside the edge.
+That span lies beyond the gap's window. The test renders the same twin as the half-level
+tests. The tolerance, 0.25 px on the median, was set before the first measurement. The
+medians are 0.00 px at the inner edge and +0.06 px at the outer edge. If the whole window
+had one level and the table's mean albedo over the window, gap included, they would be
++17.4 px and +17.8 px.
 
 **Every ring frame.** The same twin was measured on each of the library's six ring frames,
 with every region drawn at a factor of 1. Each edge was located by the centroid of the
@@ -7093,79 +7124,79 @@ pixel differences across it. The table gives each circular catalog edge in view.
      - Encke gap, inner
      - 0.44
      - -0.02 px
-     - 0.04 px
+     - 0.05 px
      - 0.08 px
    * - ``N1867601758``
      - Encke gap, outer
      - 0.44
-     - +0.01 px
-     - 0.06 px
+     - +0.02 px
      - 0.12 px
+     - 0.13 px
    * - ``N1747232897``
      - A ring, inner
      - 49
-     - +0.04 px
-     - 0.37 px
-     - 0.44 px
+     - +0.08 px
+     - 0.41 px
+     - 0.48 px
    * - ``N1747232897``
      - Encke gap, inner
      - 51
-     - -0.20 px
-     - 0.39 px
-     - 0.42 px
+     - -0.14 px
+     - 0.45 px
+     - 0.49 px
    * - ``N1747232897``
      - Encke gap, outer
      - 51
-     - +0.11 px
-     - 0.33 px
-     - 0.38 px
+     - +0.03 px
+     - 0.44 px
+     - 0.48 px
    * - ``N1747232897``, flat sheet
      - Encke gap, inner
+     - 51
+     - +0.01 px
+     - 0.06 px
+     - 0.11 px
+   * - ``N1747232897``, flat sheet
+     - Encke gap, outer
      - 51
      - -0.01 px
      - 0.05 px
      - 0.08 px
-   * - ``N1747232897``, flat sheet
-     - Encke gap, outer
-     - 51
-     - 0.00 px
-     - 0.05 px
-     - 0.07 px
    * - ``N1486991973``
      - Encke gap, inner
-     - 144
-     - +0.03 px
-     - 0.38 px
-     - 0.42 px
+     - 142
+     - +0.30 px
+     - 0.39 px
+     - 0.41 px
    * - ``N1486991973``
      - Encke gap, outer
      - 159
      - -0.08 px
-     - 0.40 px
-     - 0.50 px
+     - 0.48 px
+     - 0.61 px
    * - ``N1486991973``
      - Keeler gap outer edge
      - 170
      - +0.41 px
-     - 0.63 px
-     - 0.69 px
+     - 0.61 px
+     - 0.68 px
    * - ``N1492091163``
      - Keeler gap outer edge
      - 6.3
      - +0.42 px
-     - 0.74 px
+     - 0.75 px
      - 0.79 px
 
 - ``N1467344214`` and ``N1863267861`` have no circular catalog edge with a usable
   crossing. The first sees only the C ring between 87,284 and 87,513 km. The second sees
   only the radii from 136,286 to 136,772 km.
-- On ``N1747232897``, the Encke medians exceed the 0.1 px tolerance when the sheet carries
-  the table's structure, and are within it with a flat sheet. The residual therefore comes
-  from the table's brightness beside the edge, which moves the measured crossing. The
-  plane is where oops puts it.
+- On ``N1747232897``, the inner Encke edge's median exceeds the 0.1 px tolerance when the
+  sheet carries the table's structure, and both medians are within it with a flat sheet.
+  The residual therefore comes from the table's brightness beside the edge, which moves
+  the measured crossing. The plane is where oops puts it.
 - On ``N1486991973``, every row of both Encke edges clips at a factor of 1, so the table's
   medians there do not measure where the edges are drawn. With the A ring at a factor of
-  0.05, no row clips. The outer edge's median is then +0.23 px. The inner edge's median is
+  0.05, no row clips. The outer edge's median is then +0.20 px. The inner edge's median is
   +0.02 px, and the rows of the frame's second half lie near +1.9 px.
 - The outer edge of the Keeler gap lies between the A ring and empty sky. On both frames
   that show it, at 6 and at 170 km per pixel, it sits 0.4 px outside the catalog's radius.
@@ -7195,9 +7226,9 @@ Over the 4096 points of ``N1867601758``, the fitted plane reproduces oops's radi
 px. Its normal differs from oops's ring pole by 36 microradians. Its origin lies 6.2 km
 from the planet's apparent center. On ``N1747232897``, the radii agree to 0.003 px.
 
-**A planted offset.** A fourth test plants an offset of (5, -3) px in the twin of
+**A planted offset.** A fifth test plants an offset of (5, -3) px in the twin of
 ``N1867601758``. It navigates the twin with every model and technique, which recovers the
-offset to 0.43 px. The tolerance is 1 px. The same test on a star twin has a tolerance of
+offset to 0.44 px. The tolerance is 1 px. The same test on a star twin has a tolerance of
 0.1 px.
 
 What a twin leaves out

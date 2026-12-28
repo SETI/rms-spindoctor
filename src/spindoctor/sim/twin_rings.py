@@ -667,7 +667,7 @@ def _read_bands(
     clusters: list[tuple[float, float, float]] = []
     # Each cluster's ends, the ends of its middle piece, and its pieces' levels and albedos.
     sheets: list[tuple[float, float, float, float, list[float], list[float | None]]] = []
-    # The albedo of each gap's interior and the radii it covers, outer bands first.
+    # Each gap's interior albedo and the radii covered by it, outer bands first.
     interiors: list[tuple[float, float, float]] = []
     for low, high in _clusters(bands):
         members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
