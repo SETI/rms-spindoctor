@@ -1606,7 +1606,8 @@ its matched scene cannot draw Titan's haze.  In FOM 1 the sky of a frame pair is
 only on patches that lie on dark sky in both frames.  Of the 30 pairs, 29 are compared,
 and the Voyager 1 wide angle frame of Io through the SODIUM filter is dropped, because
 Io's light lifts its sky above the camera's dark-sky ceiling.  The results for each camera
-are on the Voyager ISS page of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
+are on the Voyager ISS page of the developer guide
+(:doc:`/dev_guide/instruments/voyager_iss`).
 
 .. The LORRI wing is tracked as issue #1492.
 
@@ -2891,11 +2892,11 @@ calibrated cohorts.
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
 and Voyager GEOMED products do. The calibration inverse adds a calibrated sky
 residual and moves a pixel that lands exactly on 0 to the next float above it, so a
-dark sky never reads as missing data. Each camera's residual, and the real sky
-measurement behind it, is on its instrument page. The disc scene with a planted
-(3, -2) px offset recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
-the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
-:doc:`/dev_guide/instruments/voyager_iss`).
+dark sky never reads as missing data. Each camera's sky residual or sky level, and the
+real sky measurement behind it, is on its instrument page. The disc scene with a planted
+(3, -2) px offset recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac``
+alike: exactly on the noise-free floor, and to within 0.07 px under
+``instrument_defaults`` (see :doc:`/dev_guide/instruments/voyager_iss`).
 
 Model-mismatch sensitivity
 ==========================

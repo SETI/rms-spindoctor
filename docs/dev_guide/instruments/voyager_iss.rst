@@ -547,15 +547,15 @@ divided by the real distribution's interquartile range. A value near 1 means the
 simulated distribution is displaced by about one real interquartile range. The patch
 counts are simulated over real. The sky and signal statistics are supported on
 ``vgiss_1_wac``, ``vgiss_2_nac``, and ``vgiss_2_wac`` (8 or more frames), and limited on
-``vgiss_1_nac``. The sky statistics come only from patches on dark sky in both frames of a
-pair (see Dark-sky ceiling below). The four cameras compare 5 of 5, 8 of 9, 8 of 8, and 8
-of 8 pairs, and ``vgiss_1_wac`` drops the Io frame C1638927, whose real sky Io brightens.
-The ratio of the simulated to the real median sky sigma of a pair has a median of 1.11,
-0.74, 1.49, and 0.72 (quartiles 1.08 to 1.14, 0.73 to 0.78, 1.28 to 1.50, and 0.69 to
-0.80). The near-floor fraction and the p95 - p50 spread are taken from the
-frames of the longest exposure stratum only (5 s and longer). That stratum holds 5 frames
-for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
-``vgiss_1_nac``. These two statistics have no W1/IQR.
+``vgiss_1_nac``. The sky statistics come only from patches on dark sky in both frames of
+a pair (see Dark-sky ceiling below). The four cameras compare 5 of 5, 8 of 9, 8 of 8,
+and 8 of 8 pairs, and ``vgiss_1_wac`` drops the Io frame C1638927, whose real sky is
+brightened by Io's light. The ratio of the simulated to the real median sky sigma of a
+pair has a median of 1.11, 0.74, 1.49, and 0.72 (quartiles 1.08 to 1.14, 0.73 to 0.78,
+1.28 to 1.50, and 0.69 to 0.80). The near-floor fraction and the p95 - p50 spread are
+taken from the frames of the longest exposure stratum only (5 s and longer). That
+stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
+``vgiss_2_nac``, and 0 for ``vgiss_1_nac``. These two statistics have no W1/IQR.
 
 .. list-table::
    :header-rows: 1
@@ -762,7 +762,8 @@ least 3 pixels thick that reaches the frame's edge. A lost line or a truncated l
 thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level above the floor
-is higher than the real one on three cameras and lower on ``vgiss_1_wac`` (see the
+is higher than the real one on ``vgiss_1_nac`` and ``vgiss_2_nac``, about equal on
+``vgiss_2_wac`` (3.49e-3 against 3.45e-3 I/F), and lower on ``vgiss_1_wac`` (see the
 table). Each camera's simulated sky-spectrum curve lies 0.12 (``vgiss_1_nac``, 5
 frames), 0.26 (``vgiss_1_wac``, 8), 0.096 (``vgiss_2_nac``, 8), and 0.29 (``vgiss_2_wac``,
 7 real and 8 simulated) real IQRs from its real curve. On every camera the real curve
@@ -779,10 +780,11 @@ quarter apart from it.
 * Each real frame has its own sky level, which scatters about the camera's median. Each
   matched frame's level is measured by the estimator that gives the camera medians. On
   the wide angle camera of Voyager 1, the sky of the Saturn frames taken with the CH4_JS
-  filter at 7.68 s falls from 5.0 to 0.0 DN over the sequence. Light from Saturn does not
-  account for it: on the 14 measured frames of the sequence, the two matched frames among
-  them, the sky within 10 pixels of a lit pixel stands only 0.1 to 1.4 DN above the sky 80 to 160
-  pixels away. The two matched Saturn frames sit in the middle of that drift, at 1.51 DN.
+  filter at 7.68 s falls from 5.0 to 0.0 DN over the sequence. Light from Saturn does
+  not account for it. On the 14 measured frames of the sequence, which include the two
+  matched frames, the sky within 10 pixels of a lit pixel stands only 0.1 to 1.4 DN
+  above the sky 80 to 160 pixels away. The two matched Saturn frames sit in the middle
+  of that drift, at 1.51 DN.
 * The real sky's darkest quarter lies below the frame's level. The real sky has a
   large-scale pattern, and the darkest quarter of its patches lies below the frame's
   level by an amount that grows with the level. On the two Saturn frames, at 1.5 DN, it
@@ -792,8 +794,10 @@ The table gives the medians over each camera's matched frames. The darkest quart
 I/F come from the realism record. The values in DN come from the measurement of the
 matched frames, which leaves out one ``vgiss_1_nac`` frame (C3494034) because no
 readable volume index has a CALIB row for it. The matched frames' sky is the median over
-4, 8, 8, and 7 frames, because the estimator does not find a dark patch on two of the
-frames described below.
+4, 8, 8, and 7 frames, because the estimator does not find a dark patch on the first two
+frames described below. The last column is the median over those frames of each frame's
+sky minus its real darkest quarter, so it is not the difference of the two columns before
+it.
 
 .. list-table::
    :header-rows: 1
@@ -806,7 +810,7 @@ frames described below.
      - Simulated darkest quarter (DN)
      - Matched frames' sky (DN)
      - Real darkest quarter (DN)
-     - Real darkest quarter below the frame's sky (DN)
+     - Median of each frame's sky minus its real darkest quarter (DN)
    * - ``vgiss_1_nac``
      - 2.1e-4
      - -3.7e-4
@@ -840,7 +844,8 @@ frames described below.
      - 0.04
      - 0.62
 
-Three ``vgiss_1_wac`` and ``vgiss_2_wac`` frames lie outside these two causes.
+Three frames, one from ``vgiss_1_wac`` and two from ``vgiss_2_wac``, lie outside these
+two causes.
 
 * On the Voyager 1 wide angle frame of Io through the SODIUM filter at 15.36 s
   (C1638927), Io's light brightens the whole sky. The sky falls from 12.4 DN within 10
@@ -859,17 +864,18 @@ Three ``vgiss_1_wac`` and ``vgiss_2_wac`` frames lie outside these two causes.
   drops them, and the simulated darkest quarter, from the 38 patches on the sky, is
   0.28 DN, 0.01 DN above the camera's level.
 
-The estimator of the camera medians does not find a dark patch on the first two frames.
-
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
 the CALIB product: on the same darkest-quarter tiles, the darkest-quarter levels of the
-two differ by at most 0.0049 DN on the matched frames and 0.0096 DN on their sequences
-(C1037019). On the two Saturn frames, light near the limb adds
-0.4 DN within 10 pixels of a lit pixel and 0.1 to 0.2 DN from 10 to 20 pixels, and the excess
-ends by 40 pixels. Their darkest-quarter tiles lie a median of about 340 pixels from the
-nearest lit pixel. Of the 5108 darkest-quarter tiles of the matched frames, 17 lie within
-20 pixels of a lit pixel, 14 of them on the unlit part of Ganymede's disc on C1640315. The measurements are ``util/vgiss_dn_scale/measure_matched_sky.py`` and its
-``results/matched_sky.json``. The sky noise differences are stated above.
+two differ by at most 0.0049 DN on the matched frames and at most 0.0096 DN on their
+sequence frames, the largest on C1037019. On the two Saturn frames, light near the limb
+adds 0.4 DN within 10 pixels of a lit pixel and 0.1 to 0.2 DN from 10 to 20 pixels, and
+the excess ends by 40 pixels. Their darkest-quarter tiles lie a median of about 340
+pixels from the nearest lit pixel. Of the 5108 darkest-quarter tiles of the matched
+frames, 17 lie within 20 pixels of a lit pixel, 14 of them on the unlit part of
+Ganymede's disc on C1640315. The measurement script is
+``util/vgiss_dn_scale/measure_matched_sky.py``, and its results are in
+``util/vgiss_dn_scale/results/matched_sky.json``. The sky noise differences are stated
+above.
 
 .. The read noise match is tracked as issue #1700.
 
@@ -1993,7 +1999,7 @@ samples in a raw line. Each entry's shape defaults give ``edited_frame`` the
 440-sample band on the GEOMED grid (see GEOMED stretch above): 515 pixels on
 ``vgiss_1_nac``, ``vgiss_2_nac``, and ``vgiss_2_wac``, and 518 on ``vgiss_1_wac``. A
 scene that sets only a ``probability`` gets that band. The entries have no
-``instrument_defaults``, so no mode is on in every frame. The shape defaults give
+``instrument_defaults``, so no mode is on by default. The shape defaults give
 ``banding`` the published coherent component, vertical bands of 0.25 DN at 8 raw pixels,
 which a frame carries only when its scene turns the mode on (see Banding below). The
 shape defaults give ``reseau_scars`` the 202 marks of
@@ -2026,14 +2032,15 @@ follows the scale. For ``vgiss_1_nac`` through CLEAR at 1 s at the 9.5 AU refere
 distance it is 3.7e-4 I/F (0.16 over 427). A Voyager entry cannot state
 ``calibrated_sky_if``.
 
-Each camera's level is measured on its own frames by ``util/vgiss_dn_scale/measure_sky.py``
-(results in ``util/vgiss_dn_scale/results/sky.json`` and ``sky_frames.csv``, 2026-12-26).
-The frames are those of the DN-scale measurement (see Surface DN scale above), 12 for each
-camera and filter. A 32 by 32 patch is dark sky when the ground pipeline left all its
-pixels unedited, none is saturated or on the frame border, its calibrated level is within
-6 DN of 0, its four quadrants agree with its median to 1 DN, and it has no star. A frame
-needs 8 such patches. A frame's level is the median CALIB I/F of its dark patches times the
-frame's DN per unit I/F, and each entry takes the median over its frames.
+Each camera's level is measured on its own frames by
+``util/vgiss_dn_scale/measure_sky.py`` (results in
+``util/vgiss_dn_scale/results/sky.json`` and ``sky_frames.csv``, 2026-12-26). The frames
+are those of the DN-scale measurement (see Surface DN scale above), 12 for each camera
+and filter. A 32 by 32 patch is dark sky when the ground pipeline left all its pixels
+unedited, none is saturated or on the frame border, its calibrated level is within 6 DN
+of 0, its four quadrants agree with its median to 1 DN, and it has no star. A frame
+needs 8 such patches. A frame's level is the median CALIB I/F of its dark patches times
+the frame's DN per unit I/F, and each entry takes the median over its frames.
 
 .. list-table::
    :header-rows: 1
@@ -2076,21 +2083,22 @@ frame's DN per unit I/F, and each entry takes the median over its frames.
 
 The scatter is the robust standard deviation over frames. The level is a dark-subtraction
 residual and takes either sign, so the real calibrated sky goes below 0: the 16th
-percentile is negative on every camera. One frame's level scatters by more than the
-camera's median, and the medians of a single filter differ by up to 1.65 DN. The simulator
+percentile is negative on every camera. The frame-to-frame scatter, 0.73 to 1.58 DN, is
+larger than each camera's median, and the per-filter medians of one camera differ by up to
+1.65 DN. The simulator
 draws each camera's median on every frame.
 
 The level of ``vgiss_1_wac`` is 0, so a noise-free sky pixel of that camera calibrates to
 exactly 0 I/F, the missing-data marker. The calibration inverse moves a pixel that lands
 exactly on the marker to the next float above it, so the pixel counts as data. The reseau
-scars, the codec, and despike recompute valid pixels after the inverse, and each moves a
-pixel it puts on the marker in the same way: the reseau scars' smoothing of such a sky
-would otherwise underflow back to exactly 0.
+scars, the codec, and despike recompute valid pixels after the inverse, and each of them
+moves a valid pixel put exactly on the marker to the next float above it. Without that
+step, the reseau scars' smoothing of such a sky would underflow back to exactly 0.
 
 **Dark-sky ceiling.** The realism match compares the sky of a frame pair only on patches
 that lie on dark sky in both frames (see :ref:`sim-realism-match`). A patch lies on dark
 sky when its mean is at most the camera's ``dark_sky_ceiling_if`` above the calibrated sky
-residual. A Voyager entry states its sky level in DN, so the residual is the generic
+residual. A Voyager entry cannot set ``calibrated_sky_if``, so the test uses the generic
 entry's 4e-5 I/F, which is negligible here. The ceiling is 7.0e-3 I/F on ``vgiss_1_wac``
 and 5.0e-2 I/F on the other three cameras. Each value was chosen from the levels of the
 darkest quarter of the uniform patches on the camera's matched frames, real and
@@ -2129,29 +2137,32 @@ sky. The ceiling bounds a patch only from above, so the four patches of C1036959
 -1.0e-1 I/F (about -35 DN), are kept, and its pair is compared.
 
 **Banding.** The published coherent component of the vidicon readout, vertical bands of
-about 0.5 DN peak to peak at 8 raw pixels, is not found at that size in the archive's frames.
-``util/vgiss_dn_scale/measure_sky.py`` measures it on RAW windows of 32 lines by 256
-columns, eight adjacent dark patches, taken from the dark sky of the lit frames above and
-from the archive's dark frames (target DARK, shutter closed, low gain, 1:1 edit mode, 40 per
-camera). The mean over a window's 32 lines lowers the pixel noise and keeps a component
-that is the same down a column. The column-mean profile, with its straight-line fit
-removed and a Hann window applied, gives the amplitude at each frequency. A camera's power
-spectrum is the mean over its windows, and its noise floor is the median power between 0.05
-and 0.235 cycles per raw pixel, away from the 8-pixel line and its harmonic, divided by the
-ratio of median to mean of that power. One window's noise power at a frequency follows an
+about 0.5 DN peak to peak at 8 raw pixels, is not found at that size in the archive's
+frames. ``util/vgiss_dn_scale/measure_sky.py`` measures it on RAW windows of 32 lines by
+256 columns, eight adjacent dark patches, taken from the dark sky of the lit frames
+above and from the archive's dark frames (target DARK, shutter closed, low gain, 1:1
+edit mode, up to 40 per camera). The mean over a window's 32 lines lowers the pixel
+noise and keeps a component that is the same down a column. The column-mean profile,
+with its straight-line fit removed and a Hann taper applied, gives the amplitude at each
+frequency. A camera's power spectrum is the mean over its windows, and its noise floor
+is the median power between 0.05 and 0.235 cycles per raw pixel, leaving out 0.105 to
+0.145 around the 8-pixel line, divided by the median-to-mean ratio of the gamma
+distribution described next. One window's noise power at a frequency follows an
 exponential distribution, so the mean over M windows follows a gamma distribution, whose
-median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line is
-the root of the peak power between 0.115 and 0.135 cycles per pixel less the floor. The
-2-sigma upper bound adds twice the standard deviation of the mean power at the peak to that
-difference before the root. The windows come from frames of different noise levels, and the
-windows of one frame share its pixel pattern, so the standard deviation comes from the
-windows' own powers with the frame as the unit: the scatter between frames of each frame's
-summed power about its share of the mean. The same estimate at the frequencies of the
-reference band, where no line lies, gives the standard deviation under noise alone, the unit
-of a peak's height above the floor. A second estimate averages the windows' complex Fourier
-coefficients before taking the power, with each window's phase referred to its first raw
-column, which keeps a band fixed to the detector's columns and cancels one whose phase
-changes from window to window.
+median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line
+is the square root of the excess of the peak power between 0.115 and 0.135 cycles per
+pixel over the floor. The 2-sigma upper bound adds twice the standard deviation of the
+mean power at the peak to that difference before the root. The windows come from frames
+of different noise levels, and the windows of one frame share its pixel pattern, so the
+standard deviation comes from the windows' own powers with the frame as the unit. Each
+frame's window powers are summed, and the standard deviation comes from how far those
+sums scatter about each frame's share of the mean power (its window count times the
+mean). The same estimate at the frequencies of the reference band, where no line lies,
+gives the standard deviation under noise alone, the unit of a peak's height above the
+floor. A second estimate averages the windows' complex Fourier coefficients before
+taking the power, with each window's phase referred to its first raw column, which keeps
+a band fixed to the detector's columns and cancels one whose phase changes from window
+to window.
 
 .. list-table::
    :header-rows: 1
@@ -2195,19 +2206,18 @@ changes from window to window.
 The frame counts are the frames that gave at least one window. The largest power inside
 the line band is 1.07 to 1.61 times the floor, at 0.115 to 0.135 cycles per pixel, an
 amplitude of 0.005 to 0.035 DN. Noise alone lifts the largest power somewhat above the
-floor: one standard deviation of the mean power under noise alone is 0.060 to 0.106 of the
-floor, 0.94 to 1.80 times the floor over the root of M. The highest peak, 1.61 times the
-floor and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``. It lies
-about 8.1 standard deviations of noise alone above the floor, so that camera's lit sky holds
-a band of about 0.035 DN, with a bound of 0.043 DN. The other seven peaks lie 0.8 to 4.3
-standard deviations above their floors, the highest on the lit sky of ``vgiss_1_nac`` at
-0.011 DN, and each lies under its bound. The coherent average of the lit windows of
-``vgiss_1_wac`` peaks at the same frequency with 0.018 DN, a power about five times its
-floor of 0.009 DN. Noise alone gives a coherent power that high at about one frequency in
-160, so part of the band is probably fixed to the detector's columns. Each bound lies more
-than five times below the published 0.25 DN amplitude, and the band of ``vgiss_1_wac`` is
-about 1/15 of its frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by
-default.
+floor: one standard deviation of the mean power under noise alone is 0.060 to 0.106 of
+the floor. The highest peak, 1.61 times the floor and 0.035 DN at 0.121 cycles per
+pixel, is on the lit sky of ``vgiss_1_wac``. It lies about 8.1 standard deviations of
+noise alone above the floor, so that camera's lit sky holds a band of about 0.035 DN,
+with a bound of 0.043 DN. The other seven peaks lie 0.8 to 4.3 standard deviations above
+their floors, the highest on the lit sky of ``vgiss_1_nac`` at 0.011 DN, and each lies
+under its bound. The coherent average of the lit windows of ``vgiss_1_wac`` peaks at the
+same frequency with 0.018 DN, a power about five times its floor of 0.009 DN. Noise
+alone gives a coherent power that high at about one frequency in 160, so part of the
+band is probably fixed to the detector's columns. Each bound lies more than five times
+below the published 0.25 DN amplitude, and the band of ``vgiss_1_wac`` is about 1/15 of
+its frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by default.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
@@ -2285,20 +2295,22 @@ entries. The dark values lie below the published ones, as the growth with signal
 predicts. The report's high-gain random noise (2.6 DN for serial number 04, 2.7 for 05,
 and 3.0 for 06) does not apply, because the simulator renders low gain only.
 
-One frame's dark sky is noisier than the pair difference gives, and the archive's
-calibration removes the excess. ``util/vgiss_dn_scale/measure_noise_split.py`` (results in
-``util/vgiss_dn_scale/results/noise_split.json``) runs two estimators on the same 32 by 32
-dark patches of the read-noise pairs (see Sky level for the patches): the frame-to-frame
-difference above, and the difference of horizontally adjacent pixels inside one frame,
-which cancels the level, the line offset, and the gradient of the frame. The single-frame
-value also holds a pixel pattern that the two frames of a pair share. That pattern's
-variance grows with the raw dark level, and about half of it stays the same across the
-mission. On the dark patches of the sky measurement's lit frames, the single-frame
-estimator reads less on the CALIB product, in calibrated DN with the raw rounding removed,
-than on the RAW product. One raw DN is carried into calibrated DN through the frame's own
-DN per unit I/F, fitted on its lit pixels by the DN-scale measurement, so a lit frame
-without that fit is left out: 18, 9, 19, and 31 frames on the four cameras in the table's
-order. The simulator emulates the calibrated product, so the frame-to-frame values stand.
+The noise within one frame's dark sky is higher than the frame-to-frame value, and the
+archive's calibration removes the excess. ``util/vgiss_dn_scale/measure_noise_split.py``
+(results in ``util/vgiss_dn_scale/results/noise_split.json``) runs two estimators on the
+same 32 by 32 dark patches of the read-noise pairs (see Sky level for the patches): the
+frame-to-frame difference above, and the difference of horizontally adjacent pixels
+inside one frame, which cancels the level, the line offset, and the gradient of the
+frame. The single-frame value also holds a pixel pattern that the two frames of a pair
+share. That pattern's variance grows with the raw dark level. The correlation of the
+horizontal differences of frames months or years apart is about half that of the two
+frames of a pair (0.14 against 0.28 on ``vgiss_1_nac``). On the dark patches of the sky
+measurement's lit frames, the single-frame estimator reads less on the CALIB product
+than on the RAW product. The CALIB value is in calibrated DN with the raw rounding
+removed. One raw DN is carried into calibrated DN through the frame's own DN per unit
+I/F, fitted on its lit pixels by the DN-scale measurement, so a lit frame without that
+fit is left out: 18, 9, 19, and 31 frames on the four cameras in the table's order. The
+simulator emulates the calibrated product, so the frame-to-frame values stand.
 
 .. list-table::
    :header-rows: 1
@@ -2352,17 +2364,17 @@ order. The simulator emulates the calibrated product, so the frame-to-frame valu
 The pairs are those of the read-noise table with at least 8 patches dark in both frames.
 The shared pattern compares two estimates that both cancel the line offsets: one frame's
 horizontal-neighbor difference, and the pair difference differenced again between
-horizontal neighbors. Half the second, taken from the first, leaves twice the shared
-pattern's variance, and the two estimates' digitization cancels. The pair difference with
-only each patch's mean removed, the frame-to-frame column, keeps the line noise of both
-frames. The last column takes the CALIB value in each of three bins of the
-lit frames by raw sky level, split at its 1/3 and 2/3 percentiles, with a frame on a split
-in the upper bin. The level spans 7 to 27, 13 to 58, 10 to 36, and 10 to 42 DN on the
-four cameras in the table's order. On the wide angle cameras the calibrated noise rises with
-the level, and the vidicon chain does not draw a term that grows with it (see Open
-items). It rises less on ``vgiss_1_nac``: the rank correlation of the calibrated noise with
-the level is 0.54 there, 0.77 and 0.76 on the wide angle cameras, and 0.30 on
-``vgiss_2_nac``.
+horizontal neighbors. Subtracting half the second variance from the first leaves twice
+the shared pattern's variance, and the two estimates' digitization cancels. The pair
+difference with only each patch's mean removed, the frame-to-frame column, keeps the
+line noise of both frames. The last column takes the CALIB value in each of three bins
+of the lit frames by raw sky level, split at its terciles (the 33.3rd and 66.7th
+percentiles), with a frame on a split in the upper bin. The level spans 7 to 27, 13 to
+58, 10 to 36, and 10 to 42 DN on the four cameras in the table's order. On the wide
+angle cameras the calibrated noise rises with the level, and the vidicon chain does not
+draw a term that grows with it (see Open items). It rises less on ``vgiss_1_nac``: the
+rank correlation of the calibrated noise with the level is 0.54 there, 0.77 and 0.76 on
+the wide angle cameras, and 0.30 on ``vgiss_2_nac``.
 
 **Response at high signal.** The response depends on the kind of source.
 
@@ -2915,8 +2927,8 @@ Open items
 * The simulator draws one calibrated sky level per camera, the median over its frames. The
   real level scatters from frame to frame by 0.73 to 1.58 DN and differs from filter to
   filter (see Sky level).
-* On the wide angle cameras the calibrated sky noise rises with the raw sky level (see Read
-  noise), and the vidicon chain does not draw a term that grows with it. Such a term would need
-  the raw dark level, which the simulator does not draw.
+* On the wide angle cameras the calibrated sky noise rises with the raw sky level (see
+  Read noise), and the vidicon chain does not draw a term that grows with it. Such a
+  term would need the raw dark level, which the simulator does not draw.
 * The Voyager 1 cameras have no twist or distortion measurement: no frame of
   the Voyager 1 cohort locked.
