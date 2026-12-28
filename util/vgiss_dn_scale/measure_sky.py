@@ -247,7 +247,7 @@ def sigma_from_pair_variance(var_diff: float) -> tuple[float, float]:
 
 
 def usable_mask(raw: np.ndarray, cleaned: np.ndarray, counts: np.ndarray | None) -> np.ndarray:
-    """The pixels no edit, dropout, clip, or border touches, grown by the edit margin.
+    """The pixels farther than the edit margin from every edit, dropout, clip, and the border.
 
     Parameters:
         raw: The RAW DN image.

@@ -44,7 +44,7 @@ Lit frames (:func:`raw_and_calibrated`).  On each usable lit frame's dark patche
 horizontal-neighbor variance of the RAW DN and of the CALIB product in calibrated DN (CALIB I/F
 times the frame's DN per unit I/F) give the sky noise before and after the archive's dark
 subtraction and flat field.  The CALIB sigma removes the 1/12 DN^2 of the raw rounding, which
-the calibration carries but no longer leaves on a lattice.
+the calibration carries off the integer lattice.
 
 Output, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``noise_split.json``,
 per camera, the summaries and the per-pair and per-frame values.
@@ -181,7 +181,7 @@ def pattern_correlation(first: np.ndarray, second: np.ndarray) -> float:
     """The correlation of two frames' horizontal-neighbor differences on the pixels both keep.
 
     A pattern fixed from frame to frame gives the share of one frame's difference variance it
-    holds; frames that share nothing give 0.
+    holds; frames without a shared pattern give 0.
     """
     a = _horizontal_differences(first)
     b = _horizontal_differences(second)

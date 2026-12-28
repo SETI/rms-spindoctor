@@ -2069,7 +2069,7 @@ draws each camera's median on every frame.
 
 The level of ``vgiss_1_wac`` is 0, so a noise-free sky pixel of that camera calibrates to
 exactly 0 I/F, the missing-data marker. The calibration inverse moves a pixel that lands
-exactly on the marker to the next float above it, so the pixel still counts as data.
+exactly on the marker to the next float above it, so the pixel counts as data.
 
 **Banding.** The published coherent component of the vidicon readout, vertical bands of
 about 0.5 DN peak to peak at 8 raw pixels, is not detected in the archive's frames.
