@@ -607,7 +607,7 @@ def test_metadata_bookkeeping_entries(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_km_per_pixel_at_limb_is_the_body_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The mean limb km/px is the body's resolution, however small the part of a limb pixel on it.
+    """The mean limb km/px is the body's resolution, whatever part of a pixel it covers.
 
     The resolution backplane is zero off the silhouette, so a limb pixel's mean is taken
     over the sub-samples on the body alone.
@@ -762,7 +762,7 @@ def test_body_disc_emitted_alongside_limb_arc(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_body_disc_carries_the_blob_shape_covariance(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The disc feature's position covariance is the same shape term as the blob feature's.
+    """The disc feature's position covariance is the blob feature's shape term.
 
     Both locate the whole silhouette, so a departure from the ellipsoid moves each by the
     same amount: the ellipsoid residual in pixels times the phase factor.

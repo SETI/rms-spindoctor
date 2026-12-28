@@ -469,8 +469,8 @@ class NavModelBodyBase(NavModel):
         """Return the frame's phase angle in degrees, clamped to [0, 180].
 
         Returns:
-            The metadata's ``phase_angle_deg`` limited to [0, 180], or 0 when it is missing
-            or not finite.
+            The metadata's ``phase_angle_deg`` limited to [0, 180], or 0 when it is
+            missing or not finite.
         """
         phase_angle_deg = float(self._metadata.get('phase_angle_deg', 0.0))
         if not math.isfinite(phase_angle_deg):
@@ -478,17 +478,17 @@ class NavModelBodyBase(NavModel):
         return max(0.0, min(180.0, phase_angle_deg))
 
     def _shape_sigma_px(self, shape: BodyShape) -> float:
-        """Return how far the body's departure from its ellipsoid can move its center, in px.
+        """Return how far the body's shape can move its center from the ellipsoid's.
 
-        The phase-and-irregularity factor times the body's predicted radius in pixels.  The
-        factor comes from the shape entry's ellipsoid residual and the phase angle.  The
-        blob and the disc both locate the whole silhouette, so both carry this term.
+        The phase-and-irregularity factor times the body's predicted radius in pixels.
+        The factor comes from the shape entry's ellipsoid residual and the phase angle.
+        The blob and the disc both locate the whole silhouette, so both carry this term.
 
         Parameters:
             shape: The body's shape entry.
 
         Returns:
-            The one-axis sigma in pixels.
+            The one-axis sigma, in pixels.
         """
         factor = self._phase_irregularity_factor(shape, self._clamped_phase_angle_deg())
         return factor * (self._predicted_diameter_px / 2.0)

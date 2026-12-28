@@ -546,7 +546,7 @@ def test_body_disc_adds_the_feature_shape_covariance(
     make_nav_context: NavContextFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The disc feature's position covariance is added to the result's translation block."""
+    """The disc feature's position covariance is added to the result's covariance."""
     shape = (160, 160)
     image_center = (80.0, 80.0)
     radius = 20.0

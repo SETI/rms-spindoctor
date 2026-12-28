@@ -92,12 +92,12 @@ _CONFIDENT_WRONG_PX = 5.0
 
 
 def test_irregularity_population_never_confidently_wrong() -> None:
-    """Told the mesh's relief, the navigator never succeeds over 5 px off at 0.6 confidence.
+    """Told the mesh's relief, no success at 0.6 confidence lands over 5 px off.
 
     The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
     allows a limb arc, so the model emits the blob alone.  The blob's covariance carries
-    the relief.  Over 25 noise draws the population's highest confidence is 0.51 and its
-    farthest success is 5.37 px off.
+    the relief.  Over 25 noise draws the population's highest confidence is 0.51.  Its
+    farthest success is 5.37 px off, at 0.40 confidence.
     """
     wrong = [
         int(row.value)

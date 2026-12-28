@@ -443,9 +443,9 @@ a regression test, and each also shows where the veto's coverage ends:
   scene states the mesh's relief, the body model emits the blob alone, and no
   success reaches 0.6 confidence. When the scene does not state the relief, the
   navigator reads the body definitions' 3.5 km, under half the mesh's relief. Then
-  the veto declines 3 of 325 frames over 25 draws. Seed 10 ends a disc-carried
-  success 7.2 to 7.4 px off at 0.72 to 0.87 confidence on every draw, and the test
-  bounds the disc- and limb-carried successes at 9.0 px. When a body definition
+  the veto declines 3 of 325 frames over 25 draws. On every draw, seed 10 ends a
+  disc-carried success 7.2 to 7.4 px off at 0.72 to 0.87 confidence. The test bounds
+  the disc- and limb-carried successes at 9.0 px. When a body definition
   understates a body's relief this much, those frames report too small a sigma.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
