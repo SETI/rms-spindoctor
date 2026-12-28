@@ -1846,8 +1846,8 @@ recovers the same offset as the full ensemble.
    * - ``planted_offset_irregular``
      - full ensemble (mesh, predicted as an ellipsoid)
      - (1.43, -0.61) px
-     - (-0.63, -1.14) px
-     - 2.12 px
+     - (-0.73, -0.88) px
+     - 2.17 px
    * - ``planted_offset_blob``
      - BodyBlobNav
      - (1.43, -0.61) px
@@ -1989,36 +1989,37 @@ on the resolved sphere:
    * - 30
      - success
      - 0.06 px
-     - 0.82
+     - 0.81
      - BodyDiscCorrelateNav
    * - 60
      - success
-     - 0.02 px
-     - 0.82
+     - 0.03 px
+     - 0.99
      - BodyDiscCorrelateNav
    * - 90
      - success
-     - 0.04 px
-     - 0.81
+     - 0.06 px
+     - 0.99
      - BodyDiscCorrelateNav
    * - 120
      - success
-     - 0.47 px
-     - 0.76
+     - 0.54 px
+     - 0.77
      - BodyLimbNav
    * - 150
      - success
-     - 0.76 px
+     - 0.79 px
      - 0.73
      - BodyLimbNav
 
-The resolved body navigates to success at every phase (2026-12-15 measurement, the
+The resolved body navigates to success at every phase (2026-12-28 measurement, the
 scene's own noise draw). From 0 to 90 deg the disc correlation carries the frame and
-recovers the planted offset to within 0.06 px, including zero phase, where the blob
+recovers the planted offset to within 0.07 px, including zero phase, where the blob
 centroid agrees but its 0.40 structural cap keeps it the secondary. At 120 and 150 deg
 too little of the disc is lit for the navigator to emit a disc feature, and the limb fit
-alone answers: 0.47 px off at 120 deg and 0.76 px off at 150 deg. The confidence eases
-from 0.84 to 0.73 as the lit fraction shrinks.
+alone answers: 0.54 px off at 120 deg and 0.79 px off at 150 deg. The confidence is 0.81
+to 0.99 while the disc carries the frame, and 0.73 to 0.77 when the limb fit answers
+alone.
 
 .. _simulator_report_limb_bias:
 

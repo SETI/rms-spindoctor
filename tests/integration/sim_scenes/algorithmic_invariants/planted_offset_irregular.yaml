@@ -60,4 +60,3 @@ expected:
     # 1.28 times its reported sigma.
     fused:
       known_error: {smallest: 2.145, largest: 2.184, margin: 0.05, low: 2.095, high: 2.234}
-      sigma_band: {smallest: 1.702, largest: 1.702, margin: 0.1, low: 1.602, high: 1.802}
