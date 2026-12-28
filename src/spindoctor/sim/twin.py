@@ -971,6 +971,7 @@ def build_twin_scene(
                     config=config,
                     catalog_longitude_deg=plane.catalog_longitude_deg,
                     light_time_s=plane.light_time_s,
+                    height_shift=plane.height_shift(),
                 )
                 factors = brightness.factors
                 ring_reasons = brightness.reasons
@@ -989,6 +990,7 @@ def build_twin_scene(
                 catalog_longitude_deg=plane.catalog_longitude_deg,
                 light_time_s=plane.light_time_s,
                 shadow_radii_km=shadow_km,
+                height_shift=plane.height_shift(),
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features

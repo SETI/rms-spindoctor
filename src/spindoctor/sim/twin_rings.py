@@ -40,6 +40,7 @@ import numpy as np
 from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.sim.shared.ring_layout import ring_height_shift
 from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
 
@@ -194,6 +195,19 @@ class RingPlane:
     node_deg: float
     catalog_longitude_deg: float = 0.0
     light_time_s: float = 0.0
+
+    def height_shift(self) -> tuple[float, float]:
+        """How a height above the plane shows as a radius in the twin's view, per km.
+
+        A twin is drawn in perspective, from the planet's range
+        (:func:`~spindoctor.sim.shared.ring_layout.ring_height_shift`).
+
+        Returns:
+            ``(p, q)``: a height ``z`` at longitude ``lam`` and radius ``r`` shows at a
+            radius larger by ``z * (p * sin(lam) + q * r)``, all in km.  An edge-on view
+            gives ``(0, 0)``.
+        """
+        return ring_height_shift(self.opening_deg, self.range_km)
 
 
 def ring_plane_geometry(
@@ -459,27 +473,47 @@ class _Band:
         )
 
 
-def _orbit_reach_km(orbit: Mapping[str, Any], sigma_km: float) -> float:
+def _orbit_reach_km(
+    orbit: Mapping[str, Any], sigma_km: float, *, height_shift: tuple[float, float]
+) -> float:
     """How far an edge's drawn radius can stray from its base semimajor axis, in km.
 
     Parameters:
         orbit: The edge's ``orbit`` block in km.
         sigma_km: The edge's declared uncertainty in ``a``.
+        height_shift: The view's ``(p, q)`` (:meth:`RingPlane.height_shift`).  The renderer
+            shows an inclination mode's height ``z`` at a radius larger by
+            ``z * (p * sin(lam) + q * r)``.
 
     Returns:
         The sum of the eccentric term ``a e``, the amplitudes of every radial mode, and
-        the uncertainty, in km.
+        the uncertainty, in km, plus the largest radial shift of the edge's height.  That
+        shift is the sum of its inclination amplitudes times ``|p| + |q| r``, with ``r``
+        the semimajor axis plus the radial terms.
     """
     modes = orbit.get('modes') or ()
-    return (
-        abs(float(orbit.get('ae_km') or 0.0))
-        + sum(abs(float(mode['amp_km'])) for mode in modes)
-        + sigma_km
+    radial = abs(float(orbit.get('ae_km') or 0.0)) + sum(
+        abs(float(mode['amp_km'])) for mode in modes
     )
+    heights = sum(abs(float(mode['amp_km'])) for mode in orbit.get('inclination_modes') or ())
+    to_radius, per_radius = height_shift
+    shift = heights * (abs(to_radius) + abs(per_radius) * (float(orbit['a_km']) + radial))
+    return radial + shift + sigma_km
 
 
-def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
-    """The catalog's gaps and ringlets that have both edges, as bands to read the table by."""
+def _two_sided_bands(
+    features: Sequence[dict[str, Any]], *, height_shift: tuple[float, float]
+) -> list[_Band]:
+    """The catalog's gaps and ringlets that have both edges, as bands to read the table by.
+
+    Parameters:
+        features: The catalog's features.
+        height_shift: The view's ``(p, q)``, which turns an edge's height into a radial
+            shift (:meth:`RingPlane.height_shift`).
+
+    Returns:
+        The bands, each with its parent.
+    """
     bands: list[_Band] = []
     for feature in features:
         outer = feature.get('outer_orbit')
@@ -492,8 +526,12 @@ def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
                 feature=feature,
                 inner=float(feature['orbit']['a_km']),
                 outer=float(outer['a_km']),
-                reach_inner=_orbit_reach_km(feature['orbit'], float(sigma.get('sigma_a_km', 0.0))),
-                reach_outer=_orbit_reach_km(outer, float(sigma_outer)),
+                reach_inner=_orbit_reach_km(
+                    feature['orbit'],
+                    float(sigma.get('sigma_a_km', 0.0)),
+                    height_shift=height_shift,
+                ),
+                reach_outer=_orbit_reach_km(outer, float(sigma_outer), height_shift=height_shift),
             )
         )
     _assign_parents(bands)
@@ -1004,6 +1042,7 @@ def ring_features_for_view(
     catalog_longitude_deg: float = 0.0,
     light_time_s: float = 0.0,
     shadow_radii_km: tuple[float, float] | None = None,
+    height_shift: tuple[float, float] = (0.0, 0.0),
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets and catalog features.
 
@@ -1046,6 +1085,9 @@ def ring_features_for_view(
             None, the default, when the planet is not in view.  The features cover the
             radii from the widened view to this span, widened by a quarter of its width
             plus 200 km, so that the rings cast their shadow on the planet.
+        height_shift: The view's ``(p, q)`` (:meth:`RingPlane.height_shift`).  The renderer
+            shows an inclination mode's height as a radial shift, which widens the
+            reach of the edge.  The default of ``(0, 0)`` leaves the heights out.
 
     Returns:
         The features, the scene's ring epoch, the notes, and the regions that shape the
@@ -1089,7 +1131,7 @@ def ring_features_for_view(
     # drawn, and its window reaches into the B ring.
     bands = [
         band
-        for band in _two_sided_bands(catalog_features)
+        for band in _two_sided_bands(catalog_features, height_shift=height_shift)
         if _region_at(0.5 * (band.inner + band.outer)) in factors
     ]
     table = profile.tau.copy()

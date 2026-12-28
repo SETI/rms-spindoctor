@@ -40,8 +40,10 @@ from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_ro
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
+    RingPlane,
     _assign_parents,
     _Band,
+    _orbit_reach_km,
     _read_bands,
     _ringlet_albedos,
     fit_ring_plane,
@@ -581,6 +583,23 @@ def test_each_side_of_a_gap_keeps_its_own_level_up_to_the_edge(
         radius, tau, np.full(radius.size, 0.5), [band]
     )
     assert float(np.interp(radius_km, stepped, filled)) == pytest.approx(level)
+
+
+def test_an_edges_reach_holds_its_height_as_the_view_shows_it() -> None:
+    """At a 5 degree opening from 1e6 km, the Strange ringlet's 7.44 km height reaches 95 km.
+
+    The renderer shows a height ``z`` at a radius larger by ``z * (p * sin(lam) + q * r)``,
+    with ``p = cot(5 deg)`` and ``q = 1 / (1e6 km * sin(5 deg))``.
+    """
+    plane = RingPlane(
+        planet='SATURN', center_v=0.0, center_u=0.0, range_km=1.0e6, opening_deg=5.0,
+        node_deg=0.0,
+    )  # fmt: skip
+    orbit = {'a_km': 117907.04, 'inclination_modes': [{'m': 1, 'amp_km': 7.44}]}
+    sin_b = math.sin(math.radians(5.0))
+    expected = 7.44 * (math.cos(math.radians(5.0)) / sin_b + 117907.04 / (1.0e6 * sin_b))
+    reach = _orbit_reach_km(orbit, 0.0, height_shift=plane.height_shift())
+    assert reach == pytest.approx(expected, rel=1e-12)
 
 
 def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> None:

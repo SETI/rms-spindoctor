@@ -497,6 +497,7 @@ def _draw_basis(
     config: Config,
     catalog_longitude_deg: float,
     light_time_s: float,
+    height_shift: tuple[float, float],
 ) -> _FitBasis:
     """Draw the models and read the frame that every pass of one brightness fit shares.
 
@@ -513,6 +514,8 @@ def _draw_basis(
         catalog_longitude_deg: The longitude of the scene's origin in the catalog's frame,
             in degrees.
         light_time_s: The light time from the rings to the camera, in seconds.
+        height_shift: The view's ``(p, q)``, which turns an edge's height into a radial
+            shift (:meth:`~spindoctor.sim.twin_rings.RingPlane.height_shift`).
 
     Returns:
         The basis of the fit.
@@ -524,6 +527,7 @@ def _draw_basis(
         config=config,
         catalog_longitude_deg=catalog_longitude_deg,
         light_time_s=light_time_s,
+        height_shift=height_shift,
     )
     model_every = _model_scene(scene, {'features': every.features}, every.ring_epoch)
     every_rings, _meta = render_navigated_frame(model_every, obs)
@@ -567,6 +571,7 @@ def _fit_pass(
     config: Config,
     catalog_longitude_deg: float = 0.0,
     light_time_s: float = 0.0,
+    height_shift: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[RingBrightness, tuple[str, ...]]:
     """Fit each region's brightness factor on the real frame, with a model of those regions.
 
@@ -588,6 +593,9 @@ def _fit_pass(
         light_time_s: The light time from the rings to the camera, in seconds.  It
             advances the model's orbits to the light's departure from the rings.  The
             default is 0.
+        height_shift: The view's ``(p, q)``, which turns an edge's height into a radial
+            shift (:meth:`~spindoctor.sim.twin_rings.RingPlane.height_shift`).  The
+            default of ``(0, 0)`` leaves the heights out.
 
     Returns:
         The factors, the reasons, the clean pixel counts, and the regions that shape the
@@ -604,6 +612,7 @@ def _fit_pass(
             config=config,
             catalog_longitude_deg=catalog_longitude_deg,
             light_time_s=light_time_s,
+            height_shift=height_shift,
         )
         with_rings, _meta = render_navigated_frame(
             _model_scene(scene, {'features': built.features}, built.ring_epoch), obs
@@ -695,6 +704,7 @@ def measure_ring_factors(
     config: Config,
     catalog_longitude_deg: float = 0.0,
     light_time_s: float = 0.0,
+    height_shift: tuple[float, float] = (0.0, 0.0),
 ) -> RingBrightness:
     """Measure each region's brightness factor on the real frame, through the twin's scene.
 
@@ -732,6 +742,9 @@ def measure_ring_factors(
         light_time_s: The light time from the rings to the camera, in seconds.  It
             advances the model's orbits to the light's departure from the rings.  The
             default is 0.
+        height_shift: The view's ``(p, q)``, which turns an edge's height into a radial
+            shift (:meth:`~spindoctor.sim.twin_rings.RingPlane.height_shift`).  The
+            default of ``(0, 0)`` leaves the heights out.
 
     Returns:
         The factors, the reasons, and the clean pixel counts.
@@ -754,6 +767,7 @@ def measure_ring_factors(
         config=config,
         catalog_longitude_deg=catalog_longitude_deg,
         light_time_s=light_time_s,
+        height_shift=height_shift,
     )
 
     def fit(regions: Sequence[str]) -> tuple[RingBrightness, tuple[str, ...]]:
@@ -768,6 +782,7 @@ def measure_ring_factors(
             config=config,
             catalog_longitude_deg=catalog_longitude_deg,
             light_time_s=light_time_s,
+            height_shift=height_shift,
         )
 
     first, shaping = fit(tuple(SATURN_RING_REGIONS))

@@ -1346,7 +1346,10 @@ def _stub_saturn_twin(
         twin,
         'observed_ring_plane',
         lambda *a, **k: SimpleNamespace(
-            planet='SATURN', catalog_longitude_deg=0.0, light_time_s=light_time_s
+            planet='SATURN',
+            catalog_longitude_deg=0.0,
+            light_time_s=light_time_s,
+            height_shift=lambda: (0.0, 0.0),
         ),
     )
     monkeypatch.setattr(
