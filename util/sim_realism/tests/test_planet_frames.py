@@ -165,6 +165,16 @@ def test_the_committed_windows_include_the_new_horizons_jupiter_flyby() -> None:
     assert epoch_in_windows('NHLORRI', '2007-02-28T00:00:00', spice_windows())
 
 
+def test_the_committed_windows_include_the_galileo_callisto_orbit_frames() -> None:
+    """The Galileo window of 2001 May 25 and 26 holds the Callisto flyby frames."""
+    assert epoch_in_windows('GOSSI', '2001-05-25T12:00:00', spice_windows())
+
+
+def test_the_committed_windows_leave_out_the_galileo_april_2001_frames() -> None:
+    """The frames of 2001 April 23 fail on missing pointing."""
+    assert not epoch_in_windows('GOSSI', '2001-04-23T12:00:00', spice_windows())
+
+
 def test_a_frame_in_window_with_an_exposure_and_a_calibration_is_usable() -> None:
     """A frame that meets every rule has no reason to be left out."""
     assert unusable_reason(_frame(), _WINDOWS) is None

@@ -1595,7 +1595,7 @@ list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11, and 17,213 o
 meet the geometry rules of the frame selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees
 of phase. The frame selection reads the usable epochs of the SPICE kernel set from the
 table ``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from
-1999-01-09 to 2017-09-14. The window rests on a sample of 129 frames of both cameras, 110
+1999-01-09 to 2017-09-14. The window rests on a sample of 141 frames of both cameras, 110
 of them from the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read
 with a backplane of its target, and none failed.
 
