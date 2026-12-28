@@ -59,7 +59,6 @@ import math
 import multiprocessing
 import os
 from collections import defaultdict
-from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -82,6 +81,7 @@ from util.vgiss_dn_scale.measure_sky import (
     _scale_table,
     dark_patches,
     sigma_from_pair_variance,
+    tercile_bins,
     usable_mask,
 )
 
@@ -278,18 +278,19 @@ def _line(x: list[float], y: list[float]) -> dict[str, float]:
 
 
 def _terciles(level: list[float], values: dict[str, list[float]]) -> list[dict[str, Any]]:
-    """The medians of each list of values in three bins of the raw level."""
-    edges = np.percentile(level, [0, 100 / 3, 200 / 3, 100])
-    bins = []
-    for low, high in pairwise(edges):
-        chosen = [i for i, lv in enumerate(level) if low <= lv <= high]
-        bins.append(
-            {
-                'level_dn_range': [float(low), float(high)],
-                **{k: _median([v[i] for i in chosen]) for k, v in values.items()},
-            }
-        )
-    return bins
+    """The count and the medians of each list of values in three disjoint bins of the raw level.
+
+    The bins are those of ``measure_sky.py``'s :func:`tercile_bins`; an empty bin's medians are
+    None.
+    """
+    return [
+        {
+            'level_dn_range': [low, high],
+            'count': len(chosen),
+            **{k: _median([v[i] for i in chosen]) if chosen else None for k, v in values.items()},
+        }
+        for low, high, chosen in tercile_bins(level)
+    ]
 
 
 def _pair_summary(pairs: list[dict[str, Any]]) -> dict[str, Any]:

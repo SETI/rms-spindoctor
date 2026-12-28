@@ -472,9 +472,7 @@ def banding_summary(profiles: list[np.ndarray]) -> dict[str, Any]:
     line = (freq >= LINE_BAND[0]) & (freq <= LINE_BAND[1])
     count = len(profiles)
     floor = float(np.median(power[reference]) / averaged_power_median_fraction(count))
-    coherent_floor = float(
-        np.median(coherent_power[reference]) / averaged_power_median_fraction(1)
-    )
+    coherent_floor = float(np.median(coherent_power[reference]) / averaged_power_median_fraction(1))
     peak = int(np.flatnonzero(line)[np.argmax(power[line])])
     coherent_peak = int(np.flatnonzero(line)[np.argmax(coherent_power[line])])
     excess = max(float(power[peak]) - floor, 0.0)

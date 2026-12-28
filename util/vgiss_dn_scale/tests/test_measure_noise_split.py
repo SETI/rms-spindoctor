@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from util.vgiss_dn_scale.measure_noise_split import (
+    _terciles,
     pair_sigmas,
     pattern_correlation,
     raw_and_calibrated,
@@ -86,3 +87,10 @@ def test_a_calibration_that_removes_the_pattern_lowers_the_calibrated_noise() ->
     var_calibrated = result['var_calibrated'] / 2.0 - 1.0 / 12.0
     assert np.sqrt(var_calibrated) == pytest.approx(_NOISE, rel=0.05)
     assert result['var_raw'] > result['var_calibrated'] * 1.4
+
+
+def test_the_level_terciles_hold_each_frame_once() -> None:
+    """Quantized levels tied with a bin edge are counted in one bin, not two."""
+    level = [10.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0]
+    bins = _terciles(level, {'raw_dn': [0.5] * len(level)})
+    assert [b['count'] for b in bins] == [3, 5, 4]
