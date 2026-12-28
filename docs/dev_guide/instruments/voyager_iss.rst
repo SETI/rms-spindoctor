@@ -2393,12 +2393,12 @@ in a nearly straight arc, and when too little of the lit limb lies clear of satu
 pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised an error because the
 kernel set has no pointing of the spacecraft at their time. Of the 1,119 frames measured,
 493 failed the limb fit. The moon test looks up each satellite at two times: when the
-frame's light arrives, for a moon in front of the disc, and one light time earlier, for a
-moon's shadow. In all 1,119 measured frames the kernels give every satellite's position at
-both times. A frame's phase is the mean over the pixels kept by its fit. Among the frames
-that meet the limits, it differs from the summary table's phase at the planet's center by
--0.3 to 4.4 degrees for Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by
--0.3 to 1.4 for Neptune.
+frame's light arrives, for a moon in front of the disc, and when that light left the
+planet, one planet-to-spacecraft light time earlier, for a moon's shadow. In all 1,119
+measured frames the kernels give every satellite's position at both times. A frame's phase
+is the mean over the pixels kept by its fit. Among the frames that meet the limits, it
+differs from the summary table's phase at the planet's center by -0.3 to 4.4 degrees for
+Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for Neptune.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
@@ -2408,7 +2408,8 @@ The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter desc
 of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 460 nm,
 ``BLUE`` 480 nm, ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS``
 619 nm. Only the two wide-angle cameras carry ``CH4_JS``. Each camera that carries a
-filter has the same center wavelength for it, on both spacecraft.
+filter has the same center wavelength for it, on both spacecraft, so each curve pools the
+frames of every camera that carries its filter.
 
 Image library and test coverage
 ===============================

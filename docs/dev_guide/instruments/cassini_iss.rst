@@ -1642,17 +1642,17 @@ Each camera and filter combination is a group of its own, because the passbands 
 cameras differ. The measurement reads the calibrated product, which the archive holds in
 its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
 file name. The calibrated product is in I/F, made by CISSCAL, and stores 0 at a missing
-pixel. Saturated pixels come from the raw product, each with the four pixels beside it. A
-12-bit frame (``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored, and a frame of 8-bit
-values (``TABLE``) is first decoded to 12-bit DN through the camera's inverse lookup
-table. A pixel is saturated at or above the level that the raw camera block gives for its
-frame's gain state (above). The frames measured are at 12 and 29 e-/DN, where that level
-is 4095 DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so a bright pixel
-wraps around to a low value, and the frame selection leaves the frame out. The nine
-broadband groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of
-the narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and
-``CL1+VIO`` of the wide-angle camera. The narrow-band, methane, polarizing, and infrared
-combinations are not measured.
+pixel. Saturated pixels are found in the raw product, and each is grown into the four
+pixels beside it. A 12-bit frame (``DATA_CONVERSION_TYPE`` ``12BIT``) is read as stored,
+and a frame of 8-bit values (``TABLE``) is first decoded to 12-bit DN through the camera's
+inverse lookup table. A pixel is saturated at or above the level given by the raw camera
+block for the frame's gain state (above). The frames measured are at 12 and 29 e-/DN,
+where that level is 4095 DN. An ``8LSB`` frame keeps only the low 8 bits of each value, so
+a bright pixel wraps around to a low value, and the frame selection leaves the frame out.
+The nine broadband groups are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and
+``CL1+CL2`` of the narrow-angle camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``,
+``CL1+CL2``, and ``CL1+VIO`` of the wide-angle camera. The narrow-band, methane,
+polarizing, and infrared combinations are not measured.
 
 All 838 frames measured were read, and 323 of them failed the limb fit. At each group's
 exponent, 358 of the wide-angle frames keep fewer than 1,500 sampled pixels. In the 131
@@ -1661,12 +1661,14 @@ at the planet's center by -0.02 to 0.26 degrees (median 0.13). In the 101 frames
 curves, the limb margin is 3.0 pixels. Six groups give a curve: the narrow-angle
 ``BL1+CL2`` and ``CL1+GRN``, and the wide-angle ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and
 ``CL1+VIO``. The other three have no curve, because no frame of theirs below 120 degrees
-gives a free exponent. The phases in this list are those of the summary tables.
+gives a free exponent. Every frame is first fitted at a starting exponent of 0.85, and
+this list gives the result of that fit. The phases in the list are those of the summary
+tables.
 
-- narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. At the
-  exponent 0.85, 41 fail the limb fit, 3 keep fewer than 1,500 sampled pixels, and 5 meet
-  the frame limits.
-- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. At 0.85, 43 fail the limb
+- narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. Of
+  these, 41 fail the limb fit, 3 keep fewer than 1,500 sampled pixels, and 5 meet the
+  frame limits.
+- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. Of these, 43 fail the limb
   fit, 20 the residual limit (6 of them also the limb margin), and 2 the pixel count.
 - wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which fail the limb
   fit.
