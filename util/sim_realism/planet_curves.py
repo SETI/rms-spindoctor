@@ -4,7 +4,7 @@
 :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the exponent
 from the frames' free fits, the coefficient of each bin from its first 5 usable frames,
 and the longest run of bins that each have at least 3 usable frames.  :func:`group_record`
-writes one group's curve, or the reason it has none, with the frames behind it.  The
+writes one group's curve, or why it has no curve, with the frames behind it.  The
 frames and their phase bins are chosen in ``planet_frames``.
 """
 
@@ -96,11 +96,11 @@ class Curve:
     """A measured Minnaert curve of one planet in one passband.
 
     Attributes:
-        k: The exponent, to 2 decimals.  It is the median free exponent of the frames
-            that are below :data:`FREE_K_MAX_PHASE_DEG`, have a positive free exponent,
-            span at least :data:`FREE_K_MIN_SPAN` in ``ln(mu0 mu)``, and keep at least
-            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels in the free
-            fit.
+        k: The exponent, to 2 decimals.  It is the median free exponent of the frames that
+            are below 120 degrees of phase (:data:`FREE_K_MAX_PHASE_DEG`), have a positive
+            free exponent, span at least 1 in ``ln(mu0 mu)`` (:data:`FREE_K_MIN_SPAN`),
+            and keep at least 1,500 pixels in the free fit
+            (:data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS`).
         k_frames: How many frames gave the exponent.
         k_spread: The 16th and 84th percentiles of those frames' exponents.
         bins: The bins of the longest run.
@@ -166,7 +166,7 @@ def _gap_s(a: CurveFrame, b: CurveFrame) -> float:
 
 
 def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[CurveFrame]:
-    """Take up to :data:`PICKS_PER_BIN` frames of a bin, in rank order, spaced in time.
+    """Take up to 5 frames of a bin (:data:`PICKS_PER_BIN`) in rank order, spaced in time.
 
     Parameters:
         items: The bin's usable frames in rank order.
@@ -174,8 +174,8 @@ def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[C
 
     Returns:
         The frames taken first, each at least ``min_spacing_s`` from every frame taken
-        before it, and then, while the bin has a vacancy, the frames that were within the
-        spacing, the one farthest in time from the taken frames first.
+        before it.  Then, while the bin has a vacancy, the frames that were within the
+        spacing, farthest in time from the taken frames first.
     """
     taken: list[CurveFrame] = []
     waiting: list[CurveFrame] = []
@@ -236,7 +236,7 @@ def _fits_at(frames: Sequence[CurveFrame], k: float) -> tuple[dict[str, FrameFit
 def _bin_members(
     frames: Sequence[CurveFrame], fits: Mapping[str, FrameFit], min_spacing_s: float
 ) -> dict[int, list[CurveFrame]]:
-    """The frames each phase bin takes, by the measured phase of their fits.
+    """The frames taken by each phase bin, by the measured phase of their fits.
 
     A bin's frames come in rank order.  Each frame's rank is counted within the bin in
     which it was ranked.  Frames of equal rank from different bins are therefore taken in
@@ -263,26 +263,27 @@ def build_curve(
     The exponent is read first.  Each frame is fitted at ``initial_k``.  A frame that
     meets the frame limits there (see
     :func:`~util.sim_realism.disc_profile.frame_limit_reason`) gives its free exponent
-    when its phase is below :data:`FREE_K_MAX_PHASE_DEG`, its free fit keeps at least
-    :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels, its span of
-    ``ln(mu0 mu)`` is at least :data:`FREE_K_MIN_SPAN`, and its free exponent is
-    positive.  The curve's exponent is the median of these free exponents.  Every frame is
-    then fitted at that exponent, and a frame that fails the limits there is left out.
+    when its phase is below 120 degrees (:data:`FREE_K_MAX_PHASE_DEG`), its free fit keeps
+    at least 1,500 pixels (:data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS`), its
+    span of ``ln(mu0 mu)`` is at least 1 (:data:`FREE_K_MIN_SPAN`), and its free exponent
+    is positive.  The curve's exponent is the median of these free exponents.  Every frame
+    is then fitted at that exponent, and a frame that fails the limits there is left out.
 
     A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
-    and that phase sets its bin.  The first :data:`PICKS_PER_BIN` usable frames of a bin,
-    in rank order, give the bin's coefficient, the median of their coefficients.  Frames
-    of equal rank are taken in the order of the bins in which they were ranked, then of
-    their identifiers.  A bin's frames are at least ``min_spacing_s`` apart in time when
-    enough of them are.  A frame too close to an earlier taken frame waits.  The waiting
-    frames fill any vacancies, farthest in time from the taken frames first.
+    and that phase sets its bin.  The first 5 usable frames of a bin
+    (:data:`PICKS_PER_BIN`), in rank order, give the bin's coefficient, the median of
+    their coefficients.  Frames of equal rank are taken in the order of the bins in which
+    they were ranked, then of their identifiers.  A bin's frames are at least
+    ``min_spacing_s`` apart in time when enough of them are.  A frame too close to an
+    earlier taken frame waits.  The waiting frames fill any vacancies, farthest in time
+    from the taken frames first.
 
-    A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
-    consecutive bins that have them.  The frames of a run that spans less than
-    :data:`MIN_RANGE_DEG` of phase do not fit a phase dependence, so the run is pooled
-    into one bin.  The edges of that bin are the smallest and largest phase of its frames,
-    rounded outward to 0.1 degree, and widened by 0.1 degree on each side when they
-    coincide.
+    A bin needs 3 frames (:data:`MIN_FRAMES_PER_BIN`), and the curve takes the longest run
+    of consecutive bins that have them.  The frames of a run that spans less than 15
+    degrees of phase (:data:`MIN_RANGE_DEG`) do not fit a phase dependence, so the run is
+    pooled into one bin.  The edges of that bin are the smallest and largest phase of its
+    frames, rounded outward to 0.1 degree, and widened by 0.1 degree on each side when
+    they coincide.
 
     Parameters:
         frames: The measured frames.  A frame listed again under one image identifier
@@ -379,7 +380,7 @@ def group_record(
     initial_k: float = 0.85,
     min_spacing_s: float = PICK_SPACING_S,
 ) -> dict[str, Any]:
-    """The record of one group's measurement: its curve, or the reason it has none.
+    """The record of one group's measurement: its curve, or why it has no curve.
 
     Parameters:
         frames: The measured frames that gave pixels, as :func:`build_curve` takes them.
@@ -394,7 +395,7 @@ def group_record(
         key of :data:`NO_CURVE_REASONS`), ``exponent`` (the median free exponent, at which
         the frames would be fitted, or None when no frame gives one), and ``rejected``
         (each frame that fails the frame limits at that exponent, or at ``initial_k`` when
-        there is none, with the reason).  The identifiers are sorted.
+        no frame gives one, with the reason).  The identifiers are sorted.
     """
     attempted = sorted(set(attempted_ids))
     curve = build_curve(frames, initial_k=initial_k, min_spacing_s=min_spacing_s)

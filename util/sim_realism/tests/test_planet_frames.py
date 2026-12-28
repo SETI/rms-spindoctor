@@ -695,7 +695,7 @@ def test_a_galileo_frame_without_an_exposure_has_no_start_time(
 def test_a_galileo_frame_without_an_exposure_is_left_out_for_its_exposure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The empty start time does not make the reason the SPICE window."""
+    """The missing exposure is reported before the empty start time."""
     frame = _galileo_frame_without_an_exposure(monkeypatch, tmp_path)
     windows = {'GOSSI': [(datetime(1996, 1, 1), datetime(1996, 12, 31))]}
     assert unusable_reason(frame, windows) == 'no_exposure'
@@ -911,7 +911,7 @@ def test_a_voyager_frame_without_an_exposure_has_no_start_time(
 def test_a_voyager_frame_without_an_exposure_is_left_out_for_its_exposure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The empty start time does not make the reason the SPICE window."""
+    """The missing exposure is reported before the empty start time."""
     frame = _voyager_frame_without_an_exposure(monkeypatch)
     windows = {'VGISS': [(datetime(1989, 1, 1), datetime(1989, 12, 31))]}
     assert unusable_reason(frame, windows) == 'no_exposure'
@@ -1846,7 +1846,7 @@ def _measure_cassini(
     """Measure a 5 by 5 Cassini stand-in frame and record the selection's input.
 
     The raw product saturates at 1,500 DN, the level of a full frame at 95 electrons per
-    DN in the narrow angle camera, and its inverse lookup table gives 16 DN per 8-bit
+    DN in the narrow-angle camera, and its inverse lookup table gives 16 DN per 8-bit
     step.
 
     Parameters:

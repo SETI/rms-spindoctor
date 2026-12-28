@@ -530,8 +530,8 @@ def limb_shift(
     A missing pixel would read as a drop in brightness, so the samples of a profile that
     draw on one are left out.  A pixel that is not finite counts as missing and is set to
     0, so that it cannot spread through the smoothing.  The image is smoothed before it is
-    sampled.  A sample is left out when any pixel that it is interpolated from takes more
-    than 1 percent of its smoothed value from missing pixels.  Each level is the mean of
+    sampled.  A sample is left out when any pixel used to interpolate it takes more than
+    1 percent of its smoothed value from missing pixels.  Each level is the mean of
     the samples kept in its window, and a profile is skipped when none of its samples in a
     window is kept.  The steepest drop is sought among the samples at least 1 px from
     every one left out, and the samples each side of it must be among those too, so a drop
@@ -541,8 +541,10 @@ def limb_shift(
     profile is the terminator, so a limb point is taken only where the disc is lit.  When
     the lit part along the normal is narrower than the inner window, that window would lie
     on the night side.  The inner level is then the brightest sample between the limb and
-    the window's deep end.  A level is found wherever the image's crescent overlaps that
-    span, even when the crescent is narrower than the window or than the pointing error.
+    the window's deep end.  The inner level is therefore found whenever the image's
+    crescent overlaps the span from the limb to the window's deep end.  This holds even
+    when the crescent is narrower than the window, or narrower than the shift being
+    sought.
 
     Parameters:
         iof: The image.
@@ -684,8 +686,8 @@ class DiscPixels:
         n_disc: The number of pixels placed on the planet by the backplane.
         n_valid: The pixels that pass every mask.
         n_saturated: The planet pixels that are saturated.
-        inc: The incidence angle, in degrees, of every ``_DECIMATION``-th valid pixel
-            in each direction.
+        inc: The incidence angle, in degrees, of every third valid pixel in each
+            direction (``_DECIMATION``).
         em: Their emission angles, in degrees.
         phase: Their phase angles, in degrees.
         iof: Their I/F, from the image moved by the limb shift.

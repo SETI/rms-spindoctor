@@ -13,13 +13,14 @@ of reaching the full scale.  Its saturated pixels cannot be found, and
 :func:`read_cassini_frames` leaves it out, as the star photometry leaves it out.
 
 :func:`measure_cassini_frame` reads the calibrated product through ``ObsCassiniISS``.  It
-takes the saturated pixels from the raw product, in 12-bit DN: a ``12BIT`` frame as stored,
-and a ``TABLE`` frame through the inverse of the camera's 12-to-8-bit lookup table, which
-the calibration volume publishes.  A pixel is saturated at the frame's saturation level,
-which depends on the camera, the gain state, and the readout mode
-(``ObsCassiniISS.saturation_level``).  In a full frame at 95 electrons per DN the full well
-fills below the 12-bit ceiling, at 1,500 DN in the narrow angle camera and 1,150 DN in the
-wide angle camera.  At the other gain states the level is the 12-bit ceiling, 4,095 DN.
+takes the saturated pixels from the raw product, in 12-bit DN: a ``12BIT`` frame as
+stored, and a ``TABLE`` frame through the inverse of the camera's 12-to-8-bit lookup
+table, published in the calibration volume.  A pixel is saturated at the frame's
+saturation level, which depends on the camera, the gain state, and the readout mode
+(``ObsCassiniISS.saturation_level``).  In a full frame at 95 electrons per DN the full
+well fills below the 12-bit ceiling, at 1,500 DN in the narrow-angle camera and 1,150 DN
+in the wide-angle camera.  At the other gain states the level is the 12-bit ceiling, 4,095
+DN.
 """
 
 from __future__ import annotations
@@ -161,9 +162,9 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     The frame's calibrated product, in I/F, is read through ``ObsCassiniISS``.  The
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
     Pixels are masked where a moon could cover the disc or shadow it, and where the raw
-    product, in 12-bit DN, is at or above the frame's saturation level, dilated by one
-    pixel.  The pixels at the camera block's missing-data marker, 0 in the calibrated
-    product, are passed to the measurement as missing.
+    product, in 12-bit DN, is at or above the frame's saturation level, with that mask
+    dilated by one pixel.  The pixels at the camera block's missing-data marker, 0 in the
+    calibrated product, are passed to the measurement as missing.
 
     Parameters:
         frame: The frame, with its ``product`` path.

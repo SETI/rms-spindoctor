@@ -36,7 +36,7 @@ center.  A frame is one of three classes:
 A bin below 135 degrees takes whole-disc frames when it has 5 or more, and otherwise
 whole-disc and part-disc frames together.
 
-A frame also needs a stated exposure, a product the measurement can calibrate, and an
+A frame also needs a stated exposure, a product that can be calibrated to I/F, and an
 epoch inside the usable window of its mission's SPICE kernels
 (``util/cohort_curation/spice_coverage.json``).  A frame short of these is listed with the
 reason and is not counted.
@@ -122,7 +122,7 @@ BIN_EDGES_DEG = (
 """The phase bins of Saturn's curve, as edges in degrees."""
 
 PICKS_PER_BIN = 5
-"""The most frames a curve takes in one bin."""
+"""The most frames taken by a curve in one bin."""
 
 PICK_SPACING_S = 600.0
 """The least time, in seconds, between two frames picked in a bin, kept where the bin's
@@ -132,10 +132,10 @@ did.  Picks are taken in turn, and a frame within this time of an earlier pick i
 over.  A bin left short takes the frames passed over."""
 
 MIN_FRAMES_PER_BIN = 3
-"""The fewest usable frames a bin needs to belong to a curve."""
+"""The fewest usable frames needed for a bin to belong to a curve."""
 
 MAX_BACKUPS_PER_BIN = 25
-"""The most backup frames the ranked list of a bin carries after its picks."""
+"""The most backup frames listed for a bin after its picks."""
 
 MEASUREMENT_RULE = (
     'Each bin lists its picks first, then its backups in order of phase (ties by image '
@@ -344,10 +344,10 @@ def unusable_reason(
     Returns:
         ``'no_exposure'`` when the tables give a missing or non-positive exposure,
         ``'spice'`` when the epoch lies outside the kernels' usable window,
-        ``'raw_only'`` when the archive has no product the measurement can calibrate,
+        ``'raw_only'`` when the archive has no product that can be calibrated to I/F,
         ``'geometry'`` when the summary table does not match any of the frame classes, or
-        None.  The exposure is checked first, because the Voyager and Galileo readers
-        derive the start time from it and leave the time empty without one.
+        None.  The exposure is checked first, because a reader may derive the start time
+        from it and leave the time empty without one.
     """
     if frame.exposure_s is None or not frame.exposure_s > 0.0:
         return 'no_exposure'
