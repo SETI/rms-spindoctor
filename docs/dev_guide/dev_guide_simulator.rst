@@ -6954,7 +6954,9 @@ the measured regions alone and fits them again. This second pass reads the sky a
 omitted ones, because an omitted region lights the real frame. A region that fails the
 second pass is dropped, and its reason states that it failed in the second pass. There is
 no third pass. When the first pass does not measure any region, there is no second pass
-either.
+either. The second pass draws only the measured regions. It reuses the first pass's
+drawings of every region, of the planet alone, and of the blank sky, its radius map, and
+the real frame's clipped pixels, none of which depends on the regions fitted.
 
 **Known biases.**
 
