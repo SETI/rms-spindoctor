@@ -423,13 +423,13 @@ vgiss_1_wac:
     #   scattered light, give the top, at 5.8e-4 to 5.6e-3.
     # - The Io frame through the SODIUM filter (C1638927) lies at 9.1e-3 to 1.1e-2, 8.7 to
     #   10.7 DN.  Its sky brightens toward Io across the whole frame, so it is sky brightened by
-    #   Io's light, and the patches nearest Io lie higher still.
+    #   Io's light, and the patches nearest Io lie higher.
     # - The matched frames' sky lies at -3.1e-4 to just below 0.  No body or ring patch enters
     #   a darkest quarter, real or matched.
     # - The real patch levels leave one empty interval, 5.6e-3 to 9.1e-3, and the ceiling sits
     #   in it.  The brightened sky of C1638927 lies above it, as the halo sky around Rhea lies
-    #   above the coiss_calib_wac ceiling, so that frame pair keeps no real sky patch and is
-    #   dropped.  The other 8 pairs are compared.
+    #   above the coiss_calib_wac ceiling, so every real sky patch of that frame fails the test,
+    #   and the pair is dropped.  The other 8 pairs are compared.
     # A ceiling from 1.12e-2 up to the body material would compare C1638927's brightened sky
     # with its matched frame's dark sky instead.
     dark_sky_ceiling_if: 7.0e-3
@@ -1162,8 +1162,8 @@ vgiss_2_wac:
     #   4 patches lie at -1.0e-1, about -35 DN; the ceiling bounds a patch only from above, so
     #   they are kept and that pair is compared.  The top is the star frame C1036118, of
     #   0.18 s, whose sky of 1.7 to 2.0 DN is 2.7e-2 to 3.1e-2 in I/F.
-    # - The Neptune frame's real sky lies at 6.3e-4 to 6.5e-3.  Its real disc gives no patch to
-    #   the darkest quarter; its patches lie at 3.43e-1 and up.
+    # - The Neptune frame's real sky lies at 6.3e-4 to 6.5e-3.  Every darkest-quarter patch of
+    #   the real frame lies on the sky; its disc patches lie at 3.43e-1 and up.
     # - The matched frames' sky lies at 7.5e-5 to 3.9e-3.  On the matched Neptune frame, which
     #   centers a 1074-pixel disc, 73 of the 111 darkest-quarter patches lie on the disc, at
     #   3.63e-1 and up, and the other 38 on the sky.
