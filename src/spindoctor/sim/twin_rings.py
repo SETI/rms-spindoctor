@@ -787,8 +787,9 @@ def _bands_with_depth(
 
 def _ringlet_albedos(
     profile: TauProfile,
-    filled: NDArrayFloatType,
-    filled_albedo: NDArrayFloatType,
+    radius: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
     bands: Sequence[_Band],
 ) -> tuple[dict[int, float], list[_Band]]:
     """The albedo each ringlet is drawn with, before its region's factor.
@@ -796,16 +797,19 @@ def _ringlet_albedos(
     The renderer gives a radius the mean of the albedos of the features there, weighted by
     their optical depths, and a gap takes away optical depth but none of that weight.
     The weight under a ringlet is therefore that of its region's sheets, at the depth and
-    albedo of the table with each cluster's sheet in place, and of every ringlet around
-    it, whatever gaps lie around it.  The ringlet's albedo is chosen so that the mean at
-    its center is the table's albedo over the ringlet, or the region's albedo where the
-    table is dark there.  When the table is too dark over a ringlet for any albedo of its
-    own to bring the mean down to it, the ringlet is drawn with an albedo of 0.
+    albedo they are drawn with, and of every ringlet around it, whatever gaps lie around
+    it.  The sheets' albedo steps at each end of a gap's interior
+    (:func:`_with_albedo_steps`), so a ringlet beside a gap's edge reads the albedo
+    outside the gap.  The ringlet's albedo is chosen so that the mean at its center is the
+    table's albedo over the ringlet, or the region's albedo where the table is dark there.
+    When the table is too dark over a ringlet for any albedo of its own to bring the mean
+    down to it, the ringlet is drawn with an albedo of 0.
 
     Parameters:
-        profile: The packaged table, whose radii and region albedos are read.
-        filled: The table's optical depth with each cluster's sheet in place.
-        filled_albedo: The table's albedo with each cluster's sheet in place.
+        profile: The packaged table, whose region albedos are read.
+        radius: The sheets' radii, in km, as :func:`_with_albedo_steps` returns them.
+        tau: The sheets' optical depth at those radii.
+        albedo: The sheets' albedo at those radii.
         bands: The bands drawn, each with its ``tau`` and parent.
 
     Returns:
@@ -818,8 +822,8 @@ def _ringlet_albedos(
     # Outer ringlets first, so that a nested one reads the albedo of each ringlet around it.
     for band in sorted(ringlets, key=_outer_first):
         center = 0.5 * (band.inner + band.outer)
-        weight = float(np.interp(center, profile.radius_km, filled))
-        weighted = float(np.interp(center, profile.radius_km, filled * filled_albedo))
+        weight = float(np.interp(center, radius, tau))
+        weighted = float(np.interp(center, radius, tau * albedo))
         holder = band.parent
         while holder is not None:
             if holder.feature['kind'] == 'ringlet':
@@ -1125,7 +1129,7 @@ def ring_features_for_view(
         if sheets:
             shaping.add(region)
         drawn.extend(sheets)
-    ringlet_albedos, dark = _ringlet_albedos(profile, filled, filled_albedo, bands)
+    ringlet_albedos, dark = _ringlet_albedos(profile, *stepped, bands)
     for band in dark:
         center = 0.5 * (band.inner + band.outer)
         if wanted[0] <= center <= wanted[1]:

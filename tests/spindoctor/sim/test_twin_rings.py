@@ -10,6 +10,7 @@ import importlib.util
 import math
 import os
 import sys
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
@@ -29,6 +30,7 @@ from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.ring_catalog import CatalogRings, catalog_ring_features
 from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
@@ -563,7 +565,7 @@ def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> Non
         feature={'kind': 'ringlet', 'tau': 0.1}, inner=100400.0, outer=100500.0,
         reach_inner=0.0, reach_outer=0.0, albedo=0.05,
     )  # fmt: skip
-    albedos, dark = _ringlet_albedos(profile, filled, filled_albedo, [ringlet])
+    albedos, dark = _ringlet_albedos(profile, profile.radius_km, filled, filled_albedo, [ringlet])
     assert albedos[id(ringlet)] == 0.0
     assert dark == [ringlet]
 
@@ -598,6 +600,7 @@ def test_coincident_ringlets_each_take_an_albedo() -> None:
     _assign_parents(bands)
     albedos, _dark = _ringlet_albedos(
         profile,
+        profile.radius_km,
         np.ones(profile.radius_km.size),
         np.full(profile.radius_km.size, 0.5),
         bands,
@@ -654,6 +657,38 @@ def test_a_ringlet_nested_in_a_gap_is_drawn_at_the_tables_albedo() -> None:
         np.sum(profile.tau[inside] * profile.albedo[inside]) / np.sum(profile.tau[inside])
     )
     composed = _rendered_albedo(rings.features, 0.5 * (inner + outer))
+    assert composed == pytest.approx(expected, rel=1e-4)
+
+
+def test_a_ringlet_beside_a_gaps_edge_is_drawn_at_the_tables_albedo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A ringlet just outside the Encke gap composes to the table's albedo over it.
+
+    The sheet under the ringlet steps from the albedo of the gap's interior at the gap's
+    edge, so the ringlet's own albedo is read against the sheet as it is drawn.
+    """
+
+    def with_ringlet(*args: Any, **kwargs: Any) -> CatalogRings:
+        """The catalog's features with a ringlet from 133,745 to 133,749 km added."""
+        catalog = catalog_ring_features(*args, **kwargs)
+        orbit = {'ae_km': 0.0, 'long_peri_deg': 0.0, 'rate_peri_deg_per_day': 0.0}
+        ringlet = {
+            'name': 'TEST_RINGLET', 'navigable': False, 'kind': 'ringlet', 'tau': 1.0,
+            'orbit': {'a_km': 133745.0, **orbit}, 'outer_orbit': {'a_km': 133749.0, **orbit},
+        }  # fmt: skip
+        return replace(catalog, features=(*catalog.features, ringlet))
+
+    monkeypatch.setattr('spindoctor.sim.twin_rings.catalog_ring_features', with_ringlet)
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(133300.0, 133900.0), factors={'A': 1.0}, config=DEFAULT_CONFIG
+    )
+    profile = load_saturn_tau()
+    inside = (profile.radius_km >= 133745.0) & (profile.radius_km <= 133749.0)
+    expected = float(
+        np.sum(profile.tau[inside] * profile.albedo[inside]) / np.sum(profile.tau[inside])
+    )
+    composed = _rendered_albedo(rings.features, 133747.0)
     assert composed == pytest.approx(expected, rel=1e-4)
 
 
