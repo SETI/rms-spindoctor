@@ -42,7 +42,7 @@ def body_light(
     axis sees the observer along a line tilted by its angular offset.  The Sun's angle to
     that line, the body's phase angle, then differs from its value on the optical axis,
     and the Sun's in-plane direction turns a little with it.  A ``rad_per_px`` of 0 means
-    a scene in pixels, without a physical scale; the body then stands on the optical axis
+    a scene in pixels, without a physical scale.  The body then stands on the optical axis
     and takes the Sun's angles as given.
 
     Parameters:

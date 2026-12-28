@@ -20,24 +20,24 @@ real frame's own units.
    least the pointing margin from every ring region in view and from every body.  A third
    drawing, of the camera's blank sky without bodies or rings, locates the bodies.  A
    planet that fills most of the frame is then not mistaken for sky.  A frame filled by
-   rings may have fewer than ``MIN_CLEAN_PIXELS`` pixels of empty sky.  Each region then
-   takes its background from the blank-sky drawing, as the median over the region's
-   pixels.  That background is the model's, so the real frame's own unmodeled offset stays
-   in the factor.
+   rings may have fewer than 500 pixels of empty sky (:data:`MIN_CLEAN_PIXELS`).  Each
+   region then takes its background from the blank-sky drawing, as the median over the
+   region's pixels.  That background is the model's, so the real frame's own unmodeled
+   offset stays in the factor.
 4. A clean pixel lies in the region and is finite in the real frame.  It is not a
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the detector's clip level in
    the model and in the real frame.  When the raw product of a calibrated frame records
    the pixels clipped by the camera, the real frame's clipped pixels are those.  Its model
    value is at least 5 percent of the region's largest, taken over all of the region's
-   pixels before any of these exclusions.  It lies at least ``BOUNDARY_MARGIN_PX`` pixels
-   from the region's radial boundaries and from any pixel of the region below that 5
-   percent floor.  Without a navigation record, the pointing error is unknown, and the
-   margin is :data:`UNKNOWN_OFFSET_MARGIN_PX`.
-5. A region is measured when it has at least ``MIN_CLEAN_PIXELS`` clean pixels.  They must
-   fill at least ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM``, each holding at
-   least ``MIN_BIN_PIXELS``.  A region that is not measured is not drawn, and the reason
-   is returned.
+   pixels before any of these exclusions.  It lies at least 3 pixels
+   (:data:`BOUNDARY_MARGIN_PX`) from the region's radial boundaries and from any pixel of
+   the region below that 5 percent floor.  Without a navigation record, the pointing
+   error is unknown, and the margin is 25 pixels (:data:`UNKNOWN_OFFSET_MARGIN_PX`).
+5. A region is measured when it has at least 500 clean pixels (:data:`MIN_CLEAN_PIXELS`).
+   They must fill at least 2 radial bins 20 km wide, each holding at least 50 clean pixels
+   (:data:`MIN_RADIAL_BINS`, :data:`RADIAL_BIN_KM`, and :data:`MIN_BIN_PIXELS`).  A region
+   that is not measured is not drawn, and the reason is returned.
 6. A region is not measured either when the real frame's clipped pixels contradict its
    factor.  These are the region's pixels that pass every test of rule 4 except the real
    frame's clip.  A clipped pixel's value is the clip level, below the value the pixel
@@ -52,8 +52,6 @@ real frame's own units.
    shapes the model when it has a sheet or a catalog gap or ringlet near the view, with
    or without detector pixels.  A region that fails the second pass
    is dropped.
-
-The minimums were fixed before any frame was measured.
 
 The measurement has two known biases.  The planet's stray light in the real frame is read
 as ring brightness, and the twin then adds its own stray light on top.  A region's
@@ -125,8 +123,8 @@ _BODY_FRACTION = 0.01
 #: A pixel is empty sky when the model's rings and bodies there are below this fraction of
 #: the rings' median brightness.  The real frame's background is read from empty sky.
 _BACKGROUND_FRACTION = 1.0e-3
-#: The sigma, over the local 5 by 5 median, beyond which a real pixel is a point-like
-#: outlier.
+#: A real pixel is a point-like outlier when it exceeds its local 5 by 5 median by more
+#: than this many times the frame's robust scatter about its local medians.
 _OUTLIER_SIGMA = 5.0
 #: A point-like pixel also exceeds its local median by this fraction of it.
 _OUTLIER_FRACTION = 0.5
@@ -145,8 +143,8 @@ class RingBrightness:
 
     Parameters:
         factors: The brightness factor of each region that was measured, by region name.
-        reasons: Why each region in view that was not measured was not, by region name.
-        pixels: The clean pixels each region in view had.
+        reasons: The reason each region in view was not measured, by region name.
+        pixels: The number of clean pixels found in each region in view, by region name.
     """
 
     factors: dict[str, float]
@@ -215,8 +213,8 @@ def fit_region(
         return (
             None,
             count,
-            f'its clean pixels fill {filled} radial bins of {RADIAL_BIN_KM:g} km, and '
-            f'{MIN_RADIAL_BINS} are needed',
+            f'its clean pixels fill only {filled} of the {MIN_RADIAL_BINS} radial bins of '
+            f'{RADIAL_BIN_KM:g} km needed',
         )
     factor = tukey_scale(observed[clean], model[clean]) * _REFERENCE_FACTOR
     if not (math.isfinite(factor) and factor > 0.0):
@@ -376,7 +374,7 @@ def _clipped_contradiction(
         observed: The real frame, with its background removed.
         model: The model's ring brightness, drawn at a factor of :data:`_REFERENCE_FACTOR`.
         candidates: The region's pixels that pass every test but the real frame's clip.
-        unclipped: The pixels the real frame left unclipped.
+        unclipped: The pixels left unclipped in the real frame.
         factor: The factor fitted to the region's clean pixels.
 
     Returns:
@@ -540,8 +538,8 @@ def _draw_basis(
         read=np.isfinite(real) & ~missing_data_mask(real, obs.inst_config.noise.marker()),
         outliers=_outliers(real),
         model_level=model_level,
-        # The real frame's clip is kept apart, so that the pixels it alone removes can be
-        # checked against the fitted factor.
+        # The real frame's clip is kept apart, so that the pixels removed only by it can
+        # be checked against the fitted factor.
         real_unclipped=_real_unclipped(obs, real, real_level),
     )
 

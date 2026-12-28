@@ -239,8 +239,8 @@ def cassini_clipped_pixels(
     Raises:
         FileNotFoundError: If the raw product, or the inverse table of a table frame,
             cannot be retrieved.
-        ValueError: If a table frame's raw product lies under no ``volumes/`` directory,
-            so the inverse table cannot be found.
+        ValueError: If a table frame's raw product does not lie under a ``volumes/``
+            directory, so the inverse table cannot be found.
     """
     raw_path = _raw_product_path(image_path, conversion)
     if raw_path is None:
@@ -290,13 +290,14 @@ def _saturated_pixels(
 
     Raises:
         FileNotFoundError: If a table frame's inverse table cannot be retrieved.
-        ValueError: If a table frame's raw product lies under no ``volumes/`` directory.
+        ValueError: If a table frame's raw product does not lie under a ``volumes/``
+            directory.
     """
     if conversion == 'TABLE':
         volumes = [p for p in raw_path.parents if p.name == 'volumes']
         if not volumes:
             raise ValueError(
-                f'{raw_path} lies under no volumes/ directory, so its 12-to-8-bit table '
+                f'{raw_path} does not lie under a volumes/ directory, so its 12-to-8-bit table '
                 'cannot be found'
             )
         raw = decode_raw(raw, conversion, read_lut(volumes[-1].parent / LUT_PATH))
@@ -617,8 +618,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
 
-        The level is the one :meth:`_saturation_level_in` gives in the frame's own camera
-        block.
+        The level is the one given by :meth:`_saturation_level_in` in the frame's own
+        camera block.
 
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
@@ -631,8 +632,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def raw_saturation_level(self) -> float | None:
         """Return the 12-bit DN at and above which this frame's raw product saturates.
 
-        The level is the one :meth:`_saturation_level_in` gives in the raw camera's block,
-        ``cassini_iss``, for the frame's camera.  For a raw frame that is
+        The level is the one given by :meth:`_saturation_level_in` in the raw camera's
+        block, ``cassini_iss``, for the frame's camera.  For a raw frame that is
         :meth:`saturation_level`.  A calibrated frame's own block has no level, but its raw
         product saturated at this one.
 
@@ -716,7 +717,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         whose calibration volume's inverse table cannot be retrieved raises the error.
 
         Returns:
-            The mask :func:`cassini_clipped_pixels` gives for the frame's image, its
+            The mask given by :func:`cassini_clipped_pixels` for the frame's image, its
             label's ``DATA_CONVERSION_TYPE``, and that level, or None for a raw product,
             a calibrated one whose raw product is missing, or a camera block without a
             level.
@@ -725,7 +726,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             FileNotFoundError: If retrieving the raw product failed without confirming
                 that it is absent, or if a table frame's inverse table cannot be retrieved.
             ValueError: If the label does not give a readout mode the camera has, or if a
-                table frame's raw product lies under no ``volumes/`` directory.
+                table frame's raw product does not lie under a ``volumes/`` directory.
         """
         level = self.raw_saturation_level()
         if level is None:

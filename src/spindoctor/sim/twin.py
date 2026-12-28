@@ -244,8 +244,9 @@ def ring_shadow_radii(
 
     Returns:
         The ring-plane radius, in km, at which the ray toward the Sun crosses the ring
-        plane, for each pixel of the coarse grid of :func:`ring_radii_in_view` that sees
-        the planet's sunlit surface from the side of the ring plane away from the Sun.
+        plane, for each pixel of the coarse grid of :func:`ring_radii_in_view` whose line
+        of sight meets a sunlit point of the planet that lies on the far side of the ring
+        plane from the Sun.
         The array is empty when no such pixel exists, the frame has no closest planet, or
         oops lacks a ring plane for it.
     """
@@ -605,9 +606,9 @@ def observed_ring_plane(
     navigator's ring model.  The fit starts from the planet's apparent center, as
     :func:`observed_bodies` gives it, and from the z axis of oops's ring frame when the
     light left the planet.  For Saturn, that axis is the planet's own pole.  The plane's
-    light time is the time from that departure to the observation.  When fewer than
-    ``_MIN_PLANE_POINTS`` points meet the ring plane, the plane is the one through the
-    apparent center with that pole.
+    light time is the time from that departure to the observation.  When fewer than 12
+    sampled points meet the ring plane (``_MIN_PLANE_POINTS``), the plane is the one
+    through the apparent center with that pole.
 
     Parameters:
         obs: The real observation.

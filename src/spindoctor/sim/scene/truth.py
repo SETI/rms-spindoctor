@@ -1097,7 +1097,7 @@ def _check_ring_planet(scene: Scene) -> None:
 
 
 def drawn_body(scene: Scene, index: int) -> Body:
-    """A scene body with the pose it is drawn and given to the navigator with.
+    """A scene body in the pose used to draw it and to give it to the navigator.
 
     The ring planet of a scene whose ``camera_projection`` is ``perspective`` takes the
     ``rotation_z`` that puts its pole on the ring pole in a perspective drawing of the ring

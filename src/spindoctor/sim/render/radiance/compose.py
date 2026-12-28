@@ -566,12 +566,12 @@ def _place_ring_system(
     taken at the system's range (see :meth:`~spindoctor.sim.render.roll.Pointing.place`),
     and the roll adds to the node angle, which turns the whole projected pattern.  A
     perspective view looks at the ring center along the line of sight through its stated
-    position turned by the roll, which turns the frame about the optical axis; the planted
-    offset and the parallax move the drawn system as they move every other object, so the
-    system predicted by the navigator and the one drawn differ by the planted pointing
-    alone.  The scene's Sun lights the system, and the roll turns the Sun's direction as
-    it turns a body's light.  The system's planet casts its shadow on the rings, along the
-    line of sight through each pixel.
+    position turned by the roll, which turns the frame about the optical axis.  The
+    planted offset and the parallax move the drawn system as they move every other object.
+    The system predicted by the navigator and the one drawn therefore differ by the
+    planted pointing alone.  The scene's Sun lights the system, and the roll turns the
+    Sun's direction as it turns a body's light.  The system's planet casts its shadow on
+    the rings, along the line of sight through each pixel.
 
     The scene states the Sun's illumination angle and phase angle at the optical axis.  An
     orthographic drawing treats the whole system as one object at its center.  It
@@ -683,8 +683,8 @@ def _ring_planet(
 
     The scene's rules put the planet at the ring system's center, with its pole on the
     ring pole and a circular equator, so its polar semi-axis ``semi_a_km`` and its
-    equatorial semi-axis ``semi_b_km`` give it whole.  Its rotation is the one it is drawn
-    with (:func:`~spindoctor.sim.scene.truth.drawn_body`).
+    equatorial semi-axis ``semi_b_km`` give it whole.  Its rotation is the drawn one
+    (:func:`~spindoctor.sim.scene.truth.drawn_body`).
 
     Parameters:
         scene: The scene.

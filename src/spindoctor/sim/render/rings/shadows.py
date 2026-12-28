@@ -278,9 +278,9 @@ def sun_for_ring_elevation(
         opening_deg_sun: The wanted elevation of the Sun above the ring plane, in degrees.
         node_deg: The sky position angle of the ascending node, in degrees.
         phase_angle_deg: The wanted phase angle at the optical axis, in degrees.
-        distance: For a perspective view, the camera's distance from the ring center in
-            ring-plane pixels, which is also the focal length in pixels.  None, the
-            default, selects an orthographic view.
+        distance: For a perspective view, the camera's distance from the ring center, in
+            units of the ring plane's pixel size at the center.  It is also the focal
+            length in pixels.  None, the default, selects an orthographic view.
         axis_dv: The ring center's offset from the optical axis along v, in pixels.
         axis_du: The ring center's offset from the optical axis along u, in pixels.
         rad_per_px: The angle subtended by one pixel at the camera, in radians.  Only an

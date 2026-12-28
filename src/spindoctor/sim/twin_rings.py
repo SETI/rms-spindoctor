@@ -3,15 +3,17 @@
 A twin of a frame that shows Saturn's rings draws them from three things:
 
 - the ring plane of the real observation (see :func:`ring_plane_geometry`),
-- a radial effective optical depth and single-scattering albedo of the main rings, derived
+- a radial effective optical depth and effective albedo of the main rings, derived
   from the Voyager ISS radial profiles and packaged with the simulator
   (:func:`load_saturn_tau`), and
 - the navigator's own ring catalog, whose gaps, ringlets, and edges draw the sharp
   features where production predicts them.
 
-The packaged table holds an effective normal optical depth and a single-scattering albedo
-at each radius.  The pair is chosen so that the renderer's photometry reproduces both the
-lit-face and the unlit-face Voyager brightness, each at its own profile's geometry.
+The packaged table holds an effective normal optical depth and an effective albedo at each
+radius.  The pair is chosen so that the renderer's photometry reproduces both the
+lit-face and the unlit-face Voyager brightness, each at its own profile's geometry.  The
+effective albedo is the renderer's ring albedo, a single-scattering albedo times its
+normalization.  It takes up what the photometry leaves out, so it can exceed 1.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the Voyager volume.
 
 A twin scales each region's albedo profile by a brightness factor measured on the real
@@ -84,9 +86,9 @@ _TABLE_STEP_KM = 4.0
 # The width of a step in a sheet's albedo, in km.  It is wider than the 1e-4 km to which
 # the scene stores a profile's offsets, so the two sides of a step stay distinct points.
 _ALBEDO_STEP_KM = 1.0e-3
-# A feature's drawn edges stray from its catalog radius by the orbit's reach.  The A
-# ring's plateau is read between these two distances outward from its inner edge, and it
-# replaces the table between the edge and the nearer distance.
+# The table is blurred across the A ring's inner edge.  The A ring's plateau is read
+# between these two distances outward from that edge, and it replaces the table between
+# the edge and the nearer distance, so the blurred step does not draw a second edge.
 _PLATEAU_NEAR_KM = 15.0
 _PLATEAU_FAR_KM = 60.0
 
@@ -127,8 +129,8 @@ class TauProfile:
     Parameters:
         radius_km: The sample radii, increasing, in km from the planet's center.
         tau: The effective normal optical depth at each radius.
-        albedo: The single-scattering albedo at each radius, which is meaningful where
-            ``tau`` is above zero.
+        albedo: The effective albedo at each radius, which is meaningful where ``tau`` is
+            above zero.  It can exceed 1.
     """
 
     radius_km: NDArrayFloatType
@@ -164,7 +166,7 @@ class RingPlane:
         center_u: The planet's center, in the flat camera's ``u`` pixel corner coordinate.
         range_km: The distance to the planet's center, in km.
         opening_deg: The ring plane's opening angle toward the observer, in degrees, signed:
-            positive when the observer is on the side the ring pole points to.
+            positive when the ring pole points toward the observer's side of the plane.
         node_deg: The sky position angle of the ascending node, in degrees.
         catalog_longitude_deg: The longitude of the scene's longitude origin, in degrees,
             counted from the x axis of oops's ring frame, where the catalog's longitudes
@@ -301,7 +303,7 @@ def fit_ring_plane(
 
     Parameters:
         points_km: The ring points, one row each, in km in the camera frame.
-        radius_km: The ring-plane radius that oops gives each point, in km.
+        radius_km: The ring-plane radius given by oops for each point, in km.
         center_km: The planet's apparent center in the camera frame, in km.
         pole: The ring frame's pole in the camera frame, which sets the sign of the normal.
 
@@ -393,7 +395,7 @@ PROFILE_RADII_KM = (74000.0, 138700.0)
 
 @dataclass(frozen=True)
 class RingFeatures:
-    """The ring features a twin draws for a view of Saturn's rings.
+    """The ring features drawn by a twin for a view of Saturn's rings.
 
     Parameters:
         features: The ``ring_system.features`` entries in km: a sheet for each drawn
@@ -418,7 +420,7 @@ class RingFeatures:
 
 @dataclass
 class _Band:
-    """A catalog gap or ringlet with both edges, and the optical depth the table gives it.
+    """A catalog gap or ringlet with both edges, and its optical depth in the table.
 
     Parameters:
         feature: The feature's scene entry.  Reading the table sets its ``tau``.
@@ -629,9 +631,10 @@ def _read_bands(
     cluster is the table's albedo over the span, weighted by optical depth.  Between a
     gap's edges, widened inward by their reach, the albedo is instead the table's over the
     gap's interior, weighted the same way, or its median there where the interior is dark.
-    The gap removes optical depth from the sheet but leaves the sheet's albedo, so what
-    the gap leaves, and what lies inside it, is drawn over that albedo.  A ringlet's albedo
-    is the table's albedo over the ringlet, weighted by optical depth.
+    The gap removes optical depth from the sheet but leaves the sheet's albedo, so the
+    optical depth left by the gap, and any feature inside the gap, are drawn with that
+    albedo.  A ringlet's albedo is the table's albedo over the ringlet, weighted by
+    optical depth.
 
     Parameters:
         radius: The table's radii.
@@ -682,8 +685,9 @@ def _read_bands(
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
             band.interior = None
-            # The gap removes the sheet's optical depth and leaves its albedo, so the
-            # sheet's albedo where the gap always lies is that of what the gap leaves.
+            # The gap removes the sheet's optical depth and leaves its albedo, so between
+            # the gap's edges, moved inward by their reach, the sheet takes the albedo of
+            # the material left in the gap.
             if inside.any():
                 weight = float(np.sum(tau[inside]))
                 interior_albedo = (
@@ -709,7 +713,7 @@ def _with_albedo_steps(
     The sheets interpolate the table between its samples, 4 km apart.  Without a step,
     the albedo of a gap's interior would ramp to the albedo around the gap over the
     spacing, and that ramp can reach past the gap's edge into the sheet beyond it.  At
-    each end of the radii a gap's interior albedo covers, two samples
+    each end of the radii covered by a gap's interior albedo, two samples
     ``_ALBEDO_STEP_KM`` apart are added.  The one at that end holds the interior's
     albedo, and the other, outside the radii, the albedo of the table's nearest sample
     outside them.  The optical depth at both is the table's, interpolated.
@@ -792,13 +796,13 @@ def _ringlet_albedos(
     albedo: NDArrayFloatType,
     bands: Sequence[_Band],
 ) -> tuple[dict[int, float], list[_Band]]:
-    """The albedo each ringlet is drawn with, before its region's factor.
+    """The albedo given to each ringlet, before its region's factor.
 
     The renderer gives a radius the mean of the albedos of the features there, weighted by
     their optical depths, and a gap takes away optical depth but none of that weight.
-    The weight under a ringlet is therefore that of its region's sheets, at the depth and
-    albedo they are drawn with, and of every ringlet around it, whatever gaps lie around
-    it.  The sheets' albedo steps at each end of a gap's interior
+    The weight under a ringlet therefore comes from its region's sheets, at their drawn
+    depth and albedo, and from every ringlet that holds it.  A gap around it does not add
+    to the weight.  The sheets' albedo steps at each end of a gap's interior
     (:func:`_with_albedo_steps`), so a ringlet beside a gap's edge reads the albedo
     outside the gap.  The ringlet's albedo is chosen so that the mean at its center is the
     table's albedo over the ringlet, or the region's albedo where the table is dark there.
@@ -871,8 +875,8 @@ def _sheet_features(
         region: The region's name.
         low: The sheet's inner radius, in km.
         high: The sheet's outer radius, in km.
-        orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
-            from.
+        orbit: The envelope's orbit, whose semimajor axis is the radius from which the
+            offsets are counted.
         factor: The region's brightness factor, which scales its albedo profile.
         hold_low: Whether the sheet inward of this one ends at ``low``.  The sheet's
             depth and albedo at ``low`` are then those of the table's first sample at or
@@ -1006,7 +1010,7 @@ def ring_features_for_view(
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
         radii_km: The innermost and outermost ring-plane radius of the view, in km.  The
             features are cut to this span, widened by a margin, and to
-            ``shadow_radii_km``.  The notes name only the features in the widened view.
+            ``shadow_radii_km``.  The notes list only the features in the widened view.
         factors: The brightness factor of each region to draw, by region name.  A factor
             scales the region's albedo profile.
         config: The configuration holding the ring catalog.
@@ -1036,8 +1040,8 @@ def ring_features_for_view(
         max(PROFILE_RADII_KM[0], radii_km[0] - margin),
         min(PROFILE_RADII_KM[1], radii_km[1] + margin),
     )
-    # The span the features cover: from the view's to the one in which the sunlight
-    # reaching the planet crosses the rings, each widened by its margin.
+    # The span covered by the features runs from the view's span to the span where the
+    # sunlight reaching the planet crosses the rings, each widened by its margin.
     covered = wanted
     if shadow_radii_km is not None:
         shadow_margin = 0.25 * (shadow_radii_km[1] - shadow_radii_km[0]) + 200.0
@@ -1134,8 +1138,9 @@ def ring_features_for_view(
         center = 0.5 * (band.inner + band.outer)
         if wanted[0] <= center <= wanted[1]:
             notes.append(
-                f'catalog ringlet {band.feature["name"]} is darker in the profile than the '
-                'features under it let it be drawn, and it is drawn with an albedo of 0'
+                f'catalog ringlet {band.feature["name"]} is darker in the profile than any '
+                'albedo of its own can draw over the features under it, so it is drawn with '
+                'an albedo of 0'
             )
     for band in bands:
         feature = band.feature
@@ -1153,7 +1158,8 @@ def ring_features_for_view(
             edge_region = _region_at(center)
             if edge_region in factors and wanted[0] <= center <= wanted[1]:
                 notes.append(
-                    f'catalog edge {feature["name"]} has one edge, and the profile alone draws it'
+                    f'catalog edge {feature["name"]} has one side only, and the profile alone '
+                    'draws it'
                 )
     return RingFeatures(
         features=drawn,
@@ -1182,7 +1188,7 @@ def undrawn_rings(
     drawn: Sequence[str],
     reasons: Mapping[str, str],
 ) -> list[str]:
-    """What of Saturn's rings is in view and not drawn, one line each.
+    """List the parts of Saturn's rings that are in view and not drawn, one line each.
 
     Parameters:
         radii_km: The ring-plane radii of the frame's sampled pixels, in km.
@@ -1191,12 +1197,12 @@ def undrawn_rings(
 
     Returns:
         One line for each of these parts of the rings in view.  The first is each undrawn
-        region of the main rings.  The next is the D ring with the part of the C ring
-        inside the table's first radius.  The next is the span from the A ring's outer
-        edge to the F ring's outer limit, which holds the F ring.  The last two are the G
-        ring and the E ring, each over its own span.  Each part is checked on its own, so
-        a frame aimed at the G ring alone lists the G ring.  Each line needs a radius
-        inside its own span, so a radius far beyond the E ring is left out.
+        region of the main rings.  The next is the D ring, from its inner edge to the
+        table's first radius.  The next is the span from the A ring's outer edge to the F
+        ring's outer limit, which holds the F ring.  The last two are the G ring and the E
+        ring, each over its own span.  Each part is checked on its own, so a frame aimed
+        at the G ring alone lists the G ring.  Each line needs a radius inside its own
+        span, so a radius far beyond the E ring is left out.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
 
@@ -1206,7 +1212,8 @@ def undrawn_rings(
     lines: list[str] = []
     if in_view(SATURN_D_RING_INNER_KM, PROFILE_RADII_KM[0]):
         lines.append(
-            f'the D ring and the C ring below the table (radii under {PROFILE_RADII_KM[0]:,.0f} km)'
+            f'the D ring ({SATURN_D_RING_INNER_KM:,.0f} to {PROFILE_RADII_KM[0]:,.0f} km, '
+            'where the table starts)'
         )
     for region, (low, high) in SATURN_RING_REGIONS.items():
         if region not in drawn and in_view(low, high):
