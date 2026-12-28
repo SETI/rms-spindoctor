@@ -529,7 +529,7 @@ def limb_shift(
 
     A missing pixel would read as a drop in brightness, so the samples of a profile that
     draw on one are left out.  The image is smoothed before it is sampled.  A sample is
-    left out when any pixel it is interpolated from takes more than 1 percent of its
+    left out when any pixel that it is interpolated from takes more than 1 percent of its
     smoothed value from missing pixels.  Each level is the mean of the samples kept in its
     window, and a profile is skipped when none of its samples in a window is kept.  The
     steepest drop is sought among the samples at least 1 px from every one left out, and

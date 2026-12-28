@@ -969,10 +969,10 @@ its camera's combination in the Cassini ISS calibration volume.
 
 The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
 The phase bins are the same, and a phase bin takes at most 5 frames. A pooled bin (below)
-holds the frames of every bin it pools. The frames of a bin are
-preferably at least 10 minutes apart in exposure start. Frames are picked in turn, and a
-frame within 10 minutes of an earlier pick is passed over. A bin left short is filled with
-the frames passed over. The limits and masks are also Saturn's:
+holds the frames of every bin that it pools. The frames of a bin are preferably at least
+10 minutes apart in exposure start. Frames are picked in turn, and a frame within 10
+minutes of an earlier pick is passed over. A bin left short is filled with the frames
+passed over. The limits and masks are also Saturn's:
 
 - a limb margin, the width left out of the fit inside the limb, of at most 15 px;
 - at least 1,500 sampled pixels (every third pixel in each direction) kept after the fit's

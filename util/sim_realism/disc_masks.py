@@ -35,7 +35,7 @@ def moon_radius_km(moon: str) -> float:
     """The largest radius of a moon's ellipsoid, in km.
 
     The radii are the body-shape table's (``sky.bodies.shape``).  A moon whose entry lacks
-    radii takes them from the kernels' ``RADII``, the shape its backplane uses.
+    radii takes them from the kernels' ``RADII``, the shape that its backplane uses.
 
     Parameters:
         moon: The moon's SPICE name.
