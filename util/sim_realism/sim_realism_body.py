@@ -8,8 +8,8 @@ more facts about that body from the real frame.
 flat level over its brightest part, so its I/F is the clip level and its limb rises to a
 plateau.  :func:`disc_is_clipped` calls a disc clipped when at least 1% of its interior
 pixels that nothing else hides read the full scale.  On the Cassini NAC cohort the
-clipped discs have 51% to 93% of their interior pixels at the full scale and the rest
-have at most 0.007%, so the choice of 1% does not decide any frame.  Which pixels read
+three clipped discs have 50.5%, 75.3%, and 92.6% of their interior pixels at the full
+scale and the rest have at most 0.0011%, so the choice of 1% does not decide any frame.  Which pixels read
 the full scale comes from the raw product: on a raw-DN cohort it is the frame itself,
 and on a calibrated cohort it is the raw product a mission's frame reader opens beside
 the calibrated one (:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A
