@@ -450,6 +450,10 @@ class _Band:
         outer: The outer edge's semimajor axis, in km.
         reach_inner: How far the inner edge's drawn radius can stray from ``inner``, in km.
         reach_outer: How far the outer edge's drawn radius can stray from ``outer``, in km.
+        shift_inner: The part of ``reach_inner`` that comes from the inner edge's height in
+            the twin's view, in km.  The table holds the feature at its radius in the
+            Voyager images, so that part does not move the feature in the table.
+        shift_outer: The same part of ``reach_outer``, in km.
         parent: The smallest band that holds this one, or None.
         level: The optical depth of the sheet inside the band, once the table is read.
         albedo: A ringlet's albedo from the table, or None for a gap.
@@ -460,6 +464,8 @@ class _Band:
     outer: float
     reach_inner: float
     reach_outer: float
+    shift_inner: float = 0.0
+    shift_outer: float = 0.0
     parent: _Band | None = None
     level: float = 0.0
     albedo: float | None = None
@@ -470,6 +476,14 @@ class _Band:
         return (
             self.inner - self.reach_inner - _WINDOW_MARGIN_KM,
             self.outer + self.reach_outer + _WINDOW_MARGIN_KM,
+        )
+
+    @property
+    def table_window(self) -> tuple[float, float]:
+        """The span in which the table holds the feature: the window without the heights."""
+        return (
+            self.inner - self.reach_inner + self.shift_inner - _WINDOW_MARGIN_KM,
+            self.outer + self.reach_outer - self.shift_outer + _WINDOW_MARGIN_KM,
         )
 
 
@@ -566,18 +580,21 @@ def _two_sided_bands(
         if feature['kind'] not in ('gap', 'ringlet') or outer is None:
             continue
         sigma = feature.get('declared_orbit_sigma') or {}
-        sigma_outer = (sigma.get('outer_orbit') or {}).get('sigma_a_km', 0.0)
+        sigma_inner = float(sigma.get('sigma_a_km', 0.0))
+        sigma_outer = float((sigma.get('outer_orbit') or {}).get('sigma_a_km', 0.0))
+        reach_inner = _orbit_reach_km(feature['orbit'], sigma_inner, height_shift=height_shift)
+        reach_outer = _orbit_reach_km(outer, sigma_outer, height_shift=height_shift)
+        flat = (0.0, 0.0)
         bands.append(
             _Band(
                 feature=feature,
                 inner=float(feature['orbit']['a_km']),
                 outer=float(outer['a_km']),
-                reach_inner=_orbit_reach_km(
-                    feature['orbit'],
-                    float(sigma.get('sigma_a_km', 0.0)),
-                    height_shift=height_shift,
-                ),
-                reach_outer=_orbit_reach_km(outer, float(sigma_outer), height_shift=height_shift),
+                reach_inner=reach_inner,
+                reach_outer=reach_outer,
+                shift_inner=reach_inner
+                - _orbit_reach_km(feature['orbit'], sigma_inner, height_shift=flat),
+                shift_outer=reach_outer - _orbit_reach_km(outer, sigma_outer, height_shift=flat),
             )
         )
     _assign_parents(bands)
@@ -729,8 +746,10 @@ def _read_bands(
       up to the gap's edge at every longitude.
 
     A gap's depth is the middle piece's level less the table's median over the gap's
-    interior.  That interior leaves out any band nested in the gap.  When the interior
-    holds too few samples, the depth is the table's deficit spread over the gap's width.
+    interior.  That interior leaves out any band nested in the gap, at the band's radius in
+    the table, which does not depend on the view (:attr:`_Band.table_window`).  When the
+    interior holds too few samples, the depth is the table's deficit spread over the gap's
+    width.
     A ringlet's optical depth is the table's excess over the middle piece's level, spread
     over its width.  Either result goes into the band's ``tau``, and it may be 0.
 
@@ -833,8 +852,10 @@ def _read_bands(
                 band.inner + band.reach_inner + _INTERIOR_MARGIN_KM,
                 band.outer - band.reach_outer - _INTERIOR_MARGIN_KM,
             )
+            # A nested band's material lies at its radius in the table, wherever the view
+            # draws it.
             for child in children:
-                inside &= ~_between(radius, *child.window)
+                inside &= ~_between(radius, *child.table_window)
             if int(inside.sum()) >= _MIN_INTERIOR_SAMPLES:
                 depth = sheet - float(np.median(tau[inside]))
             else:

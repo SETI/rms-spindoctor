@@ -655,6 +655,28 @@ def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge(
     assert composed(float(drawn.max()) - 1.0) == pytest.approx(composed(circle - 5.0), rel=1e-6)
 
 
+def test_a_ringlet_raised_in_the_view_keeps_its_depth() -> None:
+    """At a 2 degree opening, the Strange ringlet keeps the depth read without heights.
+
+    The view shows the ringlet's 7.44 km height up to 238 km from its radius, so its window
+    covers the whole interior of the Huygens gap around it.  The table holds the ringlet at
+    its radius, so the gap's interior, and the ringlet's depth over it, are read there.
+    """
+    plane = RingPlane(
+        planet='SATURN', center_v=0.0, center_u=0.0, range_km=1.0e6, opening_deg=2.0,
+        node_deg=0.0,
+    )  # fmt: skip
+
+    def depth(height_shift: tuple[float, float]) -> float:
+        rings = ring_features_for_view(
+            time=3.0e8, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
+            config=DEFAULT_CONFIG, height_shift=height_shift,
+        )  # fmt: skip
+        return next(f['tau'] for f in rings.features if f['name'] == 'STRANGE_RINGLET')
+
+    assert depth(plane.height_shift()) == pytest.approx(depth((0.0, 0.0)), rel=1e-9)
+
+
 def test_an_edges_reach_holds_its_height_as_the_view_shows_it() -> None:
     """At a 5 degree opening from 1e6 km, the Strange ringlet's 7.44 km height reaches 95 km.
 

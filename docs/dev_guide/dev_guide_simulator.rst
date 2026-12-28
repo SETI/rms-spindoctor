@@ -6837,9 +6837,10 @@ the table around each of these features:
   ramp that can reach past an edge.
 - A gap's optical depth is the middle piece's level less the table's median over the gap's
   interior. The interior is the samples at least 10 km inside its edges, each moved toward
-  the gap's middle by its reach, less any feature nested in it. With fewer than 3 such
-  samples, the gap's optical depth is the table's deficit below the middle piece's level,
-  spread over the gap's width.
+  the gap's middle by its reach, less the window of any feature nested in it. That window
+  leaves out the height in the twin's view, because the table holds the feature at its
+  radius in the Voyager images. With fewer than 3 such samples, the gap's optical depth is
+  the table's deficit below the middle piece's level, spread over the gap's width.
 - A ringlet's optical depth is the table's excess over the middle piece's level. The
   excess is summed from 15 km inward of its inner edge to 15 km outward of its outer edge,
   and spread over its width. A ringlet narrower than the profile's resolution thus keeps
