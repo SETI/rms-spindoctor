@@ -196,10 +196,10 @@ value of 1.0 means the two distributions are displaced by about one real
 IQR).  The numbers below are read against each cohort's support.
 
 The realism match runs only when someone runs it. It needs the image library's
-holdings, SPICE kernels, and star catalogs and takes about an hour for the whole
+holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``46218d98`` on 2026-12-26. A separate tool
+The current record was made at commit ``11b97c126`` on 2026-12-27. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-26 record, 75 frames).  A label counts the frames that
+Cohort support (2026-12-27 record, 102 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -254,22 +254,38 @@ smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
      - unsupported
      - supported
      - supported
+   * - Voyager 1 ISS NA (GEOMED)
+     - 5
+     - limited
+     - limited
+     - limited
+     - unsupported
+     - limited
+     - limited
    * - Voyager 1 ISS WA (GEOMED)
-     - 2
-     - limited
-     - unsupported
-     - unsupported
-     - unsupported
+     - 9
+     - supported
      - limited
      - limited
+     - unsupported
+     - supported
+     - supported
    * - Voyager 2 ISS NA (GEOMED)
-     - 1
+     - 8
+     - supported
+     - limited
+     - limited
      - unsupported
+     - supported
+     - supported
+   * - Voyager 2 ISS WA (GEOMED)
+     - 8
+     - supported
+     - limited
+     - limited
      - unsupported
-     - unsupported
-     - unsupported
-     - unsupported
-     - unsupported
+     - supported
+     - supported
    * - New Horizons LORRI (sci)
      - 2
      - unsupported
@@ -344,11 +360,14 @@ instrument's value and where it comes from.
      - The vidicon chain carries no hot-pixel stage, so hot pixels are absent
        by construction.  Its cosmic-ray stage deposits hits on the stored
        target image with the CCD's per-pixel-per-second meaning, and the rate
-       is a retained zero: the 3-frame GEOMED cohort measures a 3.5e-5
-       transient fraction, mostly interpolated away by reseau-anchored
-       resampling, so it cannot say how many hits the target took.  Unblocked
-       by more Voyager frames.  The vidicon read noise is measured on each
-       camera's own raw dark frames, and the realism match does not set it.  The
+       is a retained zero.  The GEOMED cohort measures a mean per-frame transient
+       spike fraction of 2.93e-4, 2.37e-4, 1.34e-5, and 1.9e-5 on the Voyager 1
+       narrow angle, Voyager 1 wide angle, Voyager 2 narrow angle, and Voyager 2
+       wide angle cameras, with stationary spikes set apart.  The reseau-anchored
+       resampling interpolates most hits away, so the fraction cannot say how many
+       hits the target took.  Raw or CALIB Voyager frames, read before the
+       resampling, would give that count.  The vidicon read noise is measured on
+       each camera's own raw dark frames, and the realism match does not set it.  The
        pixel component is 0.52, 0.54, 0.61, and 0.48 DN, and the line component
        0.03, 0.04, 0.03, and 0.02 DN, on the Voyager 1 narrow angle, Voyager 1
        wide angle, Voyager 2 narrow angle, and Voyager 2 wide angle cameras.
@@ -371,7 +390,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-26; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-27; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -496,7 +515,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-26; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-27; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -676,22 +695,26 @@ The record also holds the photometric-law study
 (:ref:`sim-realism-law-study`).  For every moon the cohort shows resolved, whatever its
 frame's scene class, the study renders a twin under each of the four laws the simulator
 offers and compares how the brightness falls across the disc, measured by the fitted
-Minnaert exponent.  It measured 27 discs on 23 frames between 1.5 and 136 degrees
-phase: Dione, Tethys, Mimas, Rhea, Enceladus, and Iapetus, whose dark and bright
-terrains are measured apart, each over a cap drawn inside it.  It left out 93 moons in
-view, each with its reason in the record: 70 under 10 px across, 9 of irregular shape,
-5 whose shape is not known, 3 clipped discs, 4 Iapetus terrain caps not lit on the side
-in view, and two that showed too little of the lit disc.  Each twin is a sphere, so the
-study does not pair one with a moon that is irregular or whose shape is not known.
+Minnaert exponent.  It measured 37 discs on 33 frames between 1.5 and 136 degrees
+phase: 27 discs of Saturn's moons on Cassini frames (Dione, Tethys, Mimas, Rhea,
+Enceladus, and Iapetus, whose dark and bright terrains are measured apart, each over a
+cap drawn inside it) and 10 discs on Voyager frames, of Ganymede, Callisto, Triton, Io,
+Europa, and Mimas.  It left out 93 moons in view, each with its reason in the record: 70
+under 10 px across, 9 of irregular shape, 5 whose shape is not known, 3 clipped discs, 4
+Iapetus terrain caps not lit on the side in view, and two that showed too little of the
+lit disc.  Each twin is a sphere, so the study does not pair one with a moon that is
+irregular or whose shape is not known.
 
 The study reads calibrated frames only, because its fits need each pixel in I/F, and it
 leaves out moons under 10 px across.  Each instrument chapter of the developer guide
 (:doc:`/dev_guide/instruments/instruments`) says whether its camera's frames enter the
 study, and so whether the body statistics (the limb peak, the rise width, the disc
-profile, and the law) are checked for that camera.  The default law is also untested on
-surfaces unlike the Saturnian icy moons, such as volcanic or rocky and icy ones; the one
-dark surface measured is Iapetus's dark terrain, on one frame.  The cohort does not hold a
-resolved frame of the Jovian moons, the Uranian and Neptunian moons, Charon, Phoebe,
+profile, and the law) are checked for that camera.  Nine of the Voyager discs show moons
+of Jupiter and Neptune, the only surfaces measured by the study that are not Saturn's.
+Six of them are in the bin below 60 degrees and three in the bin from 60 to 120 degrees.
+The one dark surface measured on a Cassini frame is Iapetus's dark terrain, on one frame.
+The study did not measure any moon of Jupiter other than Io, Europa, Ganymede, and
+Callisto, any moon of Uranus, any moon of Neptune other than Triton, or Charon, Phoebe,
 Janus, Helene, Telesto, or Daphnis.
 
 Each law's median distance of its twins' exponent from the real discs':
@@ -701,38 +724,48 @@ Each law's median distance of its twins' exponent from the real discs':
    :widths: 34 22 22 22
 
    * - Law
-     - below 60 deg (12 discs)
-     - 60 to 120 deg (13 discs)
+     - below 60 deg (19 discs)
+     - 60 to 120 deg (16 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.328
-     - 0.125
+     - 0.324
+     - 0.108
      - 0.153
    * - Lommel-Seeliger
-     - 0.127
-     - 0.209
+     - 0.122
+     - 0.231
      - 0.086
    * - lunar-Lambert (the default)
-     - 0.022
-     - 0.050
+     - 0.046
+     - 0.054
      - 0.153
    * - Minnaert, exponent from the real discs' trend
-     - 0.023
-     - 0.067
-     - 0.104
+     - 0.040
+     - 0.071
+     - 0.118
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.021 and 0.056).  Minnaert's law, whose exponent is fitted to the same real
-discs, does not separate from it.  The default's disc-profile check lies within its band
-in both narrow-angle bins with a verdict: -0.011 against 0.020 below 60 degrees, and
-+0.037 against 0.056 at 60 to 120 degrees.  Each band comes from the scatter of the
-same twin-and-real pairs it judges.  Iapetus's dark terrain follows the default (exponent
-0.85; the default misses by 0.04).  Two findings stand apart, both on too few frames for
-a verdict.  Iapetus's bright terrain at 81 degrees falls more steeply than every twin
-(exponent 1.10; Lambert misses by 0.09 and the default by 0.21).  The two discs above
-120 degrees, where the default is Lambert's, fall more gently than Lambert's law: over
-the pixels their twins also count, their exponents are 0.85 and 0.81, where the Lambert
-twins fit 0.98 and 0.97.
+it (bands 0.026 and 0.054).  Minnaert's law, whose exponent is fitted to the same real
+discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
+default's disc-profile check lies within its band in both bins with a verdict: -0.011
+against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
+(13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
+degrees lie within their band (+0.053 against 0.234), and the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees lie outside theirs (-0.163 against 0.064).  The
+two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
+comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
+follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
+apart.  The first two are on too few frames for a verdict.  Iapetus's bright terrain at 81
+degrees falls more steeply than every twin (exponent 1.10; Lambert misses by 0.09 and the
+default by 0.20).  The two discs above 120 degrees, where the default is Lambert's, fall
+more gently than Lambert's law: over the pixels also counted by their twins, their
+exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
+the Voyager discs of Triton and Callisto, which the default misses by more than it misses
+the Saturnian moons' discs.  The default's median distance is 0.22 on Triton's two discs,
+whose default twins fall more gently than the real discs.  Lambert's twins miss them by
+0.03 each.  On Callisto's two discs it is 0.19: the default twin falls more steeply than
+the real disc at 50 degrees and more gently at 92 degrees.  On Ganymede's three discs,
+Io's one, and Europa's one it is 0.08, 0.08, and 0.03.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1565,10 +1598,12 @@ frames have about a quarter of the real sky noise: 0.19 DN against 0.96 DN, over
 real sky patches (W1/IQR 8.5).  The real frames also carry an extended
 background glow the matched sky frames do not model (see the known gaps).
 
-**Voyager ISS** (3 frames, limited).  Each camera is compared with its own
-library frames, two for the Voyager 1 wide angle camera and one for the Voyager
-2 narrow angle camera.  The results for each camera are on the Voyager ISS page
-of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
+**Voyager ISS** (30 frames, limited to supported).  Each camera is compared with its own
+library frames: 5 for the Voyager 1 narrow angle camera, 9 for the Voyager 1 wide angle
+camera, 8 for the Voyager 2 narrow angle camera, and 8 for the Voyager 2 wide angle
+camera.  The one Titan frame, from the Voyager 1 narrow angle camera, is left out because
+its matched scene cannot draw Titan's haze.  The results for each camera are on the
+Voyager ISS page of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
 
 .. The LORRI wing is tracked as issue #1492.
 
@@ -1597,17 +1632,18 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-26 pairs:
+2026-12-27 pairs:
 
-- Star-field pairs behave comparably where both sides lock:
-  ``StarFieldFromCatalogNav`` reports 0.95 confidence on both sides of the
-  LORRI star pair, with the simulated inlier residual tighter than the real
-  one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports 0.80 on both
-  sides of the WAC and LORRI pairs, with residuals of 0.12 px simulated
-  against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI --
-  the sim errs optimistic on star sharpness.  The Voyager pair locks on both sides too,
-  at 0.95 on 7 of 19 predicted stars real and 0.94 on 8 of 8 simulated, but there the
-  simulated inliers sit farther from their predictions (0.53 px against 0.40 px).
+- Star-field pairs behave comparably where both sides lock: ``StarFieldFromCatalogNav``
+  reports 0.95 confidence on both sides of the LORRI star pair, with the simulated inlier
+  residual tighter than the real one (0.10 px vs 0.30 px).  ``StarUniqueMatchNav`` reports
+  0.80 on both sides of the WAC and LORRI pairs, with residuals of 0.12 px simulated
+  against 0.26 px real on the WAC and 0.03 px against 0.12 px on LORRI -- the sim errs
+  optimistic on star sharpness.  The Voyager 1 wide angle and Voyager 2 narrow angle pairs
+  lock on both sides too: the wide angle pair at 0.94 on 7 of 15 predicted stars real and
+  0.95 on 8 of 12 simulated, and the narrow angle pair at 0.95 on 7 of 19 real and 0.94 on
+  8 of 8 simulated.  On the narrow angle pair the simulated inliers sit farther from their
+  predictions (0.51 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real

@@ -7,7 +7,9 @@
 # placeholder that stands for the camera until a measurement for that camera
 # exists.  Every analysis of the cameras is per camera as well: the realism match,
 # the FOV distortion, and the rotation each use one camera's frames.  No entry holds
-# a rotation value today.
+# a rotation value today.  A library sidecar for a Voyager frame gives the spacecraft
+# as well as the mission and camera, so the realism match can tell the four cameras
+# apart.
 #
 # A value marked "published" comes from Benesh and Jepsen 1978 (Voyager
 # Imaging Science Subsystem Calibration Report, JPL 618-802), the PDS
@@ -27,6 +29,11 @@
 
 # Voyager 1 narrow-angle camera.
 vgiss_1_nac:
+  # The realism match compares this entry only against the Voyager 1 narrow-angle
+  # GEOMED frames of the image library and its realism-only set.
+  realism_cohort:
+    - {mission: VGISS, spacecraft: VG1, camera: NA}
+
   # A GEOMED product is in I/F, which is what the navigator block below expects.
   # The units belong to the product and not to the optics, so all four entries
   # state the same value.
@@ -101,10 +108,11 @@ vgiss_1_nac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 2.93e-4 mean per-frame transient spike fraction (stationary spikes set
+    # apart) over its 5 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -308,9 +316,8 @@ vgiss_1_nac:
 
 # Voyager 1 wide-angle camera.
 vgiss_1_wac:
-  # The realism match compares the image library's two Voyager 1 wide-angle GEOMED
-  # frames against this entry, and no frame of another camera.  A library sidecar
-  # gives the spacecraft as well as the mission and camera for this reason.
+  # The realism match compares this entry only against the Voyager 1 wide-angle
+  # GEOMED frames of the image library and its realism-only set.
   realism_cohort:
     - {mission: VGISS, spacecraft: VG1, camera: WA}
 
@@ -386,10 +393,11 @@ vgiss_1_wac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 2.37e-4 mean per-frame transient spike fraction (stationary spikes set
+    # apart) over its 9 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -599,8 +607,8 @@ vgiss_1_wac:
 
 # Voyager 2 narrow-angle camera.
 vgiss_2_nac:
-  # The realism match compares the image library's one Voyager 2 narrow-angle GEOMED
-  # frame against this entry, and no frame of another camera.
+  # The realism match compares this entry only against the Voyager 2 narrow-angle
+  # GEOMED frames of the image library and its realism-only set.
   realism_cohort:
     - {mission: VGISS, spacecraft: VG2, camera: NA}
 
@@ -726,10 +734,11 @@ vgiss_2_nac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 1.34e-5 mean per-frame transient spike fraction (stationary spikes set
+    # apart) over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
@@ -963,6 +972,11 @@ vgiss_2_nac:
 
 # Voyager 2 wide-angle camera.
 vgiss_2_wac:
+  # The realism match compares this entry only against the Voyager 2 wide-angle
+  # GEOMED frames of the image library and its realism-only set.
+  realism_cohort:
+    - {mission: VGISS, spacecraft: VG2, camera: WA}
+
   # A GEOMED product is in I/F, which is what the navigator block below expects.
   # The units belong to the product and not to the optics, so all four entries
   # state the same value.
@@ -1092,10 +1106,11 @@ vgiss_2_wac:
     missing_data_rate: 0.0
     quantization: 8bit
     # Cosmic rays kept at zero 2026-07-17.  The realism match measured a
-    # 3.5e-5 transient spike fraction over the 3-frame GEOMED cohort --
+    # 1.9e-5 mean per-frame transient spike fraction (stationary spikes set
+    # apart) over its 8 GEOMED frames --
     # GEOMED's reseau-anchored resampling interpolates most single-pixel
     # transients away, so the cohort cannot say how many hits the target took.
-    # Unblocked by more Voyager frames (raw or CALIB, ahead of the resampling).
+    # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure

@@ -197,3 +197,8 @@ cloud_support/job_config.yml
 *.db
 *.db-shm
 *.db-wal
+
+# Per-user Claude Code state: local settings, the scheduler lock, and agent worktrees.
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/worktrees/

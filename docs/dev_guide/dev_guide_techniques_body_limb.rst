@@ -92,6 +92,18 @@ Restrictions and assumptions
   about the offset; if SPICE relative geometry is wrong (a body misidentification, a stale SPK)
   the joint fit walks toward the higher-vertex-count body and the lower-vertex body's residuals
   appear as outliers the Tukey weight zeroes out.
+- A limb whose vertices read at the fitted pose lie within ``FLAT_CURVATURE_THRESHOLD_PX``
+  (1 px) of a straight line fixes the offset only across that line, as a straight ring
+  edge does (see :doc:`dev_guide_techniques_ring_edge`). Such an arc is a short stretch of
+  a body much larger than the frame. Its covariance is tight along the line only because
+  the arc's ends meet the frame's edge. The technique first adds the model-error floor
+  described under the sources of uncertainty below. It then keeps only the covariance's
+  variance across the line, which leaves the slide along the line unobservable, and the
+  ensemble reports ``rank_1_only``. A fit with camera rotation enabled keeps its
+  covariance, because converting its offset about the boresight would give the slide
+  along the line a finite variance again. The test is geometric. It does not detect a fit
+  locked onto a cloud band beside the limb; it stops such a fit from claiming the slide
+  along the limb.
 
 Sources of uncertainty
 ----------------------
@@ -389,28 +401,53 @@ Call path traced through
      absorbed.
    - **Rotation fit, angle left out.** When the angle's sigma reaches
      :attr:`~spindoctor.nav_orchestrator.nav_context.NavContext.max_rotation_deg`, the limb
-     reports ``rotation_rad = 0.0`` with the unobservable sentinel, its shift about the vertex
-     centroid unconverted, and that centroid as
+     reports ``rotation_rad = 0.0`` with the unobservable sentinel, the motion of the
+     outline's fitted center (below) as its offset, unconverted, and that center as
      :attr:`~spindoctor.nav_technique.technique_result.NavTechniqueResult.abstained_pivot_vu`.
-     The orchestrator converts the shift with the angle the other techniques agree on (see
-     :doc:`dev_guide_rotation`). The fit turned about the centroid, so its shift is the
-     centroid's own motion whatever angle the fit reached.
+     The fit cannot tell its turn about the vertex centroid from a shift, but a turn leaves
+     the center of a round outline in place, so the center's motion is what the fit
+     measured. :func:`~spindoctor.nav_technique.nav_technique.abstained_motion_at` states the
+     fitted turn and shift as that motion and carries the fit's covariance through the same
+     relation. The orchestrator converts it with the angle agreed on by the other techniques
+     (see :doc:`dev_guide_rotation`).
 
    **The angle's edge-offset term.** The information matrix counts each vertex's
    misplacement as independent, so on its own it reports an angle sigma several times
-   smaller than the angle's real error. The offset between the predicted limb and the image
-   edge runs coherently along the arc and does not average down over vertices. The fit's
-   unweighted RMS edge residual, ``raw_rms_px``, measures that offset on each frame.
+   smaller than the angle's real error. The offset between the predicted limb and the
+   image edge runs coherently along the arc and does not average down over vertices. The
+   fit's unweighted RMS edge residual, ``raw_rms_px``, measures that offset on each frame.
    :func:`~spindoctor.nav_technique.nav_technique.outline_angle_variance_ratio` says how
    much less precisely the outline, weighted as the fit weighted it, fixes a turn than a
-   shift. The residual squared times that ratio is the variance of the turn that moves the
-   outline as far as a shift by the residual would
+   shift. It compares the turn's variance with the shift variances taken with the angle
+   held fixed. The marginal shift variances are not used: on an arc whose turn is nearly
+   reproduced by a shift, they grow together with the turn's variance, and their ratio
+   would stay small however poorly the turn is fixed. The residual squared times that
+   ratio is the variance of the turn that moves the outline as far as a shift by the
+   residual would
    (:func:`~spindoctor.nav_technique.nav_technique.edge_offset_angle_variance`, which
-   ``BodyTerminatorNav`` shares), and it is added to the angle's variance. A circular limb looks the same at every angle about any pivot, so its ratio is
-   infinite and the angle is always left out. On an elongated body the ratio is finite: in
-   the simulator's planted-twist scene for an elongated moon 256 px from the boresight, the
-   fit's own angle sigma is 0.14 degrees against an error of 0.30 degrees, and the residual
-   of 0.32 px adds 0.44 degrees, so the angle reports a sigma of 0.46 degrees.
+   ``BodyTerminatorNav`` shares), and it is added to the angle's variance.
+
+   The ratio reads the outline's normals, and the model's are unusable for it. The body
+   model places each limb vertex on a pixel and takes its normal from the pixel's
+   neighbors, so the normals point along multiples of 45 degrees. On a round body, a turn
+   about its center slides each point of the true outline along the outline itself. The
+   model's normals have errors, and each error gives its vertex a motion under the turn
+   that the true outline would not have. The ratio reads that motion as information about
+   the turn. On the simulator's Tethys crescent, 508 px from
+   the boresight, the model normals give the angle a sigma of 0.33 degrees, while a turn
+   of 1.31 degrees moves the body by 11.6 px. ``_outline_geometry`` therefore fits each
+   body's vertices with a circle, whose normals are radial, or with an ellipse (the direct
+   least-squares fit of Fitzgibbon, Pilu, and Fisher, in the stable form of Halir and
+   Flusser) when an F-test at 99.9 percent finds the ellipse fits significantly better,
+   and the ratio reads the fitted outline's normals. The F-test stops an ellipse that has
+   followed the pixel steps of a short or nearly round arc from reporting a turn not shown
+   by the outline. The center reported when the angle is left out is the mean of the
+   bodies' fitted centers, weighted by their vertex counts. A turn of a circular limb
+   about any pivot moves it exactly as a shift does, so its ratio is infinite and the
+   angle is always left out. On an elongated body the
+   ratio is finite: in the simulator's planted-roll scene for Janus, whose outline has
+   axes in the ratio 0.75, 304 px from the boresight, the fit's angle lands 0.57 degrees
+   short of the planted 1.43 degrees and reports a sigma of 2.7 degrees.
 
 7. Apply the at-edge tests against both the translation axis bounds and the rotation cap, and
    the spurious tests against the final RMS, the inlier count, and the inlier fraction.

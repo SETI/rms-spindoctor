@@ -1,0 +1,34 @@
+schema_version: 1
+image_id: C3487016_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG1
+image_datetime_utc: '1980-11-10T12:46:10'
+exposure_time_sec: 5.76
+filter_combo: ORANGE
+image_url: pds3://volumes/VGISS_6xxx/VGISS_6112/DATA/C34870XX/C3487016_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- titan
+ground_truth:
+  offset_dv_px: -147.3135
+  offset_du_px: -37.7389
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
+  notes: |
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
+    Selection: VG1NA limb frame, target TITAN, 5.76 s, filter ORANGE.
+    Navigator: status=success, confidence=0.880 (medium), matched stars=0, techniques=['StarRefineNav', 'StarUniqueMatchNav', 'TitanHazeNav'].
+expected:
+  status: failed
+  confidence_tier: failed
+  primary_technique: StarRefineNav
+  techniques_must_run: []
+  techniques_must_skip: []
+  pending_issue: '#1740'

@@ -16,11 +16,13 @@ from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
 import numpy.typing as npt
+from scipy import stats
 
 from spindoctor.config import Config
 from spindoctor.feature.feature import NavFeature
 from spindoctor.feature.feature_type import NavFeatureType
 from spindoctor.feature.geometry import LimbPolyline
+from spindoctor.nav_model.ring_polyline import FLAT_CURVATURE_THRESHOLD_PX, _is_straight_line
 from spindoctor.nav_technique.confidence import evaluate_sigmoid_combination
 from spindoctor.nav_technique.diagnostics import BodyLimbDiagnostics
 from spindoctor.nav_technique.dt_fit_gates import evaluate_dt_fit_gates
@@ -34,6 +36,7 @@ from spindoctor.nav_technique.dt_fitting import (
 from spindoctor.nav_technique.feasibility import NavFeasibilityReport
 from spindoctor.nav_technique.nav_technique import (
     NavTechnique,
+    abstained_motion_at,
     add_model_error_floor,
     edge_offset_angle_variance,
     embed_rotation_unobservable,
@@ -41,6 +44,10 @@ from spindoctor.nav_technique.nav_technique import (
     rotation_pivot_distance_px,
     rotation_unobservable_sigma_rad,
     search_window_for_obs,
+)
+from spindoctor.nav_technique.ring_edge_geometry import (
+    _rank1_projected_covariance,
+    _straight_edge_normals,
 )
 from spindoctor.nav_technique.technique_result import NavTechniqueResult
 from spindoctor.nav_technique.technique_tuning import DTTuning
@@ -98,6 +105,156 @@ def _aggregate_limb_features(
     sigmas = np.concatenate(sigma_chunks, axis=0) if sigma_chunks else empty_1
     bodies = np.concatenate(body_chunks) if body_chunks else np.empty(0, np.str_)
     return vertices, normals, sigmas, ids, bodies
+
+
+ELLIPSE_SIGNIFICANCE: float = 0.999
+"""Confidence at which an ellipse must fit a body's limb better than a circle to be used.
+
+The test is the F-test of the ellipse's two extra parameters against the circle's
+residual: an ellipse fitted to a short or nearly round arc follows the pixel steps of
+the model's outline, and its normals would then claim a turn not shown by the outline.
+"""
+
+
+def _circle_fit(vertices_vu: NDArrayFloatType) -> tuple[NDArrayFloatType, NDArrayFloatType]:
+    """Return the best-fitting circle's center and each vertex's distance from it.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` vertices, ``N >= 3``.
+
+    Returns:
+        The center ``(v, u)`` and the ``(N,)`` residuals from the circle in pixels.
+    """
+    design = np.column_stack(
+        [2.0 * vertices_vu[:, 0], 2.0 * vertices_vu[:, 1], np.ones(vertices_vu.shape[0])]
+    )
+    solution = np.linalg.lstsq(design, np.sum(vertices_vu**2, axis=1), rcond=None)[0]
+    center = solution[:2]
+    radius = math.sqrt(max(float(solution[2] + center @ center), 0.0))
+    distance = np.hypot(vertices_vu[:, 0] - center[0], vertices_vu[:, 1] - center[1])
+    return center, distance - radius
+
+
+def _ellipse_fit(
+    vertices_vu: NDArrayFloatType,
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType] | None:
+    """Return the best-fitting ellipse's center, normals at the vertices, and residuals.
+
+    The fit is the direct least-squares ellipse fit of Fitzgibbon, Pilu, and Fisher
+    (1999) in the numerically stable form of Halir and Flusser (1998), which stays
+    solvable when the vertices lie on a conic exactly.  The vertices are centered and
+    scaled for conditioning.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` vertices, ``N >= 6``.
+
+    Returns:
+        The center ``(v, u)``, the ``(N, 2)`` unit normals of the conic at the vertices,
+        and the ``(N,)`` first-order distances from the conic in pixels; or ``None``
+        when the vertices fix no ellipse.
+    """
+    origin = vertices_vu.mean(axis=0)
+    scale = float(np.abs(vertices_vu - origin).max())
+    if scale == 0.0:
+        return None
+    x = (vertices_vu - origin) / scale
+    quadratic_terms = np.column_stack([x[:, 0] ** 2, x[:, 0] * x[:, 1], x[:, 1] ** 2])
+    linear_terms = np.column_stack([x[:, 0], x[:, 1], np.ones(x.shape[0])])
+    s1 = quadratic_terms.T @ quadratic_terms
+    s2 = quadratic_terms.T @ linear_terms
+    s3 = linear_terms.T @ linear_terms
+    try:
+        to_linear = -np.linalg.solve(s3, s2.T)
+    except np.linalg.LinAlgError:
+        return None
+    reduced = s1 + s2 @ to_linear
+    reduced = np.array([reduced[2] / 2.0, -reduced[1], reduced[0] / 2.0])
+    eigvals, eigvecs = np.linalg.eig(reduced)
+    eigvecs = np.real(eigvecs)
+    discriminant = 4.0 * eigvecs[0] * eigvecs[2] - eigvecs[1] ** 2
+    candidates = np.flatnonzero(discriminant > 0.0)
+    if candidates.size == 0 or not np.all(np.isfinite(eigvals)):
+        return None
+    quadratic_part = eigvecs[:, candidates[0]]
+    a, b, c = quadratic_part
+    d, e, f = to_linear @ quadratic_part
+    gradient = np.column_stack(
+        [2.0 * a * x[:, 0] + b * x[:, 1] + d, b * x[:, 0] + 2.0 * c * x[:, 1] + e]
+    )
+    gradient_norm = np.hypot(gradient[:, 0], gradient[:, 1])
+    if np.any(gradient_norm == 0.0):
+        return None
+    value = (
+        a * x[:, 0] ** 2 + b * x[:, 0] * x[:, 1] + c * x[:, 1] ** 2 + d * x[:, 0] + e * x[:, 1] + f
+    )
+    quadratic = np.array([[a, b / 2.0], [b / 2.0, c]])
+    center = origin + scale * np.linalg.solve(-2.0 * quadratic, np.array([d, e]))
+    return center, gradient / gradient_norm[:, None], scale * value / gradient_norm
+
+
+def _outline_geometry(
+    vertices_vu: NDArrayFloatType,
+    normals_vu: NDArrayFloatType,
+    vertex_bodies: npt.NDArray[np.str_],
+) -> tuple[NDArrayFloatType, tuple[float, float]]:
+    """Return each vertex's normal from its body's fitted outline, and the outline's center.
+
+    The fitted normals keep a turn about a round body's center from being read as fixed
+    by the outline.  Each body's vertices are fitted with a circle, whose normals are
+    radial, or with an ellipse when it fits significantly better
+    (:data:`ELLIPSE_SIGNIFICANCE`), and the fitted outline's normals replace the
+    model's.
+
+    The model's own normals cannot serve.  The model places each limb vertex on a pixel
+    and takes its normal from the pixel's neighbors, so the normals point along
+    multiples of 45 degrees.  An edge fit learns about a turn from how the turn moves
+    each vertex along its normal.  On a round body that motion is zero for the true
+    outline, but each model normal's error gives its vertex a motion of its own, which
+    the fit reads as information about the turn.
+
+    The center returned is the mean of the bodies' fitted centers, weighted by their
+    vertex counts.  A turn about the center of a round body leaves its limb in place.
+
+    Parameters:
+        vertices_vu: ``(N, 2)`` limb vertices.
+        normals_vu: ``(N, 2)`` the model's normals, used for a body with fewer than six
+            vertices.
+        vertex_bodies: ``(N,)`` the body of each vertex.
+
+    Returns:
+        The ``(N, 2)`` unit normals and the center ``(v, u)``.
+    """
+    normals = np.array(normals_vu, np.float64)
+    centers: list[NDArrayFloatType] = []
+    counts: list[int] = []
+    for body in np.unique(vertex_bodies):
+        members = np.flatnonzero(vertex_bodies == body)
+        points = vertices_vu[members]
+        if members.size < 6:
+            centers.append(points.mean(axis=0))
+            counts.append(int(members.size))
+            continue
+        center, circle_residual = _circle_fit(points)
+        radial = points - center
+        body_normals: NDArrayFloatType = np.asarray(
+            radial / np.hypot(radial[:, 0], radial[:, 1])[:, None], np.float64
+        )
+        ellipse = _ellipse_fit(points)
+        if ellipse is not None:
+            ellipse_center, ellipse_normals, ellipse_residual = ellipse
+            circle_rss = float(np.sum(circle_residual**2))
+            ellipse_rss = float(np.sum(ellipse_residual**2))
+            dof = members.size - 5
+            if ellipse_rss > 0.0 and dof > 0:
+                f_statistic = ((circle_rss - ellipse_rss) / 2.0) / (ellipse_rss / dof)
+                if f_statistic > float(stats.f.ppf(ELLIPSE_SIGNIFICANCE, 2, dof)):
+                    center, body_normals = ellipse_center, ellipse_normals
+        normals[members] = body_normals
+        centers.append(center)
+        counts.append(int(members.size))
+    weights = np.asarray(counts, np.float64)
+    mean_center = np.average(np.asarray(centers), axis=0, weights=weights)
+    return normals, (float(mean_center[0]), float(mean_center[1]))
 
 
 @dataclass(frozen=True)
@@ -234,10 +391,10 @@ class BodyLimbNav(NavTechnique):
               diagonal.  An unexpected covariance shape is treated as a
               programmer error and raises ``RuntimeError``.
             - ``True``, with an outline that no allowed turn moves more than
-              its model error: the shift alone is fitted, ``rotation_rad`` is
-              ``0.0`` with the unobservable sentinel variance, and
-              ``abstained_pivot_vu`` holds the pivot the shift was measured
-              at.
+              its edge offset: the offset is the motion of the outline's fitted
+              center (``_outline_geometry``), which a turn leaves in place,
+              ``rotation_rad`` is ``0.0`` with the unobservable sentinel
+              variance, and ``abstained_pivot_vu`` holds that center.
         """
         with self.log_section(f'TECHNIQUE: {self.name}'):
             if context.image_edge_dt_ext is None or context.image_gradient_vu_ext is None:
@@ -344,6 +501,7 @@ class BodyLimbNav(NavTechnique):
             covariance = result.covariance
             rotation_rad: float | None
             abstained_pivot_vu: tuple[float, float] | None = None
+            reported_shift_vu = (float(dv_final), float(du_final))
             if fit_rotation:
                 if covariance.shape != (3, 3):
                     raise RuntimeError(
@@ -351,9 +509,12 @@ class BodyLimbNav(NavTechnique):
                         f'got {covariance.shape}'
                     )
                 rotation_rad = float(result.rotation_rad)
+                outline_normals, outline_center_vu = _outline_geometry(
+                    vertices, polarity_normals, vertex_bodies
+                )
                 angle_variance = float(covariance[2, 2]) + edge_offset_angle_variance(
                     vertices,
-                    polarity_normals,
+                    outline_normals,
                     result.weights,
                     pivot_vu,
                     edge_offset_px=float(result.raw_rms_px),
@@ -363,17 +524,25 @@ class BodyLimbNav(NavTechnique):
                     covariance[2, 2] = angle_variance
                 else:
                     # No turn the camera allows moves the outline more than the fit's
-                    # own edge offset, so the angle is left out.  The fit turned about
-                    # the pivot, so its shift is the pivot's own motion whatever the
-                    # angle; the orchestrator converts it with the agreed angle.
+                    # own edge offset, so the angle is left out.  The fit cannot tell
+                    # its turn from a shift, but a turn leaves the outline's center in
+                    # place, so the motion of that center is what the fit measured;
+                    # the orchestrator converts it with the agreed angle.
                     self.logger.info(
                         'Rotation %+.4f deg left out: its sigma reaches the %.2f deg limit',
                         math.degrees(rotation_rad),
                         math.degrees(max_rotation_rad),
                     )
-                    covariance = covariance[:2, :2]
+                    reported_shift_vu, restated = abstained_motion_at(
+                        (float(dv_final), float(du_final)),
+                        covariance,
+                        rotation_rad=rotation_rad,
+                        pivot_vu=pivot_vu,
+                        point_vu=outline_center_vu,
+                    )
+                    covariance = restated[:2, :2]
                     rotation_rad = None
-                    abstained_pivot_vu = pivot_vu
+                    abstained_pivot_vu = outline_center_vu
                     rotation_at_edge = False
             else:
                 if covariance.shape != (2, 2):
@@ -518,6 +687,29 @@ class BodyLimbNav(NavTechnique):
             )
             # Model-error floor (#210); rationale on add_model_error_floor.
             covariance = add_model_error_floor(covariance, self.tuning.model_error_floor_px)
+            # A limb read at the fitted pose that is straight to within the rings' flatness
+            # tolerance fixes the offset only across the line, as a straight ring edge
+            # does.  The curvature that would fix the slide along the line is below a
+            # pixel.  The covariance is tight along the line only because the arc meets
+            # the frame's edge.  The shift covariance therefore keeps only the variance
+            # across the line.  A fit with the angle free keeps its covariance: that
+            # covariance is in the turned frame, and the conversion about the boresight
+            # would give the slide a finite variance again.
+            counted_vertices = vertices[counted_final]
+            if (
+                not fit_rotation
+                and not result.degenerate
+                and counted_vertices.shape[0] >= 2
+                and _is_straight_line(counted_vertices)
+            ):
+                self.logger.info(
+                    'Limb arc straight within %.1f px: offset along it left unobservable',
+                    FLAT_CURVATURE_THRESHOLD_PX,
+                )
+                covariance = _rank1_projected_covariance(
+                    covariance,
+                    _straight_edge_normals(counted_vertices, polarity_normals[counted_final]),
+                )
             sigma_rotation_rad: float | None = None
             if rotation_rad is not None:
                 sigma_rotation_rad = float(np.sqrt(max(float(covariance[2, 2]), 0.0)))
@@ -539,7 +731,7 @@ class BodyLimbNav(NavTechnique):
                 sigma_min_px,
                 visible_limb_arc_fraction,
             )
-            offset_px = (float(dv_final), float(du_final))
+            offset_px = reported_shift_vu
             if abstained_pivot_vu is None and rotation_rad is not None:
                 offset_px, covariance = self._offset_about_boresight(
                     offset_px,

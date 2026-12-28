@@ -1,0 +1,34 @@
+schema_version: 1
+image_id: C2065233_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1979-07-09T16:56:46'
+exposure_time_sec: 0.0225
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5214/DATA/C20652XX/C2065233_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- europa
+ground_truth:
+  offset_dv_px: 19.4192
+  offset_du_px: 9.0953
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
+  notes: |
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
+    Selection: VG2WA limb frame, target EUROPA, 0.0225 s, filter CLEAR.
+    Navigator: status=success, confidence=0.825 (low), matched stars=0, techniques=['BodyBlobNav', 'BodyLimbNav'].
+expected:
+  status: success
+  confidence_tier: low
+  primary_technique: BodyLimbNav
+  techniques_must_run:
+  - BodyLimbNav
+  techniques_must_skip: []

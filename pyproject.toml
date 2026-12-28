@@ -223,7 +223,7 @@ markers = [
 
 [tool.codespell]
 # Two dictionaries: the default typo list, and the British-to-American list that
-# enforces `.cursor/rules/doc_python.mdc`'s spelling rule.
+# enforces the spelling rule in `.claude/rules/doc_python.md`.
 builtin = "clear,en-GB_to_en-US"
 # The builtin British list carries a base word but not every inflection, so it
 # catches `catalogue` and lets `catalogued` through.  `.codespell-dictionary.txt`
