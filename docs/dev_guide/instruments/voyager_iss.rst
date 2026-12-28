@@ -2182,12 +2182,14 @@ floor over the root of M to that difference before the root.
 
 The frame counts are the frames that gave at least one window. The largest power inside
 the line band is 1.07 to 1.61 times the floor, at 0.115 to 0.135 cycles per pixel, an
-amplitude of 0.005 to 0.035 DN. Noise alone lifts that largest power above the floor,
-because one standard deviation of the mean power is the floor over the root of M, 0.04 to
-0.11 of the floor for these window counts. The highest peak, 1.61 times the floor and
-0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``, and its bound is
-0.037 DN. Each bound lies more than six times below the published 0.25 DN amplitude, so no
-entry turns ``banding`` on by default.
+amplitude of 0.005 to 0.035 DN. Noise alone lifts the largest power somewhat above the
+floor, because one standard deviation of the mean power is the floor over the root of M,
+0.04 to 0.11 of the floor for these window counts. The highest peak, 1.61 times the floor
+and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``. It lies
+about 14 standard deviations above the floor, so that camera's lit sky holds a band of
+about 0.035 DN, with a bound of 0.037 DN. Each bound lies more than six times below the
+published 0.25 DN amplitude, and the detected band is about 1/15 of that camera's
+frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by default.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
