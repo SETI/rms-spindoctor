@@ -55,8 +55,8 @@ Per frame:
 * Large-scale structure: the median level of the sky pixels of each 125 by 125 block that is at
   least half sky, with the spread of the block medians.  A frame without such a block (a body
   filling all but a strip of the field) keeps its other values and is listed under
-  ``unmeasurable`` with its status, as is a frame without darkest-quarter tiles; neither enters
-  the summary's medians.
+  ``unmeasurable`` with its status, as is a frame without darkest-quarter tiles, and the
+  summary's medians leave both out.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``matched_sky.json``.
 """

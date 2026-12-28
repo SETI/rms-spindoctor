@@ -90,7 +90,7 @@ def test_a_calibration_that_removes_the_pattern_lowers_the_calibrated_noise() ->
 
 
 def test_the_level_terciles_hold_each_frame_once() -> None:
-    """Quantized levels tied with a bin edge are counted in one bin, not two."""
+    """Quantized levels tied with a bin edge are each counted once."""
     level = [10.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0]
     bins = _terciles(level, {'raw_dn': [0.5] * len(level)})
     assert [b['count'] for b in bins] == [3, 5, 4]
