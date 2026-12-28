@@ -10,7 +10,12 @@ import pdstable
 import pytest
 from filecache import FCPath, FileCache
 from numpy.typing import NDArray
-from util.star_photometry.cassini_iss_star_limits import cassini_frames, decode_raw, read_lut
+from util.star_photometry.cassini_iss_star_limits import (
+    SPICE_WINDOWS,
+    cassini_frames,
+    decode_raw,
+    read_lut,
+)
 from util.star_photometry.tests.pds3_index import Column, write_index
 
 #: A stand-in inverse lookup table: 12-bit DN 10 times the 8-bit DN, plus one.
@@ -158,3 +163,13 @@ def test_the_label_reaches_the_table_reader_as_a_path_object(
     label = seen[0]
     assert isinstance(label, FCPath)
     assert label.filecache is cache
+
+
+def test_the_spice_window_ends_on_the_last_day_of_the_archive_in_day_of_year_form() -> None:
+    """The archive's last frame is on 2017 September 14, day 257."""
+    assert SPICE_WINDOWS[-1][1] == '2017-257'
+
+
+def test_the_spice_window_starts_before_the_tour() -> None:
+    """The window's first day is a cruise day, so no tour frame is left out for its start."""
+    assert SPICE_WINDOWS[0][0] < '2004-037'

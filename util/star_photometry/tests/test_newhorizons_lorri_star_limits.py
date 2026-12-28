@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from util.star_photometry.newhorizons_lorri_star_limits import lorri_frames
+from util.star_photometry.newhorizons_lorri_star_limits import SPICE_WINDOWS, lorri_frames
 from util.star_photometry.tests.pds3_index import Column, write_index
 
 _COLUMNS = [
@@ -45,3 +45,8 @@ def test_frames_inside_the_kernel_window_with_an_exposure_are_kept(tmp_path: Pat
     frames = lorri_frames(tmp_path, 8)
     assert [f.image_id for f in frames] == ['lor_0003_sci']
     assert frames[0].extra['volume'] == 'NHLALO_2001'
+
+
+def test_the_spice_window_runs_to_the_last_frame_of_the_archive() -> None:
+    """The window ends on 2021 September 30, after the Pluto flyby."""
+    assert SPICE_WINDOWS[-1][1] == '2021-09-30'
