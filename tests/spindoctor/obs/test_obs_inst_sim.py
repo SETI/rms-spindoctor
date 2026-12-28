@@ -62,11 +62,7 @@ from spindoctor.sim.scene.truth_echo import SimSceneTruthEchoWarning
 from spindoctor.sim.scene.validate import parse_body, parse_scene
 from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import band_outer_orbit, ring_feature_layout
-from spindoctor.sim.shared.ring_projection import (
-    RingProjection,
-    ring_plane_from_sky,
-    ring_planet_rotation_z_deg,
-)
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_plane_from_sky
 from spindoctor.support.time import utc_to_et
 
 _SIZE = 96
@@ -778,27 +774,10 @@ def test_a_ring_system_that_auto_draws_orthographically_keeps_the_ring_key() -> 
     assert obs.oops_ring_key('SATURN') is not None
 
 
-def _put_pole_on_ring(scene: dict[str, Any]) -> None:
-    """Set the ring planet's ``rotation_z`` to the perspective turn onto the ring pole."""
-    typed = parse_scene(dict(scene, camera_projection='auto'), source='probe')
-    geometry = scene['ring_system']['geometry']
-    size_v, size_u = int(scene['size_v']), int(scene['size_u'])
-    center_v, center_u = RingSystemGeometry(**geometry).center_vu((size_v, size_u))
-    projection = RingProjection(
-        geometry['opening_deg_obs'],
-        geometry.get('node_deg', 0.0),
-        distance=1.0 / frame_rad_per_px(typed, scene_readout(typed)),
-        axis_dv=center_v - size_v / 2.0,
-        axis_du=center_u - size_u / 2.0,
-    )
-    scene['bodies'][0]['rotation_z'] = ring_planet_rotation_z_deg(projection)
-
-
 def test_a_forced_perspective_keeps_the_ring_key_without_a_navigable_feature() -> None:
     """A scene that asks for perspective registers its ring plane whatever the reach."""
     scene = _ring_scene('mixed_content/saturn_ring_shadow_wac.yaml', features=[])
     scene['camera_projection'] = 'perspective'
-    _put_pole_on_ring(scene)
     obs = ObsSim.from_file('sim://ring_forced_persp', sim_params=scene)
     assert obs.oops_ring_key('SATURN') is not None
 
@@ -958,7 +937,6 @@ def test_an_off_axis_ring_planets_limb_in_oops_matches_the_renderers_perspective
         }
     ]
     scene['ring_system']['geometry'].update(center_v=center, center_u=center)
-    _put_pole_on_ring(scene)
     obs, truth = ObsSim.from_file_with_truth('sim://off_axis_ring_planet', sim_params=scene)
     bp = Backplane(
         obs, meshgrid=Meshgrid.for_fov(obs.fov, origin=(0.5, 0.5), limit=(size - 0.5,) * 2)

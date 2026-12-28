@@ -28,10 +28,12 @@ from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
+from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
 from spindoctor.sim.shared.ring_layout import ring_feature_layout
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
@@ -226,8 +228,6 @@ def _off_frame_planet_scene() -> dict[str, Any]:
                 'semi_b_km': 61678.0,
                 'semi_c_km': 61678.0,
                 'range_km': 163084.0,
-                # The turn that puts the pole on the ring pole for this off-frame center.
-                'rotation_z': 249.5710140613793,
                 'sub_observer_lat_deg': 25.0,
             }
         ],
@@ -398,7 +398,6 @@ def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
                 'sub_observer_lon_deg': 12.0,
             },
             plane,
-            flat=flat,
         )
     ]
     scene['bodies'][0]['normal_albedo'] = 0.5
@@ -406,12 +405,74 @@ def test_a_ring_planet_states_the_pose_the_scene_requires() -> None:
     assert 'sub_observer_lon_deg' not in scene['bodies'][0]
 
 
-def test_a_perspective_scene_refuses_the_node_turn_off_axis() -> None:
-    """Off the optical axis, a perspective scene refuses a rotation of 180 minus the node angle."""
+def test_a_ring_planet_entry_states_no_rotation() -> None:
+    """A twin is drawn in perspective, where the planet's rotation comes from the geometry."""
+    scene = _off_frame_planet_scene()
+    flat = FlatCamera(
+        size_v=scene['size_v'],
+        size_u=scene['size_u'],
+        rad_per_px=resolve_frame_rad_per_px(scene['instrument'], 1),
+    )
+    plane = ring_plane_geometry(
+        np.array([2.0e4, -3.0e3, 1.0e5]), np.array([0.1, -0.2, -0.97]), flat=flat, planet='SATURN'
+    )
+    body = {'name': 'SATURN', 'semi_b_km': 6.0e4, 'rotation_z': 7.0}
+    assert 'rotation_z' not in ring_planet_entry(body, plane)
+
+
+def _off_frame_perspective_turn(scene: dict[str, Any]) -> float:
+    """The rotation that puts the off-frame planet's pole on the ring pole in perspective."""
+    geometry = scene['ring_system']['geometry']
+    detector = scene.get('detector', {})
+    return ring_planet_rotation_z_deg(
+        RingProjection(
+            geometry['opening_deg_obs'],
+            geometry['node_deg'],
+            distance=1.0
+            / resolve_frame_rad_per_px(
+                scene['instrument'],
+                detector.get('binning', 1),
+                detector.get('sky_pixel_scale_arcsec'),
+            ),
+            axis_dv=geometry['center_v'] - scene['size_v'] / 2.0,
+            axis_du=geometry['center_u'] - scene['size_u'] / 2.0,
+        )
+    )
+
+
+def test_a_perspective_scene_stays_valid_when_its_plate_scale_changes() -> None:
+    """The planet's turn follows the plate scale, so changing the scale leaves the scene valid."""
+    scene = _off_frame_planet_scene()
+    scene['bodies'][0]['rotation_z'] = _off_frame_perspective_turn(scene)
+    scene['detector'] = {'sky_pixel_scale_arcsec': 1.3}
+    validate_sim_params(scene, source='plate_scale_edit')
+
+
+def test_a_perspective_ring_planet_is_drawn_with_the_turn_onto_the_ring_pole() -> None:
+    """The drawn planet takes the perspective turn at the ring center, whatever it states."""
     scene = _off_frame_planet_scene()
     scene['bodies'][0]['rotation_z'] = 240.0
-    with pytest.raises(SimSceneValidationError, match='the turn that puts the pole'):
-        validate_sim_params(scene, source='node_turn')
+    drawn = drawn_body(parse_scene(scene, source='drawn_turn'), 0)
+    assert drawn.rotation_z == pytest.approx(_off_frame_perspective_turn(scene), abs=1e-9)
+
+
+def test_the_navigator_sees_the_perspective_ring_planet_as_it_is_drawn() -> None:
+    """The navigator's view of the planet carries the drawn turn in place of the stated one."""
+    scene = _off_frame_planet_scene()
+    scene['bodies'][0]['rotation_z'] = 240.0
+    view = build_nav_params(parse_scene(scene, source='navigator_turn'))
+    assert (view.bodies or ())[0].rotation_z == pytest.approx(
+        _off_frame_perspective_turn(scene), abs=1e-9
+    )
+
+
+def test_an_automatic_scene_refuses_a_rotation_other_than_the_node_turn() -> None:
+    """Outside a perspective scene, the planet's rotation is 180 minus the node angle."""
+    scene = _off_frame_planet_scene()
+    scene['camera_projection'] = 'auto'
+    scene['bodies'][0]['rotation_z'] = _off_frame_perspective_turn(scene)
+    with pytest.raises(SimSceneValidationError, match=r'180 minus the node angle, 240\.0'):
+        validate_sim_params(scene, source='auto_turn')
 
 
 _TIME = 5.4e8

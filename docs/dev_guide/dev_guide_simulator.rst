@@ -6103,15 +6103,16 @@ one of these rules:
 - the planet is one of the scene's bodies, drawn as an ellipsoid with no limb relief;
 - its ``center_v`` and ``center_u`` are the ring system's center;
 - the ring system sets ``range_km``, and the planet's ``range_km`` equals it;
-- its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and
-  ``rotation_z`` has the value that puts the planet's pole on the ring pole, given below;
+- its pole is the ring pole: ``sub_observer_lat_deg`` equals ``opening_deg_obs``, and,
+  unless ``camera_projection`` is ``perspective``, ``rotation_z`` is 180 minus
+  ``node_deg``, modulo 360;
 - its equator is a circle, so ``semi_c_km`` equals ``semi_b_km``, ``sub_observer_lon_deg``
   is 0, and ``semi_a_km`` is the polar semi-axis.
 
 The ``rotation_z`` that puts the planet's pole on the ring pole depends on how the scene
 is drawn. In an orthographic drawing, and for a ring center on the optical axis, it is 180
-minus ``node_deg``, modulo 360. In a perspective drawing with the ring center off the
-axis, the ring renderer and the body renderer build their frames differently:
+minus ``node_deg``. In a perspective drawing with the ring center off the axis, the ring
+renderer and the body renderer build their frames differently:
 
 - the ring renderer lifts the line of nodes onto the plane perpendicular to the line of
   sight to the ring center;
@@ -6120,14 +6121,14 @@ axis, the ring renderer and the body renderer build their frames differently:
 
 The two frames then differ. At an opening angle of 10 degrees, a node angle of -45
 degrees, and a ring center 0.4 of a focal length off the axis, the difference is 2.1
-degrees. ``ring_planet_rotation_z_deg`` gives the perspective value. The value a scene
-must state follows its ``camera_projection``:
-
-- ``orthographic``: 180 minus ``node_deg``;
-- ``perspective``: the perspective value;
-- ``auto``: either value, because the projection is chosen from the reach of the objects.
-
-A ring twin always draws in perspective and states the perspective value.
+degrees. ``ring_planet_rotation_z_deg`` gives the perspective value. It follows from the
+ring center, the plate scale, and the binning as well as the two angles, so a scene whose
+``camera_projection`` is ``perspective`` does not state it. The planet is drawn, and given
+to the navigator, with the value derived from the ring geometry (``drawn_body``), and its
+own ``rotation_z`` is not read. Editing the center, the node angle, the plate scale, or
+the binning therefore leaves the scene valid. A scene whose projection is ``auto`` or
+``orthographic`` states 180 minus ``node_deg``. A ring twin always draws in perspective,
+and its planet's entry states no ``rotation_z``.
 
 One Sun lights the planet and the rings, so the planet takes its light from the scene Sun.
 
@@ -6644,17 +6645,15 @@ even when the planet is far off the detector, because the ring system needs the 
 the ring plane and for the planet's shadow. A test scene whose planet is 6e4 pixels in
 radius and centered 2e5 pixels away passes validation and renders.
 
-The scene requires the ring planet to share the ring system's center, range, latitude, and
-``rotation_z`` (see *The planet (idealized)* in :ref:`sim-ring-system`). The planet's
-entry therefore takes these values from the ring plane:
-
-- Its latitude is the opening angle. It agrees with the latitude from the planet's own
-  frame to 5 millidegrees.
-- Its ``rotation_z`` is the perspective value, which puts its pole on the ring pole
-  (``ring_planet_rotation_z_deg``). On ``N1867601758``, Saturn is 54 degrees off the axis.
-  There the perspective value agrees with the value from the planet's own frame to 2
-  millidegrees. The orthographic value, 180 minus the node angle, would differ by 8.9
-  degrees.
+The scene requires the ring planet to share the ring system's center, range, and latitude
+(see *The planet (idealized)* in :ref:`sim-ring-system`). The planet's entry therefore
+takes these values from the ring plane. Its latitude is the opening angle, which agrees
+with the latitude from the planet's own frame to 5 millidegrees. The entry states no
+``rotation_z``: the twin draws in perspective, so the planet is drawn with the perspective
+value, which puts its pole on the ring pole (``ring_planet_rotation_z_deg``). On
+``N1867601758``, Saturn is 54 degrees off the axis. There the perspective value agrees
+with the value from the planet's own frame to 2 millidegrees. The orthographic value, 180
+minus the node angle, would differ by 8.9 degrees.
 
 If every region was declined, or the caller did not give any brightness factors, the twin
 does not draw any ring feature. The scene then has no ring system. Saturn keeps the entry
@@ -7686,11 +7685,9 @@ the edited scene. Each object reads it through a callable, since loading a scene
 it, and each reaches the others only through the callables passed to it by the window: a
 right click on the picture shows the object's tab through one, and a drag reloads the
 object's panel through another. A drag of the rings or of their planet moves both centers
-and reloads both panels. In a perspective drawing, the planet's rotation that puts its pole
-on the ring pole depends on the center, so the drag also sets the planet's ``rotation_z``
-for the moved center (``moved_ring_planet_rotation_z_deg``). A scene whose camera
-projection is automatic gets that rotation when its planet held the perspective rotation
-before the drag. A scene refused by validation before the drag keeps its rotation.
+and reloads both panels. A drag never changes the planet's ``rotation_z``: a perspective
+scene derives the planet's rotation from the ring geometry where it is drawn, and any
+other scene's rotation does not depend on the center.
 
 .. list-table::
    :widths: 30 70
@@ -9001,8 +8998,8 @@ reason.
 level over its brightest part, so its limb rises to a plateau and its I/F is the
 clip level.  A disc counts as clipped when at least 1% of its interior pixels read
 the full scale.  For a calibrated Cassini frame the test reads the raw product beside
-the calibrated one, because calibration rescales each pixel and the flat top no longer
-reads one value.  There a pixel is clipped when its raw DN reaches the raw camera's
+the calibrated one, because calibration rescales each pixel and the flat top then reads
+many values.  There a pixel is clipped when its raw DN reaches the raw camera's
 level for the frame's readout mode and gain state, after a frame sent through the
 12-to-8-bit table is decoded through the calibration volume's inverse table.  On a raw-DN cohort the test reads the frame itself, at the
 camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the

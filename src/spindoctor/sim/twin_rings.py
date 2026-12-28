@@ -38,7 +38,6 @@ import numpy as np
 from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
-from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayFloatType
 
@@ -349,30 +348,26 @@ def ring_system_entry(plane: RingPlane) -> dict[str, object]:
     }
 
 
-def ring_planet_entry(
-    body: dict[str, Any], plane: RingPlane, *, flat: FlatCamera
-) -> dict[str, Any]:
+def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
     """A ring planet's body entry, with its pose taken from the ring plane.
 
     The planet's pole is the ring pole, and its equator lies in the ring plane.  The scene
     refuses a ring planet whose range differs from the ring system's.  It also refuses one
-    whose center, sub-observer latitude, or rotation differs from the ring system's by
-    more than 1e-6 pixels or degrees.  The entry written by
-    :func:`spindoctor.sim.twin.body_entry` agrees with the ring system only to the
-    rounding of its keys.  This function therefore replaces each of these values with the
-    ring system's.  The rotation puts the planet's pole on the ring pole in the body
-    renderer's frame
-    (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).  Off the
-    optical axis, it differs from 180 degrees minus the node angle.
+    whose center or sub-observer latitude differs from the ring system's by more than 1e-6
+    pixels or degrees.  The entry written by :func:`spindoctor.sim.twin.body_entry` agrees
+    with the ring system only to the rounding of its keys.  This function therefore
+    replaces each of these values with the ring system's.  A twin is drawn in perspective,
+    where the planet's rotation is derived from the ring geometry
+    (:func:`~spindoctor.sim.scene.truth.drawn_body`), so the entry states no
+    ``rotation_z``.
 
     Parameters:
         body: The planet's entry from the observed body.
         plane: The ring plane.
-        flat: The flat camera of the scene.
 
     Returns:
-        The entry with the ring system's center, range, latitude, and rotation.  The
-        sub-observer longitude is removed, since the equator is circular.
+        The entry with the ring system's center, range, and latitude.  The rotation is
+        removed, and so is the sub-observer longitude, since the equator is circular.
     """
     ring = ring_system_entry(plane)
     geometry = cast(dict[str, float], ring['geometry'])
@@ -382,17 +377,9 @@ def ring_planet_entry(
         center_u=geometry['center_u'],
         range_km=ring['range_km'],
         sub_observer_lat_deg=geometry['opening_deg_obs'],
-        rotation_z=ring_planet_rotation_z_deg(
-            RingProjection(
-                geometry['opening_deg_obs'],
-                geometry['node_deg'],
-                distance=1.0 / flat.rad_per_px,
-                axis_dv=geometry['center_v'] - flat.size_v / 2.0,
-                axis_du=geometry['center_u'] - flat.size_u / 2.0,
-            )
-        ),
         semi_c_km=entry['semi_b_km'],
     )
+    entry.pop('rotation_z', None)
     entry.pop('sub_observer_lon_deg', None)
     return entry
 

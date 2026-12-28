@@ -855,7 +855,7 @@ def build_twin_scene(
             )
             body_entries = scene['bodies']
             scene['bodies'] = [
-                ring_planet_entry(entry, plane, flat=flat) if entry['name'] == ring_host else entry
+                ring_planet_entry(entry, plane) if entry['name'] == ring_host else entry
                 for entry in body_entries
             ]
         # The real camera is a pinhole, so every body is drawn in perspective.
