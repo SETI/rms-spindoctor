@@ -1574,32 +1574,67 @@ calibrated frame through a combination without a polarizer divides by its own.
 .. _coiss-effective-wavelengths:
 
 **Effective wavelengths.** A combination's effective wavelength is the solar-weighted mean
-wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's passband
-table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and ``wa_effwl.tab``
-(``coiss_wac``) of the Cassini ISS calibration volume, in ``COISS_0011/calib/efficiency``,
-to within 0.01 nm on the combinations the measured curves use: ``coiss_wac`` gives 633.82 nm
-for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``, and 462.86 nm for ``CL1+BL1``, and ``coiss_nac``
-gives 651.06 nm for ``CL1+CL2``. The calibrated entries share the raw entry's table. The
-simulator reads the wavelength to choose a body's measured Minnaert curve (see
-:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its camera's clear
-combination.
+wavelength of its passband (``Passband.effective_wavelength_nm``), from the entry's
+passband table. It agrees with column 5 of ``na_effwl.tab`` (``coiss_nac``) and
+``wa_effwl.tab`` (``coiss_wac``) of the Cassini ISS calibration volume, in
+``COISS_0011/calib/efficiency``, to within 0.02 nm on the combinations used by the
+measured curves: ``coiss_wac`` gives 633.82 nm for ``CL1+CL2``, 568.21 nm for ``CL1+GRN``,
+462.87 nm for ``CL1+BL1``, 647.24 nm for ``CL1+RED``, and 419.80 nm for ``CL1+VIO``
+(419.82 nm in the table), and ``coiss_nac`` gives 651.06 nm for ``CL1+CL2``, 569.24 nm for
+``CL1+GRN``, and 455.47 nm for ``BL1+CL2``. The calibrated entries share the raw entry's
+table. The simulator reads the wavelength to choose a body's measured Minnaert curve (see
+:ref:`the simulator guide <sim-minnaert-curves>`). A scene that names no filter takes its
+camera's clear combination.
 
 .. _coiss-jupiter-frames:
 
-**Jupiter frames.** No curve of Jupiter in the albedo table is measured on Cassini frames
-(see :ref:`the configuration guide <config-body-jupiter-curves>`). The Jupiter summary
-tables of COISS_1001 to COISS_1007 list 19,759 full-frame images, taken from 2000-10-01 to
-2002-05-11. These dates lie before the usable window of the SPICE kernel set, which starts
-on 2004-01-01. The frame selection reads the window from the table
-``util/cohort_curation/spice_coverage.json``. That table gives the reason for the window:
-frames from 1999 to 2003 fail with ``SPICE(NOFRAMECONNECT)`` because the cruise C-kernel
-is patchy. No backplane of a Jupiter frame was built to confirm that these frames fail. If
-the window allowed them, 17,213 of the frames would meet the geometry rules of the frame
-selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase.
+**Jupiter frames.** Jupiter's row in the albedo table carries six curves measured on
+Cassini frames of the 2000 flyby (see :ref:`the configuration guide
+<config-body-jupiter-curves>`). The Jupiter summary tables of COISS_1001 to COISS_1007
+list 19,759 full-frame images, taken from 2000-10-01 to 2002-05-11, and 17,213 of them
+meet the geometry rules of the frame selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees
+of phase. The frame selection reads the usable epochs of the SPICE kernel set from the
+table ``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from
+1999-01-09 to 2017-09-14. The window rests on a sample of 129 frames of both cameras, 110
+of them from the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read
+with a backplane of its target, and none failed.
 
-A scene of Jupiter takes the row's curve nearest its combination's effective wavelength.
-Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so the scene
-takes Jupiter's curve at 607.62 nm, the nearest.
+Each camera and filter combination is a group of its own, because the passbands of the
+two cameras differ. The measurement reads the calibrated product, which the archive holds
+in its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
+file name. The calibrated product is in I/F, made by CISSCAL, and stores 0 at a missing
+pixel. Saturated pixels come from the raw product: those at 254 DN or more in a frame of
+8-bit values (``DATA_CONVERSION_TYPE`` ``TABLE`` or ``8LSB``), or at 4000 DN or more in a
+12-bit frame (``12BIT``), each with the four pixels beside it. The nine broadband groups
+are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the narrow-angle
+camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and ``CL1+VIO`` of the
+wide-angle camera. The narrow-band, methane, polarizing, and infrared combinations are not
+measured.
+
+All 838 frames measured were read, and 323 of them failed the limb fit. At each group's
+exponent, 358 of the wide-angle frames keep fewer than 1,500 sampled pixels. In the 131
+frames that meet the frame limits, a frame's phase differs from the summary table's phase
+at the planet's center by -0.02 to 0.26 degrees (median 0.13). In the 101 frames of the
+curves, the limb margin is 3.0 pixels. Six groups give a curve: the narrow-angle
+``BL1+CL2`` and ``CL1+GRN``, and the wide-angle ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, and
+``CL1+VIO``. The other three have no curve, because no frame of theirs below 120 degrees
+gives a free exponent. Their frames' phases below are those of the summary tables.
+
+- narrow-angle ``RED+CL2``: 49 frames measured, at 102.4 to 140.8 degrees of phase. At the
+  exponent 0.85, 41 fail the limb fit, 3 keep fewer than 1,500 sampled pixels, and 5 meet
+  the frame limits.
+- narrow-angle ``CL1+CL2``: 65 frames at 6.1 to 130.1 degrees. At 0.85, 43 fail the limb
+  fit, 20 the residual limit, and 2 the pixel count.
+- wide-angle ``CL1+CL2``: 33 frames at 7.3 to 20.2 degrees, all of which fail the limb
+  fit.
+
+Each curve's wavelength is the effective wavelength of its camera's combination in
+``na_effwl.tab`` or ``wa_effwl.tab``. A scene of Jupiter takes the row's curve nearest its
+combination's effective wavelength. A scene through one of the six combinations of the
+curves takes that combination's curve. Through the clear combination of either camera
+(651.06 nm narrow, 633.82 nm wide) the scene takes the wide-angle ``CL1+RED`` curve, at
+647.24 nm. Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so
+the scene takes Jupiter's curve at 607.62 nm, the nearest.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

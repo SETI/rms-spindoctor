@@ -960,7 +960,11 @@ Voyager volumes give each filter one center wavelength. The :ref:`Voyager ISS ch
 wavelengths. Jupiter's row carries one more curve, measured by the same method on New
 Horizons LORRI frames converted to I/F by the calibration of the LORRI archive (see the
 :ref:`LORRI chapter <nhlorri-jupiter-curve>`). Its wavelength is the LORRI pivot
-wavelength, 607.62 nm.
+wavelength, 607.62 nm. Jupiter's row also carries six curves measured by the same method
+on the calibrated products of Cassini ISS frames of the 2000 flyby, one for each camera
+and filter combination that gives a curve (see the :ref:`Cassini ISS chapter
+<coiss-jupiter-frames>`). Each Cassini curve's wavelength is the effective wavelength of
+its camera's combination in the Cassini ISS calibration volume.
 
 The frames are chosen from the geometry summary tables by the rules of Saturn's curves.
 The phase bins are the same, and a bin holds at most 5 frames. The frames of a bin are
@@ -1001,7 +1005,8 @@ curve nearest the wavelength of its filter (460 nm for a scene without a filter)
 the ``GREEN`` curve, the default of each row, only when its camera or filter has no
 effective wavelength. The choice reads only the wavelength, so a scene of any camera takes
 the nearest curve, whichever camera measured it. Where the scenes of a camera take
-Jupiter's LORRI curve, the camera's instrument chapter lists them.
+Jupiter's LORRI curve or one of its Cassini curves, the camera's instrument chapter lists
+them.
 
 Each curve's exponent ``k`` is the median free exponent of its frames below 120 degrees. A
 frame counts when its free exponent is positive and its free fit keeps at least 1,500
@@ -1062,6 +1067,48 @@ fitted at that exponent. The measured curves are:
      - 1
      - 5
      - 9.4 to 9.8
+     - none
+   * - Jupiter
+     - Cassini narrow-angle ``BL1+CL2`` (455.47 nm)
+     - 0.99
+     - 7, 45 to 142.5 degrees
+     - 34
+     - 53.4 to 139.1
+     - 8.9 to 20.3 (2 bins)
+   * - Jupiter
+     - Cassini narrow-angle ``CL1+GRN`` (569.24 nm)
+     - 1.09
+     - 3, 105 to 142.5 degrees
+     - 13
+     - 119.7 to 139.0
+     - 17.5 to 20.3 (1 bin), 53.4 to 53.8 (1 bin)
+   * - Jupiter
+     - Cassini wide-angle ``CL1+VIO`` (419.82 nm)
+     - 0.99
+     - 2, 60 to 90 degrees
+     - 10
+     - 60.8 to 77.2
+     - none
+   * - Jupiter
+     - Cassini wide-angle ``CL1+BL1`` (462.86 nm)
+     - 1.01
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 90.6
+     - none
+   * - Jupiter
+     - Cassini wide-angle ``CL1+GRN`` (568.21 nm)
+     - 1.06
+     - 4, 45 to 105 degrees
+     - 19
+     - 53.2 to 91.1
+     - none
+   * - Jupiter
+     - Cassini wide-angle ``CL1+RED`` (647.24 nm)
+     - 1.12
+     - 2, 60 to 90 degrees
+     - 6
+     - 60.8 to 77.2
      - none
    * - Uranus
      - ``BLUE`` (480 nm)
@@ -1132,9 +1179,9 @@ The curves have these limits.
 - A frame's phase is the mean over the pixels kept by its fit. Among the frames that meet
   the limits, it differs from the summary table's phase at the planet's center by -0.3 to
   4.4 degrees for Jupiter's Voyager frames (the median is 1.0), by less than 0.6 for its
-  LORRI frames, by -0.3 to 2.5 for Uranus, and by -0.3 to 1.4 for Neptune. Frames are
-  chosen by the table's phase but binned by their measured phase, so a run of bins is
-  often shorter than the table's phases suggest.
+  LORRI frames, by -0.02 to 0.26 for its Cassini frames, by -0.3 to 2.5 for Uranus, and by
+  -0.3 to 1.4 for Neptune. Frames are chosen by the table's phase but binned by their
+  measured phase, so a run of bins is often shorter than the table's phases suggest.
 - Jupiter's frames cover two groups of phases. The ``GREEN``, ``ORANGE``, and ``CH4_JS``
   runs of 12 to 54 degrees are the longest, so those curves hold them. Their high-phase
   runs (116 to 147 degrees) are left out. The ``VIOLET`` run of 116 to 148.5 degrees (5
@@ -1147,8 +1194,8 @@ The curves have these limits.
   I/F.
 - Jupiter has no ``CLEAR`` curve, because no ``CLEAR`` frame gives an exponent. Of the 22
   ``CLEAR`` frames attempted below 120 degrees, 3 raised an error, 18 failed the limb fit,
-  and 1 keeps fewer than 1,500 sampled pixels. A ``CLEAR`` scene of Jupiter takes the
-  nearest curve, ``BLUE``.
+  and 1 keeps fewer than 1,500 sampled pixels. A ``CLEAR`` scene of Jupiter, at 460 nm,
+  takes the nearest curve, the Cassini wide-angle ``CL1+BL1`` curve at 462.86 nm.
 - Jupiter's LORRI curve is a single bin of 5 frames at 9.4 to 9.8 degrees, and so is a
   constant. The LORRI crescent frames measured near 151 and 158 degrees do not fill a bin
   with 3 frames that meet the limits. Of those 13 frames, 12 failed the limb fit, because
@@ -1172,20 +1219,30 @@ The curves have these limits.
   follow its frames. A Neptune scene at any other phase takes the end value and issues the
   phase warning. For four of the filters, the frames near 137 degrees form a second run of
   one bin, and the curves leave it out.
+- Jupiter's Cassini curves cover 53.2 to 139.1 degrees of phase. The narrow-angle
+  ``BL1+CL2`` curve is the longest, 53.4 to 139.1 degrees in 7 bins. The narrow-angle
+  ``CL1+GRN`` curve holds only its high-phase run, 119.7 to 139.0 degrees. The wide-angle
+  curves end at 91.1 degrees or below, and the ``CL1+VIO`` and ``CL1+RED`` curves cover
+  only 60.8 to 77.2 degrees. Three Cassini groups have no curve, because no frame of
+  theirs below 120 degrees gives a free exponent: the narrow-angle ``RED+CL2`` and
+  ``CL1+CL2`` and the wide-angle ``CL1+CL2``. The :ref:`Cassini ISS chapter
+  <coiss-jupiter-frames>` gives the limits their frames fail.
 - The coefficients at high phase (above 135 degrees) describe a crescent, as Saturn's do.
 
-No curve is measured on Galileo SSI or Cassini ISS frames of Jupiter. Each instrument
-chapter gives the reason: :ref:`Galileo SSI <gossi-jupiter-curve>` and :ref:`Cassini ISS
-<coiss-jupiter-frames>`.
+No curve is measured on Galileo SSI frames of Jupiter. The :ref:`Galileo SSI chapter
+<gossi-jupiter-curve>` gives the reason.
 
 The record ``util/sim_realism/realism_results/planet_curves.json`` holds one entry for
 each planet and filter measured. An entry lists the frames attempted and the frames
 measured. For a curve it gives the exponent, the bins, and the frames of each bin, from
 which the table's rows can be rebuilt. For a group without a curve it gives the reason,
 the median free exponent of its frames, and the limit failed by each frame at that
-exponent. Jupiter ``CLEAR`` and Uranus ``CLEAR`` are the two such groups. No frame of
-Jupiter ``CLEAR`` gives a free exponent, so its entry gives the limit failed by each frame
-at the exponent 0.85.
+exponent. An entry is keyed by planet and filter: the Voyager ISS filter, ``PANCHROMATIC``
+for LORRI, or the Cassini ISS camera and combination, such as ``ISSNA CL1+GRN``. Five
+groups have no curve: Jupiter ``CLEAR``, Uranus ``CLEAR``, and the Cassini groups
+``ISSNA RED+CL2``, ``ISSNA CL1+CL2``, and ``ISSWA CL1+CL2``. No frame of Jupiter
+``CLEAR`` or of those three Cassini groups gives a free exponent, so their entries give
+the limit failed by each frame at the exponent 0.85.
 
 **Phase curves.** A row may carry a ``phase_curve`` block, a
 :class:`~spindoctor.config.sections_models.AlbedoPhaseCurve`. Its keys are the form, the

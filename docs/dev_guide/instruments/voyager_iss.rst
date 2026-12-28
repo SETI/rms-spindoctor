@@ -1219,7 +1219,10 @@ one.
      - ``vgiss_1_wac``
 
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
-which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. Every filter
+which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. In Jupiter's
+row it lies nearest the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
+frames, and a ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes the
+568.2 nm curve, measured on Cassini wide-angle ``CL1+GRN`` frames. Every filter
 of each camera's DN scale table has a published value. A filter that has none keeps the
 curve of a scene without a wavelength, which is the clear one.
 

@@ -804,7 +804,10 @@ frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame 
 
 A scene of Jupiter takes the row's curve nearest its filter's wavelength. Through
 ``CLEAR``, or without a filter, the wavelength is 611 nm, so the scene takes Jupiter's
-curve at 607.62 nm, the nearest.
+curve at 607.62 nm, the nearest. Through ``GREEN``, at 559 nm, the scene takes the curve
+at 568.21 nm, measured on Cassini wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm)
+and the four infrared filters (734 to 986 nm), it takes the curve at 647.24 nm, measured
+on Cassini wide-angle ``CL1+RED`` frames.
 
 Image library and test coverage
 ===============================

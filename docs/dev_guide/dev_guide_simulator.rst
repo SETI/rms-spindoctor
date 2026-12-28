@@ -3791,18 +3791,25 @@ and takes the CL1+GRN curve.
 Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
 filter measured, with the filter's center wavelength as ``wavelength_nm``. The filters are
 ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, ``ORANGE``, and, for Jupiter, ``CH4_JS``. Only
-Neptune has a ``CLEAR`` curve, so a ``CLEAR`` scene of Jupiter or Uranus takes the nearest
-curve, ``BLUE``. The ranges are short. Jupiter's ``GREEN``, ``ORANGE``, and ``CH4_JS``
-curves cover about 12 to 54 degrees, its ``VIOLET`` curve 116 to 148.5 degrees, and its
-``BLUE`` curve 123 to 149 degrees. Each Uranus and Neptune curve is a single bin, a
-constant. Uranus's curves cover 13.7 to 19.1 degrees, and Neptune's about 14 to 15
+Neptune has a ``CLEAR`` curve, so a ``CLEAR`` scene of Uranus takes the nearest curve,
+``BLUE``, and a ``CLEAR`` scene of Jupiter takes Jupiter's nearest curve, measured on
+Cassini frames (below). The ranges are short. Jupiter's ``GREEN``, ``ORANGE``, and
+``CH4_JS`` curves cover about 12 to 54 degrees, its ``VIOLET`` curve 116 to 148.5 degrees,
+and its ``BLUE`` curve 123 to 149 degrees. Each Uranus and Neptune curve is a single bin,
+a constant. Uranus's curves cover 13.7 to 19.1 degrees, and Neptune's about 14 to 15
 degrees. Jupiter carries one more curve, measured on New Horizons LORRI frames, with the
 LORRI pivot wavelength, 607.62 nm, as ``wavelength_nm``. It is a single bin from 9.4 to
-9.9 degrees, a constant. A scene at a phase outside a curve's measured range takes the end
-value and issues the phase warning above. So every Uranus and Neptune scene outside its
-curve's few degrees warns, and so does a Jupiter scene on the LORRI curve outside 9.40 to
-9.84 degrees. The measured ranges, the runs left out, and the frames not measured are in
-:ref:`the configuration guide <config-body-jupiter-curves>`.
+9.9 degrees, a constant. Jupiter also carries six curves measured on the calibrated
+products of Cassini ISS frames, one for each camera and filter combination that gives a
+curve, with the combination's effective wavelength as ``wavelength_nm``: the narrow-angle
+``BL1+CL2`` (455.47 nm, 53.4 to 139.1 degrees) and ``CL1+GRN`` (569.24 nm, 119.7 to 139.0
+degrees), and the wide-angle ``CL1+VIO`` (419.82 nm, 60.8 to 77.2 degrees), ``CL1+BL1``
+(462.86 nm, 53.2 to 90.6 degrees), ``CL1+GRN`` (568.21 nm, 53.2 to 91.1 degrees), and
+``CL1+RED`` (647.24 nm, 60.8 to 77.2 degrees). A scene at a phase outside a curve's
+measured range takes the end value and issues the phase warning above. So every Uranus and
+Neptune scene outside its curve's few degrees warns, and so does a Jupiter scene on the
+LORRI curve outside 9.40 to 9.84 degrees. The measured ranges, the runs left out, and the
+frames not measured are in :ref:`the configuration guide <config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame
