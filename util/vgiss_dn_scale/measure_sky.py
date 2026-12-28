@@ -73,10 +73,12 @@ band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its se
 divided by ``g(M)`` (:func:`averaged_power_median_fraction`).  The amplitude at the line is
 ``sqrt(peak power - floor)`` for the peak inside ``LINE_BAND`` and the upper bound is
 ``sqrt(max(peak power - floor, 0) + 2 floor / sqrt(M))`` for M strips (2 sigma of a mean of M
-exponential variables).  A second, coherent, estimate averages the complex coefficients over
-all strips first, which keeps a line of fixed phase and cancels one of random phase; the power
-of that mean is again a single exponential variable, so its floor is its reference median
-divided by ln 2.
+exponential variables).  A second, coherent, estimate averages the complex coefficients over all
+strips first, which keeps a line whose phase is fixed to the detector's columns and cancels one
+of random phase.  Each strip starts at its own raw column ``x0``, so its coefficient at
+frequency f is first turned back by ``exp(-2 pi i f x0)``, which puts every strip's phase on the
+frame's column grid.  The power of that mean is again a single exponential variable, so its
+floor is its reference median divided by ln 2.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
 
@@ -445,11 +447,13 @@ def averaged_power_median_fraction(count: int) -> float:
     return float(stats.gamma.median(count, scale=1.0 / count))
 
 
-def banding_summary(profiles: list[np.ndarray]) -> dict[str, Any]:
+def banding_summary(profiles: list[np.ndarray], columns: list[int]) -> dict[str, Any]:
     """The amplitude at the 8-pixel line and its bound, from a camera's column profiles.
 
     Parameters:
         profiles: The column-mean profiles of the strips, all of one length.
+        columns: The raw column of each profile's first sample, which sets its phase in the
+            coherent average.
 
     Returns:
         The strips counted, the amplitude and the 2-sigma bound of the incoherent power
@@ -460,12 +464,14 @@ def banding_summary(profiles: list[np.ndarray]) -> dict[str, Any]:
         return {'strips': 0}
     spectra = []
     freq = np.zeros(0)
-    for profile in profiles:
+    aligned = []
+    for profile, column in zip(profiles, columns, strict=True):
         freq, coefficients = column_coefficients(profile)
         spectra.append(coefficients)
+        aligned.append(coefficients * np.exp(-2j * np.pi * freq * column))
     stack = np.array(spectra)
     power = np.mean(np.abs(stack) ** 2, axis=0)
-    coherent_power = np.abs(np.mean(stack, axis=0)) ** 2
+    coherent_power = np.abs(np.mean(np.array(aligned), axis=0)) ** 2
     reference = (freq >= REF_BAND[0]) & (freq <= REF_BAND[1])
     for low, high in REF_EXCLUDED:
         reference &= ~((freq >= low) & (freq <= high))
@@ -537,7 +543,8 @@ def measure_frame(
 
     Returns:
         ``status`` and, for a usable frame, the patch count, the frame's variance medians,
-        the sky level, and the column profiles of its strips.
+        the sky level, and the column profiles of its strips with the raw column of each
+        profile's first sample.
     """
     usable = usable_mask(raw, cleaned, counts)
     sky_if = None if counts is None or if_scale is None else counts * if_scale
@@ -557,6 +564,7 @@ def measure_frame(
             level_dn.append(float(np.median(sky_dn[window])))
     starts = dark_strips(raw, usable, sky_dn)
     profiles = [column_profile(raw, y, x) for y, x in starts]
+    columns = [x for _, x in starts]
     result: dict[str, Any] = {
         'status': 'ok',
         'patches': len(patches),
@@ -566,6 +574,7 @@ def measure_frame(
         'patch_var_h': var_h,
         'sky_raw_dn': float(np.median(level_raw)),
         'profiles': profiles,
+        'profile_columns': columns,
     }
     if level_dn:
         result['sky_if'] = float(np.median(level_if))
@@ -709,11 +718,17 @@ def _banding_entry(lit: list[dict[str, Any]], dark: list[dict[str, Any]]) -> dic
     return {
         'lit_frames': {
             'frames_with_strips': sum(1 for f in lit if f['strips']),
-            **banding_summary([p for f in lit for p in f['profiles']]),
+            **banding_summary(
+                [p for f in lit for p in f['profiles']],
+                [c for f in lit for c in f['profile_columns']],
+            ),
         },
         'dark_frames': {
             'frames_with_strips': sum(1 for f in dark if f['strips']),
-            **banding_summary([p for f in dark for p in f['profiles']]),
+            **banding_summary(
+                [p for f in dark for p in f['profiles']],
+                [c for f in dark for c in f['profile_columns']],
+            ),
         },
     }
 

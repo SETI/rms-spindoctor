@@ -164,9 +164,14 @@ def _profiles(amplitude: float, count: int = 40, seed: int = 2) -> list[np.ndarr
     ]
 
 
+def _columns(count: int) -> list[int]:
+    """The first raw column of ``count`` strips that all start at the grid's first column."""
+    return [GRID_START_PX] * count
+
+
 def test_the_column_spectrum_recovers_a_planted_eight_pixel_band() -> None:
     """A planted band of 0.25 DN is recovered through random phases."""
-    summary = banding_summary(_profiles(0.25))
+    summary = banding_summary(_profiles(0.25), _columns(40))
     assert summary['amplitude_dn'] == pytest.approx(0.25, rel=0.1)
     assert summary['peak_frequency_cycles_per_px'] == pytest.approx(0.125, abs=0.003)
 
@@ -180,7 +185,23 @@ def test_the_column_spectrum_recovers_a_band_of_fixed_phase_coherently() -> None
         + 0.8 / np.sqrt(PATCH_PX) * rng.normal(size=columns.size)
         for _ in range(40)
     ]
-    assert banding_summary(profiles)['coherent_amplitude_dn'] == pytest.approx(0.25, rel=0.1)
+    assert banding_summary(profiles, _columns(40))['coherent_amplitude_dn'] == pytest.approx(0.25, rel=0.1)
+
+
+def test_the_coherent_average_aligns_strips_that_start_at_different_columns() -> None:
+    """A detector-fixed band off the 1/32 grid survives strips 32 columns apart.
+
+    A 0.25 DN sinusoid at 0.12109375 cycles per pixel, fixed to the raw columns, turns by an
+    eighth of a cycle from one strip to the next, so 16 strips averaged as if each began at
+    column 0 cancel it.
+    """
+    frequency = 0.12109375
+    width = RUN_PATCHES * PATCH_PX
+    starts = [GRID_START_PX + 32 * k for k in range(16)]
+    profiles = [0.25 * np.cos(2 * np.pi * frequency * (x + np.arange(width))) for x in starts]
+    assert banding_summary(profiles, starts)['coherent_amplitude_dn'] == pytest.approx(
+        0.25, rel=0.05
+    )
 
 
 def test_a_faint_band_in_many_strips_stands_above_the_averaged_floor() -> None:
@@ -190,7 +211,7 @@ def test_a_faint_band_in_many_strips_stands_above_the_averaged_floor() -> None:
     floor itself; reading it as an exponential median inflates the floor by about 44 percent
     and buries the band.
     """
-    summary = banding_summary(_profiles(0.012, count=400, seed=42))
+    summary = banding_summary(_profiles(0.012, count=400, seed=42), _columns(400))
     assert summary['amplitude_dn'] == pytest.approx(0.012, rel=0.25)
     assert summary['amplitude_upper_bound_dn'] > 0.012
 
@@ -203,14 +224,14 @@ def test_the_floor_of_an_averaged_spectrum_is_the_gamma_median() -> None:
 
 def test_a_band_free_field_is_bounded_well_below_the_planted_band() -> None:
     """A field of noise alone has a bound under a tenth of a DN and no detection."""
-    summary = banding_summary(_profiles(0.0))
+    summary = banding_summary(_profiles(0.0), _columns(40))
     assert summary['amplitude_upper_bound_dn'] < 0.1
     assert summary['amplitude_dn'] < summary['amplitude_upper_bound_dn']
 
 
 def test_no_strips_give_no_banding_summary() -> None:
     """An empty list of profiles reports zero strips."""
-    assert banding_summary([]) == {'strips': 0}
+    assert banding_summary([], []) == {'strips': 0}
 
 
 def test_banding_windows_follow_runs_of_dark_patches() -> None:
