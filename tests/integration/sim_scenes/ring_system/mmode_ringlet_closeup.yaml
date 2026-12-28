@@ -4,18 +4,18 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 12
-exposure_sec: 0.68
-# The scene is shot through CL1 + CL2 for 0.68 s.  The real frames were counted in windows
-# centered on the geometry at the ring point on the optical axis.  The pixel scale there is
-# 3.0 km per pixel, and its window is a factor of 2 either way.  The observer stands 65.2
-# degrees above the ring plane there.  The Sun stands 27 degrees above it, on the observer's
-# side.  Each elevation's window is plus or minus 24 degrees, with the Sun and the observer on
-# the same side of the ring plane.  The phase angle there is 38.2 degrees, and its window is
-# plus or minus 60 degrees.  Every ring radius in a counted frame lies between 74,000 and
-# 137,000 km.  The counted frames are full-resolution NAC frames at gain state 2, shot through
-# two broadband filters (Cassini ISS PDS3 index tables).  Among the 3463 frames in those
-# windows, 3012 are shot through CL1 + CL2, the most common combination.  Their median
-# exposure, 0.68 s, is the scene's exposure.
+exposure_sec: 0.56
+# The scene is shot through CL1 + CL2 for 0.56 s.  The real frames were counted in windows
+# centered on the geometry stated with the sun entry below, at the ring point on the
+# optical axis.  The pixel scale there is 3.0 km per pixel, and its window is a factor of
+# 2 either way.  The observer's elevation window is plus or minus 24 degrees, and the
+# Sun's is plus or minus 5 degrees, with the Sun and the observer on the same side of the
+# ring plane.  The phase angle's window is plus or minus 60 degrees.  Every ring radius
+# in a counted frame lies between 74,000 and 137,000 km.  The counted frames are
+# full-resolution NAC frames at gain state 2, shot through two broadband filters (Cassini
+# ISS PDS3 index tables).  Among the 250 frames in those windows, 63 are shot through CL1
+# + CL2, the most common combination.  Their median exposure, 0.56 s, is the scene's
+# exposure.
 detector:
   filter: CL1+CL2
 # A close-up regression fixture of the planted feature in mmode_ringlet: the Huygens gap at the
@@ -251,14 +251,13 @@ artifacts:
 offset_v: -1.7
 offset_u: 0.8
 offset_rotation_deg: 0.0
-# At 0.68 s the B ring reaches the converter's ceiling: 16,544 of the frame's 48,400 pixels
-# read 4095 DN.
-# Measured outcome: success at medium tier on every draw (confidence 0.840).  The fused
-# answer lands 1.659 to 1.660 px from the planted offset at 0.04 to 0.06 times the reported
-# sigma.  RingEdgeNav answers 3.706 to 3.709 px from the planted offset and is not flagged
-# spurious.  The measurement covers the committed seed, random_seed 101, 202, ...,
-# 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The tolerance is the largest error
-# plus max(0.05 px, a fifth of that error): 2.00 px.
+# At 0.56 s the brightest pixel of the B ring reads 3,632 DN, under the converter's ceiling.
+# Measured outcome: success at medium tier on every draw (confidence 0.840 on 14 draws and
+# 0.934 on 10).  The fused answer lands 1.659 to 1.660 px from the planted offset at 0.03 to
+# 0.06 times the reported sigma.  RingEdgeNav answers 3.708 to 4.693 px from the planted
+# offset and is not flagged spurious.  The measurement covers the committed seed,
+# random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The
+# tolerance is the largest error plus max(0.05 px, a fifth of that error): 2.00 px.
 expected:
   status: success
   confidence_tier: medium

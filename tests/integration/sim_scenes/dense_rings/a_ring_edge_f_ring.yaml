@@ -5,17 +5,21 @@ size_v: 1024
 size_u: 1024
 random_seed: 29
 exposure_sec: 0.82
-# The scene is shot through CL1 + CL2 for 0.82 s.  They are the most common broadband
-# combination, and its median exposure, among 4,094 real full-frame NAC frames of the unlit face
-# of Saturn's A and F rings (Cassini ISS PDS3 index tables read with pdstable, gain state 2;
-# the windows are plus or minus 12 degrees around this scene's ring opening of 18 degrees and
-# Sun elevation of 26.7 degrees, the Sun and the observer on opposite sides of the ring plane,
-# plus or minus 90 degrees around its phase of 156 degrees, and ring radii overlapping 120,000
-# to 145,000 km).  CL1 + CL2 is 3,646 of them, with a median exposure of 820 ms; of the 2,816
-# whose radii include the F ring's core, the median is 680 ms.  Of 14 real frames of the class at
-# 820 ms with radii that include the core, 12 clip, at 27 to 4,533 pixels each (median of the
-# 14, about 1,150), against 1,616 clipped pixels here.  On the committed draw the brightest
-# pixel, in the F ring's core, reads 4,095 DN, the A ring's bulk 1,453 DN, and the sky 19 DN.
+# The scene is shot through CL1 + CL2 for 0.82 s, the filter and exposure of a typical
+# full-frame NAC frame of the unlit face of Saturn's A and F rings, matched to the scene's
+# ring opening of 18 degrees, Sun elevation of 26.7 degrees (the Sun and the observer on
+# opposite sides of the ring plane), and phase of 156 degrees.  The windows are plus or
+# minus 90 degrees in phase, 12 degrees in the ring opening, and 5 degrees in the Sun's
+# elevation, and each frame's ring radii overlap 120,000 to 145,000 km.  The counted
+# frames are shot through two broadband filters at gain state 2 (Cassini ISS PDS3 index
+# tables read with pdstable).  Among the 306 frames in those windows, 271 are shot through
+# CL1 + CL2, the most common combination, with a median exposure of 0.82 s.  The 28 of
+# them whose radii include the F ring's core have the same median.  A sample of 14 real
+# CL1 + CL2 frames at 820 ms with radii that include the core was taken from a window of
+# 12 degrees in the Sun's elevation.  Of these, 12 clip, at 27 to 4,533 pixels each
+# (median of the 14, about 1,150), against 1,616 clipped pixels here.  On the committed
+# draw the brightest pixel, in the F ring's core, reads 4,095 DN, the A ring's bulk 1,453
+# DN, and the sky 19 DN.
 detector:
   filter: CL1+CL2
 # The outer A ring at 10 km/px, seen from its unlit face 18 degrees from the ring plane at

@@ -4,15 +4,19 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 51
-exposure_sec: 0.22
-# The scene is shot through CL1 + CL2 for 0.22 s, the filter and exposure of a typical
+exposure_sec: 0.34
+# The scene is shot through CL1 + CL2 for 0.34 s, the filter and exposure of a typical
 # full-resolution NAC frame of the lit face of Saturn's B ring edge and Cassini Division,
 # matched to the scene's ring opening of 18 degrees, Sun elevation of 10 degrees (the Sun
-# and the observer on the same side of the ring plane), and phase of 40 degrees. The
-# windows are plus or minus 60 degrees in phase and 6 degrees in each ring angle. The
-# frames cover ring radii of 115,000 to 122,500 km. Among 119 real frames in those windows
-# (Cassini ISS PDS3 index tables, gain state 2), CL1 + CL2 is the most common broadband
-# combination and 0.22 s is its median exposure.
+# and the observer on the same side of the ring plane), and phase of 40 degrees.  The
+# windows are plus or minus 60 degrees in phase and 6 degrees in the ring opening.  Each
+# frame covers ring radii of 115,000 to 122,500 km.  The counted frames are shot through
+# two broadband filters at gain state 2 (Cassini ISS PDS3 index tables).  Only 7 frames
+# fall within 6 degrees of the scene's Sun elevation, all shot through CL1 + CL2 for 0.26
+# s with the Sun 13.0 degrees above the rings.  That is fewer than 20, so the window in
+# the Sun's elevation is kept at 6 degrees and each frame's exposure is scaled to the
+# scene's Sun by the ratio of the sines of the two elevations, sin 13.0 / sin 10.  The
+# median of the scaled exposures, 0.34 s, is the scene's exposure.
 detector:
   filter: CL1+CL2
 time: 255052865.184
@@ -47,7 +51,7 @@ ring_epoch: 252460865.184
 #
 # Measured outcome over 24 draws: success at medium tier (confidence 0.84) on every draw,
 # with RingEdgeNav the only technique in the consensus.  The fused answer lies 4.538 to
-# 4.540 px from the planted offset on all 24 draws, at 95.0 to 96.2 times the reported
+# 4.540 px from the planted offset on all 24 draws, at 95.0 to 96.1 times the reported
 # sigma.  The fit sits at a coarse near-tie between two alignments (#755), and the reported
 # sigma does not cover the error (#1502).  The measurement covers the committed seed,
 # random_seed 101, 202, ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.  The fused
@@ -63,7 +67,7 @@ expected:
     # alignments (#755).  The reported sigma does not cover the error (#1502).
     fused:
       known_error: {smallest: 4.538, largest: 4.540, margin: 0.05, low: 4.488, high: 4.591}
-      sigma_band: {smallest: 94.974, largest: 96.186, margin: 0.2424, low: 94.731, high: 96.428}
+      sigma_band: {smallest: 94.988, largest: 96.061, margin: 0.2146, low: 94.773, high: 96.276}
 artifacts:
   instrument_defaults: true
 # Saturn is the ring system's planet, at the ring center and 30,164 px in equatorial radius.

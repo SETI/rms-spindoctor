@@ -4,18 +4,18 @@ instrument: coiss_nac
 size_v: 1024
 size_u: 1024
 random_seed: 14
-exposure_sec: 0.15
-# The scene is shot through CL1 + CL2 for 0.15 s.  The real frames were counted in windows
-# centered on the geometry at the ring point on the optical axis.  The pixel scale there is
-# 3.8 km per pixel (3.7 km per pixel at the planet's distance), and its window is a factor of
-# 2 either way.  The observer stands 14.6 degrees above the ring plane there.  The Sun stands
-# 14.6 degrees above it, on the observer's side.  Each elevation's window is plus or minus 6
-# degrees, with the Sun and the observer on the same side of the ring plane.  The phase angle
-# there is 0 degrees, and its window is 0 to 60 degrees.  Every ring radius in a counted frame
-# lies between 74,000 and 137,000 km.  The counted frames are full-resolution NAC frames at
-# gain state 2, shot through two broadband filters (Cassini ISS PDS3 index tables).  Among the
-# 268 frames in those windows, 224 are shot through CL1 + CL2, the most common combination.
-# Their median exposure is 0.12 s.
+exposure_sec: 0.12
+# The scene is shot through CL1 + CL2 for 0.12 s.  The real frames were counted in windows
+# centered on the geometry stated with the sun entry below, at the ring point on the
+# optical axis.  The pixel scale there is 3.8 km per pixel (3.7 km per pixel at the
+# planet's distance), and its window is a factor of 2 either way.  The observer's
+# elevation window is plus or minus 6 degrees, and the Sun's is plus or minus 5 degrees,
+# with the Sun and the observer on the same side of the ring plane.  The phase angle's
+# window is 0 to 60 degrees.  Every ring radius in a counted frame lies between 74,000 and
+# 137,000 km.  The counted frames are full-resolution NAC frames at gain state 2, shot
+# through two broadband filters (Cassini ISS PDS3 index tables).  Among the 209 frames in
+# those windows, 177 are shot through CL1 + CL2, the most common combination.  Their
+# median exposure, 0.12 s, is the scene's exposure.
 detector:
   filter: CL1+CL2
 # The Encke gap and the A ring's outer ringlet in a 1,024 by 1,024 px frame at 3.7 km/px (range
@@ -182,4 +182,4 @@ expected:
   techniques:
     fused:
       tolerance: {error_px: 2.907, worst_px: 2.907, spread_px: 0.000, margin_px: 0.59}
-      sigma_band: {smallest: 7.569, largest: 7.569, margin: 0.1, low: 7.468, high: 7.669}
+      sigma_band: {smallest: 7.568, largest: 7.568, margin: 0.1, low: 7.468, high: 7.668}

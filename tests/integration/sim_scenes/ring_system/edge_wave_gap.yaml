@@ -4,18 +4,18 @@ instrument: coiss_nac
 size_v: 512
 size_u: 1024
 random_seed: 11
-exposure_sec: 0.82
-# The scene is shot through CL1 + CL2 for 0.82 s.  The real frames were counted in windows
-# centered on the geometry at the ring point on the optical axis.  The pixel scale there is
-# 1.6 km per pixel, and its window is a factor of 2 either way.  The observer stands 73.1
-# degrees above the ring plane there.  The Sun stands 27 degrees above it, on the observer's
-# side.  Each elevation's window is plus or minus 24 degrees, with the Sun and the observer on
-# the same side of the ring plane.  The phase angle there is 46.1 degrees, and its window is
-# plus or minus 60 degrees.  Every ring radius in a counted frame lies between 74,000 and
-# 137,000 km.  The counted frames are full-resolution NAC frames at gain state 2, shot through
-# two broadband filters (Cassini ISS PDS3 index tables).  Among the 2938 frames in those
-# windows, 2762 are shot through CL1 + CL2, the most common combination.  Their median
-# exposure, 0.82 s, is the scene's exposure.
+exposure_sec: 0.56
+# The scene is shot through CL1 + CL2 for 0.56 s.  The real frames were counted in windows
+# centered on the geometry stated with the sun entry below, at the ring point on the
+# optical axis.  The pixel scale there is 1.6 km per pixel, and its window is a factor of
+# 2 either way.  The observer's elevation window is plus or minus 24 degrees, and the
+# Sun's is plus or minus 5 degrees, with the Sun and the observer on the same side of the
+# ring plane.  The phase angle's window is plus or minus 60 degrees.  Every ring radius
+# in a counted frame lies between 74,000 and 137,000 km.  The counted frames are
+# full-resolution NAC frames at gain state 2, shot through two broadband filters (Cassini
+# ISS PDS3 index tables).  Among the 204 frames in those windows, 73 are shot through CL1
+# + CL2, the most common combination.  Their median exposure, 0.56 s, is the scene's
+# exposure.
 detector:
   filter: CL1+CL2
 # The Keeler gap at the outer edge of the A ring, with its whole satellite edge wave in one frame:
