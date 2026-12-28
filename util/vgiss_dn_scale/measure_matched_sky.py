@@ -14,8 +14,10 @@ Frames.  The matched frames are the ``vgiss_*`` frames of the committed realism 
 (``util/sim_realism/realism_results/realism_summary.json``).  Each matched frame brings its
 sequence: up to ``SEQUENCE_WANTED`` other frames of the same camera, filter, exposure, and
 target on the same volume, taken in the spread order of their times, found in the volume's
-``INDEX.LBL`` with the helpers of ``measure_dn_scale.py``.  A matched frame without a CALIB row
-in a readable volume index, or whose filter has no DN scale, is listed under ``unmeasured``.
+``INDEX.LBL`` with the helpers of ``measure_dn_scale.py``.  Matched frames of one setting share
+that pool, so a sequence frame is measured once and listed in the sequence of each.  A matched
+frame without a CALIB row in a readable volume index, or whose filter has no DN scale, is listed
+under ``unmeasured``.
 
 Units.  A level in DN is the I/F times the frame's raw DN per unit I/F: the filter's DN scale
 from the committed ``results/dn_scale.json`` times the exposure times the inverse square of the
@@ -258,7 +260,7 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
     sky_tiles, signal_tiles = _sky_and_signal_patches(image_if)
     tiles = sky_tiles + signal_tiles
     result: dict[str, Any] = {
-        **{k: job[k] for k in ('camera', 'frame', 'filter', 'target', 'exposure_sec', 'role')},
+        **{k: job[k] for k in ('camera', 'frame', 'filter', 'target', 'exposure_sec', 'roles')},
         'volume': job['volume'],
         'sun_distance_au': sun_au,
         'dn_per_if': dn_per_if,
@@ -400,7 +402,9 @@ def _jobs(
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """The matched frames and their sequences, each with its DN scale, and the unmeasured frames.
 
-    A matched frame carries its verified offset; a sequence frame has none.
+    A matched frame carries its verified offset; a sequence frame has none.  A frame is
+    measured once, and its ``roles`` name every association: ``matched``, or ``sequence of``
+    each matched frame whose sequence holds it (matched frames of one setting share a pool).
     """
     by_frame = {}
     for row in rows:
@@ -420,7 +424,7 @@ def _jobs(
             jobs.append(
                 {
                     **row,
-                    'role': 'matched',
+                    'roles': ['matched'],
                     'scale': scales[(camera, row['filter'])],
                     'offset_vu': offsets[frame],
                 }
@@ -446,13 +450,14 @@ def _jobs(
                 jobs.append(
                     {
                         **pool[i],
-                        'role': f'sequence of {frame}',
+                        'roles': [f'sequence of {frame}'],
                         'scale': scales[(camera, row['filter'])],
                     }
                 )
     unique: dict[str, dict[str, Any]] = {}
     for job in jobs:
-        unique.setdefault(job['frame'], job)
+        kept = unique.setdefault(job['frame'], {**job, 'roles': []})
+        kept['roles'] += [role for role in job['roles'] if role not in kept['roles']]
     return list(unique.values()), unmeasured
 
 
@@ -463,11 +468,15 @@ def _median(values: list[float | None]) -> float | None:
 
 
 def _summary(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """Medians over each camera's matched frames and over each sequence."""
+    """Medians over each camera's matched frames and over each sequence.
+
+    A frame enters the group of each of its roles.
+    """
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in results:
         if r['status'] == 'ok':
-            groups[f'{r["camera"]} {"matched" if r["role"] == "matched" else r["role"]}'].append(r)
+            for role in r['roles']:
+                groups[f'{r["camera"]} {role}'].append(r)
     keys = (
         'realism_dq_dn',
         'uniform_median_dn',
@@ -533,7 +542,9 @@ def main() -> None:
         ),
         'summary': _summary(results),
         'unmeasured': unmeasured,
-        'frames': sorted(results, key=lambda r: (r['camera'], r['role'] != 'matched', r['frame'])),
+        'frames': sorted(
+            results, key=lambda r: (r['camera'], 'matched' not in r['roles'], r['frame'])
+        ),
     }
     text = json.dumps(_json_ready(summary), indent=2, sort_keys=True, allow_nan=False) + '\n'
     args.out_dir.mkdir(parents=True, exist_ok=True)

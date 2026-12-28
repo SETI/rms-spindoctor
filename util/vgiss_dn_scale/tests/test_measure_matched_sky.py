@@ -5,13 +5,18 @@ from __future__ import annotations
 # The package applies its NumPy SIMD pin on import, so it comes before NumPy.
 import tests  # noqa: F401  # isort: skip
 
+from typing import Any
+
 import numpy as np
 import pytest
+from util.vgiss_dn_scale import measure_matched_sky
 from util.vgiss_dn_scale.measure_matched_sky import (
     BLOCK_PX,
     BORDER_PX,
     DISTANCE_EDGES_PX,
     LIT_ABOVE_SKY_DN,
+    _jobs,
+    _summary,
     block_medians,
     calib_to_geomed,
     covered_sky,
@@ -98,3 +103,44 @@ def test_lit_pixels_count_a_dim_disc_as_lit() -> None:
     assert lit[10, 10]
     assert not lit[5, 10]
     assert not lit[2, 2]
+
+
+def _row(frame: str, time_utc: str) -> dict[str, Any]:
+    """An index row of a Voyager 2 narrow-angle frame of one setting."""
+    return {
+        'host': 'VOYAGER 2',
+        'instrument': 'NARROW ANGLE CAMERA',
+        'frame': frame,
+        'filter': 'CLEAR',
+        'exposure_sec': 1.92,
+        'target': 'NEPTUNE',
+        'volume': 'VGISS_8207',
+        'gain': 'LOW',
+        'edit': '1:1',
+        'time_utc': time_utc,
+    }
+
+
+def test_a_sequence_shared_by_two_matched_frames_keeps_both(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sequence frame of two matched frames of one setting is measured once, in both roles."""
+    monkeypatch.setattr(
+        measure_matched_sky, '_matched_frames', lambda: {'vgiss_2_nac': ['C1', 'C2']}
+    )
+    rows = [_row('C1', '1'), _row('C2', '2'), _row('S1', '3'), _row('S2', '4')]
+    jobs, _ = _jobs(rows, {('vgiss_2_nac', 'CLEAR'): 1.0}, {'C1': (0.0, 0.0), 'C2': (0.0, 0.0)})
+    roles = {job['frame']: job['roles'] for job in jobs}
+    assert roles['S1'] == ['sequence of C1', 'sequence of C2']
+
+
+def test_the_summary_counts_a_shared_sequence_frame_in_each_sequence() -> None:
+    """Each role of a frame gives a summary group."""
+    result = {
+        'camera': 'vgiss_2_nac',
+        'status': 'ok',
+        'roles': ['sequence of C1', 'sequence of C2'],
+        'distance_profile': [{'median_dn': None}] * (len(DISTANCE_EDGES_PX) - 1),
+    }
+    summary = _summary([result])
+    assert sorted(summary) == ['vgiss_2_nac sequence of C1', 'vgiss_2_nac sequence of C2']
