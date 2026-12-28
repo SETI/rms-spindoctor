@@ -2,7 +2,7 @@
   "cameras": {
     "vgiss_1_nac": {
       "dark_pairs": {
-        "fixed_pattern_dn": 0.32427473376061633,
+        "fixed_pattern_dn": 0.3145800295967808,
         "frame_to_frame_dn": 0.5227947118911878,
         "frame_to_frame_h_dn": 0.5276075572981154,
         "level_dn": 13.97314358435682,
@@ -13,15 +13,15 @@
         "pairs": 26,
         "patches": 5481,
         "rank_correlation_with_level": {
-          "fixed_pattern_variance": 0.601779135051147,
+          "fixed_pattern_variance": 0.6034188034188035,
           "frame_to_frame_dn": 0.5897435897435898,
           "single_frame_dn": 0.989059829059829
         },
         "single_frame_dn": 0.6218892043652886,
         "variance_against_level_dn2": {
           "fixed_pattern": {
-            "at_0_dn": -0.13896333189868704,
-            "per_dn": 0.017914308192852182
+            "at_0_dn": -0.15215317843196222,
+            "per_dn": 0.01858676716370776
           },
           "frame_to_frame": {
             "at_0_dn": 0.21990104325444085,
@@ -867,7 +867,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1603041",
-          "fixed_pattern_dn": 0.27474374774052435,
+          "fixed_pattern_dn": 0.263622067264301,
           "frame_to_frame_dn": 0.5136039906180907,
           "frame_to_frame_h_dn": 0.5194001487608618,
           "level_dn": 11.104602510460252,
@@ -882,7 +882,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1621424",
-          "fixed_pattern_dn": 0.24718696446812358,
+          "fixed_pattern_dn": 0.23352298182055933,
           "frame_to_frame_dn": 0.5154336119336289,
           "frame_to_frame_h_dn": 0.5217663214338004,
           "level_dn": 9.753125,
@@ -897,7 +897,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1629924",
-          "fixed_pattern_dn": 0.2723983217545209,
+          "fixed_pattern_dn": 0.2603156229870414,
           "frame_to_frame_dn": 0.52359701207554,
           "frame_to_frame_h_dn": 0.529707843268583,
           "level_dn": 11.391129032258064,
@@ -912,7 +912,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1635913",
-          "fixed_pattern_dn": 0.2607479028342409,
+          "fixed_pattern_dn": 0.24419457487108143,
           "frame_to_frame_dn": 0.5243765072843212,
           "frame_to_frame_h_dn": 0.5322867019422111,
           "level_dn": 10.398550724637682,
@@ -927,7 +927,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1641119",
-          "fixed_pattern_dn": 0.2643469314766225,
+          "fixed_pattern_dn": 0.25132911095651217,
           "frame_to_frame_dn": 0.5176596735988215,
           "frame_to_frame_h_dn": 0.5241034574878861,
           "level_dn": 10.470731707317073,
@@ -942,7 +942,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1641748",
-          "fixed_pattern_dn": 0.2529691556384328,
+          "fixed_pattern_dn": 0.24054563647916102,
           "frame_to_frame_dn": 0.5210856043449179,
           "frame_to_frame_h_dn": 0.5269357721660737,
           "level_dn": 9.86322869955157,
@@ -957,7 +957,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1648549",
-          "fixed_pattern_dn": 0.3425679234446542,
+          "fixed_pattern_dn": 0.3366290911308463,
           "frame_to_frame_dn": 0.5203128991310171,
           "frame_to_frame_h_dn": 0.5241747217658165,
           "level_dn": 13.906108597285067,
@@ -972,7 +972,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1649516",
-          "fixed_pattern_dn": 0.26548332780718054,
+          "fixed_pattern_dn": 0.25565608963964265,
           "frame_to_frame_dn": 0.5180265967959476,
           "frame_to_frame_h_dn": 0.5229463046833753,
           "level_dn": 10.86808510638298,
@@ -987,7 +987,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1669912",
-          "fixed_pattern_dn": 0.3054356325034271,
+          "fixed_pattern_dn": 0.2957451784612893,
           "frame_to_frame_dn": 0.5210737709700626,
           "frame_to_frame_h_dn": 0.5266341819864279,
           "level_dn": 13.123348017621145,
@@ -1002,7 +1002,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1673120",
-          "fixed_pattern_dn": 0.3508609698557293,
+          "fixed_pattern_dn": 0.3454771491880369,
           "frame_to_frame_dn": 0.5219924117068355,
           "frame_to_frame_h_dn": 0.5255711455843642,
           "level_dn": 14.424657534246576,
@@ -1017,7 +1017,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1673316",
-          "fixed_pattern_dn": 0.3450507976381862,
+          "fixed_pattern_dn": 0.3354460937495699,
           "frame_to_frame_dn": 0.5160971876644074,
           "frame_to_frame_h_dn": 0.5223909127849092,
           "level_dn": 14.040178571428571,
@@ -1032,7 +1032,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1736404",
-          "fixed_pattern_dn": 0.2741542142352263,
+          "fixed_pattern_dn": 0.26050795549437117,
           "frame_to_frame_dn": 0.5304550872564529,
           "frame_to_frame_h_dn": 0.5372882828138211,
           "level_dn": 11.609375,
@@ -1047,7 +1047,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1736420",
-          "fixed_pattern_dn": 0.3505460636407323,
+          "fixed_pattern_dn": 0.34307698595760605,
           "frame_to_frame_dn": 0.5262348536905821,
           "frame_to_frame_h_dn": 0.5311344825979061,
           "level_dn": 14.464454976303317,
@@ -1062,7 +1062,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1736616",
-          "fixed_pattern_dn": 0.32791414282313414,
+          "fixed_pattern_dn": 0.3169294850587365,
           "frame_to_frame_dn": 0.5242897994484779,
           "frame_to_frame_h_dn": 0.5310020398267896,
           "level_dn": 13.361888111888112,
@@ -1077,7 +1077,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1736641",
-          "fixed_pattern_dn": 0.0,
+          "fixed_pattern_dn": 0.11523923444076277,
           "frame_to_frame_dn": 0.7015330989762405,
           "frame_to_frame_h_dn": 0.6721043122458398,
           "level_dn": 17.300995024875622,
@@ -1092,7 +1092,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1753143",
-          "fixed_pattern_dn": 0.357772459240582,
+          "fixed_pattern_dn": 0.3539559384030245,
           "frame_to_frame_dn": 0.5289540961191581,
           "frame_to_frame_h_dn": 0.5315155283699791,
           "level_dn": 15.468181818181819,
@@ -1107,7 +1107,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1753451",
-          "fixed_pattern_dn": 0.3206353246980985,
+          "fixed_pattern_dn": 0.312230574134825,
           "frame_to_frame_dn": 0.5209141292994213,
           "frame_to_frame_h_dn": 0.5259948579990458,
           "level_dn": 13.201923076923077,
@@ -1122,7 +1122,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C1757417",
-          "fixed_pattern_dn": 0.33095427982734904,
+          "fixed_pattern_dn": 0.3224860267736725,
           "frame_to_frame_dn": 0.5172145877856438,
           "frame_to_frame_h_dn": 0.5225365157650566,
           "level_dn": 13.538461538461538,
@@ -1137,7 +1137,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3215613",
-          "fixed_pattern_dn": 0.5578437040804645,
+          "fixed_pattern_dn": 0.554097454362691,
           "frame_to_frame_dn": 0.5331255265222212,
           "frame_to_frame_h_dn": 0.5370180967838574,
           "level_dn": 20.971456692913385,
@@ -1152,7 +1152,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3315628",
-          "fixed_pattern_dn": 0.4871238580205176,
+          "fixed_pattern_dn": 0.48302668905542867,
           "frame_to_frame_dn": 0.5245037588153945,
           "frame_to_frame_h_dn": 0.528279342430157,
           "level_dn": 18.42337164750958,
@@ -1167,7 +1167,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3440723",
-          "fixed_pattern_dn": 0.5172897603588016,
+          "fixed_pattern_dn": 0.5141874231947238,
           "frame_to_frame_dn": 0.5283254815476466,
           "frame_to_frame_h_dn": 0.5313452779771882,
           "level_dn": 19.516346153846154,
@@ -1182,7 +1182,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3443609",
-          "fixed_pattern_dn": 0.38719421546286553,
+          "fixed_pattern_dn": 0.3813228657922949,
           "frame_to_frame_dn": 0.519195767136186,
           "frame_to_frame_h_dn": 0.5235231359468844,
           "level_dn": 14.942084942084943,
@@ -1197,7 +1197,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3470038",
-          "fixed_pattern_dn": 0.0,
+          "fixed_pattern_dn": 0.08136790745460018,
           "frame_to_frame_dn": 0.6634702001514179,
           "frame_to_frame_h_dn": 0.6416683733858884,
           "level_dn": 15.418888888888889,
@@ -1212,7 +1212,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3501209",
-          "fixed_pattern_dn": 0.0,
+          "fixed_pattern_dn": 0.07828756401297174,
           "frame_to_frame_dn": 0.6567958268770504,
           "frame_to_frame_h_dn": 0.6366989940503236,
           "level_dn": 14.6904296875,
@@ -1227,7 +1227,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3507126",
-          "fixed_pattern_dn": 0.5142434681997978,
+          "fixed_pattern_dn": 0.5111788559294896,
           "frame_to_frame_dn": 0.5279659586131553,
           "frame_to_frame_h_dn": 0.5309336825546208,
           "level_dn": 19.50297619047619,
@@ -1242,7 +1242,7 @@
         {
           "camera": "vgiss_1_nac",
           "first": "C3520820",
-          "fixed_pattern_dn": 0.3674953884591141,
+          "fixed_pattern_dn": 0.3604619484521805,
           "frame_to_frame_dn": 0.5160040946438431,
           "frame_to_frame_h_dn": 0.5209417081346854,
           "level_dn": 14.454365079365079,
@@ -1300,7 +1300,7 @@
     },
     "vgiss_1_wac": {
       "dark_pairs": {
-        "fixed_pattern_dn": 0.5614284472941338,
+        "fixed_pattern_dn": 0.5632983706903731,
         "frame_to_frame_dn": 0.5302434904695421,
         "frame_to_frame_h_dn": 0.531523666617954,
         "level_dn": 20.43359375,
@@ -1318,8 +1318,8 @@
         "single_frame_dn": 0.7753866549792292,
         "variance_against_level_dn2": {
           "fixed_pattern": {
-            "at_0_dn": -0.2654998473978686,
-            "per_dn": 0.02897793247948689
+            "at_0_dn": -0.2785997375608496,
+            "per_dn": 0.029611514490842854
           },
           "frame_to_frame": {
             "at_0_dn": 0.2244839834379288,
@@ -2297,7 +2297,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1603042",
-          "fixed_pattern_dn": 0.49208542016138523,
+          "fixed_pattern_dn": 0.48957582754832096,
           "frame_to_frame_dn": 0.5161418260024029,
           "frame_to_frame_h_dn": 0.5185228579970151,
           "level_dn": 17.757763975155278,
@@ -2312,7 +2312,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1621425",
-          "fixed_pattern_dn": 0.431766380494191,
+          "fixed_pattern_dn": 0.42687866037084443,
           "frame_to_frame_dn": 0.5192016981952454,
           "frame_to_frame_h_dn": 0.5232276935322068,
           "level_dn": 14.994444444444444,
@@ -2327,7 +2327,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1621435",
-          "fixed_pattern_dn": 0.41249501029067637,
+          "fixed_pattern_dn": 0.40863381198049864,
           "frame_to_frame_dn": 0.5186920088968843,
           "frame_to_frame_h_dn": 0.5217393408787858,
           "level_dn": 14.193251533742332,
@@ -2342,7 +2342,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1635914",
-          "fixed_pattern_dn": 0.42010448096455205,
+          "fixed_pattern_dn": 0.4156437210211013,
           "frame_to_frame_dn": 0.5205996552114045,
           "frame_to_frame_h_dn": 0.5241679807426586,
           "level_dn": 14.98015873015873,
@@ -2357,7 +2357,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1640921",
-          "fixed_pattern_dn": 0.44873435959332736,
+          "fixed_pattern_dn": 0.44647734614575285,
           "frame_to_frame_dn": 0.5186810537559543,
           "frame_to_frame_h_dn": 0.5206251434028687,
           "level_dn": 15.732758620689655,
@@ -2372,7 +2372,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1641749",
-          "fixed_pattern_dn": 0.4213013726442888,
+          "fixed_pattern_dn": 0.41744627987484656,
           "frame_to_frame_dn": 0.5268086355319999,
           "frame_to_frame_h_dn": 0.5298686513509452,
           "level_dn": 14.905263157894737,
@@ -2387,7 +2387,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1648103",
-          "fixed_pattern_dn": 0.5196468225548376,
+          "fixed_pattern_dn": 0.5171488913383235,
           "frame_to_frame_dn": 0.5226789345892571,
           "frame_to_frame_h_dn": 0.5251505622414007,
           "level_dn": 18.205,
@@ -2402,7 +2402,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1648551",
-          "fixed_pattern_dn": 0.5658222468953306,
+          "fixed_pattern_dn": 0.5658402943373275,
           "frame_to_frame_dn": 0.5355089901834396,
           "frame_to_frame_h_dn": 0.5354899204965551,
           "level_dn": 20.34246575342466,
@@ -2417,7 +2417,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1648807",
-          "fixed_pattern_dn": 0.4436711865476246,
+          "fixed_pattern_dn": 0.4387214043434332,
           "frame_to_frame_dn": 0.517456529667967,
           "frame_to_frame_h_dn": 0.5216597652575372,
           "level_dn": 15.494252873563218,
@@ -2432,7 +2432,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1669913",
-          "fixed_pattern_dn": 0.5364064382846411,
+          "fixed_pattern_dn": 0.5362707626818046,
           "frame_to_frame_dn": 0.5301296067464905,
           "frame_to_frame_h_dn": 0.5302668536383899,
           "level_dn": 21.03240740740741,
@@ -2447,7 +2447,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1673122",
-          "fixed_pattern_dn": 0.5677595267686408,
+          "fixed_pattern_dn": 0.5683260432369703,
           "frame_to_frame_dn": 0.5381936661332742,
           "frame_to_frame_h_dn": 0.5375953971901528,
           "level_dn": 20.527027027027028,
@@ -2462,7 +2462,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1673318",
-          "fixed_pattern_dn": 0.5676098107455149,
+          "fixed_pattern_dn": 0.5669273407299238,
           "frame_to_frame_dn": 0.5282457453357472,
           "frame_to_frame_h_dn": 0.5289781234147151,
           "level_dn": 20.622448979591837,
@@ -2477,7 +2477,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1678527",
-          "fixed_pattern_dn": 0.48948370049733114,
+          "fixed_pattern_dn": 0.4870689224585309,
           "frame_to_frame_dn": 0.5193945810781249,
           "frame_to_frame_h_dn": 0.5216597440712831,
           "level_dn": 18.325949367088608,
@@ -2492,7 +2492,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1736422",
-          "fixed_pattern_dn": 0.5614284472941338,
+          "fixed_pattern_dn": 0.5632983706903731,
           "frame_to_frame_dn": 0.5371648343103923,
           "frame_to_frame_h_dn": 0.5352036119347916,
           "level_dn": 20.43359375,
@@ -2507,7 +2507,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1736618",
-          "fixed_pattern_dn": 0.5555341057871334,
+          "fixed_pattern_dn": 0.5539005970806656,
           "frame_to_frame_dn": 0.5302434904695421,
           "frame_to_frame_h_dn": 0.5319496502759802,
           "level_dn": 20.092672413793103,
@@ -2522,7 +2522,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1736644",
-          "fixed_pattern_dn": 0.6556174911291545,
+          "fixed_pattern_dn": 0.6573465332254621,
           "frame_to_frame_dn": 0.541060587228009,
           "frame_to_frame_h_dn": 0.5389586152764259,
           "level_dn": 23.68103448275862,
@@ -2537,7 +2537,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1750250",
-          "fixed_pattern_dn": 0.4340044194257431,
+          "fixed_pattern_dn": 0.429746443734543,
           "frame_to_frame_dn": 0.5137920511748393,
           "frame_to_frame_h_dn": 0.5173587741056384,
           "level_dn": 15.478260869565217,
@@ -2552,7 +2552,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1753145",
-          "fixed_pattern_dn": 0.6027635443116212,
+          "fixed_pattern_dn": 0.6051450637830331,
           "frame_to_frame_dn": 0.5394139778807474,
           "frame_to_frame_h_dn": 0.5367408887560587,
           "level_dn": 23.672155688622755,
@@ -2567,7 +2567,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C1756122",
-          "fixed_pattern_dn": 0.6228401051264046,
+          "fixed_pattern_dn": 0.6256885875895697,
           "frame_to_frame_dn": 0.5431504648640537,
           "frame_to_frame_h_dn": 0.5398666644662086,
           "level_dn": 24.73049645390071,
@@ -2582,7 +2582,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3440728",
-          "fixed_pattern_dn": 0.9140546865764508,
+          "fixed_pattern_dn": 0.919741493680424,
           "frame_to_frame_dn": 0.5807606471993507,
           "frame_to_frame_h_dn": 0.5717118891523144,
           "level_dn": 39.252232142857146,
@@ -2597,7 +2597,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3443612",
-          "fixed_pattern_dn": 0.7121609696863253,
+          "fixed_pattern_dn": 0.713883882252869,
           "frame_to_frame_dn": 0.5421361661368895,
           "frame_to_frame_h_dn": 0.5398654203051407,
           "level_dn": 26.08139534883721,
@@ -2612,7 +2612,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3470041",
-          "fixed_pattern_dn": 0.6960482725590467,
+          "fixed_pattern_dn": 0.6974247231032861,
           "frame_to_frame_dn": 0.5374902784178635,
           "frame_to_frame_h_dn": 0.5357030452851876,
           "level_dn": 24.46934865900383,
@@ -2627,7 +2627,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3501212",
-          "fixed_pattern_dn": 0.6819890213207412,
+          "fixed_pattern_dn": 0.6840190973212918,
           "frame_to_frame_dn": 0.5370550605900406,
           "frame_to_frame_h_dn": 0.5344670596056311,
           "level_dn": 24.650980392156864,
@@ -2642,7 +2642,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3507131",
-          "fixed_pattern_dn": 0.8862553892935464,
+          "fixed_pattern_dn": 0.891417164902076,
           "frame_to_frame_dn": 0.5713442185070841,
           "frame_to_frame_h_dn": 0.5632568412236386,
           "level_dn": 32.789529914529915,
@@ -2657,7 +2657,7 @@
         {
           "camera": "vgiss_1_wac",
           "first": "C3520823",
-          "fixed_pattern_dn": 0.6440779620880757,
+          "fixed_pattern_dn": 0.6455888848983419,
           "frame_to_frame_dn": 0.5333535368148183,
           "frame_to_frame_h_dn": 0.531523666617954,
           "level_dn": 23.34375,
@@ -2715,7 +2715,7 @@
     },
     "vgiss_2_nac": {
       "dark_pairs": {
-        "fixed_pattern_dn": 0.23201619713627245,
+        "fixed_pattern_dn": 0.2162697313308389,
         "frame_to_frame_dn": 0.6071703385907594,
         "frame_to_frame_h_dn": 0.6115332082331508,
         "level_dn": 15.875862068965517,
@@ -2726,15 +2726,15 @@
         "pairs": 31,
         "patches": 4331,
         "rank_correlation_with_level": {
-          "fixed_pattern_variance": 0.8217741935483872,
+          "fixed_pattern_variance": 0.8165322580645162,
           "frame_to_frame_dn": 0.24112903225806454,
           "single_frame_dn": 0.8431451612903227
         },
         "single_frame_dn": 0.6603055138948548,
         "variance_against_level_dn2": {
           "fixed_pattern": {
-            "at_0_dn": -0.025330804028124574,
-            "per_dn": 0.00489019721134263
+            "at_0_dn": -0.03202237418481169,
+            "per_dn": 0.004950660614224643
           },
           "frame_to_frame": {
             "at_0_dn": 0.3675096402117325,
@@ -3580,7 +3580,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C0998726",
-          "fixed_pattern_dn": 0.3083260985744768,
+          "fixed_pattern_dn": 0.3009325913375456,
           "frame_to_frame_dn": 0.6137865686958064,
           "frame_to_frame_h_dn": 0.6174451473881247,
           "level_dn": 25.04901960784314,
@@ -3595,7 +3595,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1067203",
-          "fixed_pattern_dn": 0.29162959769895896,
+          "fixed_pattern_dn": 0.28894929298648864,
           "frame_to_frame_dn": 0.6210895405649335,
           "frame_to_frame_h_dn": 0.6223410201040496,
           "level_dn": 24.386861313868614,
@@ -3610,7 +3610,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1118252",
-          "fixed_pattern_dn": 0.29229137359158613,
+          "fixed_pattern_dn": 0.27877597215643596,
           "frame_to_frame_dn": 0.6078023724541701,
           "frame_to_frame_h_dn": 0.6141188220367049,
           "level_dn": 22.45258620689655,
@@ -3625,7 +3625,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1144816",
-          "fixed_pattern_dn": 0.31493066451648644,
+          "fixed_pattern_dn": 0.3046340869200176,
           "frame_to_frame_dn": 0.6062948694587273,
           "frame_to_frame_h_dn": 0.6115332082331508,
           "level_dn": 24.052419354838708,
@@ -3640,7 +3640,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1171824",
-          "fixed_pattern_dn": 0.324726818096274,
+          "fixed_pattern_dn": 0.319322539023692,
           "frame_to_frame_dn": 0.6082149298447923,
           "frame_to_frame_h_dn": 0.6110695729501437,
           "level_dn": 24.1984126984127,
@@ -3655,7 +3655,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1180040",
-          "fixed_pattern_dn": 0.3364589530472024,
+          "fixed_pattern_dn": 0.3271035247812273,
           "frame_to_frame_dn": 0.6090435277137829,
           "frame_to_frame_h_dn": 0.6141188236444202,
           "level_dn": 24.987704918032787,
@@ -3670,7 +3670,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C1241608",
-          "fixed_pattern_dn": 0.20804680705103828,
+          "fixed_pattern_dn": 0.18750751077529892,
           "frame_to_frame_dn": 0.6094072846440561,
           "frame_to_frame_h_dn": 0.6160370459358593,
           "level_dn": 15.246323529411764,
@@ -3685,7 +3685,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2038725",
-          "fixed_pattern_dn": 0.1964635798084883,
+          "fixed_pattern_dn": 0.18205912871305263,
           "frame_to_frame_dn": 0.6304010100632629,
           "frame_to_frame_h_dn": 0.6347108346624312,
           "level_dn": 11.4625,
@@ -3700,7 +3700,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2046205",
-          "fixed_pattern_dn": 0.11172740153247313,
+          "fixed_pattern_dn": 0.12429595395082421,
           "frame_to_frame_dn": 0.6602999405505632,
           "frame_to_frame_h_dn": 0.6580497994387788,
           "level_dn": 17.075862068965517,
@@ -3715,7 +3715,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2047420",
-          "fixed_pattern_dn": 0.19467283770595162,
+          "fixed_pattern_dn": 0.17311601253522124,
           "frame_to_frame_dn": 0.6162751312580637,
           "frame_to_frame_h_dn": 0.6226743883111774,
           "level_dn": 10.603125,
@@ -3730,7 +3730,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2056855",
-          "fixed_pattern_dn": 0.17917787983254688,
+          "fixed_pattern_dn": 0.15969213291525564,
           "frame_to_frame_dn": 0.599030713611554,
           "frame_to_frame_h_dn": 0.6045170974559906,
           "level_dn": 10.158620689655173,
@@ -3745,7 +3745,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2060335",
-          "fixed_pattern_dn": 0.23798665646109923,
+          "fixed_pattern_dn": 0.2253585153954769,
           "frame_to_frame_dn": 0.6062812430466087,
           "frame_to_frame_h_dn": 0.6110876624166965,
           "level_dn": 15.875862068965517,
@@ -3760,7 +3760,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2060608",
-          "fixed_pattern_dn": 0.21552530346302803,
+          "fixed_pattern_dn": 0.2029293707590695,
           "frame_to_frame_dn": 0.6056542839144285,
           "frame_to_frame_h_dn": 0.6099901100654411,
           "level_dn": 13.888513513513514,
@@ -3775,7 +3775,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2061442",
-          "fixed_pattern_dn": 0.2171057458250333,
+          "fixed_pattern_dn": 0.19969545843198652,
           "frame_to_frame_dn": 0.6006629124461953,
           "frame_to_frame_h_dn": 0.6066733536263056,
           "level_dn": 14.040064102564102,
@@ -3790,7 +3790,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2061948",
-          "fixed_pattern_dn": 0.19948924320842842,
+          "fixed_pattern_dn": 0.18636256018970274,
           "frame_to_frame_dn": 0.6064806762021782,
           "frame_to_frame_h_dn": 0.6106420880720378,
           "level_dn": 13.71404109589041,
@@ -3805,7 +3805,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2065235",
-          "fixed_pattern_dn": 0.20319451198125943,
+          "fixed_pattern_dn": 0.18867637352180688,
           "frame_to_frame_dn": 0.6071703385907594,
           "frame_to_frame_h_dn": 0.6118374384524422,
           "level_dn": 13.448529411764707,
@@ -3820,7 +3820,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2076725",
-          "fixed_pattern_dn": 0.24674106526765768,
+          "fixed_pattern_dn": 0.23363738564441924,
           "frame_to_frame_dn": 0.6050727523597654,
           "frame_to_frame_h_dn": 0.6102522089678456,
           "level_dn": 16.276666666666667,
@@ -3835,7 +3835,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2085710",
-          "fixed_pattern_dn": 0.19848296395747905,
+          "fixed_pattern_dn": 0.18049130024366886,
           "frame_to_frame_dn": 0.6314651553018942,
           "frame_to_frame_h_dn": 0.6368411248661366,
           "level_dn": 11.242331288343559,
@@ -3850,7 +3850,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2085731",
-          "fixed_pattern_dn": 0.2350549058606529,
+          "fixed_pattern_dn": 0.22614668881205735,
           "frame_to_frame_dn": 0.6062495790150846,
           "frame_to_frame_h_dn": 0.6096286025983125,
           "level_dn": 15.392857142857142,
@@ -3865,7 +3865,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2085932",
-          "fixed_pattern_dn": 0.23201619713627245,
+          "fixed_pattern_dn": 0.2162697313308389,
           "frame_to_frame_dn": 0.6101479909523768,
           "frame_to_frame_h_dn": 0.6159054208274296,
           "level_dn": 14.700680272108844,
@@ -3880,7 +3880,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2085957",
-          "fixed_pattern_dn": 0.1327550271176758,
+          "fixed_pattern_dn": 0.13821751783087532,
           "frame_to_frame_dn": 0.6475670263013502,
           "frame_to_frame_h_dn": 0.6464231330257852,
           "level_dn": 17.29059829059829,
@@ -3895,7 +3895,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2457812",
-          "fixed_pattern_dn": 0.30194626665589974,
+          "fixed_pattern_dn": 0.2901599115770226,
           "frame_to_frame_dn": 0.6038426437279045,
           "frame_to_frame_h_dn": 0.6095938904455315,
           "level_dn": 22.625,
@@ -3910,7 +3910,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2577828",
-          "fixed_pattern_dn": 0.2814137574373426,
+          "fixed_pattern_dn": 0.26833184532074683,
           "frame_to_frame_dn": 0.6028817975087302,
           "frame_to_frame_h_dn": 0.608817036655453,
           "level_dn": 21.737410071942445,
@@ -3925,7 +3925,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2660755",
-          "fixed_pattern_dn": 0.29861936443058823,
+          "fixed_pattern_dn": 0.2875025121995288,
           "frame_to_frame_dn": 0.6094004852741954,
           "frame_to_frame_h_dn": 0.6147233370389187,
           "level_dn": 24.026859504132233,
@@ -3940,7 +3940,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2690559",
-          "fixed_pattern_dn": 0.30071888571534106,
+          "fixed_pattern_dn": 0.28811929705569167,
           "frame_to_frame_dn": 0.613820741511834,
           "frame_to_frame_h_dn": 0.6198346723954857,
           "level_dn": 24.197580645161292,
@@ -3955,7 +3955,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2702115",
-          "fixed_pattern_dn": 0.3081363264242381,
+          "fixed_pattern_dn": 0.29789912027128174,
           "frame_to_frame_dn": 0.6062075475299897,
           "frame_to_frame_h_dn": 0.6113032797956495,
           "level_dn": 24.302380952380954,
@@ -3970,7 +3970,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2726815",
-          "fixed_pattern_dn": 0.20509939821102904,
+          "fixed_pattern_dn": 0.18342066609875524,
           "frame_to_frame_dn": 0.5900975116502494,
           "frame_to_frame_h_dn": 0.5971914980499733,
           "level_dn": 14.42156862745098,
@@ -3985,7 +3985,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2726915",
-          "fixed_pattern_dn": 0.1953763977766301,
+          "fixed_pattern_dn": 0.17720347512745258,
           "frame_to_frame_dn": 0.5812445480841646,
           "frame_to_frame_h_dn": 0.5870400938450803,
           "level_dn": 13.733024691358025,
@@ -4000,7 +4000,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C2762722",
-          "fixed_pattern_dn": 0.197507271057501,
+          "fixed_pattern_dn": 0.17999086413673904,
           "frame_to_frame_dn": 0.5863455415161491,
           "frame_to_frame_h_dn": 0.5919573389652996,
           "level_dn": 13.79503105590062,
@@ -4015,7 +4015,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C4224816",
-          "fixed_pattern_dn": 0.3162170957728887,
+          "fixed_pattern_dn": 0.30750294292127095,
           "frame_to_frame_dn": 0.6104811746162693,
           "frame_to_frame_h_dn": 0.6149166251752383,
           "level_dn": 23.454663212435232,
@@ -4030,7 +4030,7 @@
         {
           "camera": "vgiss_2_nac",
           "first": "C4225854",
-          "fixed_pattern_dn": 0.19551379651317907,
+          "fixed_pattern_dn": 0.18045667176882912,
           "frame_to_frame_dn": 0.5900309264038,
           "frame_to_frame_h_dn": 0.5948088065260736,
           "level_dn": 12.994871794871795,
@@ -4088,7 +4088,7 @@
     },
     "vgiss_2_wac": {
       "dark_pairs": {
-        "fixed_pattern_dn": 0.35635721787203845,
+        "fixed_pattern_dn": 0.3518739611639895,
         "frame_to_frame_dn": 0.47839772212659787,
         "frame_to_frame_h_dn": 0.48218192850010627,
         "level_dn": 17.14153381642512,
@@ -4099,15 +4099,15 @@
         "pairs": 24,
         "patches": 4904,
         "rank_correlation_with_level": {
-          "fixed_pattern_variance": 0.9895652173913043,
+          "fixed_pattern_variance": 0.9904347826086956,
           "frame_to_frame_dn": 0.8147826086956521,
           "single_frame_dn": 0.9869565217391304
         },
         "single_frame_dn": 0.5974186321509478,
         "variance_against_level_dn2": {
           "fixed_pattern": {
-            "at_0_dn": -0.19256305874331445,
-            "per_dn": 0.020577184285650817
+            "at_0_dn": -0.2043719511305725,
+            "per_dn": 0.021096222521291015
           },
           "frame_to_frame": {
             "at_0_dn": 0.2059399506824737,
@@ -5085,7 +5085,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C1067208",
-          "fixed_pattern_dn": 0.5576963111434182,
+          "fixed_pattern_dn": 0.5588999795628372,
           "frame_to_frame_dn": 0.4962039920842003,
           "frame_to_frame_h_dn": 0.49484784535302856,
           "level_dn": 23.239884393063583,
@@ -5100,7 +5100,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C1099704",
-          "fixed_pattern_dn": 0.5811126696372602,
+          "fixed_pattern_dn": 0.5834785028011563,
           "frame_to_frame_dn": 0.4928910621879051,
           "frame_to_frame_h_dn": 0.4900881255009887,
           "level_dn": 24.166666666666668,
@@ -5115,7 +5115,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C1144821",
-          "fixed_pattern_dn": 0.48153066093590796,
+          "fixed_pattern_dn": 0.47996859473836284,
           "frame_to_frame_dn": 0.4814687959204258,
           "frame_to_frame_h_dn": 0.48302601003093915,
           "level_dn": 20.84547738693467,
@@ -5130,7 +5130,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C1157613",
-          "fixed_pattern_dn": 0.5049662239328959,
+          "fixed_pattern_dn": 0.5032486752078535,
           "frame_to_frame_dn": 0.4823685445749154,
           "frame_to_frame_h_dn": 0.4841601705963445,
           "level_dn": 21.576612903225808,
@@ -5145,7 +5145,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C1171829",
-          "fixed_pattern_dn": 0.5624700446237125,
+          "fixed_pattern_dn": 0.5636416245095561,
           "frame_to_frame_dn": 0.49409657983385025,
           "frame_to_frame_h_dn": 0.4927596781520139,
           "level_dn": 23.670454545454547,
@@ -5160,7 +5160,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2038726",
-          "fixed_pattern_dn": 0.269606479510492,
+          "fixed_pattern_dn": 0.2602587483177625,
           "frame_to_frame_dn": 0.4711241476357232,
           "frame_to_frame_h_dn": 0.476351288996533,
           "level_dn": 12.66095890410959,
@@ -5175,7 +5175,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2046208",
-          "fixed_pattern_dn": 0.3875294332860236,
+          "fixed_pattern_dn": 0.38343270401106744,
           "frame_to_frame_dn": 0.4755537384264187,
           "frame_to_frame_h_dn": 0.47886299022224665,
           "level_dn": 18.53066037735849,
@@ -5190,7 +5190,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2047421",
-          "fixed_pattern_dn": 0.2496668709158531,
+          "fixed_pattern_dn": 0.24017426431814556,
           "frame_to_frame_dn": 0.47712075460123604,
           "frame_to_frame_h_dn": 0.48196840456856815,
           "level_dn": 11.231914893617022,
@@ -5205,7 +5205,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2056856",
-          "fixed_pattern_dn": 0.24947158374409226,
+          "fixed_pattern_dn": 0.23754739760429755,
           "frame_to_frame_dn": 0.47644620250663194,
           "frame_to_frame_h_dn": 0.4825015359211712,
           "level_dn": 11.197309417040358,
@@ -5220,7 +5220,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2060337",
-          "fixed_pattern_dn": 0.36481774571975634,
+          "fixed_pattern_dn": 0.36147517162022585,
           "frame_to_frame_dn": 0.4805625682875656,
           "frame_to_frame_h_dn": 0.4830818159247942,
           "level_dn": 17.22111111111111,
@@ -5235,7 +5235,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2060610",
-          "fixed_pattern_dn": 0.3209691761821855,
+          "fixed_pattern_dn": 0.3124163795358195,
           "frame_to_frame_dn": 0.4741287640214529,
           "frame_to_frame_h_dn": 0.4798074419517184,
           "level_dn": 15.024444444444445,
@@ -5250,7 +5250,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2061324",
-          "fixed_pattern_dn": 0.32806096979443183,
+          "fixed_pattern_dn": 0.3232447926794535,
           "frame_to_frame_dn": 0.4786685709924797,
           "frame_to_frame_h_dn": 0.4819339368098208,
           "level_dn": 15.567357512953368,
@@ -5265,7 +5265,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2061950",
-          "fixed_pattern_dn": 0.30850372505575585,
+          "fixed_pattern_dn": 0.30157825763896695,
           "frame_to_frame_dn": 0.4761447759954627,
           "frame_to_frame_h_dn": 0.48056091935028966,
           "level_dn": 14.833700440528634,
@@ -5280,7 +5280,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2065237",
-          "fixed_pattern_dn": 0.30530960802602036,
+          "fixed_pattern_dn": 0.298368292889196,
           "frame_to_frame_dn": 0.47733729722684626,
           "frame_to_frame_h_dn": 0.4817063995933854,
           "level_dn": 14.733108108108109,
@@ -5295,7 +5295,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2076727",
-          "fixed_pattern_dn": 0.3685547635452218,
+          "fixed_pattern_dn": 0.36365976600470284,
           "frame_to_frame_dn": 0.48042614466230615,
           "frame_to_frame_h_dn": 0.4841419653214514,
           "level_dn": 17.95909090909091,
@@ -5310,7 +5310,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2085711",
-          "fixed_pattern_dn": 0.2548111364817592,
+          "fixed_pattern_dn": 0.24614432251311072,
           "frame_to_frame_dn": 0.4718260687638782,
           "frame_to_frame_h_dn": 0.47640416859631196,
           "level_dn": 12.511702127659575,
@@ -5325,7 +5325,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2085733",
-          "fixed_pattern_dn": 0.34789669002432055,
+          "fixed_pattern_dn": 0.3422727507077532,
           "frame_to_frame_dn": 0.4783554664957098,
           "frame_to_frame_h_dn": 0.4823954524316444,
           "level_dn": 17.06195652173913,
@@ -5340,7 +5340,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2085934",
-          "fixed_pattern_dn": 0.3405850358872589,
+          "fixed_pattern_dn": 0.33355311002397775,
           "frame_to_frame_dn": 0.4784399777574859,
           "frame_to_frame_h_dn": 0.4833686377360212,
           "level_dn": 16.393034825870647,
@@ -5355,7 +5355,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2086000",
-          "fixed_pattern_dn": 0.3994057191280268,
+          "fixed_pattern_dn": 0.3960770418269774,
           "frame_to_frame_dn": 0.4784856913480454,
           "frame_to_frame_h_dn": 0.48124468949194227,
           "level_dn": 19.34263959390863,
@@ -5370,7 +5370,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2452354",
-          "fixed_pattern_dn": 0.48189436198731334,
+          "fixed_pattern_dn": 0.47885884135871515,
           "frame_to_frame_dn": 0.47538435498483145,
           "frame_to_frame_h_dn": 0.47844191959462457,
           "level_dn": 20.360294117647058,
@@ -5385,7 +5385,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2630806",
-          "fixed_pattern_dn": 0.5809887391569354,
+          "fixed_pattern_dn": 0.5820270270229398,
           "frame_to_frame_dn": 0.49338531915598205,
           "frame_to_frame_h_dn": 0.4921600633939513,
           "level_dn": 24.71783625730994,
@@ -5400,7 +5400,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2636723",
-          "fixed_pattern_dn": 0.5926276635596214,
+          "fixed_pattern_dn": 0.5943706347943374,
           "frame_to_frame_dn": 0.49221398975725705,
           "frame_to_frame_h_dn": 0.4901078532523304,
           "level_dn": 24.91317365269461,
@@ -5415,7 +5415,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2726816",
-          "fixed_pattern_dn": 0.2997792379828311,
+          "fixed_pattern_dn": 0.291646108047425,
           "frame_to_frame_dn": 0.47333211160280186,
           "frame_to_frame_h_dn": 0.4783860542278577,
           "level_dn": 11.497674418604651,
@@ -5430,7 +5430,7 @@
         {
           "camera": "vgiss_2_wac",
           "first": "C2762723",
-          "fixed_pattern_dn": 0.26702546515376113,
+          "fixed_pattern_dn": 0.25507152804095806,
           "frame_to_frame_dn": 0.46763375215368896,
           "frame_to_frame_h_dn": 0.4742593175120215,
           "level_dn": 10.260593220338983,
