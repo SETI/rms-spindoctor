@@ -81,6 +81,9 @@ _EXCESS_MARGIN_KM = 15.0
 _MIN_INTERIOR_SAMPLES = 3
 # The table's step, from its 4 km sampling.
 _TABLE_STEP_KM = 4.0
+# The width of a step in a sheet's albedo, in km.  It is wider than the 1e-4 km to which
+# the scene stores a profile's offsets, so the two sides of a step stay distinct points.
+_ALBEDO_STEP_KM = 1.0e-3
 # A feature's drawn edges stray from its catalog radius by the orbit's reach.  The A
 # ring's plateau is read between these two distances outward from its inner edge, and it
 # replaces the table between the edge and the nearer distance.
@@ -426,6 +429,9 @@ class _Band:
         parent: The smallest band that holds this one, or None.
         level: The optical depth of the sheet inside the band, once the table is read.
         albedo: A ringlet's albedo from the table, or None for a gap.
+        interior: For a gap, the radii between which the sheet takes the albedo of the
+            gap's interior, once the table is read, or None when it keeps the albedo
+            around it.
     """
 
     feature: dict[str, Any]
@@ -436,6 +442,7 @@ class _Band:
     parent: _Band | None = None
     level: float = 0.0
     albedo: float | None = None
+    interior: tuple[float, float] | None = None
 
     @property
     def window(self) -> tuple[float, float]:
@@ -674,6 +681,7 @@ def _read_bands(
                 _excess, depth = _band_excess(radius, tau, band, sheet)
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
+            band.interior = None
             # The gap removes the sheet's optical depth and leaves its albedo, so the
             # sheet's albedo where the gap always lies is that of what the gap leaves.
             if inside.any():
@@ -683,12 +691,64 @@ def _read_bands(
                     if weight > 0.0
                     else float(np.median(albedo[inside]))
                 )
-                covered = (radius >= band.inner + band.reach_inner) & (
-                    radius <= band.outer - band.reach_outer
-                )
+                band.interior = (band.inner + band.reach_inner, band.outer - band.reach_outer)
+                covered = (radius >= band.interior[0]) & (radius <= band.interior[1])
                 filled_albedo[covered] = interior_albedo
         # A band whose optical depth is 0 passes its sheet's level to the bands inside it.
     return filled, filled_albedo, clusters
+
+
+def _with_albedo_steps(
+    radius: NDArrayFloatType,
+    tau: NDArrayFloatType,
+    albedo: NDArrayFloatType,
+    bands: Sequence[_Band],
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]:
+    """The read table with the albedo of each gap's interior starting and ending as a step.
+
+    The sheets interpolate the table between its samples, 4 km apart.  Without a step,
+    the albedo of a gap's interior would ramp to the albedo around the gap over the
+    spacing, and that ramp can reach past the gap's edge into the sheet beyond it.  At
+    each end of the radii a gap's interior albedo covers, two samples
+    ``_ALBEDO_STEP_KM`` apart are added.  The one at that end holds the interior's
+    albedo, and the other, outside the radii, the albedo of the table's nearest sample
+    outside them.  The optical depth at both is the table's, interpolated.
+
+    Parameters:
+        radius: The table's radii.
+        tau: The table's optical depth with each cluster's sheet in place.
+        albedo: The table's albedo with each cluster's sheet in place.
+        bands: The bands drawn, as :func:`_read_bands` left them.
+
+    Returns:
+        The radii, optical depth, and albedo, with the added samples.
+    """
+    added: dict[float, float] = {}
+    for band in bands:
+        if band.interior is None:
+            continue
+        low, high = band.interior
+        below = int(np.searchsorted(radius, low, side='left'))
+        above = int(np.searchsorted(radius, high, side='right'))
+        if below >= above:
+            continue
+        # The interior's ends, then the nearest samples outside them, when the table has one.
+        added[low] = float(albedo[below])
+        added[high] = float(albedo[above - 1])
+        if below > 0:
+            added[low - _ALBEDO_STEP_KM] = float(albedo[below - 1])
+        if above < radius.size:
+            added[high + _ALBEDO_STEP_KM] = float(albedo[above])
+    if not added:
+        return radius, tau, albedo
+    extra = np.array(sorted(added))
+    # A table sample at an added radius is replaced by it.
+    keep = ~np.isin(radius, extra)
+    new_radius = np.concatenate([radius[keep], extra])
+    new_tau = np.concatenate([tau[keep], np.interp(extra, radius, tau)])
+    new_albedo = np.concatenate([albedo[keep], [added[r] for r in extra]])
+    order = np.argsort(new_radius, kind='stable')
+    return new_radius[order], new_tau[order], new_albedo[order]
 
 
 def _bands_with_depth(
@@ -928,14 +988,15 @@ def ring_features_for_view(
     ringlet with two edges is drawn at the catalog's orbits.  Inside its window, a flat
     sheet replaces the table (:func:`_read_bands`).  A gap or ringlet whose optical depth
     reads as 0 in the table is not drawn, and its window keeps the table
-    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.  Each
-    ringlet takes the albedo that makes the renderer's mean at its center the table's
-    (:func:`_ringlet_albedos`), and a note lists each ringlet too dark to reach it.  The
-    A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, and the
-    Cassini Division's sheet ends there.  A region without a factor is not drawn, and the
-    catalog features in it are left out too.  The table alone draws each one-sided catalog
-    edge other than the A ring's, at the table's own radius, and a note lists each such
-    edge.
+    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.
+    Between a gap's edges, the sheet takes the albedo of the gap's interior, starting and
+    ending as a step (:func:`_with_albedo_steps`).  Each ringlet takes the albedo that
+    makes the renderer's mean at its center the table's (:func:`_ringlet_albedos`), and a
+    note lists each ringlet too dark to reach it.  The A ring's sheet starts on the orbit
+    of the catalog's inner edge of the A ring, and the Cassini Division's sheet ends there.
+    A region without a factor is not drawn, and the catalog features in it are left out
+    too.  The table alone draws each one-sided catalog edge other than the A ring's, at
+    the table's own radius, and a note lists each such edge.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
@@ -1028,6 +1089,7 @@ def ring_features_for_view(
             )
     drawn: list[dict[str, Any]] = []
     shaping = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
+    stepped = _with_albedo_steps(profile.radius_km, filled, filled_albedo, bands)
     for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
         if region not in factors:
             continue
@@ -1051,9 +1113,7 @@ def ring_features_for_view(
         if not orbit:
             orbit = {'a_km': low}
         sheets = _sheet_features(
-            profile.radius_km,
-            filled,
-            filled_albedo,
+            *stepped,
             region=region,
             low=low,
             high=high,

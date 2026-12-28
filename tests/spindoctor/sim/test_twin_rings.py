@@ -657,6 +657,22 @@ def test_a_ringlet_nested_in_a_gap_is_drawn_at_the_tables_albedo() -> None:
     assert composed == pytest.approx(expected, rel=1e-4)
 
 
+def test_the_albedo_beside_a_gap_holds_up_to_its_edge() -> None:
+    """Just outside the Encke gap's outer edge, the sheet composes to its albedo farther out.
+
+    The edge falls between two table samples 4 km apart.  The albedo of the gap's interior
+    ends at the edge as a step, so 1.5 km outside the edge the composed albedo is that of
+    the sheet 5 km outside it.
+    """
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(133300.0, 133900.0), factors={'A': 1.0}, config=DEFAULT_CONFIG
+    )
+    gap = next(f for f in rings.features if f['name'] == 'ENCKE_GAP')
+    outer = float(gap['outer_orbit']['a_km'])
+    beside = _rendered_albedo(rings.features, outer + 1.5)
+    assert beside == pytest.approx(_rendered_albedo(rings.features, outer + 5.0), rel=1e-6)
+
+
 _FACTORS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}
 
 

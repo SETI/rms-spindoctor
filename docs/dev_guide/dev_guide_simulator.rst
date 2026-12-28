@@ -6804,7 +6804,9 @@ its albedo and each ringlet's to compensate:
 
 - Between a gap's edges, each moved inward by its reach, the sheet takes the table's
   albedo over the gap's interior, weighted by optical depth, or the table's median albedo
-  there where the interior has no optical depth.
+  there where the interior has no optical depth. That albedo starts and ends as a step,
+  so the albedo around the gap holds up to the gap's edge. Interpolated between the
+  table's samples, 4 km apart, the change would be a ramp that can reach past the edge.
 - A ringlet's albedo is chosen so that the composed albedo at its center is the table's
   albedo over the ringlet, weighted by optical depth. The mean counts the sheet and every
   ringlet around it. A ringlet the table makes darker than that mean can reach is drawn
