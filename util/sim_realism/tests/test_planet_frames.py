@@ -618,7 +618,7 @@ def test_a_galileo_frame_is_raw_only_with_its_exposure_in_seconds(
 def test_a_galileo_frame_without_an_exposure_has_no_start_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Without an exposure the start cannot be found, so the frame's time is empty."""
+    """A frame without an exposure has no start, so its time is empty."""
     volume = tmp_path / 'GO_0xxx' / 'GO_0017'
     volume.mkdir(parents=True)
     (volume / 'GO_0017_body_summary.lbl').touch()
@@ -825,7 +825,7 @@ def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apar
 def test_a_voyager_frame_without_an_exposure_has_no_start_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without an exposure the start cannot be found, so the frame's time is empty."""
+    """A frame without an exposure has no start, so its time is empty."""
     summary = _table(
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         TARGET_NAME=['NEPTUNE'],
@@ -891,7 +891,7 @@ def test_moon_masks_join_the_masks_of_the_candidates() -> None:
 
 
 def test_a_candidate_moon_whose_backplane_raises_is_reported_as_failed() -> None:
-    """Raising front and shadow masks are both listed, and the other masks still apply."""
+    """Raising front and shadow masks are both listed, and the other masks apply."""
     io = np.zeros((4, 4), dtype=bool)
     io[0, 0] = True
     backplane = _MoonBackplane({'IO': io, 'EUROPA': None, 'GANYMEDE': None})

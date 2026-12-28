@@ -737,7 +737,7 @@ def test_a_free_fit_that_keeps_too_few_pixels_is_counted_as_it_is() -> None:
 
 
 def test_a_crescent_whose_limb_normals_are_nearly_parallel_gives_no_shift() -> None:
-    """A disc whose limb crosses the frame in a nearly straight arc gives no shift.
+    """A disc whose limb crosses the frame in a nearly straight arc fails the limb fit.
 
     The disc has a radius of 2,300 px in a 1,000 px frame and is moved 35 px along the
     limb.  The limb normals of the arc lie within 12 degrees of the sample direction, so

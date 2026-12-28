@@ -171,7 +171,7 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     obs = ObsNewHorizonsLORRI.from_file(str(volumes / frame.product))
     factors = [c.factor for c in obs.subfields['calibrations'] if c.name == 'I/F']
     header = obs.subfields.get('header_dict') or {}
-    # The pipeline writes -1e32 in the header for a value it did not compute.
+    # The pipeline writes -1e32 in the header for a value not computed.
     jupiter = float(header.get(_JUPITER_KEYWORD, math.nan))
     if not factors or not jupiter > 0.0:
         return DiscMeasurement(reason='no_if_factor')

@@ -383,7 +383,7 @@ def group_record(
     Parameters:
         frames: The measured frames that gave pixels, as :func:`build_curve` takes them.
         attempted_ids: Every frame of the group whose measurement was attempted, including
-            the frames that gave no pixels.
+            the frames that did not give pixels.
         initial_k: As for :func:`build_curve`.
         min_spacing_s: As for :func:`build_curve`.
 
