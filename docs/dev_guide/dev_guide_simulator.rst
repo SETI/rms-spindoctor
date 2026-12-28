@@ -3789,21 +3789,23 @@ scene's wavelength is that of its own passband, and it picks the nearest curve: 
 and takes the CL1+GRN curve.
 
 Jupiter, Uranus, and Neptune carry curves measured on Voyager ISS frames, one for each
-filter measured, with the filter's center wavelength as ``wavelength_nm``. Jupiter also
-carries one curve measured on New Horizons LORRI frames and six measured on the calibrated
-products of Cassini ISS frames, one for each camera and filter combination that gives a
-curve. Each of these takes the wavelength of its passband as ``wavelength_nm``. A scene
-takes the curve nearest its own wavelength, whichever camera measured the curve, and each
-camera's instrument chapter lists the curves taken by its filters. The ranges are short.
-Jupiter's Voyager curves cover about 12 to 54 degrees or 116 to 149 degrees, and its
-Cassini curves lie within 53.2 to 139.1 degrees. Each Uranus and Neptune curve is a single
-bin, a constant. Uranus's curves cover 13.7 to 19.1 degrees, and Neptune's about 14 to 15
-degrees. Jupiter's LORRI curve is a single bin from 9.4 to 9.9 degrees, a constant. A
-scene at a phase outside a curve's measured range takes the end value and issues the phase
-warning above. So every Uranus and Neptune scene outside its curve's few degrees warns,
-and so does a Jupiter scene on the LORRI curve outside 9.40 to 9.84 degrees. The
-wavelengths, the measured ranges, the runs left out, and the frames not measured are in
-:ref:`the configuration guide <config-body-jupiter-curves>`.
+filter whose frames give a curve, with the filter's center wavelength as
+``wavelength_nm``. Jupiter also carries one curve measured on New Horizons LORRI frames
+and six measured on the calibrated products of Cassini ISS frames, one for each camera and
+filter combination that gives a curve. Each Cassini curve takes the effective wavelength
+of its combination in the Cassini ISS calibration volume, and the LORRI curve takes the
+LORRI pivot wavelength. A scene takes the curve nearest its own wavelength, whichever
+camera measured the curve, and each camera's instrument chapter lists the curves taken by
+its filters. The ranges are short. Jupiter's Voyager curves cover about 12 to 54 degrees
+or 116 to 149 degrees, and its Cassini curves lie within 53.2 to 139.1 degrees. Each
+Uranus and Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1
+degrees, and Neptune's about 14 to 15 degrees. Jupiter's LORRI curve is a constant, with a
+measured range of 9.40 to 9.84 degrees. A scene at a phase outside a curve's measured
+range takes the end value and issues the phase warning above. So every Uranus and Neptune
+scene outside its curve's few degrees warns, and so does a Jupiter scene on the LORRI
+curve outside 9.40 to 9.84 degrees. The wavelengths, the measured ranges, the runs left
+out, and the frames not measured are in :ref:`the configuration guide
+<config-body-jupiter-curves>`.
 
 The CL1+CL2 and CL1+BL1 curves are measured on wide-angle frames chosen from the geometry
 summary tables, up to 5 frames in each 15 degree bin. Below 135 degrees of phase each frame

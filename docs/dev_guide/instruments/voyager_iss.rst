@@ -2386,18 +2386,19 @@ PDS3 index gives a Voyager frame's time as the shutter close, so the start is th
 less the exposure.
 
 The two-pass limb fit leaves a root-mean-square residual of 0.15 to 4.48 pixels (median
-0.43) over the 172 frames of the three planets' curves. In those frames the margin left
-out at the limb is 3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It
-fails when the limb normals leave one coordinate of the shift unresolved, as for a limb
-that crosses the frame in a nearly straight arc, and when too little of the lit limb lies
-clear of saturated pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised
-an error because the kernel set has no pointing of the spacecraft at their time. Of the
-1,119 frames measured, 493 failed the limb fit. For each of the 1,119, the kernels give
-every satellite's position at the two times of the test for a moon that could cover or
-shadow the disc: the arrival of the frame's light (cover) and one light time earlier
-(shadow). A frame's phase is the mean over the pixels kept by its fit. For Jupiter's
-frames it differs from the summary table's phase at the planet's center by up to 4.4
-degrees.
+0.43) over the 172 frames of the three planets' curves. In those frames the limb margin is
+3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It fails when the limb
+normals leave one coordinate of the shift unresolved, as for a limb that crosses the frame
+in a nearly straight arc, and when too little of the lit limb lies clear of saturated
+pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised an error because the
+kernel set has no pointing of the spacecraft at their time. Of the 1,119 frames measured,
+493 failed the limb fit. The moon test looks up each satellite at two times: when the
+frame's light arrives, for a moon in front of the disc, and one light time earlier, for a
+moon's shadow. In all 1,119 measured frames the kernels give every satellite's position at
+both times. A frame's phase is the mean over the pixels kept by its fit. Among the frames
+that meet the limits, it differs from the summary table's phase at the planet's center by
+-0.3 to 4.4 degrees for Jupiter (the median is 1.0), by -0.3 to 2.5 for Uranus, and by
+-0.3 to 1.4 for Neptune.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were

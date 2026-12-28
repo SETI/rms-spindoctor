@@ -486,7 +486,7 @@ _MISSING_CLEARANCE_SAMPLES = 4
 class LimbShift:
     """The whole-frame shift of the image's limb from the backplane's limb.
 
-    Parameters:
+    Attributes:
         ok: Whether a shift was found: enough limb points, with normals that resolve both
             directions of the shift.
         n: The limb points found.
@@ -528,21 +528,20 @@ def limb_shift(
     ``shift_v``) with outliers rejected.
 
     A missing pixel would read as a drop in brightness, so the samples of a profile that
-    draw on one are left out.  A sample is left out when missing pixels carry more than 1
-    percent of the weight of the smoothed image at any pixel from which it is
-    interpolated.  Each level is the mean of the samples kept in its window, and a profile
-    is skipped when none of its samples in a window is kept.  The steepest drop is sought
-    among the samples at least 1 px from every one left out, and the samples each side of
-    it must be among those too, so a drop cut off by missing samples is not taken for the
-    limb.
+    draw on one are left out.  The image is smoothed before it is sampled.  A sample is
+    left out when any pixel it is interpolated from takes more than 1 percent of its
+    smoothed value from missing pixels.  Each level is the mean of the samples kept in its
+    window, and a profile is skipped when none of its samples in a window is kept.  The
+    steepest drop is sought among the samples at least 1 px from every one left out, and
+    the samples each side of it must be among those too, so a drop cut off by missing
+    samples is not taken for the limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
     profile is the terminator, so a limb point is taken only where the disc is lit.  When
-    the lit disc along the normal is shallower than the inner window, that window would
-    lie on the night side.  The inner level is then the brightest sample between the limb
-    and the window's deep end.  The image's crescent needs only to overlap that span.  A
-    crescent thinner than the window, or than the pointing error, therefore gives an
-    inner level as well.
+    the lit part along the normal is narrower than the inner window, that window would lie
+    on the night side.  The inner level is then the brightest sample between the limb and
+    the window's deep end.  A level is found wherever the image's crescent overlaps that
+    span, even when the crescent is narrower than the window or than the pointing error.
 
     Parameters:
         iof: The image.
@@ -676,7 +675,7 @@ def limb_shift(
 class DiscPixels:
     """The pixels of one frame that enter its fit, after the limb shift and the masks.
 
-    Parameters:
+    Attributes:
         limb: The limb shift found.
         margin_px: The width from the limb, in pixels, left out of the fit.
         n_disc: The number of pixels placed on the planet by the backplane.
@@ -722,20 +721,21 @@ def locate_disc_pixels(
 ) -> DiscPixels:
     """Shift a frame onto its backplane and select the pixels of its fit.
 
-    The shift is found in two passes, as the pointing error before navigation is several
-    pixels: the first looks 64 px each side of the limb, with the far ends of the profile
-    as the inner and outer levels, and the second looks 8 px on the shifted image.  Both
-    passes read only the limb lit in the backplane, where the incidence is under 90
-    degrees, and take the inner level of a crescent narrower than the inner window as its
-    brightest sample inside the limb.  Both passes leave missing pixels out of their
-    profiles, the second with the missing pixels moved by the first pass's shift.  When
-    the second pass does not find a shift, the first pass's shift is kept.  The margin
-    left out at the limb is the larger of 3 px and 1 px plus twice the 90th percentile of
-    the final offsets.  A pixel is kept when it is on the planet, beyond the margin,
-    inside the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated
-    pixel, with a finite phase, an incidence under 85 degrees, and a positive I/F.  The
-    shifted image is interpolated between pixels, and a missing pixel would dim an
-    interpolated value, so a kept pixel must not draw on a missing pixel.
+    The shift is found in two passes, because the pointing error before navigation is
+    several pixels.  The first pass looks 64 px each side of the limb and takes the far
+    ends of the profile as the inner and outer levels.  The second looks 8 px each side,
+    on the image shifted by the first.  Both passes read only the limb lit in the
+    backplane, where the incidence is under 90 degrees, and take the inner level of a
+    crescent narrower than the inner window as its brightest sample inside the limb.  Both
+    passes leave missing pixels out of their profiles, the second with the missing pixels
+    moved by the first pass's shift.  When the second pass does not find a shift, the
+    first pass's shift is kept.  The limb margin, left out of the fit inside the limb, is
+    the larger of 3 px and 1 px plus twice the 90th percentile of the final offsets.  A
+    pixel is kept when it is on the planet, beyond the margin, inside the shifted frame,
+    and farther than 3 px from a hidden, shadowed, or saturated pixel, with a finite
+    phase, an incidence under 85 degrees, and a positive I/F.  The shifted image is
+    interpolated between pixels, and a missing pixel would dim an interpolated value, so a
+    kept pixel must not draw on a missing pixel.
 
     Parameters:
         iof: The image in I/F.
@@ -833,7 +833,7 @@ def locate_disc_pixels(
 class FrameFit:
     """One frame's Minnaert coefficient at a fixed exponent, and its free fit.
 
-    Parameters:
+    Attributes:
         k_fixed: The exponent used in the coefficient's fit.
         coefficient: The coefficient K of ``I/F = K mu0**k mu**(k - 1)``, the exponential
             of the clipped mean of ``ln(I/F / (mu0**k mu**(k - 1)))``.

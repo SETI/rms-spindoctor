@@ -117,7 +117,7 @@ def moon_candidates(
 class DiscMeasurement:
     """The result of measuring one frame of a planet's disc.
 
-    Parameters:
+    Attributes:
         reason: Why the frame could not be measured, or None.  ``'no_if_factor'`` when the
             product does not give a conversion to I/F, and ``'moon_mask_failed'`` when the
             backplane of a moon that could cover the disc or shadow it raised an exception,

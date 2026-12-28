@@ -140,10 +140,10 @@ MAX_BACKUPS_PER_BIN = 25
 MEASUREMENT_RULE = (
     'Each bin lists its picks first, then its backups in order of phase (ties by image '
     f'identifier), at most {MAX_BACKUPS_PER_BIN} backups.  Measure a bin from rank 0 in rank '
-    'order.  While fewer than 5 measured frames meet the frame limits (a limb fit, the limb '
-    "margin, the pixel count, and the fit residual) at the curve's final exponent, measure "
-    'one more ranked frame for each frame missing.  Stop when the bin has 5 frames that meet '
-    'the limits or its list ends.  The list carries only the bins of '
+    'order.  While fewer than 5 measured frames of the bin meet the frame limits (a limb '
+    "fit, the limb margin, the pixel count, and the fit residual) at the curve's final "
+    'exponent, measure as many more ranked frames as the bin is short of 5.  Stop when the '
+    'bin has 5 frames that meet the limits or its list ends.  The list carries only the bins of '
     f'{MIN_FRAMES_PER_BIN} or more candidate frames.'
 )
 """How the frames of the ranked list are measured, written beside it in the selection.
@@ -152,9 +152,9 @@ MEASUREMENT_RULE = (
 :func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
 planet and filter (the Voyager ISS filters, ``PANCHROMATIC`` for LORRI, and the Cassini ISS
 camera and filter combination, such as ``ISSNA CL1+GRN``).  Each record lists the frames
-attempted and the frames measured.  For a curve it lists the frame identifiers, from which
-the committed coefficients can be rebuilt.  For a group without a curve it gives the
-reason.
+attempted and the frames measured.  For a curve, it lists the frame identifiers, from
+which the committed coefficients can be rebuilt.  For a group without a curve, it gives
+the reason.
 """
 
 MIN_RANGE_DEG = 15.0

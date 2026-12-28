@@ -55,8 +55,9 @@ class CurveFrame:
             backups in phase order.
         pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
             :mod:`util.sim_realism.disc_profile`.
-        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown,
-            used to space the frames of the bin given by its measured phase.
+        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown.
+            It spaces the frames within a bin.  The frame's bin is the one that holds its
+            measured phase.
         ranked_bin: The index of the bin in which the frame was ranked, the ``bin`` of its
             row from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of
             equal rank are taken in the order of this index, then of their identifiers.
@@ -95,11 +96,11 @@ class Curve:
     """A measured Minnaert curve of one planet in one passband.
 
     Attributes:
-        k: The exponent, the median free exponent of the frames below
-            :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
-            :data:`FREE_K_MIN_SPAN` or more, a positive exponent, and at least
-            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels kept by the
-            free fit, to 2 decimals.
+        k: The exponent, to 2 decimals.  It is the median free exponent of the frames
+            that are below :data:`FREE_K_MAX_PHASE_DEG`, have a positive free exponent,
+            span at least :data:`FREE_K_MIN_SPAN` in ``ln(mu0 mu)``, and keep at least
+            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels in the free
+            fit.
         k_frames: How many frames gave the exponent.
         k_spread: The 16th and 84th percentiles of those frames' exponents.
         bins: The bins of the longest run.
