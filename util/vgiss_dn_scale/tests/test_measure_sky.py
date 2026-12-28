@@ -185,7 +185,9 @@ def test_the_column_spectrum_recovers_a_band_of_fixed_phase_coherently() -> None
         + 0.8 / np.sqrt(PATCH_PX) * rng.normal(size=columns.size)
         for _ in range(40)
     ]
-    assert banding_summary(profiles, _columns(40))['coherent_amplitude_dn'] == pytest.approx(0.25, rel=0.1)
+    assert banding_summary(profiles, _columns(40))['coherent_amplitude_dn'] == pytest.approx(
+        0.25, rel=0.1
+    )
 
 
 def test_the_coherent_average_aligns_strips_that_start_at_different_columns() -> None:
