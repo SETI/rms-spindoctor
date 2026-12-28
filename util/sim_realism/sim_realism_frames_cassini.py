@@ -25,8 +25,9 @@ shouldn't stop the whole match.
 
 It also says which pixels of a calibrated frame the camera clipped. Calibration
 rescales every pixel, so a clipped disc reads many levels. In the raw product beside it,
-a clipped pixel reaches the raw camera's level for the frame's readout mode and gain
-state. That level is in 12-bit DN, after a frame sent through the table is decoded.
+a clipped pixel reaches the camera's saturation level for the frame's readout mode and
+gain state. The level is in 12-bit DN, and a frame sent through the 12-to-8-bit table is
+decoded to 12-bit DN before the comparison.
 :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels` reads the raw
 product. The same function also supplies the clipped pixels for a twin's ring brightness
 fit.
@@ -97,10 +98,11 @@ def cassini_frame_settings(
         its matched scene renders at the nominal scale); the quantization is
         ``'sqrt_lut'`` for a frame downlinked through the 12-to-8-bit table, else
         None; the compression is lossy when the label says so; the clipped pixels are
-        those :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels`
-        gives at the frame's raw saturation level
-        (:meth:`~spindoctor.obs.ObsCassiniISS.raw_saturation_level`); and the silhouette
-        radii are :data:`IAU_MOON_RADII_KM`.
+        those found by :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels`
+        at the frame's raw saturation level
+        (:meth:`~spindoctor.obs.ObsCassiniISS.raw_saturation_level`), or None when the
+        camera block has no saturation level; and the silhouette radii are
+        :data:`IAU_MOON_RADII_KM`.
     """
     filter_name: str | None = f'{obs.filter1}+{obs.filter2}'
     if canonical_filter(instrument, str(filter_name)) not in cataloged_filters(instrument):

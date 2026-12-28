@@ -306,6 +306,6 @@ def test_a_planet_off_axis_is_drawn_with_the_ring_pole() -> None:
 
 
 def test_a_planet_on_axis_is_drawn_turned_by_the_node() -> None:
-    """On the optical axis the rotation is 180 degrees less the node angle."""
+    """On the optical axis, the planet is turned by 180 degrees less the node angle."""
     projection = RingProjection(10.0, -45.0, distance=10000.0, axis_dv=0.0, axis_du=0.0)
     assert ring_planet_rotation_z_deg(projection) == pytest.approx(225.0, abs=1e-9)

@@ -178,7 +178,7 @@ def test_the_registration_finds_a_shift_between_the_profiles() -> None:
 
 
 def test_the_closure_of_a_table_made_by_the_renderer_is_exact() -> None:
-    """With the albedo at each radius, a table's own brightnesses close with zero residual."""
+    """With an albedo at each radius, the renderer reproduces a table's brightnesses."""
     builder = _load_builder()
     lit = builder.Geometry(incidence_deg=81.95, emission_deg=66.7, phase_deg=47.0)
     radius = np.arange(100000.0, 101000.0, 4.0)
@@ -204,7 +204,7 @@ def test_the_packaged_table_is_the_table_the_builder_makes() -> None:
 
 @pytest.mark.integration
 def test_the_renderers_photometry_of_the_table_closes_on_each_profile() -> None:
-    """The per-radius albedo closes on both profiles to 5 percent, region by region."""
+    """The per-radius albedo reproduces both profiles to 5 percent, region by region."""
     holdings = os.environ.get('PDS3_HOLDINGS_DIR', '')
     volume = Path(holdings) / _VOLUME
     if not holdings or not volume.is_dir():
@@ -296,7 +296,8 @@ def test_a_ring_plane_round_trips_through_the_scenes_ring_axes(
 
 
 def test_the_catalogs_longitude_origin_is_read_from_the_ring_frames_x_axis() -> None:
-    """A ring frame whose x axis lies 37 degrees behind the scene's node puts the node at 37."""
+    """A ring frame whose x axis lies 37 degrees behind the scene's node puts the scene's
+    longitude origin at 37 degrees in the catalog's longitudes."""
     center = _FLAT.los_from_flat(np.array([_FLAT.size_v / 2 + 120.0, _FLAT.size_u / 2 - 300.0]))
     axis_x, axis_y, pole = _ring_axes(25.0, -61.7, center)
     turn = math.radians(37.0)
@@ -368,7 +369,7 @@ def test_a_breathing_modes_phase_is_not_a_longitude() -> None:
 
 
 def test_a_face_on_ring_plane_has_the_default_node() -> None:
-    """A plane seen face on has an opening of 90 degrees and no node direction."""
+    """A face-on plane has an opening of 90 degrees and the default node of 0 degrees."""
     plane = ring_plane_geometry(
         np.array([0.0, 0.0, 1.0e5]), np.array([0.0, 0.0, -1.0]), flat=_FLAT, planet='SATURN'
     )
@@ -507,10 +508,10 @@ def test_a_gap_takes_the_depth_the_table_shows_between_its_edges() -> None:
 
 
 def test_a_ringlet_narrower_than_the_resolution_keeps_its_equivalent_width() -> None:
-    """A 2 km ringlet of optical depth 1 on an empty sheet, blurred to 5 km, comes back as 1."""
+    """A 2 km ringlet on an empty sheet keeps the equivalent width of its samples."""
     radius = np.arange(100000.0, 100400.0, 4.0)
     tau = np.zeros(radius.size)
-    # A boxcar of the profile's 5 km resolution holding the ringlet's equivalent width.
+    # The ringlet, blurred to the profile's 5 km resolution, lands on one 4 km sample.
     tau[(radius > 100198.0) & (radius < 100203.0)] = 2.0 / 5.0
     band = _Band(
         feature={'kind': 'ringlet', 'tau': 0.0}, inner=100199.0, outer=100201.0,
@@ -541,7 +542,11 @@ def test_a_ringlet_inside_a_gap_adds_to_the_gaps_level() -> None:
 
 
 def test_the_sheet_inside_a_gap_takes_the_albedo_of_what_the_gap_leaves() -> None:
-    """A gap leaving 0.1 of albedo 0.1 in a sheet of albedo 0.5 gives its sheet albedo 0.1."""
+    """The sheet inside a gap takes the albedo of the gap's interior.
+
+    The interior has optical depth 0.1 and albedo 0.1, and the sheet around the gap has
+    albedo 0.5.
+    """
     radius = np.arange(100000.0, 101000.0, 4.0)
     tau = np.full(radius.size, 0.5)
     albedo = np.full(radius.size, 0.5)
@@ -633,8 +638,9 @@ def test_coincident_ringlets_each_take_an_albedo() -> None:
 def _rendered_albedo(features: list[dict[str, Any]], radius_km: float) -> float:
     """The albedo composed by the renderer at one radius from a twin's features.
 
-    Each feature is drawn about the semimajor axes of its orbits, and every feature
-    there joins the renderer's weighting (``accumulate_feature``), gaps included.
+    Each feature is drawn about the semimajor axes of its orbits.  Every feature that
+    covers the radius enters the renderer's albedo weighting (``accumulate_feature``),
+    gaps included.
     """
     radii = np.array([radius_km])
     tau = np.zeros(1)
@@ -687,8 +693,8 @@ def test_a_ringlet_beside_a_gaps_edge_is_drawn_at_the_tables_albedo(
 ) -> None:
     """A ringlet just outside the Encke gap composes to the table's albedo over it.
 
-    The sheet under the ringlet steps from the albedo of the gap's interior at the gap's
-    edge, so the ringlet's own albedo is read against the sheet as it is drawn.
+    At the gap's edge, the sheet steps from the gap's interior albedo to the ring's.  The
+    ringlet's own albedo is read against the sheet as drawn.
     """
 
     def with_ringlet(*args: Any, **kwargs: Any) -> CatalogRings:
@@ -840,7 +846,8 @@ def test_a_table_sample_and_a_sheet_edge_that_round_to_one_offset_are_one_point(
 
 
 def test_a_sheet_narrower_than_the_tables_spacing_is_drawn() -> None:
-    """A view whose widened edge overlaps a region by less than a table step draws the region."""
+    """A view whose widened edge overlaps the B ring by 0.5 km, under a table step, draws
+    the B sheet."""
     rings = ring_features_for_view(
         time=5.4e8,
         radii_km=(91650.5, 91750.5),
@@ -851,7 +858,7 @@ def test_a_sheet_narrower_than_the_tables_spacing_is_drawn() -> None:
 
 
 def test_a_region_with_no_albedo_draws_nothing() -> None:
-    """Without an albedo for the A ring, its sheet and a catalog feature in it are both left out."""
+    """Without a brightness factor, the A ring's sheet and catalog feature are left out."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(133300.0, 133900.0), factors={'B': 0.5}, config=DEFAULT_CONFIG
     )
@@ -884,8 +891,8 @@ def test_the_cassini_division_sheet_ends_where_the_a_ring_sheet_starts() -> None
 def _rendered_sheet_depth(sheets: list[dict[str, Any]], radii: np.ndarray) -> np.ndarray:
     """The sheets' summed optical depth at ``radii`` in km, as the renderer draws it.
 
-    Each sheet is drawn about its orbit's semimajor axis, which is where the Cassini
-    Division's sheet ends and the A ring's starts.
+    Each sheet is drawn about its orbit's semimajor axis.  The A ring's sheet starts where
+    the Cassini Division's sheet ends.
     """
     total = np.zeros(radii.size)
     for sheet in sheets:
@@ -927,7 +934,8 @@ def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
 
 
 def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
-    """The ring features of a window of the C ring and the Cassini Division are a valid scene."""
+    """The features of windows of the C ring, the Cassini Division, and the outer A ring
+    are valid scenes."""
     for window in ((84000.0, 86500.0), (117500.0, 118300.0), (136300.0, 136800.0)):
         rings = ring_features_for_view(
             time=_TIME, radii_km=window, factors=_FACTORS, config=DEFAULT_CONFIG
@@ -945,7 +953,8 @@ def test_the_catalogs_one_sided_edges_are_not_features_of_the_scene() -> None:
 
 
 def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -> None:
-    """The Huygens gap belongs to the Cassini Division, so a B-only twin keeps B's outer table."""
+    """The Huygens gap belongs to the Cassini Division, so a B-only twin keeps the table's
+    optical depth at the B ring's outer edge."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(117300.0, 117500.0), factors={'B': 0.5}, config=DEFAULT_CONFIG
     )
@@ -966,8 +975,8 @@ def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -
 def _titan_ringlet_view() -> Any:
     """The C ring's features for a view of 77,600 to 78,000 km, where the Colombo gap is flat.
 
-    The table gives the Colombo gap no optical depth of its own, and it gives the Titan
-    ringlet inside the gap an excess.
+    The table does not give the Colombo gap an optical depth of its own, and it gives the
+    Titan ringlet inside the gap an excess.
     """
     return ring_features_for_view(
         time=_TIME, radii_km=(77600.0, 78000.0), factors={'C': 1.0}, config=DEFAULT_CONFIG
@@ -1063,13 +1072,13 @@ def test_a_view_of_the_g_ring_alone_lists_it() -> None:
 
 
 def test_the_d_ring_is_listed() -> None:
-    """Radii inside the table's first radius give the D ring's line."""
+    """Radii inward of the table's first radius give the D ring's line."""
     lines = undrawn_rings(np.array([70000.0]), drawn=[], reasons={})
     assert lines == ['the D ring (66,900 to 74,000 km, where the table starts)']
 
 
 def test_a_view_of_no_ring_names_nothing() -> None:
-    """A ring plane seen only beyond the E ring lists an empty undrawn set."""
+    """A ring plane seen only beyond the E ring gives an empty list."""
     assert undrawn_rings(np.array([500000.0, 600000.0]), drawn=[], reasons={}) == []
 
 

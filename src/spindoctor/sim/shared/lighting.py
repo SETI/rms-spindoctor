@@ -171,8 +171,8 @@ def camera_frame_vector(
 ) -> tuple[float, float, float]:
     """A direction in a body's observer frame, turned into the camera frame.
 
-    The turn is the inverse of the one :func:`body_light` makes, the shortest turn between
-    the line from the body to the observer and the optical axis.
+    The turn is the inverse of the turn made by :func:`body_light`, the shortest turn
+    between the line from the body to the observer and the optical axis.
 
     Parameters:
         vector: The (v, u, z) components of the direction in the observer frame of the

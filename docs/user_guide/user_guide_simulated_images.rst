@@ -105,8 +105,8 @@ rings between those features come from a table derived from Voyager images of th
 lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
 Division, and the A ring) is drawn at the brightness measured for it on the real frame. A
 region is left out when the real frame shows too little of it to measure. It is also left
-out when the camera saturated part of it and the saturated pixels contradict the
-brightness measured on the rest.
+out when the camera saturated part of it, and the saturated pixels show the region to be
+brighter than the brightness measured on its other pixels.
 
 The twin also leaves out the D ring, the F, G, and E rings, and the rings of Jupiter,
 Uranus, and Neptune. The run log lists each omitted part of the rings in view, with the
@@ -300,8 +300,8 @@ The first feature's tab has a fifth page, Ring system, for the settings shared b
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
 structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
 or their planet on the picture moves both together. When the rings are drawn as a camera
-at the scene's range sees them (see :ref:`user-sim-rings-in-a-scene`), the drag also
-turns the planet so that its pole stays on the ring pole.
+at the scene's range sees them (see :ref:`user-sim-rings-in-a-scene`), the planet is
+always drawn with its pole on the ring pole, wherever the drag leaves it.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,

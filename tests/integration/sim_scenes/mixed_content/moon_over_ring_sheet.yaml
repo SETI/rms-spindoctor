@@ -23,7 +23,7 @@ detector:
 # across, nearer than the rings, and sits over the Huygens gap, where it hides part of both its
 # edges.  The ring edges fix the offset across the arcs, and only their slight curvature fixes it
 # along them.  The moon fixes it in both directions.  Saturn is the ring system's planet, 6,661 px
-# in equatorial radius, centered 4,565 px above and 6,432 px to the left of the frame.  Only the
+# in equatorial radius, centered 4,620 px above and 6,606 px to the left of the frame.  Only the
 # rings and the moon are in the frame.  The scene's one Sun lights the moon and the rings.  It is 20
 # degrees above the ring plane, on the observer's side, and its phase at the optical axis is 40
 # degrees.  The ring center lies 3.01 degrees off the axis, and the phase seen from it is 37.5

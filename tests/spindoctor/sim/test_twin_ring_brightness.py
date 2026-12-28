@@ -70,7 +70,7 @@ def _clean_region(count: int, bins: int) -> tuple[Any, Any, Any, Any]:
 
 
 def test_a_region_with_enough_clean_pixels_is_measured() -> None:
-    """A region with the minimum pixels in two bins gives a factor and a reason of None."""
+    """A region with the minimum pixels in two bins is measured, with a reason of None."""
     observed, model, radius, clean = _clean_region(MIN_CLEAN_PIXELS, 2)
     albedo, count, reason = fit_region(observed, model, radius, clean)
     assert albedo == pytest.approx(0.3)
@@ -117,7 +117,8 @@ def test_a_missing_pixel_is_not_an_outlier() -> None:
 
 
 def test_the_model_scene_leaves_out_stars_and_noise_and_keeps_the_psf() -> None:
-    """The model has no stars, the camera's optics only, and the given ring features."""
+    """The model has no stars, keeps only the camera's optical artifacts, and has the
+    given ring features."""
     scene = {
         'stars': [{'name': 'x'}],
         'artifacts': {'instrument_defaults': True},
@@ -184,14 +185,40 @@ def _measure(
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
-    The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
-    ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The
-    pixels clipped as recorded by the frame's raw product are ``clipped``, or None.  The
-    drawing without rings is ``without_rings``, or blank sky; the drawing without bodies
-    is blank sky, which holds ``sky_level`` everywhere.  A drawing of every region is
-    ``every_rings`` when given, and ``with_rings`` otherwise.  The light time carried by
-    each request for features is added to ``light_times`` when it is given.  Each drawing,
-    radius map, and read of the raw clipping is added to ``renders`` when it is given.
+    The model's detector is a CCD of unit gain.  The drawing without bodies is blank sky.
+    Each column of the frames lies 1 km farther out than the one before.
+
+    Parameters:
+        monkeypatch: Replaces the drawings, the radius map, and the detector settings.
+        with_rings: The drawing of the rings, in DN.
+        real: The real frame, in DN.
+        without_rings: The drawing without rings, in DN, or None, the default, for blank
+            sky.
+        unknown_offset: Whether the real frame's pointing error is unknown, which widens
+            the margins.  The default is False.
+        model_clip_dn: The model's ADC ceiling, in DN.  The default is 1e9.
+        real_clip_dn: The real frame's saturation level, in DN, or None, the default, for
+            a frame without one.
+        full_well_dn: The model's full well, in DN.  The default is 1e9.
+        marker: The camera's missing-data marker.  The default is NaN.
+        sky_level: The level of the blank sky, in DN.  The default is 0.
+        radius_start_km: The ring radius of the first column, in km.  The default is
+            1000 km outside the C ring's inner radius.
+        calls: A list to which the regions of each request for features are added, or
+            None, the default.
+        every_rings: The drawing of every region, in DN, or None, the default, to use
+            ``with_rings``.
+        light_time_s: The light time from the rings to the camera, in seconds.  The
+            default is 0.
+        light_times: A list to which the light time of each request for features is
+            added, or None, the default.
+        clipped: The pixels clipped as recorded by the frame's raw product, or None, the
+            default, when the raw product does not record them.
+        renders: A list to which each drawing, radius map, and read of the raw clipping is
+            added, or None, the default.
+
+    Returns:
+        The region factors, pixel counts, and reasons measured.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(
@@ -313,7 +340,8 @@ def test_the_model_floor_counts_the_regions_saturated_peak(
 
 
 def test_a_real_plateau_below_the_adc_ceiling_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A real frame that fills its well below the ADC ceiling is cut at the frame's own level."""
+    """A real frame that fills its well below the ADC ceiling has its pixels at the
+    frame's own saturation level left out."""
     true_model = _ring_frame(60.0)
     true_model[:, :40] = 400.0
     real = np.minimum(0.5 * true_model, 50.0)
@@ -324,7 +352,8 @@ def test_a_real_plateau_below_the_adc_ceiling_is_left_out(monkeypatch: pytest.Mo
 
 
 def test_a_plateau_clipped_in_the_raw_product_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pixels clipped in the raw product leave the fit, though they lie below every level."""
+    """Pixels clipped in the raw product leave the fit, though they lie below the model's
+    and the frame's saturation levels."""
     true_model = _ring_frame(60.0)
     true_model[:, :50] = 400.0
     real = np.minimum(0.5 * true_model, 150.0)
@@ -337,7 +366,8 @@ def test_a_plateau_clipped_in_the_raw_product_is_left_out(monkeypatch: pytest.Mo
 def test_a_region_whose_clipped_pixels_contradict_its_fit_is_not_measured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Half the region clipped at 2.5 times its model refuses the 0.5 fitted to the rest."""
+    """When half the region is clipped at 2.5 times its model, above the 0.5 fitted to the
+    rest, the region is not measured."""
     model = _ring_frame(60.0)
     real = 0.5 * model
     real[:, :40] = 150.0
@@ -353,7 +383,8 @@ def test_a_region_whose_clipped_pixels_contradict_its_fit_is_not_measured(
 def test_a_region_whose_few_clipped_pixels_agree_with_its_fit_is_measured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A clipped strip whose values sit below the fitted factor times the model is kept."""
+    """A region whose clipped strip lies below the fitted factor times the model is
+    measured."""
     true_model = _ring_frame(60.0)
     true_model[:, 20:30] = 200.0
     real = np.minimum(0.5 * true_model, 80.0)
@@ -400,7 +431,8 @@ def test_missing_data_markers_are_not_measured(monkeypatch: pytest.MonkeyPatch) 
 def test_isolated_bad_pixels_do_not_widen_by_the_boundary_margin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A flagged pixel costs the pixels around it once, without a second erosion by the margin."""
+    """A flagged pixel removes the pixels around it, and the boundary margin does not
+    erode them a second time."""
     real = np.zeros((100, 100))
     real[:, :_SKY_COLUMNS] = 20.0
     real[2::5, 2::5] = 1000.0
@@ -414,7 +446,8 @@ def test_a_planet_that_fills_most_of_the_frame_is_not_read_as_sky(
     """The background comes from the blank sky, though most of the frame is a lit planet.
 
     The planet covers 65 percent of the frame, in a ramp, so its dim half lies under the
-    median of the drawing and would be read as sky.
+    median of the drawing.  It would be read as sky if the background came from the
+    drawing's median.
     """
     rows, cols = 100, 200
     planet = np.zeros((rows, cols))

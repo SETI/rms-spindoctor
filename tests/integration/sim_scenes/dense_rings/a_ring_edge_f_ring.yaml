@@ -113,7 +113,7 @@ detector:
 # The Sun's elevation is the measured frames' 26.7 deg, the geometry at which every F ring
 # optical depth was solved.  sub_observer_lat_deg and opening_deg_obs are both -18.  The phase
 # at the optical axis, which phase_angle states, is 156 deg.  With the Sun and the observer on
-# opposite sides of the plane, the phase at the ring center can range from the sum of the two
+# opposite sides of the plane, the phase at the optical axis can range from the sum of the two
 # elevations, 44.7 deg, to 180 deg less their difference, 171.3 deg, so 156 deg is reachable.
 # The ring center lies 4.69 deg off the axis, and the phase seen from it is 151.8 deg.  Along
 # the A ring's edge and the F ring's core in the frame the phase is 155.8 to 156.2 deg, and the

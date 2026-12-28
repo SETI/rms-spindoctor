@@ -7,7 +7,7 @@ A twin of a frame that shows Saturn's rings draws them from three things:
   from the Voyager ISS radial profiles and packaged with the simulator
   (:func:`load_saturn_tau`), and
 - the navigator's own ring catalog, whose gaps, ringlets, and edges draw the sharp
-  features where production predicts them.
+  features where the production ring model predicts them.
 
 The packaged table holds an effective normal optical depth and an effective albedo at each
 radius.  The pair is chosen so that the renderer's photometry reproduces both the
@@ -20,7 +20,7 @@ A twin scales each region's albedo profile by a brightness factor measured on th
 frame (see :mod:`spindoctor.sim.twin_ring_brightness`).  The renderer gives each feature a
 single albedo.  Where features overlap, it takes the mean of their albedos, weighted by
 optical depth.  A region is therefore drawn as two sheets over the same radii.  One sheet
-carries the region's highest albedo, and the other its lowest.  At each radius, the
+carries the highest albedo over its radii, and the other the lowest.  At each radius, the
 table's optical depth is split between them so that the weighted mean equals the table's
 albedo.
 """
@@ -71,15 +71,20 @@ _TABLE_HEADER = 'radius_km,tau,albedo'
 # The catalog feature whose orbit the A ring's sheet starts on.
 _A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
 
-# How a catalog feature's neighborhood is read from the table.  The Voyager profile
-# resolves 5 km.  A feature's levels are therefore read from samples at least 10 km inside
-# its drawn edges.  Its excess or deficit is read over the feature widened by 15 km on
-# each side.
+# How a catalog feature's neighborhood is read from the table, whose Voyager profile
+# resolves 5 km.
 _RESOLUTION_KM = 5.0
+# A feature's window reaches this far, in km, past its edges and their reach.
 _WINDOW_MARGIN_KM = 10.0
+# The level and albedo of each end of a window are read over this span, in km, just
+# outside that end.
 _SHOULDER_KM = 8.0
+# A gap's interior starts this far, in km, inside its edges and their reach.
 _INTERIOR_MARGIN_KM = 2.0 * _RESOLUTION_KM
+# A ringlet's excess, or a gap's deficit, is read over the feature widened by this many km
+# on each side.
 _EXCESS_MARGIN_KM = 15.0
+# A gap whose interior has fewer samples than this takes its depth from its deficit.
 _MIN_INTERIOR_SAMPLES = 3
 # The table's step, from its 4 km sampling.
 _TABLE_STEP_KM = 4.0
@@ -93,7 +98,7 @@ _STEP_KM = 1.0e-3
 _PLATEAU_NEAR_KM = 15.0
 _PLATEAU_FAR_KM = 60.0
 
-# The passes that move the origin of the radii to agree with oops's radii.
+# The number of passes that move the origin of the radii to agree with oops's radii.
 _ORIGIN_PASSES = 4
 # A mean unit direction shorter than this comes from directions spread all around the
 # origin.  The origin then has no direction to move along.
@@ -112,9 +117,10 @@ _FACE_ON_COS = 1.0e-9
 #: meet at oops's boundary between ``SATURN_C_RING`` and ``SATURN_B_RING``, and the B ring
 #: ends at the outer radius of oops's ``SATURN_B_RING``.  The navigator's ring catalog has
 #: no entry named for either B-ring edge.  The A ring's inner edge is the catalog's
-#: ``a_ring_inner_edge``.  Its outer edge is the catalog's Keeler gap A-ring outer edge
-#: entry dated 2006 to 2009.  Each of these four boundaries lies within 15 km of the
-#: half-level radius of the Voyager profile's step, on the lit face and on the unlit face.
+#: ``a_ring_inner_edge``.  Its outer edge is the outer edge of the catalog's ringlet
+#: outside the Keeler gap, in the entry dated 2006 to 2009.  Each of the four boundaries
+#: other than the profile's first radius lies within 15 km of the half-level radius of the
+#: Voyager profile's step, on the lit face and on the unlit face.
 SATURN_RING_REGIONS: dict[str, tuple[float, float]] = {
     'C': (74000.0, 91975.0),
     'B': (91975.0, 117507.0),
@@ -168,7 +174,8 @@ class RingPlane:
         range_km: The distance to the planet's center, in km.
         opening_deg: The ring plane's opening angle toward the observer, in degrees, signed:
             positive when the ring pole points toward the observer's side of the plane.
-        node_deg: The sky position angle of the ascending node, in degrees.
+        node_deg: The image-plane angle of the ascending node, counted from +u toward -v,
+            in degrees.
         catalog_longitude_deg: The longitude of the scene's longitude origin, in degrees,
             counted from the x axis of oops's ring frame, where the catalog's longitudes
             start.  The scene's origin is the ascending node, where the ring plane crosses
@@ -625,9 +632,9 @@ def _read_bands(
     table's levels just outside the cluster set the pieces.  Each is the table's median
     over the 8 km beyond one end of the cluster.
 
-    - The middle piece runs from the innermost edge of the cluster's bands to the
-      outermost, each moved outward by its reach.  Its level is the smaller of the two
-      levels outside the cluster.
+    - The middle piece runs from the innermost edge of the cluster's bands, moved inward
+      by its reach, to the outermost, moved outward by its reach.  Its level is the
+      smaller of the two levels outside the cluster.
     - The piece between each end of the cluster and the middle piece takes the level
       outside that end.  The ring beside a gap therefore keeps its own level up to the
       gap's edge.
@@ -642,9 +649,9 @@ def _read_bands(
     by optical depth.  The middle piece takes the albedo over both of those spans
     together.  The albedo inside the cluster would otherwise mix in the table's dark
     samples at the blurred edges and in the gaps.  Between a gap's edges, each moved
-    inward by its reach, the albedo is instead the table's over the gap's interior,
-    weighted the same way, or its median there where the interior is dark.  The gap
-    removes optical depth from the sheet but leaves the sheet's albedo, so the optical
+    toward the gap's middle by its reach, the albedo is instead the table's over the gap's
+    interior, weighted the same way, or its median there where the interior is dark.  The
+    gap removes optical depth from the sheet but leaves the sheet's albedo, so the optical
     depth left by the gap, and any feature inside the gap, are drawn with that albedo.  A
     ringlet's albedo is the table's albedo over the ringlet, weighted by optical depth.
 
@@ -724,8 +731,8 @@ def _read_bands(
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
             # The gap removes the sheet's optical depth and leaves its albedo, so between
-            # the gap's edges, moved inward by their reach, the sheet takes the albedo of
-            # the material left in the gap.
+            # the gap's edges, each moved toward the gap's middle by its reach, the sheet
+            # takes the albedo of the material left in the gap.
             if inside.any():
                 weighted = _weighted_albedo(tau, albedo, inside)
                 interiors.append(
@@ -808,15 +815,15 @@ def _ringlet_albedos(
     """The albedo given to each ringlet, before its region's factor.
 
     The renderer gives a radius the mean of the albedos of the features there, weighted by
-    their optical depths, and a gap takes away optical depth but none of that weight.
-    The weight under a ringlet therefore comes from its region's sheets, at their drawn
-    depth and albedo, and from every ringlet that holds it.  A gap around it does not add
-    to the weight.  The sheets' albedo steps at each end of a gap's interior
+    their optical depths.  A gap lowers the optical depth but does not enter the weighted
+    mean.  The weight under a ringlet therefore comes from its region's sheets, at their
+    drawn depth and albedo, and from every ringlet that holds it.  A gap around it does
+    not add to the weight.  The sheets' albedo steps at each end of a gap's interior
     (:func:`_read_bands`), so a ringlet beside a gap's edge reads the albedo outside the
     gap.  The ringlet's albedo is chosen so that the mean at its center is the table's
-    albedo over the ringlet, or the region's albedo where the table is dark there.
-    When the table is too dark over a ringlet for any albedo of its own to bring the mean
-    down to it, the ringlet is drawn with an albedo of 0.
+    albedo over the ringlet, or the region's albedo where the table is dark there.  When
+    the table is too dark over a ringlet for any albedo of its own to bring the mean down
+    to it, the ringlet is drawn with an albedo of 0.
 
     Parameters:
         profile: The packaged table, whose region albedos are read.
@@ -872,10 +879,10 @@ def _sheet_features(
 
     The renderer gives each feature a single albedo.  Where features overlap, it takes the
     mean of their albedos, weighted by optical depth.  The region is therefore drawn as
-    two sheets over the same radii.  One carries the highest albedo in the region's table,
-    and the other the lowest.  At each radius, their optical depths add to the table's.
-    The split between them makes the weighted mean equal the table's albedo.  A region
-    whose albedo varies by less than ``_ALBEDO_SPAN_FLOOR`` is drawn as one sheet.
+    two sheets over the same radii.  One carries the highest albedo over the sheet's
+    radii, and the other the lowest.  At each radius, their optical depths add to the
+    table's.  The split between them makes the weighted mean equal the table's albedo.  A
+    region whose albedo varies by less than ``_ALBEDO_SPAN_FLOOR`` is drawn as one sheet.
 
     Parameters:
         radius: The table's radii, in km.
@@ -1020,8 +1027,9 @@ def ring_features_for_view(
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
         radii_km: The innermost and outermost ring-plane radius of the view, in km.  The
-            features are cut to this span, widened by a margin, and to
-            ``shadow_radii_km``.  The notes list only the features in the widened view.
+            features cover this span, widened by a quarter of its width plus 200 km, and
+            extend to cover ``shadow_radii_km`` when it is given.  The notes list only the
+            features in the widened view.
         factors: The brightness factor of each region to draw, by region name.  A factor
             scales the region's albedo profile.
         config: The configuration holding the ring catalog.
@@ -1206,9 +1214,9 @@ def undrawn_rings(
         reasons: The reason each undrawn region is left out, by region name.
 
     Returns:
-        One line for each of these parts of the rings in view.  The first is each undrawn
-        region of the main rings.  The next is the D ring, from its inner edge to the
-        table's first radius.  The next is the span from the A ring's outer edge to the F
+        One line for each of these parts of the rings in view.  The first is the D ring,
+        from its inner edge to the table's first radius.  The next is each undrawn region
+        of the main rings.  The next is the span from the A ring's outer edge to the F
         ring's outer limit, which holds the F ring.  The last two are the G ring and the E
         ring, each over its own span.  Each part is checked on its own, so a frame aimed
         at the G ring alone lists the G ring.  Each line needs a radius inside its own

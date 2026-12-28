@@ -284,8 +284,8 @@ def sun_for_ring_elevation(
         axis_dv: The ring center's offset from the optical axis along v, in pixels.
         axis_du: The ring center's offset from the optical axis along u, in pixels.
         rad_per_px: The angle subtended by one pixel at the camera, in radians.  Only an
-            orthographic view reads it, and the default of 0 places the ring center on
-            the optical axis.
+            orthographic view reads it, and the default of 0 treats the ring center as
+            lying on the optical axis.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in

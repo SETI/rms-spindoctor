@@ -12,7 +12,7 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured
 on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  A twin does not draw
 every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the twin,
-and any planet whose rings the twin cannot draw, so the run log shows that the twin of a
+and any planet whose rings cannot be drawn, so the run log shows that the twin of a
 ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
 of its radii, and the twin's notes record that.
 
@@ -109,7 +109,7 @@ _RING_SAMPLE_STEP_PX = 16
 # The fewest sampled ring points that fix the ring plane.
 _MIN_PLANE_POINTS = 12
 
-# The planets whose rings a twin draws: those with a stored optical-depth profile.
+# The planets whose rings are drawn in a twin: those with a stored optical-depth profile.
 _RING_PROFILE_PLANETS = ('SATURN',)
 
 
@@ -266,7 +266,7 @@ def ring_shadow_radii(
     return result
 
 
-# The outer radius, in km, of the rings of each planet whose rings the twin cannot draw.
+# The outer radius, in km, of the rings of each planet whose rings cannot be drawn.
 # The radii are oops's limits: of Jupiter's main ring, of Uranus's mu ring (the outermost
 # Uranian ring held by oops), and of Neptune's Adams ring.  The rings are taken to start
 # at the planet.
@@ -304,7 +304,7 @@ def other_rings_in_view(
 def ring_planet(
     obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
 ) -> str | None:
-    """The planet whose rings the twin draws, when its drawable rings are in view.
+    """The planet whose rings are drawn in the twin, when its drawable rings are in view.
 
     The drawable rings of Saturn are its main ring regions, the radii covered by the
     stored optical-depth profile.  The navigation catalog's own radii do not enter.
@@ -795,7 +795,7 @@ def build_twin_scene(
             stars appear at the flat positions turned by it.  The roll is zero.
         planted_offset_known: Whether the planted offset is the frame's navigated one, as
             it is by default.  When it is not, the real frame's pointing error is unknown,
-            and the ring brightness fit keeps wider margins.
+            and the ring brightness fit's margins grow from 3 to 25 pixels.
         ring_factors: The brightness factor of each region of Saturn's main rings to draw,
             by region name.  A factor scales the region's albedo profile, and a region
             left out of the mapping is not drawn.  None, the default, measures each region
@@ -877,7 +877,8 @@ def build_twin_scene(
         if observed_bodies(obs, [ring_host])[0].center_km[2] <= 0.0:
             ring_reasons = dict.fromkeys(
                 SATURN_RING_REGIONS,
-                f'{ring_host} stands behind the camera, which the twin cannot project',
+                f'{ring_host} lies behind the camera, and the twin can project only a '
+                'center in front of the camera',
             )
             ring_host = None
         else:

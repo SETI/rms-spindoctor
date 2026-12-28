@@ -844,8 +844,10 @@ def _gen_ring_draw(rng: random.Random) -> dict[str, Any] | None:
         }
         add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=b_obs, node_deg=node)
         # The scene's Sun stands at the drawn elevation above the ring plane.  The
-        # renderer draws this ring in a pinhole view, whose ring pole depends on the
-        # center's offset from the optical axis, so the solve uses the same view.
+        # renderer draws this ring in a pinhole view.  There the opening and node angles
+        # are measured along the line of sight to the ring center, so the ring pole's
+        # direction in camera coordinates depends on the center's offset from the optical
+        # axis.  The solve uses the same view.
         illumination, phase = sun_for_ring_elevation(
             opening_deg_obs=b_obs,
             opening_deg_sun=b_sun,

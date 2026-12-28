@@ -580,8 +580,8 @@ def _place_ring_system(
     the camera frame, where the stated angles give the Sun's direction directly.  In
     either drawing, the Sun's direction fixes its elevation above the ring plane, the lit
     face, and the planet's shadow.  The phase function of the ring brightness takes the
-    stated phase angle in both drawings.  The visible ring pixels lie near the optical
-    axis, while the system's center may lie far outside the frame.
+    stated phase angle in both drawings, because the visible ring pixels lie near the
+    optical axis, while the system's center may lie far outside the frame.
 
     Parameters:
         frame: The frame, which carries the scene, the grid, and the margin.

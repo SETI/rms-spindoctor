@@ -286,7 +286,8 @@ def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
 def test_the_ring_samples_are_read_where_the_planted_offset_puts_the_frame(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The twin's pixel q shows the pointing's prediction at q - d, so q - d is sampled."""
+    """The twin's pixel q shows the pointing's prediction at q - d, where d is the planted
+    offset, so q - d is sampled."""
     monkeypatch.setattr(twin, '_RING_SAMPLE_STEP_PX', 8)
     obs = SimpleNamespace(fov=FlatFOV((1.0e-3, 1.0e-3), (32, 32)))
     plain = twin._ring_sample_meshgrid(obs, (0.0, 0.0))  # type: ignore[arg-type]
@@ -796,12 +797,12 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
     """The opening angle read from oops's ring frame is the planet's own sub-observer latitude.
 
     Saturn's ring pole is the planet's pole, so the two readings of the angle agree to 5
-    millidegrees.  The residual comes from the plane through oops's ring points, which
-    differs from oops's pole by tens of microradians.  The planet's rotation about the
-    line of sight is not compared.  The planet's observer frame carries the optical axis
-    onto the line of sight by the shortest turn, and the ring plane's node does not.  The
-    two conventions differ by a turn that grows with the planet's distance from the
-    optical axis.
+    millidegrees.  The residual comes from the plane fitted to oops's ring points, whose
+    normal differs from oops's pole by tens of microradians.  The planet's rotation about
+    the line of sight is not compared.  The planet's frame turns the optical axis onto the
+    line of sight by the shortest rotation.  The ring plane's node is measured another
+    way, so the two rotations differ by a turn that grows with the planet's distance from
+    the optical axis.
     """
     real, written = ring_twin
     flat = FlatCamera.of_scene(written.scene)
@@ -815,7 +816,7 @@ def test_the_ring_openings_equals_the_planets_own_sub_observer_latitude(
 def test_the_ring_planes_light_time_is_its_range_over_the_speed_of_light(
     ring_twin: tuple[Any, twin.TwinScene],
 ) -> None:
-    """The light time from the ring center is its distance over c, to 1e-4 of itself.
+    """The light time from the ring center is its distance over c, to 1 part in 10,000.
 
     The plane's range is the distance to the fitted origin, a few km from the planet's
     apparent center, so the two agree to a few parts in a million.
@@ -833,7 +834,7 @@ _ENCKE_EDGES_KM = (133423.23793, 133744.84)
 #: pixels.
 _EDGE_PLACEMENT_TOLERANCE_PX = 0.1
 #: How far the crossing of half an Encke edge's full step may lie from the production ring
-#: model's radius, in pixels.  It was set before the first measurement.
+#: model's radius, in pixels.
 _FULL_STEP_TOLERANCE_PX = 0.25
 
 
@@ -889,11 +890,11 @@ def _edge_residuals_px(
 
     The detector clips a bright plateau at the full well or the ADC ceiling.  The half
     level of a clipped plateau is lower than the edge's true half level, so the crossing
-    moves outward, and the row does not measure where the edge was drawn.  A row is
-    therefore dropped, and counted in ``clipped``, when a pixel near the edge reaches
-    ``clip_level``.  That array has the image's dimensions and holds the value read by a
-    clipped pixel.  On the outer edge of the Keeler gap of ``N1492091163``, drawn at a
-    factor of 1, every row clips, and the clip moves the median crossing outward by
+    moves toward the dark side of the edge, and the row does not measure where the edge
+    was drawn.  A row is therefore dropped, and counted in ``clipped``, when a pixel near
+    the edge reaches ``clip_level``.  That array has the image's dimensions and holds the
+    value read by a clipped pixel.  On the A ring's outer edge in ``N1492091163``, drawn
+    at a factor of 1, every row clips, and the clip moves the median crossing outward by
     0.41 px.
     """
     gradient = np.gradient(radius_km, axis=axis)
@@ -946,11 +947,11 @@ def _full_step_residuals_px(
 ) -> list[float]:
     """Where each row crosses half of an edge's full step, as pixels from the model's radius.
 
-    The full step runs from the gap's level, the median from 5 to 15 km inside the gap, to
-    the ring's level, the median from 20 to 30 km outside the edge.  The crossing is the
-    first sample above half the step, coming from the gap, found by linear interpolation.
-    Its distance from the edge's radius is converted to pixels by the local gradient along
-    the row.
+    The full step runs from the gap's level to the ring's level.  The gap's level is the
+    median from 5 to 15 km inside the gap.  The ring's level is the median from 20 to 30
+    km outside the edge.  The crossing is the first sample above half the step, coming
+    from the gap, found by linear interpolation.  Its distance from the edge's radius is
+    converted to pixels by the local gradient along the row.
 
     Parameters:
         image: The rendered image.
@@ -1051,7 +1052,11 @@ def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, A
 
 @pytest.fixture(scope='module')
 def ring_edge_placement(ring_edge_render: tuple[Any, Any, Any]) -> dict[float, _EdgeMeasurement]:
-    """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame."""
+    """Each Encke edge's residuals, in pixels, as drawn in the twin.
+
+    A residual is the drawn edge's distance from oops's ring radius at the real frame's
+    pixels.
+    """
     image, radius, clip = ring_edge_render
     return {
         edge: _edge_residuals_px(image, radius, edge, axis=1, min_gradient=0.2, clip_level=clip)
@@ -1131,13 +1136,15 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
 def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> None:
-    """The Maxwell ringlet's inner edge, 19 km eccentric, is within 0.1 px of the model's.
+    """The eccentric inner edge of the Maxwell ringlet lies where the model predicts it.
+
+    The median residual is within 0.1 px, and 90 percent of rows lie within 0.3 px.
 
     The frame is ``N1467344214``, 0.18 km per pixel across the C ring, where the catalog's
     longitudes, which count from the ring frame's x axis, differ from the scene's by 19
-    degrees.  The model's radius is oops's ring radius moved by the edge's modes, from the
-    catalog's epoch to the light's departure from each ring point, as in the production
-    ring model.
+    degrees.  The model's radius is oops's ring radius moved by the edge's eccentricity,
+    from the catalog's epoch to the light's departure from each ring point, as in the
+    production ring model.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1467344214')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)

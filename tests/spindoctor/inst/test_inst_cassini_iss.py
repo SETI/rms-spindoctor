@@ -1131,8 +1131,9 @@ _STAND_IN_LUT = 16.0 * np.arange(256, dtype=np.float64) + 15.0
 def opened_raw(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The paths of the raw products and tables opened; the raw product reads 254 to 4095 DN.
 
-    Its pixels read DN 254, 255, 1500, and 4095, which a table frame stores as codes 254,
-    255, 255, and 255.  The inverse table is :data:`_STAND_IN_LUT`.
+    The stand-in raw product returns 254, 255, 1500, and 4095.  A table frame's decoding
+    clips them to codes 254, 255, 255, and 255.  The inverse table is
+    :data:`_STAND_IN_LUT`.
     """
     paths: list[str] = []
 
@@ -1182,7 +1183,7 @@ def test_a_table_frame_reads_the_inverse_table_of_its_holdings(opened_raw: list[
 def test_a_raw_product_saturates_at_the_adc_ceiling_through_its_conversion(
     opened_raw: list[str], conversion: str, clipped: list[list[bool]]
 ) -> None:
-    """At 4095 DN a table frame's code 255 is saturated, and a 12-bit frame's DN 4095."""
+    """At 4095 DN, a table frame's code 255 and a 12-bit frame's DN 4095 are saturated."""
     mask = obstcoiss.cassini_clipped_pixels(_CALIB, conversion, saturation_dn=4095.0)
     assert mask is not None
     np.testing.assert_array_equal(mask, np.array(clipped))
@@ -1216,9 +1217,9 @@ def test_a_full_frame_at_95_electrons_per_dn_saturates_at_its_raw_full_well(
 
 
 def test_a_calibrated_frame_has_the_raw_cameras_level_and_none_of_its_own() -> None:
-    """The calibrated block does not state a level.
+    """The calibrated camera block has no saturation level.
 
-    The raw camera's level at 95 e/DN is 1500 DN.
+    The raw camera block's level at 95 e/DN is 1500 DN.
     """
     obs = _calibrated_obs(gain_mode=1)
     assert obs.saturation_level() is None
@@ -1241,7 +1242,8 @@ def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_wa
 def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The raw product is there and the calibration volume's table is not, so it is raised."""
+    """The raw product is there and the calibration volume's table is not, so the
+    FileNotFoundError reaches the caller."""
 
     def vicar_image(path: Any) -> Any:
         return SimpleNamespace(data_2d=np.array([[254, 255]]))
@@ -1258,7 +1260,7 @@ def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
 def test_a_raw_product_whose_retrieval_timed_out_is_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A retrieval failed by a timeout leaves the product's absence unconfirmed, so it is raised."""
+    """A timed-out retrieval leaves the product's absence unconfirmed, so it raises."""
 
     def vicar_image(path: Any) -> Any:
         raise FileNotFoundError(f'File does not exist: {path}') from TimeoutError('timed out')

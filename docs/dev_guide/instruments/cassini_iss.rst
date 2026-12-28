@@ -283,6 +283,19 @@ at or above the new level and below 4095 DN, which the 4095 DN level did not fla
 mask compares the raw DN with its bias, so the levels include it.
 A label that does not give a gain state reads ``saturation_dn``, and a warning says so.
 
+A calibrated frame's clipped pixels come from its raw product
+(``ObsCassiniISS.clipped_pixels``). Calibration rescales every pixel, so a clipped plateau
+reads many levels in the calibrated product. The raw product lies under ``volumes/`` where
+the calibrated one lies under ``calibrated/``, with ``_CALIB`` dropped from its name. A
+pixel is clipped when its raw DN reaches the raw block's level for the frame's readout
+mode and gain state. A full frame at 95 e-/DN therefore clips at its full well, below the
+ADC ceiling. A frame sent through the 12-to-8-bit table is first decoded to 12-bit DN
+through the calibration volume's inverse table. An ``8LSB`` frame kept only the low 8 bits
+of each pixel, so its clipped pixels are not known. A table frame whose raw product is in
+the holdings but whose inverse table cannot be retrieved raises an error. A twin's ring
+brightness fit and the realism match both read these pixels (see
+:doc:`../dev_guide_simulator`).
+
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
 at 2x2 and 1.35 to 1.45 times at 4x4, at both ends, and edge columns alone reach 4095 DN

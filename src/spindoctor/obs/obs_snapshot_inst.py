@@ -159,12 +159,13 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         """The pixels clipped by the camera, when a product other than this one records them.
 
         A calibrated product rescales every pixel, so its clipped pixels do not share one
-        level.  The raw product it came from marks them at its full scale.
+        level.  The raw product it came from records them at the camera's saturation
+        level.
 
         Returns:
             A mask in the frame's shape, or None when no other product records the
-            clipping.  This default returns None.  Cassini ISS overrides it for its
-            calibrated products.
+            clipping.  This default returns None.  An instrument whose calibrated products
+            have raw counterparts overrides it.
         """
         return None
 

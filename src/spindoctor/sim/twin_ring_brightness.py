@@ -14,7 +14,7 @@ real frame's own units.
    in the real frame's units.
 2. The renderer's brightness is proportional to the albedo.  The region's factor is
    therefore the ratio of the real frame to the model over the region's clean pixels.  The
-   ratio is fitted through the origin with Tukey biweight weights, after the real frame's
+   factor is fitted through the origin with Tukey biweight weights, after the real frame's
    background is removed.
 3. The background is the median of the real frame over its empty sky.  Empty sky lies at
    least the pointing margin from every ring region in view and from every body.  A third
@@ -22,18 +22,19 @@ real frame's own units.
    planet that fills most of the frame is then not mistaken for sky.  A frame filled by
    rings may have fewer than 500 pixels of empty sky (:data:`MIN_CLEAN_PIXELS`).  Each
    region then takes its background from the blank-sky drawing, as the median over the
-   region's pixels.  That background is the model's, so the real frame's own unmodeled
-   offset stays in the factor.
+   region's pixels.  That background is the model's, so the real frame's own level above
+   the model stays in the factor.
 4. A clean pixel lies in the region and is finite in the real frame.  It is not a
    point-like outlier, such as a star or a cosmic ray.  It lies clear of every body,
    including the planet's disc and its wings.  It is below the detector's clip level in
-   the model and in the real frame.  When the raw product of a calibrated frame records
-   the pixels clipped by the camera, the real frame's clipped pixels are those.  Its model
-   value is at least 5 percent of the region's largest, taken over all of the region's
-   pixels before any of these exclusions.  It lies at least 3 pixels
-   (:data:`BOUNDARY_MARGIN_PX`) from the region's radial boundaries and from any pixel of
-   the region below that 5 percent floor.  Without a navigation record, the pointing
-   error is unknown, and the margin is 25 pixels (:data:`UNKNOWN_OFFSET_MARGIN_PX`).
+   the model and in the real frame.  Its model value is at least 5 percent of the
+   region's largest, taken over all of the region's pixels before any of these
+   exclusions.  It lies at least 3 pixels (:data:`BOUNDARY_MARGIN_PX`) from the region's
+   radial boundaries and from any pixel of the region below that 5 percent floor.
+   Without a usable navigation record, the pointing error is unknown, and the margin is
+   25 pixels (:data:`UNKNOWN_OFFSET_MARGIN_PX`).  When the raw product of a calibrated
+   frame records the pixels clipped by the camera, the real frame's clipped pixels are
+   those.
 5. A region is measured when it has at least 500 clean pixels (:data:`MIN_CLEAN_PIXELS`).
    They must fill at least 2 radial bins 20 km wide, each holding at least 50 clean pixels
    (:data:`MIN_RADIAL_BINS`, :data:`RADIAL_BIN_KM`, and :data:`MIN_BIN_PIXELS`).  A region
@@ -218,7 +219,11 @@ def fit_region(
         )
     factor = tukey_scale(observed[clean], model[clean]) * _REFERENCE_FACTOR
     if not (math.isfinite(factor) and factor > 0.0):
-        return None, count, f'its fitted factor is {factor:.3g}, which is not positive'
+        return (
+            None,
+            count,
+            f'its fitted factor is {factor:.3g}, which is not a finite positive number',
+        )
     return factor, count, None
 
 
@@ -620,7 +625,7 @@ def _fit_pass(
     # The real frame's background is its detector pedestal and its sky.  The difference of
     # the model's drawings leaves both out.  A frame filled by rings has too little empty
     # sky to read the background from.  Each region then takes the blank-sky drawing's
-    # level as its background, and the real frame's own offset from the model stays in the
+    # level as its background, and the real frame's own level above the model stays in the
     # factor.
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
     usable = (
@@ -698,8 +703,8 @@ def measure_ring_factors(
     pass failed it.  The fit stops after the second pass.
 
     The drawings that do not depend on the regions fitted, which are every region, the
-    planet alone, and the blank sky, are drawn once, as are the radius map and the real
-    frame's clipped pixels.  The second pass draws only its own regions.
+    bodies without the rings, and the blank sky, are drawn once, as are the radius map and
+    the real frame's clipped pixels.  The second pass draws only its own regions.
 
     Parameters:
         obs: The real observation.

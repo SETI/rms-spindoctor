@@ -348,9 +348,9 @@ def test_sun_behind_the_observer_stands_at_the_opening_angle_off_the_optical_axi
 
 
 def test_a_perspective_ring_takes_the_sun_along_the_axes_its_sight_rays_use() -> None:
-    """A perspective view reads the Sun's elevation along the ring pole of its sight rays.
+    """A perspective view measures the Sun's elevation in the ring axes of its sight rays.
 
-    Far off the optical axis and with an oblique node, these axes differ from the shortest
+    Far off the optical axis and with an oblique node, those axes differ from the shortest
     turn of the camera frame onto the line of sight to the center.  This Sun stands 5
     degrees above the ring plane along the axes used by the sight rays.  Turned to the
     center as a body's Sun is, it would stand 3 degrees below the plane.

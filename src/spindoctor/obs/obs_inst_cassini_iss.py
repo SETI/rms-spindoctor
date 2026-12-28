@@ -38,8 +38,9 @@ DN: as stored (``12BIT``), or through the 12-to-8-bit table (``TABLE``).  An ``8
 kept only the low 8 bits."""
 
 LUT_PATH = 'volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab'
-"""The inverse 12-to-8-bit table, from the holdings root: the calibration volume's, from
-Appendix F1 of the ISS ground calibration report."""
+"""The calibration volume's inverse 12-to-8-bit table, as a path from the holdings root.
+
+It comes from Appendix F1 of the ISS ground calibration report."""
 
 _SCLK_TICK_DIGITS = 3
 """Digits in the tick field of a spacecraft clock count as an image label writes it."""
@@ -200,7 +201,7 @@ def decode_raw(data: NDArrayAnyType, conversion: str, lut: NDArrayFloatType) -> 
         The image in 12-bit DN, with a missing pixel (stored as 0) kept at 0.
 
     Raises:
-        ValueError: If the conversion type is other than ``TABLE`` and ``12BIT``.
+        ValueError: If the conversion type is not ``TABLE`` or ``12BIT``.
     """
     values = np.asarray(data)
     if conversion == '12BIT':
@@ -229,8 +230,9 @@ def cassini_clipped_pixels(
         image_path: The calibrated product's path (``..._CALIB.IMG``), as an
             :class:`~filecache.FCPath` or a string.
         conversion: The frame's ``DATA_CONVERSION_TYPE``.
-        saturation_dn: The raw camera's level for the frame's readout mode and gain state,
-            in 12-bit DN (:meth:`ObsCassiniISS.raw_saturation_level`).
+        saturation_dn: The saturation level of the raw camera block (``cassini_iss``) for
+            the frame's readout mode and gain state, in 12-bit DN
+            (:meth:`ObsCassiniISS.raw_saturation_level`).
 
     Returns:
         A mask in the frame's shape, or None when the product is not a calibrated one
@@ -618,8 +620,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
 
-        The level is the one given by :meth:`_saturation_level_in` in the frame's own
-        camera block.
+        The level is the frame's own camera block's saturation level for its readout mode
+        and gain state (:meth:`_saturation_level_in`).
 
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
@@ -632,10 +634,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def raw_saturation_level(self) -> float | None:
         """Return the 12-bit DN at and above which this frame's raw product saturates.
 
-        The level is the one given by :meth:`_saturation_level_in` in the raw camera's
-        block, ``cassini_iss``, for the frame's camera.  For a raw frame that is
-        :meth:`saturation_level`.  A calibrated frame's own block has no level, but its raw
-        product saturated at this one.
+        The level is the raw camera block's (``cassini_iss``) saturation level for the
+        frame's camera, readout mode, and gain state (:meth:`_saturation_level_in`).  For
+        a raw frame it equals :meth:`saturation_level`.  A calibrated frame's own block
+        has no level, but its raw product saturated at this one.
 
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
@@ -647,7 +649,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         return self._saturation_level_in(block)
 
     def _saturation_level_in(self, block: CameraBlock) -> float | None:
-        """Return the DN at and above which a pixel of this frame saturates, by a camera block.
+        """Return a camera block's saturation level for this frame, in DN.
 
         The level is the block's ``noise.saturation_by_state`` entry for the frame's readout
         mode and gain state, and the ADC ceiling ``noise.saturation_dn`` where the table has
@@ -704,9 +706,10 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def clipped_pixels(self) -> NDArrayBoolType | None:
         """The pixels of a calibrated frame that are saturated in its raw product.
 
-        The level is the raw camera's for the frame's readout mode and gain state
-        (:meth:`raw_saturation_level`).  A full frame at 95 e-/DN fills its full well below
-        the ADC ceiling, so its raw product saturates at the full well.
+        The level is the saturation level of the raw camera block (``cassini_iss``) for
+        the frame's readout mode and gain state (:meth:`raw_saturation_level`).  A full
+        frame at 95 e-/DN fills its full well below the ADC ceiling, so its raw product
+        saturates at the full well.
 
         Holdings can carry the calibrated tree without the raw one.  When the storage
         confirms that the raw product is not there, one warning gives its path and no mask is
@@ -717,10 +720,9 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         whose calibration volume's inverse table cannot be retrieved raises the error.
 
         Returns:
-            The mask given by :func:`cassini_clipped_pixels` for the frame's image, its
-            label's ``DATA_CONVERSION_TYPE``, and that level, or None for a raw product,
-            a calibrated one whose raw product is missing, or a camera block without a
-            level.
+            The mask of the pixels whose raw 12-bit DN reaches that level, or None for a
+            raw product, a calibrated one whose raw product is missing, or a camera block
+            without a level.
 
         Raises:
             FileNotFoundError: If retrieving the raw product failed without confirming

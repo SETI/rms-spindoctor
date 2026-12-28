@@ -13,9 +13,9 @@ of Voyager 2 (``IS2_P0001_V01_KM004``) and the dark-side profile of Voyager 1
 rings of a real frame from that table (:mod:`spindoctor.sim.twin_rings`).  The table holds
 an optical depth and an albedo at each radius.
 
-Each profile measures the rings' brightness at a single geometry.  At another geometry,
-the brightness depends on the optical depth as well as the albedo, so one profile cannot
-fix both.  The two profiles see the same rings, one from the lit face and one from the
+Each profile measures the rings' brightness at a single geometry.  The brightness at any
+geometry depends on both the optical depth and the albedo, so one profile cannot determine
+both.  The two profiles see the same rings, one from the lit face and one from the
 unlit face.  In the renderer's single-scattering photometry
 (:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor`), the ratio of the
 unlit-face brightness to the lit-face brightness falls as the optical depth rises.  The
@@ -26,10 +26,11 @@ stated in the product labels.  The effective albedo is the renderer's ring albed
 single-scattering albedo times its normalization.  It takes up what the photometry leaves
 out, so it can exceed 1.
 
-The table keeps the albedo at each radius.  A single albedo for a whole region cannot
-reproduce both profiles, because the albedo varies across a region's radii by more than
-the closure allows.  The twin scales each region's albedo profile by a brightness factor
-measured on the real frame.
+A closure check renders the table through the renderer's photometry at each profile's
+geometry and compares the result with the measured profile.  The table keeps the albedo at
+each radius, because the albedo varies across a region's radii.  With a single albedo for
+a whole region, the closure check does not reproduce both profiles.  The twin scales each
+region's albedo profile by a brightness factor measured on the real frame.
 
 The steps:
 
@@ -314,7 +315,7 @@ def closure(
 
     By default, each region gets a single albedo, the value that best fits both of its
     profiles together.  Each profile is weighted by the inverse square of its mean.  The
-    residual then shows how much a single albedo for the region fails to reproduce.  With
+    residual then shows how much of the profiles a single albedo cannot reproduce.  With
     ``albedo_at``, each radius takes its own albedo instead, and the residual shows how
     well the inversion itself fits.
 
