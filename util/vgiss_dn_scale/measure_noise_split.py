@@ -27,11 +27,11 @@ Dark pairs (:func:`split_pair`).  The patches are the 32 by 32 dark patches of
   two agree only if the frame-to-frame noise is uncorrelated between neighbors;
 * the single-frame sigma is ``measure_sky.py``'s estimator on each frame, averaged over the two;
 * the fixed-pattern sigma is the part of one frame's pixel-to-pixel scatter that its partner
-  repeats.  It compares like with like: half the difference between the single-frame
-  horizontal-difference variance and half the doubly differenced pair's variance, both of which
-  cancel the line offsets (the pair difference with only its patch mean removed keeps the
-  frame-to-frame line noise, which the single-frame estimator cancels) and whose rounding parts
-  cancel in the difference.
+  repeats.  It compares like with like.  It takes half the difference between the single-frame
+  horizontal-difference variance and half the doubly differenced pair's variance.  Both cancel
+  the line offsets, and their rounding parts cancel in the difference.  The pair difference with
+  only its patch mean removed keeps the frame-to-frame line noise, which the single-frame
+  estimator cancels, so it is not used here.
 
 Each pair's raw level is the mean of its patches' medians.  A camera's values are medians over
 pairs, and the dependence on the raw level is the rank correlation over pairs and a straight
@@ -192,8 +192,8 @@ def _horizontal_differences(raw: np.ndarray) -> np.ndarray:
 def pattern_correlation(first: np.ndarray, second: np.ndarray) -> float:
     """The correlation of two frames' horizontal-neighbor differences on the pixels both keep.
 
-    A pattern fixed from frame to frame gives the share of one frame's difference variance it
-    holds; frames without a shared pattern give 0.
+    A pattern fixed from frame to frame gives the share of one frame's difference variance
+    held by that pattern; frames without a shared pattern give 0.
     """
     a = _horizontal_differences(first)
     b = _horizontal_differences(second)

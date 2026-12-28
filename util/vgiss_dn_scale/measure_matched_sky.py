@@ -1,4 +1,4 @@
-"""Measure the sky of the Voyager frames the realism match uses, in GEOMED and in CALIB.
+"""Measure the sky of the Voyager frames used by the realism match, in GEOMED and in CALIB.
 
 Usage::
 
@@ -45,18 +45,17 @@ Per frame:
   GEOMED frame, median filtered over 5 by 5 pixels, lies more than ``LIT_ABOVE_SKY_DN`` above
   ``realism_dq``.  A matched frame's discs are those of its sidecar's verified offset; a
   sequence frame has no verified offset and takes the threshold alone.  The threshold is
-  referred to the darkest quarter, because the median of every uniform tile lies on a body
-  that covers most of the frame (on C1137515 it lay on Neptune's disc and called the
-  limb-darkened disc sky).  The distance is the Euclidean distance in
-  GEOMED pixels to the nearest lit pixel.  The sky pixels (covered, not lit, at least
-  ``BORDER_PX`` from the uncovered border) are binned by distance (``DISTANCE_EDGES_PX``), and
-  each bin gives the median level and the count; the darkest-quarter tiles are binned by the
-  distance of their centers.
+  referred to the darkest quarter because, when a body covers most of the frame, the median of
+  the uniform tiles lies on that body (as it does on C1137515, on Neptune's disc).  The distance
+  is the Euclidean distance in GEOMED pixels to the nearest lit pixel.  The sky pixels (covered,
+  not lit, at least ``BORDER_PX`` from the uncovered border) are binned by distance
+  (``DISTANCE_EDGES_PX``), and each bin gives the median level and the count; the
+  darkest-quarter tiles are binned by the distance of their centers.
 * Large-scale structure: the median level of the sky pixels of each 125 by 125 block that is at
   least half sky, with the spread of the block medians.  A frame without such a block (a body
   filling all but a strip of the field) keeps its other values and is listed under
-  ``unmeasurable`` with its status, as is a frame without darkest-quarter tiles, and the
-  summary's medians leave both out.
+  ``unmeasurable`` with its status.  A frame without darkest-quarter tiles is listed there
+  too.  The summary's medians leave both kinds out.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``matched_sky.json``.
 """
@@ -452,7 +451,7 @@ def _jobs(
     """The matched frames and their sequences, each with its DN scale, and the unmeasured frames.
 
     A matched frame carries its verified offset; a sequence frame has none.  A frame is
-    measured once, and its ``roles`` name every association: ``matched``, or ``sequence of``
+    measured once, and its ``roles`` list every association: ``matched``, or ``sequence of``
     each matched frame whose sequence holds it (matched frames of one setting share a pool).
     """
     by_frame = {}

@@ -37,7 +37,7 @@ is 1 DN, a uniform error) to each; so
 That correction (Sheppard's) assumes the noise is wide against the step, and for a sigma below
 about 0.5 DN it over-corrects.  The script therefore also inverts the exact variance of the
 difference of two rounded Gaussian samples (averaged over the sky's position inside the step)
-and reports both.  The exact value is the sigma the simulator's read noise means, since the
+and reports both.  The exact value is the sigma meant by the simulator's read noise, since the
 simulator rounds after adding the noise.  The vertical difference (adjacent lines) is kept as a
 diagnostic; it also holds any per-line offset.  A frame's variance is the mean over its patches
 (for a sigma under half a step the variance of the difference depends on where the sky's level
@@ -57,20 +57,22 @@ median over frames, with a robust spread, and the medians by filter and the rank
 with exposure show any dependence.
 
 Banding.  The coherent column component is the spectrum of the column-mean profile of a RAW
-window of 32 lines by 256 columns (8 adjacent dark patches): the mean over 32 lines drops the
-pixel noise by a factor of about 5.7 while a column-coherent component stays whole.  Windows
-are taken greedily down each frame without overlap, from the dark-sky patches of the light
-frames, and again from the dark frames (the readout dark of a dark frame varies by line only,
-which the mean over the lines of a window leaves as a constant).  A pixel beyond the outlier
-limit is replaced by its patch's median before the mean.  The profile has its
-straight-line fit removed and is windowed (Hann); the amplitude (peak, in DN) at each frequency is
-twice the window-normalized Fourier coefficient.  A camera's power spectrum is the mean over
-its strips of the squared amplitude.  One strip's noise power at a frequency is an exponential
+window of 32 lines by 256 columns (8 adjacent dark patches), which the code and ``sky.json``
+call a strip: the mean over 32 lines drops the pixel noise by a factor of about 5.7 while a
+column-coherent component stays whole.  Windows are taken greedily down each frame without
+overlap, from the dark-sky patches of the lit frames, and again from the dark frames (the
+readout dark of a dark frame varies by line only, which the mean over the lines of a window
+leaves as a constant).  A pixel beyond the outlier limit is replaced by its patch's median
+before the mean.  The profile has its straight-line fit removed and is tapered by a Hann
+function; the amplitude (peak, in DN) at each frequency is twice the Fourier coefficient
+normalized by the sum of the Hann weights.  A camera's power spectrum is the mean over its
+strips of the squared amplitude.  One strip's noise power at a frequency is an exponential
 variable, so the mean over M strips is a gamma variable of shape M and mean equal to the floor,
 whose median is a fraction ``g(M)`` of that mean (``g`` rises from ln 2 at M = 1 towards 1 as M
 grows, about ``1 - 1 / (3 M)``).  The noise floor is the median of the power in the reference
-band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its second harmonic)
-divided by ``g(M)`` (:func:`averaged_power_median_fraction`).  The amplitude at the line is
+band (``REF_BAND``, leaving out the neighborhood of the 8-pixel line in ``REF_EXCLUDED``; the
+second harmonic, at 0.25 cycles per pixel, lies above the band) divided by ``g(M)``
+(:func:`averaged_power_median_fraction`).  The amplitude at the line is
 ``sqrt(peak power - floor)`` for the peak inside ``LINE_BAND`` and the upper bound is
 ``sqrt(E + 2 s)``, where ``E = max(peak power - floor, 0)`` and ``s`` is the standard deviation
 of the mean power at the peak (:func:`mean_power_sigma`).  The strips come from frames of
@@ -79,12 +81,11 @@ from the strip powers themselves with the frame as the unit: the between-frame v
 frames' power sums about their share of the mean.  The same estimate at each frequency of the
 reference band, where no line lies, gives the scatter of the mean power under noise alone; its
 median is the unit of the peak's height above the floor, ``(peak power - floor) / s0``.  A
-second, coherent,
-estimate averages the complex coefficients over all strips first, which keeps a line whose
-phase is fixed to the detector's columns and cancels one of random phase.  Each strip starts
-at its own raw column ``x0``, so its coefficient at frequency f is first turned back by
-``exp(-2 pi i f x0)``, which puts every strip's phase on the frame's column grid.  The power
-of that mean is again a single exponential variable, so its floor is its reference median
+second, coherent, estimate averages the complex coefficients over all strips first, which keeps
+a line whose phase is fixed to the detector's columns and cancels one of random phase.  Each
+strip starts at its own raw column ``x0``, so its coefficient at frequency f is first turned
+back by ``exp(-2 pi i f x0)``, which puts every strip's phase on the frame's column grid.  The
+power of that mean is again a single exponential variable, so its floor is its reference median
 divided by ln 2.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
@@ -124,8 +125,8 @@ from util.vgiss_dn_scale.measure_dn_scale import (
 #: The side of a dark-sky patch, in pixels.
 PATCH_PX = 32
 
-#: The patch grid starts here (a multiple of the patch size above the border) and holds this
-#: many patches on a side, so the grid spans pixels 16 to 784.
+#: The patch grid starts at this pixel, 6 pixels past the ``BORDER_PX`` border, and holds this
+#: many patches on a side, so the grid spans pixels 16 to 784, centered on the 800-pixel frame.
 GRID_START_PX = 16
 GRID_PATCHES = 24
 
@@ -165,8 +166,8 @@ DARK_WANTED = 40
 STEP_DN = 1.0
 
 #: The frequency band (cycles per pixel) searched for the banding line, the band whose power
-#: sets the noise floor, and the neighborhoods of the line and its second harmonic left out
-#: of that floor.
+#: sets the noise floor, and the neighborhood of the line left out of that floor (the second
+#: harmonic, at 0.25 cycles per pixel, lies above the band).
 LINE_CYCLES_PER_PX = 0.125
 LINE_BAND = (0.115, 0.135)
 REF_BAND = (0.05, 0.235)
@@ -368,9 +369,9 @@ def dark_strips(
 ) -> list[tuple[int, int]]:
     """The corners of the dark banding windows, taken greedily down the frame without overlap.
 
-    A window is ``RUN_PATCHES`` adjacent dark patches of one line of patches.  The first
-    strip of lines that holds a window is cut into every window its runs of dark patches
-    allow, and the search resumes one strip lower; a strip with none moves down 4 lines.
+    A window is ``RUN_PATCHES`` adjacent dark patches of one row of patches.  The first row
+    that holds a window is cut into as many windows as its runs of dark patches allow, and
+    the search resumes one row lower; a row that has no window moves the search down 4 lines.
 
     Parameters:
         raw: The RAW DN image.
@@ -419,9 +420,9 @@ def column_profile(raw: np.ndarray, y: int, x: int) -> np.ndarray:
 def column_coefficients(profile: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The peak-amplitude Fourier coefficients of a column-mean profile.
 
-    The straight-line fit is removed and a Hann window applied; the coefficient at a
-    frequency is twice the windowed sum over the window's sum, so a sinusoid of amplitude A
-    at a frequency on the grid gives a coefficient of magnitude A.
+    The straight-line fit is removed and a Hann taper applied; the coefficient at a
+    frequency is twice the Hann-weighted sum over the sum of the Hann weights, so a sinusoid
+    of amplitude A at a frequency on the grid gives a coefficient of magnitude A.
 
     Parameters:
         profile: The column-mean profile, in DN.
@@ -496,9 +497,9 @@ def banding_summary(
     Returns:
         The strips counted, the amplitude and the 2-sigma bound of the incoherent power
         average, the standard deviation of the mean power at the peak and under noise alone,
-        the peak's height above the floor in the second, the coherent amplitude, the noise
-        floors as amplitudes, and the frequency of the peak.  The bound and the height are
-        None with fewer than two frames.
+        the peak's height above the floor in units of the noise-only standard deviation, the
+        coherent amplitude, the noise floors as amplitudes, and the frequency of the peak.
+        The bound and the height are None with fewer than two frames.
     """
     if not profiles:
         return {'strips': 0}
@@ -692,7 +693,7 @@ def _process(row: dict[str, Any], scales: dict[tuple[str, str], float]) -> dict[
 
 
 def tercile_bins(level: list[float]) -> list[tuple[float, float, list[int]]]:
-    """Split values into three disjoint bins at their 1/3 and 2/3 percentiles.
+    """Split values into three disjoint bins at their terciles (33.3rd and 66.7th percentiles).
 
     The bins are half open, ``[p0, p33)``, ``[p33, p67)``, and ``[p67, p100]``: a value equal to
     an inner edge goes to the upper bin, so a value tied with an edge, as quantized levels often
