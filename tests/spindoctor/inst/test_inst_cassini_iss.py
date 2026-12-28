@@ -1166,6 +1166,34 @@ def test_a_calibrated_frame_takes_its_clipped_pixels_from_its_raw_product(
     np.testing.assert_array_equal(mask, np.array([[False, True], [True, True]]))
 
 
+def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_warns(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Holdings with only the calibrated tree give no mask and one warning."""
+
+    def vicar_image(path: Any) -> Any:
+        raise FileNotFoundError(f'File does not exist: {path}')
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
+    assert obs.clipped_pixels() is None
+    assert 'raw product' in capsys.readouterr().out
+
+
+def test_a_raw_product_that_cannot_be_read_for_another_reason_is_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a missing raw product falls back; any other error reaches the caller."""
+
+    def vicar_image(path: Any) -> Any:
+        raise PermissionError(f'Permission denied: {path}')
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
+    with pytest.raises(PermissionError, match='Permission denied'):
+        obs.clipped_pixels()
+
+
 def test_a_raw_frame_has_no_clipped_pixels_from_another_product(opened_raw: list[str]) -> None:
     """A raw product records its own clipping, so no other product is read."""
     obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_RAW)

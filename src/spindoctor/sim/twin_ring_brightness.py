@@ -328,8 +328,8 @@ def _real_unclipped(
 
     A calibrated frame whose raw product records the clipped pixels takes them from there
     (:meth:`ObsSnapshotInst.clipped_pixels`).  The real calibration and downlink can put
-    a clipped plateau below the model's calibrated ceiling.  Any other frame is clipped
-    at and above its level.
+    a clipped plateau below the model's calibrated ceiling.  Any other frame, including a
+    calibrated one whose raw product is missing, is clipped at and above its level.
 
     Parameters:
         obs: The real observation.

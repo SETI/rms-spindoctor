@@ -182,6 +182,9 @@ def cassini_clipped_pixels(image_path: Any, conversion: str | None) -> NDArrayBo
     Returns:
         A mask in the frame's shape, or None when the product is not a calibrated one
         or its conversion type has no single full scale.
+
+    Raises:
+        FileNotFoundError: If the raw product is missing.
     """
     path = FCPath(image_path)
     full_scale = _RAW_FULL_SCALE_DN.get(str(conversion))
@@ -564,11 +567,23 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def clipped_pixels(self) -> NDArrayBoolType | None:
         """The pixels of a calibrated frame that read full scale in its raw product.
 
+        Holdings can carry the calibrated tree without the raw one.  When the raw product
+        is not there, one warning says so and no mask is returned, so a caller falls back
+        to its own clip level.  Any other failure to read the raw product is raised.
+
         Returns:
             The mask :func:`cassini_clipped_pixels` gives for the frame's image and its
-            label's ``DATA_CONVERSION_TYPE``, or None for a raw product.
+            label's ``DATA_CONVERSION_TYPE``, or None for a raw product or a calibrated
+            one whose raw product is missing.
         """
-        return cassini_clipped_pixels(self.image_url, self.dict.get('DATA_CONVERSION_TYPE'))
+        try:
+            return cassini_clipped_pixels(self.image_url, self.dict.get('DATA_CONVERSION_TYPE'))
+        except FileNotFoundError as error:
+            IMAGE_LOGGER.warning(
+                f'The raw product of {self.image_url} is missing ({error}); '
+                'its clipped pixels are not known'
+            )
+            return None
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The frame's filter pair, joined by ``+``, and its gain state number.
