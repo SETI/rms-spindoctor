@@ -263,9 +263,11 @@ def test_the_scatter_of_the_mean_power_counts_frames_not_strips() -> None:
             frames += [frame] * 10
         summary = banding_summary(profiles, _columns(200), frames)
         ratios.append(summary['noise_power_sigma_over_floor'])
-    # The floors 0.5 to 1.5 times a common one give sqrt(mean(F^2)) / mean(F) = 1.04 times
-    # the equal-floor scatter.
-    assert float(np.median(ratios)) == pytest.approx(1.04 / np.sqrt(20.0), rel=0.15)
+    # The amplitudes 0.5 to 1.5 times a common one give power floors F of their squares, and
+    # sqrt(mean(F^2)) / mean(F) = 1.147 times the equal-floor scatter.
+    floors = (0.5 + np.arange(20) / 19.0) ** 2
+    expected = float(np.sqrt(np.mean(floors**2)) / np.mean(floors)) / np.sqrt(20.0)
+    assert float(np.median(ratios)) == pytest.approx(expected, rel=0.06)
 
 
 def test_the_floor_of_an_averaged_spectrum_is_the_gamma_median() -> None:

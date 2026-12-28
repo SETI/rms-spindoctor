@@ -2201,12 +2201,13 @@ floor and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac
 about 8.1 standard deviations of noise alone above the floor, so that camera's lit sky holds
 a band of about 0.035 DN, with a bound of 0.043 DN. The other seven peaks lie 0.8 to 4.3
 standard deviations above their floors, the highest on the lit sky of ``vgiss_1_nac`` at
-0.011 DN, and each lies under its bound. The coherent average of that camera's
-lit windows peaks at the same frequency with 0.018 DN, a power about five times its floor
-of 0.009 DN. Noise alone gives a coherent power that high at about one frequency in 160, so
-part of the band is probably fixed to the detector's columns. Each bound lies more than five times
-below the published 0.25 DN amplitude, and the detected band is about 1/15 of that camera's
-frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by default.
+0.011 DN, and each lies under its bound. The coherent average of the lit windows of
+``vgiss_1_wac`` peaks at the same frequency with 0.018 DN, a power about five times its
+floor of 0.009 DN. Noise alone gives a coherent power that high at about one frequency in
+160, so part of the band is probably fixed to the detector's columns. Each bound lies more
+than five times below the published 0.25 DN amplitude, and the band of ``vgiss_1_wac`` is
+about 1/15 of its frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by
+default.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
 pixel per second of exposure, with no readout dwell, and each hit saturates the
