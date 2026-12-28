@@ -326,7 +326,7 @@ def test_profiles_sharing_two_bins_have_no_residual() -> None:
 
 # One planet frame: the limb shift, the selected pixels, the fit, and the limits.
 
-_FRAME = 300
+_FRAME = 400
 _RADIUS = 110.0
 
 
@@ -336,11 +336,14 @@ def _frame_disc(
     *,
     size: int = _FRAME,
     radius: float = _RADIUS,
+    phase_deg: float = 30.0,
 ) -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """A sphere's I/F image under Minnaert's law (K 0.6, k 0.85), its disc mask, and its angles.
 
     The image is the disc moved by the shift from where the backplane puts it, in a square
-    frame ``size`` pixels on a side, with the given radius in pixels.
+    frame ``size`` pixels on a side, with the given radius in pixels, lit from the right at
+    the given phase.  The disc mask is the whole disc, lit and unlit, as the mission readers
+    give it, and the incidence is over 90 degrees on the night side.
     """
     rows, cols = np.indices((size, size), dtype=np.float64)
     center = size / 2.0
@@ -352,7 +355,7 @@ def _frame_disc(
         on = squared > 0.0
         nz = np.sqrt(np.clip(squared, 0.0, None))
         mu0 = incidence_cosines(
-            nv, nu, nz, illumination_angle=math.pi / 2, phase_angle=math.radians(30.0)
+            nv, nu, nz, illumination_angle=math.pi / 2, phase_angle=math.radians(phase_deg)
         )
         return on, mu0, nz
 
@@ -362,10 +365,9 @@ def _frame_disc(
     iof = np.where(
         lit, 0.6 * np.clip(mu0_img, 1e-6, None) ** 0.85 * np.clip(mu_img, 1e-6, None) ** -0.15, 0.0
     )
-    disc = on & (mu0 > 0.02)
-    inc = np.where(disc, np.degrees(np.arccos(np.clip(mu0, -1, 1))), np.nan)
-    em = np.where(disc, np.degrees(np.arccos(np.clip(mu, -1, 1))), np.nan)
-    return iof, disc, (inc, em, np.full(iof.shape, 30.0))
+    inc = np.where(on, np.degrees(np.arccos(np.clip(mu0, -1, 1))), np.nan)
+    em = np.where(on, np.degrees(np.arccos(np.clip(mu, -1, 1))), np.nan)
+    return iof, on, (inc, em, np.full(iof.shape, phase_deg))
 
 
 def test_the_limb_shift_finds_the_displacement_of_the_image_from_the_backplane() -> None:
@@ -375,6 +377,38 @@ def test_the_limb_shift_finds_the_displacement_of_the_image_from_the_backplane()
     assert found.ok
     assert found.shift_u == pytest.approx(3.0, abs=0.5)
     assert found.shift_v == pytest.approx(2.0, abs=0.5)
+
+
+def test_the_terminator_is_not_taken_for_the_limb() -> None:
+    """An aligned disc of radius 110 px at 50 degrees of phase gives no shift.
+
+    On the night side the steepest drop going outward is the terminator, so a fit reading
+    the whole disc's boundary would shift the image toward it.  The fit reads only the lit
+    limb, so the shift is under 0.5 px and the free exponent is the disc's own.
+    """
+    iof, disc, geometry = _frame_disc(size=400, phase_deg=50.0)
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    fit = fit_frame(pixels, 0.85)
+    assert pixels.limb.ok
+    assert abs(pixels.limb.shift_u) < 0.5
+    assert abs(pixels.limb.shift_v) < 0.5
+    assert fit is not None
+    assert fit.free_k == pytest.approx(0.85, abs=0.03)
+
+
+def test_a_crescent_narrower_than_the_first_window_gives_its_shift() -> None:
+    """An aligned disc of radius 420 px at 153 degrees of phase gives no shift.
+
+    The lit crescent is narrower than the first pass's inner window, 51.2 to 64 px inside
+    the limb, so the window shrinks to half the lit width at each limb point.
+    """
+    iof, disc, geometry = _frame_disc(size=1000, radius=420.0, phase_deg=153.0)
+    none = np.zeros_like(disc)
+    pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)
+    assert pixels.limb.ok
+    assert abs(pixels.limb.shift_u) < 0.5
+    assert abs(pixels.limb.shift_v) < 0.5
 
 
 def test_a_frame_with_no_limb_gives_no_shift() -> None:
@@ -401,8 +435,9 @@ def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     """A disc moved 3.5 px and 2.5 px, with 6 lines at the missing-data marker.
 
     Each sample is interpolated from the image moved by the fitted shift.  A sample drawn on
-    a missing line would be dimmed by the marker, so every kept I/F matches the law within
-    3 percent.
+    a missing line would be dimmed by the marker, so every kept I/F at an incidence under 75
+    degrees matches the law within 3 percent.  Nearer the terminator the law's I/F falls so
+    steeply that a shift a quarter of a pixel off moves it by more.
     """
     iof, disc, geometry = _frame_disc(3.5, 2.5)
     missing = np.zeros_like(disc)
@@ -415,7 +450,7 @@ def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     mu0, mu = np.cos(np.radians(pixels.inc)), np.cos(np.radians(pixels.em))
     ratio = pixels.iof / (0.6 * mu0**0.85 * mu**-0.15)
     assert pixels.limb.ok
-    assert float(ratio.min()) > 0.97
+    assert float(ratio[pixels.inc < 75.0].min()) > 0.97
 
 
 def test_missing_lines_are_not_taken_for_the_limb() -> None:

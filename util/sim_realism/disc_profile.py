@@ -479,6 +479,7 @@ _FRAME_CLIP_SIGMAS = 3.5
 _MIN_LIMB_POINTS = 40
 _MISSING_WEIGHT = 0.01
 _MISSING_CLEARANCE_SAMPLES = 4
+_LIT_WIDTH_FRACTION = 0.5
 
 
 @dataclass(frozen=True)
@@ -516,6 +517,7 @@ def limb_shift(
     sides: tuple[float, float] = (0.375, 0.75),
     edge_skip: int = 12,
     missing: NDArrayBoolType | None = None,
+    lit: NDArrayBoolType | None = None,
 ) -> LimbShift:
     """Find the shift of the image's limb from the backplane's, over the whole frame.
 
@@ -533,6 +535,13 @@ def limb_shift(
     from every one left out, and the samples each side of it must be among those too, so a
     drop cut off by missing samples is not taken for the limb.
 
+    Only the lit limb is read.  On the night side the steepest drop going outward along a
+    profile is the terminator, so a limb point is taken only where the disc is lit.  The
+    inner level is taken on the lit side of the terminator: where the lit disc reaches in
+    along the normal less than twice the depth of the inner window, the window is scaled
+    so that its deeper end lies at half that lit width.  A crescent narrower than the
+    window still gives a level.
+
     Parameters:
         iof: The image.
         disc: The pixels placed on the planet by the backplane.
@@ -544,6 +553,8 @@ def limb_shift(
             skipped.
         missing: Pixels that hold the product's missing-data marker.  The default, None,
             is a frame without missing pixels.
+        lit: The pixels of the disc that the Sun lights in the backplane.  The default,
+            None, is a disc lit everywhere.
 
     Returns:
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
@@ -562,6 +573,7 @@ def limb_shift(
     edge = disc & ~binary_erosion(disc)
     rows, cols = np.nonzero(edge)
     image = gaussian_filter(iof, 0.8)
+    night = None if lit is None else (disc & ~lit).astype(float)
     tainted = (
         None
         if missing is None or not missing.any()
@@ -574,6 +586,8 @@ def limb_shift(
     near_bad = binary_dilation(bad, iterations=12)
     for y, x in zip(rows[::3], cols[::3], strict=True):
         if near_bad[y, x] or min(x, y, width - 1 - x, height - 1 - y) < edge_skip:
+            continue
+        if lit is not None and not lit[y, x]:
             continue
         normal = np.array([grad_x[y, x], grad_y[y, x]])
         length = float(np.hypot(*normal))
@@ -596,7 +610,12 @@ def limb_shift(
             kept = np.ones(len(steps), dtype=bool)
         else:
             kept = map_coordinates(tainted, [along_v, along_u], order=1) == 0
-        inner_window = (steps >= -sides[1] * half_window) & (steps <= -sides[0] * half_window)
+        reach = sides[1] * half_window
+        if night is not None:
+            dark = (map_coordinates(night, [along_v, along_u], order=1) >= 0.5) & (steps < 0)
+            if dark.any():
+                reach = min(reach, _LIT_WIDTH_FRACTION * float(-steps[dark].max()))
+        inner_window = (steps >= -reach) & (steps <= -reach * sides[0] / sides[1])
         outer_window = (steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)
         if not (kept & inner_window).any() or not (kept & outer_window).any():
             continue
@@ -699,6 +718,8 @@ def locate_disc_pixels(
     The shift is found in two passes, as the pointing error before navigation is several
     pixels: the first looks 64 px each side of the limb, with the far ends of the profile
     as the inner and outer levels, and the second looks 8 px on the shifted image.  Both
+    passes read only the limb lit in the backplane, where the incidence is under 90
+    degrees, and keep the inner level within half the lit width along each normal.  Both
     passes leave missing pixels out of their profiles, the second with the missing pixels
     moved by the first pass's shift.  The margin left out at the limb is the larger of 3 px
     and 1 px plus twice the 90th percentile of the final offsets.  A pixel is kept when it
@@ -723,6 +744,7 @@ def locate_disc_pixels(
         The selected pixels with the shift and the margin.
     """
     inc, em, phase = geometry
+    lit = disc & (inc < 90.0)
     first = limb_shift(
         iof,
         disc,
@@ -731,6 +753,7 @@ def locate_disc_pixels(
         sides=(0.8, 1.0),
         edge_skip=40,
         missing=missing,
+        lit=lit,
     )
     shift = first
     if first.ok:
@@ -741,7 +764,7 @@ def locate_disc_pixels(
             if missing is None
             else _shifted(missing.astype(float), first.shift_u, first.shift_v, 1) > 0
         )
-        second = limb_shift(moved, disc, hidden | moved_sat, missing=moved_missing)
+        second = limb_shift(moved, disc, hidden | moved_sat, missing=moved_missing, lit=lit)
         if second.ok:
             shift = LimbShift(
                 ok=True,
