@@ -355,10 +355,17 @@ def _load_real_obs(sidecar: Sidecar) -> ObsSnapshotInst:
 
 
 def discover_cohort() -> dict[str, list[Sidecar]]:
-    """Group the image library's sidecars by matched sim instrument."""
+    """Group the sidecars of the library and its realism-only set by matched sim instrument.
+
+    A frame tagged ``titan`` is left out: the matched scene draws a hard-limbed body, and
+    the production body model leaves Titan out, so the match has no haze-aware scene to
+    compare it with.
+    """
     cohort: dict[str, list[Sidecar]] = {}
-    for path in LibraryRoot().discover_sidecar_paths():
+    for path in LibraryRoot().discover_all_sidecar_paths():
         sidecar = load_sidecar(path)
+        if 'titan' in sidecar.scene_tags:
+            continue
         instrument = INSTRUMENT_FOR.get((sidecar.mission, sidecar.spacecraft, sidecar.camera))
         if instrument is not None:
             cohort.setdefault(instrument, []).append(sidecar)

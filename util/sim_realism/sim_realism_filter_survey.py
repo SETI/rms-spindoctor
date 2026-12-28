@@ -686,7 +686,7 @@ def _cohort_frames() -> list[dict[str, Any]]:
     from tests.integration.sidecar import LibraryRoot, load_sidecar
 
     out = []
-    for path in LibraryRoot().discover_sidecar_paths():
+    for path in LibraryRoot().discover_all_sidecar_paths():
         sidecar = load_sidecar(path)
         if sidecar.mission != 'COISS' or not sidecar.image_id.endswith('_CALIB'):
             continue

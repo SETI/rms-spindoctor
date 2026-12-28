@@ -1,0 +1,34 @@
+schema_version: 1
+image_id: C1635651_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG1
+image_datetime_utc: '1979-03-04T10:02:12'
+exposure_time_sec: 0.96
+filter_combo: GREEN
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5116/DATA/C16356XX/C1635651_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- ganymede
+ground_truth:
+  offset_dv_px: -32.9638
+  offset_du_px: 82.8113
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
+  notes: |
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
+    Selection: VG1NA limb frame, target GANYMEDE, 0.96 s, filter GREEN.
+    Navigator: status=success, confidence=0.990 (medium), matched stars=0, techniques=['BodyBlobNav', 'BodyDiscCorrelateNav', 'BodyLimbNav'].
+expected:
+  status: success
+  confidence_tier: medium
+  primary_technique: BodyDiscCorrelateNav
+  techniques_must_run:
+  - BodyDiscCorrelateNav
+  techniques_must_skip: []
