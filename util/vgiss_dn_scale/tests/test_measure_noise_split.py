@@ -94,3 +94,21 @@ def test_the_level_terciles_hold_each_frame_once() -> None:
     level = [10.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0]
     bins = _terciles(level, {'raw_dn': [0.5] * len(level)})
     assert [b['count'] for b in bins] == [3, 5, 4]
+
+
+def test_a_frame_to_frame_line_noise_does_not_hide_the_fixed_pattern() -> None:
+    """A pattern of 0.3 DN under 0.5 DN pixel and 0.34 DN line noise is recovered.
+
+    The pair difference with only its patch mean removed keeps each frame's line offsets, which
+    the single-frame neighbor difference cancels; comparing the two reads 0.
+    """
+    rng = np.random.default_rng(5)
+    pattern = _LEVEL + 0.3 * rng.normal(size=(_SIZE, _SIZE))
+    first, second = (
+        np.round(
+            pattern + 0.5 * rng.normal(size=pattern.shape) + 0.34 * rng.normal(size=(_SIZE, 1))
+        )
+        for _ in range(2)
+    )
+    sigmas = pair_sigmas(split_pair(first, second, first, second))
+    assert sigmas['fixed_pattern_dn'] == pytest.approx(0.3, rel=0.1)

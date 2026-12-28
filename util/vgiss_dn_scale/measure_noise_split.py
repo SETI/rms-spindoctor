@@ -26,9 +26,12 @@ Dark pairs (:func:`split_pair`).  The patches are the 32 by 32 dark patches of
   sigma a second way (its variance is four times the pixel variance plus the rounding), and the
   two agree only if the frame-to-frame noise is uncorrelated between neighbors;
 * the single-frame sigma is ``measure_sky.py``'s estimator on each frame, averaged over the two;
-* the fixed-pattern sigma is the root of the difference of the squares of the single-frame and
-  the frame-to-frame sigmas: the part of one frame's pixel-to-pixel scatter that its partner
-  repeats.
+* the fixed-pattern sigma is the part of one frame's pixel-to-pixel scatter that its partner
+  repeats.  It compares like with like: half the difference between the single-frame
+  horizontal-difference variance and half the doubly differenced pair's variance, both of which
+  cancel the line offsets (the pair difference with only its patch mean removed keeps the
+  frame-to-frame line noise, which the single-frame estimator cancels) and whose rounding parts
+  cancel in the difference.
 
 Each pair's raw level is the mean of its patches' medians.  A camera's values are medians over
 pairs, and the dependence on the raw level is the rank correlation over pairs and a straight
@@ -154,16 +157,20 @@ def pair_sigmas(split: dict[str, Any]) -> dict[str, float]:
     Returns:
         ``frame_to_frame_dn`` (the pair difference through the exact rounding),
         ``frame_to_frame_h_dn`` (the doubly differenced pair, Sheppard-corrected),
-        ``single_frame_dn`` (``measure_sky.py``'s exact estimator), and ``fixed_pattern_dn``.
+        ``single_frame_dn`` (``measure_sky.py``'s exact estimator), and ``fixed_pattern_dn``,
+        the root of half of ``var_single_h`` minus half of ``var_pair_h``: one frame's
+        horizontal-difference variance less the part its partner does not repeat, both free of
+        line offsets, so a frame-to-frame line noise does not hide the pattern.
     """
     temporal = _unquantized_sigma(split['var_pair'] / 2.0)
     temporal_h = math.sqrt(max(split['var_pair_h'] / 4.0 - STEP_DN**2 / 12.0, 0.0))
     single = sigma_from_pair_variance(split['var_single_h'])[1]
+    fixed_var = 0.5 * (split['var_single_h'] - 0.5 * split['var_pair_h'])
     return {
         'frame_to_frame_dn': temporal,
         'frame_to_frame_h_dn': temporal_h,
         'single_frame_dn': single,
-        'fixed_pattern_dn': math.sqrt(max(single**2 - temporal**2, 0.0)),
+        'fixed_pattern_dn': math.sqrt(max(fixed_var, 0.0)),
     }
 
 
