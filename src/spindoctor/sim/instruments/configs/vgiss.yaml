@@ -284,8 +284,9 @@ vgiss_1_nac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.13 times the noise floor over 383 windows of 37
     # dark frames and 1.26 times over 465 windows of 69 lit frames, amplitudes of 0.0078 and 0.011
-    # DN.  The 2-sigma upper bound on the amplitude is 0.011 DN on the dark frames and 0.014 DN on
-    # the lit frames, against the published 0.25 DN.
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.011 DN on the dark frames and 0.015 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -593,8 +594,9 @@ vgiss_1_wac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.35 times the noise floor over 287 windows of 40
     # dark frames and 1.61 times over 528 windows of 77 lit frames, amplitudes of 0.020 and 0.035
-    # DN.  The 2-sigma upper bound on the amplitude is 0.024 DN on the dark frames and 0.039 DN on
-    # the lit frames, against the published 0.25 DN.
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.029 DN on the dark frames and 0.043 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -972,8 +974,9 @@ vgiss_2_nac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.17 times the noise floor over 89 windows of 37
     # dark frames and 1.07 times over 162 windows of 60 lit frames, amplitudes of 0.0088 and 0.0052
-    # DN.  The 2-sigma upper bound on the amplitude is 0.014 DN on the dark frames and 0.0097 DN on
-    # the lit frames, against the published 0.25 DN.
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.013 DN on the dark frames and 0.0097 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -1361,8 +1364,9 @@ vgiss_2_wac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.28 times the noise floor over 299 windows of 40
     # dark frames and 1.19 times over 368 windows of 71 lit frames, amplitudes of 0.015 and 0.014
-    # DN.  The 2-sigma upper bound on the amplitude is 0.018 DN on the dark frames and 0.018 DN on
-    # the lit frames, against the published 0.25 DN.
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.020 DN on the dark frames and 0.020 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal

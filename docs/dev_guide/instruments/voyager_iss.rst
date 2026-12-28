@@ -2142,10 +2142,13 @@ ratio of median to mean of that power. One window's noise power at a frequency f
 exponential distribution, so the mean over M windows follows a gamma distribution, whose
 median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line is
 the root of the peak power between 0.115 and 0.135 cycles per pixel less the floor. The
-2-sigma upper bound adds twice the standard deviation of the mean power to that difference
-before the root. For a line of power E over a floor F, one window's power has a variance of
-F\ :sup:`2` + 2FE, so the mean over M windows has a standard deviation of the root of
-(F\ :sup:`2` + 2FE)/M. A second estimate averages the windows' complex Fourier
+2-sigma upper bound adds twice the standard deviation of the mean power at the peak to that
+difference before the root. The windows come from frames of different noise levels, and the
+windows of one frame share its pixel pattern, so the standard deviation comes from the
+windows' own powers with the frame as the unit: the scatter between frames of each frame's
+summed power about its share of the mean. The same estimate at the frequencies of the
+reference band, where no line lies, gives the standard deviation under noise alone, the unit
+of a peak's height above the floor. A second estimate averages the windows' complex Fourier
 coefficients before taking the power, with each window's phase referred to its first raw
 column, which keeps a band fixed to the detector's columns and cancels one whose phase
 changes from window to window.
@@ -2166,40 +2169,42 @@ changes from window to window.
      - 0.011
      - 69
      - 465
-     - 0.014
+     - 0.015
    * - ``vgiss_1_wac``
      - 40
      - 287
-     - 0.024
+     - 0.029
      - 77
      - 528
-     - 0.039
+     - 0.043
    * - ``vgiss_2_nac``
      - 37
      - 89
-     - 0.014
+     - 0.013
      - 60
      - 162
      - 0.0097
    * - ``vgiss_2_wac``
      - 40
      - 299
-     - 0.018
+     - 0.020
      - 71
      - 368
-     - 0.018
+     - 0.020
 
 The frame counts are the frames that gave at least one window. The largest power inside
 the line band is 1.07 to 1.61 times the floor, at 0.115 to 0.135 cycles per pixel, an
 amplitude of 0.005 to 0.035 DN. Noise alone lifts the largest power somewhat above the
-floor, because one standard deviation of the mean power is the floor over the root of M,
-0.04 to 0.11 of the floor for these window counts. The highest peak, 1.61 times the floor
-and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``. It lies
-about 14 standard deviations of noise alone above the floor, so that camera's lit sky holds
-a band of about 0.035 DN, with a bound of 0.039 DN. The coherent average of that camera's
+floor: one standard deviation of the mean power under noise alone is 0.060 to 0.106 of the
+floor, 0.94 to 1.80 times the floor over the root of M. The highest peak, 1.61 times the
+floor and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``. It lies
+about 8.1 standard deviations of noise alone above the floor, so that camera's lit sky holds
+a band of about 0.035 DN, with a bound of 0.043 DN. The other seven peaks lie 0.8 to 4.3
+standard deviations above their floors, the highest on the lit sky of ``vgiss_1_nac`` at
+0.011 DN, and each lies under its bound. The coherent average of that camera's
 lit windows peaks at the same frequency with 0.018 DN, a power about five times its floor
 of 0.009 DN. Noise alone gives a coherent power that high at about one frequency in 160, so
-part of the band is probably fixed to the detector's columns. Each bound lies more than six times
+part of the band is probably fixed to the detector's columns. Each bound lies more than five times
 below the published 0.25 DN amplitude, and the detected band is about 1/15 of that camera's
 frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by default.
 

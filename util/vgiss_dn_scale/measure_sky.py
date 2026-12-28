@@ -72,9 +72,14 @@ grows, about ``1 - 1 / (3 M)``).  The noise floor is the median of the power in 
 band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its second harmonic)
 divided by ``g(M)`` (:func:`averaged_power_median_fraction`).  The amplitude at the line is
 ``sqrt(peak power - floor)`` for the peak inside ``LINE_BAND`` and the upper bound is
-``sqrt(E + 2 s)``, where ``E = max(peak power - floor, 0)`` and ``s = sqrt((F^2 + 2 F E) / M)``
-is the standard deviation of a mean of M strip powers at a line of power E over a noise floor
-F (the noise alone gives ``F^2``, and its beat with the line ``2 F E``).  A second, coherent,
+``sqrt(E + 2 s)``, where ``E = max(peak power - floor, 0)`` and ``s`` is the standard deviation
+of the mean power at the peak (:func:`mean_power_sigma`).  The strips come from frames of
+different noise levels, and strips of one frame share its pixel pattern, so ``s`` is estimated
+from the strip powers themselves with the frame as the unit: the between-frame variance of the
+frames' power sums about their share of the mean.  The same estimate at each frequency of the
+reference band, where no line lies, gives the scatter of the mean power under noise alone; its
+median is the unit of the peak's height above the floor, ``(peak power - floor) / s0``.  A
+second, coherent,
 estimate averages the complex coefficients over all strips first, which keeps a line whose
 phase is fixed to the detector's columns and cancels one of random phase.  Each strip starts
 at its own raw column ``x0``, so its coefficient at frequency f is first turned back by
@@ -449,18 +454,51 @@ def averaged_power_median_fraction(count: int) -> float:
     return float(stats.gamma.median(count, scale=1.0 / count))
 
 
-def banding_summary(profiles: list[np.ndarray], columns: list[int]) -> dict[str, Any]:
+def mean_power_sigma(powers: np.ndarray, frames: list[int]) -> np.ndarray:
+    """The standard deviation of the mean of strip powers, with the frame as the unit.
+
+    With ``T_j`` the sum of the ``n_j`` strip powers of frame ``j``, ``M`` the strips, ``G`` the
+    frames, and ``P`` the mean power, the variance of ``P`` is
+    ``G / (G - 1) * sum((T_j - n_j P)^2) / M^2``.  It holds for strips of unequal noise floors
+    and for strips of one frame that are correlated with each other.
+
+    Parameters:
+        powers: The strip powers, one row per strip and one column per frequency.
+        frames: The frame of each strip.
+
+    Returns:
+        The standard deviation at each frequency, NaN with fewer than two frames.
+    """
+    index = np.unique(np.asarray(frames), return_inverse=True)[1]
+    groups = int(index.max()) + 1
+    if groups < 2:
+        return np.full(powers.shape[1], np.nan)
+    count = powers.shape[0]
+    mean = powers.mean(axis=0)
+    totals = np.zeros((groups, powers.shape[1]))
+    np.add.at(totals, index, powers)
+    sizes = np.bincount(index, minlength=groups).astype(float)
+    spread = ((totals - sizes[:, np.newaxis] * mean) ** 2).sum(axis=0)
+    return np.asarray(np.sqrt(groups / (groups - 1) * spread / count**2))
+
+
+def banding_summary(
+    profiles: list[np.ndarray], columns: list[int], frames: list[int]
+) -> dict[str, Any]:
     """The amplitude at the 8-pixel line and its bound, from a camera's column profiles.
 
     Parameters:
         profiles: The column-mean profiles of the strips, all of one length.
         columns: The raw column of each profile's first sample, which sets its phase in the
             coherent average.
+        frames: The frame of each profile, the unit of the mean power's scatter.
 
     Returns:
         The strips counted, the amplitude and the 2-sigma bound of the incoherent power
-        average, the coherent amplitude, the noise floors as amplitudes, and the frequency of
-        the peak.
+        average, the standard deviation of the mean power at the peak and under noise alone,
+        the peak's height above the floor in the second, the coherent amplitude, the noise
+        floors as amplitudes, and the frequency of the peak.  The bound and the height are
+        None with fewer than two frames.
     """
     if not profiles:
         return {'strips': 0}
@@ -471,8 +509,8 @@ def banding_summary(profiles: list[np.ndarray], columns: list[int]) -> dict[str,
         freq, coefficients = column_coefficients(profile)
         spectra.append(coefficients)
         aligned.append(coefficients * np.exp(-2j * np.pi * freq * column))
-    stack = np.array(spectra)
-    power = np.mean(np.abs(stack) ** 2, axis=0)
+    strip_power = np.abs(np.array(spectra)) ** 2
+    power = strip_power.mean(axis=0)
     coherent_power = np.abs(np.mean(np.array(aligned), axis=0)) ** 2
     reference = (freq >= REF_BAND[0]) & (freq <= REF_BAND[1])
     for low, high in REF_EXCLUDED:
@@ -484,14 +522,23 @@ def banding_summary(profiles: list[np.ndarray], columns: list[int]) -> dict[str,
     peak = int(np.flatnonzero(line)[np.argmax(power[line])])
     coherent_peak = int(np.flatnonzero(line)[np.argmax(coherent_power[line])])
     excess = max(float(power[peak]) - floor, 0.0)
-    power_sigma = math.sqrt((floor**2 + 2.0 * floor * excess) / count)
+    sigma = mean_power_sigma(strip_power, frames)
+    power_sigma = float(sigma[peak])
+    noise_sigma = float(np.median(sigma[reference]))
     coherent_excess = max(float(coherent_power[coherent_peak]) - coherent_floor, 0.0)
+    bounded = math.isfinite(power_sigma)
     return {
         'strips': count,
+        'frames': len(set(frames)),
         'peak_frequency_cycles_per_px': float(freq[peak]),
         'amplitude_dn': math.sqrt(excess),
-        'amplitude_upper_bound_dn': math.sqrt(excess + BOUND_SIGMAS * power_sigma),
+        'amplitude_upper_bound_dn': (
+            math.sqrt(excess + BOUND_SIGMAS * power_sigma) if bounded else None
+        ),
         'peak_power_over_floor': float(power[peak]) / floor,
+        'power_sigma_over_floor': power_sigma / floor if bounded else None,
+        'noise_power_sigma_over_floor': noise_sigma / floor if bounded else None,
+        'peak_sigmas_above_floor': (float(power[peak]) - floor) / noise_sigma if bounded else None,
         'noise_floor_amplitude_dn': math.sqrt(floor),
         'coherent_amplitude_dn': math.sqrt(coherent_excess),
         'coherent_noise_floor_amplitude_dn': math.sqrt(coherent_floor),
@@ -724,6 +771,7 @@ def _banding_entry(lit: list[dict[str, Any]], dark: list[dict[str, Any]]) -> dic
             **banding_summary(
                 [p for f in lit for p in f['profiles']],
                 [c for f in lit for c in f['profile_columns']],
+                [i for i, f in enumerate(lit) for _ in f['profiles']],
             ),
         },
         'dark_frames': {
@@ -731,6 +779,7 @@ def _banding_entry(lit: list[dict[str, Any]], dark: list[dict[str, Any]]) -> dic
             **banding_summary(
                 [p for f in dark for p in f['profiles']],
                 [c for f in dark for c in f['profile_columns']],
+                [i for i, f in enumerate(dark) for _ in f['profiles']],
             ),
         },
     }
