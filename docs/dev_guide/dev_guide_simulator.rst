@@ -6791,8 +6791,22 @@ the table around each of these features:
   a gap thus lies on the gap's interior level.
 
 The albedo inside a merged window is the table's mean over the window, weighted by optical
-depth. A ringlet takes the table's albedo over the ringlet. The region's factor scales
-both.
+depth. The renderer composes the albedo at a radius as the mean of the albedos of the
+features there, weighted by their optical depths, and a gap takes away optical depth but
+none of that weight. The sheet therefore stays in the mean inside a gap, and the twin sets
+its albedo and each ringlet's to compensate:
+
+- Between a gap's edges, each moved inward by its reach, the sheet takes the table's
+  albedo over the gap's interior, weighted by optical depth, or the table's median albedo
+  there where the interior has no optical depth.
+- A ringlet's albedo is chosen so that the composed albedo at its center is the table's
+  albedo over the ringlet, weighted by optical depth. The mean counts the sheet and every
+  ringlet around it. A ringlet the table makes darker than that mean can reach is drawn
+  with an albedo of 0, and the generator's notes list it.
+
+In a view of the Cassini Division at TDB 300,000,000 seconds, the Strange ringlet, in the
+Huygens gap, thus composes to 0.0778, the table's albedo over it. With the ringlet's own
+albedo from the table, it would compose to 0.151. The region's factor scales every albedo.
 
 Only a feature in a drawn region replaces the table. When the twin omits a region, it
 omits that region's features too, and the table beside them stays as it is. The Huygens

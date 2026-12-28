@@ -13,7 +13,7 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -24,6 +24,7 @@ from spindoctor.obs.sim_oops_ring import _ring_axes
 from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
+from spindoctor.sim.render.rings.footprint import PlacedFeature, accumulate_feature
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
 from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.scene.boundary import build_nav_params
@@ -39,6 +40,7 @@ from spindoctor.sim.twin_rings import (
     SATURN_TAU_FILE,
     _Band,
     _read_bands,
+    _ringlet_albedos,
     fit_ring_plane,
     load_saturn_tau,
     ring_features_for_view,
@@ -533,6 +535,88 @@ def test_a_ringlet_inside_a_gap_adds_to_the_gaps_level() -> None:
     _read_bands(radius, tau, np.full(radius.size, 0.5), [gap, ringlet])
     assert gap.feature['tau'] == pytest.approx(0.4)
     assert ringlet.feature['tau'] == pytest.approx(0.2, abs=0.02)
+
+
+def test_the_sheet_inside_a_gap_takes_the_albedo_of_what_the_gap_leaves() -> None:
+    """A gap leaving 0.1 of albedo 0.1 in a sheet of albedo 0.5 gives its sheet albedo 0.1."""
+    radius = np.arange(100000.0, 101000.0, 4.0)
+    tau = np.full(radius.size, 0.5)
+    albedo = np.full(radius.size, 0.5)
+    interior = (radius > 100400.0) & (radius < 100600.0)
+    tau[interior] = 0.1
+    albedo[interior] = 0.1
+    band = _Band(
+        feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    _filled, filled_albedo, _clusters = _read_bands(radius, tau, albedo, [band])
+    np.testing.assert_allclose(filled_albedo[interior], 0.1)
+
+
+def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> None:
+    """On a sheet of 1 at albedo 0.5, a ringlet of 0.1 cannot bring the mean down to 0.05."""
+    profile = load_saturn_tau()
+    filled = np.ones(profile.radius_km.size)
+    filled_albedo = np.full(profile.radius_km.size, 0.5)
+    ringlet = _Band(
+        feature={'kind': 'ringlet', 'tau': 0.1}, inner=100400.0, outer=100500.0,
+        reach_inner=0.0, reach_outer=0.0, albedo=0.05,
+    )  # fmt: skip
+    albedos, dark = _ringlet_albedos(profile, filled, filled_albedo, [ringlet])
+    assert albedos[id(ringlet)] == 0.0
+    assert dark == [ringlet]
+
+
+def _rendered_albedo(features: list[dict[str, Any]], radius_km: float) -> float:
+    """The albedo composed by the renderer at one radius from a twin's features.
+
+    Each feature is drawn about the semimajor axes of its orbits, and every feature
+    there joins the renderer's weighting (``accumulate_feature``), gaps included.
+    """
+    radii = np.array([radius_km])
+    tau = np.zeros(1)
+    ap_weighted = np.zeros(1)
+    ap_weight = np.zeros(1)
+    for entry in features:
+        feature = typed_ring_feature(entry)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+        outer = entry.get('outer_orbit')
+        bounds = FeatureBoundaries(
+            inner=np.array([float(entry['orbit']['a_km'])]),
+            outer=None if outer is None else np.array([float(outer['a_km'])]),
+        )
+        placed = PlacedFeature(
+            feature=feature, layout=layout, orbit=cast(Any, None), outer_orbit=None,
+            lo=-math.inf, hi=math.inf,
+        )  # fmt: skip
+        accumulate_feature(
+            placed,
+            feature_tau(layout, radii, bounds),
+            tau=tau,
+            ap_weighted=ap_weighted,
+            ap_weight=ap_weight,
+            sel=np.array([0]),
+            phase_angle=0.0,
+        )
+    phase = henyey_greenstein_phase(DEFAULT_RING_PHASE_G, 0.0)
+    return float(ap_weighted[0] / ap_weight[0] * 4.0 / phase)
+
+
+def test_a_ringlet_nested_in_a_gap_is_drawn_at_the_tables_albedo() -> None:
+    """The Strange ringlet, in the Huygens gap, composes to the table's albedo over it."""
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(117500.0, 122050.0), factors={'CD': 1.0}, config=DEFAULT_CONFIG
+    )
+    strange = next(f for f in rings.features if f['name'] == 'STRANGE_RINGLET')
+    inner = float(strange['orbit']['a_km'])
+    outer = float(strange['outer_orbit']['a_km'])
+    profile = load_saturn_tau()
+    inside = (profile.radius_km >= inner) & (profile.radius_km <= outer)
+    expected = float(
+        np.sum(profile.tau[inside] * profile.albedo[inside]) / np.sum(profile.tau[inside])
+    )
+    composed = _rendered_albedo(rings.features, 0.5 * (inner + outer))
+    assert composed == pytest.approx(expected, rel=1e-4)
 
 
 _FACTORS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}

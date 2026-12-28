@@ -593,8 +593,12 @@ def _read_bands(
     samples, the depth is the table's deficit spread over the gap's width.  A ringlet's
     optical depth is the table's excess over its sheet's level, spread over its width.
     Either result goes into the band's ``tau``, and it may be 0.  The albedo under a
-    cluster is the table's albedo over the span, weighted by optical depth.  A ringlet's
-    albedo is the table's albedo over the ringlet, weighted the same way.
+    cluster is the table's albedo over the span, weighted by optical depth.  Between a
+    gap's edges, widened inward by their reach, the albedo is instead the table's over the
+    gap's interior, weighted the same way, or its median there where the interior is dark.
+    The gap removes optical depth from the sheet but leaves the sheet's albedo, so what
+    the gap leaves, and what lies inside it, is drawn over that albedo.  A ringlet's albedo
+    is the table's albedo over the ringlet, weighted by optical depth.
 
     Parameters:
         radius: The table's radii.
@@ -644,6 +648,19 @@ def _read_bands(
                 _excess, depth = _band_excess(radius, tau, band, sheet)
             band.feature['tau'] = float(np.clip(depth, 0.0, sheet))
             band.level = sheet - band.feature['tau']
+            # The gap removes the sheet's optical depth and leaves its albedo, so the
+            # sheet's albedo where the gap always lies is that of what the gap leaves.
+            if inside.any():
+                weight = float(np.sum(tau[inside]))
+                interior_albedo = (
+                    float(np.sum(tau[inside] * albedo[inside]) / weight)
+                    if weight > 0.0
+                    else float(np.median(albedo[inside]))
+                )
+                covered = (radius >= band.inner + band.reach_inner) & (
+                    radius <= band.outer - band.reach_outer
+                )
+                filled_albedo[covered] = interior_albedo
         # A band whose optical depth is 0 passes its sheet's level to the bands inside it.
     return filled, filled_albedo, clusters
 
@@ -680,6 +697,59 @@ def _bands_with_depth(
             return kept, flat, filled, filled_albedo
         flat.extend(empty)
         kept = [band for band in kept if float(band.feature['tau']) > 0.0]
+
+
+def _ringlet_albedos(
+    profile: TauProfile,
+    filled: NDArrayFloatType,
+    filled_albedo: NDArrayFloatType,
+    bands: Sequence[_Band],
+) -> tuple[dict[int, float], list[_Band]]:
+    """The albedo each ringlet is drawn with, before its region's factor.
+
+    The renderer gives a radius the mean of the albedos of the features there, weighted by
+    their optical depths, and a gap takes away optical depth but none of that weight.
+    The weight under a ringlet is therefore that of its region's sheets, at the depth and
+    albedo of the table with each cluster's sheet in place, and of every ringlet around
+    it, whatever gaps lie around it.  The ringlet's albedo is chosen so that the mean at its center is the table's
+    albedo over the ringlet, or the region's albedo where the table is dark there.  A
+    ringlet the table makes darker than the features under it let the mean reach is drawn
+    with an albedo of 0.
+
+    Parameters:
+        profile: The packaged table, whose radii and region albedos are read.
+        filled: The table's optical depth with each cluster's sheet in place.
+        filled_albedo: The table's albedo with each cluster's sheet in place.
+        bands: The bands drawn, each with its ``tau`` and parent.
+
+    Returns:
+        Each ringlet's albedo, keyed by the ``id`` of its band, and the ringlets drawn
+        with an albedo of 0.
+    """
+    albedos: dict[int, float] = {}
+    dark: list[_Band] = []
+    ringlets = [band for band in bands if band.feature['kind'] == 'ringlet']
+    # Outer ringlets first, so that a nested one reads the albedo of each ringlet around it.
+    for band in sorted(ringlets, key=lambda item: item.outer - item.inner, reverse=True):
+        center = 0.5 * (band.inner + band.outer)
+        weight = float(np.interp(center, profile.radius_km, filled))
+        weighted = float(np.interp(center, profile.radius_km, filled * filled_albedo))
+        holder = band.parent
+        while holder is not None:
+            if holder.feature['kind'] == 'ringlet':
+                weight += float(holder.feature['tau'])
+                weighted += float(holder.feature['tau']) * albedos[id(holder)]
+            holder = holder.parent
+        target = (
+            band.albedo if band.albedo is not None else _region_albedo(profile, _region_at(center))
+        )
+        depth = float(band.feature['tau'])
+        value = (target * (weight + depth) - weighted) / depth
+        if value < 0.0:
+            dark.append(band)
+            value = 0.0
+        albedos[id(band)] = value
+    return albedos, dark
 
 
 def _sheet_features(
@@ -831,7 +901,9 @@ def ring_features_for_view(
     ringlet with two edges is drawn at the catalog's orbits.  Inside its window, a flat
     sheet replaces the table (:func:`_read_bands`).  A gap or ringlet whose optical depth
     reads as 0 in the table is not drawn, and its window keeps the table
-    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.  The
+    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.  Each
+    ringlet takes the albedo that makes the renderer's mean at its center the table's
+    (:func:`_ringlet_albedos`), and a note lists each ringlet too dark to reach it.  The
     A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, and the
     Cassini Division's sheet ends there.  A region without a factor is not drawn, and the
     catalog features in it are left out too.  The table alone draws each one-sided catalog
@@ -951,12 +1023,21 @@ def ring_features_for_view(
         if sheets:
             shaping.add(region)
         drawn.extend(sheets)
+    ringlet_albedos, dark = _ringlet_albedos(profile, filled, filled_albedo, bands)
+    for band in dark:
+        center = 0.5 * (band.inner + band.outer)
+        if wanted[0] <= center <= wanted[1]:
+            notes.append(
+                f'catalog ringlet {band.feature["name"]} is darker in the profile than the '
+                'features under it let it be drawn, and it is drawn with an albedo of 0'
+            )
     for band in bands:
         feature = band.feature
         band_region = _region_at(0.5 * (band.inner + band.outer))
         entry = {key: value for key, value in feature.items() if key != 'declared_orbit_sigma'}
-        base_albedo = (
-            band.albedo if band.albedo is not None else _region_albedo(profile, band_region)
+        base_albedo = ringlet_albedos.get(
+            id(band),
+            band.albedo if band.albedo is not None else _region_albedo(profile, band_region),
         )
         entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
