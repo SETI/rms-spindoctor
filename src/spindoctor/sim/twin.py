@@ -207,12 +207,13 @@ def ring_radii_in_view(
             footprint on the ring plane moves with it.
         off_disc: True to keep only the pixels off the planet's disc.  A pixel whose line
             of sight meets the planet is left out, whether its ring point lies behind the
-            planet or in front of it.  The default, False, keeps every pixel that looks at
-            the ring plane.
+            planet or in front of it.  The default, False, keeps every pixel that sees the
+            ring plane: a ring point in front of the planet's disc is kept, and one behind
+            it is left out, as the navigator's ring model leaves it out.
 
     Returns:
-        The radius of each sampled pixel that looks at the planet's ring plane.  The array
-        is empty when the frame has no closest planet, or oops lacks a ring plane for it.
+        The radius of each sampled pixel that sees the planet's ring plane.  The array is
+        empty when the frame has no closest planet, or oops lacks a ring plane for it.
     """
     planet = obs.closest_planet
     ring_key = None if planet is None else obs.oops_ring_key(planet)
@@ -225,6 +226,11 @@ def ring_radii_in_view(
     if off_disc:
         hit = backplane.where_intercepted(obs.oops_surface_key(planet.upper()))
         valid &= ~np.broadcast_to(np.asarray(hit.vals, dtype=bool), values.shape)
+    else:
+        # The grid holds a few thousand samples, so the depth test's transient memory,
+        # about a kilobyte a sample, stays small without the navigator's strips.
+        hidden = backplane.where_in_front(obs.oops_key(planet.lower()), ring_key)
+        valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
     result: NDArrayFloatType = values[valid]
     return result
 

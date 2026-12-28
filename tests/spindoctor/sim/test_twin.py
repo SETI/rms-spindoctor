@@ -296,6 +296,39 @@ def test_the_ring_samples_are_read_where_the_planted_offset_puts_the_frame(
     assert np.allclose(delta, [2.0, -3.0])
 
 
+def test_a_ring_point_hidden_behind_the_planet_is_not_in_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Of three samples, the ring point behind the planet's disc is left out, and the one in
+    front of the disc and the one off it stay."""
+    calls: list[tuple[Any, Any]] = []
+
+    class _Backplane:
+        """Three samples: in front of the disc, behind it, and off it."""
+
+        def __init__(self, *_a: Any) -> None:
+            pass
+
+        def ring_radius(self, _key: Any) -> Any:
+            return SimpleNamespace(vals=np.array([120000.0, 100000.0, 80000.0]), mask=False)
+
+        def where_in_front(self, event_key: Any, surface_key: Any) -> Any:
+            calls.append((event_key, surface_key))
+            return SimpleNamespace(vals=np.array([False, True, False]))
+
+    monkeypatch.setattr(twin, 'Backplane', _Backplane)
+    monkeypatch.setattr(twin, '_ring_sample_meshgrid', lambda *_a: None)
+    obs = SimpleNamespace(
+        closest_planet='SATURN',
+        has_oops_rings=True,
+        oops_ring_key=lambda _planet: 'saturn:ring',
+        oops_key=lambda name: name,
+    )
+    radii = twin.ring_radii_in_view(obs)  # type: ignore[arg-type]
+    np.testing.assert_array_equal(radii, [120000.0, 80000.0])
+    assert calls == [('saturn', 'saturn:ring')]
+
+
 def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

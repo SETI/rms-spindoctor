@@ -6607,7 +6607,12 @@ sample it asks oops where the line of sight meets the ring plane. The twin's pix
 shows what the SPICE pointing predicts at ``q - d``, where ``d`` is the planted offset.
 Each sample is therefore read at ``q - d``. That set of positions is the twin's footprint.
 The ring plane's fit, the radial bounds of the view, and the list of omissions all read
-the same footprint.
+the same footprint. The test for rings in view, the radial bounds, and the list of
+omissions leave out a sample whose ring point lies behind the planet's disc. The rings
+hidden by the planet's far hemisphere therefore neither start the brightness fit nor
+appear in the list of omissions. A ring point in front of the disc stays. The depth test
+is the one the navigator's ring model applies to its edges. The plane's fit keeps the
+hidden points, which lie on the plane all the same.
 
 - Saturn's rings are in view when a sample lies between 74,000 and 136,770 km, the span of
   the main ring regions. The table covers that span. The twin draws the rings only when
