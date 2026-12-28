@@ -16,10 +16,13 @@ from util.vgiss_dn_scale.measure_matched_sky import (
     BORDER_PX,
     DISTANCE_EDGES_PX,
     LIT_ABOVE_SKY_DN,
+    NO_SKY_BLOCK,
     TILE_PX,
     _jobs,
     _summary,
+    _unmeasurable,
     block_medians,
+    block_statistics,
     calib_to_geomed,
     covered_sky,
     darkest_quarter_levels,
@@ -106,6 +109,24 @@ def test_lit_pixels_count_a_dim_disc_as_lit() -> None:
     assert lit[10, 10]
     assert not lit[5, 10]
     assert not lit[2, 2]
+
+
+def test_a_frame_without_a_half_sky_block_has_no_block_statistics() -> None:
+    """A field that is sky only in a narrow strip reports zero blocks instead of raising."""
+    sky = np.zeros((4 * BLOCK_PX, 4 * BLOCK_PX), dtype=bool)
+    sky[:, :20] = True
+    assert block_statistics(np.zeros(sky.shape), sky) == {'blocks': 0}
+
+
+def test_a_frame_without_a_half_sky_block_is_listed_unmeasurable() -> None:
+    """A frame whose status is not ok is listed with its status."""
+    results = [
+        {'camera': 'vgiss_2_nac', 'frame': 'C1', 'status': 'ok'},
+        {'camera': 'vgiss_2_nac', 'frame': 'C2', 'status': NO_SKY_BLOCK},
+    ]
+    assert _unmeasurable(results) == [
+        {'camera': 'vgiss_2_nac', 'frame': 'C2', 'status': NO_SKY_BLOCK}
+    ]
 
 
 def test_the_geomed_difference_is_the_darkest_quarter_on_identical_tiles() -> None:

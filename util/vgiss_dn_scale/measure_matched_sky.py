@@ -53,7 +53,10 @@ Per frame:
   each bin gives the median level and the count; the darkest-quarter tiles are binned by the
   distance of their centers.
 * Large-scale structure: the median level of the sky pixels of each 125 by 125 block that is at
-  least half sky, with the spread of the block medians.
+  least half sky, with the spread of the block medians.  A frame without such a block (a body
+  filling all but a strip of the field) keeps its other values and is listed under
+  ``unmeasurable`` with its status, as is a frame without darkest-quarter tiles; neither enters
+  the summary's medians.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``matched_sky.json``.
 """
@@ -114,6 +117,9 @@ DISTANCE_EDGES_PX = (0, 10, 20, 40, 80, 160, 320, 640, 2000)
 
 #: The side of a large-scale block, in GEOMED pixels.
 BLOCK_PX = 125
+
+#: The status of a frame without a block at least half sky; it is listed as unmeasurable.
+NO_SKY_BLOCK = 'no block at least half sky'
 
 #: The side of a realism tile, in GEOMED pixels.
 TILE_PX = 32
@@ -285,6 +291,21 @@ def distance_profile(
     return out
 
 
+def block_statistics(level_dn: np.ndarray, sky: np.ndarray) -> dict[str, Any]:
+    """The count and the spread of :func:`block_medians`, or a count of 0 when there are none."""
+    blocks = block_medians(level_dn, sky)
+    if not blocks:
+        return {'blocks': 0}
+    return {
+        'blocks': len(blocks),
+        'min': float(np.min(blocks)),
+        'p25': float(np.percentile(blocks, 25)),
+        'median': float(np.median(blocks)),
+        'p75': float(np.percentile(blocks, 75)),
+        'max': float(np.max(blocks)),
+    }
+
+
 def block_medians(level_dn: np.ndarray, sky: np.ndarray) -> list[float]:
     """The median level of the sky pixels of each ``BLOCK_PX`` block that is at least half sky."""
     out = []
@@ -393,19 +414,13 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
                 'median_dn': float(np.median(means)) if means else None,
             }
         )
-    blocks = block_medians(level_dn, sky)
-    result['block_medians_dn'] = {
-        'blocks': len(blocks),
-        'min': float(np.min(blocks)),
-        'p25': float(np.percentile(blocks, 25)),
-        'median': float(np.median(blocks)),
-        'p75': float(np.percentile(blocks, 75)),
-        'max': float(np.max(blocks)),
-    }
+    result['block_medians_dn'] = block_statistics(level_dn, sky)
     tile_means = np.array([p.mean for p in tiles]) * dn_per_if
     result['uniform_tile_scatter_dn'] = float(
         1.4826 * np.median(np.abs(tile_means - np.median(tile_means)))
     )
+    if not result['block_medians_dn']['blocks']:
+        return {**result, 'status': NO_SKY_BLOCK}
     return {**result, 'status': 'ok'}
 
 
@@ -543,6 +558,15 @@ def _summary(results: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _unmeasurable(results: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """The measured frames whose status is not ``ok``, with the status."""
+    return [
+        {'camera': r['camera'], 'frame': r['frame'], 'status': r['status']}
+        for r in sorted(results, key=lambda r: (r['camera'], r['frame']))
+        if r['status'] != 'ok'
+    ]
+
+
 def _json_ready(value: Any) -> Any:
     """Replace non-finite floats with None, recursively, for strict JSON."""
     if isinstance(value, float):
@@ -576,6 +600,7 @@ def main() -> None:
         ),
         'summary': _summary(results),
         'unmeasured': unmeasured,
+        'unmeasurable': _unmeasurable(results),
         'frames': sorted(
             results, key=lambda r: (r['camera'], 'matched' not in r['roles'], r['frame'])
         ),
