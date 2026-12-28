@@ -158,9 +158,9 @@ def pair_sigmas(split: dict[str, Any]) -> dict[str, float]:
         ``frame_to_frame_dn`` (the pair difference through the exact rounding),
         ``frame_to_frame_h_dn`` (the doubly differenced pair, Sheppard-corrected),
         ``single_frame_dn`` (``measure_sky.py``'s exact estimator), and ``fixed_pattern_dn``,
-        the root of half of ``var_single_h`` minus half of ``var_pair_h``: one frame's
-        horizontal-difference variance less the part its partner does not repeat, both free of
-        line offsets, so a frame-to-frame line noise does not hide the pattern.
+        the root of half the difference of ``var_single_h`` and half of ``var_pair_h``: one
+        frame's horizontal-difference variance less the part not repeated by its partner, both
+        free of line offsets, so a frame-to-frame line noise does not hide the pattern.
     """
     temporal = _unquantized_sigma(split['var_pair'] / 2.0)
     temporal_h = math.sqrt(max(split['var_pair_h'] / 4.0 - STEP_DN**2 / 12.0, 0.0))
