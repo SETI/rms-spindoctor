@@ -20,9 +20,11 @@ unlit face.  In the renderer's single-scattering photometry
 (:func:`~spindoctor.sim.render.rings.photometry.ring_reflection_factor`), the ratio of the
 unlit-face brightness to the lit-face brightness falls as the optical depth rises.  The
 pair of profiles therefore fixes both quantities.  At each radius, the builder finds the
-effective optical depth and the single-scattering albedo for which the photometry gives
-both measured brightnesses.  Each brightness is computed at its own profile's geometry, as
-stated in the product labels.
+effective optical depth and the effective albedo for which the photometry gives both
+measured brightnesses.  Each brightness is computed at its own profile's geometry, as
+stated in the product labels.  The effective albedo is the renderer's ring albedo, a
+single-scattering albedo times its normalization.  It takes up what the photometry leaves
+out, so it can exceed 1.
 
 The table keeps the albedo at each radius.  A single albedo for a whole region cannot
 reproduce both profiles, because the albedo varies across a region's radii by more than
@@ -389,7 +391,7 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
     report = closure(written, radius, sides)
     fitted = closure(written, radius, sides, albedo_at=written_albedo)
     header = [
-        "# Effective normal optical depth and single-scattering albedo of Saturn's main rings, by",
+        "# Effective normal optical depth and effective albedo of Saturn's main rings, by",
         '# ring-plane radius.',
         '#',
         '# Source: Showalter and Gordon (2004), Voyager ISS radial ring profiles, PDS volume',
@@ -401,16 +403,18 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         f'# Dark side: {dark.label}, Voyager 1, {dark.start_time[:10]}, phase '
         f'{dark.geometry.phase_deg:g}, incidence {dark.geometry.incidence_deg:g}, emission '
         f'{dark.geometry.emission_deg:g} degrees.',
-        '# Method: the dark profile is registered to the lit one (shifts of up to '
-        f'{_MAX_SHIFT_KM:g} km), then at each',
-        "# radius the optical depth and albedo are found that make the simulator's",
-        '# single-scattering photometry (Henyey-Greenstein asymmetry '
-        f'{DEFAULT_RING_PHASE_G:g}) give both',
-        "# measured I/F values at each profile's own geometry; both are kept.  The albedo is",
-        '# 0.05, its lower bound, where the optical depth is 0 and no albedo is measurable.',
-        '# Above an optical depth of about 1.5 the dark side cannot tell values apart and the',
-        '# table holds the smallest consistent one.  The radii cover the range both profiles',
-        f'# share: {radius[0]:.0f} to {radius[-1]:.0f} km.',
+        '# Method: the dark profile is registered to the lit one, with shifts of up to '
+        f'{_MAX_SHIFT_KM:g} km.',
+        '# At each radius, the builder finds the optical depth and albedo for which the',
+        "# simulator's single-scattering photometry (Henyey-Greenstein asymmetry "
+        f'{DEFAULT_RING_PHASE_G:g})',
+        "# gives both measured I/F values, each at its own profile's geometry.  The albedo is",
+        "# an effective albedo: the simulator's ring albedo, a single-scattering albedo times",
+        '# its normalization.  It takes up what the photometry leaves out, so it can exceed 1.',
+        '# The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is',
+        '# measurable.  Above an optical depth of about 1.5, the dark side cannot tell values',
+        '# apart, and the table holds the smallest consistent one.  The radii cover the range',
+        f'# shared by both profiles: {radius[0]:.0f} to {radius[-1]:.0f} km.',
         '# Regenerate with util/ring_profiles/derive_saturn_tau.py.',
         'radius_km,tau,albedo',
     ]

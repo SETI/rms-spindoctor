@@ -24,11 +24,12 @@ the camera's nominal scale and a warning gives the frame's image ID. One odd fil
 shouldn't stop the whole match.
 
 It also says which pixels of a calibrated frame the camera clipped. Calibration
-rescales every pixel, so a clipped disc reads many levels, but in the raw product beside
-it a clipped pixel reaches the raw camera's level for the frame's readout mode and gain
-state, in 12-bit DN once a frame sent through the table is decoded.
+rescales every pixel, so a clipped disc reads many levels. In the raw product beside it,
+a clipped pixel reaches the raw camera's level for the frame's readout mode and gain
+state. That level is in 12-bit DN, after a frame sent through the table is decoded.
 :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels` reads the raw
-product, which a twin's ring brightness fit reads too.
+product. The same function also supplies the clipped pixels for a twin's ring brightness
+fit.
 
 It gives the radii the real limbs' silhouettes are measured against for the
 mid-sized moons. The Cassini kernels the frames load give older radii than the IAU's,
