@@ -1783,14 +1783,19 @@ def _measure_cassini(
 ) -> tuple[Any, dict[str, Any]]:
     """Measure a 5 by 5 Cassini stand-in frame and record the selection's input.
 
+    The raw product saturates at 1,500 DN, the level of a full frame at 95 electrons per
+    DN in the narrow angle camera, and its inverse lookup table gives 16 DN per 8-bit
+    step.
+
     Parameters:
         monkeypatch: The fixture that installs the stand-ins.
-        conversion: The label's ``DATA_CONVERSION_TYPE``.
+        conversion: The raw label's ``DATA_CONVERSION_TYPE``.
         raw: The raw product's values, all 100 when None.
         calibrated: The calibrated product's I/F, all 0.5 when None.
         moon_failure: Whether Io is a front candidate whose mask raises.
     """
     import oops.backplane
+    import util.star_photometry.cassini_iss_star_limits as star_limits
 
     shape = (5, 5)
     block = SimpleNamespace(noise=SimpleNamespace(marker=lambda: 0.0))
@@ -1800,10 +1805,12 @@ def _measure_cassini(
         seen['paths'].append(path)
         if path.endswith('_CALIB.IMG'):
             data = np.full(shape, 0.5) if calibrated is None else calibrated
-            return SimpleNamespace(
-                data=data, midtime=0.0, inst_config=block, dict={'DATA_CONVERSION_TYPE': conversion}
-            )
-        return SimpleNamespace(data=np.full(shape, 100) if raw is None else raw)
+            return SimpleNamespace(data=data, midtime=0.0, inst_config=block)
+        return SimpleNamespace(
+            data=np.full(shape, 100) if raw is None else raw,
+            dict={'DATA_CONVERSION_TYPE': conversion},
+            saturation_level=lambda: 1500.0,
+        )
 
     class Backplane(_MoonBackplane):
         def __init__(self, _obs: Any) -> None:
@@ -1832,6 +1839,7 @@ def _measure_cassini(
     monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
     monkeypatch.setattr(cassini_module, 'moon_candidates', candidates)
     monkeypatch.setattr(cassini_module, 'locate_disc_pixels', select)
+    monkeypatch.setattr(star_limits, 'read_lut', lambda _path: np.arange(256) * 16.0)
     frame = _frame(
         mission='COISS',
         camera='ISSNA',
@@ -1860,23 +1868,43 @@ def test_a_cassini_frames_moons_are_looked_up_from_cassini(
     assert seen['observer'] == 'CASSINI'
 
 
-def test_a_cassini_pixel_near_the_8_bit_full_scale_is_masked_with_its_neighbors(
+def test_a_cassini_12bit_pixel_at_the_saturation_level_is_masked_with_its_neighbors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A raw value of 254 in a ``TABLE`` frame masks the pixel and its four neighbors."""
+    """A raw 1500 DN, the frame's saturation level, masks the pixel and its four neighbors."""
     raw = np.full((5, 5), 100)
-    raw[2, 2] = 254
-    _, seen = _measure_cassini(monkeypatch, conversion='TABLE', raw=raw)
+    raw[2, 2] = 1500
+    _, seen = _measure_cassini(monkeypatch, conversion='12BIT', raw=raw)
     assert np.argwhere(seen['saturated']).tolist() == [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
 
 
-def test_a_cassini_pixel_below_the_12_bit_limit_is_kept(
+def test_a_cassini_12bit_pixel_below_the_saturation_level_is_kept(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A raw value of 3999 in a ``12BIT`` frame is not saturated."""
+    """A raw value of 1499 DN, below the frame's saturation level, is not saturated."""
     raw = np.full((5, 5), 100)
-    raw[2, 2] = 3999
+    raw[2, 2] = 1499
     _, seen = _measure_cassini(monkeypatch, conversion='12BIT', raw=raw)
+    assert not seen['saturated'].any()
+
+
+def test_a_cassini_table_code_that_decodes_to_the_saturation_level_is_masked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 8-bit code 94 of a ``TABLE`` frame decodes to 1504 DN, over the frame's level."""
+    raw = np.full((5, 5), 10)
+    raw[2, 2] = 94
+    _, seen = _measure_cassini(monkeypatch, conversion='TABLE', raw=raw)
+    assert seen['saturated'][2, 2]
+
+
+def test_a_cassini_table_code_that_decodes_below_the_saturation_level_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 8-bit code 93 of a ``TABLE`` frame decodes to 1488 DN, under the frame's level."""
+    raw = np.full((5, 5), 10)
+    raw[2, 2] = 93
+    _, seen = _measure_cassini(monkeypatch, conversion='TABLE', raw=raw)
     assert not seen['saturated'].any()
 
 

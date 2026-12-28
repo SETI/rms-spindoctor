@@ -13,8 +13,13 @@ of reaching the full scale.  Its saturated pixels cannot be found, and
 :func:`read_cassini_frames` leaves it out, as the star photometry leaves it out.
 
 :func:`measure_cassini_frame` reads the calibrated product through ``ObsCassiniISS``.  It
-takes the saturated pixels from the raw product, whose values are 8-bit when the label's
-``DATA_CONVERSION_TYPE`` is ``TABLE`` and 12-bit when it is ``12BIT``.
+takes the saturated pixels from the raw product, in 12-bit DN: a ``12BIT`` frame as stored,
+and a ``TABLE`` frame through the inverse of the camera's 12-to-8-bit lookup table, which
+the calibration volume publishes.  A pixel is saturated at the frame's saturation level,
+which depends on the camera, the gain state, and the readout mode
+(``ObsCassiniISS.saturation_level``).  In a full frame at 95 electrons per DN the full well
+fills below the 12-bit ceiling, at 1,500 DN in the narrow angle camera and 1,150 DN in the
+wide angle camera.  At the other gain states the level is the 12-bit ceiling, 4,095 DN.
 """
 
 from __future__ import annotations
@@ -44,10 +49,6 @@ _VOLUME_SET = 'COISS_1xxx'
 _VOLUMES = [f'COISS_{number}' for number in range(1001, 1008)]
 _FRAME_PX = 1024
 _OBSERVER = 'CASSINI'
-# The raw value from which a pixel counts as saturated, by the label's data conversion:
-# within one step of the 8-bit full scale, or within 95 DN of the 12-bit one, as in the
-# Cassini frames of Saturn's curves.
-_SATURATED_DN = {'TABLE': 254, '12BIT': 4000}
 _INDEX_COLUMNS = [
     'FILE_SPECIFICATION_NAME',
     'INSTRUMENT_ID',
@@ -160,8 +161,8 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     The frame's calibrated product, in I/F, is read through ``ObsCassiniISS``.  The
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
     Pixels are masked where a moon could cover the disc or shadow it, and where the raw
-    product is at or near the camera's full scale (:data:`_SATURATED_DN`, dilated by one
-    pixel).  The pixels at the camera block's missing-data marker, 0 in the calibrated
+    product, in 12-bit DN, is at or above the frame's saturation level, dilated by one
+    pixel.  The pixels at the camera block's missing-data marker, 0 in the calibrated
     product, are passed to the measurement as missing.
 
     Parameters:
@@ -173,13 +174,13 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         candidate moon cannot be calculated.
     """
     from oops.backplane import Backplane
+    from util.star_photometry.cassini_iss_star_limits import LUT_PATH, decode_raw, read_lut
 
     from spindoctor.obs import ObsCassiniISS
 
     raw_path = volumes / frame.product
     calib_path = volumes.parent / 'calibrated' / frame.product.replace('.IMG', '_CALIB.IMG')
     obs = ObsCassiniISS.from_file(str(calib_path))
-    conversion = str(obs.dict['DATA_CONVERSION_TYPE']).strip()
     iof = np.asarray(obs.data, dtype=float)
     backplane = Backplane(obs)
     body = frame.body
@@ -198,8 +199,11 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
             moons_failed=tuple(failed),
         )
     raw = ObsCassiniISS.from_file(str(raw_path))
-    limit = _SATURATED_DN[conversion]
-    saturated = binary_dilation(np.asarray(raw.data) >= limit, iterations=1)
+    conversion = str(raw.dict['DATA_CONVERSION_TYPE']).strip()
+    dn = decode_raw(np.asarray(raw.data), conversion, read_lut(volumes.parent / LUT_PATH))
+    level = raw.saturation_level()
+    assert level is not None  # The raw Cassini camera blocks give a saturation level.
+    saturated = binary_dilation(dn >= level, iterations=1)
     pixels = locate_disc_pixels(
         iof,
         disc,
