@@ -4,6 +4,7 @@ import dataclasses
 import math
 from collections.abc import Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import host_cassini
@@ -1116,3 +1117,57 @@ def test_a_cassini_frame_reporting_no_gain_gives_a_twin_no_gain_state() -> None:
     settings = _star_obs(gain_mode=None).twin_frame_settings()
     assert settings.filter_name == 'CL1+CL2'
     assert settings.gain_state is None
+
+
+_CALIB = '/holdings/calibrated/COISS_2xxx/COISS_2009/data/1486900812/N1486991973_1_CALIB.IMG'
+_RAW = '/holdings/volumes/COISS_2xxx/COISS_2009/data/1486900812/N1486991973_1.IMG'
+
+
+@pytest.fixture
+def opened_raw(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The paths of the raw products opened, which read DN 254, 255, 4094, and 4095."""
+    paths: list[str] = []
+
+    def vicar_image(path: Any) -> Any:
+        paths.append(str(path))
+        return SimpleNamespace(data_2d=np.array([[254, 255], [4094, 4095]]))
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    return paths
+
+
+def test_the_raw_product_lies_beside_the_calibrated_one(opened_raw: list[str]) -> None:
+    """The raw product is under volumes/, with _CALIB dropped from its name."""
+    obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE')
+    assert opened_raw == [_RAW]
+
+
+@pytest.mark.parametrize(
+    ('conversion', 'clipped'),
+    [('TABLE', [[False, True], [True, True]]), ('12BIT', [[False, False], [False, True]])],
+    ids=['table', '12-bit'],
+)
+def test_the_full_scale_follows_the_conversion_type(
+    opened_raw: list[str], conversion: str, clipped: list[list[bool]]
+) -> None:
+    """A table frame clips at DN 255 and a 12-bit frame at DN 4095."""
+    mask = obstcoiss.cassini_clipped_pixels(_CALIB, conversion)
+    assert mask is not None
+    np.testing.assert_array_equal(mask, np.array(clipped))
+
+
+def test_a_calibrated_frame_takes_its_clipped_pixels_from_its_raw_product(
+    opened_raw: list[str],
+) -> None:
+    """A calibrated frame's clipped pixels are its table frame's raw pixels at DN 255."""
+    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
+    mask = obs.clipped_pixels()
+    assert mask is not None
+    np.testing.assert_array_equal(mask, np.array([[False, True], [True, True]]))
+
+
+def test_a_raw_frame_has_no_clipped_pixels_from_another_product(opened_raw: list[str]) -> None:
+    """A raw product records its own clipping, so no other product is read."""
+    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_RAW)
+    assert obs.clipped_pixels() is None
+    assert opened_raw == []

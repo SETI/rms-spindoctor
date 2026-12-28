@@ -6,6 +6,7 @@ from typing import Any
 
 import host_cassini
 import numpy as np
+import vicar
 from filecache import FCPath
 from oops.host import is_pds3_null
 
@@ -28,6 +29,15 @@ mode (0 to 3): the nominal electrons per DN the label's ``GAIN_MODE_ID`` gives."
 _READOUT_MODES = frozenset({'FULL', 'SUM2', 'SUM4'})
 """The readout modes the label's ``INSTRUMENT_MODE_ID`` gives: a full frame, or one summed
 2x2 or 4x4 on the chip."""
+
+# The raw product's full scale, by the label's DATA_CONVERSION_TYPE.  A frame sent
+# through the 12-to-8-bit table tops out at the table's last entry.  At 12 and 29 e-/DN
+# the cameras clip at the ADC limit in every readout mode, but a full frame at 95 e-/DN
+# fills its full well first, near 1,650 DN on the NAC and 1,424 DN on the WAC (#854), so
+# a disc clipped there plateaus lower and is not caught.  On 2026-11-22 no NAC or WAC
+# limb disc whose highest DN fell short of these levels had more than 4 pixels at that
+# DN, so none plateaus there.
+_RAW_FULL_SCALE_DN = {'12BIT': 4095, 'TABLE': 255}
 
 _SCLK_TICK_DIGITS = 3
 """Digits in the tick field of a spacecraft clock count as an image label writes it."""
@@ -155,6 +165,37 @@ _IMAGE_NAME_VERSION = re.compile(r'^[NW]\d{10}_(\d+)(?:_|\.|$)', re.IGNORECASE)
 ``N1521598221_1.IMG`` and ``N1521598221_1_CALIB.IMG`` both state ``1``, so a raw file and
 its calibrated counterpart publish the same version.
 """
+
+
+def cassini_clipped_pixels(image_path: Any, conversion: str | None) -> NDArrayBoolType | None:
+    """Which pixels of a calibrated Cassini ISS frame read full scale in its raw product.
+
+    The raw product lies under ``volumes/`` where the calibrated one lies under
+    ``calibrated/``, with ``_CALIB`` dropped from its name.  Its full scale is 4095 for a
+    12-bit frame and 255 for a frame sent through the 12-to-8-bit table.
+
+    Parameters:
+        image_path: The calibrated product's path (``..._CALIB.IMG``), as an
+            :class:`~filecache.FCPath` or a string.
+        conversion: The frame's ``DATA_CONVERSION_TYPE``.
+
+    Returns:
+        A mask in the frame's shape, or None when the product is not a calibrated one
+        or its conversion type has no single full scale.
+    """
+    path = FCPath(image_path)
+    full_scale = _RAW_FULL_SCALE_DN.get(str(conversion))
+    if '_CALIB' not in path.name or full_scale is None:
+        return None
+    # Built from the path's own parents so the raw path keeps its file cache and URL
+    # translators.  The topmost calibrated/ directory becomes volumes/.
+    raw_dir = path.parent
+    calibrated = [p for p in path.parent.parents if p.name == 'calibrated']
+    if calibrated:
+        raw_dir = calibrated[-1].parent / 'volumes' / path.parent.relative_to(calibrated[-1])
+    raw_path = raw_dir / path.name.replace('_CALIB', '')
+    raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
+    return np.asarray(raw >= full_scale, dtype=bool)
 
 
 def _version_number(image_name: str) -> int | None:
@@ -519,6 +560,15 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             mask[:, margin_u : margin_u + count] = False
             mask[:, margin_u + width - count : margin_u + width] = False
         return mask
+
+    def clipped_pixels(self) -> NDArrayBoolType | None:
+        """The pixels of a calibrated frame that read full scale in its raw product.
+
+        Returns:
+            The mask :func:`cassini_clipped_pixels` gives for the frame's image and its
+            label's ``DATA_CONVERSION_TYPE``, or None for a raw product.
+        """
+        return cassini_clipped_pixels(self.image_url, self.dict.get('DATA_CONVERSION_TYPE'))
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The frame's filter pair, joined by ``+``, and its gain state number.

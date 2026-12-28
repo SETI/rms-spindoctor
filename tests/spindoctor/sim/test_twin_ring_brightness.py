@@ -179,11 +179,13 @@ def _measure(
     every_rings: np.ndarray[Any, Any] | None = None,
     light_time_s: float = 0.0,
     light_times: list[float] | None = None,
+    clipped: np.ndarray[Any, Any] | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
     The detector is a CCD of unit gain whose full well is ``full_well_dn`` and whose ADC
     ceiling is ``model_clip_dn``; the real frame's own level is ``real_clip_dn``.  The
+    pixels clipped as recorded by the frame's raw product are ``clipped``, or None.  The
     drawing without rings is ``without_rings``, or blank sky; the drawing without bodies
     is blank sky, which holds ``sky_level`` everywhere.  A drawing of every region is
     ``every_rings`` when given, and ``with_rings`` otherwise.  The light time each request
@@ -256,6 +258,7 @@ def _measure(
         data=real,
         data_shape_vu=real.shape,
         saturation_level=lambda: real_clip_dn,
+        clipped_pixels=lambda: clipped,
         inst_config=SimpleNamespace(noise=SimpleNamespace(marker=lambda: marker)),
     )
     return measure_ring_factors(
@@ -299,6 +302,17 @@ def test_a_real_plateau_below_the_adc_ceiling_is_left_out(monkeypatch: pytest.Mo
     real = np.minimum(0.5 * true_model, 50.0)
     result = _measure(
         monkeypatch, with_rings=true_model, real=real, model_clip_dn=4095.0, real_clip_dn=50.0
+    )
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
+
+
+def test_a_plateau_clipped_in_the_raw_product_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pixels clipped in the raw product leave the fit, though they lie below every level."""
+    true_model = _ring_frame(60.0)
+    true_model[:, :50] = 400.0
+    real = np.minimum(0.5 * true_model, 150.0)
+    result = _measure(
+        monkeypatch, with_rings=true_model, real=real, model_clip_dn=4095.0, clipped=real >= 150.0
     )
     assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
 

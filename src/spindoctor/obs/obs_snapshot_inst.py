@@ -13,7 +13,7 @@ from starcat import StarCatalog
 from spindoctor.config import Config
 from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.support import star_catalogs
-from spindoctor.support.types import PathLike
+from spindoctor.support.types import NDArrayBoolType, PathLike
 
 from .obs_inst import ObsInst
 from .obs_snapshot import ObsSnapshot
@@ -154,6 +154,19 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
     # sets it; a manual-navigation library entry is operator truth for the real pixels,
     # which a twin does not hold.
     is_sim_twin: bool = False
+
+    def clipped_pixels(self) -> NDArrayBoolType | None:
+        """The pixels clipped by the camera, when a product other than this one records them.
+
+        A calibrated product rescales every pixel, so its clipped pixels do not share one
+        level.  The raw product it came from marks them at its full scale.
+
+        Returns:
+            A mask in the frame's shape, or None when no other product records the
+            clipping.  This default returns None.  Cassini ISS overrides it for its
+            calibrated products.
+        """
+        return None
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The filter and gain state that a simulated twin of this frame states.

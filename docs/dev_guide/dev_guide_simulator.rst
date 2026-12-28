@@ -6892,7 +6892,13 @@ The clip levels are in the frame's own units:
   is in I/F.
 - A raw-DN real frame clips at the level for its own readout mode and gain state, when the
   camera gives one.
-- A calibrated real frame has no fixed level of its own. It clips where the model does.
+- A calibrated real frame whose raw product records its clipped pixels takes them from
+  there (``ObsSnapshotInst.clipped_pixels``). Cassini ISS gives them for its calibrated
+  products (``ObsCassiniISS.clipped_pixels``). The real calibration and downlink can put
+  a clipped plateau below the model's calibrated ceiling, so the model's level would let
+  it into the fit.
+- Any other calibrated real frame has no fixed level of its own. It clips where the model
+  does.
 
 The margin is 3 pixels when the frame's navigation record gives the pointing error, and 25
 pixels when it does not. Every margin is a Euclidean distance. A mask grown or shrunk by
@@ -6929,7 +6935,7 @@ either.
   and the structure within the region does not show it.
 - A region that clips in the model at a factor of 1 keeps only its pixels below the clip.
   Those are its dimmest pixels, and its factor rests on them. The A ring of
-  ``N1486991973`` clips over most of its pixels, and its factor is measured on 1,614.
+  ``N1486991973`` clips over most of its pixels, and its factor is measured on 878.
 
 **Measured factors.** The table gives the factors measured on the library's six ring
 frames, with the clean pixels for each. Each frame is measured with its verified offset
@@ -6948,8 +6954,8 @@ from the image library planted, as the generator plants the offset of a navigati
      - 254,832
    * - ``N1486991973``
      - A
-     - 1.20
-     - 1,614
+     - 0.97
+     - 878
    * - ``N1747232897``
      - B
      - 0.39

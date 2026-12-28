@@ -26,8 +26,8 @@ shouldn't stop the whole match.
 It also says which pixels of a calibrated frame the camera clipped. Calibration
 rescales every pixel, so a clipped disc no longer reads one exact level, but the raw
 product beside it still does: 4095 for a 12-bit frame and 255 for a frame sent through
-the table. The raw product lies under ``volumes/`` where the calibrated one lies under
-``calibrated/``, with ``_CALIB`` dropped from its name.
+the table. :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels` reads
+the raw product, which a twin's ring brightness fit reads too.
 
 It gives the radii the real limbs' silhouettes are measured against for the
 mid-sized moons. The Cassini kernels the frames load give older radii than the IAU's,
@@ -48,28 +48,15 @@ from __future__ import annotations
 import warnings
 from typing import Any
 
-import numpy as np
-import vicar
-from filecache import FCPath
 from util.sim_realism.sim_realism_support import FrameSettings, register_frame_settings_reader
 
+from spindoctor.obs.obs_inst_cassini_iss import cassini_clipped_pixels
 from spindoctor.sim.instruments.resolvers import canonical_filter, cataloged_filters
-from spindoctor.support.types import NDArrayBoolType
 
 __all__ = [
     'IAU_MOON_RADII_KM',
-    'cassini_clipped_pixels',
     'cassini_frame_settings',
 ]
-
-# The raw product's full scale, by the label's DATA_CONVERSION_TYPE.  A frame sent
-# through the 12-to-8-bit table tops out at the table's last entry.  At 12 and 29 e-/DN
-# the cameras clip at the ADC limit in every readout mode, but a full frame at 95 e-/DN
-# fills its full well first, near 1,650 DN on the NAC and 1,424 DN on the WAC (#854), so
-# a disc clipped there plateaus lower and is not caught.  On 2026-11-22 no NAC or WAC
-# limb disc whose highest DN fell short of these levels had more than 4 pixels at that
-# DN, so none plateaus there.
-_RAW_FULL_SCALE_DN = {'12BIT': 4095, 'TABLE': 255}
 
 # The radii (a, b, c) in km of the mid-sized moons from NAIF's pck00010.tpc and
 # pck00011.tpc, the IAU values from Thomas (2010, Icarus 208, 395-401).  The frames load
@@ -87,33 +74,6 @@ IAU_MOON_RADII_KM: dict[str, tuple[float, float, float]] = {
     'RHEA': (765.0, 763.1, 762.4),
 }
 """Radii in km, longest first, of the moons whose real silhouettes take the IAU values."""
-
-
-def cassini_clipped_pixels(image_path: Any, conversion: str | None) -> NDArrayBoolType | None:
-    """Which pixels of a calibrated Cassini ISS frame read full scale in its raw product.
-
-    Parameters:
-        image_path: The calibrated product's path (``..._CALIB.IMG``), as an
-            :class:`~filecache.FCPath` or a string.
-        conversion: The frame's ``DATA_CONVERSION_TYPE``.
-
-    Returns:
-        A mask in the frame's shape, or None when the product is not a calibrated one
-        or its conversion type has no single full scale.
-    """
-    path = FCPath(image_path)
-    full_scale = _RAW_FULL_SCALE_DN.get(str(conversion))
-    if '_CALIB' not in path.name or full_scale is None:
-        return None
-    # Built from the path's own parents so the raw path keeps its file cache and URL
-    # translators.  The topmost calibrated/ directory becomes volumes/.
-    raw_dir = path.parent
-    calibrated = [p for p in path.parent.parents if p.name == 'calibrated']
-    if calibrated:
-        raw_dir = calibrated[-1].parent / 'volumes' / path.parent.relative_to(calibrated[-1])
-    raw_path = raw_dir / path.name.replace('_CALIB', '')
-    raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
-    return np.asarray(raw >= full_scale, dtype=bool)
 
 
 def cassini_frame_settings(
@@ -135,8 +95,8 @@ def cassini_frame_settings(
         its matched scene renders at the nominal scale); the quantization is
         ``'sqrt_lut'`` for a frame downlinked through the 12-to-8-bit table, else
         None; the compression is lossy when the label says so; the clipped pixels are
-        those :func:`cassini_clipped_pixels` gives; and the silhouette radii are
-        :data:`IAU_MOON_RADII_KM`.
+        those :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels`
+        gives; and the silhouette radii are :data:`IAU_MOON_RADII_KM`.
     """
     filter_name: str | None = f'{obs.filter1}+{obs.filter2}'
     if canonical_filter(instrument, str(filter_name)) not in cataloged_filters(instrument):
