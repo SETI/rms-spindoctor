@@ -46,6 +46,7 @@ from spindoctor.sim.twin import (
     sim_instrument_for_camera,
     sun_angles_deg,
 )
+from spindoctor.sim.twin_rings import load_saturn_tau
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
 _PLANTED_OFFSET = (5.0, -3.0)
@@ -1194,13 +1195,21 @@ def test_a_frame_of_an_unmeasured_filter_has_no_twin(monkeypatch: pytest.MonkeyP
 
 
 def _stub_saturn_twin(
-    monkeypatch: pytest.MonkeyPatch, *, light_time_s: float = 0.0
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    light_time_s: float = 0.0,
+    view_km: tuple[float, float] = (100000.0, 101000.0),
+    shadow_km: tuple[float, ...] = (),
 ) -> SimpleNamespace:
-    """Stub a Voyager frame of Saturn whose rings span 100,000 to 101,000 km.
+    """Stub a Voyager frame of Saturn and its rings.
 
     Parameters:
         monkeypatch: The fixture that stubs the twin's geometry.
         light_time_s: The ring plane's light time, in seconds.
+        view_km: The innermost and outermost ring-plane radius in view, in km.  The
+            default is 100,000 to 101,000 km.
+        shadow_km: The radii at which the sunlight reaching Saturn's visible surface
+            crosses the ring plane, in km.  The default is an empty tuple.
 
     Returns:
         The stub observation.
@@ -1234,9 +1243,8 @@ def _stub_saturn_twin(
         twin, 'ring_planet_entry', lambda entry, plane, **_kw: {**entry, 'center_v': 99.0}
     )
     monkeypatch.setattr(twin, 'ring_system_entry', lambda plane: {'planet': 'SATURN'})
-    monkeypatch.setattr(
-        twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0, 101000.0])
-    )
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array(view_km))
+    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array(shadow_km))
     return SimpleNamespace(
         data_shape_vu=(800, 800),
         texp=1.0,
@@ -1277,3 +1285,30 @@ def test_a_ring_twins_orbits_turn_to_the_lights_departure_from_the_rings(
         'SATURN', time=0.0, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, config=DEFAULT_CONFIG
     )
     assert scene['ring_epoch'] == pytest.approx(catalog.ring_epoch + 4.0, abs=1e-6)
+
+
+def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A view of 74,500 to 81,500 km whose sunlight crosses near 91,000 km keeps that depth."""
+    obs = _stub_saturn_twin(
+        monkeypatch, view_km=(74500.0, 81500.0), shadow_km=(90900.0, 91000.0, 91100.0)
+    )
+    scene = build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+        ring_factors={'C': 1.0},
+    ).scene
+    sheets = [
+        feature
+        for feature in scene['ring_system']['features']
+        if feature['name'].startswith('SHEET-C')
+    ]
+    base = sheets[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
+    levels = np.sum([[point['level'] for point in sheet['profile']] for sheet in sheets], axis=0)
+    profile = load_saturn_tau()
+    assert np.interp(91000.0, radii, levels, right=0.0) == pytest.approx(
+        np.interp(91000.0, profile.radius_km, profile.tau), rel=1e-3
+    )

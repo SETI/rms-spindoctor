@@ -6754,10 +6754,14 @@ same radii, called sheets (``ring_features_for_view``):
 
 A region whose albedo varies by less than 1e-4 is drawn as one sheet. A sheet covers the
 part of its region inside the view's radii, widened by a quarter of the view's radial span
-plus 200 km. The view's radii are those of the samples taken every 16 pixels. The twin
-leaves a sheet out when the table is zero across it. It also leaves a sheet out when the
-sheet's span holds fewer than two distinct radii at four decimals, the precision of the
-written profile.
+plus 200 km. The view's radii are those of the samples taken every 16 pixels. When the
+planet's sunlit surface is in view, the sunlight reaching it crosses the ring plane at
+radii that can lie outside the view, and the rings there cast their shadow on the planet.
+The same samples give these crossings (``ring_shadow_radii``), and a sheet then covers its
+region from the widened view out to the crossings, widened by a quarter of their radial
+span plus 200 km. The catalog's features cover the same radii. The twin leaves a sheet out
+when the table is zero across it. It also leaves a sheet out when the sheet's span holds
+fewer than two distinct radii at four decimals, the precision of the written profile.
 
 The A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, modes
 included, so that edge lies where the navigator predicts it. The table is blurred across

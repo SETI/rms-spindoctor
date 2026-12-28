@@ -229,6 +229,42 @@ def ring_radii_in_view(
     return result
 
 
+def ring_shadow_radii(
+    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
+) -> NDArrayFloatType:
+    """Where the sunlight reaching the planet's visible, lit surface crosses its ring plane.
+
+    The rings' shadow on the planet is cast by the rings at these radii, which can lie
+    outside the radii in view.
+
+    Parameters:
+        obs: The real observation.
+        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
+            footprint moves with it.
+
+    Returns:
+        The ring-plane radius, in km, at which the ray toward the Sun crosses the ring
+        plane, for each pixel of the coarse grid of :func:`ring_radii_in_view` that sees
+        the planet's sunlit surface from the side of the ring plane away from the Sun.
+        The array is empty when no such pixel exists, the frame has no closest planet, or
+        oops lacks a ring plane for it.
+    """
+    planet = obs.closest_planet
+    ring_key = None if planet is None else obs.oops_ring_key(planet)
+    if planet is None or ring_key is None or not obs.has_oops_rings:
+        return np.empty(0)
+    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
+    surface = obs.oops_surface_key(planet.upper())
+    radius = backplane.ring_shadow_radius(surface, ring_key)
+    values = np.asarray(radius.vals, dtype=np.float64)
+    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
+    valid &= np.broadcast_to(
+        np.asarray(backplane.where_sunward(surface).vals, dtype=bool), values.shape
+    )
+    result: NDArrayFloatType = values[valid]
+    return result
+
+
 # The outer radius, in km, of the rings of each planet whose rings the twin cannot draw.
 # The radii are oops's limits: of Jupiter's main ring, of Uranus's mu ring (the outermost
 # Uranian ring held by oops), and of Neptune's Adams ring.  The rings are taken to start
@@ -905,6 +941,9 @@ def build_twin_scene(
                 )
             else:
                 factors = dict(ring_factors)
+            # The rings' shadow on the planet needs the rings where the sunlight crosses
+            # them on its way to the planet's visible surface.
+            crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
             rings = ring_features_for_view(
                 time=float(obs.midtime),
                 radii_km=view_km,
@@ -912,6 +951,9 @@ def build_twin_scene(
                 config=config,
                 catalog_longitude_deg=plane.catalog_longitude_deg,
                 light_time_s=plane.light_time_s,
+                shadow_radii_km=(
+                    (float(crossings.min()), float(crossings.max())) if crossings.size else None
+                ),
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features

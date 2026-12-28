@@ -919,6 +919,7 @@ def ring_features_for_view(
     config: Config,
     catalog_longitude_deg: float = 0.0,
     light_time_s: float = 0.0,
+    shadow_radii_km: tuple[float, float] | None = None,
 ) -> RingFeatures:
     """The ring features of a twin of Saturn's rings: region sheets and catalog features.
 
@@ -939,7 +940,8 @@ def ring_features_for_view(
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
         radii_km: The innermost and outermost ring-plane radius of the view, in km.  The
-            features are cut to this span, widened by a margin.
+            features are cut to this span, widened by a margin, and to
+            ``shadow_radii_km``.  The notes name only the features in the widened view.
         factors: The brightness factor of each region to draw, by region name.  A factor
             scales the region's albedo profile.
         config: The configuration holding the ring catalog.
@@ -951,6 +953,11 @@ def ring_features_for_view(
             scene's time less that epoch then advances the catalog's orbits to the light's
             departure from the rings.  The scene's time picks the dated features.  The
             default is 0.
+        shadow_radii_km: The innermost and outermost ring-plane radius, in km, at which
+            the sunlight reaching the planet's visible surface crosses the ring plane, or
+            None, the default, when the planet is not in view.  The features cover the
+            radii from the widened view to this span, widened by a quarter of its width
+            plus 200 km, so that the rings cast their shadow on the planet.
 
     Returns:
         The features, the scene's ring epoch, the notes, and the regions that shape the
@@ -964,6 +971,15 @@ def ring_features_for_view(
         max(PROFILE_RADII_KM[0], radii_km[0] - margin),
         min(PROFILE_RADII_KM[1], radii_km[1] + margin),
     )
+    # The span the features cover: from the view's to the one in which the sunlight
+    # reaching the planet crosses the rings, each widened by its margin.
+    covered = wanted
+    if shadow_radii_km is not None:
+        shadow_margin = 0.25 * (shadow_radii_km[1] - shadow_radii_km[0]) + 200.0
+        covered = (
+            max(PROFILE_RADII_KM[0], min(wanted[0], shadow_radii_km[0] - shadow_margin)),
+            min(PROFILE_RADII_KM[1], max(wanted[1], shadow_radii_km[1] + shadow_margin)),
+        )
     catalog = catalog_ring_features(
         'SATURN',
         time=time,
@@ -971,7 +987,7 @@ def ring_features_for_view(
         gap_tau=1.0,
         edge_tau=1.0,
         navigable=False,
-        radii_km=(wanted[0] - 500.0, wanted[1] + 500.0),
+        radii_km=(covered[0] - 500.0, covered[1] + 500.0),
         config=config,
     )
     catalog_features = [dict(feature) for feature in catalog.features]
@@ -1020,16 +1036,16 @@ def ring_features_for_view(
         if region == 'A' and anchor is not None:
             orbit = dict(anchor['orbit'])
             region_low = float(orbit['a_km'])
-            shared_low = region_low >= wanted[0]
+            shared_low = region_low >= covered[0]
         elif region == 'CD' and anchor is not None:
             # The Cassini Division's sheet ends where the A ring's starts, on the
             # catalog's radius, so every radius between them has an optical depth.
             # Each sheet takes its own side's depth there, so the step is on that radius
             # though it falls between two table samples.
             region_high = float(anchor['orbit']['a_km'])
-            shared_high = region_high <= wanted[1]
-        low = max(region_low, wanted[0])
-        high = min(region_high, wanted[1])
+            shared_high = region_high <= covered[1]
+        low = max(region_low, covered[0])
+        high = min(region_high, covered[1])
         if low >= high:
             continue
         if not orbit:
