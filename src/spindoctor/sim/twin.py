@@ -10,8 +10,9 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 (see :mod:`spindoctor.sim.twin_stars`), the stars fainter than the catalog's limit as a
 ``sky_counts`` block, each body on the detector, and the Sun.  For Saturn it also holds
 the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured
-on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  A twin does not draw
-every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the twin,
+on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  When no main ring is in
+view and the rings shadow the planet's lit surface, the twin draws them for that shadow
+alone, at the packaged albedo.  A twin does not draw every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the twin,
 and any planet whose rings cannot be drawn, so the run log shows that the twin of a
 ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
 of its radii, and the twin's notes record that.
@@ -310,7 +311,8 @@ def other_rings_in_view(
 def ring_planet(
     obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
 ) -> str | None:
-    """The planet whose rings are drawn in the twin, when its drawable rings are in view.
+    """The planet whose rings are drawn in the twin, when its drawable rings or their shadow
+    are in view.
 
     The drawable rings of Saturn are its main ring regions, the radii covered by the
     stored optical-depth profile.  The navigation catalog's own radii do not enter.
@@ -324,8 +326,9 @@ def ring_planet(
         The planet's name in upper case, or None.  The name is returned when three things
         hold.  A ring optical-depth profile is stored for the planet, which is true of
         Saturn alone.  The configuration holds the planet's ring catalog, the source of
-        the drawn gaps and ringlets.  A sampled pixel looks at a drawable part of the
-        rings.
+        the drawn gaps and ringlets.  A sampled pixel sees a drawable part of the rings
+        (:func:`ring_radii_in_view`), or the sunlight reaching a sampled pixel's lit
+        surface of the planet crosses a drawable part (:func:`ring_shadow_radii`).
     """
     planet = obs.closest_planet
     if (
@@ -334,10 +337,18 @@ def ring_planet(
         or planet.upper() not in config.sky.rings.ring_features
     ):
         return None
+    if _drawable(ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)):
+        return planet.upper()
+    if _drawable(ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)):
+        return planet.upper()
+    return None
+
+
+def _drawable(radii_km: NDArrayFloatType) -> bool:
+    """Whether any of the ring-plane radii, in km, lies in a main ring region of Saturn."""
     low = min(inner for inner, _outer in SATURN_RING_REGIONS.values())
     high = max(outer for _inner, outer in SATURN_RING_REGIONS.values())
-    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
-    return planet.upper() if bool(((values >= low) & (values < high)).any()) else None
+    return bool(((radii_km >= low) & (radii_km < high)).any())
 
 
 def body_orientation_deg(
@@ -926,8 +937,30 @@ def build_twin_scene(
         if plane is not None:
             scene['ring_system'] = ring_system_entry(plane)
             radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
-            view_km = (float(radii.min()), float(radii.max()))
-            if ring_factors is None:
+            # The rings' shadow on the planet needs the rings where the sunlight crosses
+            # them on its way to the planet's visible surface.
+            crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
+            shadow_km = (
+                (float(crossings.min()), float(crossings.max())) if crossings.size else None
+            )
+            in_view = _drawable(radii)
+            if in_view:
+                view_km = (float(radii.min()), float(radii.max()))
+            else:
+                # No drawable ring is in view, so the rings are drawn for their shadow
+                # alone (ring_planet), and the view is the shadow's span.
+                assert shadow_km is not None
+                view_km = shadow_km
+            if not in_view and ring_factors is None:
+                # A region out of view needs no measured factor: its light does not reach
+                # the frame, and its shadow depends on its optical depth alone.  A factor
+                # of 1 draws the packaged albedo.
+                factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)
+                notes.append(
+                    f'no drawable ring of {plane.planet} is in view, and the rings are drawn '
+                    'at their packaged albedo for their shadow on the planet alone'
+                )
+            elif ring_factors is None:
                 brightness = measure_ring_factors(
                     obs,
                     scene,
@@ -949,9 +982,6 @@ def build_twin_scene(
                 )
             else:
                 factors = dict(ring_factors)
-            # The rings' shadow on the planet needs the rings where the sunlight crosses
-            # them on its way to the planet's visible surface.
-            crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
             rings = ring_features_for_view(
                 time=float(obs.midtime),
                 radii_km=view_km,
@@ -959,9 +989,7 @@ def build_twin_scene(
                 config=config,
                 catalog_longitude_deg=plane.catalog_longitude_deg,
                 light_time_s=plane.light_time_s,
-                shadow_radii_km=(
-                    (float(crossings.min()), float(crossings.max())) if crossings.size else None
-                ),
+                shadow_radii_km=shadow_km,
             )
             if rings.features:
                 scene['ring_system']['features'] = rings.features

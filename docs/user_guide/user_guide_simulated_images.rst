@@ -110,6 +110,10 @@ brighter than the brightness measured on its other pixels. Every region is left 
 the camera kept only part of each pixel's value, so that the pixels do not follow the
 light.
 
+The twin of a close-up of Saturn draws the rings' shadow on the planet when no ring is in
+view. The rings are then drawn at the table's brightness, out of the frame, for their
+shadow alone.
+
 The twin also leaves out the D ring, the F, G, and E rings, and the rings of Jupiter,
 Uranus, and Neptune. The run log lists each omitted part of the rings in view, with the
 reason.

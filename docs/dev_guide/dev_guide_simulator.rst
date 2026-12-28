@@ -6619,6 +6619,9 @@ hidden points, which lie on the plane all the same.
   the configuration holds Saturn's ring catalog, because it draws the catalog's gaps and
   ringlets. Without the catalog, the twin does not draw the rings, and the list of
   omissions has a line for each region in view with that reason.
+- When no sample sees the main rings, the twin still draws them if the sunlight reaching
+  the planet's lit surface in a sample crosses that span (see *Region sheets* below). The
+  rings are then drawn for their shadow on the planet alone.
 - Another planet's rings are in view when a sample that does not look at the planet lies
   on the ring plane inside oops's limit of the outermost ring. That ring is Jupiter's main
   ring, Uranus's mu ring, or Neptune's Adams ring. The test is the same whether or not the
@@ -6772,7 +6775,18 @@ planet's sunlit surface is in view, the sunlight reaching it crosses the ring pl
 radii that can lie outside the view, and the rings there cast their shadow on the planet.
 The same samples give these crossings (``ring_shadow_radii``), and a sheet then covers its
 region from the widened view out to the crossings, widened by a quarter of their radial
-span plus 200 km. The catalog's features cover the same radii. The twin leaves a sheet out
+span plus 200 km. The catalog's features cover the same radii.
+
+When no sample sees the main rings, the crossings alone set the radii covered, and the
+generator measures nothing. Every region then takes a factor of 1, the table's albedo as it
+is. A region out of view needs no measured factor: its light does not reach the frame, and
+its shadow depends on its optical depth alone. A note in the generator's output says that
+the rings are drawn for their shadow alone. On ``N1485648039``, which shows Saturn's
+northern hemisphere with no main ring in view, the sunlight reaching the lit surface
+crosses the rings from 97,000 to 141,000 km. An integration test renders the twin with and
+without its rings. Over the planet's lit pixels, the median ratio of the two is 0.22.
+When a main ring is in view, only the regions with a factor are drawn. The shadow of a
+region out of view is then left out. The twin leaves a sheet out
 when the table is zero across it. It also leaves a sheet out when the sheet's span holds
 fewer than two distinct radii at four decimals, the precision of the written profile.
 

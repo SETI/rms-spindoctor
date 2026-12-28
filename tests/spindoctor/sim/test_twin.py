@@ -1308,7 +1308,7 @@ def _stub_saturn_twin(
     monkeypatch: pytest.MonkeyPatch,
     *,
     light_time_s: float = 0.0,
-    view_km: tuple[float, float] = (100000.0, 101000.0),
+    view_km: tuple[float, ...] = (100000.0, 101000.0),
     shadow_km: tuple[float, ...] = (),
 ) -> SimpleNamespace:
     """Stub a Voyager frame of Saturn and its rings.
@@ -1316,8 +1316,8 @@ def _stub_saturn_twin(
     Parameters:
         monkeypatch: The fixture that stubs the twin's geometry.
         light_time_s: The ring plane's light time, in seconds.
-        view_km: The innermost and outermost ring-plane radius in view, in km.  The
-            default is 100,000 to 101,000 km.
+        view_km: The ring-plane radii in view, in km.  The default is 100,000 and
+            101,000 km.
         shadow_km: The radii at which the sunlight reaching Saturn's visible surface
             crosses the ring plane, in km.  The default is an empty tuple.
 
@@ -1428,3 +1428,85 @@ def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
     assert np.interp(91000.0, radii, levels, right=0.0) == pytest.approx(
         np.interp(91000.0, profile.radius_km, profile.tau), rel=1e-3
     )
+
+
+def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no ring in view, the regions the sunlight crosses are drawn at a factor of 1.
+
+    Nothing is measured on the real frame, and a note says why the rings are drawn.
+    """
+
+    def measure(*_a: Any, **_kw: Any) -> Any:
+        raise AssertionError('no region is in view to measure')
+
+    monkeypatch.setattr(twin, 'measure_ring_factors', measure)
+    obs = _stub_saturn_twin(monkeypatch, view_km=(), shadow_km=(99000.0, 100000.0, 101000.0))
+    written = build_twin_scene(
+        obs,  # type: ignore[arg-type]
+        RealFrame(dataset='vgiss', image='C1205021'),
+        config=DEFAULT_CONFIG,
+    )
+    sheets = [
+        feature
+        for feature in written.scene['ring_system']['features']
+        if feature['name'].startswith('SHEET-B')
+    ]
+    base = sheets[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
+    assert radii.min() <= 99000.0
+    assert radii.max() >= 101000.0
+    assert (
+        'no drawable ring of SATURN is in view, and the rings are drawn at their packaged '
+        'albedo for their shadow on the planet alone'
+    ) in written.notes
+
+
+def test_a_planet_under_the_rings_shadow_draws_its_rings_with_none_in_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Saturn's rings are drawn when the sunlight reaching its lit surface crosses them."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
+    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array([100000.0]))
+    obs = SimpleNamespace(closest_planet='Saturn')
+    assert twin.ring_planet(obs, DEFAULT_CONFIG) == 'SATURN'  # type: ignore[arg-type]
+
+
+def test_a_planet_outside_the_rings_shadow_with_none_in_view_draws_no_rings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a ring in view or a crossing of the main rings, no rings are drawn."""
+    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
+    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array([150000.0]))
+    obs = SimpleNamespace(closest_planet='Saturn')
+    assert twin.ring_planet(obs, DEFAULT_CONFIG) is None  # type: ignore[arg-type]
+
+
+_SHADOW_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1485648039'}
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+def test_a_saturn_close_up_under_the_ring_shadow_draws_the_shadow() -> None:
+    """The twin of N1485648039 darkens the planet where the rings' shadow falls.
+
+    The frame shows Saturn's northern hemisphere from 0.08 degrees below the ring plane, with
+    no main ring in view.  The sunlight reaching the lit surface crosses the ring plane from
+    97,000 to 141,000 km, through the B ring and the A ring.  Over the pixels the planet lights
+    in the twin drawn without rings, the median ratio of the twin to that drawing is 0.22.
+    """
+    real = load_real_frame(RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)
+    written = build_twin_scene(real, RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)
+    bare_scene = copy.deepcopy(written.scene)
+    bare_scene.pop('ring_system')
+    bare_scene.pop('ring_epoch')
+    shaded = np.asarray(
+        ObsSim.from_file('/tmp/twin.yaml', sim_params=copy.deepcopy(written.scene)).data,
+        dtype=np.float64,
+    )
+    bare = np.asarray(
+        ObsSim.from_file('/tmp/twin.yaml', sim_params=bare_scene).data, dtype=np.float64
+    )
+    lit = bare > 0.5 * np.median(bare)
+    assert float(np.median(shaded[lit] / bare[lit])) < 0.5
