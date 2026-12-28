@@ -145,7 +145,8 @@ def test_vidicon_calibrated_if_is_exposure_invariant() -> None:
     The vidicon's DN per unit I/F follows the exposure, and the calibration inverse
     divides that scale back out, so a scene's I/F is a property of the geometry, not of
     how long the shutter was open.  The longest exposure keeps the disc under the clip.  The
-    sky pedestal is a fixed number of DN, so its I/F differs from frame to frame and comes off.
+    calibrated sky level is a fixed number of DN, so its I/F differs from frame to frame and
+    comes off.
     """
     peaks = []
     for exposure in (0.075, 0.15, 0.3):

@@ -1024,7 +1024,7 @@ class InstrumentEntry:
             if self.detector.vidicon is not None:
                 for key, why in (
                     ('signal_full_scale_frac', 'takes its signal scale from the DN scale'),
-                    ('calibrated_sky_if', 'takes its sky pedestal from calibrated_sky_dn'),
+                    ('calibrated_sky_if', 'takes its sky level from calibrated_sky_dn'),
                 ):
                     if getattr(mode, key) is not None:
                         path_key = (*path, key)

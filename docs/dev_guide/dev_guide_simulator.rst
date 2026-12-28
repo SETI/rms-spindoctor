@@ -1055,8 +1055,8 @@ The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block.
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
 value. A camera whose ``vidicon`` block has ``calibrated_sky_dn`` (the Voyager cameras)
-gives the residual in raw DN instead. The inverse divides it by the frame's own DN per
-unit I/F, so the pedestal is the same number of DN at every filter, exposure, and Sun
+gives a calibrated sky level in raw DN instead. The inverse divides it by the frame's own
+DN per unit I/F, so the level is the same number of DN at every filter, exposure, and Sun
 distance. Each camera's value, and the real sky measurements behind it, are on its
 instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
 CALIB cameras.
@@ -7583,8 +7583,8 @@ instrument, on seven figures of merit:
    Cassini instrument page (:doc:`instruments/cassini_iss`) gives the CALIB
    cameras' ceiling and the real patch levels it was chosen from, and the Voyager
    instrument page (:doc:`instruments/voyager_iss`) gives each Voyager camera's.
-   A Voyager entry states its sky level in DN and cannot state a calibrated sky
-   residual, so its test takes the generic entry's residual.
+   A Voyager entry cannot set ``calibrated_sky_if``, so its ceiling is measured
+   above the generic entry's residual.
 
    If a camera's entry doesn't set a ceiling, its patches aren't tested, and
    every sky patch of both frames enters the sky statistics.  A camera whose

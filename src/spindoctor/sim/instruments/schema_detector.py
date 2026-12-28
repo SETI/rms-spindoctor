@@ -501,7 +501,7 @@ class Detector:
             )
         if self.vidicon is not None and self.calibrated_sky_if is not None:
             raise RuleError(
-                'a detector with a vidicon chain states its sky pedestal in DN as the '
+                'a detector with a vidicon chain states its calibrated sky level in DN as the '
                 "chain's calibrated_sky_dn, so it cannot state calibrated_sky_if",
                 at='calibrated_sky_if',
                 reads=('calibrated_sky_if', 'vidicon'),
