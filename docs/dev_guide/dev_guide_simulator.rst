@@ -1043,7 +1043,8 @@ most the I/F ceiling. A garbled line and a uniform spike draw anywhere in the AD
 The codec doesn't clip what it rebuilds, so a saturated block can come back above the
 word, but a garbled line or a uniform spike drawn after it stays inside the word. A
 calibrated value that lands exactly on the 0 I/F marker moves to the next float above
-it, as the calibration inverse does.
+it, as the calibration inverse does. The same holds for a valid pixel that ``despike``
+or the ``reseau_scars`` smoothing puts on the marker.
 
 The inverse subtracts the bias and dark pedestals, which would put a noise-free
 dark sky at exactly 0 I/F, the marker. A real calibrated product's dark sky keeps

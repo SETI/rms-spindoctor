@@ -63,6 +63,22 @@ def test_no_pixel_of_a_calibrated_frame_reads_zero(instrument: str, render: str)
     assert int((img == 0.0).sum()) == 0
 
 
+def test_reseau_scars_keep_a_zero_level_sky_off_the_marker() -> None:
+    """The scars' smoothing of a noise-free sky at the 0 DN level leaves no pixel at 0.
+
+    The Voyager 1 wide-angle camera's sky level is 0 DN, so its noise-free sky sits at the
+    smallest float above the marker, which a smoothing underflows.
+    """
+    params = frame_scene(
+        instrument='vgiss_1_wac',
+        size=128,
+        seed=42,
+        artifacts={'reseau_scars': {'probability': 1.0}},
+    )
+    img, _ = render_scene(params)
+    assert int((img == 0.0).sum()) == 0
+
+
 def test_vgiss_sky_goes_below_zero_under_its_noise() -> None:
     """Under instrument_defaults part of a vgiss sky is negative, as the real sky is."""
     negative = float((_sky('vgiss_1_nac', 'instrument_defaults') < 0.0).mean())

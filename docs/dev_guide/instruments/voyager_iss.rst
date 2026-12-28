@@ -2082,7 +2082,10 @@ draws each camera's median on every frame.
 
 The level of ``vgiss_1_wac`` is 0, so a noise-free sky pixel of that camera calibrates to
 exactly 0 I/F, the missing-data marker. The calibration inverse moves a pixel that lands
-exactly on the marker to the next float above it, so the pixel counts as data.
+exactly on the marker to the next float above it, so the pixel counts as data. The reseau
+scars, the codec, and despike recompute valid pixels after the inverse, and each moves a
+pixel it puts on the marker in the same way: the reseau scars' smoothing of such a sky
+would otherwise underflow back to exactly 0.
 
 **Dark-sky ceiling.** The realism match compares the sky of a frame pair only on patches
 that lie on dark sky in both frames (see :ref:`sim-realism-match`). A patch lies on dark

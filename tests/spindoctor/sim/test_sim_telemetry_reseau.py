@@ -2,14 +2,16 @@
 
 The ``reseau_scars`` mode emulates the patches that a ground pipeline leaves behind
 when it removes the reseau marks.  These tests check that the scars are discs at the
-camera's own mark positions, that the table is thinned to the configured mark count, and
-that the mode is a no-op at probability 0.
+camera's own mark positions, that the table is thinned to the configured mark count, that
+the mode is a no-op at probability 0, and that the smoothing never puts a valid pixel of a
+calibrated frame on the missing-data marker.
 """
 
 import numpy as np
 import pytest
 from tests.spindoctor.sim.scenes import frame_scene, telemetry_context
 
+from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.telemetry.artifacts import apply_reseau_scars, reseau_positions
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.validate import validate_sim_params
@@ -146,3 +148,14 @@ def test_a_raw_grid_frame_scars_the_raw_marks_of_the_requested_table() -> None:
     vv, uu = np.mgrid[0:800, 0:800]
     inside = np.hypot(vv - v, uu - u) <= 4
     assert float((signal[inside] != before[inside]).mean()) > 0.99
+
+
+def test_the_smoothing_keeps_a_calibrated_sky_off_the_marker() -> None:
+    """A sky at the smallest float above the 0 marker does not underflow onto it."""
+    tiny = float(np.nextafter(0.0, np.inf))
+    signal = np.full((128, 128), tiny)
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=0.0, dark_dn=0.0, sky_if=0.0)
+    context = telemetry_context(calibration=calibration)
+    record = apply_reseau_scars(signal, _CFG, np.random.default_rng(1), context)
+    assert record['marks'] > 0
+    assert int((signal == 0.0).sum()) == 0
