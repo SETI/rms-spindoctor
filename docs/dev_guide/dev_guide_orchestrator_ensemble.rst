@@ -436,17 +436,17 @@ a regression test, and each also shows where the veto's coverage ends:
   predicts every body as an ellipsoid with its axes along the mesh's. At extreme
   mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a non-ellipsoidal relief
   of 8.75% of the radius RMS, on ``planted_offset_irregular``) the disc correlation
-  locks onto the mismatched model. The disc and the blob both report the body's
-  ellipsoid residual as part of their sigma, so when the body definitions state the
-  relief correctly the blob's disagreement with a lock stays within their combined
-  uncertainty. The test navigates the 13 shapes on five noise draws twice. When the
-  scene states the mesh's relief, the body model emits the blob alone and no frame
-  succeeds over 5 px off at 0.6 confidence. When the scene leaves the body
-  definitions' 3.5 km, under half the relief, the veto declines 3 of 325 frames over
-  25 draws. Seed 10 ends a disc-carried success 7.2 to 7.4 px off at 0.72 to 0.87
-  confidence on every draw, and the test bounds the disc- and limb-carried successes
-  at 8.9 px. A body definition that understates a body's relief this much leaves
-  those frames reporting too small a sigma.
+  locks onto the mismatched model. The disc and the blob each report the body's
+  ellipsoid residual as part of their sigma. When that residual matches the mesh's
+  relief, the blob's disagreement with a disc lock stays within the two sigmas
+  combined. The test navigates the 13 shapes on five noise draws twice. When the
+  scene states the mesh's relief, the body model emits the blob alone, and no
+  success reaches 0.6 confidence. When the scene does not state the relief, the
+  navigator reads the body definitions' 3.5 km, under half the mesh's relief. Then
+  the veto declines 3 of 325 frames over 25 draws. Seed 10 ends a disc-carried
+  success 7.2 to 7.4 px off at 0.72 to 0.87 confidence on every draw, and the test
+  bounds the disc- and limb-carried successes at 9.0 px. When a body definition
+  understates a body's relief this much, those frames report too small a sigma.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
   53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator

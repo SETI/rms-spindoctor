@@ -7,14 +7,14 @@ non-ellipsoidal relief of 8.75% of the radius RMS, for mesh seeds 0 to 12 on eac
 noise draws: the scene's own draw and four more, each drawn with the scene key
 ``noise_seed``, which redraws only the detector's per-frame noise.
 
-The population is navigated twice.  Once the scene states the mesh's own relief as the
-body's ``ellipsoid_rms_residual_km``, so the navigator knows how far the body departs
-from its ellipsoid.  Once it leaves the key out, so the navigator reads the body
-definitions' 3.5 km for Janus, under half the mesh's relief.
+The population is navigated in two cases.  In one, the scene states the mesh's own
+relief as the body's ``ellipsoid_rms_residual_km``, so the navigator knows how far the
+body departs from its ellipsoid.  In the other, it leaves the key out, so the navigator
+reads the body definitions' 3.5 km for Janus, under half the mesh's relief.
 
-The population is 65 navigations for each.  The sweeps in ``test_sim_sweeps`` do not
-navigate these frames, so the population lives in its own module, which
-``--dist=loadfile`` can run on another worker.
+Each case is 65 navigations (13 mesh seeds on 5 noise draws).  The sweeps in
+``test_sim_sweeps`` do not navigate these frames, so the population lives in its own
+module, which ``--dist=loadfile`` can run on another worker.
 """
 
 import copy
@@ -41,8 +41,8 @@ _SCENE_PATH = (
 _NOISE_DRAWS: tuple[int | None, ...] = (None, 101, 202, 303, 404)
 _POPULATION_MESH_SEEDS = range(13)
 _EXTREME_LUMPINESS = 0.7
-# The mesh's non-ellipsoidal relief is an eighth of its lumpiness, as a fraction of the
-# radius, RMS.
+# The mesh's RMS non-ellipsoidal relief, as a fraction of the radius, is one eighth of its
+# lumpiness.
 _RELIEF_PER_LUMPINESS = 1.0 / 8.0
 
 
@@ -94,10 +94,10 @@ _CONFIDENT_WRONG_PX = 5.0
 def test_irregularity_population_never_confidently_wrong() -> None:
     """Told the mesh's relief, the navigator never succeeds over 5 px off at 0.6 confidence.
 
-    The relief is about 3.1 px at the limb, past the 3 px the body model allows a limb
-    arc, so the model emits the blob alone, whose covariance carries the relief.  Over 25
-    noise draws the population's highest confidence is 0.51 and its farthest success is
-    5.10 px off.
+    The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
+    allows a limb arc, so the model emits the blob alone.  The blob's covariance carries
+    the relief.  Over 25 noise draws the population's highest confidence is 0.51 and its
+    farthest success is 5.37 px off.
     """
     wrong = [
         int(row.value)
@@ -114,15 +114,15 @@ def test_irregularity_population_never_confidently_wrong() -> None:
 # With the body definitions' 3.5 km standing for the mesh's 7.9 km, the farthest such
 # success over 25 draws is mesh seed 10's, 7.22 to 7.42 px off at 0.72 to 0.87 confidence
 # on all 25.  Mesh seed 1 ends one 6.10 to 6.11 px off at 0.67 confidence on 22, and the
-# shape-lock veto declines the other 3.  The disc reports its covariance from the stated
-# relief, so on every other frame the blob's disagreement with it stays within their
-# combined covariance.  The bound is the worst
-# measured error plus a fifth of it, rounded up to 0.1 px.
-_SHAPE_LOCK_WRONG_PX = 8.9
+# shape-lock veto declines the other 3.  The disc's covariance comes from the body
+# definitions' 3.5 km, so on every other frame the blob's disagreement with it stays
+# within their combined covariance.  The bound is the worst measured error plus a fifth
+# of it, rounded up to 0.1 px.
+_SHAPE_LOCK_WRONG_PX = 9.0
 
 
 def test_irregularity_population_never_locks_far_off() -> None:
-    """With the relief understated, no disc- or limb-carried success is over 8.9 px off.
+    """With the relief understated, no disc- or limb-carried success is over 9.0 px off.
 
     The body definitions state under half the mesh's relief, so the disc's covariance is
     too small for the shapes that move it most, and those succeed several pixels off.

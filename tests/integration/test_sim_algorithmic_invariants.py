@@ -353,7 +353,7 @@ def test_limb_alone_recovers_planted_offset(path: Path) -> None:
     """BodyLimbNav alone meets each limb scene's truth check.
 
     The ellipsoid scene shades lunar-Lambert, so its limb fit carries a known error
-    from the navigator's Lambert template, and the mesh scene's limb fit carries one from
+    from the navigator's Lambert template.  The mesh scene's limb fit has an error from
     the mesh's relief.  Each is held to a band around its error.
 
     Guards the LIMB_ARC emission from the body model: the silhouette boundary

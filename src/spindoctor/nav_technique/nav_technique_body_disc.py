@@ -313,10 +313,9 @@ class BodyDiscCorrelateNav(NavTechnique):
                 size_frac=self.tuning.model_error_size_frac,
                 floor_px=self.tuning.model_error_floor_px,
             )
-            # A body's departure from its ellipsoid moves the correlation peak, and
-            # the model states how far as each disc feature's position covariance.
-            # The largest body's term is added, as the size term above uses the
-            # largest body's extent.
+            # A body's departure from its ellipsoid moves the correlation peak.  Each
+            # disc feature's position covariance holds how far.  The largest term, by
+            # trace, is added, as the size term above uses the largest body's extent.
             shape_covariances = [
                 feature.position_cov_px
                 for feature in eligible

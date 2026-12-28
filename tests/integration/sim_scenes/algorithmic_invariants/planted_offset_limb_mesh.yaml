@@ -23,7 +23,7 @@ detector:
 # The body model emits the limb, the disc, and the blob.  Over the 24 draws sim_truth
 # describes, the limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and
 # the blob 0.68 to 0.75 px.  The fused answer is a medium-tier success 0.39 to 0.40 px
-# off at 0.99 confidence, 0.21 times its reported sigma.
+# off at 0.99 confidence, 0.20 to 0.21 times its reported sigma.
 #
 # The body is Janus, an irregular body in the navigator's shape table.  The drawn
 # semi-axes keep the proportions of its catalog radii (101.5, 92.5, and 76.3 km), scaled

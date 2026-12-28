@@ -469,7 +469,8 @@ class NavModelBodyBase(NavModel):
         """Return the frame's phase angle in degrees, clamped to [0, 180].
 
         Returns:
-            The metadata's ``phase_angle_deg``, or 0 when it is missing or not finite.
+            The metadata's ``phase_angle_deg`` limited to [0, 180], or 0 when it is missing
+            or not finite.
         """
         phase_angle_deg = float(self._metadata.get('phase_angle_deg', 0.0))
         if not math.isfinite(phase_angle_deg):
@@ -480,6 +481,7 @@ class NavModelBodyBase(NavModel):
         """Return how far the body's departure from its ellipsoid can move its center, in px.
 
         The phase-and-irregularity factor times the body's predicted radius in pixels.  The
+        factor comes from the shape entry's ellipsoid residual and the phase angle.  The
         blob and the disc both locate the whole silhouette, so both carry this term.
 
         Parameters:
