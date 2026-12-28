@@ -114,6 +114,24 @@ vgiss_1_nac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The realism
+    # match counts a sky patch of a real frame or of its matched frame as dark sky only when the
+    # patch's mean is at most calibrated_sky_if plus this value (the coiss_calib_nac entry gives
+    # the test).  A vidicon entry cannot set calibrated_sky_if, so the test falls back to the
+    # generic entry's 4e-5 I/F, far below every interval here.  The sky level is in DN, and a
+    # matched frame's DN per unit I/F runs from 23 to 64000, so 1 DN of sky is up to 4.3e-2 I/F on
+    # the shortest frames.  The levels below were measured on 2026-12-27, on the darkest quarter of
+    # the uniform patches of every Voyager matched frame, real and simulated, as the realism
+    # match selects them.  The ceiling sits in an empty interval of the patch levels, above the
+    # dark sky and below the body material, as on the Cassini entries.  On this camera's 5 frames:
+    # - Real dark sky lies at -5.7e-3 to 1.1e-3, and the matched frames' sky at 6.7e-5 to
+    #   1.4e-3.
+    # - No body or ring patch enters a darkest quarter, real or matched, so the census bounds
+    #   the ceiling only from below, at 1.4e-3.
+    # The value is shared with the vgiss_2_nac and vgiss_2_wac entries and lies below the
+    # lowest lit-body patch on any Voyager matched frame (1.03e-1, the matched Io frame of
+    # vgiss_1_wac).  Any ceiling from 1.4e-3 to 1.03e-1 compares all 5 frames.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -143,14 +161,16 @@ vgiss_1_nac:
         UV: 17.1
         VIOLET: 160
       reference_sun_distance_au: 9.5
-      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
-      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
-      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
-      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
-      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
-      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F of its sky.
-      calibrated_sky_dn: 1.5
+      # The calibrated sky level, in raw DN.  The calibrated sky is a dark-subtraction residual in
+      # DN, so the frame's own DN scale (filter, exposure, Sun distance) turns the level into the
+      # I/F of its sky.  Measured 2026-12-26 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json).  A frame's level
+      # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
+      # the value is the median over 72 frames, 12 for each of 6 filters (12242 patches): 0.16 DN.
+      # One frame's level scatters about it by 0.92 DN (robust sigma; 16th and 84th percentiles
+      # -0.63 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.23 to 0.55 DN.
+      calibrated_sky_dn: 0.16
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -178,6 +198,18 @@ vgiss_1_nac:
       # and a part that grows with signal.  The report has no high-gain row for this serial number.
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 26 of
+      # these pairs gives 0.62 DN on their dark patches, against 0.52 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.31 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 54 lit frames whose DN scale is fitted gives 0.58 DN on the RAW product
+      # and 0.52 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 18 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.48 DN in the lowest
+      # third of raw sky levels to 0.59 DN in the highest (raw levels 7 to 27 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -245,10 +277,17 @@ vgiss_1_nac:
     # The reason is the same for all four cameras.
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
-    # The modes every frame of the camera shows, which a scene's
-    # instrument_defaults turns on.
-    instrument_defaults:
-      banding: {probability: 1.0}
+    # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
+    # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.13 times the noise floor over 383 windows of 37
+    # dark frames and 1.26 times over 465 windows of 69 lit frames, amplitudes of 0.0078 and 0.011
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.011 DN on the dark frames and 0.015 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -273,7 +312,8 @@ vgiss_1_nac:
       edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
-      # The published figure is for the camera model, not a per-camera measurement.
+      # The published figure is for the camera model, not a per-camera measurement.  A scene that
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.011 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -383,6 +423,22 @@ vgiss_1_wac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 9 frames:
+    # - Real dark sky lies at -1.9e-3 to 5.6e-3.  The two Saturn frames, whose sky carries
+    #   scattered light, give the top, at 5.8e-4 to 5.6e-3.
+    # - The Io frame through the SODIUM filter (C1638927) lies at 9.1e-3 to 1.1e-2, 8.7 to
+    #   10.7 DN.  Its sky brightens toward Io across the whole frame, and the patches nearest Io
+    #   lie highest.
+    # - The matched frames' sky lies at -3.1e-4 to just below 0.  No body or ring patch enters
+    #   a darkest quarter, real or matched.
+    # - The real patch levels leave one empty interval, 5.6e-3 to 9.1e-3, and the ceiling sits
+    #   in it.  The brightened sky of C1638927 lies above it, as the halo sky around Rhea lies
+    #   above the coiss_calib_wac ceiling, so every real sky patch of that frame fails the test,
+    #   and the pair is dropped.  The other 8 pairs are compared.
+    # A ceiling from 1.12e-2 up to the body material would compare C1638927's brightened sky
+    # with its matched frame's dark sky instead.
+    dark_sky_ceiling_if: 7.0e-3
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -414,14 +470,16 @@ vgiss_1_wac:
         SODIUM: 19.3
         VIOLET: 728
       reference_sun_distance_au: 9.5
-      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
-      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
-      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
-      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
-      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
-      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F of its sky.
-      calibrated_sky_dn: 1.5
+      # The calibrated sky level, in raw DN.  The calibrated sky is a dark-subtraction residual in
+      # DN, so the frame's own DN scale (filter, exposure, Sun distance) turns the level into the
+      # I/F of its sky.  Measured 2026-12-26 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json).  A frame's level
+      # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
+      # the value is the median over 84 frames, 12 for each of 7 filters (14966 patches): 0.00 DN.
+      # One frame's level scatters about it by 1.31 DN (robust sigma; 16th and 84th percentiles
+      # -1.12 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.88 to 0.77 DN.
+      calibrated_sky_dn: 0.0
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -450,6 +508,18 @@ vgiss_1_wac:
       # grows with signal.  At high gain the report gives 3.0 DN (random, bench 1).  The report does
       # not split the noise into line and pixel parts, and these frames are dark, so the measurement
       # sets the values.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 25 of
+      # these pairs gives 0.78 DN on their dark patches, against 0.53 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.56 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 75 lit frames whose DN scale is fitted gives 0.88 DN on the RAW product
+      # and 0.61 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 9 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.51 DN in the lowest
+      # third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.54
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -518,10 +588,17 @@ vgiss_1_wac:
     # The reason is the same for all four cameras.
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
-    # The modes every frame of the camera shows, which a scene's
-    # instrument_defaults turns on.
-    instrument_defaults:
-      banding: {probability: 1.0}
+    # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
+    # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.35 times the noise floor over 287 windows of 40
+    # dark frames and 1.61 times over 528 windows of 77 lit frames, amplitudes of 0.020 and 0.035
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.029 DN on the dark frames and 0.043 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -548,7 +625,8 @@ vgiss_1_wac:
       edited_frame: {band_width_px: 518}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
-      # The published figure is for the camera model, not a per-camera measurement.
+      # The published figure is for the camera model, not a per-camera measurement.  A scene that
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.029 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -708,6 +786,16 @@ vgiss_2_nac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 8 frames:
+    # - Real dark sky lies at -3.2e-3 to 2.6e-2.  The top comes from the star frame C1205021,
+    #   of 0.48 s, whose sky of 0.3 to 0.8 DN is 9.6e-3 to 2.6e-2 in I/F.
+    # - The matched frames' sky lies at 5.3e-5 to 1.6e-2.
+    # - No body or ring patch enters a darkest quarter, real or matched.  The lowest lit-body
+    #   patch of the camera's frames lies on the matched Ganymede frame (C2058302), at 3.65e-1.
+    # Any ceiling from 2.6e-2 to 3.65e-1 compares all 8 frames.  The value is shared with
+    # vgiss_2_wac.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -737,14 +825,16 @@ vgiss_2_nac:
         UV: 20.8
         VIOLET: 206
       reference_sun_distance_au: 9.5
-      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
-      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
-      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
-      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
-      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
-      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F of its sky.
-      calibrated_sky_dn: 1.5
+      # The calibrated sky level, in raw DN.  The calibrated sky is a dark-subtraction residual in
+      # DN, so the frame's own DN scale (filter, exposure, Sun distance) turns the level into the
+      # I/F of its sky.  Measured 2026-12-26 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json).  A frame's level
+      # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
+      # the value is the median over 72 frames, 12 for each of 6 filters (8292 patches): 0.38 DN.
+      # One frame's level scatters about it by 0.73 DN (robust sigma; 16th and 84th percentiles
+      # -0.40 and 1.54 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from 0.15 to 0.65 DN.
+      calibrated_sky_dn: 0.38
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -800,6 +890,18 @@ vgiss_2_nac:
       # and a part that grows with signal.  At high gain the report gives 2.7 DN (random, bench 1).
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 31 of
+      # these pairs gives 0.66 DN on their dark patches, against 0.61 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.22 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 53 lit frames whose DN scale is fitted gives 0.67 DN on the RAW product
+      # and 0.63 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 19 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.63 DN in the lowest
+      # third of raw sky levels to 0.65 DN in the highest (raw levels 10 to 36 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -867,10 +969,17 @@ vgiss_2_nac:
     # The reason is the same for all four cameras.
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
-    # The modes every frame of the camera shows, which a scene's
-    # instrument_defaults turns on.
-    instrument_defaults:
-      banding: {probability: 1.0}
+    # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
+    # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.17 times the noise floor over 89 windows of 37
+    # dark frames and 1.07 times over 162 windows of 60 lit frames, amplitudes of 0.0088 and 0.0052
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.013 DN on the dark frames and 0.0097 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -897,7 +1006,8 @@ vgiss_2_nac:
       edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
-      # The published figure is for the camera model, not a per-camera measurement.
+      # The published figure is for the camera model, not a per-camera measurement.  A scene that
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.013 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -1064,6 +1174,21 @@ vgiss_2_wac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 8 frames:
+    # - Real dark sky lies at -1.0e-1 to 3.1e-2.  The bottom is the star frame C1036959, whose
+    #   4 patches lie at -1.0e-1, about -35 DN; the ceiling bounds a patch only from above, so
+    #   they are kept and that pair is compared.  The top is the star frame C1036118, of
+    #   0.18 s, whose sky of 1.7 to 2.0 DN is 2.7e-2 to 3.1e-2 in I/F.
+    # - The Neptune frame's real sky lies at 6.3e-4 to 6.5e-3.  Every darkest-quarter patch of
+    #   the real frame lies on the sky; its disc patches lie at 3.43e-1 and up.
+    # - The matched frames' sky lies at 7.5e-5 to 3.9e-3.  On the matched Neptune frame, which
+    #   centers a 1074-pixel disc, 73 of the 111 darkest-quarter patches lie on the disc, at
+    #   3.63e-1 and up, and the other 38 on the sky.
+    # - The patch levels leave one empty interval above the sky, 3.1e-2 to 3.43e-1, and the
+    #   ceiling sits in it.  It drops the matched Neptune frame's disc patches and compares all
+    #   8 frames.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -1095,14 +1220,16 @@ vgiss_2_wac:
         ORANGE: 291
         VIOLET: 798
       reference_sun_distance_au: 9.5
-      # The calibrated sky pedestal, in raw DN: 1.5 DN, half a DN off the integer DN grid
-      # and one and a half steps up, so the noise takes a -1.5 DN excursion to put a sky
-      # pixel below 0 (real GEOMED sky sits above 0: inside the resample border of five
-      # archived frames the sky's 1st percentile is positive and at most 0.03% of the
-      # pixels are exactly 0).  The calibrated sky is a dark-subtraction residual in DN,
-      # so the frame's own DN scale (filter, exposure, Sun distance) turns the pedestal
-      # into the I/F of its sky.
-      calibrated_sky_dn: 1.5
+      # The calibrated sky level, in raw DN.  The calibrated sky is a dark-subtraction residual in
+      # DN, so the frame's own DN scale (filter, exposure, Sun distance) turns the level into the
+      # I/F of its sky.  Measured 2026-12-26 on this camera's own frames with
+      # util/vgiss_dn_scale/measure_sky.py (util/vgiss_dn_scale/results/sky.json).  A frame's level
+      # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
+      # the value is the median over 84 frames, 12 for each of 7 filters (13180 patches): 0.27 DN.
+      # One frame's level scatters about it by 1.58 DN (robust sigma; 16th and 84th percentiles
+      # -1.07 and 1.77 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.46 to 1.04 DN.
+      calibrated_sky_dn: 0.27
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -1153,6 +1280,18 @@ vgiss_2_wac:
       # and a part that grows with signal.  At high gain the report gives 2.6 DN (random, bench 1).
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 24 of
+      # these pairs gives 0.60 DN on their dark patches, against 0.48 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.35 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 53 lit frames whose DN scale is fitted gives 0.75 DN on the RAW product
+      # and 0.56 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 31 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.47 DN in the lowest
+      # third of raw sky levels to 0.63 DN in the highest (raw levels 10 to 42 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.02
       read_noise_pixel_dn: 0.48
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1221,10 +1360,17 @@ vgiss_2_wac:
     # The reason is the same for all four cameras.
     unavailable_reasons:
       fixed_pattern: not rendered for the Voyager ISS cameras, whose vidicon DN chain has no fixed-pattern stage
-    # The modes every frame of the camera shows, which a scene's
-    # instrument_defaults turns on.
-    instrument_defaults:
-      banding: {probability: 1.0}
+    # No mode is on in every frame of the camera, so the entry has no instrument_defaults.  The
+    # vidicon banding of shape_defaults is not found at its published size in the archive's
+    # frames.  Measured 2026-12-27 with util/vgiss_dn_scale/measure_sky.py
+    # (util/vgiss_dn_scale/results/sky.json):
+    # the spectrum of the column-mean profile of RAW windows of 32 lines by 256 columns of dark sky
+    # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
+    # 8-pixel period.  Its largest power there is 1.28 times the noise floor over 299 windows of 40
+    # dark frames and 1.19 times over 368 windows of 71 lit frames, amplitudes of 0.015 and 0.014
+    # DN.  The 2-sigma upper bound on the amplitude, with the scatter of the mean power taken
+    # between frames, is 0.020 DN on the dark frames and 0.020 DN on the lit frames, against the
+    # published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
     # residual image, the readout dark, and the reseau-removal
@@ -1249,7 +1395,8 @@ vgiss_2_wac:
       edited_frame: {band_width_px: 515}
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
-      # The published figure is for the camera model, not a per-camera measurement.
+      # The published figure is for the camera model, not a per-camera measurement.  A scene that
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.020 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
