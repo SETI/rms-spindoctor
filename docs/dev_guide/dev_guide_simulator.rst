@@ -6612,7 +6612,9 @@ omissions leave out a sample whose ring point lies behind the planet's disc. The
 hidden by the planet's far hemisphere therefore neither start the brightness fit nor
 appear in the list of omissions. A ring point in front of the disc stays. The depth test
 is the one the navigator's ring model applies to its edges. The plane's fit keeps the
-hidden points, which lie on the plane all the same.
+hidden points, which lie on the plane all the same. On ``W1641130694``, a wide angle frame
+of Saturn's whole disc, 266 of the 786 samples that meet the main rings lie behind the
+disc. None of the library's Cassini frames has such a sample.
 
 - Saturn's rings are in view when a sample lies between 74,000 and 136,770 km, the span of
   the main ring regions. The table covers that span. The twin draws the rings only when
