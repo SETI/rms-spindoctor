@@ -832,6 +832,9 @@ _ENCKE_EDGES_KM = (133423.23793, 133744.84)
 #: How far a catalog edge drawn by the twin may lie from the production ring model's, in
 #: pixels.
 _EDGE_PLACEMENT_TOLERANCE_PX = 0.1
+#: How far the crossing of half an Encke edge's full step may lie from the production ring
+#: model's radius, in pixels.  It was set before the first measurement.
+_FULL_STEP_TOLERANCE_PX = 0.25
 
 
 @dataclass(frozen=True)
@@ -938,6 +941,52 @@ def _edge_residuals_px(
     return _EdgeMeasurement(residuals, clipped)
 
 
+def _full_step_residuals_px(
+    image: Any, radius_km: Any, edge_km: float, *, ring_side: float
+) -> list[float]:
+    """Where each row crosses half of an edge's full step, as pixels from the model's radius.
+
+    The full step runs from the gap's level, the median from 5 to 15 km inside the gap, to
+    the ring's level, the median from 20 to 30 km outside the edge.  The crossing is the
+    first sample above half the step, coming from the gap, found by linear interpolation.
+    Its distance from the edge's radius is converted to pixels by the local gradient along
+    the row.
+
+    Parameters:
+        image: The rendered image.
+        radius_km: The model's ring radius at each pixel, in km.
+        edge_km: The edge's radius, in km.
+        ring_side: 1 when the ring lies outward of the edge, and -1 when it lies inward.
+
+    Returns:
+        One residual for each row that has samples in both spans.  A residual is positive
+        toward the ring.
+    """
+    gradient = np.abs(np.gradient(radius_km, axis=1))
+    residuals: list[float] = []
+    for k in range(10, image.shape[0] - 10):
+        distance = (radius_km[k] - edge_km) * ring_side
+        gap = (distance > -15.0) & (distance < -5.0)
+        ring = (distance > 20.0) & (distance < 30.0)
+        if gap.sum() < 3 or ring.sum() < 3:
+            continue
+        half = 0.5 * (float(np.median(image[k][gap])) + float(np.median(image[k][ring])))
+        order = np.argsort(distance)
+        span = (distance[order] > -15.0) & (distance[order] < 30.0)
+        along = distance[order][span]
+        values = image[k][order][span]
+        slope = gradient[k][order][span]
+        above = np.flatnonzero(values > half)
+        if above.size == 0 or above[0] == 0:
+            continue
+        j = int(above[0])
+        crossing = along[j - 1] + (half - values[j - 1]) * (along[j] - along[j - 1]) / (
+            values[j] - values[j - 1]
+        )
+        residuals.append(float(crossing / slope[j]))
+    return residuals
+
+
 def _synthetic_edge(rows: int = 60) -> tuple[Any, Any]:
     """A radius ramp over 24 columns and 60 rows (40 are read), with an edge at 12.5 px."""
     radius = np.tile(np.arange(24, dtype=np.float64), (rows, 1)) + 100.0
@@ -978,14 +1027,12 @@ def test_a_row_below_the_clip_level_is_measured() -> None:
 
 
 @pytest.fixture(scope='module')
-def ring_edge_placement(
-    ring_twin: tuple[Any, twin.TwinScene],
-) -> dict[float, _EdgeMeasurement]:
-    """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame.
+def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, Any]:
+    """The twin's drawing of the Encke gap, the model's radius, and the clip level.
 
     The twin is the zero-offset twin cut down to its A sheet and catalog gaps, without
     stars, PSF, or noise.  The model's radius is oops's ring radius at the real frame's
-    pixels.
+    pixels, in km.
     """
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
@@ -999,11 +1046,15 @@ def ring_edge_placement(
     radius = Backplane(real, Meshgrid(real.fov, np.stack([u + 0.5, v + 0.5], axis=-1))).ring_radius(
         ring_key
     )
-    values = np.asarray(radius.vals, dtype=np.float64)
+    return image, np.asarray(radius.vals, dtype=np.float64), _clip_level(scene, real)
+
+
+@pytest.fixture(scope='module')
+def ring_edge_placement(ring_edge_render: tuple[Any, Any, Any]) -> dict[float, _EdgeMeasurement]:
+    """Each Encke edge's residual, in pixels, between the twin's drawing and the real frame."""
+    image, radius, clip = ring_edge_render
     return {
-        edge: _edge_residuals_px(
-            image, values, edge, axis=1, min_gradient=0.2, clip_level=_clip_level(scene, real)
-        )
+        edge: _edge_residuals_px(image, radius, edge, axis=1, min_gradient=0.2, clip_level=clip)
         for edge in _ENCKE_EDGES_KM
     }
 
@@ -1018,6 +1069,26 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
     measured = ring_edge_placement[edge_km]
     assert measured.kept > 500
     assert abs(float(np.median(measured.residuals))) <= _EDGE_PLACEMENT_TOLERANCE_PX
+
+
+@REQUIRES_EXTERNAL_DATA
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ('edge_km', 'ring_side'), [(_ENCKE_EDGES_KM[0], -1.0), (_ENCKE_EDGES_KM[1], 1.0)]
+)
+def test_a_catalog_edge_crosses_half_its_full_step_where_the_ring_model_predicts_it(
+    ring_edge_render: tuple[Any, Any, Any], edge_km: float, ring_side: float
+) -> None:
+    """Each Encke edge crosses half its full step within 0.25 px of the model's radius.
+
+    The full step runs from the gap's level to the ring's level beyond the gap's window,
+    which reaches about 11 km outside the edge.  If the ring inside the window were drawn
+    darker than the ring beyond it, the crossing would move into the ring.
+    """
+    image, radius, _clip = ring_edge_render
+    residuals = _full_step_residuals_px(image, radius, edge_km, ring_side=ring_side)
+    assert len(residuals) > 500
+    assert abs(float(np.median(residuals))) <= _FULL_STEP_TOLERANCE_PX
 
 
 @REQUIRES_EXTERNAL_DATA
@@ -1062,7 +1133,7 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
 def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> None:
     """The Maxwell ringlet's inner edge, 19 km eccentric, is within 0.1 px of the model's.
 
-    The frame is ``N1467344214``, 0.5 km per pixel across the C ring, where the catalog's
+    The frame is ``N1467344214``, 0.18 km per pixel across the C ring, where the catalog's
     longitudes, which count from the ring frame's x axis, differ from the scene's by 19
     degrees.  The model's radius is oops's ring radius moved by the edge's modes, from the
     catalog's epoch to the light's departure from each ring point, as in the production

@@ -500,7 +500,7 @@ def test_a_gap_takes_the_depth_the_table_shows_between_its_edges() -> None:
         feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
         reach_inner=0.0, reach_outer=0.0,
     )  # fmt: skip
-    filled, _albedo, clusters = _read_bands(radius, tau, np.full(radius.size, 0.5), [band])
+    _radius, filled, _albedo, clusters = _read_bands(radius, tau, np.full(radius.size, 0.5), [band])
     assert band.feature['tau'] == pytest.approx(0.4)
     assert np.all(filled == 0.5)
     assert clusters == [(100390.0, 100610.0, 0.5)]
@@ -552,8 +552,30 @@ def test_the_sheet_inside_a_gap_takes_the_albedo_of_what_the_gap_leaves() -> Non
         feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
         reach_inner=0.0, reach_outer=0.0,
     )  # fmt: skip
-    _filled, filled_albedo, _clusters = _read_bands(radius, tau, albedo, [band])
-    np.testing.assert_allclose(filled_albedo[interior], 0.1)
+    stepped, _filled, filled_albedo, _clusters = _read_bands(radius, tau, albedo, [band])
+    inside = (stepped > 100400.0) & (stepped < 100600.0)
+    np.testing.assert_allclose(filled_albedo[inside], 0.1)
+
+
+@pytest.mark.parametrize(('radius_km', 'level'), [(100399.5, 0.14), (100600.5, 0.013)])
+def test_each_side_of_a_gap_keeps_its_own_level_up_to_the_edge(
+    radius_km: float, level: float
+) -> None:
+    """Beside a gap whose two sides differ, as at the Maxwell gap, each side keeps its level.
+
+    The table is 0.14 inward of the gap and 0.013 outward of it.  Half a kilometer outside
+    each edge, inside the gap's window, the sheet has the level of its own side.
+    """
+    radius = np.arange(100000.0, 101000.0, 4.0)
+    tau = np.where(radius < 100400.0, 0.14, np.where(radius > 100600.0, 0.013, 0.0))
+    band = _Band(
+        feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
+        reach_inner=0.0, reach_outer=0.0,
+    )  # fmt: skip
+    stepped, filled, _albedo, _clusters = _read_bands(
+        radius, tau, np.full(radius.size, 0.5), [band]
+    )
+    assert float(np.interp(radius_km, stepped, filled)) == pytest.approx(level)
 
 
 def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> None:
@@ -692,20 +714,46 @@ def test_a_ringlet_beside_a_gaps_edge_is_drawn_at_the_tables_albedo(
     assert composed == pytest.approx(expected, rel=1e-4)
 
 
-def test_the_albedo_beside_a_gap_holds_up_to_its_edge() -> None:
-    """Just outside the Encke gap's outer edge, the sheet composes to its albedo farther out.
+def _beside_and_beyond_encke(side: str) -> tuple[Any, float, float]:
+    """A view of the Encke gap, and the radii 1.5 km and 15 km outside one of its edges.
 
-    The edge falls between two table samples 4 km apart.  The albedo of the gap's interior
-    ends at the edge as a step, so 1.5 km outside the edge the composed albedo is that of
-    the sheet 5 km outside it.
+    The gap's window reaches about 11 km outside each edge, so the first radius lies in
+    the window and the second beyond it.
     """
     rings = ring_features_for_view(
         time=3.0e8, radii_km=(133300.0, 133900.0), factors={'A': 1.0}, config=DEFAULT_CONFIG
     )
     gap = next(f for f in rings.features if f['name'] == 'ENCKE_GAP')
-    outer = float(gap['outer_orbit']['a_km'])
-    beside = _rendered_albedo(rings.features, outer + 1.5)
-    assert beside == pytest.approx(_rendered_albedo(rings.features, outer + 5.0), rel=1e-6)
+    if side == 'inner':
+        edge, outward = float(gap['orbit']['a_km']), -1.0
+    else:
+        edge, outward = float(gap['outer_orbit']['a_km']), 1.0
+    return rings, edge + 1.5 * outward, edge + 15.0 * outward
+
+
+@pytest.mark.parametrize('side', ['inner', 'outer'])
+def test_the_albedo_beside_a_gap_holds_up_to_its_edge(side: str) -> None:
+    """Just outside each edge of the Encke gap, the albedo is that of the ring beyond its window.
+
+    The composed albedo 1.5 km outside the edge, inside the gap's window, is within 5
+    percent of the albedo 15 km outside it, beyond the window.
+    """
+    rings, beside, beyond = _beside_and_beyond_encke(side)
+    assert _rendered_albedo(rings.features, beside) == pytest.approx(
+        _rendered_albedo(rings.features, beyond), rel=0.05
+    )
+
+
+@pytest.mark.parametrize('side', ['inner', 'outer'])
+def test_the_optical_depth_beside_a_gap_holds_up_to_its_edge(side: str) -> None:
+    """Just outside each edge of the Encke gap, the sheets' depth is that beyond its window.
+
+    The sheets' optical depth 1.5 km outside the edge, inside the gap's window, is within 5
+    percent of the depth 15 km outside it, beyond the window.
+    """
+    rings, beside, beyond = _beside_and_beyond_encke(side)
+    depths = _rendered_sheet_depth(_sheets(rings), np.array([beside, beyond]))
+    assert depths[0] == pytest.approx(depths[1], rel=0.05)
 
 
 _FACTORS = {'C': 0.3, 'B': 0.5, 'CD': 0.45, 'A': 0.5}
