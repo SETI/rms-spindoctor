@@ -33,8 +33,11 @@ Per frame:
 * ``calib_dq``: the same darkest-quarter tiles read on CALIB.  Each GEOMED pixel of a tile is
   mapped to CALIB through the product's tiepoints (``*_GEOMA.TAB``: GEOMED line and sample in
   1000-pixel units, then CALIB line and sample, interpolated linearly between tiepoints) and
-  the CALIB value there is taken by bilinear interpolation.  ``geomed_minus_resampled`` is the
-  median difference over the tiles, which is zero if the GEOMED product is a plain resample.
+  the CALIB value there is taken by bilinear interpolation.  A tile is retained when all its
+  pixels map inside the tiepoints' hull.  ``geomed_minus_resampled`` is the darkest quarter
+  (median of tile means) of the GEOMED counts less that of the resampled CALIB, both on the
+  retained tiles (:func:`darkest_quarter_levels`), which is zero if the GEOMED product is a
+  plain resample.
 * ``calib_native_dq``: the median, over the same tiles, of the CALIB pixels whose mapped
   position falls inside the tile, without interpolation.
 * ``step1``: ``measure_sky.py``'s estimator on the frame's RAW, CLEANED, and CALIB products.
@@ -74,6 +77,7 @@ import numpy as np
 import pdsparser
 from scipy import interpolate, ndimage
 from tests.integration.sidecar import LibraryRoot, load_sidecar
+from util.sim_realism.noise import SkyPatch
 from util.sim_realism.sim_realism_body import offset_backplane
 from util.sim_realism.sim_realism_laws_discs import bodies_in_view
 from util.sim_realism.sim_realism_support import _sky_and_signal_patches
@@ -169,6 +173,49 @@ def calib_to_geomed(tiepoints: np.ndarray, shape: tuple[int, int]) -> tuple[np.n
     row = interpolate.griddata(tiepoints[:, 2:], tiepoints[:, 0], points, method='linear')
     col = interpolate.griddata(tiepoints[:, 2:], tiepoints[:, 1], points, method='linear')
     return row - 1.0, col - 1.0
+
+
+def darkest_quarter_levels(
+    counts_geomed: np.ndarray,
+    counts_calib: np.ndarray,
+    tiepoints: np.ndarray,
+    tiles: list[SkyPatch],
+) -> dict[str, list[float]]:
+    """The tile means of the darkest-quarter tiles in GEOMED, resampled CALIB, and native CALIB.
+
+    A tile is retained when every one of its GEOMED pixels maps inside the tiepoints' hull;
+    ``geomed`` and ``resampled`` hold the retained tiles, in the same order, so the darkest
+    quarter of each (the median of the tile means) is read on identical tiles.
+
+    Parameters:
+        counts_geomed: The GEOMED counts.
+        counts_calib: The CALIB counts.
+        tiepoints: The rows of :func:`read_tiepoints`.
+        tiles: The darkest-quarter tiles, in GEOMED pixels.
+
+    Returns:
+        ``geomed``, the mean GEOMED count of each retained tile; ``resampled``, the mean CALIB
+        count at its pixels (bilinear interpolation at the mapped positions); and ``native``,
+        the mean of the CALIB pixels whose mapped position falls inside a retained tile, for
+        each retained tile that has any; all in counts.
+    """
+    grow, gcol = calib_to_geomed(tiepoints, counts_calib.shape)
+    inside = np.isfinite(grow) & np.isfinite(gcol)
+    rows_t = np.floor(np.where(inside, grow + 0.5, -1) / TILE_PX).astype(int) * TILE_PX
+    cols_t = np.floor(np.where(inside, gcol + 0.5, -1) / TILE_PX).astype(int) * TILE_PX
+    geomed, resampled, native = [], [], []
+    for p in tiles:
+        rr, cc = np.mgrid[p.v0 : p.v0 + TILE_PX, p.u0 : p.u0 + TILE_PX]
+        cl, cs = geomed_to_calib(tiepoints, rr.astype(float), cc.astype(float))
+        if not (np.isfinite(cl).all() and np.isfinite(cs).all()):
+            continue
+        values = ndimage.map_coordinates(counts_calib, [cl, cs], order=1, mode='nearest')
+        geomed.append(float(counts_geomed[rr, cc].mean()))
+        resampled.append(float(values.mean()))
+        own = counts_calib[(rows_t == p.v0) & (cols_t == p.u0)]
+        if own.size:
+            native.append(float(own.mean()))
+    return {'geomed': geomed, 'resampled': resampled, 'native': native}
 
 
 def covered_sky(geomed: np.ndarray) -> np.ndarray:
@@ -279,31 +326,18 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
     label = pdsparser.PdsLabel.from_file(frame_dir / f'{frame}_CALIB.LBL')
     if_per_count = float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR'])
     counts_calib = _read(frame_dir, frame, 'CALIB').astype(float)
-    tiepoints = read_tiepoints(frame_dir, frame)
-    grow, gcol = calib_to_geomed(tiepoints, counts_calib.shape)
-    tile_of = np.full(counts_calib.shape, -1, dtype=int)
-    inside = np.isfinite(grow) & np.isfinite(gcol)
-    tile_index = {(p.v0, p.u0): i for i, p in enumerate(sky_tiles)}
-    rows_t = np.floor(np.where(inside, grow + 0.5, -1) / TILE_PX).astype(int) * TILE_PX
-    cols_t = np.floor(np.where(inside, gcol + 0.5, -1) / TILE_PX).astype(int) * TILE_PX
-    for (v0, u0), i in tile_index.items():
-        tile_of[(rows_t == v0) & (cols_t == u0)] = i
-    resampled, native, diffs = [], [], []
-    for i, p in enumerate(sky_tiles):
-        rr, cc = np.mgrid[p.v0 : p.v0 + TILE_PX, p.u0 : p.u0 + TILE_PX]
-        cl, cs = geomed_to_calib(tiepoints, rr.astype(float), cc.astype(float))
-        if not (np.isfinite(cl).all() and np.isfinite(cs).all()):
-            continue
-        values = ndimage.map_coordinates(counts_calib, [cl, cs], order=1, mode='nearest')
-        resampled.append(float(values.mean()))
-        diffs.append(float(np.median(counts_geomed[rr, cc] - values)))
-        own = counts_calib[tile_of == i]
-        if own.size:
-            native.append(float(own.mean()))
+    levels = darkest_quarter_levels(
+        counts_geomed, counts_calib, read_tiepoints(frame_dir, frame), sky_tiles
+    )
     scale_dn = if_per_count * dn_per_if
+    resampled, native = levels['resampled'], levels['native']
     result['calib_dq_dn'] = float(np.median(resampled)) * scale_dn if resampled else None
     result['calib_native_dq_dn'] = float(np.median(native)) * scale_dn if native else None
-    result['geomed_minus_resampled_dn'] = float(np.median(diffs)) * scale_dn if diffs else None
+    result['geomed_minus_resampled_dn'] = (
+        (float(np.median(levels['geomed'])) - float(np.median(resampled))) * scale_dn
+        if resampled
+        else None
+    )
     result['geomed_counts_dq_dn'] = (
         float(
             np.median(

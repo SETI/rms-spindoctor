@@ -9,17 +9,20 @@ from typing import Any
 
 import numpy as np
 import pytest
+from util.sim_realism.noise import SkyPatch
 from util.vgiss_dn_scale import measure_matched_sky
 from util.vgiss_dn_scale.measure_matched_sky import (
     BLOCK_PX,
     BORDER_PX,
     DISTANCE_EDGES_PX,
     LIT_ABOVE_SKY_DN,
+    TILE_PX,
     _jobs,
     _summary,
     block_medians,
     calib_to_geomed,
     covered_sky,
+    darkest_quarter_levels,
     distance_profile,
     geomed_to_calib,
     lit_pixels,
@@ -103,6 +106,26 @@ def test_lit_pixels_count_a_dim_disc_as_lit() -> None:
     assert lit[10, 10]
     assert not lit[5, 10]
     assert not lit[2, 2]
+
+
+def test_the_geomed_difference_is_the_darkest_quarter_on_identical_tiles() -> None:
+    """Sparse bright GEOMED pixels move the tile means and leave the pixel medians.
+
+    The GEOMED product is the CALIB one on the same grid plus 4 pixels of 256 counts in each
+    tile, which raises each tile mean by 1 count and leaves the median pixel difference at 0.
+    """
+    size = 4 * TILE_PX
+    rng = np.random.default_rng(5)
+    calib = 10.0 + rng.normal(size=(size, size))
+    geomed = calib.copy()
+    tiles = [SkyPatch(v0, u0, TILE_PX, 0.0, 1.0) for v0, u0 in ((32, 32), (32, 64), (64, 32))]
+    for p in tiles:
+        geomed[p.v0 + 3 : p.v0 + 5, p.u0 + 3 : p.u0 + 5] += 256.0
+    lines, samples = np.meshgrid(np.linspace(1, size, 5), np.linspace(1, size, 5), indexing='ij')
+    grid = np.column_stack([lines.ravel(), samples.ravel()])
+    levels = darkest_quarter_levels(geomed, calib, np.column_stack([grid, grid]), tiles)
+    difference = np.median(levels['geomed']) - np.median(levels['resampled'])
+    assert difference == pytest.approx(1.0, abs=1e-9)
 
 
 def _row(frame: str, time_utc: str) -> dict[str, Any]:
