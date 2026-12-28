@@ -2,8 +2,8 @@
 
 :func:`build_curve` takes the frames measured by a mission's reader (the pixels of
 :func:`~util.sim_realism.disc_profile.locate_disc_pixels`) and gives a curve: the exponent
-from the frames' free fits, the coefficient of each bin from its first 5 valid frames, and
-the longest run of bins that each have at least 3 usable frames.  :func:`group_record`
+from the frames' free fits, the coefficient of each bin from its first 5 usable frames,
+and the longest run of bins that each have at least 3 usable frames.  :func:`group_record`
 writes one group's curve, or the reason it has none, with the frames behind it.  The
 frames and their phase bins are chosen in ``planet_frames``.
 """
@@ -56,7 +56,7 @@ class CurveFrame:
         pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
             :mod:`util.sim_realism.disc_profile`.
         time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown,
-            for the spacing of the frames of a final bin.
+            used to space the frames of the bin given by its measured phase.
         ranked_bin: The index of the bin in which the frame was ranked, the ``bin`` of its
             row from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of
             equal rank are taken in the order of this index, then of their identifiers.
@@ -168,7 +168,7 @@ def _spaced_members(items: Sequence[CurveFrame], min_spacing_s: float) -> list[C
     """Take up to :data:`PICKS_PER_BIN` frames of a bin, in rank order, spaced in time.
 
     Parameters:
-        items: The bin's valid frames in rank order.
+        items: The bin's usable frames in rank order.
         min_spacing_s: The time preferred between two taken frames, in seconds.
 
     Returns:
@@ -219,7 +219,7 @@ def _free_exponents(frames: Sequence[CurveFrame], initial_k: float) -> list[floa
 
 
 def _fits_at(frames: Sequence[CurveFrame], k: float) -> tuple[dict[str, FrameFit], dict[str, str]]:
-    """Each frame's fit at the exponent ``k``, and the reason of each frame left out."""
+    """Each frame's fit at the exponent ``k``, and the reason each frame was left out."""
     fits: dict[str, FrameFit] = {}
     rejected: dict[str, str] = {}
     for item in frames:
@@ -269,12 +269,12 @@ def build_curve(
     then fitted at that exponent, and a frame that fails the limits there is left out.
 
     A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
-    and that phase sets its bin.  The first :data:`PICKS_PER_BIN` valid frames of a bin,
+    and that phase sets its bin.  The first :data:`PICKS_PER_BIN` usable frames of a bin,
     in rank order, give the bin's coefficient, the median of their coefficients.  Frames
     of equal rank are taken in the order of the bins in which they were ranked, then of
     their identifiers.  A bin's frames are at least ``min_spacing_s`` apart in time when
-    enough of them are.  A frame too close to one already taken waits, and then fills a
-    vacancy, the waiting frame farthest in time from the taken frames first.
+    enough of them are.  A frame too close to an earlier taken frame waits.  The waiting
+    frames fill any vacancies, farthest in time from the taken frames first.
 
     A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
     consecutive bins that have them.  The frames of a run that spans less than
@@ -289,7 +289,7 @@ def build_curve(
         initial_k: The exponent at which every frame is first fitted, to find the frames
             that give a free exponent.  The default is 0.85.
         min_spacing_s: The least time, in seconds, between two frames of a bin, kept where
-            the bin's frames allow it.  A frame within this time of one already taken
+            the bin's frames allow it.  A frame within this time of an earlier taken frame
             waits, and fills a vacancy afterward.
 
     Returns:

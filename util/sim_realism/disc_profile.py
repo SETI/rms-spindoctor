@@ -531,16 +531,18 @@ def limb_shift(
     draw on one are left out.  A sample is left out when missing pixels carry more than 1
     percent of the weight of the smoothed image at any pixel from which it is
     interpolated.  Each level is the mean of the samples kept in its window, and a profile
-    with none kept in a window is skipped.  The steepest drop is sought among the samples
-    at least 1 px from every one left out, and the samples each side of it must be among
-    those too, so a drop cut off by missing samples is not taken for the limb.
+    is skipped when none of its samples in a window is kept.  The steepest drop is sought
+    among the samples at least 1 px from every one left out, and the samples each side of
+    it must be among those too, so a drop cut off by missing samples is not taken for the
+    limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
     profile is the terminator, so a limb point is taken only where the disc is lit.  When
     the lit disc along the normal is shallower than the inner window, that window would
     lie on the night side.  The inner level is then the brightest sample between the limb
-    and the window's deep end.  The image's crescent need only overlap that span, so a
-    crescent thinner than the window, or than the pointing error, gives a level too.
+    and the window's deep end.  The image's crescent needs only to overlap that span.  A
+    crescent thinner than the window, or than the pointing error, therefore gives an
+    inner level as well.
 
     Parameters:
         iof: The image.
@@ -726,13 +728,14 @@ def locate_disc_pixels(
     passes read only the limb lit in the backplane, where the incidence is under 90
     degrees, and take the inner level of a crescent narrower than the inner window as its
     brightest sample inside the limb.  Both passes leave missing pixels out of their
-    profiles, the second with the missing pixels moved by the first pass's shift.  The
-    margin left out at the limb is the larger of 3 px and 1 px plus twice the 90th
-    percentile of the final offsets.  A pixel is kept when it is on the planet, beyond the
-    margin, inside the shifted frame, and farther than 3 px from a hidden, shadowed, or
-    saturated pixel, with a finite phase, an incidence under 85 degrees, and a positive
-    I/F.  The shifted image is interpolated between pixels, and a missing pixel would dim
-    an interpolated value, so a kept pixel must not draw on a missing pixel.
+    profiles, the second with the missing pixels moved by the first pass's shift.  When
+    the second pass does not find a shift, the first pass's shift is kept.  The margin
+    left out at the limb is the larger of 3 px and 1 px plus twice the 90th percentile of
+    the final offsets.  A pixel is kept when it is on the planet, beyond the margin,
+    inside the shifted frame, and farther than 3 px from a hidden, shadowed, or saturated
+    pixel, with a finite phase, an incidence under 85 degrees, and a positive I/F.  The
+    shifted image is interpolated between pixels, and a missing pixel would dim an
+    interpolated value, so a kept pixel must not draw on a missing pixel.
 
     Parameters:
         iof: The image in I/F.

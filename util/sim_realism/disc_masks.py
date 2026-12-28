@@ -45,7 +45,7 @@ def moon_candidates(
     test uses the arrival time of the frame's light, and the shadow test the departure
     time of the planet's light, one light time earlier.  The two tests look up the moon
     separately, so a moon whose position is missing from the kernels at one of the two
-    times is still tested at the other.
+    times is tested at the other.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.

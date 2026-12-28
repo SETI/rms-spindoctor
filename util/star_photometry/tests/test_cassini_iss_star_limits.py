@@ -171,5 +171,5 @@ def test_the_spice_window_ends_on_the_last_day_of_the_archive_in_day_of_year_for
 
 
 def test_the_spice_window_starts_before_the_tour() -> None:
-    """The window's first day is a cruise day, so no tour frame is left out for its start."""
+    """The window's first day is a cruise day, so its start leaves out no tour frame."""
     assert SPICE_WINDOWS[0][0] < '2004-037'

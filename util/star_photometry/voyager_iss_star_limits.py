@@ -97,8 +97,8 @@ GeomaMap = Callable[[FloatArray], FloatArray]
 VOLUME_SETS = ('VGISS_5xxx', 'VGISS_6xxx', 'VGISS_7xxx', 'VGISS_8xxx')
 
 #: The usable observation windows of the local SPICE kernels (inclusive ISO dates), from the
-#: Voyager ISS entry of ``util/cohort_curation/spice_coverage.json``, which spans every
-#: Voyager encounter and so every volume set above.
+#: Voyager ISS entry of ``util/cohort_curation/spice_coverage.json``.  The windows cover the
+#: Voyager encounters except the days without pointing listed in that file's notes.
 SPICE_WINDOWS = tuple(
     (f'{start:%Y-%m-%d}', f'{stop:%Y-%m-%d}') for start, stop in spice_windows()['VGISS']
 )

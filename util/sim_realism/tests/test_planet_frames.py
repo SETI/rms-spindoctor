@@ -310,7 +310,7 @@ def test_the_coverage_counts_what_it_leaves_out_by_reason() -> None:
     assert rows[0].frames == 1
 
 
-def test_the_geometry_count_includes_frames_the_calibration_and_epoch_rule_out() -> None:
+def test_the_geometry_count_includes_frames_ruled_out_by_calibration_or_epoch() -> None:
     """A raw-only frame with a good disc counts toward what the geometry would offer."""
     rows, _, _ = coverage_table([_frame(calibration='raw_only')], _WINDOWS)
     assert rows[0].geometry_ok == 1
@@ -714,7 +714,7 @@ def test_picks_in_a_bin_are_at_least_ten_minutes_apart() -> None:
 
 
 def test_picks_take_the_farthest_in_time_when_no_later_frame_is_far_enough() -> None:
-    """Ten frames within 10 minutes of each other still give five picks."""
+    """Ten frames within 10 minutes of each other give five picks."""
     frames = [
         _frame(
             image_id=f'C{i}',
@@ -1300,7 +1300,7 @@ def test_a_moon_between_the_sun_and_the_planet_is_a_shadow_candidate(
     assert shadow == ['IO']
 
 
-def test_a_moon_the_kernels_lack_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_moon_missing_from_the_kernels_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     """A moon without kernel data is not a front or a shadow candidate."""
     _fake_spice(monkeypatch, {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0)})
     assert moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0) == ([], [])
@@ -1389,7 +1389,7 @@ def _scattered_frame(name: str, rank: int, k: float, n_outliers: int, n: int) ->
     return CurveFrame(name, rank, pixels)
 
 
-def test_a_frames_bin_phase_is_the_mean_over_the_pixels_its_fit_keeps() -> None:
+def test_a_frames_bin_phase_is_the_mean_over_the_pixels_kept_by_its_fit() -> None:
     """Frames with outliers at 150 degrees are binned at the 20 degrees of the rest."""
     frames = [_scattered_frame(f'f{i}', i, 0.85, 300, 2500) for i in range(5)]
     curve = build_curve(frames)

@@ -417,7 +417,7 @@ def test_a_crescent_narrower_than_the_first_window_gives_its_shift(
 
 
 def test_a_frame_with_no_limb_gives_no_shift() -> None:
-    """A blank frame has no limb to find, so its shift is not ok."""
+    """A blank frame has no limb to find, so no shift is found (``ok`` is False)."""
     iof, disc, _ = _frame_disc()
     assert not limb_shift(np.zeros_like(iof), disc, np.zeros_like(disc)).ok
 
@@ -440,9 +440,10 @@ def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     """A disc moved 3.5 px and 2.5 px, with 6 lines at the missing-data marker.
 
     Each sample is interpolated from the image moved by the fitted shift.  A sample drawn
-    on a missing line would be dimmed by the marker, so every kept I/F at an incidence
-    under 75 degrees matches the law within 3 percent.  Nearer the terminator the law's
-    I/F falls so steeply that a shift a quarter of a pixel off moves it by more.
+    on a missing line would be dimmed by the marker.  Such samples are left out, so every
+    kept I/F at an incidence under 75 degrees matches the law within 3 percent.  Nearer
+    the terminator the law's I/F falls so steeply that a shift a quarter of a pixel off
+    moves it by more.
     """
     iof, disc, geometry = _frame_disc(3.5, 2.5)
     missing = np.zeros_like(disc)
@@ -491,7 +492,7 @@ def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:
 
 
 def test_the_margin_from_the_limb_is_at_least_three_pixels() -> None:
-    """A frame whose limb matches its backplane exactly still leaves out 3 px."""
+    """A frame whose limb matches its backplane exactly leaves out 3 px."""
     iof, disc, geometry = _frame_disc()
     none = np.zeros_like(disc)
     pixels = locate_disc_pixels(iof, disc, geometry, hidden=none, shadowed=none, saturated=none)

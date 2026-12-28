@@ -14,9 +14,9 @@ frames, and a curve does not span a bin that has fewer.  A curve therefore ends 
 last frame of its run of bins.  The picks of a bin are at least 10 minutes apart in time
 (:data:`PICK_SPACING_S`) where the bin's frames allow it, since a run of frames minutes
 apart views one longitude under one lighting.  The picks are taken in turn, and a frame
-within that time of one already picked is passed over.  A bin left short is filled with
-the frames passed over.  An earlier pick is not reconsidered, so the result can hold a
-closer pair than an exhaustive search would.
+within that time of an earlier pick is passed over.  A bin left short is filled with the
+frames passed over.  An earlier pick is not reconsidered, so the result can hold a closer
+pair than an exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
 the range of incidence and emission over the disc in the frame, and the phase at the
@@ -128,8 +128,8 @@ PICK_SPACING_S = 600.0
 """The least time, in seconds, between two frames picked in a bin, kept where the bin's
 frames allow it.  A sequence of frames taken minutes apart views one longitude of the
 planet under one lighting, so the picks of a bin avoid repeating it, as Saturn's picks
-did.  Picks are taken in turn, and a frame within this time of one already picked is
-passed over.  A bin left short takes the frames passed over."""
+did.  Picks are taken in turn, and a frame within this time of an earlier pick is passed
+over.  A bin left short takes the frames passed over."""
 
 MIN_FRAMES_PER_BIN = 3
 """The fewest usable frames a bin needs to belong to a curve."""
@@ -192,8 +192,8 @@ class PlanetFrame:
         volume: The PDS3 volume that holds the frame's products.
         camera: The camera, such as ``ISSNA`` or ``VG2 ISSWA``.
         filter_name: The filter or filter pair, such as ``CL1+GRN``, or ``CLEAR``.
-        time: The frame's start time in ISO form, empty when the tables give none.
-        exposure_s: The exposure in seconds, None when the tables give none.
+        time: The frame's start time in ISO form, empty when the tables do not give one.
+        exposure_s: The exposure in seconds, None when the tables do not give one.
         phase_deg: The phase angle at the disc center in degrees.
         radius_px: The disc's equatorial radius in pixels at its center's resolution.
         frame_px: The frame's width in pixels.
@@ -415,13 +415,11 @@ def _spread(
 ) -> list[PlanetFrame]:
     """Pick ``count`` frames evenly spaced in phase, ``min_spacing_s`` apart where able.
 
-    A frame whose time lies within the spacing of one already picked gives way to the next
+    A frame whose time lies within the spacing of an earlier pick gives way to the next
     frame in phase order.  When no later frame is far enough in time, the unpicked frame
     farthest in time from the picks takes its place.  A frame without a readable time has
-    no spacing to keep.
-    """
-    ordered = sorted(items, key=lambda f: (f.phase_deg, f.image_id))
-    if len(ordered) <= count:
+    no spacing to keep. """ ordered = sorted(items, key=lambda f: (f.phase_deg,
+    f.image_id)) if len(ordered) <= count:
         return ordered
     positions = sorted(set(np.linspace(0, len(ordered) - 1, count).round().astype(int).tolist()))
     if min_spacing_s <= 0.0:
