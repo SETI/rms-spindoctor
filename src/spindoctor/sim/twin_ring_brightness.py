@@ -310,7 +310,8 @@ def _clip_levels(
     at the level set by its own readout mode and gain state
     (:meth:`ObsSnapshotInst.saturation_level`).  A calibrated real frame has no fixed
     level of its own.  It is taken to clip where the model does, unless the frame's raw
-    product records its clipped pixels (:func:`_real_unclipped`).
+    product records its clipped pixels (:func:`_real_unclipped`).  The pixels of a
+    simulated twin come from the renderer, so a twin clips where the model does.
 
     Parameters:
         obs: The real observation.
@@ -330,6 +331,8 @@ def _clip_levels(
     dn = np.full(shape_vu, _SATURATION_FRACTION * ceiling, dtype=np.float64)
     calibration = calibration_map(detector, size_u=shape_vu[1])
     if calibration is None:
+        if obs.is_sim_twin:
+            return dn, dn
         own = obs.saturation_level()
         return dn, None if own is None else np.full(shape_vu, _SATURATION_FRACTION * own)
     mapped: NDArrayFloatType = calibration.to_if(dn)

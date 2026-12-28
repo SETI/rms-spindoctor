@@ -737,10 +737,13 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         raw product's absence falls back.  A table frame whose raw product is there but
         whose calibration volume's inverse table cannot be retrieved raises the error.
 
+        A simulated twin (:attr:`is_sim_twin`) holds the renderer's pixels, which the
+        renderer clips at its own level, so the raw product's mask does not apply to it.
+
         Returns:
             The mask of the pixels whose raw 12-bit DN reaches that level, or None for a
-            raw product, a calibrated one whose raw product is missing, or a camera block
-            without a level.
+            raw product, a calibrated one whose raw product is missing, a camera block
+            without a level, or a twin.
 
         Raises:
             FileNotFoundError: If retrieving the raw product failed without confirming
@@ -749,7 +752,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
                 table frame's raw product does not lie under a ``volumes/`` directory.
         """
         level = self.raw_saturation_level()
-        if level is None:
+        if level is None or self.is_sim_twin:
             return None
         conversion = self.dict.get('DATA_CONVERSION_TYPE')
         raw_path = _raw_product_path(self.image_url, conversion)
@@ -777,6 +780,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         tree.  A calibrated frame was decoded by its calibration.  A frame of the
         ``8LSB`` conversion kept only the low 8 bits of each pixel's 12-bit DN, so a
         pixel above 255 DN wrapped around in the raw frame and in its calibration alike.
+        A simulated twin (:attr:`is_sim_twin`) keeps the real frame's label, but its
+        pixels are the renderer's 12-bit DN or I/F, which are read as they are.
 
         Returns:
             The pixels.
@@ -786,6 +791,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             ValueError: If the frame is of the ``8LSB`` conversion, or a raw table frame
                 does not lie under a ``volumes/`` directory.
         """
+        if self.is_sim_twin:
+            return super().linear_data()
         conversion = self.dict.get('DATA_CONVERSION_TYPE')
         if conversion == '8LSB':
             raise ValueError(
