@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``11b97c126`` on 2026-12-27. A separate tool
+The current record was made at commit ``e018484c1`` on 2026-12-27. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -728,30 +728,30 @@ Each law's median distance of its twins' exponent from the real discs':
      - 60 to 120 deg (16 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.324
-     - 0.108
+     - 0.333
+     - 0.117
      - 0.153
    * - Lommel-Seeliger
      - 0.122
-     - 0.231
+     - 0.202
      - 0.086
    * - lunar-Lambert (the default)
-     - 0.046
-     - 0.054
+     - 0.045
+     - 0.060
      - 0.153
    * - Minnaert, exponent from the real discs' trend
      - 0.040
-     - 0.071
+     - 0.063
      - 0.118
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.026 and 0.054).  Minnaert's law, whose exponent is fitted to the same real
+it (bands 0.025 and 0.047).  Minnaert's law, whose exponent is fitted to the same real
 discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
 default's disc-profile check lies within its band in both bins with a verdict: -0.011
 against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
-degrees lie within their band (+0.053 against 0.234), and the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees lie outside theirs (-0.163 against 0.064).  The
+degrees lie within their band (+0.065 against 0.249), and the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.051).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
@@ -761,11 +761,11 @@ default by 0.20).  The two discs above 120 degrees, where the default is Lambert
 more gently than Lambert's law: over the pixels also counted by their twins, their
 exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
 the Voyager discs of Triton and Callisto, which the default misses by more than it misses
-the Saturnian moons' discs.  The default's median distance is 0.22 on Triton's two discs,
+the Saturnian moons' discs.  The default's median distance is 0.20 on Triton's two discs,
 whose default twins fall more gently than the real discs.  Lambert's twins miss them by
-0.03 each.  On Callisto's two discs it is 0.19: the default twin falls more steeply than
-the real disc at 50 degrees and more gently at 92 degrees.  On Ganymede's three discs,
-Io's one, and Europa's one it is 0.08, 0.08, and 0.03.
+0.04 and 0.01.  On Callisto's two discs it is 0.14, and both default twins fall more
+steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
+0.08, 0.08, and 0.09.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1643,7 +1643,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   lock on both sides too: the wide angle pair at 0.94 on 7 of 15 predicted stars real and
   0.95 on 8 of 12 simulated, and the narrow angle pair at 0.95 on 7 of 19 real and 0.94 on
   8 of 8 simulated.  On the narrow angle pair the simulated inliers sit farther from their
-  predictions (0.51 px against 0.40 px).
+  predictions (0.53 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real

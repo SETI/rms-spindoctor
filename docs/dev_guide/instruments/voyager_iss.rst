@@ -564,21 +564,21 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - Patches
    * - ``vgiss_1_nac``
      - Sky noise (I/F)
-     - 4.3e-4
+     - 4.0e-4
      - 3.5e-4
-     - 0.18
+     - 0.085
      - 1021 / 999
    * - ``vgiss_1_nac``
      - Sky level above the floor (I/F)
-     - 1.5e-3
+     - 1.4e-3
      - 1.1e-3
-     - 0.30
+     - 0.26
      - 1021 / 999
    * - ``vgiss_1_nac``
      - Noise at signal (I/F)
-     - 4.4e-4
+     - 4.0e-4
      - 2.9e-4
-     - 0.28
+     - 0.20
      - 3053 / 2989
    * - ``vgiss_1_nac``
      - Constant-row fraction
@@ -600,22 +600,22 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - --
    * - ``vgiss_1_wac``
      - Sky noise (I/F)
-     - 8.8e-5
+     - 8.4e-5
      - 1.1e-4
-     - 0.26
-     - 1789 / 1738
+     - 0.30
+     - 1794 / 1738
    * - ``vgiss_1_wac``
      - Sky level above the floor (I/F)
      - 2.9e-4
      - 4.5e-4
-     - 0.21
-     - 1789 / 1738
+     - 0.22
+     - 1794 / 1738
    * - ``vgiss_1_wac``
      - Noise at signal (I/F)
-     - 8.9e-5
+     - 8.3e-5
      - 9.6e-5
-     - 0.44
-     - 5357 / 5204
+     - 0.49
+     - 5365 / 5204
    * - ``vgiss_1_wac``
      - Constant-row fraction
      - 0.016
@@ -624,34 +624,34 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - --
    * - ``vgiss_1_wac``
      - Near-floor fraction
-     - 0.071
+     - 0.060
      - 0.025
      - --
      - --
    * - ``vgiss_1_wac``
      - p95 - p50 spread (I/F)
-     - 3.6e-3
+     - 3.4e-3
      - 7.0e-3
      - --
      - --
    * - ``vgiss_2_nac``
      - Sky noise (I/F)
-     - 5.1e-3
+     - 4.9e-3
      - 3.1e-3
-     - 0.41
-     - 1552 / 1487
+     - 0.35
+     - 1583 / 1487
    * - ``vgiss_2_nac``
      - Sky level above the floor (I/F)
      - 0.015
      - 0.013
      - 0.27
-     - 1552 / 1487
+     - 1583 / 1487
    * - ``vgiss_2_nac``
      - Noise at signal (I/F)
-     - 5.1e-3
+     - 4.9e-3
      - 4.2e-3
-     - 0.12
-     - 4649 / 4445
+     - 0.089
+     - 4730 / 4445
    * - ``vgiss_2_nac``
      - Constant-row fraction
      - 0.017
@@ -660,34 +660,34 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - --
    * - ``vgiss_2_nac``
      - Near-floor fraction
-     - 0.093
+     - 0.079
      - 0.039
      - --
      - --
    * - ``vgiss_2_nac``
      - p95 - p50 spread (I/F)
-     - 1.6e-4
+     - 1.5e-4
      - 1.9e-4
      - --
      - --
    * - ``vgiss_2_wac``
      - Sky noise (I/F)
-     - 1.0e-3
+     - 9.4e-4
      - 1.3e-3
-     - 0.20
-     - 1542 / 1288
+     - 0.28
+     - 1536 / 1288
    * - ``vgiss_2_wac``
      - Sky level above the floor (I/F)
-     - 3.7e-3
      - 3.5e-3
-     - 3.6
-     - 1542 / 1288
+     - 3.5e-3
+     - 3.7
+     - 1536 / 1288
    * - ``vgiss_2_wac``
      - Noise at signal (I/F)
-     - 1.0e-3
+     - 9.3e-4
      - 1.1e-3
-     - 0.20
-     - 4612 / 3853
+     - 0.29
+     - 4592 / 3853
    * - ``vgiss_2_wac``
      - Constant-row fraction
      - 0.016
@@ -696,7 +696,7 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - --
    * - ``vgiss_2_wac``
      - Near-floor fraction
-     - 0.038
+     - 0.033
      - 0.027
      - --
      - --
@@ -709,12 +709,12 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
 
 * Of the statistics in the table, two sit well away from the real frames. The
   constant-row fraction has a W1/IQR of 3.3 on ``vgiss_1_wac`` and 3.2 on
-  ``vgiss_2_nac``, and the sky level above the floor has 3.6 on ``vgiss_2_wac``.
+  ``vgiss_2_nac``, and the sky level above the floor has 3.7 on ``vgiss_2_wac``.
 * On these frames the constant rows are the rows of the product's resample border.
 * The realism match finds its own stars. They are not the stars used by the PSF fit (see
-  PSF kernel below). The median EE50 is 1.28 px simulated and 1.17 px real on
-  ``vgiss_1_nac`` (5 and 12 stars), 1.08 and 1.47 on ``vgiss_1_wac`` (28 and 26), 1.15
-  and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.52 and 1.44 on ``vgiss_2_wac`` (18 and
+  PSF kernel below). The median EE50 is 1.20 px simulated and 1.17 px real on
+  ``vgiss_1_nac`` (5 and 12 stars), 1.07 and 1.47 on ``vgiss_1_wac`` (28 and 26), 1.12
+  and 1.24 on ``vgiss_2_nac`` (33 and 22), and 1.51 and 1.44 on ``vgiss_2_wac`` (18 and
   18).
 * Each camera has one diagnostic frame: the first star-dominated frame of its cohort,
   which the full navigator navigates on both the real and the matched side. The table
@@ -730,7 +730,7 @@ for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for ``vgiss_2_nac``, and 0 for
      - Matched frame
    * - ``vgiss_1_nac``
      - 0.95, 7 of 17 stars
-     - does not lock, 1 of 7 stars
+     - 0.60, 3 of 7 stars
    * - ``vgiss_1_wac``
      - 0.94, 7 of 15 stars
      - 0.95, 8 of 12 stars
@@ -758,45 +758,105 @@ thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level above the floor
 is higher than the real one on three cameras and lower on ``vgiss_1_wac`` (see the
-table). Each camera's simulated sky-spectrum curve lies 0.083 (``vgiss_1_nac``, 5
-frames), 0.17 (``vgiss_1_wac``, 9), 0.075 (``vgiss_2_nac``, 8), and 0.17 (``vgiss_2_wac``,
-7 real and 8 simulated) real IQRs from its real curve.
+table). Each camera's simulated sky-spectrum curve lies 0.12 (``vgiss_1_nac``, 5
+frames), 0.28 (``vgiss_1_wac``, 9), 0.096 (``vgiss_2_nac``, 8), and 0.29 (``vgiss_2_wac``,
+7 real and 8 simulated) real IQRs from its real curve. On every camera the real curve
+holds more power than the simulated one in the lowest frequency bin. The simulated and
+the real spectra both lack a line near 0.125 cycles per pixel. The entries do not draw
+the banding by default.
 
-The remaining offsets are measured differences. The simulated sky level, the darkest
-quarter of the frame's patches, is -1.3e-4 I/F against 4.7e-3 real on the wide angle
-frames and 1.1e-2 against 2.0e-2 on the narrow angle frame. Two causes account for the
-gap, measured on the matched frames.
+In the realism match, a frame's sky level is the median of the darkest quarter of its sky
+patches. The simulated sky is flat at the camera's calibrated sky level (see Sky level
+below), so its darkest quarter lies 0.02 to 0.05 DN below that level on every matched
+frame but the Neptune frame described below. Two measured causes set the real darkest
+quarter apart from it.
 
-* The matched frames' far sky is above the camera's median. The sky of the matched frames,
-  measured by the estimator that gives the camera medians, is 1.51 DN on the
-  ``vgiss_1_wac`` frames and 0.98 DN on the ``vgiss_2_nac`` frame, against camera medians
-  of 0.00 and 0.38 DN. On the wide angle camera of Voyager 1, the sky of the Saturn frames
-  taken with the CH4_JS filter at 7.68 s falls from 5.0 to 0.0 DN over the sequence, while
-  the light near the limb stays constant, so the drift belongs to the frames' epoch and not
-  to light from Saturn. The matched frames sit in the middle of that drift. The
-  ``vgiss_2_nac`` frame is the highest of its three neighbors, and it lies within the
-  camera's frame-to-frame scatter.
-* The real sky's darkest quarter lies below its median. The real sky has a large-scale
-  pattern, and the darkest quarter of its patches sits 0.45 to 0.50 DN below the frame's
-  median on the wide angle frames and 0.35 to 0.39 DN below on the narrow angle frame. The
-  simulated sky is flat, and its darkest quarter lies 0.03 DN below its level.
+* Each real frame has its own sky level, which scatters about the camera's median. Each
+  matched frame's level is measured by the estimator that gives the camera medians. On
+  the wide angle camera of Voyager 1, the sky of the Saturn frames taken with the CH4_JS
+  filter at 7.68 s falls from 5.0 to 0.0 DN over the sequence, while the light near the
+  limb stays constant, so the drift belongs to the frames' epoch and not to light from
+  Saturn. The two matched Saturn frames sit in the middle of that drift, at 1.51 DN.
+* The real sky's darkest quarter lies below the frame's level. The real sky has a
+  large-scale pattern, and the darkest quarter of its patches lies below the frame's
+  level by an amount that grows with the level. On the two Saturn frames, at 1.5 DN, it
+  lies 0.45 to 0.50 DN below.
 
-On the wide angle frames, 1.51 - 0.00 - 0.49 = 1.02 DN, which is the real darkest quarter
-(4.7e-3 I/F). On the narrow angle frame, 0.98 - 0.38 - 0.37 + 0.03 = 0.26 DN against the
-observed 0.28 DN.
+The table gives the medians over each camera's matched frames. The darkest quarters in
+I/F come from the realism record. The values in DN come from the measurement of the
+matched frames, which leaves out one ``vgiss_1_nac`` frame (C3494034) because no
+readable volume index has a CALIB row for it. The matched frames' sky is the median over
+4, 8, 8, and 7 frames, because the estimator does not find a dark patch on two of the
+frames described below.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 12 12 12 12 12 12 12
+
+   * - Camera
+     - Simulated darkest quarter (I/F)
+     - Real darkest quarter (I/F)
+     - Camera's sky level (DN)
+     - Simulated darkest quarter (DN)
+     - Matched frames' sky (DN)
+     - Real darkest quarter (DN)
+     - Real darkest quarter below the frame's sky (DN)
+   * - ``vgiss_1_nac``
+     - 2.1e-4
+     - -3.7e-4
+     - 0.16
+     - 0.13
+     - -0.30
+     - -0.45
+     - 0.16
+   * - ``vgiss_1_wac``
+     - -8.1e-6
+     - -4.8e-6
+     - 0.00
+     - -0.03
+     - 0.00
+     - -0.10
+     - 0.12
+   * - ``vgiss_2_nac``
+     - 4.7e-3
+     - 4.3e-3
+     - 0.38
+     - 0.35
+     - 0.49
+     - 0.28
+     - 0.21
+   * - ``vgiss_2_wac``
+     - 1.1e-3
+     - -1.8e-3
+     - 0.27
+     - 0.25
+     - 1.55
+     - 0.04
+     - 0.62
+
+Three ``vgiss_1_wac`` and ``vgiss_2_wac`` frames lie outside these two causes.
+
+* On the Voyager 1 wide angle frame of Io through the SODIUM filter at 15.36 s
+  (C1638927), light reaches far from the lit pixels. The sky 40 to 80 pixels from a lit
+  pixel is 1.55 DN above the sky 80 to 160 pixels away, and the real darkest quarter is
+  9.8 DN.
+* On the Voyager 2 wide angle star frame C1036959, the sky lies 27 to 43 DN below 0, and
+  the real darkest quarter is -34.8 DN.
+* On the Voyager 2 wide angle frame of Neptune through the ORANGE filter at 7.68 s
+  (C1137515), the real sky within 160 pixels of a lit pixel reads 74 to 87 DN, and the
+  real darkest quarter, on the far sky, is 0.71 DN. The simulated darkest quarter is
+  82.5 DN.
+
+The estimator of the camera medians does not find a dark patch on the first two frames.
 
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
-the CALIB product, and the two differ by at most 0.0001 DN in the darkest-quarter level.
-Light near the limb adds 0.6 DN within 10 pixels of a lit pixel and 0.2 DN from 10 to 20
-pixels, and nothing past 40 pixels, while the darkest-quarter tiles lie a median of about
-380 pixels from the planet. The ``vgiss_2_nac`` frame has no body in view and shows the
-same excess. The measurements are ``util/vgiss_dn_scale/measure_matched_sky.py`` and its
+the CALIB product, and the two differ by at most 0.002 DN in the darkest-quarter level on
+the matched frames and their sequences. On the two Saturn frames, light near the limb adds
+0.6 DN within 10 pixels of a lit pixel and 0.2 DN from 10 to 20 pixels, and the excess
+ends by 40 pixels. Their darkest-quarter tiles lie a median of about 380 pixels from the
+planet. Of the 5108 darkest-quarter tiles of the matched frames, 2 lie within 20 pixels of
+a lit pixel. The measurements are ``util/vgiss_dn_scale/measure_matched_sky.py`` and its
 ``results/matched_sky.json``. The sky noise differences are stated above.
-The simulated sky spectra have no line near 0.125 cycles per pixel, since no entry draws
-the banding by default, and neither do the real ones. The distance between the simulated
-and the real sky spectra is 0.083 in axis units on the wide angle camera (0.66 of the real
-IQR, from two frames on each side) and 0.049 on the narrow angle camera (0.26 of the real
-IQR, from a single frame on each side).
 
 .. The read noise match is tracked as issue #1700.
 
@@ -2554,10 +2614,10 @@ cameras.
 at least that large, and each gives one disc: three from each wide angle camera and two
 from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
 default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
-1 wide angle camera the twins' exponents differ from the real ones by a median of +0.053
-over three discs below 60 degrees, within the band of 0.234. On the Voyager 2 wide angle
-camera they differ by -0.163 over three discs at 60 to 120 degrees, outside the band of
-0.064. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.065
+over three discs below 60 degrees, within the band of 0.249. On the Voyager 2 wide angle
+camera they differ by +0.061 over three discs at 60 to 120 degrees, outside the band of
+0.051. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
