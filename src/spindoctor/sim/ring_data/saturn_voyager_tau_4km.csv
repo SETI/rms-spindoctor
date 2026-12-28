@@ -5,12 +5,12 @@
 # VG_2810, data set VG1/VG2-SR-ISS-4-PROFILES-V1.0, at the 4 km sampling.
 # Lit side: IS2_P0001_V01_KM004.LBL, Voyager 2, 1981-08-25, phase 47, incidence 81.95, emission 66.7 degrees.
 # Dark side: IS1_P0001_V01_KM004.LBL, Voyager 1, 1980-11-12, phase 46.6, incidence 86.13, emission 101.9 degrees.
-# Method: the dark profile is registered to the lit one, with shifts of up to 12 km.
+# Method: the dark profile is registered to the lit one, with a shift searched up to 12 km.
 # At each radius, the builder finds the optical depth and albedo for which the
 # simulator's single-scattering photometry (Henyey-Greenstein asymmetry -0.3)
 # gives both measured I/F values, each at its own profile's geometry.  The albedo is
-# an effective albedo: the simulator's ring albedo, a single-scattering albedo times
-# its normalization.  It takes up what the photometry leaves out, so it can exceed 1.
+# an effective albedo: the simulator's ring albedo.  It takes up what the photometry
+# leaves out, so it can exceed 1.
 # The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is
 # measurable.  Above an optical depth of about 1.5, the dark side cannot tell values
 # apart, and the table holds the smallest consistent one.  The radii cover the range

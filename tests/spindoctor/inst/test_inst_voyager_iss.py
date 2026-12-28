@@ -253,7 +253,7 @@ def test_the_reader_scales_the_hosts_image_by_its_factor(
 def test_the_frames_pixels_are_on_a_linear_scale_as_they_are(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A camera that does not encode its pixels gives them as they are as its linear data."""
+    """A camera that does not encode its pixels returns its raw pixels as its linear data."""
     place_planets_without_kernels(monkeypatch)
     raw = np.full((1000, 1000), 200, dtype=np.uint8)
     snapshot = host_snapshot(raw, if_scale=0.0003345, spacecraft=1, planet='SATURN', detector='NAC')

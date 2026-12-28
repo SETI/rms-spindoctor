@@ -220,10 +220,10 @@ def cassini_clipped_pixels(
 ) -> NDArrayBoolType | None:
     """Which pixels of a calibrated Cassini ISS frame are saturated in its raw product.
 
-    The raw product lies under ``volumes/`` where the calibrated one lies under
-    ``calibrated/``, with ``_CALIB`` dropped from its name.  A pixel is saturated when its
-    12-bit DN reaches ``saturation_dn``.  A frame sent through the 12-to-8-bit table is
-    decoded through the inverse table first, read from :data:`LUT_PATH` under the
+    The raw product lies under ``volumes/``, and the calibrated one under ``calibrated/``.
+    The raw product's name is the calibrated name without ``_CALIB``.  A pixel is saturated
+    when its 12-bit DN reaches ``saturation_dn``.  A frame sent through the 12-to-8-bit
+    table is decoded through the inverse table first, read from :data:`LUT_PATH` under the
     holdings root that holds the raw product's ``volumes/`` tree.
 
     Parameters:

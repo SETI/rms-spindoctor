@@ -285,25 +285,27 @@ A label that does not give a gain state reads ``saturation_dn``, and a warning s
 
 A calibrated frame's clipped pixels come from its raw product
 (``ObsCassiniISS.clipped_pixels``). Calibration rescales every pixel, so a clipped plateau
-reads many levels in the calibrated product. The raw product lies under ``volumes/`` where
-the calibrated one lies under ``calibrated/``, with ``_CALIB`` dropped from its name. A
-pixel is clipped when its raw DN reaches the raw block's level for the frame's readout
-mode and gain state. A full frame at 95 e-/DN therefore clips at its full well, below the
-ADC ceiling. A frame sent through the 12-to-8-bit table is first decoded to 12-bit DN
-through the calibration volume's inverse table. An ``8LSB`` frame kept only the low 8 bits
-of each pixel, so its clipped pixels are not known. A table frame whose raw product is in
-the holdings but whose inverse table cannot be retrieved raises an error. A twin's ring
-brightness fit and the realism match both read these pixels (see
-:doc:`../dev_guide_simulator`).
+reads many levels in the calibrated product. The raw product lies under ``volumes/``, and
+the calibrated one under ``calibrated/``. The raw product's name is the calibrated name
+without ``_CALIB``. A pixel is clipped when its raw DN reaches the raw block's level for
+the frame's readout mode and gain state. At 95 e-/DN the full well fills before the ADC
+ceiling is reached, so a full frame at that gain clips at its full well. A frame sent
+through the 12-to-8-bit table is first decoded to 12-bit DN through the calibration
+volume's inverse table. An ``8LSB`` frame kept only the low 8 bits of each pixel, so its
+clipped pixels are not known. A table frame whose raw product is in the holdings but whose
+inverse table cannot be retrieved raises an error. A twin's ring brightness fit and the
+realism match both read these pixels (see :doc:`../dev_guide_simulator`). They are not
+read for a simulated twin of a Cassini frame, whose pixels come from the renderer.
 
-A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it reads
-a raw frame through ``ObsCassiniISS.linear_data``. A raw frame sent through the 12-to-8-bit
-table holds 8-bit codes, and the host does not decode them. The method decodes them
-through the same inverse table, read under the holdings root that holds the frame's
-``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read as they are. An
-``8LSB`` frame, raw or calibrated, is refused. A pixel above 255 DN wrapped around, and a
-wrapped pixel cannot be told from a dim one. The fit then measures no region of the frame
-and gives that reason for each.
+A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
+reads a raw frame through ``ObsCassiniISS.linear_data``. A raw frame sent through the
+12-to-8-bit table holds 8-bit codes, and the host does not decode them.
+``ObsCassiniISS.linear_data`` decodes them through the same inverse table, read under the
+holdings root that holds the frame's ``volumes/`` tree. A calibrated frame, a 12-bit raw
+frame, and a simulated twin are read as they are. An ``8LSB`` frame, raw or calibrated, is
+refused, because a pixel above 255 DN wrapped around and cannot be told from a dim one.
+The twin's ring brightness fit does not measure any region of such a frame, and gives
+that reason for each.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times

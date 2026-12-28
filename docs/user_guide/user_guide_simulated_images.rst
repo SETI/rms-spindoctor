@@ -105,10 +105,10 @@ rings between those features come from a table derived from Voyager images of th
 lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
 Division, and the A ring) is drawn at the brightness measured for it on the real frame. A
 region is left out when the real frame shows too little of it to measure. It is also left
-out when the camera saturated part of it, and the saturated pixels show the region to be
-brighter than the brightness measured on its other pixels. Every region is left out when
-the camera kept only part of each pixel's value, so that the pixels do not follow the
-light.
+out when the camera saturated part of it, and the saturated pixels show that the region is
+brighter than its unsaturated pixels indicate. Every region is left out when the camera
+kept only part of each pixel's value, because a bright pixel then cannot be told from a
+dim one.
 
 The twin of a close-up of Saturn draws the rings' shadow on the planet when no ring is in
 view. The rings are then drawn at the table's brightness, out of the frame, for their

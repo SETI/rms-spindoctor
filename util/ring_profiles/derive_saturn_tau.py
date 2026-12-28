@@ -22,9 +22,8 @@ unlit-face brightness to the lit-face brightness falls as the optical depth rise
 pair of profiles therefore fixes both quantities.  At each radius, the builder finds the
 effective optical depth and the effective albedo for which the photometry gives both
 measured brightnesses.  Each brightness is computed at its own profile's geometry, as
-stated in the product labels.  The effective albedo is the renderer's ring albedo, a
-single-scattering albedo times its normalization.  It takes up what the photometry leaves
-out, so it can exceed 1.
+stated in the product labels.  The effective albedo is the renderer's ring albedo.  It
+takes up what the photometry leaves out, so it can exceed 1.
 
 A closure check renders the table through the renderer's photometry at each profile's
 geometry and compares the result with the measured profile.  The table keeps the albedo at
@@ -404,14 +403,14 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         f'# Dark side: {dark.label}, Voyager 1, {dark.start_time[:10]}, phase '
         f'{dark.geometry.phase_deg:g}, incidence {dark.geometry.incidence_deg:g}, emission '
         f'{dark.geometry.emission_deg:g} degrees.',
-        '# Method: the dark profile is registered to the lit one, with shifts of up to '
+        '# Method: the dark profile is registered to the lit one, with a shift searched up to '
         f'{_MAX_SHIFT_KM:g} km.',
         '# At each radius, the builder finds the optical depth and albedo for which the',
         "# simulator's single-scattering photometry (Henyey-Greenstein asymmetry "
         f'{DEFAULT_RING_PHASE_G:g})',
         "# gives both measured I/F values, each at its own profile's geometry.  The albedo is",
-        "# an effective albedo: the simulator's ring albedo, a single-scattering albedo times",
-        '# its normalization.  It takes up what the photometry leaves out, so it can exceed 1.',
+        "# an effective albedo: the simulator's ring albedo.  It takes up what the photometry",
+        '# leaves out, so it can exceed 1.',
         '# The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is',
         '# measurable.  Above an optical depth of about 1.5, the dark side cannot tell values',
         '# apart, and the table holds the smallest consistent one.  The radii cover the range',

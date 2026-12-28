@@ -12,8 +12,8 @@ A twin of a frame that shows Saturn's rings draws them from three things:
 The packaged table holds an effective normal optical depth and an effective albedo at each
 radius.  The pair is chosen so that the renderer's photometry reproduces both the
 lit-face and the unlit-face Voyager brightness, each at its own profile's geometry.  The
-effective albedo is the renderer's ring albedo, a single-scattering albedo times its
-normalization.  It takes up what the photometry leaves out, so it can exceed 1.
+effective albedo is the renderer's ring albedo.  It takes up what the photometry leaves
+out, so it can exceed 1.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the Voyager volume.
 
 A twin scales each region's albedo profile by a brightness factor measured on the real

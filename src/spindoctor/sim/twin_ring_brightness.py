@@ -45,8 +45,8 @@ real frame's own units.
    that is not measured is not drawn, and the reason is returned.
 6. A region is not measured either when the real frame's clipped pixels contradict its
    factor.  These are the region's pixels that pass every test of rule 4 except the real
-   frame's clip.  A clipped pixel's value is the clip level, below the value the pixel
-   would have had.  Its value over the model, after the background is removed, is
+   frame's clip.  A clipped pixel's value is the clip level, below the pixel's unclipped
+   value.  Its value over the model, after the background is removed, is
    therefore a lower bound on the factor there.  When the median of these bounds exceeds
    the factor fitted to the unclipped pixels, the region is not measured, and the reason
    gives the share clipped and both numbers.  A region without clipped pixels is
@@ -377,8 +377,8 @@ def _clipped_contradiction(
     """Why a region's clipped pixels contradict its fitted factor, or None when they do not.
 
     The candidates are the region's pixels that pass every clean-pixel test except the real
-    frame's clip.  A clipped pixel's value is the clip level, below the value it would have
-    had, so its value over the model is a lower bound on the factor there.  When the median
+    frame's clip.  A clipped pixel's value is the clip level, below its unclipped value, so
+    its value over the model is a lower bound on the factor there.  When the median
     of these bounds exceeds the factor fitted to the unclipped pixels, the region cannot be
     measured.
 

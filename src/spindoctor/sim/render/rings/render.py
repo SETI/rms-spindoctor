@@ -245,9 +245,9 @@ def render_ring_system(
             and its node angle including the camera roll.
         illumination_angle_deg: The image-plane direction of the scene's sunlight,
             in degrees, with the camera roll applied, as it is to a body's.
-        phase_angle_deg: The Sun's phase angle, in degrees, at the point from which the
-            view's frame is seen.  That point is the ring system's center in an
-            orthographic view, and a point on the optical axis in a perspective one (see
+        phase_angle_deg: The phase angle, in degrees, at the point where the view's frame is
+            set up.  That point is the ring system's center in an orthographic view, and a
+            point on the optical axis in a perspective one (see
             :func:`~spindoctor.sim.render.rings.shadows.ring_frame`).  With the
             illumination angle, it fixes the Sun's direction, and so the Sun's elevation
             above the ring plane, the lit face, and the planet's shadow.  The default is 0.
