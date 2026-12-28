@@ -1,5 +1,5 @@
 {
-  "code_commit": "e018484c1ca261e6bf529e2cb6a2c3ed4d79ac6c",
+  "code_commit": "614d609d36093a2d22c87dbad298fd34874ca754",
   "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
@@ -3572,15 +3572,19 @@
       "sky_comparison": {
         "by_downlink": {
           "native": {
-            "n_compared": 0,
+            "n_compared": 5,
             "n_dropped": 0,
             "n_frames": 5,
             "n_lossy_compression": 0,
             "n_no_real_sky": 0,
             "n_no_sim_sky": 0,
-            "n_not_judged": 5,
+            "n_not_judged": 0,
             "n_quantization_limited": 0,
-            "sigma_ratio_quartiles": null
+            "sigma_ratio_quartiles": [
+              1.08,
+              1.11,
+              1.14
+            ]
           }
         },
         "frames": [
@@ -3598,7 +3602,7 @@
             "sigma_ratio": 1.08,
             "sim_level": 0.000460669,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -3614,7 +3618,7 @@
             "sigma_ratio": 1.14,
             "sim_level": 0.000105458,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -3630,7 +3634,7 @@
             "sigma_ratio": 1.11,
             "sim_level": 0.000106649,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -3646,7 +3650,7 @@
             "sigma_ratio": 1.14,
             "sim_level": 0.000212625,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -3662,7 +3666,7 @@
             "sigma_ratio": 1.07,
             "sim_level": 0.00133485,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           }
         ]
       },
@@ -3694,14 +3698,14 @@
           "w1_normalized": 0.033985
         },
         "sky_psd": {
-          "n_real_curves": 9,
-          "n_real_frames": 9,
-          "n_sim_curves": 9,
-          "n_sim_frames": 9,
+          "n_real_curves": 8,
+          "n_real_frames": 8,
+          "n_sim_curves": 8,
+          "n_sim_frames": 8,
           "real_iqr": 0.1875,
           "support": "supported",
-          "w1": 0.0523322,
-          "w1_normalized": 0.279105
+          "w1": 0.0493604,
+          "w1_normalized": 0.263255
         },
         "star_profile": {
           "n_real_curves": 4,
@@ -3931,28 +3935,28 @@
           "w1_normalized": 0.488322
         },
         "sky_mean_minus_floor": {
-          "n_real": 1738,
-          "n_real_frames": 9,
-          "n_sim": 1794,
-          "n_sim_frames": 9,
-          "real_iqr": 0.00273231,
-          "real_median": 0.000448296,
-          "sim_median": 0.000286667,
+          "n_real": 1587,
+          "n_real_frames": 8,
+          "n_sim": 1616,
+          "n_sim_frames": 8,
+          "real_iqr": 0.003318,
+          "real_median": 0.000328105,
+          "sim_median": 0.0002347,
           "support": "supported",
-          "w1": 0.000597186,
-          "w1_normalized": 0.218564
+          "w1": 0.000604742,
+          "w1_normalized": 0.182261
         },
         "sky_sigma": {
-          "n_real": 1738,
-          "n_real_frames": 9,
-          "n_sim": 1794,
-          "n_sim_frames": 9,
-          "real_iqr": 0.000352752,
-          "real_median": 0.000106442,
-          "sim_median": 8.36477e-05,
+          "n_real": 1587,
+          "n_real_frames": 8,
+          "n_sim": 1616,
+          "n_sim_frames": 8,
+          "real_iqr": 0.000965474,
+          "real_median": 9.55402e-05,
+          "sim_median": 7.31828e-05,
           "support": "supported",
-          "w1": 0.000105686,
-          "w1_normalized": 0.299603
+          "w1": 0.000117377,
+          "w1_normalized": 0.121575
         },
         "star_ee50": {
           "n_real": 26,
@@ -4114,21 +4118,25 @@
       },
       "n_frames": 9,
       "n_sky_frames": {
-        "real": 9,
-        "sim": 9
+        "real": 8,
+        "sim": 8
       },
       "sky_comparison": {
         "by_downlink": {
           "native": {
-            "n_compared": 0,
-            "n_dropped": 0,
+            "n_compared": 8,
+            "n_dropped": 1,
             "n_frames": 9,
             "n_lossy_compression": 0,
             "n_no_real_sky": 0,
             "n_no_sim_sky": 0,
-            "n_not_judged": 9,
+            "n_not_judged": 0,
             "n_quantization_limited": 0,
-            "sigma_ratio_quartiles": null
+            "sigma_ratio_quartiles": [
+              0.734,
+              0.743,
+              0.777
+            ]
           }
         },
         "frames": [
@@ -4136,17 +4144,17 @@
             "downlink": "native",
             "image_id": "C1638927_GEOMED",
             "level_excluded_reason": null,
-            "n_real_kept": 151,
+            "n_real_kept": 0,
             "n_real_patches": 151,
             "n_sim_kept": 178,
             "n_sim_patches": 178,
             "noise_dn": null,
             "real_level": 0.0102329,
             "real_step_dn": null,
-            "sigma_ratio": 0.997,
+            "sigma_ratio": null,
             "sim_level": -2.84783e-05,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "dropped"
           },
           {
             "downlink": "native",
@@ -4162,7 +4170,7 @@
             "sigma_ratio": 1.12,
             "sim_level": -3.53016e-05,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4178,7 +4186,7 @@
             "sigma_ratio": 0.724,
             "sim_level": -8.04786e-06,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4194,7 +4202,7 @@
             "sigma_ratio": 0.783,
             "sim_level": -7.59277e-06,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4210,7 +4218,7 @@
             "sigma_ratio": 0.775,
             "sim_level": -5.54758e-07,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4226,7 +4234,7 @@
             "sigma_ratio": 0.737,
             "sim_level": -4.10018e-07,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4242,7 +4250,7 @@
             "sigma_ratio": 0.726,
             "sim_level": -9.19172e-07,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4258,7 +4266,7 @@
             "sigma_ratio": 0.743,
             "sim_level": -0.00013315,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4274,7 +4282,7 @@
             "sigma_ratio": 0.743,
             "sim_level": -0.000118858,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           }
         ]
       },
@@ -4731,15 +4739,19 @@
       "sky_comparison": {
         "by_downlink": {
           "native": {
-            "n_compared": 0,
+            "n_compared": 8,
             "n_dropped": 0,
             "n_frames": 8,
             "n_lossy_compression": 0,
             "n_no_real_sky": 0,
             "n_no_sim_sky": 0,
-            "n_not_judged": 8,
+            "n_not_judged": 0,
             "n_quantization_limited": 0,
-            "sigma_ratio_quartiles": null
+            "sigma_ratio_quartiles": [
+              1.28,
+              1.49,
+              1.5
+            ]
           }
         },
         "frames": [
@@ -4757,7 +4769,7 @@
             "sigma_ratio": 1.32,
             "sim_level": 0.001397,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4773,7 +4785,7 @@
             "sigma_ratio": 1.49,
             "sim_level": 0.0112266,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4789,7 +4801,7 @@
             "sigma_ratio": 1.49,
             "sim_level": 0.00377665,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4805,7 +4817,7 @@
             "sigma_ratio": 1.54,
             "sim_level": 0.0112259,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4821,7 +4833,7 @@
             "sigma_ratio": 1.51,
             "sim_level": 0.00567122,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4837,7 +4849,7 @@
             "sigma_ratio": 1.5,
             "sim_level": 0.0150569,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4853,7 +4865,7 @@
             "sigma_ratio": 1.16,
             "sim_level": 6.82056e-05,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -4869,7 +4881,7 @@
             "sigma_ratio": 0.929,
             "sim_level": 0.0016678,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           }
         ]
       },
@@ -5164,26 +5176,26 @@
         "sky_mean_minus_floor": {
           "n_real": 1288,
           "n_real_frames": 8,
-          "n_sim": 1536,
+          "n_sim": 1463,
           "n_sim_frames": 8,
           "real_iqr": 0.00474186,
           "real_median": 0.00345405,
-          "sim_median": 0.00351964,
+          "sim_median": 0.00349459,
           "support": "supported",
-          "w1": 0.017776,
-          "w1_normalized": 3.74874
+          "w1": 0.000763146,
+          "w1_normalized": 0.160938
         },
         "sky_sigma": {
           "n_real": 1288,
           "n_real_frames": 8,
-          "n_sim": 1536,
+          "n_sim": 1463,
           "n_sim_frames": 8,
           "real_iqr": 0.00153945,
           "real_median": 0.00125555,
-          "sim_median": 0.000937337,
+          "sim_median": 0.00091207,
           "support": "supported",
-          "w1": 0.00043501,
-          "w1_normalized": 0.282576
+          "w1": 0.000427717,
+          "w1_normalized": 0.277838
         },
         "star_ee50": {
           "n_real": 18,
@@ -5348,15 +5360,19 @@
       "sky_comparison": {
         "by_downlink": {
           "native": {
-            "n_compared": 0,
+            "n_compared": 8,
             "n_dropped": 0,
             "n_frames": 8,
             "n_lossy_compression": 0,
             "n_no_real_sky": 0,
             "n_no_sim_sky": 0,
-            "n_not_judged": 8,
+            "n_not_judged": 0,
             "n_quantization_limited": 0,
-            "sigma_ratio_quartiles": null
+            "sigma_ratio_quartiles": [
+              0.693,
+              0.72,
+              0.797
+            ]
           }
         },
         "frames": [
@@ -5374,7 +5390,7 @@
             "sigma_ratio": 0.792,
             "sim_level": 0.00379239,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5390,7 +5406,7 @@
             "sigma_ratio": 0.254,
             "sim_level": 0.000712858,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5398,15 +5414,15 @@
             "level_excluded_reason": null,
             "n_real_kept": 82,
             "n_real_patches": 82,
-            "n_sim_kept": 111,
+            "n_sim_kept": 38,
             "n_sim_patches": 111,
             "noise_dn": null,
             "real_level": 0.0032272,
             "real_step_dn": null,
-            "sigma_ratio": 0.859,
-            "sim_level": 0.373253,
+            "sigma_ratio": 0.729,
+            "sim_level": 0.00125436,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5422,7 +5438,7 @@
             "sigma_ratio": 0.712,
             "sim_level": 0.00121734,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5438,7 +5454,7 @@
             "sigma_ratio": 0.681,
             "sim_level": 0.000185485,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5454,7 +5470,7 @@
             "sigma_ratio": 0.697,
             "sim_level": 9.30847e-05,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5470,7 +5486,7 @@
             "sigma_ratio": 0.815,
             "sim_level": 0.00159507,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           },
           {
             "downlink": "native",
@@ -5486,7 +5502,7 @@
             "sigma_ratio": 0.829,
             "sim_level": 0.000956857,
             "sim_step_dn": null,
-            "status": "not_judged"
+            "status": "compared"
           }
         ]
       },
@@ -8920,5 +8936,5 @@
       }
     }
   },
-  "runtime_sec": 6894.6
+  "runtime_sec": 6601.5
 }
