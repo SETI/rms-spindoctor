@@ -5732,9 +5732,9 @@ to the observer is not: it tilts for an object off the optical axis. An object o
 axis therefore has its own phase angle. The renderer allows for the tilt in one of two
 ways:
 
-- A body, and an orthographic ring system whose scene states a range, takes the Sun's
-  direction turned by the angle between the optical axis and the line of sight to its
-  center (:func:`~spindoctor.sim.shared.lighting.body_light`). The turn changes the phase
+- A body takes the Sun's direction turned by the angle between the optical axis and the
+  line of sight to its center (:func:`~spindoctor.sim.shared.lighting.body_light`). So
+  does an orthographic ring system whose scene states a range. The turn changes the phase
   angle and, slightly, the illumination angle. Without it, a ring center far off the axis
   can be lit on the wrong face. On a frame of Saturn's rings whose center is 54 degrees
   off the axis, the stated angles put the Sun on the unlit side of the rings, and the
@@ -5787,9 +5787,9 @@ angles. One is the pole's angle from the optical axis. The other is the Sun's an
 the pole, which is 90 degrees less the elevation. The phase angle must be at least their
 difference, and at most the smaller of their sum and 360 degrees less their sum. A phase
 angle outside that range is moved to its nearer end. The helper returns the phase angle
-used, which is the one asked for whenever it lies in range. For example, a face-on ring
-whose center is off the axis has its pole tilted from the optical axis, so a Sun on the
-pole has one phase angle: the pole's angle from the optical axis.
+used, which is the one asked for whenever it lies in range. For example, a Sun wanted on
+the ring pole, at an elevation of 90 degrees, has only one phase angle: the pole's angle
+from the optical axis.
 
 Two directions give the wanted elevation at a phase angle. The helper returns the one at
 the larger illumination angle, counted from the direction of the pole's image.
@@ -6592,16 +6592,18 @@ the real frame holds. A ring twin draws four things:
 The twin leaves out the rings beyond the table, any region that cannot be measured, and
 the rings of every other planet. The generator logs each omission for each image
 (``undrawn_in_view``), so that a reader cannot mistake the twin of a ring frame for a
-whole one. Its notes also list each catalog gap or ringlet whose optical depth reads as 0
-in the table, which the table alone draws. Every ring key a twin writes is in km.
+whole one. Its notes also list each catalog gap or ringlet that has no optical depth of
+its own in the table. The table alone draws such a feature. Every ring key a twin writes
+is in km.
 
 The ring plane and the planet
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 **Finding rings in view.** The generator samples the frame every 16 pixels. For each
-sample it asks oops where the line of sight meets the ring plane. The twin draws each real
-pixel with what the SPICE pointing predicts one planted offset away, so each sample is
-read at the pixel less the planted offset. That set of positions is the twin's footprint.
+sample it asks oops where the line of sight meets the ring plane. The twin's pixel shows
+what the SPICE pointing predicts at that pixel less the planted offset. Each sample is
+therefore read at the pixel less the planted offset. That set of positions is the twin's
+footprint.
 The ring plane's fit, the radial bounds of the view, and the list of omissions all read
 the same footprint.
 
@@ -6647,10 +6649,11 @@ radius and centered 2e5 pixels away passes validation and renders.
 
 The scene requires the ring planet to share the ring system's center, range, and latitude
 (see *The planet (idealized)* in :ref:`sim-ring-system`). The planet's entry therefore
-takes these values from the ring plane. Its latitude is the opening angle, which agrees
-with the latitude from the planet's own frame to 5 millidegrees. The entry leaves
-``rotation_z`` out: the twin draws in perspective, so the planet is drawn with the perspective
-value, which puts its pole on the ring pole (``ring_planet_rotation_z_deg``). On
+takes these values from the ring plane. Its latitude is the opening angle. On
+``N1867601758``, a test finds it within 5 millidegrees of the latitude from the planet's
+own frame. The entry leaves ``rotation_z`` out. The twin draws in perspective, so the
+planet is drawn with the perspective value, which puts its pole on the ring pole
+(``ring_planet_rotation_z_deg``). On
 ``N1867601758``, Saturn is 54 degrees off the axis. There the perspective value agrees
 with the value from the planet's own frame to 2 millidegrees. The orthographic value, 180
 minus the node angle, would differ by 8.9 degrees.
@@ -6665,7 +6668,10 @@ The ring structure
 **The optical-depth table.** The twin draws the main rings from a table packaged with the
 simulator (``spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``, loaded by
 ``spindoctor.sim.twin_rings.load_saturn_tau``). The table gives the effective normal
-optical depth and the single-scattering albedo at each radius. Its source is the Voyager
+optical depth and an effective albedo at each radius. The effective albedo is the value of
+the renderer's ring albedo, a single-scattering albedo times its normalization, that fits
+both profiles described below. It takes up what the photometry leaves out, so it can
+exceed 1. Its source is the Voyager
 ISS radial ring profiles of Showalter and Gordon (2004): volume ``VG_2810``, data set
 ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``. It uses two of the profiles:
 
@@ -6768,9 +6774,9 @@ included, so that edge lies where the navigator predicts it. The table is blurre
 that edge. Over the first 15 km outside the edge, the twin replaces the table with its
 median from 15 to 60 km outside the edge, so the blurred step does not draw a second edge.
 The Cassini Division's sheet ends at the semimajor axis of the same orbit, 122,050.08 km.
-Every radius between the two sheets thus has an optical depth. That radius falls between
-two table samples. Each sheet takes its depth and albedo there from the nearest sample on
-its own side, so the step between them is on the catalog's radius. The other sheets are
+The two sheets therefore meet without a gap. Their shared radius falls between two table
+samples. Each sheet takes its depth and albedo there from the nearest sample on its own
+side, so the step between them is on the catalog's radius. The other sheets are
 circular.
 
 **Gaps and ringlets.** The catalog gives both edges of most gaps and ringlets. The twin
@@ -6809,12 +6815,14 @@ its albedo and each ringlet's to compensate:
   table's samples, 4 km apart, the change would be a ramp that can reach past the edge.
 - A ringlet's albedo is chosen so that the composed albedo at its center is the table's
   albedo over the ringlet, weighted by optical depth. The mean counts the sheet and every
-  ringlet around it. A ringlet the table makes darker than that mean can reach is drawn
-  with an albedo of 0, and the generator's notes list it.
+  ringlet around it. When the table's albedo over a ringlet is below anything that mean
+  can reach, the ringlet is drawn with an albedo of 0, and the generator's notes list it.
 
 In a view of the Cassini Division at TDB 300,000,000 seconds, the Strange ringlet, in the
-Huygens gap, thus composes to 0.0778, the table's albedo over it. With the ringlet's own
-albedo from the table, it would compose to 0.151. The region's factor scales every albedo.
+Huygens gap, thus composes to 0.0778, the table's albedo over it. With that albedo as its
+own, it would compose to 0.073. That is the mean, weighted by optical depth, of the
+ringlet's 0.0778 and the 0.05 of the sheet left in the gap. The region's factor scales
+every albedo.
 
 Only a feature in a drawn region replaces the table. When the twin omits a region, it
 omits that region's features too, and the table beside them stays as it is. The Huygens
@@ -6823,8 +6831,9 @@ ring. When only the B ring is drawn, the gap is not drawn, and the B ring keeps 
 table's values at those radii.
 
 A feature whose optical depth reads as 0 in the table is not drawn either, and its window
-keeps the table. The other features are then read again without it, since the
-merged windows and their levels change, until every feature left has an optical depth.
+keeps the table. The other features' optical depths are then computed again without it,
+since the merged windows and their levels change, until every feature left has an optical
+depth.
 The generator's notes list each such feature in the view. A view from 77,600 to 78,000 km
 is an example. The table shows the Titan ringlet inside the Colombo gap, but no depth for
 the gap itself. The twin draws the ringlet, and the table draws the gap's radii outside
@@ -6903,8 +6912,8 @@ is the frame's pedestal plus any stray light left out of the model.
 - It lies in the region and has a ring-plane radius.
 - It is finite in the real frame and does not carry the camera's missing-data marker.
 - It is not a star or a cosmic ray. Such a pixel exceeds the median of its 5 by 5
-  neighbors by more than 5 sigma and by more than half that median. It is grown by 2
-  pixels.
+  neighbors by more than half that median. It also exceeds it by more than 5 times the
+  frame's robust scatter about its local medians. It is grown by 2 pixels.
 - It is clear of every body. A body's light is where the drawing without rings exceeds the
   blank sky by more than 1 percent of the rings' median. It is grown by the margin, which
   takes in the planet's disc and its wings.
@@ -6927,26 +6936,27 @@ The clip levels are in the frame's own units:
 - A calibrated real frame whose raw product records its clipped pixels takes them from
   there (``ObsSnapshotInst.clipped_pixels``). Cassini ISS gives them for its calibrated
   products (``ObsCassiniISS.clipped_pixels``): the pixels whose raw DN reaches the raw
-  camera's level for the frame's readout mode and gain state. A full frame at 95 e-/DN
-  fills its full well below the ADC ceiling, at 1500 DN on the NAC and 1150 DN on the
-  WAC. A frame sent through the 12-to-8-bit table is decoded through the calibration
-  volume's inverse table first. The real calibration and downlink can put a clipped
-  plateau below the model's calibrated ceiling, so the model's level would let it into
-  the fit. When the storage confirms that the holdings lack the raw product, one warning
-  says so and the frame clips as the next item says. A retrieval that fails without
-  confirming the absence, such as a timeout or a denied access, stops the fit. So does a
-  table frame whose raw product is there but whose calibration volume's inverse table is
-  not.
+  camera's level for the frame's readout mode and gain state. A camera can fill its full
+  well below the ADC ceiling in some readout modes and gain states, so the raw level is
+  the camera's level for the frame's state (see :doc:`instruments/cassini_iss`). A frame
+  sent through the 12-to-8-bit table is decoded through the calibration volume's inverse
+  table first. The real calibration and downlink can put a clipped plateau below the
+  model's calibrated ceiling, so the model's level would let it into the fit. When the
+  storage confirms that the holdings lack the raw product, one warning gives the raw
+  product's path, and the frame clips as the next item describes. A retrieval that fails
+  without confirming the absence, such as a timeout or a denied access, stops the fit. So
+  does a table frame whose raw product is there but whose calibration volume's inverse
+  table is not.
 - Any other calibrated real frame has no fixed level of its own. It clips where the model
   does.
 
 The margin is 3 pixels when the frame's navigation record gives the pointing error, and 25
-pixels when it does not. Every margin is a Euclidean distance. A mask grown or shrunk by
-it therefore follows a diagonal ring edge as closely as a straight one. Stars, cosmic
-rays, missing pixels, and bodies have their own grown masks, and the margin from the 5
-percent floor does not grow around them again. Each pixel's radius is read at the pixel
-less the planted offset. The margin covers the small difference between that shift and the
-camera turn.
+pixels when it does not. The margin is a Euclidean distance. A mask grown or shrunk by it
+therefore follows a diagonal ring edge as closely as a straight one. Stars, cosmic rays,
+missing pixels, and bodies have their own grown masks, and the margin from the 5 percent
+floor does not grow around them again. Each pixel's radius is read at the pixel less the
+planted offset. The margin covers the small difference between that shift and the camera
+turn.
 
 **Minimums.** A region is measured when it has at least 500 clean pixels, and at least 2
 radial bins of 20 km hold at least 50 of them each. A single ring edge therefore cannot
@@ -6958,28 +6968,30 @@ the list of omissions with its reason.
 contradict its factor. These are the region's pixels that pass every clean-pixel test
 except the real frame's clip. A clipped pixel holds the clip level, below the value it
 would have had. Its value over the model, after the background is removed, is therefore a
-lower bound on the factor at that pixel. When the median of these bounds exceeds the factor
-fitted to the unclipped pixels, the region is not measured. The reason gives the share of
-pixels clipped, the median bound, and the fitted factor. No share of clipped pixels is
-fixed in advance: the test is the contradiction itself. A region without clipped pixels is
-unaffected. On ``N1486991973``, the real frame clips 64 percent of the A ring's pixels
-that pass every other test. The fit to the rest gives 0.97, but the clipped pixels put the
-factor at no less than 1.91. The model does not predict which pixels clip: the clipped
-pixels have a lower median model than the unclipped ones.
+lower bound on the factor at that pixel. When the median of these bounds exceeds the
+factor fitted to the unclipped pixels, the region is not measured. The reason gives the
+share of pixels clipped, the median bound, and the fitted factor. No share of clipped
+pixels is fixed in advance. The test is the contradiction itself. A region without clipped
+pixels is unaffected. On ``N1486991973``, the real frame clips 63 percent of the A ring's
+pixels that pass every other test. The fit to the rest gives 0.97, but the clipped pixels
+put the factor at no less than 1.98. The model does not predict which pixels clip. The
+clipped pixels have a lower median model than the unclipped ones.
 
-**Two passes.** The first pass draws every region. When a region shaping that drawing is
-not measured, the twin omits it, and the sheet beside it changes, since a feature's window
-can reach into the next region. A region shapes the drawing when it has a sheet, or a drawn
-catalog gap or ringlet near the view, whether or not any pixel sees it. A frame on the
-outer B ring, from 117,450 to 117,500 km, is an example: the Cassini Division has no pixel
-there, but the Huygens gap's window reaches into the B ring. The generator therefore draws
-the measured regions alone and fits them again. This second pass reads the sky away from every region in view, including the
-omitted ones, because an omitted region lights the real frame. A region that fails the
-second pass is dropped, and its reason states that it failed in the second pass. There is
-no third pass. When the first pass does not measure any region, there is no second pass
-either. The second pass draws only the measured regions. It reuses the first pass's
-drawings of every region, of the planet alone, and of the blank sky, its radius map, and
-the real frame's clipped pixels, none of which depends on the regions fitted.
+**Two passes.** The first pass draws every region. A region shapes that drawing when it
+has a sheet, or a drawn catalog gap or ringlet near the view, whether or not any pixel
+sees it. When a region shaping the drawing is not measured, the twin omits it. The sheet
+beside it then changes, since a feature's window can reach into the next region. The
+generator therefore draws the measured regions alone and fits them again. A frame on the
+outer B ring, from 117,450 to 117,500 km, is an example. The Cassini Division has no pixel
+there, but the Huygens gap's window reaches into the B ring.
+
+The second pass draws only the measured regions. It reads the sky away from every region
+in view, including the omitted ones, because an omitted region lights the real frame. It
+reuses the first pass's drawings of every region, of the planet alone, and of the blank
+sky. It also reuses the first pass's radius map and the real frame's clipped pixels. None
+of these depends on the regions fitted. A region that fails the second pass is dropped,
+and its reason states that it failed in the second pass. There is no third pass. When the
+first pass does not measure any region, there is no second pass either.
 
 **Known biases.**
 
@@ -7006,10 +7018,10 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1467344214``
      - C
      - 0.61
-     - 254,832
+     - 254,808
    * - ``N1486991973``
-     - none, the real frame clips 64 percent of the A ring's pixels, and they put its
-       factor at no less than 1.91, above the 0.97 fitted to the rest
+     - none, the real frame clips 63 percent of the A ring's pixels, and they put its
+       factor at no less than 1.98, above the 0.97 fitted to the rest
      -
      -
    * - ``N1747232897``
@@ -7019,11 +7031,11 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1747232897``
      - Cassini Division
      - 1.35
-     - 49,730
+     - 49,719
    * - ``N1747232897``
      - A
      - 1.40
-     - 277,959
+     - 277,570
    * - ``N1863267861``
      - A
      - 1.33
@@ -7031,7 +7043,7 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1867601758``
      - A
      - 1.80
-     - 284,279
+     - 284,277
    * - ``N1492091163``
      - none, the A ring has 0 clean pixels
      -
@@ -7064,9 +7076,9 @@ absolute value is 0.22 px. Without the turn of the longitude origin, the drawn e
 23.7 px from the production model's along the row. The residual then runs from +23.5 px at
 its 10th percentile to +23.9 px at its 90th.
 
-**Every ring frame.** The same twin was measured on each of the library's six ring frames.
-Each edge was located by the centroid of the pixel differences across it. The table gives
-each circular catalog edge in view.
+**Every ring frame.** The same twin was measured on each of the library's six ring frames,
+with every region drawn at a factor of 1. Each edge was located by the centroid of the
+pixel differences across it. The table gives each circular catalog edge in view.
 
 .. list-table::
    :header-rows: 1
@@ -7147,14 +7159,17 @@ each circular catalog edge in view.
 - ``N1467344214`` and ``N1863267861`` have no circular catalog edge with a usable
   crossing. The first sees only the C ring between 87,284 and 87,513 km. The second sees
   only the radii from 136,286 to 136,772 km.
-- On ``N1747232897``, the Encke medians miss 0.1 px when the sheet carries the table's
-  structure, and meet it with a flat sheet. The residual therefore comes from the table's
-  brightness beside the edge, which moves the measured crossing. The plane is where oops
-  puts it.
+- On ``N1747232897``, the Encke medians exceed the 0.1 px tolerance when the sheet carries
+  the table's structure, and are within it with a flat sheet. The residual therefore comes
+  from the table's brightness beside the edge, which moves the measured crossing. The
+  plane is where oops puts it.
 - On ``N1486991973``, the Encke medians are within 0.1 px with the table's structure.
 - The outer edge of the Keeler gap lies between the A ring and empty sky. On both frames
   that show it, at 6 and at 170 km per pixel, it sits 0.4 px outside the catalog's radius.
-  The cause is not known.
+  The drawn A ring reaches the clip level on every row measured there. A clipped plateau
+  has a lower half level, so the crossing moves outward. With the A ring drawn at a factor
+  of 0.05, no row clips at the edge. The median is then +0.01 px on ``N1492091163``, at 6
+  km per pixel, and +0.13 px on ``N1486991973``, at 170 km per pixel.
 
 **The plane fit.** The ring plane is the plane through oops's own ring points. It
 therefore carries the aberration and light time applied by oops to the navigator's ring
@@ -7179,8 +7194,8 @@ from the planet's apparent center. On ``N1747232897``, the radii agree to 0.003 
 
 **A planted offset.** A fourth test plants an offset of (5, -3) px in the twin of
 ``N1867601758``. It navigates the twin with every model and technique, which recovers the
-offset to 0.43 px. The tolerance is 1 px, wider than the stars' tolerance, because a ring
-edge is fitted to about a kilometer.
+offset to 0.43 px. The tolerance is 1 px. The same test on a star twin has a tolerance of
+0.1 px.
 
 What a twin leaves out
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -7190,7 +7205,7 @@ The generator lists each part of the rings in view and left out of the twin, one
 
 - a region of the main rings that is not drawn, with the reason: too few clean pixels, a
   failed fit, a configuration without Saturn's ring catalog, or Saturn behind the camera;
-- the D ring, and the C ring inside 74,000 km, the inner end of the table;
+- the D ring, from its inner edge at 66,900 km to 74,000 km, where the table starts;
 - the radii from the A ring's outer edge to the F ring's outer limit, which hold the F
   ring;
 - the G ring, from 166,000 to 173,000 km;
@@ -9025,11 +9040,11 @@ the full scale.  For a calibrated Cassini frame the test reads the raw product b
 the calibrated one, because calibration rescales each pixel and the flat top then reads
 many values.  There a pixel is clipped when its raw DN reaches the raw camera's
 level for the frame's readout mode and gain state, after a frame sent through the
-12-to-8-bit table is decoded through the calibration volume's inverse table.  On a raw-DN cohort the test reads the frame itself, at the
-camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the
-26 Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have
-one, with 51% to 93% of their disc interior at DN 255, while no other frame has more
-than 0.07% of its disc at full scale.
+12-to-8-bit table is decoded through the calibration volume's inverse table.  On a
+raw-DN cohort the test reads the frame itself, at the camera's saturation level.  A
+clipped disc has no real limb and no albedo.  Of the 26 Cassini frames whose matched
+frame renders a body (25 NAC and 1 WAC), three have one, with 51% to 93% of their disc
+interior at DN 255, while no other frame has more than 0.07% of its disc at full scale.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The

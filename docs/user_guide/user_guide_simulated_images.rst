@@ -108,9 +108,9 @@ region is left out when the real frame shows too little of it to measure. It is 
 out when the camera saturated part of it and the saturated pixels contradict the
 brightness measured on the rest.
 
-The twin also leaves out the D ring, the innermost part of the C ring, the F, G, and E
-rings, and the rings of Jupiter, Uranus, and Neptune. The run log lists each omitted
-part of the rings in view, with the reason.
+The twin also leaves out the D ring, the F, G, and E rings, and the rings of Jupiter,
+Uranus, and Neptune. The run log lists each omitted part of the rings in view, with the
+reason.
 
 The sunlight on each body comes from one direction for the whole frame. The twin therefore
 leaves out a shadow cast by one body on another, the shadow of the planet on a moon, and
@@ -299,8 +299,9 @@ Each ring feature has a tab of its own, with four pages:
 The first feature's tab has a fifth page, Ring system, for the settings shared by every
 feature: the ring plane's geometry, its range and scale, its planet, the azimuthal
 structure, and the moonlets. The planet row offers the scene's bodies. Dragging the rings
-or their planet on the picture moves both together. In a perspective drawing, the drag
-also turns the planet so that its pole stays on the ring pole.
+or their planet on the picture moves both together. When the rings are drawn as a camera
+at the scene's range sees them (see :ref:`user-sim-rings-in-a-scene`), the drag also
+turns the planet so that its pole stays on the ring pole.
 
 The Feature page lists the radial profile settings of
 every kind of feature. The ones that the feature's kind does not take are grayed out,
@@ -777,6 +778,8 @@ camera's blur like a star. Its brightness changes smoothly as its size changes.
        semi_b_km: 4.0
        range_km: 1000000.0
        navigable: false
+
+.. _user-sim-rings-in-a-scene:
 
 Rings in a scene
 ================
