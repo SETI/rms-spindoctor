@@ -200,7 +200,7 @@ def decode_raw(data: NDArrayAnyType, conversion: str, lut: NDArrayFloatType) -> 
         The image in 12-bit DN, with a missing pixel (stored as 0) kept at 0.
 
     Raises:
-        ValueError: If the conversion type is neither ``TABLE`` nor ``12BIT``.
+        ValueError: If the conversion type is other than ``TABLE`` and ``12BIT``.
     """
     values = np.asarray(data)
     if conversion == '12BIT':
@@ -669,7 +669,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         the ADC ceiling, so its raw product saturates there.
 
         Holdings can carry the calibrated tree without the raw one.  When the storage
-        confirms that the raw product is not there, one warning names it and no mask is
+        confirms that the raw product is not there, one warning gives its path and no mask is
         returned, so a caller falls back to its own clip level.  A failed retrieval that
         leaves the product's absence unconfirmed, such as a timeout, a server error, or a
         denied access, is raised, as is any other failure to read the raw product.

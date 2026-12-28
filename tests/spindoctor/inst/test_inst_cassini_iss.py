@@ -1294,13 +1294,13 @@ def test_a_table_encoded_image_is_decoded_through_the_lookup_table() -> None:
 
 
 def test_a_missing_pixel_of_a_table_encoded_image_stays_zero() -> None:
-    """A stored 0 marks a missing pixel, not the table's first entry."""
+    """A stored 0 marks a missing pixel, which decodes to 0 in place of the table's first entry."""
     decoded = obstcoiss.decode_raw(np.array([[0, 1]], dtype=np.uint8), 'TABLE', _LUT_TABLE)
     assert decoded.tolist() == [[0.0, 11.0]]
 
 
 def test_a_twelve_bit_image_is_read_as_it_is() -> None:
-    """A 12BIT image's values are already 12-bit DN."""
+    """A 12BIT image's values are 12-bit DN as stored."""
     decoded = obstcoiss.decode_raw(np.array([[0, 4095]], dtype=np.uint16), '12BIT', _LUT_TABLE)
     assert decoded.tolist() == [[0.0, 4095.0]]
 
