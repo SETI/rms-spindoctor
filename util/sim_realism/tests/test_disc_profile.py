@@ -478,6 +478,31 @@ def test_missing_lines_are_not_taken_for_the_limb() -> None:
     assert pixels.limb.shift_v == pytest.approx(4.0, abs=0.5)
 
 
+def test_missing_lines_at_nan_give_the_limb_fit_of_missing_lines_at_zero() -> None:
+    """The missing lines of the test above hold NaN or 0, and the fits are the same.
+
+    A missing pixel is set to 0 before the image is smoothed, so its value cannot spread
+    into the samples kept for the limb.
+    """
+    iof, disc, geometry = _frame_disc(-6.0, 4.0, size=500, radius=160.0)
+    missing = np.zeros_like(disc)
+    missing[(np.arange(500) + 9) % 24 < 4, :] = True
+    none = np.zeros_like(disc)
+    zero, nan = (
+        locate_disc_pixels(
+            np.where(missing, value, iof),
+            disc,
+            geometry,
+            hidden=none,
+            shadowed=none,
+            saturated=none,
+            missing=missing,
+        )
+        for value in (0.0, np.nan)
+    )
+    assert nan.limb == zero.limb
+
+
 def test_the_selected_pixels_leave_out_a_hidden_region_and_a_shadow() -> None:
     """A moon in front and a shadow each remove their pixels."""
     iof, disc, geometry = _frame_disc()

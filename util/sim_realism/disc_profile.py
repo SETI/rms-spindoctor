@@ -528,13 +528,14 @@ def limb_shift(
     ``shift_v``) with outliers rejected.
 
     A missing pixel would read as a drop in brightness, so the samples of a profile that
-    draw on one are left out.  The image is smoothed before it is sampled.  A sample is
-    left out when any pixel that it is interpolated from takes more than 1 percent of its
-    smoothed value from missing pixels.  Each level is the mean of the samples kept in its
-    window, and a profile is skipped when none of its samples in a window is kept.  The
-    steepest drop is sought among the samples at least 1 px from every one left out, and
-    the samples each side of it must be among those too, so a drop cut off by missing
-    samples is not taken for the limb.
+    draw on one are left out.  A pixel that is not finite counts as missing and is set to
+    0, so that it cannot spread through the smoothing.  The image is smoothed before it is
+    sampled.  A sample is left out when any pixel that it is interpolated from takes more
+    than 1 percent of its smoothed value from missing pixels.  Each level is the mean of
+    the samples kept in its window, and a profile is skipped when none of its samples in a
+    window is kept.  The steepest drop is sought among the samples at least 1 px from
+    every one left out, and the samples each side of it must be among those too, so a drop
+    cut off by missing samples is not taken for the limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
     profile is the terminator, so a limb point is taken only where the disc is lit.  When
@@ -575,12 +576,14 @@ def limb_shift(
     grad_y, grad_x = np.gradient(smooth)
     edge = disc & ~binary_erosion(disc)
     rows, cols = np.nonzero(edge)
-    image = gaussian_filter(iof, 0.8)
+    unread = ~np.isfinite(iof)
+    gaps = unread if missing is None else unread | missing
+    image = gaussian_filter(np.where(unread, 0.0, iof), 0.8)
     night = None if lit is None else (disc & ~lit).astype(float)
     tainted = (
-        None
-        if missing is None or not missing.any()
-        else (gaussian_filter(missing.astype(float), 0.8) > _MISSING_WEIGHT).astype(float)
+        (gaussian_filter(gaps.astype(float), 0.8) > _MISSING_WEIGHT).astype(float)
+        if gaps.any()
+        else None
     )
     offsets: list[float] = []
     normals_x: list[float] = []
@@ -728,7 +731,9 @@ def locate_disc_pixels(
     backplane, where the incidence is under 90 degrees, and take the inner level of a
     crescent narrower than the inner window as its brightest sample inside the limb.  Both
     passes leave missing pixels out of their profiles, the second with the missing pixels
-    moved by the first pass's shift.  When the second pass does not find a shift, the
+    moved by the first pass's shift.  A pixel that is not finite counts as missing.
+    Missing pixels are set to 0 before either pass, so the value that a missing pixel
+    holds cannot change the shift.  When the second pass does not find a shift, the
     first pass's shift is kept.  The limb margin, left out of the fit inside the limb, is
     the larger of 3 px and 1 px plus twice the 90th percentile of the final offsets.  A
     pixel is kept when it is on the planet, beyond the margin, inside the shifted frame,
@@ -753,6 +758,8 @@ def locate_disc_pixels(
     """
     inc, em, phase = geometry
     lit = disc & (inc < 90.0)
+    gaps = ~np.isfinite(iof) if missing is None else ~np.isfinite(iof) | missing
+    iof = np.where(gaps, 0.0, iof)
     first = limb_shift(
         iof,
         disc,
@@ -760,18 +767,14 @@ def locate_disc_pixels(
         half_window=64.0,
         sides=(0.8, 1.0),
         edge_skip=40,
-        missing=missing,
+        missing=gaps,
         lit=lit,
     )
     shift = first
     if first.ok:
         moved = _shifted(iof, first.shift_u, first.shift_v, 1)
         moved_sat = _shifted(saturated.astype(float), first.shift_u, first.shift_v, 0) > 0.5
-        moved_missing = (
-            None
-            if missing is None
-            else _shifted(missing.astype(float), first.shift_u, first.shift_v, 1) > 0
-        )
+        moved_missing = _shifted(gaps.astype(float), first.shift_u, first.shift_v, 1) > 0
         second = limb_shift(moved, disc, hidden | moved_sat, missing=moved_missing, lit=lit)
         if second.ok:
             shift = LimbShift(
@@ -788,9 +791,7 @@ def locate_disc_pixels(
     iof_c = _shifted(iof, su, sv, 1)
     sat_c = _shifted(saturated.astype(float), su, sv, 1) > 0.02
     # A sample interpolated from a missing pixel has a weight above 0 on it.
-    missing_c = (
-        np.zeros_like(disc) if missing is None else _shifted(missing.astype(float), su, sv, 1) > 0
-    )
+    missing_c = _shifted(gaps.astype(float), su, sv, 1) > 0
     rows, cols = np.mgrid[0 : iof.shape[0], 0 : iof.shape[1]].astype(float)
     in_frame = (
         (rows + sv >= 0)
@@ -808,7 +809,6 @@ def locate_disc_pixels(
         & ~bad
         & ~missing_c
         & (inc < _MAX_INCIDENCE_DEG)
-        & np.isfinite(iof_c)
         & (iof_c > 0)
         & np.isfinite(inc)
         & np.isfinite(phase)
