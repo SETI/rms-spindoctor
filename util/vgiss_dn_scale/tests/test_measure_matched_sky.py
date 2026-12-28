@@ -11,11 +11,13 @@ from util.vgiss_dn_scale.measure_matched_sky import (
     BLOCK_PX,
     BORDER_PX,
     DISTANCE_EDGES_PX,
+    LIT_ABOVE_SKY_DN,
     block_medians,
     calib_to_geomed,
     covered_sky,
     distance_profile,
     geomed_to_calib,
+    lit_pixels,
 )
 
 
@@ -74,3 +76,25 @@ def test_block_medians_skip_blocks_less_than_half_sky() -> None:
     sky = np.ones(level.shape, dtype=bool)
     sky[BLOCK_PX : BLOCK_PX + BLOCK_PX * 3 // 4] = False
     assert block_medians(level, sky) == [1.0]
+
+
+def test_lit_pixels_take_the_threshold_from_the_sky_level() -> None:
+    """A level just above the sky plus the margin is lit; one just below is not."""
+    level = np.zeros((20, 20))
+    level[:, 10:] = 1.0 + LIT_ABOVE_SKY_DN + 0.1
+    level[:, :10] = 1.0 + LIT_ABOVE_SKY_DN - 0.1
+    lit = lit_pixels(level, np.ones(level.shape, dtype=bool), 1.0, None)
+    assert lit[10, 15]
+    assert not lit[10, 4]
+
+
+def test_lit_pixels_count_a_dim_disc_as_lit() -> None:
+    """A disc pixel below the threshold is lit, and an uncovered one is not."""
+    discs = np.zeros((20, 20), dtype=bool)
+    discs[5:15, 5:15] = True
+    covered = np.ones((20, 20), dtype=bool)
+    covered[5] = False
+    lit = lit_pixels(np.zeros((20, 20)), covered, 1.0, discs)
+    assert lit[10, 10]
+    assert not lit[5, 10]
+    assert not lit[2, 2]

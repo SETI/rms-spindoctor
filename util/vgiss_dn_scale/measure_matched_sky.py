@@ -36,8 +36,13 @@ Per frame:
 * ``calib_native_dq``: the median, over the same tiles, of the CALIB pixels whose mapped
   position falls inside the tile, without interpolation.
 * ``step1``: ``measure_sky.py``'s estimator on the frame's RAW, CLEANED, and CALIB products.
-* Distance: a pixel is lit when the GEOMED frame, median filtered over 5 by 5 pixels, lies more
-  than ``LIT_ABOVE_SKY_DN`` above ``uniform_median``; the distance is the Euclidean distance in
+* Distance: a pixel is lit when it lies on the geometric disc of a body in view, or when the
+  GEOMED frame, median filtered over 5 by 5 pixels, lies more than ``LIT_ABOVE_SKY_DN`` above
+  ``realism_dq``.  A matched frame's discs are those of its sidecar's verified offset; a
+  sequence frame has no verified offset and takes the threshold alone.  The threshold is
+  referred to the darkest quarter, because the median of every uniform tile lies on a body
+  that covers most of the frame (on C1137515 it lay on Neptune's disc and called the
+  limb-darkened disc sky).  The distance is the Euclidean distance in
   GEOMED pixels to the nearest lit pixel.  The sky pixels (covered, not lit, at least
   ``BORDER_PX`` from the uncovered border) are binned by distance (``DISTANCE_EDGES_PX``), and
   each bin gives the median level and the count; the darkest-quarter tiles are binned by the
@@ -66,6 +71,9 @@ from typing import Any
 import numpy as np
 import pdsparser
 from scipy import interpolate, ndimage
+from tests.integration.sidecar import LibraryRoot, load_sidecar
+from util.sim_realism.sim_realism_body import offset_backplane
+from util.sim_realism.sim_realism_laws_discs import bodies_in_view
 from util.sim_realism.sim_realism_support import _sky_and_signal_patches
 from util.vgiss_dn_scale.measure_dn_scale import (
     CAMERAS,
@@ -86,7 +94,7 @@ REALISM_SUMMARY = (
 #: The most frames of each matched frame's sequence that are measured beside it.
 SEQUENCE_WANTED = 12
 
-#: A median-filtered GEOMED pixel this many DN above the frame's sky is lit.
+#: A median-filtered GEOMED pixel this many DN above the frame's darkest quarter is lit.
 LIT_ABOVE_SKY_DN = 3.0
 
 #: The side of the median filter of the lit test, in GEOMED pixels.
@@ -167,6 +175,38 @@ def covered_sky(geomed: np.ndarray) -> np.ndarray:
     edge = np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])
     border = np.isin(labels, np.unique(edge[edge > 0]))
     return np.asarray(~ndimage.binary_dilation(border, iterations=BORDER_PX))
+
+
+def lit_pixels(
+    level_dn: np.ndarray, covered: np.ndarray, sky_dn: float, discs: np.ndarray | None
+) -> np.ndarray:
+    """The covered pixels that lie on a body's disc or stand above the sky.
+
+    Parameters:
+        level_dn: The frame in DN.
+        covered: The covered pixels (:func:`covered_sky`).
+        sky_dn: The frame's sky level in DN, its darkest quarter.
+        discs: The geometric discs of the bodies in view, or None without a verified
+            offset.
+
+    Returns:
+        The pixels whose ``LIT_FILTER_PX`` median lies more than ``LIT_ABOVE_SKY_DN``
+        above ``sky_dn``, and those on a disc.
+    """
+    smooth = ndimage.median_filter(level_dn, size=LIT_FILTER_PX)
+    lit = smooth > sky_dn + LIT_ABOVE_SKY_DN
+    if discs is not None:
+        lit |= discs
+    return np.asarray(covered & lit)
+
+
+def body_discs(obs: ObsVoyagerISS, offset_vu: tuple[float, float]) -> np.ndarray:
+    """The pixels on the geometric disc of any body in view at the verified offset."""
+    backplane = offset_backplane(obs, offset_vu)
+    discs = np.zeros(np.shape(obs.data), dtype=bool)
+    for body, _entry in bodies_in_view(obs, offset_vu):
+        discs |= np.asarray(backplane.where_intercepted(body).vals, dtype=bool)
+    return discs
 
 
 def distance_profile(
@@ -285,10 +325,11 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
 
     # Distance from lit pixels, and large-scale structure.
     level_dn = image_if * dn_per_if
-    sky_ref = result['uniform_median_dn']
-    smooth = ndimage.median_filter(level_dn, size=LIT_FILTER_PX)
     covered = covered_sky(counts_geomed)
-    lit = covered & (smooth > sky_ref + LIT_ABOVE_SKY_DN)
+    offset_vu = job.get('offset_vu')
+    discs = None if offset_vu is None else body_discs(obs, offset_vu)
+    result['lit_from_geometry'] = discs is not None
+    lit = lit_pixels(level_dn, covered, result['realism_dq_dn'], discs)
     result['lit_pixels'] = int(lit.sum())
     if lit.any():
         distance = ndimage.distance_transform_edt(~lit)
@@ -342,10 +383,25 @@ def _matched_frames() -> dict[str, list[str]]:
     return out
 
 
+def _verified_offsets() -> dict[str, tuple[float, float]]:
+    """The verified offset ``(dv, du)`` of each library frame, keyed by its frame name."""
+    out = {}
+    for path in LibraryRoot().discover_all_sidecar_paths():
+        sidecar = load_sidecar(path)
+        truth = sidecar.ground_truth
+        out[sidecar.image_id.split('_')[0]] = (truth.offset_dv_px, truth.offset_du_px)
+    return out
+
+
 def _jobs(
-    rows: list[dict[str, Any]], scales: dict[tuple[str, str], float]
+    rows: list[dict[str, Any]],
+    scales: dict[tuple[str, str], float],
+    offsets: dict[str, tuple[float, float]],
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """The matched frames and their sequences, each with its DN scale, and the unmeasured frames."""
+    """The matched frames and their sequences, each with its DN scale, and the unmeasured frames.
+
+    A matched frame carries its verified offset; a sequence frame has none.
+    """
     by_frame = {}
     for row in rows:
         camera = CAMERAS.get((row['host'], row['instrument']))
@@ -361,7 +417,14 @@ def _jobs(
                 continue
             row = found
             key = (camera, row['filter'], row['exposure_sec'], row['target'], row['volume'])
-            jobs.append({**row, 'role': 'matched', 'scale': scales[(camera, row['filter'])]})
+            jobs.append(
+                {
+                    **row,
+                    'role': 'matched',
+                    'scale': scales[(camera, row['filter'])],
+                    'offset_vu': offsets[frame],
+                }
+            )
             pool = sorted(
                 (
                     r
@@ -456,7 +519,7 @@ def main() -> None:
     args = parser.parse_args()
     rows, _ = _load_rows(Path(os.environ['PDS3_HOLDINGS_DIR']))
     scales = _scale_table(Path(__file__).parent / 'results' / 'dn_scale.json')
-    jobs, unmeasured = _jobs(rows, scales)
+    jobs, unmeasured = _jobs(rows, scales, _verified_offsets())
     for job in jobs:
         job['path'] = str(job['path'])
     with multiprocessing.Pool(min(args.workers, 4)) as pool:
@@ -465,7 +528,8 @@ def main() -> None:
         'unit_notes': (
             'DN are raw 8-bit DN: I/F times the frame DN per unit I/F (filter scale from '
             'dn_scale.json x exposure x (9.5 AU / spacecraft Sun distance)^2). Distances are '
-            'GEOMED pixels from the nearest lit pixel.'
+            'GEOMED pixels from the nearest lit pixel: a body disc at the verified offset '
+            f'(matched frames), or {LIT_ABOVE_SKY_DN:g} DN above the darkest quarter.'
         ),
         'summary': _summary(results),
         'unmeasured': unmeasured,
