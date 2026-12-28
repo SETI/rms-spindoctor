@@ -44,7 +44,8 @@ diagnostic; it also holds any per-line offset.  A frame's variance is the mean o
 sits inside the step, and the mean over patches of scattered levels averages that out), and a
 camera's value is the median over frames with a robust spread (1.4826 times the median absolute
 deviation).  The dependence on the sky level is the rank correlation of a frame's sigma
-with its raw sky DN and exposure, and the medians in three bins of raw sky DN.
+with its raw sky DN and exposure, and the medians in three disjoint bins of raw sky DN
+(:func:`tercile_bins`).
 
 Sky level.  The simulator's ``calibrated_sky_dn`` is a dark-sky level in the CALIB product,
 stated in raw DN: the simulator divides it by the frame's DN per unit I/F (the filter's scale
@@ -64,14 +65,18 @@ which the mean over the lines of a window leaves as a constant).  A pixel beyond
 limit is replaced by its patch's median before the mean.  The profile has its
 straight-line fit removed and is windowed (Hann); the amplitude (peak, in DN) at each frequency is
 twice the window-normalized Fourier coefficient.  A camera's power spectrum is the mean over
-its strips of the squared amplitude.  Its noise floor is the median of the power in the
-reference band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its
-second harmonic) divided by ln 2 (the median of an exponential variable is ln 2 times its
-mean).  The amplitude at the line is ``sqrt(peak power - floor)`` for the peak inside
-``LINE_BAND`` and the upper bound is ``sqrt(max(peak power - floor, 0) + 2 floor / sqrt(M))``
-for M strips (2 sigma of a mean of M exponential variables).  A second, coherent, estimate
-averages the complex coefficients over all strips first, which keeps a line of fixed phase and
-cancels one of random phase.
+its strips of the squared amplitude.  One strip's noise power at a frequency is an exponential
+variable, so the mean over M strips is a gamma variable of shape M and mean equal to the floor,
+whose median is a fraction ``g(M)`` of that mean (``g`` rises from ln 2 at M = 1 towards 1 as M
+grows, about ``1 - 1 / (3 M)``).  The noise floor is the median of the power in the reference
+band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its second harmonic)
+divided by ``g(M)`` (:func:`averaged_power_median_fraction`).  The amplitude at the line is
+``sqrt(peak power - floor)`` for the peak inside ``LINE_BAND`` and the upper bound is
+``sqrt(max(peak power - floor, 0) + 2 floor / sqrt(M))`` for M strips (2 sigma of a mean of M
+exponential variables).  A second, coherent, estimate averages the complex coefficients over
+all strips first, which keeps a line of fixed phase and cancels one of random phase; the power
+of that mean is again a single exponential variable, so its floor is its reference median
+divided by ln 2.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
 
@@ -87,7 +92,6 @@ import json
 import math
 import os
 from collections import defaultdict
-from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -426,6 +430,21 @@ def column_coefficients(profile: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.fft.rfftfreq(padded), coefficients
 
 
+def averaged_power_median_fraction(count: int) -> float:
+    """The median of a mean of ``count`` unit-mean exponential variables.
+
+    The mean is a gamma variable of shape ``count`` and scale ``1 / count``; its median is ln 2
+    for one variable and approaches 1 as the count grows.
+
+    Parameters:
+        count: The number of independent powers averaged.
+
+    Returns:
+        The median as a fraction of the mean.
+    """
+    return float(stats.gamma.median(count, scale=1.0 / count))
+
+
 def banding_summary(profiles: list[np.ndarray]) -> dict[str, Any]:
     """The amplitude at the 8-pixel line and its bound, from a camera's column profiles.
 
@@ -452,8 +471,10 @@ def banding_summary(profiles: list[np.ndarray]) -> dict[str, Any]:
         reference &= ~((freq >= low) & (freq <= high))
     line = (freq >= LINE_BAND[0]) & (freq <= LINE_BAND[1])
     count = len(profiles)
-    floor = float(np.median(power[reference]) / math.log(2.0))
-    coherent_floor = float(np.median(coherent_power[reference]) / math.log(2.0))
+    floor = float(np.median(power[reference]) / averaged_power_median_fraction(count))
+    coherent_floor = float(
+        np.median(coherent_power[reference]) / averaged_power_median_fraction(1)
+    )
     peak = int(np.flatnonzero(line)[np.argmax(power[line])])
     coherent_peak = int(np.flatnonzero(line)[np.argmax(coherent_power[line])])
     excess = max(float(power[peak]) - floor, 0.0)
@@ -613,6 +634,27 @@ def _process(row: dict[str, Any], scales: dict[tuple[str, str], float]) -> dict[
     return measure_frame(raw, cleaned, counts, if_scale=if_scale, dn_per_if=dn_per_if)
 
 
+def tercile_bins(level: list[float]) -> list[tuple[float, float, list[int]]]:
+    """Split values into three disjoint bins at their 1/3 and 2/3 percentiles.
+
+    The bins are half open, ``[p0, p33)``, ``[p33, p67)``, and ``[p67, p100]``: a value equal to
+    an inner edge goes to the upper bin, so a value tied with an edge, as quantized levels often
+    are, is counted once.  When the two inner edges coincide the middle bin is empty.
+
+    Parameters:
+        level: The values to bin.
+
+    Returns:
+        For each bin its lower and upper edge and the indices of its values.
+    """
+    edges = np.percentile(level, [0, 100 / 3, 200 / 3, 100])
+    which = np.searchsorted(edges[1:3], level, side='right')
+    return [
+        (float(edges[b]), float(edges[b + 1]), [i for i, w in enumerate(which) if w == b])
+        for b in range(3)
+    ]
+
+
 def _noise_entry(frames: list[dict[str, Any]]) -> dict[str, Any]:
     """A camera's sky-noise summary from its usable frames."""
     sheppard, exact, vertical, level, exposure = [], [], [], [], []
@@ -633,12 +675,10 @@ def _noise_entry(frames: list[dict[str, Any]]) -> dict[str, Any]:
         'rank_correlation_with_exposure': _rank_correlation(exposure, exact),
     }
     if len(frames) >= 9:
-        edges = np.percentile(level, [0, 100 / 3, 200 / 3, 100])
-        bins = []
-        for low, high in pairwise(edges):
-            chosen = [x for x, lv in zip(exact, level, strict=True) if low <= lv <= high]
-            bins.append({'raw_sky_dn_range': [float(low), float(high)], **_robust(chosen)})
-        entry['exact_sigma_by_raw_sky_dn_tercile'] = bins
+        entry['exact_sigma_by_raw_sky_dn_tercile'] = [
+            {'raw_sky_dn_range': [low, high], **_robust([exact[i] for i in chosen])}
+            for low, high, chosen in tercile_bins(level)
+        ]
     return entry
 
 

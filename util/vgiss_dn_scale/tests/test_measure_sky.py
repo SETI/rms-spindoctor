@@ -8,12 +8,15 @@ from util.vgiss_dn_scale.measure_sky import (
     GRID_START_PX,
     PATCH_PX,
     RUN_PATCHES,
+    _noise_entry,
+    averaged_power_median_fraction,
     banding_summary,
     dark_patches,
     dark_strips,
     is_dark_patch,
     paired_difference_variances,
     sigma_from_pair_variance,
+    tercile_bins,
     usable_mask,
 )
 
@@ -174,6 +177,24 @@ def test_the_column_spectrum_recovers_a_band_of_fixed_phase_coherently() -> None
     assert banding_summary(profiles)['coherent_amplitude_dn'] == pytest.approx(0.25, rel=0.1)
 
 
+def test_a_faint_band_in_many_strips_stands_above_the_averaged_floor() -> None:
+    """A band of 0.012 DN in 400 strips is detected and lies under its bound.
+
+    The mean of 400 strip powers is nearly Gaussian about the floor, so its median is the
+    floor itself; reading it as an exponential median inflates the floor by about 44 percent
+    and buries the band.
+    """
+    summary = banding_summary(_profiles(0.012, count=400, seed=42))
+    assert summary['amplitude_dn'] == pytest.approx(0.012, rel=0.25)
+    assert summary['amplitude_upper_bound_dn'] > 0.012
+
+
+def test_the_floor_of_an_averaged_spectrum_is_the_gamma_median() -> None:
+    """One power has the exponential median, ln 2; a mean of many approaches its mean."""
+    assert averaged_power_median_fraction(1) == pytest.approx(np.log(2.0))
+    assert averaged_power_median_fraction(400) == pytest.approx(1.0 - 1.0 / 1200.0, abs=1e-4)
+
+
 def test_a_band_free_field_is_bounded_well_below_the_planted_band() -> None:
     """A field of noise alone has a bound under a tenth of a DN and no detection."""
     summary = banding_summary(_profiles(0.0))
@@ -197,3 +218,29 @@ def test_banding_windows_follow_runs_of_dark_patches() -> None:
     assert all(
         not (y <= 44 and y + PATCH_PX >= 40 and x <= 304 and x + 256 >= 300) for y, x in windows
     )
+
+
+_QUANTIZED_LEVELS = [10.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0]
+
+
+def test_tercile_bins_count_a_level_tied_with_an_edge_once() -> None:
+    """Quantized levels on the inner edges fall in one bin each, the upper one."""
+    bins = tercile_bins(_QUANTIZED_LEVELS)
+    assert sorted(i for _, _, chosen in bins for i in chosen) == list(range(12))
+    assert [len(chosen) for _, _, chosen in bins] == [3, 5, 4]
+
+
+def test_the_noise_terciles_hold_each_frame_once() -> None:
+    """The sky-noise bins of frames with quantized sky levels add up to the frame count."""
+    frames = [
+        {
+            'var_h': 1.5 + 0.01 * i,
+            'var_v': 1.6,
+            'sky_raw_dn': level,
+            'exposure_sec': 1.0 + i,
+            'patches': 9,
+        }
+        for i, level in enumerate(_QUANTIZED_LEVELS)
+    ]
+    bins = _noise_entry(frames)['exact_sigma_by_raw_sky_dn_tercile']
+    assert sum(b['count'] for b in bins) == len(frames)
