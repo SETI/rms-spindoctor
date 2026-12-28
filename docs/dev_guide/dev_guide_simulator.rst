@@ -6609,8 +6609,8 @@ Each sample is therefore read at ``q - d``. That set of positions is the twin's 
 The ring plane's fit, the radial bounds of the view, and the list of omissions all read
 the same footprint. The test for rings in view, the radial bounds, and the list of
 omissions leave out a sample whose ring point lies behind the planet's disc. The rings
-hidden by the planet's far hemisphere therefore neither start the brightness fit nor
-appear in the list of omissions. A ring point in front of the disc stays. The depth test
+hidden by the planet's far hemisphere therefore do not start the brightness fit, and the
+list of omissions leaves them out. A ring point in front of the disc stays. The depth test
 is the one the navigator's ring model applies to its edges. The plane's fit keeps the
 hidden points, which lie on the plane all the same. On ``W1641130694``, a wide angle frame
 of Saturn's whole disc, 266 of the 786 samples that meet the main rings lie behind the
@@ -6621,8 +6621,8 @@ disc. None of the library's Cassini frames has such a sample.
   the configuration holds Saturn's ring catalog, because it draws the catalog's gaps and
   ringlets. Without the catalog, the twin does not draw the rings, and the list of
   omissions has a line for each region in view with that reason.
-- When no sample sees the main rings, the twin still draws them if the sunlight reaching
-  the planet's lit surface in a sample crosses that span (see *Region sheets* below). The
+- When no sample sees the main rings, the twin draws them if the sunlight reaching the
+  planet's lit surface in a sample crosses that span (see *Region sheets* below). The
   rings are then drawn for their shadow on the planet alone.
 - Another planet's rings are in view when a sample that does not look at the planet lies
   on the ring plane inside oops's limit of the outermost ring. That ring is Jupiter's main
@@ -6780,9 +6780,9 @@ region from the widened view out to the crossings, widened by a quarter of their
 span plus 200 km. The catalog's features cover the same radii.
 
 When no sample sees the main rings, the crossings alone set the radii covered, and the
-generator measures nothing. Every region then takes a factor of 1, the table's albedo as it
-is. A region out of view needs no measured factor: its light does not reach the frame, and
-its shadow depends on its optical depth alone. A note in the generator's output says that
+generator does not measure any region. Every region then takes a factor of 1, the table's
+albedo as it is. A region out of view does not need a measured factor: its light does not
+reach the frame, and its shadow depends on its optical depth alone. A note in the generator's output says that
 the rings are drawn for their shadow alone. On ``N1485648039``, which shows Saturn's
 northern hemisphere with no main ring in view, the sunlight reaching the lit surface
 crosses the rings from 97,000 to 141,000 km. An integration test renders the twin with and

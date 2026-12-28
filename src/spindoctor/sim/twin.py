@@ -951,7 +951,7 @@ def build_twin_scene(
                 assert shadow_km is not None
                 view_km = shadow_km
             if not in_view and ring_factors is None:
-                # A region out of view needs no measured factor: its light does not reach
+                # A region out of view does not need a measured factor: its light does not reach
                 # the frame, and its shadow depends on its optical depth alone.  A factor
                 # of 1 draws the packaged albedo.
                 factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)

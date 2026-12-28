@@ -171,7 +171,7 @@ class ObsSnapshotInst(ObsSnapshot, ObsInst):
         return None
 
     def linear_data(self) -> NDArrayFloatType:
-        """The frame's pixels on a scale linear in the light the camera received.
+        """The frame's pixels on a scale linear in the light received by the camera.
 
         A camera can downlink its DN through a table that compresses them, or keep only
         some of their bits.  A measurement that compares the frame with a model in the

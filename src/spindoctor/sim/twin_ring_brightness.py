@@ -714,7 +714,7 @@ def measure_ring_factors(
 
     The real frame is read on a scale linear in the light
     (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).  When its
-    pixels cannot be put on that scale, nothing is drawn, and every region takes the
+    pixels cannot be put on that scale, no model is drawn, and every region takes the
     reason.
 
     Parameters:

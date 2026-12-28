@@ -1334,7 +1334,7 @@ def test_a_raw_twelve_bit_frame_is_read_as_it_is(opened_raw: list[str]) -> None:
 
 
 def test_a_calibrated_table_frame_is_read_as_it_is(opened_raw: list[str]) -> None:
-    """A calibrated frame was decoded by its calibration, so its I/F is read unchanged."""
+    """A calibrated frame was decoded by its calibration, so its I/F is read as it is."""
     obs = _calibrated_obs(conversion='TABLE')
     obs.data = np.array([[0.25, 0.5]])
     np.testing.assert_array_equal(obs.linear_data(), np.array([[0.25, 0.5]]))

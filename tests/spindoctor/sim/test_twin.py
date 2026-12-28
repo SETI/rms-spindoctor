@@ -1433,9 +1433,9 @@ def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
 def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no ring in view, the regions the sunlight crosses are drawn at a factor of 1.
+    """With no ring in view, the regions crossed by the sunlight are drawn at a factor of 1.
 
-    Nothing is measured on the real frame, and a note says why the rings are drawn.
+    No region is measured on the real frame, and a note says why the rings are drawn.
     """
 
     def measure(*_a: Any, **_kw: Any) -> Any:
@@ -1493,8 +1493,8 @@ def test_a_saturn_close_up_under_the_ring_shadow_draws_the_shadow() -> None:
 
     The frame shows Saturn's northern hemisphere from 0.08 degrees below the ring plane, with
     no main ring in view.  The sunlight reaching the lit surface crosses the ring plane from
-    97,000 to 141,000 km, through the B ring and the A ring.  Over the pixels the planet lights
-    in the twin drawn without rings, the median ratio of the twin to that drawing is 0.22.
+    97,000 to 141,000 km, through the B ring and the A ring.  Over the planet's lit pixels in
+    the twin drawn without rings, the median ratio of the twin to that drawing is 0.22.
     """
     real = load_real_frame(RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)
     written = build_twin_scene(real, RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)

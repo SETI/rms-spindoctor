@@ -220,8 +220,8 @@ def _measure(
             added, or None, the default.
         stored: The real frame's pixels as its product stores them, or None, the default,
             for ``real``.  The frame's linear data is ``real`` either way.
-        linear_error: The reason the frame's pixels cannot be put on a linear scale, or
-            None, the default, when they can.
+        linear_error: Why the frame's pixels cannot be put on a linear scale, or None, the
+            default, when they can.
 
     Returns:
         The region factors, pixel counts, and reasons measured.
@@ -343,7 +343,7 @@ def test_the_fit_reads_the_real_frame_on_its_linear_scale(monkeypatch: pytest.Mo
 def test_a_frame_whose_pixels_cannot_be_made_linear_has_no_region_measured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every region takes the frame's reason, and nothing is drawn."""
+    """Every region takes the frame's reason, and no model is drawn."""
     renders: list[str] = []
     with_rings = _ring_frame(400.0)
     result = _measure(
