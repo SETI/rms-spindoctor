@@ -68,7 +68,7 @@ def test_distance_profile_bins_by_distance() -> None:
 
 
 def test_block_medians_skip_blocks_less_than_half_sky() -> None:
-    """A block that is mostly not sky gives no median."""
+    """A block that is mostly not sky has no median."""
     level = np.full((2 * BLOCK_PX, BLOCK_PX), 1.0)
     level[BLOCK_PX:] = 3.0
     sky = np.ones(level.shape, dtype=bool)
