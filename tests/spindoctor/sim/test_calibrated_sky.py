@@ -64,7 +64,7 @@ def test_no_pixel_of_a_calibrated_frame_reads_zero(instrument: str, render: str)
 
 
 def test_reseau_scars_keep_a_zero_level_sky_off_the_marker() -> None:
-    """The scars' smoothing of a noise-free sky at the 0 DN level leaves no pixel at 0.
+    """The scars' smoothing keeps a noise-free sky at the 0 DN level off the 0 marker.
 
     The Voyager 1 wide-angle camera's sky level is 0 DN, so its noise-free sky sits at the
     smallest float above the marker, which a smoothing underflows.

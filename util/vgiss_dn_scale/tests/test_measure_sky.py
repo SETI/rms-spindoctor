@@ -245,7 +245,7 @@ def test_the_bound_carries_the_scatter_a_detected_band_adds() -> None:
 
 
 def test_the_scatter_of_the_mean_power_counts_frames_not_strips() -> None:
-    """Strips that repeat their frame's noise scatter as the frames do, not as the strips.
+    """Strips that repeat their frame's noise scatter as their frames do.
 
     Twenty frames of ten identical strips each give the mean power of 20 independent powers,
     whose standard deviation is the floor over the root of 20; counting the 200 strips as
