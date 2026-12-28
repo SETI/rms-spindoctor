@@ -35,6 +35,7 @@ from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import ring_feature_layout
 from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.sim.twin_rings import (
@@ -46,6 +47,7 @@ from spindoctor.sim.twin_rings import (
     _orbit_reach_km,
     _read_bands,
     _ringlet_albedos,
+    _two_sided_bands,
     fit_ring_plane,
     load_saturn_tau,
     ring_features_for_view,
@@ -503,10 +505,12 @@ def test_a_gap_takes_the_depth_the_table_shows_between_its_edges() -> None:
         feature={'kind': 'gap', 'tau': 0.0}, inner=100400.0, outer=100600.0,
         reach_inner=0.0, reach_outer=0.0,
     )  # fmt: skip
-    _radius, filled, _albedo, clusters = _read_bands(radius, tau, np.full(radius.size, 0.5), [band])
+    _radius, filled, _albedo, shoulders = _read_bands(
+        radius, tau, np.full(radius.size, 0.5), [band]
+    )
     assert band.feature['tau'] == pytest.approx(0.4)
     assert np.all(filled == 0.5)
-    assert clusters == [(100390.0, 100610.0, 0.5)]
+    assert shoulders == []
 
 
 def test_a_ringlet_narrower_than_the_resolution_keeps_its_equivalent_width() -> None:
@@ -583,6 +587,72 @@ def test_each_side_of_a_gap_keeps_its_own_level_up_to_the_edge(
         radius, tau, np.full(radius.size, 0.5), [band]
     )
     assert float(np.interp(radius_km, stepped, filled)) == pytest.approx(level)
+
+
+def _composed_tau(
+    features: list[dict[str, Any]], radius_km: float, *, lam: float, epoch: float, time: float
+) -> float:
+    """The optical depth composed by the renderer at one radius and longitude.
+
+    Each feature's edges are drawn at the radii of its orbits at the longitude, from the
+    epoch to the time.  A gap's optical depth is subtracted.
+    """
+    radii = np.array([radius_km])
+    total = 0.0
+    for entry in features:
+        feature = typed_ring_feature(entry)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+
+        def edge(orbit: Any) -> Any:
+            return compute_orbit_radii(
+                np.array([lam]), ring_orbit(orbit, km_per_pixel=1.0), epoch=epoch, time=time
+            )
+
+        outer = getattr(feature, 'outer_orbit', None)
+        bounds = FeatureBoundaries(
+            inner=edge(feature.orbit), outer=None if outer is None else edge(outer)
+        )
+        tau = float(feature_tau(layout, radii, bounds)[0])
+        total += -tau if layout.subtracts else tau
+    return total
+
+
+def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge() -> None:
+    """Just inside the B ring's outer edge, where it lies farthest out, the B ring keeps its level.
+
+    The edge is the Huygens gap's inner edge, whose orbit strays up to 127 km from its
+    semimajor axis.  The middle piece of the gap's sheet starts on the circle that far
+    inside the semimajor axis, at the Cassini Division's level of 0.063.  At the longitude
+    where the drawn edge is farthest out, the optical depth 1 km inside it is the B ring's,
+    read 5 km inside that circle.
+    """
+    time = 3.0e8
+    rings = ring_features_for_view(
+        time=time, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
+        config=DEFAULT_CONFIG,
+    )  # fmt: skip
+    gap = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP')
+    lam = np.linspace(0.0, 2.0 * math.pi, 7200, endpoint=False)
+    orbit = ring_orbit(typed_ring_feature(gap).orbit, km_per_pixel=1.0)
+    drawn = compute_orbit_radii(lam, orbit, epoch=rings.ring_epoch, time=time)
+    farthest = float(lam[int(np.argmax(drawn))])
+    catalog = catalog_ring_features(
+        'SATURN', time=time, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, navigable=False,
+        radii_km=(117000.0, 118500.0), config=DEFAULT_CONFIG,
+    )  # fmt: skip
+    band = next(
+        b
+        for b in _two_sided_bands(list(catalog.features), height_shift=(0.0, 0.0))
+        if b.feature['name'] == 'HUYGENS_GAP'
+    )
+    circle = band.inner - band.reach_inner
+
+    def composed(radius_km: float) -> float:
+        return _composed_tau(
+            rings.features, radius_km, lam=farthest, epoch=rings.ring_epoch, time=time
+        )
+
+    assert composed(float(drawn.max()) - 1.0) == pytest.approx(composed(circle - 5.0), rel=1e-6)
 
 
 def test_an_edges_reach_holds_its_height_as_the_view_shows_it() -> None:

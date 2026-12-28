@@ -473,6 +473,52 @@ class _Band:
         )
 
 
+@dataclass(frozen=True)
+class _Shoulder:
+    """The ring between a cluster's middle piece and the edge of its outermost band.
+
+    The middle piece of a cluster's sheet (:func:`_read_bands`) is circular, and it
+    starts at the band's edge moved inward by its reach, or ends at the edge moved
+    outward by it.  Between that circle and the edge as drawn, the ring on that side
+    belongs to the side.  Where the side's level is above the middle piece's, a ringlet
+    from the circle to the edge adds the difference.
+
+    Parameters:
+        band: The band whose edge bounds the shoulder.
+        outer_side: Whether the shoulder is on the cluster's outer side.  It then runs
+            from the band's outer edge out to the circle, and otherwise from the circle
+            out to the band's inner edge.
+        circle_km: The radius at which the middle piece starts or ends, in km.
+        tau: The side's level less the middle piece's.
+        albedo: The albedo that, mixed with the middle piece's, gives the side's albedo.
+        region_radius: A radius just outside the cluster on this side, in km.  The
+            shoulder is drawn only when the region holding it is drawn.
+    """
+
+    band: _Band
+    outer_side: bool
+    circle_km: float
+    tau: float
+    albedo: float
+    region_radius: float
+
+    def entry(self, factor: float) -> dict[str, Any]:
+        """The shoulder's scene entry, a ringlet, at a region's brightness factor."""
+        feature = self.band.feature
+        edge = dict(feature['outer_orbit'] if self.outer_side else feature['orbit'])
+        circle = {'a_km': self.circle_km}
+        side = 'OUTER' if self.outer_side else 'INNER'
+        return {
+            'kind': 'ringlet',
+            'name': f'{feature["name"]}-{side}-SHOULDER',
+            'navigable': False,
+            'tau': self.tau,
+            'orbit': edge if self.outer_side else circle,
+            'outer_orbit': circle if self.outer_side else edge,
+            'albedo': factor * self.albedo,
+        }
+
+
 def _orbit_reach_km(
     orbit: Mapping[str, Any], sigma_km: float, *, height_shift: tuple[float, float]
 ) -> float:
@@ -674,8 +720,13 @@ def _read_bands(
       by its reach, to the outermost, moved outward by its reach.  Its level is the
       smaller of the two levels outside the cluster.
     - The piece between each end of the cluster and the middle piece takes the level
-      outside that end.  The ring beside a gap therefore keeps its own level up to the
-      gap's edge.
+      outside that end.
+    - The middle piece's ends are circles, and the edges inside them are drawn where the
+      catalog puts them, which varies with longitude.  On the side whose level is above
+      the middle piece's, a ringlet from the circle to the drawn edge adds the
+      difference (:class:`_Shoulder`).  Its albedo, mixed with the middle piece's, gives
+      the side's albedo.  The ring beside a gap therefore keeps its own level and albedo
+      up to the gap's edge at every longitude.
 
     A gap's depth is the middle piece's level less the table's median over the gap's
     interior.  That interior leaves out any band nested in the gap.  When the interior
@@ -706,18 +757,20 @@ def _read_bands(
 
     Returns:
         The radii, with the samples added for the steps.  Then the optical depth and albedo
-        at those radii, with each cluster replaced by its sheet.  Last, each cluster's span
-        and the level of its middle piece.
+        at those radii, with each cluster replaced by its sheet.  Last, the clusters'
+        shoulders.
     """
-    clusters: list[tuple[float, float, float]] = []
+    shoulders: list[_Shoulder] = []
     # Each cluster's ends, the ends of its middle piece, and its pieces' levels and albedos.
     sheets: list[tuple[float, float, float, float, list[float], list[float | None]]] = []
     # Each gap's interior albedo and the radii covered by it, outer bands first.
     interiors: list[tuple[float, float, float]] = []
     for low, high in _clusters(bands):
         members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
-        start = min(band.inner - band.reach_inner for band in members)
-        end = max(band.outer + band.reach_outer for band in members)
+        innermost = min(members, key=lambda band: band.inner - band.reach_inner)
+        outermost = max(members, key=lambda band: band.outer + band.reach_outer)
+        start = innermost.inner - innermost.reach_inner
+        end = outermost.outer + outermost.reach_outer
         below = _between(radius, low - _SHOULDER_KM, low)
         above = _between(radius, high, high + _SHOULDER_KM)
         left = float(np.median(tau[below])) if below.any() else None
@@ -741,7 +794,27 @@ def _read_bands(
                 ],
             )
         )
-        clusters.append((low, high, level))
+        for band, outer_side, reach, circle, side, side_albedo, beside in (
+            (innermost, False, innermost.reach_inner, start, left, left_albedo, low),
+            (outermost, True, outermost.reach_outer, end, right, right_albedo, high),
+        ):
+            # An edge without reach is the circle, and the side's piece runs up to it.
+            if reach <= 0.0 or side is None or side <= level:
+                continue
+            if side_albedo is None or mean_albedo is None:
+                continue
+            # The middle piece's level and albedo lie under the shoulder.
+            mixed = (side * side_albedo - level * mean_albedo) / (side - level)
+            shoulders.append(
+                _Shoulder(
+                    band=band,
+                    outer_side=outer_side,
+                    circle_km=circle,
+                    tau=side - level,
+                    albedo=max(mixed, 0.0),
+                    region_radius=beside,
+                )
+            )
         # Outer bands first, so that a nested band reads the level of the band around it.
         for band in sorted(members, key=_outer_first):
             sheet = level if band.parent is None else band.parent.level
@@ -806,12 +879,17 @@ def _read_bands(
                 filled_albedo[piece] = piece_albedo
     for inner, outer, interior_albedo in interiors:
         filled_albedo[_between(stepped, inner, outer)] = interior_albedo
-    return stepped, filled, filled_albedo, clusters
+    return stepped, filled, filled_albedo, shoulders
 
 
 def _bands_with_depth(
     profile: TauProfile, table: NDArrayFloatType, bands: list[_Band]
-) -> tuple[list[_Band], list[_Band], tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType]]:
+) -> tuple[
+    list[_Band],
+    list[_Band],
+    tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType],
+    list[_Shoulder],
+]:
     """Read the bands from the table, keeping only those given an optical depth by it.
 
     A band whose optical depth reads as 0 is not drawn, so its window keeps the table.
@@ -826,19 +904,20 @@ def _bands_with_depth(
 
     Returns:
         The bands with an optical depth, each carrying its ``tau`` from the last reading.
-        Then the bands without one.  Last, the table's radii, optical depth, and albedo,
-        with a sheet under each cluster of the bands kept (:func:`_read_bands`).
+        Then the bands without one.  Then the table's radii, optical depth, and albedo,
+        with a sheet under each cluster of the bands kept.  Last, the shoulders of those
+        clusters (:func:`_read_bands`).
     """
     kept = list(bands)
     flat: list[_Band] = []
     while True:
         _assign_parents(kept)
-        stepped, filled, filled_albedo, _clusters = _read_bands(
+        stepped, filled, filled_albedo, shoulders = _read_bands(
             profile.radius_km, table, profile.albedo, kept
         )
         empty = [band for band in kept if not float(band.feature['tau']) > 0.0]
         if not empty:
-            return kept, flat, (stepped, filled, filled_albedo)
+            return kept, flat, (stepped, filled, filled_albedo), shoulders
         flat.extend(empty)
         kept = [band for band in kept if float(band.feature['tau']) > 0.0]
 
@@ -1051,8 +1130,11 @@ def ring_features_for_view(
     ringlet with two edges is drawn at the catalog's orbits.  Inside its window, the table
     is replaced by flat pieces: one between the features' outermost edges, and one beside
     each of those edges at the level of the ring just outside the window
-    (:func:`_read_bands`).  A gap or ringlet whose optical depth
-    reads as 0 in the table is not drawn, and its window keeps the table
+    (:func:`_read_bands`).  The middle piece is circular, while the edges are drawn where
+    the catalog puts them.  Where one side's level is above the middle piece's, a ringlet
+    adds the difference between the middle piece's end and the drawn edge
+    (:class:`_Shoulder`), when the side's region is drawn.  A gap or ringlet whose optical
+    depth reads as 0 in the table is not drawn, and its window keeps the table
     (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.
     Between a gap's edges, the sheet takes the albedo of the gap's interior, starting and
     ending as a step.  Each ringlet takes the albedo that makes the renderer's mean at its
@@ -1148,7 +1230,7 @@ def ring_features_for_view(
             table[(profile.radius_km >= edge) & (profile.radius_km < edge + _PLATEAU_NEAR_KM)] = (
                 plateau
             )
-    bands, flat, stepped = _bands_with_depth(profile, table, bands)
+    bands, flat, stepped, shoulders = _bands_with_depth(profile, table, bands)
     for band in flat:
         center = 0.5 * (band.inner + band.outer)
         if wanted[0] <= center <= wanted[1]:
@@ -1212,6 +1294,10 @@ def ring_features_for_view(
         )
         entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
+    for shoulder in shoulders:
+        shoulder_region = _region_at(shoulder.region_radius)
+        if shoulder_region in factors:
+            drawn.append(shoulder.entry(factors[cast(str, shoulder_region)]))
     for feature in catalog_features:
         center = float(feature['orbit']['a_km'])
         if feature['kind'] == 'edge' and feature['name'] != _A_RING_INNER_EDGE:
