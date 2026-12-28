@@ -2710,40 +2710,34 @@ shown in the image, and what the navigator does when the two disagree
    * - ``planted_offset_irregular``
      - full ensemble (Janus, mesh 70 px)
      - (1.43, -0.61) px
-     - (-0.63, -1.14) px
-     - 2.12 px
+     - (-0.73, -0.88) px
+     - 2.17 px
    * - ``planted_offset_limb_mesh``
-     - BodyBlobNav (Janus, mesh 134 px)
+     - full ensemble (Janus, mesh 134 px)
      - (1.43, -0.61) px
-     - (0.71, -0.80) px
-     - 0.75 px
+     - (1.11, -0.38) px
+     - 0.40 px
    * - ``planted_offset_blob_mesh_crescent``
      - BodyBlobNav (Hyperion, mesh, 120 deg)
      - (1.43, -0.61) px
      - (-18.30, 6.37) px
      - 20.93 px
 
-Every row is the committed draw, measured on 2026-12-25 over 24 draws: the committed one,
+Every row is the committed draw, measured on 2026-12-28 over 24 draws: the committed one,
 15 draws of ``random_seed``, and 8 draws of ``noise_seed``. Each scene draws one mesh shape.
 The mesh disc scene draws Janus with ``mesh_lumpiness`` 0.4, a 5% RMS non-ellipsoidal relief,
-at a three-axis pose. The disc correlation locks onto the mismatched shape and lands 2.07 to
-2.14 px off, the blob lands 2.12 px off, and the limb fit flags itself spurious on 23 of the
-24 draws. The fused answer is a success 2.07 to 2.14 px off at 0.73 to 0.95 confidence, 1.4 to
-1.7 times its reported sigma, so the navigator reports a wrong answer as a success. The same
-scene with ``mesh_lumpiness`` 0, a smooth body at the same pose, recovers 0.03 px off on the
-committed draw, so the error is the cost of the relief. The shape-lock veto does not decline
-this frame.
+at a three-axis pose. The disc correlation lands 2.07 to 2.14 px off, the limb fit 2.30 to
+2.31 px, and the blob 2.12 px, each moved by the mesh's relief. The fused answer is a success
+2.15 to 2.18 px off at 0.83 to 0.84 confidence, 1.26 to 1.28 times its reported sigma. The
+same scene with ``mesh_lumpiness`` 0, a smooth body at the same pose, recovers 0.06 px off on
+the committed draw, so the error is the cost of the relief. The disc reports the body's
+ellipsoid residual as part of its sigma, so the shape-lock veto finds the blob within their
+combined uncertainty and does not decline the frame.
 
-The mesh limb scene draws Janus 134 px across. The production body model withholds its limb
-and disc, because it reads the km-per-pixel scale at the limb 0.98 km/px where the frame's
-is 1.52 km/px, which puts the limb uncertainty at 3.57 px, over the navigator's 3 px limit. An
-ellipsoid Janus of the same size is withheld the same way. Only the blob returns a result: a
-low-tier success 0.68 to 0.75 px off, at 0.20 to 0.22 times its reported sigma. The scene
-with ``mesh_lumpiness`` 0 gives the same blob 0.71 px off on the committed draw, so the blob's
-own error accounts for nearly all of it. The scene does not exercise the limb fit,
-because the limb is withheld on all 24 draws.
-
-.. The limb scale is tracked as issue #1604.
+The mesh limb scene draws Janus 134 px across. The body model emits its limb, disc, and
+blob. The limb fit lands 0.27 to 0.28 px off, the disc correlation 0.52 px, and the blob 0.68
+to 0.75 px. The fused answer is a medium-tier success 0.39 to 0.40 px off at 0.99 confidence,
+0.20 to 0.21 times its reported sigma.
 
 The mesh crescent draws Hyperion at 120 deg phase. Hyperion is a highly irregular body, so the
 body model leaves out its limb, disc, and terminator, and the blob is the frame's only
@@ -2755,18 +2749,20 @@ pedestal accounts for most of it.
 
 .. The pedestal is tracked as issue #1382.
 
-The shape-lock veto over a population of shapes is measured on the mesh disc scene at
-``mesh_lumpiness`` 0.7, an 8.75% RMS relief, for mesh seeds 0 to 12 on 25 noise draws
-(2026-12-25 measurement, 325 frames). It reports 1 to 2 of the 13 shapes vetoed
-(``conflicted`` with the ``body_shape_lock_suspect`` reason) per draw, 40 frames in all, on
-seeds 1, 4, and 10 (see
-:doc:`/dev_guide/dev_guide_orchestrator_ensemble`). Another 36 frames fail below the
-confidence threshold, and 249 succeed. No disc- or limb-carried success lands more than 7.5 px
-off, and the farthest is seed 10's, 7.42 px, on 12 draws. Seed 1 ends a success 6.1 px off at
-0.67 confidence on 23 draws, a known gap in the veto. The strict expected-failure
-test holds it on seed 1 until the veto catches it.
-
-.. The veto gap is tracked as issue #790.
+The navigator over a population of shapes is measured on the mesh disc scene at
+``mesh_lumpiness`` 0.7, an 8.75% RMS relief, about 7.9 km, for mesh seeds 0 to 12 on 25
+noise draws (2026-12-28 measurement, 325 frames for each of two cases). When the scene
+states that relief as the body's ellipsoid residual, the limb uncertainty is over the
+navigator's 3 px limit, so the body model emits the blob alone. All 325 frames succeed,
+none at 0.6 confidence or more, and no answer is more than 2.6 times its reported sigma
+off. When the scene leaves the residual out, the navigator reads the body definitions' 3.5 km for
+Janus, under half the relief. Then 274 frames succeed, 48 fail below the confidence
+threshold, and the shape-lock veto declines 3 (see
+:doc:`/dev_guide/dev_guide_orchestrator_ensemble`). No disc- or limb-carried success lands
+more than 7.42 px off, the farthest being seed 10's on every draw, at 0.72 to 0.87
+confidence. Seed 1 ends a success 6.1 px off at 0.67 confidence on 22 draws. A body
+definition that understates the relief this much leaves these frames reporting too small
+a sigma.
 
 The seed-20260718 calibration campaign renders every irregular body at
 ``mesh_lumpiness`` = 3 x its published ellipsoid residual over its mean radius

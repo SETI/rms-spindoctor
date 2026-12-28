@@ -182,7 +182,10 @@ reported sigma. Three shared corrections restore calibration:
     times the template extent -- a coherent shape mismatch displaces the
     peak by a roughly fixed fraction of the extent) and a
     localization-ambiguity term, both added in quadrature. The blob's
-    centroid analog scales with body extent for the same reason.
+    centroid analog scales with body extent for the same reason. The disc
+    correlation also adds the body-shape term the body model attaches to its
+    feature, the body's ellipsoid residual in pixels scaled by phase, the same
+    term the blob carries.
 
 **Ring orbit inflation.**
     Both ring techniques

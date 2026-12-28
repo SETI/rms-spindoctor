@@ -433,24 +433,20 @@ The two modes below are the standing evidence that motivated the veto. Each has
 a regression test, and each also shows where the veto's coverage ends:
 
 - ``tests/integration/test_sim_irregularity_population.py`` -- the navigator
-  predicts every body as an ellipsoid with its axes along the mesh's, and at extreme mesh-vs-ellipsoid shape
-  mismatch (``mesh_lumpiness`` 0.7, a non-ellipsoidal relief of 8.75% of the
-  radius RMS, on ``planted_offset_irregular``) the disc correlation locks onto
-  the mismatched model. Over mesh seeds 0 to 12 the veto fires on 1 to 2 of the
-  13 shapes, depending on the noise draw, and reports each one ``conflicted``,
-  with the status reason ``body_shape_lock_suspect``. On such a shape the
-  pose-free blob, which does not chase the shape, sits pixels from the
-  consensus, and its separation clears both the body-scaled pixel floor and the
-  Mahalanobis threshold. The test counts that status reason over the 13 shapes
-  on five noise draws and asserts the count as a floor. On the remaining shapes
-  the blob either carries the result itself at low confidence, the frame fails
-  below the confidence threshold, or the blob is displaced together with the
-  lock, so the disagreement the veto reads never appears. Seed 1 ends a
-  success 6.1 px off at 0.67 confidence on 23 of 25 noise draws, and seed 10
-  ends one 7.3 to 7.4 px off at 0.72 to 0.82 confidence on 12 of them, each
-  carried by the disc correlation. Those wrong results are a known gap. A strict
-  expected-failure test holds seed 1's wrong result until the veto catches it, and the population
-  test bounds both seeds' disc- and limb-carried successes at 9 px.
+  predicts every body as an ellipsoid with its axes along the mesh's. At extreme
+  mesh-vs-ellipsoid shape mismatch (``mesh_lumpiness`` 0.7, a non-ellipsoidal relief
+  of 8.75% of the radius RMS, on ``planted_offset_irregular``) the disc correlation
+  locks onto the mismatched model. The disc and the blob both report the body's
+  ellipsoid residual as part of their sigma, so when the body definitions state the
+  relief correctly the blob's disagreement with a lock stays within their combined
+  uncertainty. The test navigates the 13 shapes on five noise draws twice. When the
+  scene states the mesh's relief, the body model emits the blob alone and no frame
+  succeeds over 5 px off at 0.6 confidence. When the scene leaves the body
+  definitions' 3.5 km, under half the relief, the veto declines 3 of 325 frames over
+  25 draws. Seed 10 ends a disc-carried success 7.2 to 7.4 px off at 0.72 to 0.87
+  confidence on every draw, and the test bounds the disc- and limb-carried successes
+  at 8.9 px. A body definition that understates a body's relief this much leaves
+  those frames reporting too small a sigma.
 - ``tests/integration/sim_scenes/atmosphere/titan_crescent_horns.yaml`` (and
   its noiseless twin) -- a 155-degree haze crescent drags the blob centroid
   53.70 to 53.71 px off. At 155 degrees about 5% of the disc is lit, so the navigator

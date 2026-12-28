@@ -541,6 +541,31 @@ def test_body_disc_size_term_scales_covariance_with_diameter(
         )
 
 
+def test_body_disc_adds_the_feature_shape_covariance(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The disc feature's position covariance is added to the result's translation block."""
+    shape = (160, 160)
+    image_center = (80.0, 80.0)
+    radius = 20.0
+    image = disc_image(shape, image_center, radius)
+    feature = _make_disc_feature(
+        'moonA',
+        extfov_shape=shape,
+        image_center_vu=image_center,
+        radius=radius,
+        planted_offset_vu=(2.0, -3.0),
+    )
+    shaped = dataclasses.replace(feature, position_cov_px=np.diag([1.5**2, 1.5**2]))
+    context = make_nav_context(image, extfov_margin_vu=(16, 16))
+    cov_bare = _navigate_with_cov_terms(monkeypatch, feature, context, size_frac=0.0, floor_px=0.0)
+    cov_shaped = _navigate_with_cov_terms(monkeypatch, shaped, context, size_frac=0.0, floor_px=0.0)
+    for axis in (0, 1):
+        assert cov_shaped[axis, axis] == pytest.approx(cov_bare[axis, axis] + 1.5**2, rel=1e-9)
+
+
 def _record_pyramid_refinements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the final-pass refinement of every pyramid the disc technique runs.
 

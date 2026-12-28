@@ -396,7 +396,7 @@ samples.
 
 On a well-matched template that statistical term is far smaller than the true registration
 error, which is dominated by silhouette / photometric model error rather than photon noise.
-Four model-error terms restore calibration so the reported sigma **tracks** the error across
+Model-error terms restore calibration so the reported sigma **tracks** the error across
 body size and resolution instead of pinning to a constant floor:
 
 - a **localization-spread** term ``(localization_uncertainty_scale * consistency)**2``, where
@@ -405,6 +405,12 @@ body size and resolution instead of pinning to a constant floor:
 - a **silhouette** term ``(model_error_size_frac * body_diameter_px)**2`` -- a coherent shape
   mismatch displaces the peak by a roughly fixed fraction of the body's extent, so a large
   body's uncertainty is larger in absolute pixels than a small body's;
+- a **body-shape** term, the position covariance the body model attaches to the disc
+  feature: the body's ellipsoid residual in pixels, scaled by the phase factor the blob
+  feature uses (see :doc:`dev_guide_navigation_models_body`). A body that departs from its
+  ellipsoid moves the correlation peak as it moves the centroid, by an amount the
+  silhouette term cannot know, since that term is the same for a smooth body and a lumpy
+  one. With several bodies in the template, the largest term is added;
 - an absolute ``model_error_floor_px`` floor for the size-independent residual (pointing,
   camera distortion, sub-pixel interpolation);
 - a **window-stop** term, 0.25 px² (the half-width of the refinement's window squared) on

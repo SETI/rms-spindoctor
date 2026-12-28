@@ -399,7 +399,10 @@ collapses to the geometric center at zero phase but carries a phase-and-irregula
 on its flags that grows for high-phase, non-ellipsoidal bodies; the enclosing
 :class:`~spindoctor.feature.feature.NavFeature` adds a corresponding photon-noise-limited centroid
 sigma in quadrature to a shape-irregularity sigma so the blob covariance reflects both noise
-and shape modeling error.
+and shape modeling error. The shape-irregularity sigma is the phase-and-irregularity factor
+times the predicted radius in pixels. The disc feature carries the same sigma as its position
+covariance, because the disc correlation locates the whole silhouette as the centroid does,
+and the disc technique adds it to the covariance it reports.
 
 Configuration
 =============
@@ -674,7 +677,10 @@ to surface in the per-image JSON sidecar:
   ``min_bounding_box_area`` test result.
 - ``guaranteed_visible_in_fov`` — bool; True iff the inflated bounding box lies fully inside
   the sensor minus the per-instrument extfov margin.
-- ``km_per_pixel_at_limb`` — mean km/px scale across the limb polyline.
+- ``km_per_pixel_at_limb`` — mean km/px scale across the limb polyline. Each limb pixel's
+  scale is the mean of its oversampled resolution over the samples on the body alone; the
+  resolution backplane is zero off the silhouette, and a plain mean would scale a limb pixel
+  by its coverage.
 - ``predicted_diameter_px`` — predicted body diameter in pixels.
 - ``visible_lit_fraction`` / ``overflow_fraction`` — fractions defined in Theory above.
 - ``fills_extfov`` / ``edge_in_frame`` — present only when the body's disc covers every
