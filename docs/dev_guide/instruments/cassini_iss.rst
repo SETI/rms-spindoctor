@@ -1599,17 +1599,19 @@ table ``util/cohort_curation/spice_coverage.json``. Its Cassini window runs from
 of them from the cruise volumes COISS_1001 to COISS_1009. Every sampled frame was read
 with a backplane of its target, and none failed.
 
-Each camera and filter combination is a group of its own, because the passbands of the
-two cameras differ. The measurement reads the calibrated product, which the archive holds
-in its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
+Each camera and filter combination is a group of its own, because the passbands of the two
+cameras differ. The measurement reads the calibrated product, which the archive holds in
+its ``calibrated`` tree under the path of the raw product with ``_CALIB`` added to the
 file name. The calibrated product is in I/F, made by CISSCAL, and stores 0 at a missing
 pixel. Saturated pixels come from the raw product: those at 254 DN or more in a frame of
-8-bit values (``DATA_CONVERSION_TYPE`` ``TABLE`` or ``8LSB``), or at 4000 DN or more in a
-12-bit frame (``12BIT``), each with the four pixels beside it. The nine broadband groups
-are measured: ``BL1+CL2``, ``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the narrow-angle
-camera, and ``CL1+BL1``, ``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and ``CL1+VIO`` of the
-wide-angle camera. The narrow-band, methane, polarizing, and infrared combinations are not
-measured.
+8-bit values (``DATA_CONVERSION_TYPE`` ``TABLE``), or at 4000 DN or more in a 12-bit frame
+(``12BIT``), each with the four pixels beside it. An ``8LSB`` frame kept only the low 8
+bits of each value, so a bright pixel wraps around to a low value, and the measurement
+leaves the frame out. The Jupiter summary tables list 43 such frames, and none of them is
+among the frames measured. The nine broadband groups are measured: ``BL1+CL2``,
+``CL1+GRN``, ``RED+CL2``, and ``CL1+CL2`` of the narrow-angle camera, and ``CL1+BL1``,
+``CL1+GRN``, ``CL1+RED``, ``CL1+CL2``, and ``CL1+VIO`` of the wide-angle camera. The
+narrow-band, methane, polarizing, and infrared combinations are not measured.
 
 All 838 frames measured were read, and 323 of them failed the limb fit. At each group's
 exponent, 358 of the wide-angle frames keep fewer than 1,500 sampled pixels. In the 131

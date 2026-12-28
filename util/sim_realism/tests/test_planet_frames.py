@@ -1842,6 +1842,13 @@ def test_a_cassini_pixel_near_the_8_bit_full_scale_is_masked_with_its_neighbors(
     assert np.argwhere(seen['saturated']).tolist() == [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
 
 
+def test_a_cassini_8lsb_frame_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An ``8LSB`` frame gives ``eight_lsb`` and is not measured."""
+    result, seen = _measure_cassini(monkeypatch, conversion='8LSB')
+    assert result.reason == 'eight_lsb'
+    assert 'iof' not in seen
+
+
 def test_a_cassini_pixel_below_the_12_bit_limit_is_kept(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

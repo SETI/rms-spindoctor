@@ -9,7 +9,10 @@ frame in its ``calibrated`` tree, beside the ``volumes`` tree, under the same pa
 
 :func:`measure_cassini_frame` reads the calibrated product through ``ObsCassiniISS``.  It
 takes the saturated pixels from the raw product, whose values are 8-bit when the label's
-``DATA_CONVERSION_TYPE`` is ``TABLE`` or ``8LSB`` and 12-bit when it is ``12BIT``.
+``DATA_CONVERSION_TYPE`` is ``TABLE`` and 12-bit when it is ``12BIT``.  An ``8LSB`` frame
+kept only the low 8 bits of each 12-bit value, so a bright pixel wraps around to a low
+value instead of reaching the full scale.  Its saturated pixels cannot be found, and the
+frame is left out, as the star photometry leaves it out.
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ _OBSERVER = 'CASSINI'
 # The raw value from which a pixel counts as saturated, by the label's data conversion:
 # within one step of the 8-bit full scale, or within 95 DN of the 12-bit one, as in the
 # Cassini frames of Saturn's curves.
-_SATURATED_DN = {'TABLE': 254, '8LSB': 254, '12BIT': 4000}
+_SATURATED_DN = {'TABLE': 254, '12BIT': 4000}
 _INDEX_COLUMNS = [
     'FILE_SPECIFICATION_NAME',
     'INSTRUMENT_ID',
@@ -151,16 +154,17 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     The frame's calibrated product, in I/F, is read through ``ObsCassiniISS``.  The
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
     Pixels are masked where a moon could cover the disc or shadow it, and where the raw
-    product is at the camera's full scale (:data:`_SATURATED_DN`, dilated by one pixel).
-    The pixels at the camera block's missing-data marker, 0 in the calibrated product, are
-    passed to the measurement as missing.
+    product is at or near the camera's full scale (:data:`_SATURATED_DN`, dilated by one
+    pixel).  The pixels at the camera block's missing-data marker, 0 in the calibrated
+    product, are passed to the measurement as missing.
 
     Parameters:
         frame: The frame, with its ``product`` path.
         volumes: The PDS3 ``volumes`` directory.  The calibrated tree is its sibling.
 
     Returns:
-        The measurement, with ``reason`` ``'moon_mask_failed'`` when the mask of a
+        The measurement, with ``reason`` ``'eight_lsb'`` for an ``8LSB`` frame, whose
+        saturated pixels cannot be found, and ``'moon_mask_failed'`` when the mask of a
         candidate moon cannot be calculated.
     """
     from oops.backplane import Backplane
@@ -170,6 +174,9 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     raw_path = volumes / frame.product
     calib_path = volumes.parent / 'calibrated' / frame.product.replace('.IMG', '_CALIB.IMG')
     obs = ObsCassiniISS.from_file(str(calib_path))
+    conversion = str(obs.dict['DATA_CONVERSION_TYPE']).strip()
+    if conversion == '8LSB':
+        return DiscMeasurement(reason='eight_lsb')
     iof = np.asarray(obs.data, dtype=float)
     backplane = Backplane(obs)
     body = frame.body
@@ -188,7 +195,7 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
             moons_failed=tuple(failed),
         )
     raw = ObsCassiniISS.from_file(str(raw_path))
-    limit = _SATURATED_DN[str(obs.dict['DATA_CONVERSION_TYPE']).strip()]
+    limit = _SATURATED_DN[conversion]
     saturated = binary_dilation(np.asarray(raw.data) >= limit, iterations=1)
     pixels = locate_disc_pixels(
         iof,

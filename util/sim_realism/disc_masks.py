@@ -97,9 +97,10 @@ class DiscMeasurement:
 
     Parameters:
         reason: Why the frame could not be measured, or None.  ``'no_if_factor'`` when the
-            product does not give a conversion to I/F, and ``'moon_mask_failed'`` when the
-            backplane of a moon that could cover the disc or shadow it raised an
-            exception, so that its pixels cannot be masked.
+            product does not give a conversion to I/F, ``'eight_lsb'`` when the raw product
+            kept only the low 8 bits of each value, so that its saturated pixels cannot be
+            found, and ``'moon_mask_failed'`` when the backplane of a moon that could cover
+            the disc or shadow it raised an exception, so that its pixels cannot be masked.
         pixels: The selected pixels, None when ``reason`` is set.
         if_scale: The factor that converts the product's values to I/F.
         moons_front: The moons masked as in front of the disc.
