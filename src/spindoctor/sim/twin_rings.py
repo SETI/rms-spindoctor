@@ -358,8 +358,8 @@ def ring_planet_entry(body: dict[str, Any], plane: RingPlane) -> dict[str, Any]:
     with the ring system only to the rounding of its keys.  This function therefore
     replaces each of these values with the ring system's.  A twin is drawn in perspective,
     where the planet's rotation is derived from the ring geometry
-    (:func:`~spindoctor.sim.scene.truth.drawn_body`), so the entry states no
-    ``rotation_z``.
+    (:func:`~spindoctor.sim.scene.truth.drawn_body`), so the entry leaves
+    ``rotation_z`` out.
 
     Parameters:
         body: The planet's entry from the observed body.

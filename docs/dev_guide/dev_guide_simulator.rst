@@ -6128,7 +6128,7 @@ to the navigator, with the value derived from the ring geometry (``drawn_body``)
 own ``rotation_z`` is not read. Editing the center, the node angle, the plate scale, or
 the binning therefore leaves the scene valid. A scene whose projection is ``auto`` or
 ``orthographic`` states 180 minus ``node_deg``. A ring twin always draws in perspective,
-and its planet's entry states no ``rotation_z``.
+and its planet's entry leaves ``rotation_z`` out.
 
 One Sun lights the planet and the rings, so the planet takes its light from the scene Sun.
 
@@ -6648,8 +6648,8 @@ radius and centered 2e5 pixels away passes validation and renders.
 The scene requires the ring planet to share the ring system's center, range, and latitude
 (see *The planet (idealized)* in :ref:`sim-ring-system`). The planet's entry therefore
 takes these values from the ring plane. Its latitude is the opening angle, which agrees
-with the latitude from the planet's own frame to 5 millidegrees. The entry states no
-``rotation_z``: the twin draws in perspective, so the planet is drawn with the perspective
+with the latitude from the planet's own frame to 5 millidegrees. The entry leaves
+``rotation_z`` out: the twin draws in perspective, so the planet is drawn with the perspective
 value, which puts its pole on the ring pole (``ring_planet_rotation_z_deg``). On
 ``N1867601758``, Saturn is 54 degrees off the axis. There the perspective value agrees
 with the value from the planet's own frame to 2 millidegrees. The orthographic value, 180
