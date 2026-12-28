@@ -580,7 +580,7 @@ def limb_shift(
     rows, cols = np.nonzero(edge)
     unread = ~np.isfinite(iof)
     gaps = unread if missing is None else unread | missing
-    image = gaussian_filter(np.where(unread, 0.0, iof), 0.8)
+    image = gaussian_filter(np.where(gaps, 0.0, iof), 0.8)
     night = None if lit is None else (disc & ~lit).astype(float)
     tainted = (
         (gaussian_filter(gaps.astype(float), 0.8) > _MISSING_WEIGHT).astype(float)
