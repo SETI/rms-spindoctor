@@ -203,11 +203,12 @@ vgiss_1_nac:
       # 0.62 DN on 26 of these pairs, against 0.52 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
       # The excess, 0.31 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of 72 lit frames the same estimator gives 0.58 DN
-      # on the RAW product and 0.51 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
-      # lowest third of raw sky levels to 0.55 DN in the highest (raw levels 7 to 27 DN), and the
-      # chain does not draw a term that grows with the level.
+      # the raw dark level.  On the dark patches of the 54 lit frames whose DN scale is fitted (18
+      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
+      # 0.58 DN on the RAW product and 0.52 DN on the CALIB product, which the simulator emulates,
+      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.48 DN in
+      # the lowest third of raw sky levels to 0.59 DN in the highest (raw levels 7 to 27 DN), and
+      # the chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -510,11 +511,12 @@ vgiss_1_wac:
       # 0.78 DN on 25 of these pairs, against 0.53 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
       # The excess, 0.56 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of 84 lit frames the same estimator gives 0.86 DN
-      # on the RAW product and 0.61 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.47 DN in the
-      # lowest third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the
-      # chain does not draw a term that grows with the level.
+      # the raw dark level.  On the dark patches of the 75 lit frames whose DN scale is fitted (9
+      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
+      # 0.88 DN on the RAW product and 0.61 DN on the CALIB product, which the simulator emulates,
+      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.51 DN in
+      # the lowest third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and
+      # the chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.54
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -889,11 +891,12 @@ vgiss_2_nac:
       # 0.66 DN on 31 of these pairs, against 0.61 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
       # The excess, 0.22 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of 72 lit frames the same estimator gives 0.67 DN
-      # on the RAW product and 0.62 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.60 DN in the
-      # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 9 to 36 DN), and the
-      # chain does not draw a term that grows with the level.
+      # the raw dark level.  On the dark patches of the 53 lit frames whose DN scale is fitted (19
+      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
+      # 0.67 DN on the RAW product and 0.63 DN on the CALIB product, which the simulator emulates,
+      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.63 DN in
+      # the lowest third of raw sky levels to 0.65 DN in the highest (raw levels 10 to 36 DN), and
+      # the chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1276,11 +1279,12 @@ vgiss_2_wac:
       # 0.60 DN on 24 of these pairs, against 0.48 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
       # The excess, 0.35 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of 84 lit frames the same estimator gives 0.77 DN
-      # on the RAW product and 0.55 DN on the CALIB product, which the simulator emulates, so the
-      # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
-      # lowest third of raw sky levels to 0.62 DN in the highest (raw levels 10 to 48 DN), and the
-      # chain does not draw a term that grows with the level.
+      # the raw dark level.  On the dark patches of the 53 lit frames whose DN scale is fitted (31
+      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
+      # 0.75 DN on the RAW product and 0.56 DN on the CALIB product, which the simulator emulates,
+      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.47 DN in
+      # the lowest third of raw sky levels to 0.63 DN in the highest (raw levels 10 to 42 DN), and
+      # the chain does not draw a term that grows with the level.
       read_noise_line_dn: 0.02
       read_noise_pixel_dn: 0.48
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,

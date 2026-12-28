@@ -2289,8 +2289,10 @@ value also holds a pixel pattern that the two frames of a pair share. That patte
 variance grows with the raw dark level, and about half of it stays the same across the
 mission. On the dark patches of the sky measurement's lit frames, the single-frame
 estimator reads less on the CALIB product, in calibrated DN with the raw rounding removed,
-than on the RAW product. The simulator emulates the calibrated product, so the
-frame-to-frame values stand.
+than on the RAW product. One raw DN is carried into calibrated DN through the frame's own
+DN per unit I/F, fitted on its lit pixels by the DN-scale measurement, so a lit frame
+without that fit is left out: 18, 9, 19, and 31 frames on the four cameras in the table's
+order. The simulator emulates the calibrated product, so the frame-to-frame values stand.
 
 .. list-table::
    :header-rows: 1
@@ -2309,37 +2311,37 @@ frame-to-frame values stand.
      - 0.52
      - 0.62
      - 0.31
-     - 72
+     - 54
      - 0.58
-     - 0.51
-     - 0.49, 0.54, 0.55
+     - 0.52
+     - 0.48, 0.55, 0.59
    * - ``vgiss_1_wac``
      - 25
      - 0.53
      - 0.78
      - 0.56
-     - 84
-     - 0.86
+     - 75
+     - 0.88
      - 0.61
-     - 0.47, 0.59, 0.82
+     - 0.51, 0.59, 0.82
    * - ``vgiss_2_nac``
      - 31
      - 0.61
      - 0.66
      - 0.22
-     - 72
+     - 53
      - 0.67
-     - 0.62
-     - 0.60, 0.62, 0.62
+     - 0.63
+     - 0.63, 0.62, 0.65
    * - ``vgiss_2_wac``
      - 24
      - 0.48
      - 0.60
      - 0.35
-     - 84
-     - 0.77
-     - 0.55
-     - 0.49, 0.56, 0.62
+     - 53
+     - 0.75
+     - 0.56
+     - 0.47, 0.54, 0.63
 
 The pairs are those of the read-noise table with at least 8 patches dark in both frames.
 The shared pattern compares two estimates that both cancel the line offsets: one frame's
@@ -2349,10 +2351,12 @@ pattern's variance, and the two estimates' digitization cancels. The pair differ
 only each patch's mean removed, the frame-to-frame column, keeps the line noise of both
 frames. The last column takes the CALIB value in each of three bins of the
 lit frames by raw sky level, split at its 1/3 and 2/3 percentiles, with a frame on a split
-in the upper bin. The level spans 7 to 27, 13 to 58, 9 to 36, and 10 to 48 DN on the
+in the upper bin. The level spans 7 to 27, 13 to 58, 10 to 36, and 10 to 42 DN on the
 four cameras in the table's order. On the wide angle cameras the calibrated noise rises with
 the level, and the vidicon chain does not draw a term that grows with it (see Open
-items).
+items). It rises less on ``vgiss_1_nac``: the rank correlation of the calibrated noise with
+the level is 0.54 there, 0.77 and 0.76 on the wide angle cameras, and 0.30 on
+``vgiss_2_nac``.
 
 **Response at high signal.** The response depends on the kind of source.
 

@@ -32,48 +32,52 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.4852386494321234,
-            "count": 23,
+            "calibrated_dn": 0.4839770789325545,
+            "count": 16,
             "level_dn_range": [
               7.0,
               11.0
             ],
-            "raw_dn": 0.5599793874607712
+            "raw_dn": 0.5588610522572708
           },
           {
-            "calibrated_dn": 0.5399488969243218,
-            "count": 25,
+            "calibrated_dn": 0.550242440590166,
+            "count": 19,
             "level_dn_range": [
               11.0,
-              16.333333333333336
+              16.0
             ],
-            "raw_dn": 0.5819446250498004
+            "raw_dn": 0.577790999206627
           },
           {
-            "calibrated_dn": 0.5524554187588484,
-            "count": 24,
+            "calibrated_dn": 0.5899040610311628,
+            "count": 19,
             "level_dn_range": [
-              16.333333333333336,
+              16.0,
               27.0
             ],
-            "raw_dn": 0.7167319304171542
+            "raw_dn": 0.7206827723457536
           }
         ],
-        "calibrated_dn": 0.5113339053633922,
-        "calibrated_over_raw": 0.8681526428330278,
-        "frames": 72,
-        "patches": 12242,
+        "calibrated_at_0": 0,
+        "calibrated_dn": 0.5195564959490215,
+        "calibrated_over_raw": 0.8711659750928378,
+        "frames": 54,
+        "frames_without_fitted_scale": 18,
+        "patches": 9690,
         "rank_correlation_with_level": {
-          "calibrated_dn": 0.388782744614806,
-          "raw_dn": 0.9297291160816096
+          "calibrated_dn": 0.542686210582526,
+          "raw_dn": 0.9552919136309213
         },
-        "raw_dn": 0.5820826115268574
+        "raw_dn": 0.5825686967655201
       },
       "lit_values": [
         {
-          "calibrated_dn": 0.4012340933158293,
+          "calibrated_dn": 0.41629467290480004,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 41.630295630165215,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 45.09473703120571,
           "frame": "C1462337",
           "level_dn": 12.0,
           "patches": 214,
@@ -82,9 +86,11 @@
           "var_raw": 0.8421859879546107
         },
         {
-          "calibrated_dn": 0.5639163229421242,
+          "calibrated_dn": 0.5645735981959351,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 93.83152984502085,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 94.25192341586205,
           "frame": "C1462341",
           "level_dn": 12.0,
           "patches": 221,
@@ -93,9 +99,11 @@
           "var_raw": 0.8343513528252788
         },
         {
-          "calibrated_dn": 0.54571594453875,
+          "calibrated_dn": 0.5451251306142039,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 76.78272023061506,
           "filter": "BLUE",
+          "fitted_dn_per_if": 76.48751994580803,
           "frame": "C1462345",
           "level_dn": 12.0,
           "patches": 219,
@@ -104,9 +112,11 @@
           "var_raw": 0.8291053496870583
         },
         {
-          "calibrated_dn": 0.5423021236335974,
+          "calibrated_dn": 0.550242440590166,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 72.30137858407258,
           "filter": "GREEN",
+          "fitted_dn_per_if": 76.38661172900983,
           "frame": "C1462353",
           "level_dn": 11.0,
           "patches": 219,
@@ -115,9 +125,11 @@
           "var_raw": 0.846250496369553
         },
         {
-          "calibrated_dn": 0.6203428924781567,
+          "calibrated_dn": 0.6224049173110504,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 426.5426281208212,
           "filter": "UV",
+          "fitted_dn_per_if": 433.2561560732371,
           "frame": "C1464337",
           "level_dn": 12.0,
           "patches": 212,
@@ -126,9 +138,11 @@
           "var_raw": 0.8446281599119415
         },
         {
-          "calibrated_dn": 0.6198450483358601,
+          "calibrated_dn": 0.6297868049510532,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 426.21666113209955,
           "filter": "UV",
+          "fitted_dn_per_if": 462.047555313447,
           "frame": "C1481948",
           "level_dn": 12.0,
           "patches": 202,
@@ -137,9 +151,11 @@
           "var_raw": 0.8588844332764881
         },
         {
-          "calibrated_dn": 0.586059549807963,
+          "calibrated_dn": 0.5908091574265014,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 425.88748883074464,
           "filter": "UV",
+          "fitted_dn_per_if": 440.9321270934546,
           "frame": "C1499826",
           "level_dn": 11.0,
           "patches": 182,
@@ -148,9 +164,11 @@
           "var_raw": 0.8536413624270455
         },
         {
-          "calibrated_dn": 0.4805789341139812,
+          "calibrated_dn": 0.4843195137988809,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 144.1306474040681,
           "filter": "GREEN",
+          "fitted_dn_per_if": 147.3570869736517,
           "frame": "C1538120",
           "level_dn": 9.0,
           "patches": 148,
@@ -159,9 +177,11 @@
           "var_raw": 0.7888200733976123
         },
         {
-          "calibrated_dn": 0.4622368444902756,
+          "calibrated_dn": 0.46257700585753814,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 153.05897228192313,
           "filter": "BLUE",
+          "fitted_dn_per_if": 153.34869402947697,
           "frame": "C1538858",
           "level_dn": 9.0,
           "patches": 147,
@@ -170,9 +190,11 @@
           "var_raw": 0.7651032070747953
         },
         {
-          "calibrated_dn": 0.4560209038178619,
+          "calibrated_dn": 0.4610364833514595,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 132.94244203083252,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 136.7705318120152,
           "frame": "C1539042",
           "level_dn": 9.0,
           "patches": 148,
@@ -181,9 +203,11 @@
           "var_raw": 0.7681932505584327
         },
         {
-          "calibrated_dn": 0.4978279247631718,
+          "calibrated_dn": 0.4875796982009278,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 153.04565942929437,
           "filter": "BLUE",
+          "fitted_dn_per_if": 144.5381657023599,
           "frame": "C1540916",
           "level_dn": 11.0,
           "patches": 167,
@@ -192,9 +216,11 @@
           "var_raw": 0.8238201789586707
         },
         {
-          "calibrated_dn": 0.48445391634541046,
+          "calibrated_dn": 0.47931221686062586,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 144.10847814832468,
           "filter": "GREEN",
+          "fitted_dn_per_if": 140.00588011961113,
           "frame": "C1541714",
           "level_dn": 11.0,
           "patches": 140,
@@ -203,9 +229,11 @@
           "var_raw": 0.8299525867524474
         },
         {
-          "calibrated_dn": 0.4852386494321234,
+          "calibrated_dn": 0.48363464406622814,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 153.03241858180425,
           "filter": "BLUE",
+          "fitted_dn_per_if": 151.62512580365834,
           "frame": "C1542928",
           "level_dn": 9.0,
           "patches": 144,
@@ -214,9 +242,11 @@
           "var_raw": 0.8049297301817985
         },
         {
-          "calibrated_dn": 0.46204085076531387,
+          "calibrated_dn": 0.46506631411475846,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 132.91516751416745,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 135.21017423392806,
           "frame": "C1543836",
           "level_dn": 10.0,
           "patches": 134,
@@ -225,9 +255,11 @@
           "var_raw": 0.7688916215647001
         },
         {
-          "calibrated_dn": 0.48856160679427607,
+          "calibrated_dn": 0.4837942827655969,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 153.01951165898893,
           "filter": "BLUE",
+          "fitted_dn_per_if": 148.9332561336113,
           "frame": "C1544910",
           "level_dn": 11.0,
           "patches": 139,
@@ -236,9 +268,11 @@
           "var_raw": 0.8113826386569197
         },
         {
-          "calibrated_dn": 0.4660972490066584,
+          "calibrated_dn": 0.4710799716556076,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 153.00549786635327,
           "filter": "BLUE",
+          "fitted_dn_per_if": 157.4814469000308,
           "frame": "C1547034",
           "level_dn": 7.0,
           "patches": 128,
@@ -247,9 +281,11 @@
           "var_raw": 0.7634636075119647
         },
         {
-          "calibrated_dn": 0.4586223679445629,
+          "calibrated_dn": 0.46661027605347555,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 132.8878106742064,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 139.20396994346973,
           "frame": "C1548642",
           "level_dn": 8.0,
           "patches": 130,
@@ -258,9 +294,11 @@
           "var_raw": 0.7612627254106252
         },
         {
-          "calibrated_dn": 0.4807907775529162,
+          "calibrated_dn": 0.4863631997450263,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 144.064689857479,
           "filter": "GREEN",
+          "fitted_dn_per_if": 148.9620839908562,
           "frame": "C1548814",
           "level_dn": 8.0,
           "patches": 128,
@@ -269,9 +307,11 @@
           "var_raw": 0.7617292289498925
         },
         {
-          "calibrated_dn": 0.4859679407737266,
+          "calibrated_dn": 0.5047963319032801,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 143.92536883167318,
           "filter": "GREEN",
+          "fitted_dn_per_if": 163.36748754507988,
           "frame": "C1571457",
           "level_dn": 11.0,
           "patches": 188,
@@ -280,9 +320,11 @@
           "var_raw": 0.8130670059240406
         },
         {
-          "calibrated_dn": 0.5280674929572461,
+          "calibrated_dn": 0.5555533051323408,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 186.7462908602001,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 232.9620231230036,
           "frame": "C1576208",
           "level_dn": 11.0,
           "patches": 171,
@@ -291,9 +333,11 @@
           "var_raw": 0.8255375605480759
         },
         {
-          "calibrated_dn": 0.48978006752610487,
+          "calibrated_dn": 0.5163106190326733,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 132.71780230135047,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 160.98016350755174,
           "frame": "C1578653",
           "level_dn": 12.0,
           "patches": 169,
@@ -302,9 +346,11 @@
           "var_raw": 0.8037103928036823
         },
         {
-          "calibrated_dn": 0.4865795951576714,
+          "calibrated_dn": 0.5101244978936856,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 248.62807926440576,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 293.3386667019114,
           "frame": "C1611007",
           "level_dn": 8.0,
           "patches": 119,
@@ -313,42 +359,11 @@
           "var_raw": 0.754736025396403
         },
         {
-          "calibrated_dn": 0.5122772378328229,
+          "calibrated_dn": 0.3422849919412317,
           "camera": "vgiss_1_nac",
-          "filter": "ORANGE",
-          "frame": "C1613000",
-          "level_dn": 12.0,
-          "patches": 50,
-          "raw_dn": 0.5819446250498004,
-          "var_calibrated": 0.6915226034699197,
-          "var_raw": 0.8439856016868955
-        },
-        {
-          "calibrated_dn": 0.5285253525636121,
-          "camera": "vgiss_1_nac",
-          "filter": "VIOLET",
-          "frame": "C1620346",
-          "level_dn": 10.0,
-          "patches": 103,
-          "raw_dn": 0.5596467880423006,
-          "var_calibrated": 0.7253447632716477,
-          "var_raw": 0.7930752891637105
-        },
-        {
-          "calibrated_dn": 0.6030476315896093,
-          "camera": "vgiss_1_nac",
-          "filter": "UV",
-          "frame": "C1622126",
-          "level_dn": 12.0,
-          "patches": 22,
-          "raw_dn": 0.5668044781086792,
-          "var_calibrated": 0.8939995585983408,
-          "var_raw": 0.8092009850684897
-        },
-        {
-          "calibrated_dn": 0.3314587518728009,
-          "camera": "vgiss_1_nac",
+          "dn_per_if": 330.7545513399577,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 346.25525569973246,
           "frame": "C1623336",
           "level_dn": 10.0,
           "patches": 244,
@@ -357,141 +372,11 @@
           "var_raw": 0.8244393147418712
         },
         {
-          "calibrated_dn": 0.5345170117565603,
+          "calibrated_dn": 0.5002947191290773,
           "camera": "vgiss_1_nac",
-          "filter": "UV",
-          "frame": "C1627046",
-          "level_dn": 9.0,
-          "patches": 243,
-          "raw_dn": 0.5670648074265046,
-          "var_calibrated": 0.7380835383809923,
-          "var_raw": 0.8097913475487727
-        },
-        {
-          "calibrated_dn": 0.5362938026698387,
-          "camera": "vgiss_1_nac",
-          "filter": "UV",
-          "frame": "C1632302",
-          "level_dn": 9.0,
-          "patches": 236,
-          "raw_dn": 0.5645531869049591,
-          "var_calibrated": 0.7418887522308184,
-          "var_raw": 0.8041069206999678
-        },
-        {
-          "calibrated_dn": 0.4153181632807043,
-          "camera": "vgiss_1_nac",
-          "filter": "ORANGE",
-          "frame": "C1637540",
-          "level_dn": 9.0,
-          "patches": 45,
-          "raw_dn": 0.5529613456783409,
-          "var_calibrated": 0.5116450201683822,
-          "var_raw": 0.778198586516877
-        },
-        {
-          "calibrated_dn": 0.33835693910295056,
-          "camera": "vgiss_1_nac",
-          "filter": "CLEAR",
-          "frame": "C1640721",
-          "level_dn": 10.0,
-          "patches": 238,
-          "raw_dn": 0.5745329131714243,
-          "var_calibrated": 0.39563750314490226,
-          "var_raw": 0.8268425813479305
-        },
-        {
-          "calibrated_dn": 0.5009690816734081,
-          "camera": "vgiss_1_nac",
+          "dn_per_if": 178.30581704366017,
           "filter": "GREEN",
-          "frame": "C1641742",
-          "level_dn": 10.0,
-          "patches": 63,
-          "raw_dn": 0.5745484636245237,
-          "var_calibrated": 0.6686067082520624,
-          "var_raw": 0.8268783189768925
-        },
-        {
-          "calibrated_dn": 0.5032291461629086,
-          "camera": "vgiss_1_nac",
-          "filter": "CLEAR",
-          "frame": "C1644652",
-          "level_dn": 17.0,
-          "patches": 103,
-          "raw_dn": 0.5708056108451274,
-          "var_calibrated": 0.6731458137623667,
-          "var_raw": 0.8183044947257593
-        },
-        {
-          "calibrated_dn": 0.5296050695342749,
-          "camera": "vgiss_1_nac",
-          "filter": "VIOLET",
-          "frame": "C1655240",
-          "level_dn": 10.0,
-          "patches": 40,
-          "raw_dn": 0.5515287596899725,
-          "var_calibrated": 0.7276297260194748,
-          "var_raw": 0.7750339950544299
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_1_nac",
-          "filter": "ORANGE",
-          "frame": "C1738823",
-          "level_dn": 11.0,
-          "patches": 249,
-          "raw_dn": 0.5844640297327715,
-          "var_calibrated": 0.06906207879264582,
-          "var_raw": 0.8498629298662489
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_1_nac",
-          "filter": "CLEAR",
-          "frame": "C1738938",
-          "level_dn": 17.0,
-          "patches": 231,
-          "raw_dn": 0.6894266852359578,
-          "var_calibrated": 0.07921376562085068,
-          "var_raw": 1.1172849745784479
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_1_nac",
-          "filter": "BLUE",
-          "frame": "C1739002",
-          "level_dn": 17.0,
-          "patches": 229,
-          "raw_dn": 0.6887067200841557,
-          "var_calibrated": 0.1177769253827325,
-          "var_raw": 1.1153005584901956
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_1_nac",
-          "filter": "BLUE",
-          "frame": "C1739006",
-          "level_dn": 17.0,
-          "patches": 215,
-          "raw_dn": 0.6825573214046017,
-          "var_calibrated": 0.11658617486279076,
-          "var_raw": 1.0984356596352487
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_1_nac",
-          "filter": "UV",
-          "frame": "C1739038",
-          "level_dn": 17.0,
-          "patches": 215,
-          "raw_dn": 0.6848921630553377,
-          "var_calibrated": 0.12890954399730237,
-          "var_raw": 1.104821215783381
-        },
-        {
-          "calibrated_dn": 0.5058183834315844,
-          "camera": "vgiss_1_nac",
-          "filter": "GREEN",
+          "fitted_dn_per_if": 172.6420437013835,
           "frame": "C3261547",
           "level_dn": 9.0,
           "patches": 244,
@@ -500,9 +385,11 @@
           "var_raw": 0.8091572373033393
         },
         {
-          "calibrated_dn": 0.5376526467365409,
+          "calibrated_dn": 0.5228023728653698,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 262.9380867629907,
           "filter": "UV",
+          "fitted_dn_per_if": 241.1386639538674,
           "frame": "C3272845",
           "level_dn": 9.0,
           "patches": 226,
@@ -511,9 +398,11 @@
           "var_raw": 0.7976913885928225
         },
         {
-          "calibrated_dn": 0.5053837219849344,
+          "calibrated_dn": 0.5042191257567662,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 123.29247889153598,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 122.43178737021556,
           "frame": "C3284645",
           "level_dn": 9.0,
           "patches": 241,
@@ -522,9 +411,11 @@
           "var_raw": 0.8112113115547603
         },
         {
-          "calibrated_dn": 0.5091094416959067,
+          "calibrated_dn": 0.501562862608946,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 308.3003726245009,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 295.0917868644441,
           "frame": "C3297237",
           "level_dn": 9.0,
           "patches": 236,
@@ -533,9 +424,11 @@
           "var_raw": 0.8077816849033954
         },
         {
-          "calibrated_dn": 0.6433780147903898,
+          "calibrated_dn": 0.6394638178912861,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 178.11545010432997,
           "filter": "GREEN",
+          "fitted_dn_per_if": 172.98016865981535,
           "frame": "C3311424",
           "level_dn": 18.0,
           "patches": 202,
@@ -544,9 +437,11 @@
           "var_raw": 1.218043040100997
         },
         {
-          "calibrated_dn": 0.6465985390808752,
+          "calibrated_dn": 0.6450154392676076,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 123.22113009118944,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 121.73665215485349,
           "frame": "C3311700",
           "level_dn": 18.0,
           "patches": 238,
@@ -555,9 +450,11 @@
           "var_raw": 1.2082127910186362
         },
         {
-          "calibrated_dn": 0.6665294641127318,
+          "calibrated_dn": 0.655604110720114,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 283.72889309874,
           "filter": "BLUE",
+          "fitted_dn_per_if": 261.9341488240608,
           "frame": "C3312048",
           "level_dn": 18.0,
           "patches": 227,
@@ -566,9 +463,11 @@
           "var_raw": 1.2054339832507979
         },
         {
-          "calibrated_dn": 0.6856066935070066,
+          "calibrated_dn": 0.6749185608118375,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 154.09003047900154,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 142.1832565234521,
           "frame": "C3315452",
           "level_dn": 19.0,
           "patches": 236,
@@ -577,9 +476,11 @@
           "var_raw": 1.2011469509238628
         },
         {
-          "calibrated_dn": 0.6422736299539749,
+          "calibrated_dn": 0.6425659673191352,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 89.04977922599372,
           "filter": "GREEN",
+          "fitted_dn_per_if": 89.25114631643414,
           "frame": "C3315604",
           "level_dn": 18.0,
           "patches": 231,
@@ -588,9 +489,11 @@
           "var_raw": 1.1691536652930843
         },
         {
-          "calibrated_dn": 0.5659401186045652,
+          "calibrated_dn": 0.5575384515849026,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 178.00318981120367,
           "filter": "GREEN",
+          "fitted_dn_per_if": 168.70490307771286,
           "frame": "C3340853",
           "level_dn": 15.5,
           "patches": 28,
@@ -599,9 +502,11 @@
           "var_raw": 1.1485548612024292
         },
         {
-          "calibrated_dn": 0.42566232832052087,
+          "calibrated_dn": 0.4218624015269678,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 2459.7947384412573,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 2413.598413243003,
           "frame": "C3341139",
           "level_dn": 20.5,
           "patches": 10,
@@ -610,9 +515,11 @@
           "var_raw": 1.2626508000764538
         },
         {
-          "calibrated_dn": 0.49954061745831535,
+          "calibrated_dn": 0.48940823713267634,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 307.9059044430633,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 290.9119322709803,
           "frame": "C3357039",
           "level_dn": 9.0,
           "patches": 210,
@@ -621,9 +528,11 @@
           "var_raw": 0.793820069500344
         },
         {
-          "calibrated_dn": 0.5054567877014876,
+          "calibrated_dn": 0.5011205438116283,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 123.09006473063495,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 119.98785496486703,
           "frame": "C3361411",
           "level_dn": 11.0,
           "patches": 215,
@@ -632,9 +541,11 @@
           "var_raw": 0.8092201247531193
         },
         {
-          "calibrated_dn": 0.653560937678834,
+          "calibrated_dn": 0.6419718999951729,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 262.43853378454634,
           "filter": "UV",
+          "fitted_dn_per_if": 241.5770825056195,
           "frame": "C3361653",
           "level_dn": 21.0,
           "patches": 219,
@@ -643,9 +554,11 @@
           "var_raw": 1.2989069500473231
         },
         {
-          "calibrated_dn": 0.7642036118161367,
+          "calibrated_dn": 0.7606759894674594,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 122.98607399225875,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 119.19905870028465,
           "frame": "C3400923",
           "level_dn": 26.0,
           "patches": 187,
@@ -654,9 +567,11 @@
           "var_raw": 1.567254859119976
         },
         {
-          "calibrated_dn": 0.6238550503262358,
+          "calibrated_dn": 0.6143250174580062,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 262.20674705487266,
           "filter": "UV",
+          "fitted_dn_per_if": 245.40709714520466,
           "frame": "C3403003",
           "level_dn": 12.0,
           "patches": 190,
@@ -665,9 +580,11 @@
           "var_raw": 0.8644622819317557
         },
         {
-          "calibrated_dn": 0.5898810892219774,
+          "calibrated_dn": 0.5835646986329553,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 307.556260525628,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 294.72836686773576,
           "frame": "C3410157",
           "level_dn": 11.0,
           "patches": 166,
@@ -676,9 +593,11 @@
           "var_raw": 0.8324762975565966
         },
         {
-          "calibrated_dn": 0.3993255199083824,
+          "calibrated_dn": 0.4043477017397834,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 409.27085426129815,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 419.55744519859104,
           "frame": "C3420456",
           "level_dn": 10.0,
           "patches": 252,
@@ -687,9 +606,11 @@
           "var_raw": 0.8496559244132209
         },
         {
-          "calibrated_dn": 0.8411262749454884,
+          "calibrated_dn": 0.8424519571970948,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 283.03169827543894,
           "filter": "BLUE",
+          "fitted_dn_per_if": 286.8997448637911,
           "frame": "C3427057",
           "level_dn": 27.0,
           "patches": 158,
@@ -698,9 +619,11 @@
           "var_raw": 1.5831299124131706
         },
         {
-          "calibrated_dn": 0.4458867282563999,
+          "calibrated_dn": 0.44262749198848483,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 818.2344000455765,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 804.3774825711,
           "frame": "C3438042",
           "level_dn": 20.0,
           "patches": 155,
@@ -709,9 +632,11 @@
           "var_raw": 1.2448821927064426
         },
         {
-          "calibrated_dn": 0.3869559009422129,
+          "calibrated_dn": 0.3805044799185791,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 818.2190205887032,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 794.9441367438021,
           "frame": "C3438930",
           "level_dn": 19.0,
           "patches": 165,
@@ -720,9 +645,11 @@
           "var_raw": 1.187029271381176
         },
         {
-          "calibrated_dn": 0.5628330286036125,
+          "calibrated_dn": 0.5615334134581738,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 261.99884715256417,
           "filter": "UV",
+          "fitted_dn_per_if": 259.7315566135053,
           "frame": "C3440116",
           "level_dn": 22.0,
           "patches": 68,
@@ -731,9 +658,11 @@
           "var_raw": 1.2795692311120492
         },
         {
-          "calibrated_dn": 0.512989043579058,
+          "calibrated_dn": 0.5129181219710494,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 1636.3895750673892,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 1635.6756702447005,
           "frame": "C3440322",
           "level_dn": 27.0,
           "patches": 85,
@@ -742,9 +671,11 @@
           "var_raw": 1.3660878373041108
         },
         {
-          "calibrated_dn": 0.6665055353892552,
+          "calibrated_dn": 0.668552684893365,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 122.8761326714084,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 124.94206053682574,
           "frame": "C3442756",
           "level_dn": 17.0,
           "patches": 209,
@@ -753,9 +684,11 @@
           "var_raw": 1.067548805726712
         },
         {
-          "calibrated_dn": 0.574690802296281,
+          "calibrated_dn": 0.5899040610311628,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 307.290395631514,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 346.30066134583336,
           "frame": "C3450702",
           "level_dn": 18.0,
           "patches": 179,
@@ -764,9 +697,11 @@
           "var_raw": 1.1076457311869417
         },
         {
-          "calibrated_dn": 0.5399488969243218,
+          "calibrated_dn": 0.544553803743913,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 282.815704437776,
           "filter": "BLUE",
+          "fitted_dn_per_if": 291.6910184826578,
           "frame": "C3462826",
           "level_dn": 16.0,
           "patches": 183,
@@ -775,31 +710,11 @@
           "var_raw": 1.04369350415171
         },
         {
-          "calibrated_dn": 0.5348601507411967,
+          "calibrated_dn": 0.5133804086112022,
           "camera": "vgiss_1_nac",
-          "filter": "UV",
-          "frame": "C3463842",
-          "level_dn": 16.0,
-          "patches": 113,
-          "raw_dn": 0.6547956092217646,
-          "var_calibrated": 0.738817428368458,
-          "var_raw": 1.0241812418635305
-        },
-        {
-          "calibrated_dn": 0.46240588797679644,
-          "camera": "vgiss_1_nac",
-          "filter": "CLEAR",
-          "frame": "C3464610",
-          "level_dn": 21.0,
-          "patches": 102,
-          "raw_dn": 0.7585830551943218,
-          "var_calibrated": 0.5943050771378858,
-          "var_raw": 1.3175631699037245
-        },
-        {
-          "calibrated_dn": 0.5103905728939615,
-          "camera": "vgiss_1_nac",
+          "dn_per_if": 133.1333782327225,
           "filter": "GREEN",
+          "fitted_dn_per_if": 135.64791859287334,
           "frame": "C3470351",
           "level_dn": 15.0,
           "patches": 173,
@@ -808,20 +723,11 @@
           "var_raw": 0.9637463950775847
         },
         {
-          "calibrated_dn": 0.6265804902230394,
+          "calibrated_dn": 0.5513967567193667,
           "camera": "vgiss_1_nac",
-          "filter": "CLEAR",
-          "frame": "C3500302",
-          "level_dn": 24.0,
-          "patches": 55,
-          "raw_dn": 0.6881819963055023,
-          "var_calibrated": 0.9518728881229553,
-          "var_raw": 1.1138555859749362
-        },
-        {
-          "calibrated_dn": 0.5420778089140844,
-          "camera": "vgiss_1_nac",
+          "dn_per_if": 282.37562820258535,
           "filter": "BLUE",
+          "fitted_dn_per_if": 301.404206433481,
           "frame": "C3535840",
           "level_dn": 17.0,
           "patches": 199,
@@ -830,9 +736,11 @@
           "var_raw": 1.035013527042739
         },
         {
-          "calibrated_dn": 0.5386360759231503,
+          "calibrated_dn": 0.5483146147315308,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 132.9409500523324,
           "filter": "GREEN",
+          "fitted_dn_per_if": 142.22075510772598,
           "frame": "C3538212",
           "level_dn": 17.0,
           "patches": 219,
@@ -841,9 +749,11 @@
           "var_raw": 1.0461446107594763
         },
         {
-          "calibrated_dn": 0.5535550646570558,
+          "calibrated_dn": 0.5568135209022832,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 306.6971053883898,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 313.58000239457533,
           "frame": "C3541255",
           "level_dn": 15.0,
           "patches": 197,
@@ -852,9 +762,11 @@
           "var_raw": 1.02323022574009
         },
         {
-          "calibrated_dn": 0.5535584269389269,
+          "calibrated_dn": 0.5524594896041246,
           "camera": "vgiss_1_nac",
+          "dn_per_if": 306.45748844142935,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 304.24675032852855,
           "frame": "C3578004",
           "level_dn": 16.0,
           "patches": 229,
@@ -1330,48 +1242,52 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.4715938415673047,
-            "count": 27,
+            "calibrated_dn": 0.5072615295544489,
+            "count": 24,
             "level_dn_range": [
               13.0,
-              23.0
+              24.0
             ],
-            "raw_dn": 0.6672553051139403
+            "raw_dn": 0.6700564867351204
           },
           {
-            "calibrated_dn": 0.5875072966142643,
-            "count": 27,
+            "calibrated_dn": 0.5850179691234199,
+            "count": 26,
             "level_dn_range": [
-              23.0,
-              32.0
+              24.0,
+              37.33333333333336
             ],
-            "raw_dn": 0.8642534290083859
+            "raw_dn": 0.8816199504799442
           },
           {
-            "calibrated_dn": 0.816695926846932,
-            "count": 30,
+            "calibrated_dn": 0.8212893724562452,
+            "count": 25,
             "level_dn_range": [
-              32.0,
+              37.33333333333336,
               58.0
             ],
-            "raw_dn": 1.3133216526221076
+            "raw_dn": 1.3194456216479011
           }
         ],
-        "calibrated_dn": 0.607544217063636,
-        "calibrated_over_raw": 0.6527444293896012,
-        "frames": 84,
-        "patches": 14966,
+        "calibrated_at_0": 0,
+        "calibrated_dn": 0.609598910166173,
+        "calibrated_over_raw": 0.6391886698446972,
+        "frames": 75,
+        "frames_without_fitted_scale": 9,
+        "patches": 13528,
         "rank_correlation_with_level": {
-          "calibrated_dn": 0.7782762993740735,
-          "raw_dn": 0.9726093483392843
+          "calibrated_dn": 0.7714552667216493,
+          "raw_dn": 0.9768759812336288
         },
-        "raw_dn": 0.864746917039156
+        "raw_dn": 0.8832888009237649
       },
       "lit_values": [
         {
-          "calibrated_dn": 0.5128212837657443,
+          "calibrated_dn": 0.5103962552210141,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 338.58341295131305,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 333.65243560576613,
           "frame": "C1562040",
           "level_dn": 17.0,
           "patches": 220,
@@ -1380,9 +1296,11 @@
           "var_raw": 1.1755244842189203
         },
         {
-          "calibrated_dn": 0.46166410952639375,
+          "calibrated_dn": 0.46243465776294124,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 207.93529701618797,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 208.82940887050975,
           "frame": "C1590558",
           "level_dn": 17.0,
           "patches": 191,
@@ -1391,9 +1309,11 @@
           "var_raw": 1.247020873098166
         },
         {
-          "calibrated_dn": 0.5079450543451016,
+          "calibrated_dn": 0.5065616084067501,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 338.15850141308397,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 335.3463111143712,
           "frame": "C1591555",
           "level_dn": 17.0,
           "patches": 193,
@@ -1402,9 +1322,11 @@
           "var_raw": 1.2018386792865496
         },
         {
-          "calibrated_dn": 0.556434632056411,
+          "calibrated_dn": 0.5535007127778799,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 337.9418239090069,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 331.5262852080147,
           "frame": "C1606720",
           "level_dn": 26.0,
           "patches": 133,
@@ -1413,9 +1335,11 @@
           "var_raw": 1.7357761886153449
         },
         {
-          "calibrated_dn": 0.5078888666398678,
+          "calibrated_dn": 0.5057210490795054,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 207.7638090392234,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 205.077671446831,
           "frame": "C1610055",
           "level_dn": 26.0,
           "patches": 133,
@@ -1424,9 +1348,11 @@
           "var_raw": 1.7270648783420133
         },
         {
-          "calibrated_dn": 0.581558777789615,
+          "calibrated_dn": 0.5818513020697268,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 423.01691265878367,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 423.883348548917,
           "frame": "C1613604",
           "level_dn": 25.0,
           "patches": 125,
@@ -1435,9 +1361,11 @@
           "var_raw": 1.6995002803297437
         },
         {
-          "calibrated_dn": 0.4472222397575716,
+          "calibrated_dn": 0.4725659472898083,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 143.43996354239292,
           "filter": "GREEN",
+          "fitted_dn_per_if": 169.01394438242798,
           "frame": "C1614543",
           "level_dn": 15.0,
           "patches": 192,
@@ -1446,9 +1374,11 @@
           "var_raw": 1.1057591021229898
         },
         {
-          "calibrated_dn": 0.5288189286361672,
+          "calibrated_dn": 0.5251890571934906,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 215.1460113367216,
           "filter": "GREEN",
+          "fitted_dn_per_if": 210.37103401792123,
           "frame": "C1616105",
           "level_dn": 25.0,
           "patches": 131,
@@ -1457,9 +1387,11 @@
           "var_raw": 1.7401554002337924
         },
         {
-          "calibrated_dn": 0.5695056153416959,
+          "calibrated_dn": 0.5681771391559808,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 337.78403911214247,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 334.7619560462496,
           "frame": "C1617757",
           "level_dn": 26.0,
           "patches": 134,
@@ -1468,9 +1400,11 @@
           "var_raw": 1.7424139213963619
         },
         {
-          "calibrated_dn": 0.5035223288868051,
+          "calibrated_dn": 0.5067767921765146,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 207.67680730224401,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 211.8991996469456,
           "frame": "C1620011",
           "level_dn": 25.0,
           "patches": 120,
@@ -1479,9 +1413,11 @@
           "var_raw": 1.660534645771247
         },
         {
-          "calibrated_dn": 0.6252978756162996,
+          "calibrated_dn": 0.6256875172358957,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 422.9005713495857,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 424.1428454885752,
           "frame": "C1620117",
           "level_dn": 23.0,
           "patches": 136,
@@ -1490,9 +1426,11 @@
           "var_raw": 1.6068612653379182
         },
         {
-          "calibrated_dn": 0.5353344684058934,
+          "calibrated_dn": 0.5326435616363673,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 215.0954503345774,
           "filter": "GREEN",
+          "fitted_dn_per_if": 211.47981688271068,
           "frame": "C1621650",
           "level_dn": 24.0,
           "patches": 127,
@@ -1501,9 +1439,11 @@
           "var_raw": 1.6600740690831712
         },
         {
-          "calibrated_dn": 0.5591088189532322,
+          "calibrated_dn": 0.5621716196625443,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 337.71957527745576,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 344.9012244508463,
           "frame": "C1622314",
           "level_dn": 23.0,
           "patches": 129,
@@ -1512,9 +1452,11 @@
           "var_raw": 1.5698678976128673
         },
         {
-          "calibrated_dn": 0.8236180778913934,
+          "calibrated_dn": 0.8260792473199614,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 422.82622463437195,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 433.5191016664513,
           "frame": "C1624302",
           "level_dn": 34.5,
           "patches": 92,
@@ -1523,9 +1465,11 @@
           "var_raw": 2.637956579133215
         },
         {
-          "calibrated_dn": 0.41008779652191374,
+          "calibrated_dn": 0.40736850229322175,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 207.6109588275173,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 204.89615675517751,
           "frame": "C1627528",
           "level_dn": 15.0,
           "patches": 122,
@@ -1534,20 +1478,11 @@
           "var_raw": 1.070378798728035
         },
         {
-          "calibrated_dn": 0.5085034246384746,
+          "calibrated_dn": 0.6822600373170916,
           "camera": "vgiss_1_wac",
-          "filter": "CLEAR",
-          "frame": "C1627716",
-          "level_dn": 23.0,
-          "patches": 161,
-          "raw_dn": 0.8591614738506905,
-          "var_calibrated": 0.6838181324047803,
-          "var_raw": 1.6429835429578534
-        },
-        {
-          "calibrated_dn": 0.6810787345980034,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 422.73710830263946,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 426.8822369171584,
           "frame": "C1629306",
           "level_dn": 24.0,
           "patches": 80,
@@ -1556,9 +1491,11 @@
           "var_raw": 1.6516228788207825
         },
         {
-          "calibrated_dn": 0.6572051053353453,
+          "calibrated_dn": 0.660672819040618,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 211.361812442544,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 217.40719957825132,
           "frame": "C1630041",
           "level_dn": 24.0,
           "patches": 69,
@@ -1567,9 +1504,11 @@
           "var_raw": 1.5793315282943567
         },
         {
-          "calibrated_dn": 0.7052957111621612,
+          "calibrated_dn": 0.7111916895983375,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 422.6651583279019,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 445.58239942531793,
           "frame": "C1633334",
           "level_dn": 15.5,
           "patches": 110,
@@ -1578,9 +1517,11 @@
           "var_raw": 1.1873220973442835
         },
         {
-          "calibrated_dn": 0.48130295491674147,
+          "calibrated_dn": 0.48506027772450855,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 207.55816007848483,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 212.233288800848,
           "frame": "C1633558",
           "level_dn": 25.0,
           "patches": 57,
@@ -1589,31 +1530,11 @@
           "var_raw": 1.5901753749127447
         },
         {
-          "calibrated_dn": 0.6156608207849106,
+          "calibrated_dn": 0.6803095255332459,
           "camera": "vgiss_1_wac",
-          "filter": "GREEN",
-          "frame": "C1633657",
-          "level_dn": 24.5,
-          "patches": 38,
-          "raw_dn": 0.8151938983537548,
-          "var_calibrated": 0.9247431591657661,
-          "var_raw": 1.495748850492894
-        },
-        {
-          "calibrated_dn": 0.46585023810253,
-          "camera": "vgiss_1_wac",
-          "filter": "SODIUM",
-          "frame": "C1636049",
-          "level_dn": 14.0,
-          "patches": 118,
-          "raw_dn": 0.6679470434355608,
-          "var_calibrated": 0.6006995553470345,
-          "var_raw": 1.0589731700567238
-        },
-        {
-          "calibrated_dn": 0.6837504017571008,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 267.91048368656243,
           "filter": "BLUE",
+          "fitted_dn_per_if": 260.6702056637759,
           "frame": "C1636133",
           "level_dn": 27.0,
           "patches": 52,
@@ -1622,9 +1543,11 @@
           "var_raw": 1.6637154758266322
         },
         {
-          "calibrated_dn": 0.46023516042310086,
+          "calibrated_dn": 0.4642914109349616,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.9870617892452,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 977.2284585801992,
           "frame": "C1636833",
           "level_dn": 15.0,
           "patches": 209,
@@ -1633,9 +1556,11 @@
           "var_raw": 1.0260257070441292
         },
         {
-          "calibrated_dn": 0.4742137427562183,
+          "calibrated_dn": 0.4780687403625501,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.9862596981455,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 976.7425690288918,
           "frame": "C1636845",
           "level_dn": 16.0,
           "patches": 200,
@@ -1644,9 +1569,11 @@
           "var_raw": 1.027493107434702
         },
         {
-          "calibrated_dn": 0.5585003738497111,
+          "calibrated_dn": 0.5579038965315997,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.9585232909906,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 951.1657414909754,
           "frame": "C1637541",
           "level_dn": 24.0,
           "patches": 151,
@@ -1655,9 +1582,11 @@
           "var_raw": 1.5909940486362868
         },
         {
-          "calibrated_dn": 0.4715938415673047,
+          "calibrated_dn": 0.47013239310382904,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.9495016841921,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 947.1601607393098,
           "frame": "C1637755",
           "level_dn": 14.0,
           "patches": 194,
@@ -1666,9 +1595,11 @@
           "var_raw": 1.0386031198130026
         },
         {
-          "calibrated_dn": 0.6299586999798317,
+          "calibrated_dn": 0.6304330936339669,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.9315936952505,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 958.3759870180861,
           "frame": "C1638224",
           "level_dn": 28.0,
           "patches": 137,
@@ -1677,20 +1608,11 @@
           "var_raw": 1.7152945435886087
         },
         {
-          "calibrated_dn": 0.5326360948155224,
+          "calibrated_dn": 0.5249941353514838,
           "camera": "vgiss_1_wac",
-          "filter": "BLUE",
-          "frame": "C1639216",
-          "level_dn": 18.0,
-          "patches": 30,
-          "raw_dn": 0.6627032649157627,
-          "var_calibrated": 0.734069085667327,
-          "var_raw": 1.0450178983282912
-        },
-        {
-          "calibrated_dn": 0.46767297466114494,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 954.8362087709512,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 1695.388045244567,
           "frame": "C1640611",
           "level_dn": 17.0,
           "patches": 188,
@@ -1699,20 +1621,11 @@
           "var_raw": 1.0476351889207038
         },
         {
-          "calibrated_dn": 0.4761676001194125,
+          "calibrated_dn": 0.4643429861514385,
           "camera": "vgiss_1_wac",
-          "filter": "SODIUM",
-          "frame": "C1640615",
-          "level_dn": 18.0,
-          "patches": 193,
-          "raw_dn": 0.668353564262361,
-          "var_calibrated": 0.620137833473628,
-          "var_raw": 1.060059638166656
-        },
-        {
-          "calibrated_dn": 0.45771138991983346,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 267.85274061849975,
           "filter": "BLUE",
+          "fitted_dn_per_if": 278.25590808236,
           "frame": "C1641254",
           "level_dn": 14.0,
           "patches": 177,
@@ -1721,9 +1634,11 @@
           "var_raw": 1.0516342872856952
         },
         {
-          "calibrated_dn": 0.4044256019277441,
+          "calibrated_dn": 0.4235521933177475,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 51.87186636032179,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 57.636713358729,
           "frame": "C1641705",
           "level_dn": 14.0,
           "patches": 146,
@@ -1732,9 +1647,11 @@
           "var_raw": 1.044851086680167
         },
         {
-          "calibrated_dn": 0.4668818028173756,
+          "calibrated_dn": 0.47031767825502435,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 401.77194740618756,
           "filter": "BLUE",
+          "fitted_dn_per_if": 409.7668855492885,
           "frame": "C1641709",
           "level_dn": 15.0,
           "patches": 144,
@@ -1743,9 +1660,11 @@
           "var_raw": 1.0696849877441303
         },
         {
-          "calibrated_dn": 0.44120052513948493,
+          "calibrated_dn": 0.442024219248397,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 286.54976017248583,
           "filter": "GREEN",
+          "fitted_dn_per_if": 287.808811686052,
           "frame": "C1641925",
           "level_dn": 15.0,
           "patches": 137,
@@ -1754,9 +1673,11 @@
           "var_raw": 1.090821169380413
         },
         {
-          "calibrated_dn": 0.6414352664887262,
+          "calibrated_dn": 0.6352548897858277,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 778.7175764460073,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 744.2783244124729,
           "frame": "C1642145",
           "level_dn": 20.0,
           "patches": 155,
@@ -1765,9 +1686,11 @@
           "var_raw": 1.3901318561583362
         },
         {
-          "calibrated_dn": 0.6087115258992303,
+          "calibrated_dn": 0.5830651167300633,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.773320702485,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 816.6789562542988,
           "frame": "C1642153",
           "level_dn": 19.5,
           "patches": 158,
@@ -1776,9 +1699,11 @@
           "var_raw": 1.3748372201807764
         },
         {
-          "calibrated_dn": 0.45835584456192047,
+          "calibrated_dn": 0.5198315132939281,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 954.757035083884,
           "filter": "SODIUM",
+          "fitted_dn_per_if": 1809.5527571782238,
           "frame": "C1642557",
           "level_dn": 15.0,
           "patches": 194,
@@ -1787,31 +1712,11 @@
           "var_raw": 1.047732662981686
         },
         {
-          "calibrated_dn": 0.4560060766289403,
+          "calibrated_dn": 0.5079614507021476,
           "camera": "vgiss_1_wac",
-          "filter": "SODIUM",
-          "frame": "C1642601",
-          "level_dn": 14.0,
-          "patches": 215,
-          "raw_dn": 0.6634158595370536,
-          "var_calibrated": 0.5825497505117047,
-          "var_raw": 1.0469078691459828
-        },
-        {
-          "calibrated_dn": 0.4673849377548225,
-          "camera": "vgiss_1_wac",
-          "filter": "SODIUM",
-          "frame": "C1642756",
-          "level_dn": 14.0,
-          "patches": 195,
-          "raw_dn": 0.6672553051139403,
-          "var_calibrated": 0.6035640267468252,
-          "var_raw": 1.0571259487099196
-        },
-        {
-          "calibrated_dn": 0.5063414111768015,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 519.119649491326,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 524.3147445824236,
           "frame": "C1643325",
           "level_dn": 13.0,
           "patches": 158,
@@ -1820,9 +1725,11 @@
           "var_raw": 1.0595653787455968
         },
         {
-          "calibrated_dn": 0.5005434178281348,
+          "calibrated_dn": 0.5163888755328927,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 519.1078223170146,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 577.9883260387077,
           "frame": "C1643851",
           "level_dn": 13.0,
           "patches": 212,
@@ -1831,9 +1738,11 @@
           "var_raw": 1.0474130771715628
         },
         {
-          "calibrated_dn": 0.5250307929298959,
+          "calibrated_dn": 0.5220222962648523,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 519.0354449024343,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 509.49513767207145,
           "frame": "C1647207",
           "level_dn": 13.0,
           "patches": 172,
@@ -1842,9 +1751,11 @@
           "var_raw": 1.0531598716695405
         },
         {
-          "calibrated_dn": 0.48316902134718015,
+          "calibrated_dn": 0.4845541402107165,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 401.67544427376794,
           "filter": "BLUE",
+          "fitted_dn_per_if": 404.9454080194436,
           "frame": "C1647427",
           "level_dn": 13.0,
           "patches": 170,
@@ -1853,9 +1764,11 @@
           "var_raw": 1.0442791757334777
         },
         {
-          "calibrated_dn": 0.5243550574170778,
+          "calibrated_dn": 0.5412883777910941,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 519.0224338431974,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 586.3775333845686,
           "frame": "C1647806",
           "level_dn": 13.0,
           "patches": 209,
@@ -1864,9 +1777,11 @@
           "var_raw": 1.0244439861708319
         },
         {
-          "calibrated_dn": 0.6063769082280417,
+          "calibrated_dn": 0.6048636802097709,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 286.2912760434535,
           "filter": "GREEN",
+          "fitted_dn_per_if": 283.1938476159261,
           "frame": "C1663505",
           "level_dn": 30.0,
           "patches": 127,
@@ -1875,9 +1790,11 @@
           "var_raw": 2.069874359993763
         },
         {
-          "calibrated_dn": 0.8847627940868301,
+          "calibrated_dn": 0.8872832017010205,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.82552185118485,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 214.6570418042321,
           "frame": "C3445127",
           "level_dn": 44.0,
           "patches": 214,
@@ -1886,9 +1803,11 @@
           "var_raw": 3.683164162341509
         },
         {
-          "calibrated_dn": 0.8012940235689078,
+          "calibrated_dn": 0.8003709066034025,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 342.3915690544345,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 339.393993428638,
           "frame": "C3447145",
           "level_dn": 45.0,
           "patches": 234,
@@ -1897,9 +1816,11 @@
           "var_raw": 3.7095884923660654
         },
         {
-          "calibrated_dn": 0.9035565306527896,
+          "calibrated_dn": 0.9012968778762319,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 697.2253757788872,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 680.7659727885547,
           "frame": "C3447405",
           "level_dn": 44.5,
           "patches": 236,
@@ -1908,9 +1829,11 @@
           "var_raw": 3.6969256074650008
         },
         {
-          "calibrated_dn": 0.8634409030878313,
+          "calibrated_dn": 0.8614216407461345,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 497.23661682568945,
           "filter": "BLUE",
+          "fitted_dn_per_if": 487.16029543920416,
           "frame": "C3448133",
           "level_dn": 46.0,
           "patches": 239,
@@ -1919,9 +1842,11 @@
           "var_raw": 3.875238086430712
         },
         {
-          "calibrated_dn": 0.8368335221118552,
+          "calibrated_dn": 0.8390927716813024,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.7970289380853,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 213.708499706774,
           "frame": "C3451537",
           "level_dn": 44.0,
           "patches": 240,
@@ -1930,9 +1855,11 @@
           "var_raw": 3.6422580254363215
         },
         {
-          "calibrated_dn": 0.7479792035209502,
+          "calibrated_dn": 0.7466640703566778,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 342.3242182692914,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 338.3569192407879,
           "frame": "C3456409",
           "level_dn": 44.0,
           "patches": 240,
@@ -1941,9 +1868,11 @@
           "var_raw": 3.6998926338585667
         },
         {
-          "calibrated_dn": 0.8731025989328053,
+          "calibrated_dn": 0.8697576957756765,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 697.0882275186311,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 673.9143601327097,
           "frame": "C3456629",
           "level_dn": 44.0,
           "patches": 238,
@@ -1952,9 +1881,11 @@
           "var_raw": 3.74397450774435
         },
         {
-          "calibrated_dn": 0.8312156146663462,
+          "calibrated_dn": 0.8327553658963851,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.76842551515603,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 212.05369253946236,
           "frame": "C3457947",
           "level_dn": 43.5,
           "patches": 236,
@@ -1963,9 +1894,11 @@
           "var_raw": 3.668203761529721
         },
         {
-          "calibrated_dn": 0.8229167153689129,
+          "calibrated_dn": 0.8214390994634051,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 497.1306369604033,
           "filter": "BLUE",
+          "fitted_dn_per_if": 490.0380153558644,
           "frame": "C3458139",
           "level_dn": 44.0,
           "patches": 236,
@@ -1974,9 +1907,11 @@
           "var_raw": 3.7765177750578505
         },
         {
-          "calibrated_dn": 0.8190469917521879,
+          "calibrated_dn": 0.8212893724562452,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.7408553852979,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 213.50601322986913,
           "frame": "C3464123",
           "level_dn": 44.0,
           "patches": 236,
@@ -1985,9 +1920,11 @@
           "var_raw": 3.7096252584310005
         },
         {
-          "calibrated_dn": 0.7671000877896077,
+          "calibrated_dn": 0.7650868879512835,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 497.04827534355366,
           "filter": "BLUE",
+          "fitted_dn_per_if": 488.09685998193737,
           "frame": "C3465900",
           "level_dn": 43.0,
           "patches": 222,
@@ -1996,9 +1933,11 @@
           "var_raw": 3.549899171671124
         },
         {
-          "calibrated_dn": 0.8143448619416762,
+          "calibrated_dn": 0.8168859411477563,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.72168278284693,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 214.11474743126456,
           "frame": "C3468425",
           "level_dn": 43.0,
           "patches": 220,
@@ -2007,9 +1946,11 @@
           "var_raw": 3.5661864204117673
         },
         {
-          "calibrated_dn": 0.8387136392720854,
+          "calibrated_dn": 0.8369220873554425,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 696.88982815063,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 684.6667646171046,
           "frame": "C3469934",
           "level_dn": 44.0,
           "patches": 217,
@@ -2018,9 +1959,11 @@
           "var_raw": 3.648540163649652
         },
         {
-          "calibrated_dn": 0.7235231472660505,
+          "calibrated_dn": 0.7203399445809233,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 342.2249500885136,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 333.16079268821903,
           "frame": "C3469945",
           "level_dn": 44.0,
           "patches": 212,
@@ -2029,9 +1972,11 @@
           "var_raw": 3.6197685042144787
         },
         {
-          "calibrated_dn": 0.7651420991452531,
+          "calibrated_dn": 0.7642839502436893,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 497.00474555375337,
           "filter": "BLUE",
+          "fitted_dn_per_if": 493.1365397041844,
           "frame": "C3470002",
           "level_dn": 43.0,
           "patches": 206,
@@ -2040,9 +1985,11 @@
           "var_raw": 3.523711668562901
         },
         {
-          "calibrated_dn": 0.7516247601975559,
+          "calibrated_dn": 0.7491651142059725,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 208.70423625273673,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 204.22987021674555,
           "frame": "C3472335",
           "level_dn": 44.0,
           "patches": 210,
@@ -2051,9 +1998,11 @@
           "var_raw": 3.52969489104978
         },
         {
-          "calibrated_dn": 0.7557287745678152,
+          "calibrated_dn": 0.7522914182139359,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 496.9512200164903,
           "filter": "BLUE",
+          "fitted_dn_per_if": 482.1808426209391,
           "frame": "C3475030",
           "level_dn": 44.0,
           "patches": 186,
@@ -2062,9 +2011,11 @@
           "var_raw": 3.704976882164499
         },
         {
-          "calibrated_dn": 0.6852169896281228,
+          "calibrated_dn": 0.6806544935765417,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 342.1832621511093,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 330.06440504638124,
           "frame": "C3475650",
           "level_dn": 43.0,
           "patches": 212,
@@ -2073,9 +2024,11 @@
           "var_raw": 3.5271300764470737
         },
         {
-          "calibrated_dn": 0.7789437305334459,
+          "calibrated_dn": 0.7767185266997554,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 696.80203734153,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 682.7652948008963,
           "frame": "C3475836",
           "level_dn": 44.0,
           "patches": 207,
@@ -2084,9 +2037,11 @@
           "var_raw": 3.612821630776586
         },
         {
-          "calibrated_dn": 0.8812947550078787,
+          "calibrated_dn": 0.8872582038007025,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 331.1107318467022,
           "filter": "BLUE",
+          "fitted_dn_per_if": 354.28824545308885,
           "frame": "C3501934",
           "level_dn": 58.0,
           "patches": 177,
@@ -2095,9 +2050,11 @@
           "var_raw": 5.183932420098916
         },
         {
-          "calibrated_dn": 0.9963982740652028,
+          "calibrated_dn": 0.9982118584106618,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 348.19693535890246,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 356.0096225008924,
           "frame": "C3503314",
           "level_dn": 24.0,
           "patches": 210,
@@ -2106,9 +2063,11 @@
           "var_raw": 1.6399336506562119
         },
         {
-          "calibrated_dn": 0.913092863341265,
+          "calibrated_dn": 0.9158531981882944,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 177.11130940089004,
           "filter": "GREEN",
+          "fitted_dn_per_if": 182.7329498218832,
           "frame": "C3503318",
           "level_dn": 25.0,
           "patches": 223,
@@ -2117,9 +2076,11 @@
           "var_raw": 1.6607675059869589
         },
         {
-          "calibrated_dn": 0.8786718142922799,
+          "calibrated_dn": 0.8813808553532595,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 170.9907172656957,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 176.10293097025647,
           "frame": "C3503322",
           "level_dn": 25.0,
           "patches": 221,
@@ -2128,20 +2089,11 @@
           "var_raw": 1.657106076587292
         },
         {
-          "calibrated_dn": 0.9717219923875142,
+          "calibrated_dn": 0.996840019378989,
           "camera": "vgiss_1_wac",
-          "filter": "CH4_JS",
-          "frame": "C3503326",
-          "level_dn": 24.0,
-          "patches": 253,
-          "raw_dn": 0.859127822874143,
-          "var_calibrated": 2.055153927645787,
-          "var_raw": 1.642867898737515
-        },
-        {
-          "calibrated_dn": 1.0012518057167337,
-          "camera": "vgiss_1_wac",
+          "dn_per_if": 240.65799362362816,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 228.85771786075176,
           "frame": "C3503330",
           "level_dn": 25.0,
           "patches": 229,
@@ -2150,9 +2102,11 @@
           "var_raw": 1.645730935394515
         },
         {
-          "calibrated_dn": 0.8773245930915615,
+          "calibrated_dn": 0.878853078851955,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 496.62599662392296,
           "filter": "BLUE",
+          "fitted_dn_per_if": 504.8231046802423,
           "frame": "C3505726",
           "level_dn": 55.0,
           "patches": 180,
@@ -2161,9 +2115,11 @@
           "var_raw": 4.549341758003585
         },
         {
-          "calibrated_dn": 0.61071580746049,
+          "calibrated_dn": 0.609598910166173,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 696.3346267622628,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 690.7090572322236,
           "frame": "C3507308",
           "level_dn": 31.0,
           "patches": 175,
@@ -2172,9 +2128,11 @@
           "var_raw": 2.2688459054424888
         },
         {
-          "calibrated_dn": 0.5426827485172527,
+          "calibrated_dn": 0.5451977799734079,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 341.9517094639805,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 347.70742480907575,
           "frame": "C3507408",
           "level_dn": 32.0,
           "patches": 197,
@@ -2183,9 +2141,11 @@
           "var_raw": 2.32415616527371
         },
         {
-          "calibrated_dn": 0.578638017865832,
+          "calibrated_dn": 0.5798130787303544,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 354.19125075694785,
           "filter": "GREEN",
+          "fitted_dn_per_if": 357.12003954471356,
           "frame": "C3507450",
           "level_dn": 32.0,
           "patches": 162,
@@ -2194,9 +2154,11 @@
           "var_raw": 2.3354569891970622
         },
         {
-          "calibrated_dn": 0.5813105022328704,
+          "calibrated_dn": 0.5815784090822782,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 354.188230098277,
           "filter": "GREEN",
+          "fitted_dn_per_if": 354.85216765752295,
           "frame": "C3507850",
           "level_dn": 31.0,
           "patches": 208,
@@ -2205,9 +2167,11 @@
           "var_raw": 2.215554964306264
         },
         {
-          "calibrated_dn": 0.5748695049787443,
+          "calibrated_dn": 0.5750929577860641,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 354.1824910121397,
           "filter": "GREEN",
+          "fitted_dn_per_if": 354.72982651077933,
           "frame": "C3508626",
           "level_dn": 29.0,
           "patches": 194,
@@ -2216,9 +2180,11 @@
           "var_raw": 2.0711834930945634
         },
         {
-          "calibrated_dn": 0.5875072966142643,
+          "calibrated_dn": 0.5881846361771128,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 354.1797725733168,
           "filter": "GREEN",
+          "fitted_dn_per_if": 355.8842895375229,
           "frame": "C3509002",
           "level_dn": 30.5,
           "patches": 212,
@@ -2227,9 +2193,11 @@
           "var_raw": 2.16331023339743
         },
         {
-          "calibrated_dn": 0.5880768978140019,
+          "calibrated_dn": 0.5883581922187333,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 354.1767521428183,
           "filter": "GREEN",
+          "fitted_dn_per_if": 354.8820883753801,
           "frame": "C3509402",
           "level_dn": 32.0,
           "patches": 185,
@@ -2238,9 +2206,11 @@
           "var_raw": 2.197454237251777
         },
         {
-          "calibrated_dn": 0.8356483163930359,
+          "calibrated_dn": 0.8296829609584215,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 7696.313994952512,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 7274.894385265773,
           "frame": "C3532231",
           "level_dn": 45.0,
           "patches": 233,
@@ -2249,9 +2219,11 @@
           "var_raw": 3.5433819267588027
         },
         {
-          "calibrated_dn": 0.7770450874948038,
+          "calibrated_dn": 0.7722289137082818,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 7695.33466468432,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 7372.353422528798,
           "frame": "C3538215",
           "level_dn": 43.0,
           "patches": 228,
@@ -2260,9 +2232,11 @@
           "var_raw": 3.3555595573147627
         },
         {
-          "calibrated_dn": 0.7841945199509915,
+          "calibrated_dn": 0.776674536328839,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 10253.302938828076,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 9599.509363874226,
           "frame": "C3570921",
           "level_dn": 43.0,
           "patches": 236,
@@ -2271,26 +2245,17 @@
           "var_raw": 3.3989979931776153
         },
         {
-          "calibrated_dn": 0.8719839577696062,
+          "calibrated_dn": 0.8650777415302049,
           "camera": "vgiss_1_wac",
+          "dn_per_if": 10252.018693114736,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 9585.26878130429,
           "frame": "C3576813",
           "level_dn": 44.0,
           "patches": 233,
           "raw_dn": 1.2900136534553894,
           "var_calibrated": 1.6873787118817596,
           "var_raw": 3.494937118874706
-        },
-        {
-          "calibrated_dn": 0.8631380481680813,
-          "camera": "vgiss_1_wac",
-          "filter": "CLEAR",
-          "frame": "C3581215",
-          "level_dn": 41.0,
-          "patches": 235,
-          "raw_dn": 1.2241086201502185,
-          "var_calibrated": 1.6566812470574768,
-          "var_raw": 3.163550494532209
         }
       ],
       "pair_values": [
@@ -2745,48 +2710,52 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.6041923810775793,
-            "count": 13,
+            "calibrated_dn": 0.6283119875639134,
+            "count": 18,
             "level_dn_range": [
-              9.0,
-              14.0
+              10.0,
+              15.333333333333336
             ],
-            "raw_dn": 0.6447718637245998
+            "raw_dn": 0.6233947985747363
           },
           {
-            "calibrated_dn": 0.6239252363535432,
-            "count": 31,
+            "calibrated_dn": 0.6182600521551973,
+            "count": 10,
             "level_dn_range": [
-              14.0,
+              15.333333333333336,
               24.0
             ],
-            "raw_dn": 0.650723406495672
+            "raw_dn": 0.6655491358942527
           },
           {
-            "calibrated_dn": 0.6241709512842175,
-            "count": 28,
+            "calibrated_dn": 0.6506602568869158,
+            "count": 25,
             "level_dn_range": [
               24.0,
               36.0
             ],
-            "raw_dn": 0.6825703437898483
+            "raw_dn": 0.6818108303596091
           }
         ],
-        "calibrated_dn": 0.6209723420104354,
-        "calibrated_over_raw": 0.9387113965686692,
-        "frames": 72,
-        "patches": 8292,
+        "calibrated_at_0": 0,
+        "calibrated_dn": 0.6315179530934142,
+        "calibrated_over_raw": 0.9420321252093806,
+        "frames": 53,
+        "frames_without_fitted_scale": 19,
+        "patches": 6097,
         "rank_correlation_with_level": {
-          "calibrated_dn": 0.2878795763309159,
-          "raw_dn": 0.8417580277000053
+          "calibrated_dn": 0.3048519737480798,
+          "raw_dn": 0.8892327540958366
         },
-        "raw_dn": 0.6659247882053023
+        "raw_dn": 0.6698617800466309
       },
       "lit_values": [
         {
-          "calibrated_dn": 0.0,
+          "calibrated_dn": 0.24261543746572425,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 207.31043822679726,
           "filter": "BLUE",
+          "fitted_dn_per_if": 509.1643546827485,
           "frame": "C0964713",
           "level_dn": 24.0,
           "patches": 144,
@@ -2795,9 +2764,11 @@
           "var_raw": 1.0608378926209916
         },
         {
-          "calibrated_dn": 0.0,
+          "calibrated_dn": 0.2527138830750169,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 159.80688179205873,
           "filter": "GREEN",
+          "fitted_dn_per_if": 392.8323285609322,
           "frame": "C0964932",
           "level_dn": 23.0,
           "patches": 150,
@@ -2806,9 +2777,11 @@
           "var_raw": 1.0521534772618555
         },
         {
-          "calibrated_dn": 0.6304218689701288,
+          "calibrated_dn": 0.6360308946560036,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 92.22118952615244,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 96.42236952360084,
           "frame": "C1018608",
           "level_dn": 24.5,
           "patches": 98,
@@ -2817,9 +2790,11 @@
           "var_raw": 1.0817888589964315
         },
         {
-          "calibrated_dn": 0.7030308573794192,
+          "calibrated_dn": 0.6932031560372981,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 63.257862101389904,
           "filter": "UV",
+          "fitted_dn_per_if": 58.615800040208995,
           "frame": "C1029327",
           "level_dn": 30.0,
           "patches": 78,
@@ -2828,9 +2803,11 @@
           "var_raw": 1.175107771345321
         },
         {
-          "calibrated_dn": 0.6982113407832069,
+          "calibrated_dn": 0.6905791116373375,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 234.8201605155985,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 221.17492648125807,
           "frame": "C1056103",
           "level_dn": 25.0,
           "patches": 141,
@@ -2839,9 +2816,11 @@
           "var_raw": 1.0898943018729206
         },
         {
-          "calibrated_dn": 0.5313774722766142,
+          "calibrated_dn": 0.5296219939483626,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 187.62854068316045,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 185.5662293838171,
           "frame": "C1076634",
           "level_dn": 24.0,
           "patches": 144,
@@ -2850,9 +2829,11 @@
           "var_raw": 1.0905556224803254
         },
         {
-          "calibrated_dn": 0.6139394426673045,
+          "calibrated_dn": 0.6095683931496177,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 207.32344950514207,
           "filter": "BLUE",
+          "fitted_dn_per_if": 200.97482695018633,
           "frame": "C1079550",
           "level_dn": 24.0,
           "patches": 139,
@@ -2861,9 +2842,11 @@
           "var_raw": 1.0865353625743557
         },
         {
-          "calibrated_dn": 0.4804617684907348,
+          "calibrated_dn": 0.4886141816761819,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 1000.6921555840937,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 1051.7901711619245,
           "frame": "C1088758",
           "level_dn": 22.5,
           "patches": 126,
@@ -2872,9 +2855,11 @@
           "var_raw": 1.0766841596567618
         },
         {
-          "calibrated_dn": 0.594102928954011,
+          "calibrated_dn": 0.5801192549472917,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 159.8199127987281,
           "filter": "GREEN",
+          "fitted_dn_per_if": 146.07526673622795,
           "frame": "C1114354",
           "level_dn": 22.0,
           "patches": 84,
@@ -2883,9 +2868,11 @@
           "var_raw": 1.064096273355298
         },
         {
-          "calibrated_dn": 0.6516043053403096,
+          "calibrated_dn": 0.6406527979678258,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 156.55199005036914,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 144.74313192951539,
           "frame": "C1117403",
           "level_dn": 19.0,
           "patches": 74,
@@ -2894,20 +2881,11 @@
           "var_raw": 1.0381549754575476
         },
         {
-          "calibrated_dn": 0.6773111616966796,
+          "calibrated_dn": 0.6702449724965253,
           "camera": "vgiss_2_nac",
-          "filter": "VIOLET",
-          "frame": "C1126616",
-          "level_dn": 23.0,
-          "patches": 149,
-          "raw_dn": 0.676244550912088,
-          "var_calibrated": 1.084167486184478,
-          "var_raw": 1.081280050478812
-        },
-        {
-          "calibrated_dn": 0.6752733927952175,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 51.83248366127631,
           "filter": "BLUE",
+          "fitted_dn_per_if": 49.848375863566766,
           "frame": "C1137210",
           "level_dn": 28.0,
           "patches": 54,
@@ -2916,9 +2894,11 @@
           "var_raw": 1.2187504443159232
         },
         {
-          "calibrated_dn": 0.6754782153691583,
+          "calibrated_dn": 0.6678478337184367,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 23.05678533807421,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 21.757483771814776,
           "frame": "C1137232",
           "level_dn": 27.0,
           "patches": 57,
@@ -2927,9 +2907,11 @@
           "var_raw": 1.2090378565924003
         },
         {
-          "calibrated_dn": 0.626500835145393,
+          "calibrated_dn": 0.6177880990564985,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 92.22721187133934,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 86.75645702409992,
           "frame": "C1138639",
           "level_dn": 22.0,
           "patches": 75,
@@ -2938,9 +2920,11 @@
           "var_raw": 1.105574632083778
         },
         {
-          "calibrated_dn": 0.5955275571305345,
+          "calibrated_dn": 0.5946819423819649,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 155.49982445527357,
           "filter": "BLUE",
+          "fitted_dn_per_if": 154.56922063772467,
           "frame": "C1165413",
           "level_dn": 24.0,
           "patches": 129,
@@ -2949,9 +2933,11 @@
           "var_raw": 1.0830843441166906
         },
         {
-          "calibrated_dn": 0.7157939407354532,
+          "calibrated_dn": 0.7104119268414343,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 63.26268875650036,
           "filter": "UV",
+          "fitted_dn_per_if": 60.53609340965976,
           "frame": "C1169815",
           "level_dn": 33.0,
           "patches": 51,
@@ -2960,42 +2946,11 @@
           "var_raw": 1.3086000300531995
         },
         {
-          "calibrated_dn": 0.0,
+          "calibrated_dn": 0.6334665093320104,
           "camera": "vgiss_2_nac",
-          "filter": "CLEAR",
-          "frame": "C1212938",
-          "level_dn": 29.0,
-          "patches": 49,
-          "raw_dn": 0.7459985028071969,
-          "var_calibrated": 0.0040002192345662685,
-          "var_raw": 1.2796941990223554
-        },
-        {
-          "calibrated_dn": 0.44265382786925445,
-          "camera": "vgiss_2_nac",
-          "filter": "UV",
-          "frame": "C1213508",
-          "level_dn": 29.0,
-          "patches": 62,
-          "raw_dn": 0.7469134431921702,
-          "var_calibrated": 0.5585514893212737,
-          "var_raw": 1.2824260498756932
-        },
-        {
-          "calibrated_dn": 0.2580166451470712,
-          "camera": "vgiss_2_nac",
-          "filter": "CLEAR",
-          "frame": "C1838205",
-          "level_dn": 12.0,
-          "patches": 153,
-          "raw_dn": 0.6460976598064008,
-          "var_calibrated": 0.29981184501256597,
-          "var_raw": 1.0015510316310088
-        },
-        {
-          "calibrated_dn": 0.6278304387575756,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 46.71304341743816,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 48.84274178597394,
           "frame": "C1838217",
           "level_dn": 12.0,
           "patches": 149,
@@ -3004,9 +2959,11 @@
           "var_raw": 1.0252206148171235
         },
         {
-          "calibrated_dn": 0.6041923810775793,
+          "calibrated_dn": 0.6036564120199948,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 53.96650725543882,
           "filter": "GREEN",
+          "fitted_dn_per_if": 53.758103052688014,
           "frame": "C1838221",
           "level_dn": 11.0,
           "patches": 152,
@@ -3015,9 +2972,11 @@
           "var_raw": 1.0226421567801247
         },
         {
-          "calibrated_dn": 0.6082417455337407,
+          "calibrated_dn": 0.6251060220344127,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 160.9834833539181,
           "filter": "GREEN",
+          "fitted_dn_per_if": 185.83744811882565,
           "frame": "C1981028",
           "level_dn": 14.0,
           "patches": 130,
@@ -3026,9 +2985,11 @@
           "var_raw": 0.9443144500094183
         },
         {
-          "calibrated_dn": 0.6270198782692022,
+          "calibrated_dn": 0.6347951470637406,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 139.32863989015803,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 148.3337543968015,
           "frame": "C1984248",
           "level_dn": 14.0,
           "patches": 55,
@@ -3037,9 +2998,11 @@
           "var_raw": 0.9185965035905443
         },
         {
-          "calibrated_dn": 0.6831603353114776,
+          "calibrated_dn": 0.687062441581993,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 236.45278880706246,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 244.42402093105142,
           "frame": "C1990219",
           "level_dn": 12.5,
           "patches": 102,
@@ -3048,9 +3011,11 @@
           "var_raw": 0.9670382061812931
         },
         {
-          "calibrated_dn": 0.6300194972282105,
+          "calibrated_dn": 0.6366692749665558,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 191.08104516897708,
           "filter": "UV",
+          "fitted_dn_per_if": 201.5378849688395,
           "frame": "C1992213",
           "level_dn": 15.0,
           "patches": 135,
@@ -3059,31 +3024,11 @@
           "var_raw": 1.001033189878034
         },
         {
-          "calibrated_dn": 0.6289120564030861,
+          "calibrated_dn": 0.6448771267474085,
           "camera": "vgiss_2_nac",
-          "filter": "GREEN",
-          "frame": "C2011810",
-          "level_dn": 15.0,
-          "patches": 38,
-          "raw_dn": 0.6096270150555938,
-          "var_calibrated": 0.9577274160449837,
-          "var_raw": 0.9099568186085428
-        },
-        {
-          "calibrated_dn": 0.6450749307888313,
-          "camera": "vgiss_2_nac",
-          "filter": "UV",
-          "frame": "C2021535",
-          "level_dn": 20.0,
-          "patches": 10,
-          "raw_dn": 0.6903596953525266,
-          "var_calibrated": 0.9989099993310975,
-          "var_raw": 1.1198596839229968
-        },
-        {
-          "calibrated_dn": 0.6219784285058876,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 139.1162246860394,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 172.3024008761967,
           "frame": "C2023716",
           "level_dn": 14.0,
           "patches": 82,
@@ -3092,31 +3037,11 @@
           "var_raw": 0.9435032446942307
         },
         {
-          "calibrated_dn": 0.5483655503949765,
+          "calibrated_dn": 0.6742377920132255,
           "camera": "vgiss_2_nac",
-          "filter": "GREEN",
-          "frame": "C2032414",
-          "level_dn": 10.0,
-          "patches": 75,
-          "raw_dn": 0.6692722763291385,
-          "var_calibrated": 0.7680762203866376,
-          "var_raw": 1.0625174242775421
-        },
-        {
-          "calibrated_dn": 0.4540542059587749,
-          "camera": "vgiss_2_nac",
-          "filter": "CLEAR",
-          "frame": "C2035142",
-          "level_dn": 11.0,
-          "patches": 161,
-          "raw_dn": 0.6447718637245998,
-          "var_calibrated": 0.5789971105643738,
-          "var_raw": 0.9981281716101594
-        },
-        {
-          "calibrated_dn": 0.6616263779636433,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 236.03557575201975,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 264.2537116361041,
           "frame": "C2036010",
           "level_dn": 11.0,
           "patches": 104,
@@ -3125,9 +3050,11 @@
           "var_raw": 1.0382790206828298
         },
         {
-          "calibrated_dn": 0.6503006877351397,
+          "calibrated_dn": 0.6536829337298437,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 157.32731035506544,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 161.66345931014322,
           "frame": "C2040933",
           "level_dn": 10.0,
           "patches": 155,
@@ -3136,9 +3063,11 @@
           "var_raw": 0.9830956566285467
         },
         {
-          "calibrated_dn": 0.531479750148517,
+          "calibrated_dn": 0.5383423953008435,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 208.26368557590146,
           "filter": "BLUE",
+          "fitted_dn_per_if": 218.0923091143995,
           "frame": "C2052344",
           "level_dn": 14.0,
           "patches": 124,
@@ -3147,42 +3076,11 @@
           "var_raw": 0.9858829717218999
         },
         {
-          "calibrated_dn": 0.6295242701834032,
+          "calibrated_dn": 0.4559138417556808,
           "camera": "vgiss_2_nac",
-          "filter": "UV",
-          "frame": "C2059223",
-          "level_dn": 10.0,
-          "patches": 164,
-          "raw_dn": 0.6349335087616055,
-          "var_calibrated": 0.9592682801665595,
-          "var_raw": 0.9729477753524997
-        },
-        {
-          "calibrated_dn": 0.5702450964781466,
-          "camera": "vgiss_2_nac",
-          "filter": "BLUE",
-          "frame": "C2060839",
-          "level_dn": 14.0,
-          "patches": 25,
-          "raw_dn": 0.6545955216024595,
-          "var_calibrated": 0.8170256067814081,
-          "var_raw": 1.0236572559070602
-        },
-        {
-          "calibrated_dn": 0.5740383724864592,
-          "camera": "vgiss_2_nac",
-          "filter": "BLUE",
-          "frame": "C2063101",
-          "level_dn": 9.0,
-          "patches": 39,
-          "raw_dn": 0.6501311862266448,
-          "var_calibrated": 0.8257067728404723,
-          "var_raw": 1.0120077795290952
-        },
-        {
-          "calibrated_dn": 0.46620435070963506,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 251.18379150223896,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 237.99870537230447,
           "frame": "C2065159",
           "level_dn": 13.0,
           "patches": 78,
@@ -3191,9 +3089,11 @@
           "var_raw": 0.992548452355544
         },
         {
-          "calibrated_dn": 0.565120297840208,
+          "calibrated_dn": 0.5720899123916363,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 312.2238523356589,
           "filter": "BLUE",
+          "fitted_dn_per_if": 328.2225565738349,
           "frame": "C2066818",
           "level_dn": 16.0,
           "patches": 144,
@@ -3202,31 +3102,11 @@
           "var_raw": 1.0235561169834382
         },
         {
-          "calibrated_dn": 0.6282916393418677,
+          "calibrated_dn": 0.6664302806106746,
           "camera": "vgiss_2_nac",
-          "filter": "BLUE",
-          "frame": "C2451859",
-          "level_dn": 22.0,
-          "patches": 138,
-          "raw_dn": 0.6622246171427832,
-          "var_calibrated": 0.9561674348004497,
-          "var_raw": 1.0437495506964711
-        },
-        {
-          "calibrated_dn": 0.7164593924537532,
-          "camera": "vgiss_2_nac",
-          "filter": "VIOLET",
-          "frame": "C2511621",
-          "level_dn": 21.5,
-          "patches": 140,
-          "raw_dn": 0.6604310169168457,
-          "var_calibrated": 1.193294788737069,
-          "var_raw": 1.039004919501578
-        },
-        {
-          "calibrated_dn": 0.6633366051571985,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 230.4881796271825,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 236.3970644050871,
           "frame": "C2512025",
           "level_dn": 22.0,
           "patches": 146,
@@ -3235,9 +3115,11 @@
           "var_raw": 1.053002561792512
         },
         {
-          "calibrated_dn": 0.6321553721759234,
+          "calibrated_dn": 0.6319614042379701,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 266.27479298395923,
           "filter": "GREEN",
+          "fitted_dn_per_if": 265.88391487700136,
           "frame": "C2513815",
           "level_dn": 22.0,
           "patches": 144,
@@ -3246,9 +3128,11 @@
           "var_raw": 1.0400884179656884
         },
         {
-          "calibrated_dn": 0.6884986590703871,
+          "calibrated_dn": 0.682390107498236,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 79.01824523574228,
           "filter": "UV",
+          "fitted_dn_per_if": 75.32417483075125,
           "frame": "C2575239",
           "level_dn": 23.0,
           "patches": 109,
@@ -3257,9 +3141,11 @@
           "var_raw": 1.065968898025756
         },
         {
-          "calibrated_dn": 0.6047200164809121,
+          "calibrated_dn": 0.6020223842718597,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 258.9283441669015,
           "filter": "BLUE",
+          "fitted_dn_per_if": 254.01444262460612,
           "frame": "C2600835",
           "level_dn": 25.0,
           "patches": 143,
@@ -3268,9 +3154,11 @@
           "var_raw": 1.1152460010990133
         },
         {
-          "calibrated_dn": 0.9291634725359256,
+          "calibrated_dn": 0.9262791369803213,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 293.27010435948944,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 284.2836986489154,
           "frame": "C2602422",
           "level_dn": 34.0,
           "patches": 51,
@@ -3279,9 +3167,11 @@
           "var_raw": 1.7189261636551234
         },
         {
-          "calibrated_dn": 0.5184604672235718,
+          "calibrated_dn": 0.5115979969316036,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 2499.4766956486023,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 2399.7680111876875,
           "frame": "C2604641",
           "level_dn": 25.0,
           "patches": 139,
@@ -3290,9 +3180,11 @@
           "var_raw": 1.0902535214431492
         },
         {
-          "calibrated_dn": 0.684630009896715,
+          "calibrated_dn": 0.680801974615839,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 39.50178865663658,
           "filter": "UV",
+          "fitted_dn_per_if": 38.3183419337461,
           "frame": "C2604813",
           "level_dn": 25.0,
           "patches": 141,
@@ -3301,9 +3193,11 @@
           "var_raw": 1.1208884200881402
         },
         {
-          "calibrated_dn": 0.6556138863581353,
+          "calibrated_dn": 0.6506602568869158,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 59.244291359395994,
           "filter": "UV",
+          "fitted_dn_per_if": 57.06998096386711,
           "frame": "C2627346",
           "level_dn": 24.0,
           "patches": 127,
@@ -3312,9 +3206,11 @@
           "var_raw": 1.0838545498253178
         },
         {
-          "calibrated_dn": 0.5053609409075798,
+          "calibrated_dn": 0.4997016399581267,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 312.35463164639435,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 302.21109034684974,
           "frame": "C2645418",
           "level_dn": 24.0,
           "patches": 91,
@@ -3323,9 +3219,11 @@
           "var_raw": 1.071175404480164
         },
         {
-          "calibrated_dn": 0.6162329552738641,
+          "calibrated_dn": 0.6152241896399293,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 172.72111219523362,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 171.44795041210728,
           "frame": "C2645632",
           "level_dn": 24.5,
           "patches": 118,
@@ -3334,9 +3232,11 @@
           "var_raw": 1.082094975167291
         },
         {
-          "calibrated_dn": 0.5976027960088905,
+          "calibrated_dn": 0.5896973767321482,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 266.0389041292985,
           "filter": "GREEN",
+          "fitted_dn_per_if": 252.21396494676745,
           "frame": "C2654915",
           "level_dn": 24.0,
           "patches": 96,
@@ -3345,9 +3245,11 @@
           "var_raw": 1.072047944113436
         },
         {
-          "calibrated_dn": 0.6746338168825787,
+          "calibrated_dn": 0.6708464743181207,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 390.89669066769835,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 379.46672506083814,
           "frame": "C2655425",
           "level_dn": 24.0,
           "patches": 87,
@@ -3356,31 +3258,11 @@
           "var_raw": 1.096398682364095
         },
         {
-          "calibrated_dn": 0.5940412802971624,
+          "calibrated_dn": 0.730499110654487,
           "camera": "vgiss_2_nac",
-          "filter": "GREEN",
-          "frame": "C2657852",
-          "level_dn": 24.0,
-          "patches": 151,
-          "raw_dn": 0.676764943946182,
-          "var_calibrated": 0.8724367520608505,
-          "var_raw": 1.0826882439610293
-        },
-        {
-          "calibrated_dn": 0.6199662555149831,
-          "camera": "vgiss_2_nac",
-          "filter": "ORANGE",
-          "frame": "C2677628",
-          "level_dn": 14.0,
-          "patches": 157,
-          "raw_dn": 0.6150005084673467,
-          "var_calibrated": 0.9353829826212051,
-          "var_raw": 0.9231178843127389
-        },
-        {
-          "calibrated_dn": 0.7251538010081225,
-          "camera": "vgiss_2_nac",
+          "dn_per_if": 117.10292771913942,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 122.98522687430007,
           "frame": "C2686312",
           "level_dn": 36.0,
           "patches": 12,
@@ -3389,9 +3271,11 @@
           "var_raw": 1.825657751966875
         },
         {
-          "calibrated_dn": 0.5062901330546629,
+          "calibrated_dn": 0.5042418633131119,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 621.6871828940326,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 614.1073302207831,
           "frame": "C4213002",
           "level_dn": 26.0,
           "patches": 148,
@@ -3400,9 +3284,11 @@
           "var_raw": 1.1439459507039378
         },
         {
-          "calibrated_dn": 0.5626848454233364,
+          "calibrated_dn": 0.5560840944663066,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 343.7565722484158,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 329.4682260534421,
           "frame": "C4215106",
           "level_dn": 14.0,
           "patches": 168,
@@ -3411,9 +3297,11 @@
           "var_raw": 0.9166854490011174
         },
         {
-          "calibrated_dn": 0.6136057758792187,
+          "calibrated_dn": 0.6127113917877353,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 777.7780873220838,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 772.709668769329,
           "frame": "C4230454",
           "level_dn": 12.0,
           "patches": 157,
@@ -3422,9 +3310,11 @@
           "var_raw": 0.9431736203040507
         },
         {
-          "calibrated_dn": 0.5812143622874696,
+          "calibrated_dn": 0.5902676151980516,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 229.0829254286565,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 245.2180516137097,
           "frame": "C4233631",
           "level_dn": 14.0,
           "patches": 168,
@@ -3433,9 +3323,11 @@
           "var_raw": 0.9160061666873138
         },
         {
-          "calibrated_dn": 0.5848252019182226,
+          "calibrated_dn": 0.5849885492075413,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 343.5205529663815,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 343.9150832137299,
           "frame": "C4248221",
           "level_dn": 14.0,
           "patches": 148,
@@ -3444,9 +3336,11 @@
           "var_raw": 0.9379133070231641
         },
         {
-          "calibrated_dn": 0.6259315793102036,
+          "calibrated_dn": 0.6315179530934142,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 314.16545794086284,
           "filter": "UV",
+          "fitted_dn_per_if": 328.3073758371186,
           "frame": "C4249813",
           "level_dn": 14.0,
           "patches": 146,
@@ -3455,9 +3349,11 @@
           "var_raw": 0.9418925338170951
         },
         {
-          "calibrated_dn": 0.7053894770924057,
+          "calibrated_dn": 0.7077041213668148,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 776.9461015226885,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 792.6576024295372,
           "frame": "C4282147",
           "level_dn": 25.0,
           "patches": 132,
@@ -3466,9 +3362,11 @@
           "var_raw": 1.105696397250559
         },
         {
-          "calibrated_dn": 0.6179200335983063,
+          "calibrated_dn": 0.6217022347073191,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 264.36996662726943,
           "filter": "GREEN",
+          "fitted_dn_per_if": 272.1362506237044,
           "frame": "C4285547",
           "level_dn": 24.0,
           "patches": 151,
@@ -3477,9 +3375,11 @@
           "var_raw": 1.1029703870731546
         },
         {
-          "calibrated_dn": 0.45604990198477047,
+          "calibrated_dn": 0.45800316033958277,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 620.5184424400582,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 627.2743694722519,
           "frame": "C4303855",
           "level_dn": 14.0,
           "patches": 93,
@@ -3488,9 +3388,11 @@
           "var_raw": 0.901515284388427
         },
         {
-          "calibrated_dn": 0.6390259608639183,
+          "calibrated_dn": 0.6472916387548943,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 313.80923428910893,
           "filter": "UV",
+          "fitted_dn_per_if": 335.9733001366727,
           "frame": "C4304646",
           "level_dn": 15.0,
           "patches": 134,
@@ -3499,9 +3401,11 @@
           "var_raw": 0.9247176337726577
         },
         {
-          "calibrated_dn": 0.6572072008046733,
+          "calibrated_dn": 0.6616976261751031,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 514.1571348974479,
           "filter": "BLUE",
+          "fitted_dn_per_if": 533.4628913856506,
           "frame": "C4311547",
           "level_dn": 27.0,
           "patches": 124,
@@ -3510,9 +3414,11 @@
           "var_raw": 1.1005460532133302
         },
         {
-          "calibrated_dn": 0.671545698078565,
+          "calibrated_dn": 0.6763119018631405,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 264.00572632771224,
           "filter": "GREEN",
+          "fitted_dn_per_if": 274.81071589799586,
           "frame": "C4352359",
           "level_dn": 24.0,
           "patches": 100,
@@ -3521,59 +3427,17 @@
           "var_raw": 1.0541542476039039
         },
         {
-          "calibrated_dn": 0.6239252363535432,
+          "calibrated_dn": 0.6187320052538962,
           "camera": "vgiss_2_nac",
+          "dn_per_if": 385.2601754273985,
           "filter": "BLUE",
+          "fitted_dn_per_if": 371.1567766525914,
           "frame": "C4356555",
           "level_dn": 23.0,
           "patches": 70,
           "raw_dn": 0.650723406495672,
           "var_calibrated": 0.9452320677843163,
           "var_raw": 1.0135485646264797
-        },
-        {
-          "calibrated_dn": 0.4435598871619757,
-          "camera": "vgiss_2_nac",
-          "filter": "CLEAR",
-          "frame": "C4400608",
-          "level_dn": 14.0,
-          "patches": 201,
-          "raw_dn": 0.608387837823102,
-          "var_calibrated": 0.5601574136649559,
-          "var_raw": 0.9069381434142451
-        },
-        {
-          "calibrated_dn": 0.5977371950531287,
-          "camera": "vgiss_2_nac",
-          "filter": "VIOLET",
-          "frame": "C4400706",
-          "level_dn": 14.0,
-          "patches": 193,
-          "raw_dn": 0.6031602477196429,
-          "var_calibrated": 0.8812461753666307,
-          "var_raw": 0.894271176880749
-        },
-        {
-          "calibrated_dn": 0.5283641367050039,
-          "camera": "vgiss_2_nac",
-          "filter": "GREEN",
-          "frame": "C4400716",
-          "level_dn": 13.0,
-          "patches": 191,
-          "raw_dn": 0.6083074671150825,
-          "var_calibrated": 0.7250039885787147,
-          "var_raw": 0.9067425699164887
-        },
-        {
-          "calibrated_dn": 0.6398138988116103,
-          "camera": "vgiss_2_nac",
-          "filter": "UV",
-          "frame": "C4413956",
-          "level_dn": 21.0,
-          "patches": 99,
-          "raw_dn": 0.6684120899408299,
-          "var_calibrated": 0.9853903168916937,
-          "var_raw": 1.0602161084109287
         }
       ],
       "pair_values": [
@@ -4118,103 +3982,52 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.49219758282172654,
-            "count": 26,
+            "calibrated_dn": 0.47300363034537435,
+            "count": 15,
             "level_dn_range": [
               10.0,
-              21.0
+              20.0
             ],
-            "raw_dn": 0.6002236933636595
+            "raw_dn": 0.580771588251082
           },
           {
-            "calibrated_dn": 0.5552608405080122,
-            "count": 30,
+            "calibrated_dn": 0.5442693942133114,
+            "count": 19,
             "level_dn_range": [
-              21.0,
-              29.66666666666667
+              20.0,
+              30.0
             ],
-            "raw_dn": 0.7621020790356852
+            "raw_dn": 0.696535131046403
           },
           {
-            "calibrated_dn": 0.6202596214567112,
-            "count": 28,
+            "calibrated_dn": 0.6285163024174558,
+            "count": 19,
             "level_dn_range": [
-              29.66666666666667,
-              48.0
+              30.0,
+              42.0
             ],
-            "raw_dn": 0.9420429136735038
+            "raw_dn": 0.8922816961385251
           }
         ],
-        "calibrated_dn": 0.5542241299300188,
-        "calibrated_over_raw": 0.7190124936597297,
-        "frames": 84,
-        "patches": 13180,
+        "calibrated_at_0": 0,
+        "calibrated_dn": 0.5620557105968101,
+        "calibrated_over_raw": 0.7500887091962253,
+        "frames": 53,
+        "frames_without_fitted_scale": 31,
+        "patches": 8994,
         "rank_correlation_with_level": {
-          "calibrated_dn": 0.6249441859549273,
-          "raw_dn": 0.9439153161115948
+          "calibrated_dn": 0.7625200185699628,
+          "raw_dn": 0.9538468958122063
         },
-        "raw_dn": 0.7669939508232346
+        "raw_dn": 0.7524867119391274
       },
       "lit_values": [
         {
-          "calibrated_dn": 0.0,
+          "calibrated_dn": 0.5013971793565832,
           "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C0976630",
-          "level_dn": 28.0,
-          "patches": 126,
-          "raw_dn": 0.8604627971399168,
-          "var_calibrated": 0.16451503957182534,
-          "var_raw": 1.6474591171854442
-        },
-        {
-          "calibrated_dn": 0.6225736378330886,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C1048456",
-          "level_dn": 30.0,
-          "patches": 158,
-          "raw_dn": 0.8950676136919355,
-          "var_calibrated": 0.9418625357161182,
-          "var_raw": 1.7689587328275873
-        },
-        {
-          "calibrated_dn": 0.5171109310531314,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C1088411",
-          "level_dn": 27.0,
-          "patches": 193,
-          "raw_dn": 0.808020172520628,
-          "var_calibrated": 0.7014740966959395,
-          "var_raw": 1.4724598650553697
-        },
-        {
-          "calibrated_dn": 0.586522409007391,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C1112900",
-          "level_dn": 31.0,
-          "patches": 64,
-          "raw_dn": 0.9558331714979431,
-          "var_calibrated": 0.8546837392023332,
-          "var_raw": 1.9939007701435267
-        },
-        {
-          "calibrated_dn": 0.5860115994305529,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 220.99774038340743,
           "filter": "ORANGE",
-          "frame": "C1113101",
-          "level_dn": 28.0,
-          "patches": 63,
-          "raw_dn": 0.8923215806462395,
-          "var_calibrated": 0.8534858560009762,
-          "var_raw": 1.7591422732432143
-        },
-        {
-          "calibrated_dn": 0.5099267578285076,
-          "camera": "vgiss_2_wac",
-          "filter": "ORANGE",
+          "fitted_dn_per_if": 210.3773155052625,
           "frame": "C1133500",
           "level_dn": 22.0,
           "patches": 177,
@@ -4223,9 +4036,11 @@
           "var_raw": 1.1399730435445368
         },
         {
-          "calibrated_dn": 0.6846070703400433,
+          "calibrated_dn": 0.6782481027835492,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 151.44369239435082,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 144.1343175579112,
           "frame": "C1133939",
           "level_dn": 28.0,
           "patches": 37,
@@ -4234,9 +4049,11 @@
           "var_raw": 1.722770889111299
         },
         {
-          "calibrated_dn": 0.4487944999645945,
+          "calibrated_dn": 0.4374781483363296,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 175.33557893949802,
           "filter": "BLUE",
+          "fitted_dn_per_if": 165.6504853583413,
           "frame": "C1134652",
           "level_dn": 20.0,
           "patches": 154,
@@ -4245,9 +4062,11 @@
           "var_raw": 1.1348852929723388
         },
         {
-          "calibrated_dn": 0.44710855497155483,
+          "calibrated_dn": 0.4517085551120514,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 43.834016579081265,
           "filter": "BLUE",
+          "fitted_dn_per_if": 44.9636350093178,
           "frame": "C1139811",
           "level_dn": 22.0,
           "patches": 193,
@@ -4256,9 +4075,11 @@
           "var_raw": 1.1369890437378218
         },
         {
-          "calibrated_dn": 0.5334333631288496,
+          "calibrated_dn": 0.5216681554818076,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 50.81109436775148,
           "filter": "GREEN",
+          "fitted_dn_per_if": 47.40299067182513,
           "frame": "C1139817",
           "level_dn": 22.0,
           "patches": 201,
@@ -4267,9 +4088,11 @@
           "var_raw": 1.1215577646786048
         },
         {
-          "calibrated_dn": 0.5519460107024142,
+          "calibrated_dn": 0.5422215596129811,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 56.791565329400456,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 53.479887681008655,
           "frame": "C1139823",
           "level_dn": 22.0,
           "patches": 202,
@@ -4278,9 +4101,11 @@
           "var_raw": 1.0931919541249697
         },
         {
-          "calibrated_dn": 0.5668963041272016,
+          "calibrated_dn": 0.54753930645368,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 41.4372210618394,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 36.9318404979816,
           "frame": "C1139929",
           "level_dn": 25.5,
           "patches": 80,
@@ -4289,20 +4114,11 @@
           "var_raw": 1.4648016514245912
         },
         {
-          "calibrated_dn": 0.577916726190353,
+          "calibrated_dn": 0.5620557105968101,
           "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C1139940",
-          "level_dn": 27.0,
-          "patches": 86,
-          "raw_dn": 0.820151376992726,
-          "var_calibrated": 0.8346421514878174,
-          "var_raw": 1.5119632290291243
-        },
-        {
-          "calibrated_dn": 0.563740911445265,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 151.44423449412818,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 149.7492083010034,
           "frame": "C1140544",
           "level_dn": 22.0,
           "patches": 155,
@@ -4311,9 +4127,11 @@
           "var_raw": 1.1213884544754995
         },
         {
-          "calibrated_dn": 0.5035122307549513,
+          "calibrated_dn": 0.5275555440006998,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 127.33242858561432,
           "filter": "CH4_U",
+          "fitted_dn_per_if": 151.91852494393723,
           "frame": "C1141811",
           "level_dn": 20.0,
           "patches": 189,
@@ -4322,9 +4140,11 @@
           "var_raw": 1.0413220456724774
         },
         {
-          "calibrated_dn": 0.5600344614637635,
+          "calibrated_dn": 0.5488556833613967,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 4059.4996649482027,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 3787.557947400502,
           "frame": "C1141941",
           "level_dn": 20.0,
           "patches": 169,
@@ -4333,9 +4153,11 @@
           "var_raw": 1.0555890397151428
         },
         {
-          "calibrated_dn": 0.5195284315391535,
+          "calibrated_dn": 0.5442693942133114,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 127.33247547151373,
           "filter": "CH4_U",
+          "fitted_dn_per_if": 153.94230678375104,
           "frame": "C1142459",
           "level_dn": 20.0,
           "patches": 193,
@@ -4344,9 +4166,11 @@
           "var_raw": 1.0542178122704133
         },
         {
-          "calibrated_dn": 0.5200466898001854,
+          "calibrated_dn": 0.5208587409227146,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 127.33255981489056,
           "filter": "CH4_U",
+          "fitted_dn_per_if": 127.98329559085367,
           "frame": "C1143713",
           "level_dn": 20.5,
           "patches": 194,
@@ -4355,9 +4179,11 @@
           "var_raw": 1.062060594873129
         },
         {
-          "calibrated_dn": 0.4441574514596945,
+          "calibrated_dn": 0.4388904834668935,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 131.50247162597594,
           "filter": "BLUE",
+          "fitted_dn_per_if": 127.97957252850145,
           "frame": "C1145726",
           "level_dn": 20.0,
           "patches": 219,
@@ -4366,9 +4192,11 @@
           "var_raw": 1.0499300099680802
         },
         {
-          "calibrated_dn": 0.8139282438897965,
+          "calibrated_dn": 0.8046374521852083,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 152.4338702042074,
           "filter": "GREEN",
+          "fitted_dn_per_if": 140.29981916170377,
           "frame": "C1146925",
           "level_dn": 26.0,
           "patches": 64,
@@ -4377,86 +4205,11 @@
           "var_raw": 2.0536807113762796
         },
         {
-          "calibrated_dn": 0.5338166636316428,
+          "calibrated_dn": 0.47300363034537435,
           "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C1152013",
-          "level_dn": 48.0,
-          "patches": 25,
-          "raw_dn": 1.3499943220194837,
-          "var_calibrated": 0.7365871274083037,
-          "var_raw": 3.8116360056389307
-        },
-        {
-          "calibrated_dn": 0.5265004947843538,
-          "camera": "vgiss_2_wac",
-          "filter": "BLUE",
-          "frame": "C1155410",
-          "level_dn": 28.0,
-          "patches": 63,
-          "raw_dn": 0.872091913526674,
-          "var_calibrated": 0.7210722086830053,
-          "var_raw": 1.6877552779463232
-        },
-        {
-          "calibrated_dn": 0.5946697169302587,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C1157251",
-          "level_dn": 29.0,
-          "patches": 187,
-          "raw_dn": 0.8497347867123608,
-          "var_calibrated": 0.8739308111344947,
-          "var_raw": 1.6107650821624653
-        },
-        {
-          "calibrated_dn": 0.5405845829154752,
-          "camera": "vgiss_2_wac",
-          "filter": "GREEN",
-          "frame": "C1201031",
-          "level_dn": 24.0,
-          "patches": 220,
-          "raw_dn": 0.7250464951757749,
-          "var_calibrated": 0.7511300492384632,
-          "var_raw": 1.2180515068921423
-        },
-        {
-          "calibrated_dn": 0.3509338894427546,
-          "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C1212948",
-          "level_dn": 31.0,
-          "patches": 72,
-          "raw_dn": 0.9109189804112248,
-          "var_calibrated": 0.4129758561855057,
-          "var_raw": 1.826213444401321
-        },
-        {
-          "calibrated_dn": 0.0,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C1213518",
-          "level_dn": 28.0,
-          "patches": 63,
-          "raw_dn": 0.8693968439947639,
-          "var_calibrated": 0.0038150252302160425,
-          "var_raw": 1.6783684113651458
-        },
-        {
-          "calibrated_dn": 0.5657988458528431,
-          "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C1224424",
-          "level_dn": 26.5,
-          "patches": 84,
-          "raw_dn": 0.8186983493833395,
-          "var_calibrated": 0.8069233346034853,
-          "var_raw": 1.50720064123969
-        },
-        {
-          "calibrated_dn": 0.4714346140278854,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 167.00975776223385,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 168.5147486105523,
           "frame": "C1972346",
           "level_dn": 15.0,
           "patches": 249,
@@ -4465,9 +4218,11 @@
           "var_raw": 0.8136124534231401
         },
         {
-          "calibrated_dn": 0.4899455295576413,
+          "calibrated_dn": 0.4897284274709703,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 225.99413437802616,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 225.70628610942552,
           "frame": "C1972348",
           "level_dn": 15.0,
           "patches": 239,
@@ -4476,9 +4231,11 @@
           "var_raw": 0.8126930805834545
         },
         {
-          "calibrated_dn": 0.4978378314228034,
+          "calibrated_dn": 0.4972669304432968,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 225.74134336791886,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 224.9757849652413,
           "frame": "C2001141",
           "level_dn": 18.0,
           "patches": 227,
@@ -4487,9 +4244,11 @@
           "var_raw": 0.9223039266013758
         },
         {
-          "calibrated_dn": 0.44267509973354924,
+          "calibrated_dn": 0.44170018354831825,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 166.7557605837271,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 165.89974466136,
           "frame": "C2011552",
           "level_dn": 14.0,
           "patches": 206,
@@ -4498,9 +4257,11 @@
           "var_raw": 0.8173417821123485
         },
         {
-          "calibrated_dn": 0.554445202984753,
+          "calibrated_dn": 0.569841510898766,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 136.21927939713075,
           "filter": "GREEN",
+          "fitted_dn_per_if": 153.03782549205715,
           "frame": "C2030646",
           "level_dn": 30.0,
           "patches": 172,
@@ -4509,9 +4270,11 @@
           "var_raw": 1.4254990823869262
         },
         {
-          "calibrated_dn": 0.5885376577869599,
+          "calibrated_dn": 0.5927442969202497,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 225.45862361032235,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 232.4971509951504,
           "frame": "C2033702",
           "level_dn": 28.0,
           "patches": 180,
@@ -4520,20 +4283,11 @@
           "var_raw": 1.3570160738471395
         },
         {
-          "calibrated_dn": 0.3506895646272753,
+          "calibrated_dn": 0.3400513138462606,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 113.33288622383645,
           "filter": "CLEAR",
-          "frame": "C2034634",
-          "level_dn": 20.0,
-          "patches": 171,
-          "raw_dn": 0.651635242455086,
-          "var_calibrated": 0.41263300814360243,
-          "var_raw": 1.0159236397684395
-        },
-        {
-          "calibrated_dn": 0.24075359105874045,
-          "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
+          "fitted_dn_per_if": 204.2353113630735,
           "frame": "C2038146",
           "level_dn": 19.0,
           "patches": 212,
@@ -4542,9 +4296,11 @@
           "var_raw": 0.9964364949619355
         },
         {
-          "calibrated_dn": 0.49005303991972937,
+          "calibrated_dn": 0.5080201959358577,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 136.15556533915688,
           "filter": "GREEN",
+          "fitted_dn_per_if": 153.69270644009225,
           "frame": "C2042856",
           "level_dn": 28.0,
           "patches": 162,
@@ -4553,9 +4309,11 @@
           "var_raw": 1.3067436893745448
         },
         {
-          "calibrated_dn": 0.5685443406640176,
+          "calibrated_dn": 0.5731515260374013,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 166.53932622039733,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 172.0579847218463,
           "frame": "C2045411",
           "level_dn": 28.0,
           "patches": 164,
@@ -4564,9 +4322,11 @@
           "var_raw": 1.3270158367530749
         },
         {
-          "calibrated_dn": 0.4464605256083742,
+          "calibrated_dn": 0.463513649935632,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 136.11731095691937,
           "filter": "GREEN",
+          "fitted_dn_per_if": 150.88931121545818,
           "frame": "C2050231",
           "level_dn": 19.0,
           "patches": 147,
@@ -4575,9 +4335,11 @@
           "var_raw": 0.930378955933167
         },
         {
-          "calibrated_dn": 0.6219392555966466,
+          "calibrated_dn": 0.6264089368468888,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 228.1943158594379,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 236.24025614174514,
           "frame": "C2051741",
           "level_dn": 28.0,
           "patches": 130,
@@ -4586,9 +4348,11 @@
           "var_raw": 1.2991391699346608
         },
         {
-          "calibrated_dn": 0.45248289339694164,
+          "calibrated_dn": 0.4673581398925608,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 228.12880364111638,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 249.5327026560329,
           "frame": "C2059304",
           "level_dn": 10.0,
           "patches": 182,
@@ -4597,20 +4361,11 @@
           "var_raw": 0.7309006084271663
         },
         {
-          "calibrated_dn": 0.3293701768895497,
+          "calibrated_dn": 0.32462246903089437,
           "camera": "vgiss_2_wac",
-          "filter": "VIOLET",
-          "frame": "C2060405",
-          "level_dn": 29.0,
-          "patches": 16,
-          "raw_dn": 0.6948892407563108,
-          "var_calibrated": 0.3836360935151732,
-          "var_raw": 1.1324087799797413
-        },
-        {
-          "calibrated_dn": 0.28981618709396506,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 234.7600506385689,
           "filter": "BLUE",
+          "fitted_dn_per_if": 272.2848032151899,
           "frame": "C2060627",
           "level_dn": 15.0,
           "patches": 225,
@@ -4619,9 +4374,11 @@
           "var_raw": 0.8216958128197338
         },
         {
-          "calibrated_dn": 0.3700500563984544,
+          "calibrated_dn": 0.38636823015432703,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 352.10101082590086,
           "filter": "BLUE",
+          "fitted_dn_per_if": 381.48560746481513,
           "frame": "C2063539",
           "level_dn": 13.0,
           "patches": 144,
@@ -4630,108 +4387,11 @@
           "var_raw": 0.8004735849644058
         },
         {
-          "calibrated_dn": 0.5197759128158842,
+          "calibrated_dn": 0.8064526319130156,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 317.9305031428504,
           "filter": "CH4_U",
-          "frame": "C2511102",
-          "level_dn": 21.0,
-          "patches": 189,
-          "raw_dn": 0.7010861500930332,
-          "var_calibrated": 0.707000665753838,
-          "var_raw": 1.1497102459993755
-        },
-        {
-          "calibrated_dn": 0.5057979259385444,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C2574855",
-          "level_dn": 21.0,
-          "patches": 213,
-          "raw_dn": 0.7074132946254394,
-          "var_calibrated": 0.6783297504341332,
-          "var_raw": 1.1675338052341466
-        },
-        {
-          "calibrated_dn": 0.8957679314599011,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C2575612",
-          "level_dn": 24.0,
-          "patches": 40,
-          "raw_dn": 0.9524612355780846,
-          "var_calibrated": 1.7714670407305668,
-          "var_raw": 1.981031477214343
-        },
-        {
-          "calibrated_dn": 0.5369853427484289,
-          "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C2577949",
-          "level_dn": 21.0,
-          "patches": 197,
-          "raw_dn": 0.690921659279411,
-          "var_calibrated": 0.7433731833199619,
-          "var_raw": 1.1214121445246419
-        },
-        {
-          "calibrated_dn": 0.49444963608581183,
-          "camera": "vgiss_2_wac",
-          "filter": "ORANGE",
-          "frame": "C2602203",
-          "level_dn": 11.0,
-          "patches": 223,
-          "raw_dn": 0.5516038138121075,
-          "var_calibrated": 0.6556275519174501,
-          "var_raw": 0.7751995863598954
-        },
-        {
-          "calibrated_dn": 0.5235333671663579,
-          "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C2632447",
-          "level_dn": 12.0,
-          "patches": 235,
-          "raw_dn": 0.5712939266413741,
-          "var_calibrated": 0.7148410397397557,
-          "var_raw": 0.8194199109364638
-        },
-        {
-          "calibrated_dn": 0.5585756703136101,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
-          "frame": "C2643011",
-          "level_dn": 24.0,
-          "patches": 199,
-          "raw_dn": 0.7625122354111227,
-          "var_calibrated": 0.7906802255992642,
-          "var_raw": 1.3295164849523604
-        },
-        {
-          "calibrated_dn": 0.5162903767752093,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C2644052",
-          "level_dn": 11.0,
-          "patches": 224,
-          "raw_dn": 0.5558330390522315,
-          "var_calibrated": 0.6997781729680417,
-          "var_raw": 0.7845668899758964
-        },
-        {
-          "calibrated_dn": 0.5517758619449096,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_JS",
-          "frame": "C2651226",
-          "level_dn": 23.0,
-          "patches": 203,
-          "raw_dn": 0.7320847306873475,
-          "var_calibrated": 0.7755798703167626,
-          "var_raw": 1.2385627724125357
-        },
-        {
-          "calibrated_dn": 0.8096049183941171,
-          "camera": "vgiss_2_wac",
-          "filter": "CH4_U",
+          "fitted_dn_per_if": 308.63674597869505,
           "frame": "C2657051",
           "level_dn": 30.0,
           "patches": 47,
@@ -4740,64 +4400,11 @@
           "var_raw": 2.268953160654695
         },
         {
-          "calibrated_dn": 0.5428555538647951,
+          "calibrated_dn": 0.4736633376744878,
           "camera": "vgiss_2_wac",
-          "filter": "BLUE",
-          "frame": "C2661122",
-          "level_dn": 38.0,
-          "patches": 129,
-          "raw_dn": 1.054491862119903,
-          "var_calibrated": 0.7560509713903736,
-          "var_raw": 2.390572841223711
-        },
-        {
-          "calibrated_dn": 0.6275916641028193,
-          "camera": "vgiss_2_wac",
-          "filter": "GREEN",
-          "frame": "C2663710",
-          "level_dn": 38.0,
-          "patches": 131,
-          "raw_dn": 1.048931829227513,
-          "var_calibrated": 0.9544092603693587,
-          "var_raw": 2.3671826313983155
-        },
-        {
-          "calibrated_dn": 0.6516023172664197,
-          "camera": "vgiss_2_wac",
-          "filter": "VIOLET",
-          "frame": "C2663806",
-          "level_dn": 38.0,
-          "patches": 132,
-          "raw_dn": 1.040280158897076,
-          "var_calibrated": 1.0158378264006025,
-          "var_raw": 2.3310322846439524
-        },
-        {
-          "calibrated_dn": 0.6604647254482648,
-          "camera": "vgiss_2_wac",
-          "filter": "VIOLET",
-          "frame": "C2664322",
-          "level_dn": 37.0,
-          "patches": 122,
-          "raw_dn": 1.0400599198219425,
-          "var_calibrated": 1.0390939737895704,
-          "var_raw": 2.3301159403038696
-        },
-        {
-          "calibrated_dn": 0.6179456050803338,
-          "camera": "vgiss_2_wac",
-          "filter": "ORANGE",
-          "frame": "C2666327",
-          "level_dn": 38.0,
-          "patches": 130,
-          "raw_dn": 1.0624684193644498,
-          "var_calibrated": 0.9303802083428663,
-          "var_raw": 2.4243449509537696
-        },
-        {
-          "calibrated_dn": 0.47817619207598067,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 317.90125891989015,
           "filter": "CH4_U",
+          "fitted_dn_per_if": 310.0116946743152,
           "frame": "C2671724",
           "level_dn": 11.0,
           "patches": 227,
@@ -4806,9 +4413,11 @@
           "var_raw": 0.7670937960355999
         },
         {
-          "calibrated_dn": 0.43481163962846453,
+          "calibrated_dn": 0.4264999411421942,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 328.29255038154844,
           "filter": "BLUE",
+          "fitted_dn_per_if": 315.03920460125016,
           "frame": "C2680949",
           "level_dn": 18.0,
           "patches": 139,
@@ -4817,20 +4426,11 @@
           "var_raw": 0.995726318398704
         },
         {
-          "calibrated_dn": 0.619863895464005,
+          "calibrated_dn": 0.6537648790050273,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 126.84483117108732,
           "filter": "GREEN",
-          "frame": "C2684017",
-          "level_dn": 22.0,
-          "patches": 127,
-          "raw_dn": 0.6964026523237408,
-          "var_calibrated": 0.9351291644662885,
-          "var_raw": 1.1366199744959657
-        },
-        {
-          "calibrated_dn": 0.6561839040498457,
-          "camera": "vgiss_2_wac",
-          "filter": "GREEN",
+          "fitted_dn_per_if": 124.49982624743173,
           "frame": "C2686212",
           "level_dn": 30.5,
           "patches": 54,
@@ -4839,9 +4439,11 @@
           "var_raw": 1.7148042966336972
         },
         {
-          "calibrated_dn": 0.5729645595003375,
+          "calibrated_dn": 0.5784664656656603,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 164.1408584272021,
           "filter": "BLUE",
+          "fitted_dn_per_if": 170.7597850977071,
           "frame": "C2686224",
           "level_dn": 31.0,
           "patches": 53,
@@ -4850,9 +4452,11 @@
           "var_raw": 1.6908017348046098
         },
         {
-          "calibrated_dn": 0.6059330787321507,
+          "calibrated_dn": 0.6124450518889062,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 137.9251444768567,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 145.00040094676285,
           "frame": "C2686236",
           "level_dn": 29.5,
           "patches": 42,
@@ -4861,9 +4465,11 @@
           "var_raw": 1.532277978813844
         },
         {
-          "calibrated_dn": 0.6727663248165656,
+          "calibrated_dn": 0.6747235064445425,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 189.03254496190704,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 192.09666148437105,
           "frame": "C2686300",
           "level_dn": 31.0,
           "patches": 53,
@@ -4872,9 +4478,11 @@
           "var_raw": 1.591894686883546
         },
         {
-          "calibrated_dn": 0.6142905052148372,
+          "calibrated_dn": 0.6128816830833267,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 217.27935999222302,
           "filter": "BLUE",
+          "fitted_dn_per_if": 215.0599513355611,
           "frame": "C4340140",
           "level_dn": 35.0,
           "patches": 242,
@@ -4883,9 +4491,11 @@
           "var_raw": 2.088827738712747
         },
         {
-          "calibrated_dn": 0.710163199034205,
+          "calibrated_dn": 0.703589163346374,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 187.6720389547341,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 178.00788151386428,
           "frame": "C4340154",
           "level_dn": 35.0,
           "patches": 244,
@@ -4894,9 +4504,11 @@
           "var_raw": 1.9817881456932929
         },
         {
-          "calibrated_dn": 0.6524126832526034,
+          "calibrated_dn": 0.6513245394320852,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 205.39855304576287,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 203.67222718219375,
           "frame": "C4340208",
           "level_dn": 35.0,
           "patches": 239,
@@ -4905,9 +4517,11 @@
           "var_raw": 1.9617912359755922
         },
         {
-          "calibrated_dn": 0.6702311054772482,
+          "calibrated_dn": 0.672809868965886,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 208.45571782777782,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 212.92736878036703,
           "frame": "C4340222",
           "level_dn": 35.0,
           "patches": 240,
@@ -4916,9 +4530,11 @@
           "var_raw": 1.9214361944669198
         },
         {
-          "calibrated_dn": 0.9170008470858741,
+          "calibrated_dn": 0.9148963720418244,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 208.43750632337557,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 203.77720658930886,
           "frame": "C4344448",
           "level_dn": 42.0,
           "patches": 238,
@@ -4927,9 +4543,11 @@
           "var_raw": 2.7040748372063987
         },
         {
-          "calibrated_dn": 0.6487664345007094,
+          "calibrated_dn": 0.6519531454704336,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 208.4181632822397,
           "filter": "CH4_JS",
+          "fitted_dn_per_if": 213.80329184847454,
           "frame": "C4348949",
           "level_dn": 34.0,
           "patches": 229,
@@ -4938,9 +4556,11 @@
           "var_raw": 1.842332829247269
         },
         {
-          "calibrated_dn": 0.5802320396137438,
+          "calibrated_dn": 0.5793652472719274,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 217.2224317225378,
           "filter": "BLUE",
+          "fitted_dn_per_if": 215.92414376339428,
           "frame": "C4352852",
           "level_dn": 35.0,
           "patches": 240,
@@ -4949,9 +4569,11 @@
           "var_raw": 2.0270332642035225
         },
         {
-          "calibrated_dn": 0.9387735853320613,
+          "calibrated_dn": 0.9300749252799305,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 251.78134998319234,
           "filter": "GREEN",
+          "fitted_dn_per_if": 230.31672699379985,
           "frame": "C4356039",
           "level_dn": 42.0,
           "patches": 229,
@@ -4960,9 +4582,11 @@
           "var_raw": 2.6349391907539648
         },
         {
-          "calibrated_dn": 0.6010156218717524,
+          "calibrated_dn": 0.6020867576098361,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 273.7703783717392,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 275.9120746469206,
           "frame": "C4356926",
           "level_dn": 34.0,
           "patches": 231,
@@ -4971,9 +4595,11 @@
           "var_raw": 1.7589999171840482
         },
         {
-          "calibrated_dn": 0.6284296207104241,
+          "calibrated_dn": 0.6285163024174558,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 750.1966902712113,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 750.6875942618315,
           "frame": "C4371959",
           "level_dn": 33.0,
           "patches": 211,
@@ -4982,9 +4608,11 @@
           "var_raw": 1.719808197565578
         },
         {
-          "calibrated_dn": 0.5893528403406004,
+          "calibrated_dn": 0.5803426792534495,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 251.66986992261533,
           "filter": "GREEN",
+          "fitted_dn_per_if": 237.12178717725143,
           "frame": "C4377551",
           "level_dn": 33.0,
           "patches": 203,
@@ -4993,9 +4621,11 @@
           "var_raw": 1.694517202692382
         },
         {
-          "calibrated_dn": 0.5175769982720838,
+          "calibrated_dn": 0.5178491861166813,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 434.19382303219703,
           "filter": "BLUE",
+          "fitted_dn_per_if": 434.92990477994755,
           "frame": "C4380947",
           "level_dn": 33.0,
           "patches": 186,
@@ -5004,9 +4634,11 @@
           "var_raw": 1.7383191334271455
         },
         {
-          "calibrated_dn": 0.5880719777869523,
+          "calibrated_dn": 0.5839948906534721,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 273.6201500881451,
           "filter": "ORANGE",
+          "fitted_dn_per_if": 266.097039198122,
           "frame": "C4383615",
           "level_dn": 34.0,
           "patches": 177,
@@ -5015,9 +4647,11 @@
           "var_raw": 1.6851515853936947
         },
         {
-          "calibrated_dn": 0.5706038617438378,
+          "calibrated_dn": 0.5637939117671602,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 251.62175109444345,
           "filter": "GREEN",
+          "fitted_dn_per_if": 240.71172811035365,
           "frame": "C4386852",
           "level_dn": 32.0,
           "patches": 161,
@@ -5026,20 +4660,11 @@
           "var_raw": 1.556189846834726
         },
         {
-          "calibrated_dn": 0.5540030568752846,
+          "calibrated_dn": 0.6356284718981069,
           "camera": "vgiss_2_wac",
-          "filter": "CLEAR",
-          "frame": "C4409021",
-          "level_dn": 18.0,
-          "patches": 101,
-          "raw_dn": 0.6169900051354489,
-          "var_calibrated": 0.7805054407209863,
-          "var_raw": 0.9280199694143967
-        },
-        {
-          "calibrated_dn": 0.6280852246822204,
-          "camera": "vgiss_2_wac",
+          "dn_per_if": 749.5979603735783,
           "filter": "VIOLET",
+          "fitted_dn_per_if": 796.5392016933147,
           "frame": "C4410832",
           "level_dn": 19.0,
           "patches": 234,
@@ -5048,9 +4673,11 @@
           "var_raw": 0.9088659985830976
         },
         {
-          "calibrated_dn": 0.5453222787296542,
+          "calibrated_dn": 0.5367157774285495,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 5022.6555576694445,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 4763.538526122744,
           "frame": "C4416938",
           "level_dn": 16.0,
           "patches": 74,
@@ -5059,9 +4686,11 @@
           "var_raw": 0.8412577751228316
         },
         {
-          "calibrated_dn": 0.5494210026364464,
+          "calibrated_dn": 0.5435524585379286,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 5022.4774859756,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 4839.675071190615,
           "frame": "C4418655",
           "level_dn": 16.5,
           "patches": 56,
@@ -5070,9 +4699,11 @@
           "var_raw": 0.8608191277780034
         },
         {
-          "calibrated_dn": 0.5738415229869754,
+          "calibrated_dn": 0.570388790811737,
           "camera": "vgiss_2_wac",
+          "dn_per_if": 5022.28776471434,
           "filter": "CLEAR",
+          "fitted_dn_per_if": 4907.310241106324,
           "frame": "C4420520",
           "level_dn": 16.0,
           "patches": 79,

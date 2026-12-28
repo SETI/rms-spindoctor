@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from util.vgiss_dn_scale.measure_noise_split import (
     _terciles,
+    calibrated_sigma,
     pair_sigmas,
     pattern_correlation,
     raw_and_calibrated,
@@ -112,3 +113,18 @@ def test_a_frame_to_frame_line_noise_does_not_hide_the_fixed_pattern() -> None:
     )
     sigmas = pair_sigmas(split_pair(first, second, first, second))
     assert sigmas['fixed_pattern_dn'] == pytest.approx(0.3, rel=0.1)
+
+
+def test_the_rounding_correction_follows_the_frame_own_dn_scale() -> None:
+    """A frame calibrated at 509 DN per I/F against a modeled 207 keeps its CALIB noise.
+
+    One raw DN is then 207 / 509 calibrated DN, so removing a whole 1/12 DN^2 of rounding
+    reads 0 for 0.5 DN of raw noise.
+    """
+    rng = np.random.default_rng(6)
+    raw = np.round(_LEVEL + _NOISE * rng.normal(size=(_SIZE, _SIZE)))
+    modeled, fitted, if_scale = 207.0, 509.0, 1.0e-7
+    counts = (raw - _LEVEL) / fitted / if_scale
+    result = raw_and_calibrated(raw, raw, counts, if_scale=if_scale, dn_per_if=modeled)
+    sigma = calibrated_sigma(result['var_calibrated'], dn_per_if=modeled, fitted_dn_per_if=fitted)
+    assert sigma == pytest.approx(_NOISE * modeled / fitted, rel=0.05)

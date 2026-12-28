@@ -46,8 +46,13 @@ over the list.
 Lit frames (:func:`raw_and_calibrated`).  On each usable lit frame's dark patches, the
 horizontal-neighbor variance of the RAW DN and of the CALIB product in calibrated DN (CALIB I/F
 times the frame's DN per unit I/F) give the sky noise before and after the archive's dark
-subtraction and flat field.  The CALIB sigma removes the 1/12 DN^2 of the raw rounding, which
-the calibration carries off the integer lattice.
+subtraction and flat field.  The CALIB sigma removes the raw rounding, which the calibration
+carries off the integer lattice (:func:`calibrated_sigma`).  One raw DN is ``1 / k`` in CALIB
+I/F, where ``k`` is the frame's own raw DN per unit I/F (``k_dn_per_if`` of
+``results/frames.csv``, fitted on its lit pixels), so the rounding step in calibrated DN is the
+frame's modeled DN per unit I/F over ``k``, and its variance is that step squared over 12.  A
+lit frame without a fitted ``k`` cannot take the correction and is left out of both columns;
+the summary counts those frames.
 
 Output, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``noise_split.json``,
 per camera, the summaries and the per-pair and per-frame values.
@@ -227,6 +232,26 @@ def raw_and_calibrated(
     }
 
 
+def calibrated_sigma(var_calibrated: float, *, dn_per_if: float, fitted_dn_per_if: float) -> float:
+    """The CALIB sky sigma, in calibrated DN, from its horizontal-neighbor variance.
+
+    The variance holds twice the pixel variance and twice the variance of the raw rounding as
+    the calibration carries it.  One raw DN is ``1 / fitted_dn_per_if`` in CALIB I/F, so its
+    step in calibrated DN is ``dn_per_if / fitted_dn_per_if``.
+
+    Parameters:
+        var_calibrated: The mean horizontal-neighbor variance of the dark patches, in
+            calibrated DN squared.
+        dn_per_if: The frame's modeled raw DN per unit I/F, the unit of calibrated DN.
+        fitted_dn_per_if: The frame's own raw DN per unit I/F, fitted on its lit pixels.
+
+    Returns:
+        The sigma, 0 when the rounding accounts for the whole variance.
+    """
+    step = STEP_DN * dn_per_if / fitted_dn_per_if
+    return math.sqrt(max(var_calibrated / 2.0 - step**2 / 12.0, 0.0))
+
+
 def _pair_job(job: tuple[str, str, Path, str, Path, str]) -> dict[str, Any]:
     """Read one dark pair and split its noise (a picklable wrapper for the worker pool)."""
     camera, scan, first_dir, first, second_dir, second = job
@@ -247,9 +272,9 @@ def _load_job(job: tuple[Path, str]) -> tuple[str, np.ndarray]:
     return job[1], _read(job[0], job[1], 'RAW').astype(float)
 
 
-def _lit_job(job: tuple[dict[str, Any], float]) -> dict[str, Any]:
+def _lit_job(job: tuple[dict[str, Any], float, float]) -> dict[str, Any]:
     """Read one lit frame and measure its RAW and CALIB sky noise."""
-    row, dn_per_if = job
+    row, dn_per_if, fitted_dn_per_if = job
     directory, frame = row['path'], row['frame']
     label = pdsparser.PdsLabel.from_file(directory / f'{frame}_CALIB.LBL')
     result = raw_and_calibrated(
@@ -259,11 +284,18 @@ def _lit_job(job: tuple[dict[str, Any], float]) -> dict[str, Any]:
         if_scale=float(label['IMAGE']['REFLECTANCE_SCALING_FACTOR']),
         dn_per_if=dn_per_if,
     )
-    out = {'camera': row['camera'], 'frame': frame, 'filter': row['filter'], **result}
+    out = {
+        'camera': row['camera'],
+        'frame': frame,
+        'filter': row['filter'],
+        'dn_per_if': dn_per_if,
+        'fitted_dn_per_if': fitted_dn_per_if,
+        **result,
+    }
     if 'var_raw' in result:
         out['raw_dn'] = sigma_from_pair_variance(result['var_raw'])[1]
-        out['calibrated_dn'] = math.sqrt(
-            max(result['var_calibrated'] / 2.0 - STEP_DN**2 / 12.0, 0.0)
+        out['calibrated_dn'] = calibrated_sigma(
+            result['var_calibrated'], dn_per_if=dn_per_if, fitted_dn_per_if=fitted_dn_per_if
         )
     return out
 
@@ -343,13 +375,18 @@ def _persistence(pairs: list[dict[str, Any]], frames: dict[str, np.ndarray]) -> 
     }
 
 
-def _lit_summary(frames: list[dict[str, Any]]) -> dict[str, Any]:
-    """A camera's lit-frame RAW against CALIB summary."""
+def _lit_summary(frames: list[dict[str, Any]], unfitted: int) -> dict[str, Any]:
+    """A camera's lit-frame RAW against CALIB summary.
+
+    ``unfitted`` counts the camera's usable lit frames left out for want of a fitted DN scale.
+    """
     level = [f['level_dn'] for f in frames]
     raw = [f['raw_dn'] for f in frames]
     calibrated = [f['calibrated_dn'] for f in frames]
     return {
         'frames': len(frames),
+        'frames_without_fitted_scale': unfitted,
+        'calibrated_at_0': sum(c == 0.0 for c in calibrated),
         'patches': int(sum(f['patches'] for f in frames)),
         'raw_dn': _median(raw),
         'calibrated_dn': _median(calibrated),
@@ -387,14 +424,26 @@ def main() -> None:
             for r in csv.DictReader(handle)
             if r['status'] == 'ok' and r['kind'] == 'lit'
         ]
+    with open(_RESULTS / 'frames.csv', newline='') as handle:
+        fitted = {
+            r['frame']: float(r['k_dn_per_if'])
+            for r in csv.DictReader(handle)
+            if r['status'] == 'ok'
+        }
+    unfitted: dict[str, int] = defaultdict(int)
+    for r in lit_rows:
+        if r['frame'] not in fitted:
+            unfitted[r['camera']] += 1
     lit_jobs = [
         (
             r,
             scales[(r['camera'], r['filter'])]
             * float(r['exposure_sec'])
             * (REFERENCE_SUN_DISTANCE_AU / float(r['sun_au'])) ** 2,
+            fitted[r['frame']],
         )
         for r in lit_rows
+        if r['frame'] in fitted
     ]
     with multiprocessing.Pool(WORKERS) as pool:
         pairs = [p for p in pool.map(_pair_job, pair_jobs, chunksize=1) if 'var_pair' in p]
@@ -420,7 +469,7 @@ def main() -> None:
         summary['cameras'][camera] = {
             'dark_pairs': _pair_summary(by_camera[camera]),
             'persistence': _persistence(chosen[camera], frames),
-            'lit_frames': _lit_summary(lit_camera),
+            'lit_frames': _lit_summary(lit_camera, unfitted[camera]),
             'pair_values': sorted(by_camera[camera], key=lambda p: p['first']),
             'lit_values': sorted(lit_camera, key=lambda f: f['frame']),
         }
