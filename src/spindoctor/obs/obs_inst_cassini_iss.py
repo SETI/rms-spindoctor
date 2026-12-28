@@ -1,5 +1,6 @@
 import math
 import re
+import sys
 from collections.abc import Mapping
 from fractions import Fraction
 from typing import Any
@@ -16,7 +17,7 @@ from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
 from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, NDArrayFloatType, PathLike
 
-from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
+from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings, _is_absence
 
 # SCLK01_MODULI_82 and SCLK01_OFFSETS_82 of the Cassini spacecraft clock kernel,
 # $OOPS_RESOURCES/SPICE/Cassini/SCLK/cas00172.tsc: whole seconds, then 1/256-second ticks.
@@ -667,9 +668,11 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         (:meth:`raw_saturation_level`).  A full frame at 95 e-/DN fills its full well below
         the ADC ceiling, so its raw product saturates there.
 
-        Holdings can carry the calibrated tree without the raw one.  When the raw product
-        is not there, one warning names it and no mask is returned, so a caller falls back
-        to its own clip level.  Any other failure to read the raw product is raised.
+        Holdings can carry the calibrated tree without the raw one.  When the storage
+        confirms that the raw product is not there, one warning names it and no mask is
+        returned, so a caller falls back to its own clip level.  A failed retrieval that
+        leaves the product's absence unconfirmed, such as a timeout, a server error, or a
+        denied access, is raised, as is any other failure to read the raw product.
 
         Returns:
             The mask :func:`cassini_clipped_pixels` gives for the frame's image, its
@@ -678,16 +681,21 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             level.
 
         Raises:
+            FileNotFoundError: If retrieving the raw product failed without confirming
+                that it is absent.
             ValueError: If the label does not give a readout mode the camera has.
         """
         level = self.raw_saturation_level()
         if level is None:
             return None
+        handled = sys.exception()
         try:
             return cassini_clipped_pixels(
                 self.image_url, self.dict.get('DATA_CONVERSION_TYPE'), saturation_dn=level
             )
         except FileNotFoundError as error:
+            if not _is_absence(error, handled=handled):
+                raise
             IMAGE_LOGGER.warning(
                 f'The raw product of {self.image_url} is missing ({error}); '
                 'its clipped pixels are not known'

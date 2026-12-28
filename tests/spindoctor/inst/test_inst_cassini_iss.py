@@ -1235,6 +1235,33 @@ def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_wa
     assert 'raw product' in capsys.readouterr().out
 
 
+def test_a_raw_product_whose_retrieval_timed_out_is_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A retrieval failed by a timeout leaves the product's absence unconfirmed, so it is raised."""
+
+    def vicar_image(path: Any) -> Any:
+        raise FileNotFoundError(f'File does not exist: {path}') from TimeoutError('timed out')
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    with pytest.raises(FileNotFoundError, match='File does not exist'):
+        _calibrated_obs().clipped_pixels()
+
+
+def test_a_raw_product_the_server_reports_missing_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A retrieval refused with HTTP status 404 confirms the absence, so no mask is given."""
+    not_found = OSError('Not Found')
+    not_found.response = SimpleNamespace(status_code=404)  # type: ignore[attr-defined]
+
+    def vicar_image(path: Any) -> Any:
+        raise FileNotFoundError(f'File does not exist: {path}') from not_found
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    assert _calibrated_obs().clipped_pixels() is None
+
+
 def test_a_raw_product_that_cannot_be_read_for_another_reason_is_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
