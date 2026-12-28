@@ -342,16 +342,17 @@ def unusable_reason(
         windows: The SPICE windows from :func:`spice_windows`.
 
     Returns:
-        ``'spice'`` when the epoch lies outside the kernels' usable window,
         ``'no_exposure'`` when the tables give a missing or non-positive exposure,
+        ``'spice'`` when the epoch lies outside the kernels' usable window,
         ``'raw_only'`` when the archive has no product the measurement can calibrate,
         ``'geometry'`` when the summary table does not match any of the frame classes, or
-        None.
+        None.  The exposure is checked first, because the Voyager and Galileo readers
+        derive the start time from it and leave the time empty without one.
     """
-    if not epoch_in_windows(frame.mission, frame.time, windows):
-        return 'spice'
     if frame.exposure_s is None or not frame.exposure_s > 0.0:
         return 'no_exposure'
+    if not epoch_in_windows(frame.mission, frame.time, windows):
+        return 'spice'
     if frame.calibration == 'raw_only':
         return 'raw_only'
     if classify(frame) is None:

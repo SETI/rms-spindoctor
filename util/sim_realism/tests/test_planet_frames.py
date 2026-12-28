@@ -182,7 +182,7 @@ def test_a_frame_in_window_with_an_exposure_and_a_calibration_is_usable() -> Non
 
 
 def test_a_frame_outside_the_window_is_left_out_for_spice() -> None:
-    """The epoch is the first rule."""
+    """A frame with an exposure whose epoch lies outside the window."""
     assert unusable_reason(_frame(time='1981-01-01T00:00:00'), _WINDOWS) == 'spice'
 
 
@@ -655,10 +655,10 @@ def test_a_galileo_frame_is_raw_only_with_its_exposure_in_seconds(
     assert frames[0].time == '1996-06-03T17:05:38.009'
 
 
-def test_a_galileo_frame_without_an_exposure_has_no_start_time(
+def _galileo_frame_without_an_exposure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """A frame without an exposure has no start, so its time is empty."""
+) -> PlanetFrame:
+    """The Galileo reader's frame of an index row whose exposure is masked."""
     volume = tmp_path / 'GO_0xxx' / 'GO_0017'
     volume.mkdir(parents=True)
     (volume / 'GO_0017_body_summary.lbl').touch()
@@ -680,9 +680,25 @@ def test_a_galileo_frame_without_an_exposure_has_no_start_time(
     )
     index.column_masks['EXPOSURE_DURATION'][0] = True
     _fake_reader(monkeypatch, galileo_module, {'summary': summary, 'index': index})
-    frame = read_galileo_frames(tmp_path, 'JUPITER')[0]
+    return read_galileo_frames(tmp_path, 'JUPITER')[0]
+
+
+def test_a_galileo_frame_without_an_exposure_has_no_start_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A frame without an exposure has no start, so its time is empty."""
+    frame = _galileo_frame_without_an_exposure(monkeypatch, tmp_path)
     assert frame.exposure_s is None
     assert frame.time == ''
+
+
+def test_a_galileo_frame_without_an_exposure_is_left_out_for_its_exposure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The empty start time does not make the reason the SPICE window."""
+    frame = _galileo_frame_without_an_exposure(monkeypatch, tmp_path)
+    windows = {'GOSSI': [(datetime(1996, 1, 1), datetime(1996, 12, 31))]}
+    assert unusable_reason(frame, windows) == 'no_exposure'
 
 
 def test_a_lorri_frame_takes_its_width_from_its_binning(
@@ -862,10 +878,8 @@ def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apar
     assert second - first >= PICK_SPACING_S
 
 
-def test_a_voyager_frame_without_an_exposure_has_no_start_time(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A frame without an exposure has no start, so its time is empty."""
+def _voyager_frame_without_an_exposure(monkeypatch: pytest.MonkeyPatch) -> PlanetFrame:
+    """The Voyager reader's frame of an index row whose exposure is masked."""
     summary = _table(
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         TARGET_NAME=['NEPTUNE'],
@@ -882,9 +896,25 @@ def test_a_voyager_frame_without_an_exposure_has_no_start_time(
     )
     index.column_masks['EXPOSURE_DURATION'][0] = True
     _fake_reader(monkeypatch, voyager_module, {'summary': summary, 'index': index})
-    frame = read_voyager_frames(Path('.'), 'NEPTUNE')[0]
+    return read_voyager_frames(Path('.'), 'NEPTUNE')[0]
+
+
+def test_a_voyager_frame_without_an_exposure_has_no_start_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frame without an exposure has no start, so its time is empty."""
+    frame = _voyager_frame_without_an_exposure(monkeypatch)
     assert frame.exposure_s is None
     assert frame.time == ''
+
+
+def test_a_voyager_frame_without_an_exposure_is_left_out_for_its_exposure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The empty start time does not make the reason the SPICE window."""
+    frame = _voyager_frame_without_an_exposure(monkeypatch)
+    windows = {'VGISS': [(datetime(1989, 1, 1), datetime(1989, 12, 31))]}
+    assert unusable_reason(frame, windows) == 'no_exposure'
 
 
 def test_a_voyager_frame_carries_the_volume_of_its_own_index_row(
