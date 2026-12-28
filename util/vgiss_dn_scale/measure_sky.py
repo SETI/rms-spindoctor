@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/vgiss_dn_scale/measure_sky.py [--out-dir DIR]
+    python -m util.vgiss_dn_scale.measure_sky [--out-dir DIR]
 
 Source: the RAW, CLEANED, and CALIB products of the Voyager ISS PDS3 volumes
 (``$PDS3_HOLDINGS_DIR/volumes/VGISS_*``), selected through each volume's ``INDEX.LBL`` read

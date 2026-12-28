@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import ast
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 from util.vgiss_dn_scale.measure_sky import (
@@ -244,3 +250,31 @@ def test_the_noise_terciles_hold_each_frame_once() -> None:
     ]
     bins = _noise_entry(frames)['exact_sigma_by_raw_sky_dn_tercile']
     assert sum(b['count'] for b in bins) == len(frames)
+
+
+@pytest.mark.parametrize(
+    'module',
+    [
+        'util.vgiss_dn_scale.measure_sky',
+        'util.vgiss_dn_scale.measure_noise_split',
+        'util.vgiss_dn_scale.measure_matched_sky',
+    ],
+)
+def test_the_documented_command_runs_from_the_repository_root(module: str) -> None:
+    """The usage line gives the module form, which runs from the checkout's root.
+
+    Only the installed package (``src``) is on the path, as in a checkout with the package
+    installed; ``util`` is found from the working directory, as ``-m`` provides.
+    """
+    root = Path(__file__).resolve().parents[3]
+    source = (root / (module.replace('.', '/') + '.py')).read_text()
+    assert f'    python -m {module} ' in (ast.get_docstring(ast.parse(source)) or '')
+    env = {**os.environ, 'PYTHONPATH': str(root / 'src')}
+    done = subprocess.run(
+        [sys.executable, '-m', module, '--help'],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr.decode()

@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/vgiss_dn_scale/measure_matched_sky.py [--out-dir DIR] [--workers N]
+    python -m util.vgiss_dn_scale.measure_matched_sky [--out-dir DIR] [--workers N]
 
 The realism match (``util/sim_realism``) reports the sky level of a Voyager frame as the median
 of the means of the darkest quarter of its near-uniform 32 by 32 tiles, read on the GEOMED

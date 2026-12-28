@@ -2,7 +2,7 @@
 
 Usage::
 
-    python util/vgiss_dn_scale/measure_noise_split.py [--out-dir DIR]
+    python -m util.vgiss_dn_scale.measure_noise_split [--out-dir DIR]
 
 Two measurements of the same quantity disagree.  ``measure_dn_scale.py --read-noise`` takes
 the difference of two consecutive RAW dark frames of one setting (``read_noise.json``), and
