@@ -38,6 +38,7 @@ from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_ro
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
+    _assign_parents,
     _Band,
     _read_bands,
     _ringlet_albedos,
@@ -565,6 +566,43 @@ def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> Non
     albedos, dark = _ringlet_albedos(profile, filled, filled_albedo, [ringlet])
     assert albedos[id(ringlet)] == 0.0
     assert dark == [ringlet]
+
+
+def _coincident_ringlets() -> list[_Band]:
+    """Two ringlets with the same radii, as a dated and an undated copy of one ringlet are."""
+    return [
+        _Band(
+            feature={'kind': 'ringlet', 'tau': 0.1},
+            inner=100400.0,
+            outer=100500.0,
+            reach_inner=0.0,
+            reach_outer=0.0,
+            albedo=0.5,
+        )
+        for _ in range(2)
+    ]
+
+
+def test_coincident_bands_nest_in_the_order_given() -> None:
+    """Of two bands with the same radii, the first holds the second and has no parent."""
+    first, second = _coincident_ringlets()
+    _assign_parents([first, second])
+    assert first.parent is None
+    assert second.parent is first
+
+
+def test_coincident_ringlets_each_take_an_albedo() -> None:
+    """Two ringlets with the same radii are each given an albedo."""
+    profile = load_saturn_tau()
+    bands = _coincident_ringlets()
+    _assign_parents(bands)
+    albedos, _dark = _ringlet_albedos(
+        profile,
+        np.ones(profile.radius_km.size),
+        np.full(profile.radius_km.size, 0.5),
+        bands,
+    )
+    assert sorted(albedos) == sorted(id(band) for band in bands)
 
 
 def _rendered_albedo(features: list[dict[str, Any]], radius_km: float) -> float:

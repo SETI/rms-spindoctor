@@ -488,14 +488,40 @@ def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
 
 
 def _assign_parents(bands: Sequence[_Band]) -> None:
-    """Make the smallest band that holds each band its parent, among these bands alone."""
-    for band in bands:
+    """Make the smallest band that holds each band its parent, among these bands alone.
+
+    A band holds another when it spans the other's radii and reaches past at least one of
+    its edges.  Bands with the same two radii are taken in the order given, each held by
+    the one before it, so that they nest in a chain and no band holds one that holds it.
+    """
+    for index, band in enumerate(bands):
         holders = [
-            other
-            for other in bands
-            if other is not band and other.inner <= band.inner and band.outer <= other.outer
+            (other, position)
+            for position, other in enumerate(bands)
+            if other is not band
+            and other.inner <= band.inner
+            and band.outer <= other.outer
+            and ((other.inner, other.outer) != (band.inner, band.outer) or position < index)
         ]
-        band.parent = min(holders, key=lambda other: other.outer - other.inner, default=None)
+        # Of coincident holders, the last before this band is the nearest in the chain.
+        nearest = min(
+            holders, key=lambda item: (item[0].outer - item[0].inner, -item[1]), default=None
+        )
+        band.parent = None if nearest is None else nearest[0]
+
+
+def _outer_first(band: _Band) -> tuple[float, int]:
+    """A key that sorts the widest bands first and each band after every band holding it.
+
+    Bands of one width are sorted by how many bands hold them, through their parents, so
+    a band with the same radii as its parent comes after it.
+    """
+    count = 0
+    holder = band.parent
+    while holder is not None:
+        count += 1
+        holder = holder.parent
+    return (band.inner - band.outer, count)
 
 
 def _region_at(radius: float) -> str | None:
@@ -625,7 +651,7 @@ def _read_bands(
         clusters.append((low, high, level))
         members = [band for band in bands if low <= band.window[0] and band.window[1] <= high]
         # Outer bands first, so that a nested band reads the level of the band around it.
-        for band in sorted(members, key=lambda item: item.outer - item.inner, reverse=True):
+        for band in sorted(members, key=_outer_first):
             sheet = level if band.parent is None else band.parent.level
             band.level = sheet
             kind = band.feature['kind']
@@ -711,10 +737,10 @@ def _ringlet_albedos(
     their optical depths, and a gap takes away optical depth but none of that weight.
     The weight under a ringlet is therefore that of its region's sheets, at the depth and
     albedo of the table with each cluster's sheet in place, and of every ringlet around
-    it, whatever gaps lie around it.  The ringlet's albedo is chosen so that the mean at its center is the table's
-    albedo over the ringlet, or the region's albedo where the table is dark there.  A
-    ringlet the table makes darker than the features under it let the mean reach is drawn
-    with an albedo of 0.
+    it, whatever gaps lie around it.  The ringlet's albedo is chosen so that the mean at
+    its center is the table's albedo over the ringlet, or the region's albedo where the
+    table is dark there.  When the table is too dark over a ringlet for any albedo of its
+    own to bring the mean down to it, the ringlet is drawn with an albedo of 0.
 
     Parameters:
         profile: The packaged table, whose radii and region albedos are read.
@@ -730,7 +756,7 @@ def _ringlet_albedos(
     dark: list[_Band] = []
     ringlets = [band for band in bands if band.feature['kind'] == 'ringlet']
     # Outer ringlets first, so that a nested one reads the albedo of each ringlet around it.
-    for band in sorted(ringlets, key=lambda item: item.outer - item.inner, reverse=True):
+    for band in sorted(ringlets, key=_outer_first):
         center = 0.5 * (band.inner + band.outer)
         weight = float(np.interp(center, profile.radius_km, filled))
         weighted = float(np.interp(center, profile.radius_km, filled * filled_albedo))

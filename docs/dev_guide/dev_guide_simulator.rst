@@ -6788,7 +6788,9 @@ the table around each of these features:
   summed from 15 km inside to 15 km outside the ringlet's edges and spread over its width.
   A ringlet narrower than the profile's resolution thus keeps its equivalent width.
 - A feature nested in another lies on the level of the feature around it. A ringlet inside
-  a gap thus lies on the gap's interior level.
+  a gap thus lies on the gap's interior level. Two features with the same two edges, such
+  as a dated and an undated entry for one ringlet, nest in the catalog's order: the second
+  lies on the level of the first.
 
 The albedo inside a merged window is the table's mean over the window, weighted by optical
 depth. The renderer composes the albedo at a radius as the mean of the albedos of the
