@@ -40,7 +40,6 @@ import csv
 import dataclasses
 import math
 import os
-import re
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -59,14 +58,13 @@ from util.star_photometry.frame_measure import (
 from vicar import VicarImage
 
 from spindoctor.obs import ObsCassiniISS
+from spindoctor.obs.obs_inst_cassini_iss import LUT_PATH, decode_raw, read_lut
 
 __all__ = [
     'PARAMS',
     'cassini_frames',
-    'decode_raw',
     'main',
     'measure',
-    'read_lut',
     'saturation_dn',
     'systrans_filter_offsets',
 ]
@@ -106,9 +104,6 @@ SATURATION_DN = 4000.0
 #: above its deep limit.  A frame whose list still reaches it is marked and left out of the
 #: fit (see :mod:`util.star_photometry.frame_measure`).
 DEEP_MAX_STARS = 100_000
-
-#: The inverse lookup table of the calibration volume.
-LUT_PATH = 'volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab'
 
 #: The index columns read, by name; the label gives each one's bytes.
 _COLUMNS = (
@@ -410,50 +405,6 @@ def systrans_filter_offsets(calib_dir: str | Path | FCPath, camera: str) -> dict
             signal[f'{first}+{second}'] = value * factors.get((instrument, *lookup), 1.0)
     reference = signal[REFERENCE_FILTER]
     return {pair: -2.5 * math.log10(value / reference) for pair, value in signal.items()}
-
-
-def read_lut(path: str | Path | FCPath) -> FloatArray:
-    """Return the inverse lookup table of table-encoded images: 12-bit DN per 8-bit DN.
-
-    Parameters:
-        path: The calibration volume's ``lut.tab``.
-
-    Returns:
-        The 256 12-bit values, indexed by the 8-bit value.
-
-    Raises:
-        ValueError: If the table does not hold 256 values.
-    """
-    text = FCPath(path).read_text().split('\\begindata', 1)[1]
-    values = np.array([float(v) for v in re.findall(r'\d+', text)])
-    if values.size != 256:
-        raise ValueError(f'{path} holds {values.size} values, not 256')
-    return values
-
-
-def decode_raw(data: NDArray[Any], conversion: str, lut: FloatArray) -> FloatArray:
-    """Return a raw image's 12-bit DN.
-
-    Parameters:
-        data: The raw image as stored.
-        conversion: The label's ``DATA_CONVERSION_TYPE``: ``TABLE`` or ``12BIT``.
-        lut: The inverse lookup table (see :func:`read_lut`).
-
-    Returns:
-        The image in 12-bit DN, with a missing pixel (stored as 0) kept at 0.
-
-    Raises:
-        ValueError: If the conversion type is neither ``TABLE`` nor ``12BIT``.
-    """
-    values = np.asarray(data)
-    if conversion == '12BIT':
-        return values.astype(np.float64)
-    if conversion != 'TABLE':
-        raise ValueError(f'unsupported DATA_CONVERSION_TYPE {conversion!r}')
-    codes = np.clip(values.astype(np.int64), 0, 255)
-    decoded = lut[codes]
-    decoded[codes == 0] = 0.0
-    return decoded
 
 
 def saturation_dn(frame: FrameInput) -> float:

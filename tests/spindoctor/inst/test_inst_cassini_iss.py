@@ -1121,25 +1121,57 @@ def test_a_cassini_frame_reporting_no_gain_gives_a_twin_no_gain_state() -> None:
 
 _CALIB = '/holdings/calibrated/COISS_2xxx/COISS_2009/data/1486900812/N1486991973_1_CALIB.IMG'
 _RAW = '/holdings/volumes/COISS_2xxx/COISS_2009/data/1486900812/N1486991973_1.IMG'
+_LUT = '/holdings/volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab'
+
+#: A stand-in inverse 12-to-8-bit table: code 254 decodes to 4079 DN and code 255 to 4095.
+_STAND_IN_LUT = 16.0 * np.arange(256, dtype=np.float64) + 15.0
 
 
 @pytest.fixture
 def opened_raw(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """The paths of the raw products opened, which read DN 254, 255, 4094, and 4095."""
+    """The paths of the raw products and tables opened; the raw product reads 254 to 4095 DN.
+
+    Its pixels read DN 254, 255, 1500, and 4095, which a table frame stores as codes 254,
+    255, 255, and 255.  The inverse table is :data:`_STAND_IN_LUT`.
+    """
     paths: list[str] = []
 
     def vicar_image(path: Any) -> Any:
         paths.append(str(path))
-        return SimpleNamespace(data_2d=np.array([[254, 255], [4094, 4095]]))
+        return SimpleNamespace(data_2d=np.array([[254, 255], [1500, 4095]]))
+
+    def read_lut(path: Any) -> np.ndarray[Any, Any]:
+        paths.append(str(path))
+        return _STAND_IN_LUT
 
     monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    monkeypatch.setattr(obstcoiss, 'read_lut', read_lut)
     return paths
+
+
+def _calibrated_obs(*, conversion: str = '12BIT', gain_mode: int = 2) -> ObsCassiniISS:
+    """A bare calibrated narrow angle full frame, at the 29 e/DN gain state by default."""
+    return bare_observation(
+        ObsCassiniISS,
+        {'DATA_CONVERSION_TYPE': conversion, 'INSTRUMENT_MODE_ID': 'FULL'},
+        image_url=_CALIB,
+        detector='NAC',
+        gain_mode=gain_mode,
+        _config=DEFAULT_CONFIG,
+        _camera_block=packaged_camera('cassini_iss_calib', 'nac'),
+    )
 
 
 def test_the_raw_product_lies_beside_the_calibrated_one(opened_raw: list[str]) -> None:
     """The raw product is under volumes/, with _CALIB dropped from its name."""
-    obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE')
+    obstcoiss.cassini_clipped_pixels(_CALIB, '12BIT', saturation_dn=4095.0)
     assert opened_raw == [_RAW]
+
+
+def test_a_table_frame_reads_the_inverse_table_of_its_holdings(opened_raw: list[str]) -> None:
+    """The inverse table is the calibration volume's, under the raw product's holdings root."""
+    obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE', saturation_dn=4095.0)
+    assert opened_raw == [_RAW, _LUT]
 
 
 @pytest.mark.parametrize(
@@ -1147,23 +1179,47 @@ def test_the_raw_product_lies_beside_the_calibrated_one(opened_raw: list[str]) -
     [('TABLE', [[False, True], [True, True]]), ('12BIT', [[False, False], [False, True]])],
     ids=['table', '12-bit'],
 )
-def test_the_full_scale_follows_the_conversion_type(
+def test_a_raw_product_saturates_at_the_adc_ceiling_through_its_conversion(
     opened_raw: list[str], conversion: str, clipped: list[list[bool]]
 ) -> None:
-    """A table frame clips at DN 255 and a 12-bit frame at DN 4095."""
-    mask = obstcoiss.cassini_clipped_pixels(_CALIB, conversion)
+    """At 4095 DN a table frame's code 255 is saturated, and a 12-bit frame's DN 4095."""
+    mask = obstcoiss.cassini_clipped_pixels(_CALIB, conversion, saturation_dn=4095.0)
     assert mask is not None
     np.testing.assert_array_equal(mask, np.array(clipped))
+
+
+def test_a_table_frame_saturates_where_its_decoded_dn_reaches_the_level(
+    opened_raw: list[str],
+) -> None:
+    """At 4079 DN the code 254 decodes to the level, so the table frame's first pixel clips."""
+    mask = obstcoiss.cassini_clipped_pixels(_CALIB, 'TABLE', saturation_dn=4079.0)
+    assert mask is not None
+    np.testing.assert_array_equal(mask, np.array([[True, True], [True, True]]))
 
 
 def test_a_calibrated_frame_takes_its_clipped_pixels_from_its_raw_product(
     opened_raw: list[str],
 ) -> None:
-    """A calibrated frame's clipped pixels are its table frame's raw pixels at DN 255."""
-    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
-    mask = obs.clipped_pixels()
+    """A 12-bit frame at 29 e/DN is saturated where its raw product reaches 4095 DN."""
+    mask = _calibrated_obs().clipped_pixels()
     assert mask is not None
-    np.testing.assert_array_equal(mask, np.array([[False, True], [True, True]]))
+    np.testing.assert_array_equal(mask, np.array([[False, False], [False, True]]))
+
+
+def test_a_full_frame_at_95_electrons_per_dn_saturates_at_its_raw_full_well(
+    opened_raw: list[str],
+) -> None:
+    """The raw camera's level at 95 e/DN, 1500 DN, marks the pixel at 1500 DN saturated."""
+    mask = _calibrated_obs(gain_mode=1).clipped_pixels()
+    assert mask is not None
+    np.testing.assert_array_equal(mask, np.array([[False, False], [True, True]]))
+
+
+def test_a_calibrated_frame_has_the_raw_cameras_level_and_none_of_its_own() -> None:
+    """The calibrated block states no level; the raw camera's at 95 e/DN is 1500 DN."""
+    obs = _calibrated_obs(gain_mode=1)
+    assert obs.saturation_level() is None
+    assert obs.raw_saturation_level() == 1500.0
 
 
 def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_warns(
@@ -1175,8 +1231,7 @@ def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_wa
         raise FileNotFoundError(f'File does not exist: {path}')
 
     monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
-    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
-    assert obs.clipped_pixels() is None
+    assert _calibrated_obs().clipped_pixels() is None
     assert 'raw product' in capsys.readouterr().out
 
 
@@ -1189,13 +1244,65 @@ def test_a_raw_product_that_cannot_be_read_for_another_reason_is_raised(
         raise PermissionError(f'Permission denied: {path}')
 
     monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
-    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_CALIB)
     with pytest.raises(PermissionError, match='Permission denied'):
-        obs.clipped_pixels()
+        _calibrated_obs().clipped_pixels()
 
 
 def test_a_raw_frame_has_no_clipped_pixels_from_another_product(opened_raw: list[str]) -> None:
     """A raw product records its own clipping, so no other product is read."""
-    obs = bare_observation(ObsCassiniISS, {'DATA_CONVERSION_TYPE': 'TABLE'}, image_url=_RAW)
+    obs = _calibrated_obs()
+    obs.image_url = _RAW
     assert obs.clipped_pixels() is None
     assert opened_raw == []
+
+
+#: A stand-in inverse lookup table: 12-bit DN 10 times the 8-bit DN, plus one.
+_LUT_TABLE: np.ndarray[Any, Any] = 10.0 * np.arange(256, dtype=np.float64) + 1.0
+
+
+def test_a_table_encoded_image_is_decoded_through_the_lookup_table() -> None:
+    """Each 8-bit value is replaced by its table entry."""
+    decoded = obstcoiss.decode_raw(np.array([[3, 255]], dtype=np.uint8), 'TABLE', _LUT_TABLE)
+    assert decoded.tolist() == [[31.0, 2551.0]]
+
+
+def test_a_missing_pixel_of_a_table_encoded_image_stays_zero() -> None:
+    """A stored 0 marks a missing pixel, not the table's first entry."""
+    decoded = obstcoiss.decode_raw(np.array([[0, 1]], dtype=np.uint8), 'TABLE', _LUT_TABLE)
+    assert decoded.tolist() == [[0.0, 11.0]]
+
+
+def test_a_twelve_bit_image_is_read_as_it_is() -> None:
+    """A 12BIT image's values are already 12-bit DN."""
+    decoded = obstcoiss.decode_raw(np.array([[0, 4095]], dtype=np.uint16), '12BIT', _LUT_TABLE)
+    assert decoded.tolist() == [[0.0, 4095.0]]
+
+
+def test_an_eight_bit_truncated_image_is_refused() -> None:
+    """An 8LSB image kept only the low 8 bits, so it cannot be decoded."""
+    with pytest.raises(ValueError, match="unsupported DATA_CONVERSION_TYPE '8LSB'"):
+        obstcoiss.decode_raw(np.zeros((1, 1)), '8LSB', _LUT_TABLE)
+
+
+def test_the_lookup_table_is_read_through_a_file_cache_path(tmp_path: Path) -> None:
+    """The table is read from an ``FCPath``, which also stands for a URL."""
+    table = tmp_path / 'lut.tab'
+    table.write_text('\\begindata\n' + '\n'.join(str(i) for i in range(256)) + '\n')
+    values = obstcoiss.read_lut(FCPath(table))
+    assert values.tolist() == [float(i) for i in range(256)]
+
+
+def test_the_lookup_table_is_read_from_a_string_path(tmp_path: Path) -> None:
+    """The table is read from a plain string path as well."""
+    table = tmp_path / 'lut.tab'
+    table.write_text('\\begindata\n' + '\n'.join(str(i) for i in range(256)) + '\n')
+    values = obstcoiss.read_lut(str(table))
+    assert values.tolist() == [float(i) for i in range(256)]
+
+
+def test_a_lookup_table_of_the_wrong_length_is_refused(tmp_path: Path) -> None:
+    """The table must hold one value per 8-bit DN."""
+    table = tmp_path / 'lut.tab'
+    table.write_text('\\begindata\n1\n2\n')
+    with pytest.raises(ValueError, match='holds 2 values, not 256'):
+        obstcoiss.read_lut(FCPath(table))

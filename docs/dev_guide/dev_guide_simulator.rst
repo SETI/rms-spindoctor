@@ -6905,10 +6905,14 @@ The clip levels are in the frame's own units:
   camera gives one.
 - A calibrated real frame whose raw product records its clipped pixels takes them from
   there (``ObsSnapshotInst.clipped_pixels``). Cassini ISS gives them for its calibrated
-  products (``ObsCassiniISS.clipped_pixels``). The real calibration and downlink can put
-  a clipped plateau below the model's calibrated ceiling, so the model's level would let
-  it into the fit. When the holdings lack the raw product, one warning says so and the
-  frame clips as the next item says.
+  products (``ObsCassiniISS.clipped_pixels``): the pixels whose raw DN reaches the raw
+  camera's level for the frame's readout mode and gain state. A full frame at 95 e-/DN
+  fills its full well below the ADC ceiling, at 1500 DN on the NAC and 1150 DN on the
+  WAC. A frame sent through the 12-to-8-bit table is decoded through the calibration
+  volume's inverse table first. The real calibration and downlink can put a clipped
+  plateau below the model's calibrated ceiling, so the model's level would let it into
+  the fit. When the holdings lack the raw product, one warning says so and the frame
+  clips as the next item says.
 - Any other calibrated real frame has no fixed level of its own. It clips where the model
   does.
 
@@ -8994,9 +8998,10 @@ reason.
 level over its brightest part, so its limb rises to a plateau and its I/F is the
 clip level.  A disc counts as clipped when at least 1% of its interior pixels read
 the full scale.  For a calibrated Cassini frame the test reads the raw product beside
-the calibrated one, at DN 255 for a frame sent through the 12-to-8-bit table and DN
-4095 for a 12-bit frame, because calibration rescales each pixel and the flat top no
-longer reads one value.  On a raw-DN cohort the test reads the frame itself, at the
+the calibrated one, because calibration rescales each pixel and the flat top no longer
+reads one value.  There a pixel is clipped when its raw DN reaches the raw camera's
+level for the frame's readout mode and gain state, after a frame sent through the
+12-to-8-bit table is decoded through the calibration volume's inverse table.  On a raw-DN cohort the test reads the frame itself, at the
 camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the
 26 Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have
 one, with 51% to 93% of their disc interior at DN 255, while no other frame has more

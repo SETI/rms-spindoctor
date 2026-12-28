@@ -11,9 +11,10 @@ from filecache import FCPath
 from oops.host import is_pds3_null
 
 from spindoctor.config import DEFAULT_CONFIG, IMAGE_LOGGER, Config, logged_section
+from spindoctor.config.sections_camera import CameraBlock
 from spindoctor.support.sclk import exposure_counts, fractional_count
 from spindoctor.support.time import et_to_utc
-from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, PathLike
+from spindoctor.support.types import NDArrayAnyType, NDArrayBoolType, NDArrayFloatType, PathLike
 
 from .obs_snapshot_inst import HostLabel, ObsSnapshotInst, TwinFrameSettings
 
@@ -30,14 +31,14 @@ _READOUT_MODES = frozenset({'FULL', 'SUM2', 'SUM4'})
 """The readout modes the label's ``INSTRUMENT_MODE_ID`` gives: a full frame, or one summed
 2x2 or 4x4 on the chip."""
 
-# The raw product's full scale, by the label's DATA_CONVERSION_TYPE.  A frame sent
-# through the 12-to-8-bit table tops out at the table's last entry.  At 12 and 29 e-/DN
-# the cameras clip at the ADC limit in every readout mode, but a full frame at 95 e-/DN
-# fills its full well first, near 1,650 DN on the NAC and 1,424 DN on the WAC (#854), so
-# a disc clipped there plateaus lower and is not caught.  On 2026-11-22 no NAC or WAC
-# limb disc whose highest DN fell short of these levels had more than 4 pixels at that
-# DN, so none plateaus there.
-_RAW_FULL_SCALE_DN = {'12BIT': 4095, 'TABLE': 255}
+_RAW_CONVERSIONS = frozenset({'12BIT', 'TABLE'})
+"""The label's ``DATA_CONVERSION_TYPE`` values whose raw products give every pixel's 12-bit
+DN: as stored (``12BIT``), or through the 12-to-8-bit table (``TABLE``).  An ``8LSB`` frame
+kept only the low 8 bits."""
+
+LUT_PATH = 'volumes/COISS_0xxx/COISS_0011/calib/lut/lut.tab'
+"""The inverse 12-to-8-bit table, from the holdings root: the calibration volume's, from
+Appendix F1 of the ISS ground calibration report."""
 
 _SCLK_TICK_DIGITS = 3
 """Digits in the tick field of a spacecraft clock count as an image label writes it."""
@@ -167,28 +168,81 @@ its calibrated counterpart publish the same version.
 """
 
 
-def cassini_clipped_pixels(image_path: Any, conversion: str | None) -> NDArrayBoolType | None:
-    """Which pixels of a calibrated Cassini ISS frame read full scale in its raw product.
+def read_lut(path: PathLike) -> NDArrayFloatType:
+    """Return the inverse lookup table of table-encoded images: 12-bit DN per 8-bit DN.
+
+    Parameters:
+        path: The calibration volume's ``lut.tab`` (:data:`LUT_PATH`).
+
+    Returns:
+        The 256 12-bit values, indexed by the 8-bit value.
+
+    Raises:
+        ValueError: If the table does not hold 256 values.
+    """
+    text = FCPath(path).read_text().split('\\begindata', 1)[1]
+    values = np.array([float(v) for v in re.findall(r'\d+', text)])
+    if values.size != 256:
+        raise ValueError(f'{path} holds {values.size} values, not 256')
+    return values
+
+
+def decode_raw(data: NDArrayAnyType, conversion: str, lut: NDArrayFloatType) -> NDArrayFloatType:
+    """Return a raw image's 12-bit DN.
+
+    Parameters:
+        data: The raw image as stored.
+        conversion: The label's ``DATA_CONVERSION_TYPE``: ``TABLE`` or ``12BIT``.
+        lut: The inverse lookup table (see :func:`read_lut`).
+
+    Returns:
+        The image in 12-bit DN, with a missing pixel (stored as 0) kept at 0.
+
+    Raises:
+        ValueError: If the conversion type is neither ``TABLE`` nor ``12BIT``.
+    """
+    values = np.asarray(data)
+    if conversion == '12BIT':
+        decoded_12bit: NDArrayFloatType = values.astype(np.float64)
+        return decoded_12bit
+    if conversion != 'TABLE':
+        raise ValueError(f'unsupported DATA_CONVERSION_TYPE {conversion!r}')
+    codes = np.clip(values.astype(np.int64), 0, 255)
+    decoded: NDArrayFloatType = lut[codes]
+    decoded[codes == 0] = 0.0
+    return decoded
+
+
+def cassini_clipped_pixels(
+    image_path: Any, conversion: str | None, *, saturation_dn: float
+) -> NDArrayBoolType | None:
+    """Which pixels of a calibrated Cassini ISS frame are saturated in its raw product.
 
     The raw product lies under ``volumes/`` where the calibrated one lies under
-    ``calibrated/``, with ``_CALIB`` dropped from its name.  Its full scale is 4095 for a
-    12-bit frame and 255 for a frame sent through the 12-to-8-bit table.
+    ``calibrated/``, with ``_CALIB`` dropped from its name.  A pixel is saturated when its
+    12-bit DN reaches ``saturation_dn``.  A frame sent through the 12-to-8-bit table is
+    decoded through the inverse table first, read from :data:`LUT_PATH` under the
+    holdings root that holds the raw product's ``volumes/`` tree.
 
     Parameters:
         image_path: The calibrated product's path (``..._CALIB.IMG``), as an
             :class:`~filecache.FCPath` or a string.
         conversion: The frame's ``DATA_CONVERSION_TYPE``.
+        saturation_dn: The raw camera's level for the frame's readout mode and gain state,
+            in 12-bit DN (:meth:`ObsCassiniISS.raw_saturation_level`).
 
     Returns:
         A mask in the frame's shape, or None when the product is not a calibrated one
-        or its conversion type has no single full scale.
+        or its conversion type does not give 12-bit DN.
 
     Raises:
-        FileNotFoundError: If the raw product is missing.
+        FileNotFoundError: If the raw product, or the inverse table of a table frame,
+            cannot be retrieved.
+        ValueError: If a table frame's raw product lies under no ``volumes/`` directory,
+            so the inverse table cannot be found.
     """
     path = FCPath(image_path)
-    full_scale = _RAW_FULL_SCALE_DN.get(str(conversion))
-    if '_CALIB' not in path.name or full_scale is None:
+    if '_CALIB' not in path.name or conversion not in _RAW_CONVERSIONS:
         return None
     # Built from the path's own parents so the raw path keeps its file cache and URL
     # translators.  The topmost calibrated/ directory becomes volumes/.
@@ -198,7 +252,15 @@ def cassini_clipped_pixels(image_path: Any, conversion: str | None) -> NDArrayBo
         raw_dir = calibrated[-1].parent / 'volumes' / path.parent.relative_to(calibrated[-1])
     raw_path = raw_dir / path.name.replace('_CALIB', '')
     raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
-    return np.asarray(raw >= full_scale, dtype=bool)
+    if conversion == 'TABLE':
+        volumes = [p for p in raw_path.parents if p.name == 'volumes']
+        if not volumes:
+            raise ValueError(
+                f'{raw_path} lies under no volumes/ directory, so its 12-to-8-bit table '
+                'cannot be found'
+            )
+        raw = decode_raw(raw, conversion, read_lut(volumes[-1].parent / LUT_PATH))
+    return np.asarray(raw >= saturation_dn, dtype=bool)
 
 
 def _version_number(image_name: str) -> int | None:
@@ -515,12 +577,46 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
 
-        The level is the camera block's ``noise.saturation_by_state`` entry for the frame's
-        readout mode and gain state, and the ADC ceiling ``noise.saturation_dn`` where the
-        table has none.
+        The level is the one :meth:`_saturation_level_in` gives in the frame's own camera
+        block.
+
+        Returns:
+            The level in DN, or None for a camera block that has no saturation level.
+
+        Raises:
+            ValueError: If the label does not give a readout mode the camera has.
+        """
+        return self._saturation_level_in(self.inst_config)
+
+    def raw_saturation_level(self) -> float | None:
+        """Return the 12-bit DN at and above which this frame's raw product saturates.
+
+        The level is the one :meth:`_saturation_level_in` gives in the raw camera's block,
+        ``cassini_iss``, for the frame's camera.  For a raw frame that is
+        :meth:`saturation_level`.  A calibrated frame's own block has no level, but its raw
+        product saturated at this one.
+
+        Returns:
+            The level in DN, or None for a camera block that has no saturation level.
+
+        Raises:
+            ValueError: If the label does not give a readout mode the camera has.
+        """
+        block = self.config.camera_block('cassini_iss', str(self.detector).lower())
+        return self._saturation_level_in(block)
+
+    def _saturation_level_in(self, block: CameraBlock) -> float | None:
+        """Return the DN at and above which a pixel of this frame saturates, by a camera block.
+
+        The level is the block's ``noise.saturation_by_state`` entry for the frame's readout
+        mode and gain state, and the ADC ceiling ``noise.saturation_dn`` where the table has
+        none.
 
         A label that does not give a gain state leaves the frame without a table entry, so
         it saturates at ``noise.saturation_dn`` and one warning says so.
+
+        Parameters:
+            block: The camera block whose saturation levels apply.
 
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
@@ -535,8 +631,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
                 f'ISS label does not give a known gain state ({gain_mode!r}); '
                 'using the camera saturation level'
             )
-            return self.inst_config.noise.saturation_dn
-        return self.inst_config.noise.saturation_for(mode, self._gain_state)
+            return block.noise.saturation_dn
+        return block.noise.saturation_for(mode, self._gain_state)
 
     def extfov_data_sensor_mask(self) -> NDArrayBoolType:
         """Return the mask of the frame's reliable pixels, over ``extdata``.
@@ -565,19 +661,32 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         return mask
 
     def clipped_pixels(self) -> NDArrayBoolType | None:
-        """The pixels of a calibrated frame that read full scale in its raw product.
+        """The pixels of a calibrated frame that are saturated in its raw product.
+
+        The level is the raw camera's for the frame's readout mode and gain state
+        (:meth:`raw_saturation_level`).  A full frame at 95 e-/DN fills its full well below
+        the ADC ceiling, so its raw product saturates there.
 
         Holdings can carry the calibrated tree without the raw one.  When the raw product
         is not there, one warning names it and no mask is returned, so a caller falls back
         to its own clip level.  Any other failure to read the raw product is raised.
 
         Returns:
-            The mask :func:`cassini_clipped_pixels` gives for the frame's image and its
-            label's ``DATA_CONVERSION_TYPE``, or None for a raw product or a calibrated
-            one whose raw product is missing.
+            The mask :func:`cassini_clipped_pixels` gives for the frame's image, its
+            label's ``DATA_CONVERSION_TYPE``, and that level, or None for a raw product,
+            a calibrated one whose raw product is missing, or a camera block without a
+            level.
+
+        Raises:
+            ValueError: If the label does not give a readout mode the camera has.
         """
+        level = self.raw_saturation_level()
+        if level is None:
+            return None
         try:
-            return cassini_clipped_pixels(self.image_url, self.dict.get('DATA_CONVERSION_TYPE'))
+            return cassini_clipped_pixels(
+                self.image_url, self.dict.get('DATA_CONVERSION_TYPE'), saturation_dn=level
+            )
         except FileNotFoundError as error:
             IMAGE_LOGGER.warning(
                 f'The raw product of {self.image_url} is missing ({error}); '

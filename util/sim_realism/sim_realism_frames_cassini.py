@@ -25,9 +25,10 @@ shouldn't stop the whole match.
 
 It also says which pixels of a calibrated frame the camera clipped. Calibration
 rescales every pixel, so a clipped disc no longer reads one exact level, but the raw
-product beside it still does: 4095 for a 12-bit frame and 255 for a frame sent through
-the table. :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels` reads
-the raw product, which a twin's ring brightness fit reads too.
+product beside it still does: the raw camera's level for the frame's readout mode and
+gain state, in 12-bit DN once a frame sent through the table is decoded.
+:func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels` reads the raw
+product, which a twin's ring brightness fit reads too.
 
 It gives the radii the real limbs' silhouettes are measured against for the
 mid-sized moons. The Cassini kernels the frames load give older radii than the IAU's,
@@ -96,7 +97,9 @@ def cassini_frame_settings(
         ``'sqrt_lut'`` for a frame downlinked through the 12-to-8-bit table, else
         None; the compression is lossy when the label says so; the clipped pixels are
         those :func:`~spindoctor.obs.obs_inst_cassini_iss.cassini_clipped_pixels`
-        gives; and the silhouette radii are :data:`IAU_MOON_RADII_KM`.
+        gives at the frame's raw saturation level
+        (:meth:`~spindoctor.obs.ObsCassiniISS.raw_saturation_level`); and the silhouette
+        radii are :data:`IAU_MOON_RADII_KM`.
     """
     filter_name: str | None = f'{obs.filter1}+{obs.filter2}'
     if canonical_filter(instrument, str(filter_name)) not in cataloged_filters(instrument):
@@ -110,11 +113,14 @@ def cassini_frame_settings(
         filter_name = None
     conversion = obs.dict.get('DATA_CONVERSION_TYPE', None)
     quantization = 'sqrt_lut' if conversion == 'TABLE' else None
+    level = obs.raw_saturation_level()
     return FrameSettings(
         filter_name=filter_name,
         gain_state=int(obs.gain_mode),
         quantization=quantization,
-        clipped=cassini_clipped_pixels(image_path, conversion),
+        clipped=None
+        if level is None
+        else cassini_clipped_pixels(image_path, conversion, saturation_dn=level),
         lossy_compression=obs.dict.get('INST_CMPRS_TYPE', None) == 'LOSSY',
         silhouette_radii_km=IAU_MOON_RADII_KM,
     )

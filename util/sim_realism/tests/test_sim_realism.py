@@ -735,6 +735,7 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
         filter1='CL1',
         filter2='CL2',
         gain_mode=2,
+        raw_saturation_level=lambda: 4095.0,
         data=np.zeros((64, 64)),
         data_shape_vu=(64, 64),
         texp=1.0,
@@ -743,7 +744,8 @@ def test_a_calibrated_frame_reads_its_downlink_table_from_its_vicar_label(
     monkeypatch.setattr('util.sim_realism.sim_realism._load_real_obs', lambda _sidecar: frame)
     monkeypatch.setattr('util.sim_realism.sim_realism.MODELS_FOR_CLASS', {})
     monkeypatch.setattr(
-        'util.sim_realism.sim_realism_frames_cassini.cassini_clipped_pixels', lambda *_args: None
+        'util.sim_realism.sim_realism_frames_cassini.cassini_clipped_pixels',
+        lambda *_args, **_kwargs: None,
     )
     # The frame's archive path feeds only the clipped-pixel read stubbed above, so no
     # holdings root is needed.
@@ -844,10 +846,15 @@ def test_a_cassini_frame_is_lossy_only_when_its_label_says_so(
 ) -> None:
     """The label's INST_CMPRS_TYPE of LOSSY, and no other value, marks lossy compression."""
     frame = SimpleNamespace(
-        dict=VicarLabelStandIn(label_items), filter1='CL1', filter2='CL2', gain_mode=2
+        dict=VicarLabelStandIn(label_items),
+        filter1='CL1',
+        filter2='CL2',
+        gain_mode=2,
+        raw_saturation_level=lambda: 4095.0,
     )
     monkeypatch.setattr(
-        'util.sim_realism.sim_realism_frames_cassini.cassini_clipped_pixels', lambda *_args: None
+        'util.sim_realism.sim_realism_frames_cassini.cassini_clipped_pixels',
+        lambda *_args, **_kwargs: None,
     )
     settings = cassini_frame_settings(
         frame, image_id='N0000000000', instrument='coiss_calib_nac', image_path='unused'
