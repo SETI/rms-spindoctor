@@ -7580,7 +7580,10 @@ instrument, on seven figures of merit:
    brightened sky counts as dark sky and is compared with the matched frame's
    dark sky.  Above it, the brightened sky drops out with the content.  The
    Cassini instrument page (:doc:`instruments/cassini_iss`) gives the CALIB
-   cameras' ceiling and the real patch levels it was chosen from.
+   cameras' ceiling and the real patch levels it was chosen from, and the Voyager
+   instrument page (:doc:`instruments/voyager_iss`) gives each Voyager camera's.
+   A Voyager entry states its sky level in DN and cannot state a calibrated sky
+   residual, so its test takes the generic entry's residual.
 
    If a camera's entry doesn't set a ceiling, its patches aren't tested, and
    every sky patch of both frames enters the sky statistics.  A camera whose

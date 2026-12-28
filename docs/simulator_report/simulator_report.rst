@@ -1602,8 +1602,11 @@ background glow the matched sky frames do not model (see the known gaps).
 library frames: 5 for the Voyager 1 narrow angle camera, 9 for the Voyager 1 wide angle
 camera, 8 for the Voyager 2 narrow angle camera, and 8 for the Voyager 2 wide angle
 camera.  The one Titan frame, from the Voyager 1 narrow angle camera, is left out because
-its matched scene cannot draw Titan's haze.  The results for each camera are on the
-Voyager ISS page of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
+its matched scene cannot draw Titan's haze.  In FOM 1 the sky of a frame pair is compared
+only on patches that lie on dark sky in both frames.  Of the 30 pairs, 29 are compared,
+and the Voyager 1 wide angle frame of Io through the SODIUM filter is dropped, because
+Io's light lifts its sky above the camera's dark-sky ceiling.  The results for each camera
+are on the Voyager ISS page of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
 
 .. The LORRI wing is tracked as issue #1492.
 
