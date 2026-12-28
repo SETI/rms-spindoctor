@@ -117,10 +117,10 @@ vgiss_1_nac:
     # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The realism
     # match counts a sky patch of a real frame or of its matched frame as dark sky only when the
     # patch's mean is at most calibrated_sky_if plus this value (the coiss_calib_nac entry gives
-    # the test).  A vidicon entry states its sky in DN, so calibrated_sky_if is the generic
-    # entry's 4e-5, far below every interval here.  The sky residual is in DN, and a matched
-    # frame's DN per unit I/F runs from 23 to 64000, so 1 DN of sky is up to 4.3e-2 I/F on the
-    # shortest frames.  The levels below were measured on 2026-12-27, on the darkest quarter of
+    # the test).  A vidicon entry cannot set calibrated_sky_if, so the test falls back to the
+    # generic entry's 4e-5 I/F, far below every interval here.  The sky level is in DN, and a
+    # matched frame's DN per unit I/F runs from 23 to 64000, so 1 DN of sky is up to 4.3e-2 I/F on
+    # the shortest frames.  The levels below were measured on 2026-12-27, on the darkest quarter of
     # the uniform patches of every Voyager matched frame, real and simulated, as the realism
     # match selects them.  The ceiling sits in an empty interval of the patch levels, above the
     # dark sky and below the body material, as on the Cassini entries.  On this camera's 5 frames:
@@ -128,7 +128,7 @@ vgiss_1_nac:
     #   1.4e-3.
     # - No body or ring patch enters a darkest quarter, real or matched, so the census bounds
     #   the ceiling only from below, at 1.4e-3.
-    # The value is the one of the vgiss_2_nac and vgiss_2_wac entries, which lies below the
+    # The value is shared with the vgiss_2_nac and vgiss_2_wac entries and lies below the
     # lowest lit-body patch on any Voyager matched frame (1.03e-1, the matched Io frame of
     # vgiss_1_wac).  Any ceiling from 1.4e-3 to 1.03e-1 compares all 5 frames.
     dark_sky_ceiling_if: 5.0e-2
@@ -168,8 +168,8 @@ vgiss_1_nac:
       # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
       # the value is the median over 72 frames, 12 for each of 6 filters (12242 patches): 0.16 DN.
       # One frame's level scatters about it by 0.92 DN (robust sigma; 16th and 84th percentiles
-      # -0.63 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The medians of
-      # a single filter run from -0.23 to 0.55 DN.
+      # -0.63 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.23 to 0.55 DN.
       calibrated_sky_dn: 0.16
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
@@ -198,17 +198,18 @@ vgiss_1_nac:
       # and a part that grows with signal.  The report has no high-gain row for this serial number.
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
-      # One frame's sky noise is higher, and the archive's calibration removes the excess.  The
-      # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
-      # 0.62 DN on 26 of these pairs, against 0.52 DN from frame to frame on the same patches
-      # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.31 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of the 54 lit frames whose DN scale is fitted (18
-      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
-      # 0.58 DN on the RAW product and 0.52 DN on the CALIB product, which the simulator emulates,
-      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.48 DN in
-      # the lowest third of raw sky levels to 0.59 DN in the highest (raw levels 7 to 27 DN), and
-      # the chain does not draw a term that grows with the level.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 26 of
+      # these pairs gives 0.62 DN on their dark patches, against 0.52 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.31 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 54 lit frames whose DN scale is fitted gives 0.58 DN on the RAW product
+      # and 0.52 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 18 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.48 DN in the lowest
+      # third of raw sky levels to 0.59 DN in the highest (raw levels 7 to 27 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.52
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -427,8 +428,8 @@ vgiss_1_wac:
     # - Real dark sky lies at -1.9e-3 to 5.6e-3.  The two Saturn frames, whose sky carries
     #   scattered light, give the top, at 5.8e-4 to 5.6e-3.
     # - The Io frame through the SODIUM filter (C1638927) lies at 9.1e-3 to 1.1e-2, 8.7 to
-    #   10.7 DN.  Its sky brightens toward Io across the whole frame, so it is sky brightened by
-    #   Io's light, and the patches nearest Io lie higher.
+    #   10.7 DN.  Its sky brightens toward Io across the whole frame, and the patches nearest Io
+    #   lie highest.
     # - The matched frames' sky lies at -3.1e-4 to just below 0.  No body or ring patch enters
     #   a darkest quarter, real or matched.
     # - The real patch levels leave one empty interval, 5.6e-3 to 9.1e-3, and the ceiling sits
@@ -476,8 +477,8 @@ vgiss_1_wac:
       # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
       # the value is the median over 84 frames, 12 for each of 7 filters (14966 patches): 0.00 DN.
       # One frame's level scatters about it by 1.31 DN (robust sigma; 16th and 84th percentiles
-      # -1.12 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The medians of
-      # a single filter run from -0.88 to 0.77 DN.
+      # -1.12 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.88 to 0.77 DN.
       calibrated_sky_dn: 0.0
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
@@ -507,17 +508,18 @@ vgiss_1_wac:
       # grows with signal.  At high gain the report gives 3.0 DN (random, bench 1).  The report does
       # not split the noise into line and pixel parts, and these frames are dark, so the measurement
       # sets the values.
-      # One frame's sky noise is higher, and the archive's calibration removes the excess.  The
-      # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
-      # 0.78 DN on 25 of these pairs, against 0.53 DN from frame to frame on the same patches
-      # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.56 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of the 75 lit frames whose DN scale is fitted (9
-      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
-      # 0.88 DN on the RAW product and 0.61 DN on the CALIB product, which the simulator emulates,
-      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.51 DN in
-      # the lowest third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and
-      # the chain does not draw a term that grows with the level.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 25 of
+      # these pairs gives 0.78 DN on their dark patches, against 0.53 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.56 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 75 lit frames whose DN scale is fitted gives 0.88 DN on the RAW product
+      # and 0.61 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 9 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.51 DN in the lowest
+      # third of raw sky levels to 0.82 DN in the highest (raw levels 13 to 58 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.04
       read_noise_pixel_dn: 0.54
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -624,7 +626,7 @@ vgiss_1_wac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.024 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.029 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -830,8 +832,8 @@ vgiss_2_nac:
       # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
       # the value is the median over 72 frames, 12 for each of 6 filters (8292 patches): 0.38 DN.
       # One frame's level scatters about it by 0.73 DN (robust sigma; 16th and 84th percentiles
-      # -0.40 and 1.54 DN), so the real calibrated sky is signed and goes below 0.  The medians of
-      # a single filter run from 0.15 to 0.65 DN.
+      # -0.40 and 1.54 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from 0.15 to 0.65 DN.
       calibrated_sky_dn: 0.38
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
@@ -888,17 +890,18 @@ vgiss_2_nac:
       # and a part that grows with signal.  At high gain the report gives 2.7 DN (random, bench 1).
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
-      # One frame's sky noise is higher, and the archive's calibration removes the excess.  The
-      # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
-      # 0.66 DN on 31 of these pairs, against 0.61 DN from frame to frame on the same patches
-      # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.22 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of the 53 lit frames whose DN scale is fitted (19
-      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
-      # 0.67 DN on the RAW product and 0.63 DN on the CALIB product, which the simulator emulates,
-      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.63 DN in
-      # the lowest third of raw sky levels to 0.65 DN in the highest (raw levels 10 to 36 DN), and
-      # the chain does not draw a term that grows with the level.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 31 of
+      # these pairs gives 0.66 DN on their dark patches, against 0.61 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.22 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 53 lit frames whose DN scale is fitted gives 0.67 DN on the RAW product
+      # and 0.63 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 19 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.63 DN in the lowest
+      # third of raw sky levels to 0.65 DN in the highest (raw levels 10 to 36 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.03
       read_noise_pixel_dn: 0.61
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1004,7 +1007,7 @@ vgiss_2_nac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.014 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.013 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -1224,8 +1227,8 @@ vgiss_2_wac:
       # is the median CALIB I/F of its dark 32 by 32 patches times the frame's DN per unit I/F, and
       # the value is the median over 84 frames, 12 for each of 7 filters (13180 patches): 0.27 DN.
       # One frame's level scatters about it by 1.58 DN (robust sigma; 16th and 84th percentiles
-      # -1.07 and 1.77 DN), so the real calibrated sky is signed and goes below 0.  The medians of
-      # a single filter run from -0.46 to 1.04 DN.
+      # -1.07 and 1.77 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
+      # medians run from -0.46 to 1.04 DN.
       calibrated_sky_dn: 0.27
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
@@ -1277,17 +1280,18 @@ vgiss_2_wac:
       # and a part that grows with signal.  At high gain the report gives 2.6 DN (random, bench 1).
       # The report does not split the noise into line and pixel parts, and these frames are dark, so
       # the measurement sets the values.
-      # One frame's sky noise is higher, and the archive's calibration removes the excess.  The
-      # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
-      # 0.60 DN on 24 of these pairs, against 0.48 DN from frame to frame on the same patches
-      # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.35 DN, is a pixel pattern that consecutive frames share and that grows with
-      # the raw dark level.  On the dark patches of the 53 lit frames whose DN scale is fitted (31
-      # lack the fit, which carries the raw rounding into calibrated DN) the same estimator gives
-      # 0.75 DN on the RAW product and 0.56 DN on the CALIB product, which the simulator emulates,
-      # so the frame-to-frame values stand.  On the CALIB product the noise runs from 0.47 DN in
-      # the lowest third of raw sky levels to 0.63 DN in the highest (raw levels 10 to 42 DN), and
-      # the chain does not draw a term that grows with the level.
+      # The noise within one frame's dark sky is higher, and the archive's calibration removes the
+      # excess.  The difference of horizontally adjacent pixels within each RAW dark frame of 24 of
+      # these pairs gives 0.60 DN on their dark patches, against 0.48 DN from frame to frame on the
+      # same patches (util/vgiss_dn_scale/measure_noise_split.py;
+      # util/vgiss_dn_scale/results/noise_split.json).  The excess, 0.35 DN, is a pixel pattern that
+      # consecutive frames share and that grows with the raw dark level.  The same estimator on the
+      # dark patches of the 53 lit frames whose DN scale is fitted gives 0.75 DN on the RAW product
+      # and 0.56 DN on the CALIB product, which the simulator emulates, so the frame-to-frame values
+      # stand.  The other 31 lit frames have no fitted scale, and the CALIB sigma needs that fit to
+      # remove the raw rounding.  On the CALIB product the noise runs from 0.47 DN in the lowest
+      # third of raw sky levels to 0.63 DN in the highest (raw levels 10 to 42 DN), and the chain
+      # does not draw a term that grows with the level.
       read_noise_line_dn: 0.02
       read_noise_pixel_dn: 0.48
       # The raw grid on which the camera is read out.  The vidicon chain above, the reseau scars,
@@ -1392,7 +1396,7 @@ vgiss_2_wac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.018 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.020 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
