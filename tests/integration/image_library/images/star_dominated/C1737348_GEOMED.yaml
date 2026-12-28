@@ -1,0 +1,34 @@
+schema_version: 1
+image_id: C1737348_GEOMED
+mission: VGISS
+camera: NA
+spacecraft: VG1
+image_datetime_utc: '1979-04-07T07:35:56'
+exposure_time_sec: 0.48
+filter_combo: CLEAR
+image_url: pds3://volumes/VGISS_5xxx/VGISS_5120/DATA/C17373XX/C1737348_GEOMED.IMG
+scene_tags:
+- star_dominated
+- taurus
+ground_truth:
+  offset_dv_px: 85.9585
+  offset_du_px: -265.7884
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
+  notes: |
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
+    Selection: VG1NA star frame, target TAURUS, 0.48 s, filter CLEAR.
+    Navigator: status=success, confidence=0.932 (high), matched stars=7, techniques=['StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: success
+  confidence_tier: medium
+  primary_technique: StarRefineNav
+  techniques_must_run:
+  - StarRefineNav
+  techniques_must_skip: []

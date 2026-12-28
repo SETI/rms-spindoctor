@@ -1,0 +1,34 @@
+schema_version: 1
+image_id: C1137515_GEOMED
+mission: VGISS
+camera: WA
+spacecraft: VG2
+image_datetime_utc: '1989-08-24T15:54:21'
+exposure_time_sec: 7.68
+filter_combo: ORANGE
+image_url: pds3://volumes/VGISS_8xxx/VGISS_8207/DATA/C11375XX/C1137515_GEOMED.IMG
+scene_tags:
+- body_partial_overflow
+- neptune
+ground_truth:
+  offset_dv_px: 6.2031
+  offset_du_px: -3.5000
+  offset_uncertainty_px: 1.0
+  source: operator_verified
+  operator: rfrench
+  verified_date: 2026-12-27
+  ui_version: 'sd_offset summary review (issue 1161)'
+  notes: |
+    Voyager realism frame for issue 1161, verified at the navigator's offset in the
+    operator review of the 28 candidates (2026-12-27): summary overlay at the proposed offset.
+    Operator comment: all 28 frames navigated well; Voyager 1 large star fields show
+    significant residual distortion.
+    Selection: VG2WA limb frame, target NEPTUNE, 7.68 s, filter ORANGE.
+    Navigator: status=success, confidence=0.794 (low), matched stars=0, techniques=['BodyDiscCorrelateNav', 'BodyLimbNav', 'StarFieldFromCatalogNav', 'StarRefineNav', 'StarUniqueMatchNav'].
+expected:
+  status: success
+  confidence_tier: low
+  primary_technique: BodyDiscCorrelateNav
+  techniques_must_run:
+  - BodyDiscCorrelateNav
+  techniques_must_skip: []

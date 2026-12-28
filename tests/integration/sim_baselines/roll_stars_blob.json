@@ -1,8 +1,8 @@
 {
-  "confidence": 0.6856961637301471,
+  "confidence": 0.7672562991232067,
   "confidence_rank": "medium",
-  "offset_du_px": -2.4337568778283827,
-  "offset_dv_px": 0.8937583833612021,
+  "offset_du_px": -2.3798356645901175,
+  "offset_dv_px": 0.9482902088238178,
   "scene_name": "roll_stars_blob",
   "status": "success"
 }
