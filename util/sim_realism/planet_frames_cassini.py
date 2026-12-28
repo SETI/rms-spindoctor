@@ -42,7 +42,7 @@ _SUMMARY_COLUMNS = [
 
 
 def _stem(spec: object) -> str:
-    """The image ID of a file specification, ``W1313632011_1`` for ``.../W1313632011_1.LBL``."""
+    """A file specification's image ID: ``W1313632011_1`` for ``W1313632011_1.LBL``."""
     return str(spec).strip().split('/')[-1].split('.')[0]
 
 
@@ -60,8 +60,9 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
 
     Returns:
         One frame for each full frame listed by the summary table with valid geometry.
-        The filter is the filters of the two wheels joined by ``+``.  The frame is
-        ``'iof_product'`` because the archive's calibrated product is in I/F.
+        The filter is the filters of the two wheels joined by ``+``.  The frame's
+        calibration is ``'iof_product'`` because the archive's calibrated product is in
+        I/F.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:

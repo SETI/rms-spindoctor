@@ -9,11 +9,12 @@ GEOMA, and GEOMED products.  A frame with a CALIB product has the archive's I/F
 calibration.  Both cameras return an 800 by 800 pixel frame.
 
 The measurement loads the frame's GEOMED product, the CALIB image resampled onto a 1000 by
-1000 grid without the cameras' distortion, through ``ObsVoyagerISS``, which converts the
-data to I/F by the label's ``REFLECTANCE_SCALING_FACTOR`` and raises ``ValueError`` when no
-label gives one; :func:`measure_voyager_frame` leaves such a frame out as ``'no_if_factor'``.
-The saturated pixels of the RAW product are moved onto the GEOMED grid by the reseau
-tiepoints of the GEOMA table (:func:`saturation_on_geomed_grid`).
+1000 grid without the cameras' distortion.  It reads the product through
+``ObsVoyagerISS``.  That class converts the data to I/F by the label's
+``REFLECTANCE_SCALING_FACTOR``, and raises ``ValueError`` when no label gives one.
+:func:`measure_voyager_frame` leaves such a frame out as ``'no_if_factor'``.  The
+saturated pixels of the RAW product are moved onto the GEOMED grid by the reseau tiepoints
+of the GEOMA table (:func:`saturation_on_geomed_grid`).
 """
 
 from __future__ import annotations
@@ -84,7 +85,7 @@ _CAMERAS = {'NARROW ANGLE CAMERA': 'ISSNA', 'WIDE ANGLE CAMERA': 'ISSWA'}
 
 
 def _stem(spec: Any) -> str:
-    """The image ID of a product's file specification, ``C0896631`` for ``.../C0896631_RAW.LBL``."""
+    """A product file specification's image ID: ``C0896631`` for ``C0896631_RAW.LBL``."""
     return str(spec).strip().split('/')[-1].split('_')[0]
 
 
@@ -98,13 +99,13 @@ def read_voyager_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
     Returns:
         One frame for each image listed by the summary table with a valid resolution,
         phase, and incidence and emission ranges.  The ``camera`` field joins the
-        spacecraft and the camera (``VG2 ISSNA``).  The frame is ``'iof_product'`` when
-        the PDS3 index lists a CALIB product for the image and ``'raw_only'`` otherwise.
-        The exposure is that of the PDS3 index.  The PDS3 index's image time is the
-        shutter-close time, so the frame's ``time`` is the image time less the exposure
-        (empty when the exposure or time is unreadable).  ``volume`` is the volume of the
-        PDS3 index row, which holds the frame's products, and ``product`` is the frame's
-        GEOMED product below the ``volumes`` directory.
+        spacecraft and the camera (``VG2 ISSNA``).  The frame's calibration is
+        ``'iof_product'`` when the PDS3 index lists a CALIB product for the image and
+        ``'raw_only'`` otherwise.  The exposure is that of the PDS3 index.  The PDS3
+        index's image time is the shutter-close time, so the frame's ``time`` is the image
+        time less the exposure (empty when the exposure or time is unreadable).
+        ``volume`` is the volume of the PDS3 index row, which holds the frame's products,
+        and ``product`` is the frame's GEOMED product below the ``volumes`` directory.
     """
     directory = FCPath(metadata_root) / _VOLUMES[body]
     summary_volume = _VOLUMES[body].split('/')[-1]
@@ -194,8 +195,8 @@ def saturation_on_geomed_grid(
     correct place (output line and sample, in GEOMED pixels, 1-based) and its place in the
     raw image (input line and sample).  The position in the raw image of any output pixel
     is interpolated linearly between the marks, and taken from the nearest mark outside
-    them.  Applied to a CALIB image, this mapping reproduces its GEOMED product to 0.6% rms
-    where both are unclipped and moderately bright.
+    them.  Applied to a CALIB image, this mapping reproduces its GEOMED product to 0.6%
+    rms where both are unclipped and moderately bright.
 
     Parameters:
         raw_saturated: The RAW product's pixels at the camera's full scale, 800 by 800.
@@ -232,8 +233,8 @@ def measure_voyager_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     backplanes.  Pixels are masked where a moon could cover the disc or shadow it, where
     the RAW product is at full scale (dilated by one pixel before it is moved onto the
     GEOMED grid), and where the calibrated value is at the file's 16-bit limit.  The
-    pixels at the camera block's missing-data marker, the lost pixels and the resample
-    border of the GEOMED product, are passed to the measurement as missing.
+    pixels at the camera block's missing-data marker are passed to the measurement as
+    missing.  These are the lost pixels and the resample border of the GEOMED product.
 
     Parameters:
         frame: The frame, with its ``product`` path.

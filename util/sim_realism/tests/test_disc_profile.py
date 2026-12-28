@@ -338,12 +338,12 @@ def _frame_disc(
     radius: float = _RADIUS,
     phase_deg: float = 30.0,
 ) -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """A sphere's I/F image under Minnaert's law (K 0.6, k 0.85), its disc mask, and its angles.
+    """A sphere's I/F image under Minnaert's law (K 0.6, k 0.85), disc mask, and angles.
 
     The image is the disc moved by the shift from where the backplane puts it, in a square
-    frame ``size`` pixels on a side, with the given radius in pixels, lit from the right at
-    the given phase.  The disc mask is the whole disc, lit and unlit, as the mission readers
-    give it, and the incidence is over 90 degrees on the night side.
+    frame ``size`` pixels on a side, with the given radius in pixels, lit from the right
+    at the given phase.  The disc mask is the whole disc, lit and unlit, as the mission
+    readers give it, and the incidence is over 90 degrees on the night side.
     """
     rows, cols = np.indices((size, size), dtype=np.float64)
     center = size / 2.0
@@ -439,10 +439,10 @@ def test_the_selected_pixels_leave_out_the_saturated_ones() -> None:
 def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     """A disc moved 3.5 px and 2.5 px, with 6 lines at the missing-data marker.
 
-    Each sample is interpolated from the image moved by the fitted shift.  A sample drawn on
-    a missing line would be dimmed by the marker, so every kept I/F at an incidence under 75
-    degrees matches the law within 3 percent.  Nearer the terminator the law's I/F falls so
-    steeply that a shift a quarter of a pixel off moves it by more.
+    Each sample is interpolated from the image moved by the fitted shift.  A sample drawn
+    on a missing line would be dimmed by the marker, so every kept I/F at an incidence
+    under 75 degrees matches the law within 3 percent.  Nearer the terminator the law's
+    I/F falls so steeply that a shift a quarter of a pixel off moves it by more.
     """
     iof, disc, geometry = _frame_disc(3.5, 2.5)
     missing = np.zeros_like(disc)
@@ -620,7 +620,7 @@ def test_a_clean_frame_meets_the_limits() -> None:
 
 
 def test_a_fit_with_a_nonfinite_coefficient_or_residual_is_left_out() -> None:
-    """A NaN coefficient or residual is a failed fit, whatever the limits would say of it."""
+    """A NaN coefficient or residual is a failed fit, whatever the limits would say."""
     pixels = _measured()
     for fit in (
         FrameFit(0.85, math.nan, 0.01, 0.6, 0.85, 1.0, 3000, 30.0, 5.0, 80.0, 3000),
@@ -690,7 +690,7 @@ def test_an_aligned_disc_fits_a_zero_shift() -> None:
 
 
 def test_a_disc_moved_by_a_subpixel_amount_gives_that_shift() -> None:
-    """An image disc moved 0.3 px along the samples and -0.4 along the lines gives both."""
+    """A disc moved 0.3 px along the samples and -0.4 px along the lines fits both."""
     rows, cols = np.mgrid[0:400, 0:400]
     disc = (cols - 200.0) ** 2 + (rows - 200.0) ** 2 <= 110.0**2
     iof = np.where((cols - 200.3) ** 2 + (rows - 199.6) ** 2 <= 110.0**2, 0.5, 0.0)
@@ -701,7 +701,10 @@ def test_a_disc_moved_by_a_subpixel_amount_gives_that_shift() -> None:
 
 
 def test_a_frame_phase_is_the_mean_over_the_pixels_the_fixed_fit_keeps() -> None:
-    """1,800 pixels at 30 degrees fit the law and 200 at 150 degrees do not, so 30 remains."""
+    """The frame's phase stays at 30 degrees when 200 pixels at 150 degrees are clipped.
+
+    1,800 pixels at 30 degrees fit the law, and the 200 at 150 degrees do not.
+    """
     rng = np.random.default_rng(4)
     inc = rng.uniform(5.0, 80.0, 2000)
     em = rng.uniform(5.0, 80.0, 2000)
@@ -716,7 +719,11 @@ def test_a_frame_phase_is_the_mean_over_the_pixels_the_fixed_fit_keeps() -> None
 
 
 def test_a_free_fit_that_keeps_too_few_pixels_is_counted_as_it_is() -> None:
-    """1,600 pixels of k 0.65 with 200 outliers: 1,577 keep at k 0.85 and 1,399 in the free fit."""
+    """A free fit that keeps too few pixels reports its own count.
+
+    Of 1,600 pixels of k 0.65 with 200 outliers, 1,577 are kept at k 0.85 and 1,399 by the
+    free fit.
+    """
     rng = np.random.default_rng(3)
     inc = rng.uniform(5.0, 80.0, 1600)
     em = rng.uniform(5.0, 80.0, 1600)
@@ -730,10 +737,12 @@ def test_a_free_fit_that_keeps_too_few_pixels_is_counted_as_it_is() -> None:
 
 
 def test_a_crescent_whose_limb_normals_are_nearly_parallel_gives_no_shift() -> None:
-    """A 2,300 px disc, whose limb crosses a 1,000 px frame, moved 35 px along that limb.
+    """A disc whose limb crosses the frame in a nearly straight arc gives no shift.
 
-    The limb normals of the arc differ by under 13 degrees, so the displacement along the limb
-    is unresolved: the fit's rank is 1 and a shift of 0.0 along the lines would be false.
+    The disc has a radius of 2,300 px in a 1,000 px frame and is moved 35 px along the
+    limb.  The limb normals of the arc lie within 12 degrees of the sample direction, so
+    the displacement along the limb is unresolved.  The fit's rank is 1, and a shift of
+    0.0 along the lines would be false.
     """
     rows, cols = np.mgrid[0:1000, 0:1000]
     disc = (cols + 1700.0) ** 2 + (rows - 500.0) ** 2 <= 2300.0**2
@@ -746,7 +755,10 @@ def test_a_crescent_whose_limb_normals_are_nearly_parallel_gives_no_shift() -> N
 
 
 def test_a_partial_disc_with_normals_in_two_directions_fits_a_shift() -> None:
-    """A 700 px disc cut by the frame's edge, moved 35 px along the lines, gives the shift."""
+    """A disc cut by the frame's edge, its limb normals in two directions, fits its shift.
+
+    The disc has a radius of 700 px and is moved 35 px along the lines.
+    """
     rows, cols = np.mgrid[0:1000, 0:1000]
     disc = (cols - 500.0) ** 2 + (rows - 300.0) ** 2 <= 700.0**2
     iof = np.where((cols - 500.0) ** 2 + (rows - 335.0) ** 2 <= 700.0**2, 0.5, 0.0)
@@ -759,7 +771,7 @@ def test_a_partial_disc_with_normals_in_two_directions_fits_a_shift() -> None:
 
 
 def test_a_pixel_without_a_phase_is_left_out_of_the_fit() -> None:
-    """A patch of disc pixels whose phase is NaN is not selected, so the frame's phase is finite."""
+    """Disc pixels whose phase is NaN are not selected, so the frame's phase is finite."""
     iof, disc, (inc, em, _) = _frame_disc()
     phase = np.full(iof.shape, 30.0)
     phase[140:160, 120:150] = np.nan

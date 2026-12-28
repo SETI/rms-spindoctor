@@ -84,7 +84,7 @@ def _frame(**changes: Any) -> PlanetFrame:
 
 
 def test_a_disc_that_fits_the_frame_with_a_center_and_a_limb_is_whole() -> None:
-    """A disc inside 0.92 of the frame whose emission runs from 2 to 89 degrees is whole."""
+    """A disc inside 0.92 of the frame with emission from 2 to 89 degrees is whole."""
     assert classify(_frame()) == 'whole'
 
 
@@ -204,7 +204,7 @@ def _frames_at(phases: list[float], **changes: Any) -> list[PlanetFrame]:
 
 
 def test_a_bin_takes_at_most_five_frames_spread_over_its_phase() -> None:
-    """Ten whole-disc frames in the 15 to 30 degree bin give five, the first and last among them."""
+    """Ten whole-disc frames in the 15 to 30 degree bin give five, including both ends."""
     phases = [15.0 + 1.4 * i for i in range(10)]
     chosen, rule = pick_frames(_frames_at(phases))[1]
     assert len(chosen) == PICKS_PER_BIN
@@ -334,7 +334,7 @@ def test_a_group_with_two_bins_of_five_frames_is_not_thin() -> None:
 
 
 def test_a_group_whose_longest_run_spans_under_one_bin_is_thin() -> None:
-    """Two bins of frames within 2 degrees of the 15 degree edge do not give a phase dependence."""
+    """Two bins of frames within 2 degrees of the 15 degree edge form a thin group."""
     phases = [13.0, 13.5, 14.0, 14.5, 14.9, 15.0, 15.2, 15.5, 15.8, 16.0]
     rows, _, _ = coverage_table(_frames_at(phases), _WINDOWS)
     assert rows[0].range_deg == (13.0, 16.0)
@@ -372,7 +372,10 @@ _SUMMARY_VALUES = {
 def test_a_voyager_frame_with_a_calib_product_is_calibrated(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The index's CALIB row marks the image's I/F product, and the host is read per planet."""
+    """The CALIB row of the PDS3 index marks the image's I/F product.
+
+    The host is read per planet.
+    """
     summary = _table(
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL', 'DATA/C1XX/C200_RAW.LBL'],
         TARGET_NAME=['JUPITER', 'JUPITER'],
@@ -432,7 +435,7 @@ _INDEX_LABEL = (
 
 
 def test_a_voyager_exposure_is_read_at_its_formatted_width(tmp_path: Path) -> None:
-    """An index label that gives ``BYTES = 7`` for an ``F9.4`` exposure still reads 0.0050."""
+    """A PDS3 index label of ``BYTES = 7`` for an ``F9.4`` exposure reads 0.0050."""
     label = tmp_path / 'index.lbl'
     label.write_text(_INDEX_LABEL)
     (tmp_path / 'index.tab').write_text('GR    0.0050\r\n')
@@ -527,7 +530,10 @@ def test_a_cassini_frame_reads_its_filter_pair_and_a_calendar_time(
 def test_a_cassini_frame_without_a_start_time_has_an_empty_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A masked start time leaves the frame's time empty instead of taking the shutter close."""
+    """A masked start time leaves the frame's time empty.
+
+    The shutter close is not taken in its place.
+    """
     volume = tmp_path / 'COISS_1xxx' / 'COISS_1001'
     volume.mkdir(parents=True)
     (volume / 'COISS_1001_jupiter_summary.lbl').touch()
@@ -612,7 +618,7 @@ def test_a_galileo_frame_is_raw_only_with_its_exposure_in_seconds(
 def test_a_galileo_frame_without_an_exposure_has_no_start_time(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """When the exposure is missing the start cannot be found, and the frame's time is empty."""
+    """Without an exposure the start cannot be found, so the frame's time is empty."""
     volume = tmp_path / 'GO_0xxx' / 'GO_0017'
     volume.mkdir(parents=True)
     (volume / 'GO_0017_body_summary.lbl').touch()
@@ -681,7 +687,7 @@ def test_a_lorri_frame_takes_its_width_from_its_binning(
 
 
 def test_picks_in_a_bin_are_at_least_ten_minutes_apart() -> None:
-    """Frames a minute apart in time in a 15 to 30 degree bin give picks 10 minutes apart."""
+    """Frames a minute apart in the 15 to 30 degree bin give picks 10 minutes apart."""
     frames = [
         _frame(
             image_id=f'C{i}',
@@ -819,7 +825,7 @@ def test_two_voyager_frames_576_seconds_apart_by_image_time_are_619_seconds_apar
 def test_a_voyager_frame_without_an_exposure_has_no_start_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When the exposure is missing the start cannot be found, and the frame's time is empty."""
+    """Without an exposure the start cannot be found, so the frame's time is empty."""
     summary = _table(
         FILE_SPECIFICATION_NAME=['DATA/C1XX/C100_RAW.LBL'],
         TARGET_NAME=['NEPTUNE'],
@@ -844,7 +850,7 @@ def test_a_voyager_frame_without_an_exposure_has_no_start_time(
 def test_a_voyager_frame_carries_the_volume_of_its_own_index_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each frame carries the volume holding its products instead of the cumulative volume."""
+    """Each frame carries the volume of its products, not the cumulative volume."""
     frames = _neptune_clear_frames(monkeypatch)
     assert frames['C0965109'].volume == 'VGISS_8202'
     assert frames['C0965121'].volume == 'VGISS_8203'
@@ -885,7 +891,7 @@ def test_moon_masks_join_the_masks_of_the_candidates() -> None:
 
 
 def test_a_candidate_moon_whose_backplane_raises_is_reported_as_failed() -> None:
-    """A raising front and a raising shadow mask are both listed, and the others still apply."""
+    """Raising front and shadow masks are both listed, and the other masks still apply."""
     io = np.zeros((4, 4), dtype=bool)
     io[0, 0] = True
     backplane = _MoonBackplane({'IO': io, 'EUROPA': None, 'GANYMEDE': None})
@@ -983,7 +989,7 @@ def _curve_frame(
     name: str, phase: float, *, rank: int = 0, k: float = 0.85, coefficient: float = 0.6,
     margin: float = 4.0, time_s: float | None = None, ranked_bin: int = 0,
 ) -> CurveFrame:  # fmt: skip
-    """A measured frame whose pixels follow Minnaert's law at ``k`` with a little scatter."""
+    """A measured frame of pixels on Minnaert's law at ``k``, with a little scatter."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     inc = rng.uniform(5.0, 80.0, 3000)
     em = rng.uniform(5.0, 80.0, 3000)
@@ -996,7 +1002,7 @@ def _curve_frame(
 
 
 def _bin_frames(low: float, count: int, **changes: Any) -> list[CurveFrame]:
-    """``count`` frames inside the bin that starts at ``low`` degrees, with their ranks."""
+    """``count`` frames in the bin that starts at ``low`` degrees, with their ranks."""
     return [_curve_frame(f'{low}_{i}', low + 1.0 + i, rank=i, **changes) for i in range(count)]
 
 
@@ -1042,10 +1048,11 @@ def test_a_bin_takes_the_first_five_valid_frames_in_rank_order() -> None:
 
 
 def test_frames_of_equal_rank_are_taken_whatever_their_order() -> None:
-    """Two bins' frames ranked 0 to 2 fall in one measured bin, which takes the same 5.
+    """Frames of equal rank are taken in the same order whatever their input order.
 
-    The frames ranked 2 tie.  The one ranked in the lower bin is taken, given in either
-    order.
+    Frames ranked 0 to 2 in two bins all fall in one measured bin, which takes the same 5
+    frames in either input order.  Of the two frames ranked 2, the one from the lower bin
+    is taken.
     """
     frames = [
         _curve_frame(f'{index}_{rank}', 16.0 + 3 * rank + index, rank=rank, ranked_bin=index,
@@ -1122,7 +1129,7 @@ def test_a_run_spanning_15_degrees_keeps_its_nominal_bins() -> None:
 
 
 def test_frames_at_one_phase_give_a_pooled_bin_one_rounding_unit_each_side() -> None:
-    """Three frames at 15.5 degrees give a bin from 15.4 to 15.6, accepted by the curve."""
+    """Three frames at 15.5 degrees give a curve bin from 15.4 to 15.6 degrees."""
     frames = [_curve_frame(f'f{i}', 15.5, rank=i) for i in range(3)]
     curve = build_curve(frames)
     assert curve is not None
@@ -1184,7 +1191,10 @@ def _frame_of_product(**changes: Any) -> PlanetFrame:
 def test_a_frame_whose_labels_give_no_if_factor_is_left_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The observation class raises ValueError without an I/F factor, and the frame is left out."""
+    """A frame is left out when no label gives an I/F factor.
+
+    The observation class raises ValueError for such a frame.
+    """
 
     def refuse(*_args: Any, **_kwargs: Any) -> Any:
         raise ValueError('no label of the image gives an I/F factor; Voyager ISS images ...')
@@ -1211,7 +1221,7 @@ def test_another_value_error_of_the_observation_class_is_not_hidden(
 def _fake_spice(
     monkeypatch: pytest.MonkeyPatch, positions: dict[tuple[str, str], tuple[float, float, float]]
 ) -> None:
-    """Make ``cspyce.spkpos`` return positions by target and observer, and refuse the rest."""
+    """Make ``cspyce.spkpos`` return positions by target and observer, refusing others."""
     import cspyce
     import oops  # noqa: F401  (its first import builds cspyce aliases, which need the real spkpos)
 
@@ -1265,7 +1275,7 @@ def test_a_moon_beyond_the_planet_is_not_a_front_candidate(
 def test_a_moon_between_the_sun_and_the_planet_is_a_shadow_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A moon on the Sun's side within the planet's radius of the axis shadows the disc."""
+    """A moon on the Sun's side, within a planet radius of the axis, shadows the disc."""
     _fake_spice(
         monkeypatch,
         {
@@ -1306,7 +1316,10 @@ def test_every_configured_moon_of_a_planet_is_a_candidate(
 def test_the_shadow_is_tested_at_the_planets_light_time_epoch(
     monkeypatch: pytest.MonkeyPatch, light_time: float, expected: list[str]
 ) -> None:
-    """Io, 80,000 km off the Sun axis at reception, closes to 68,900 km one light time earlier."""
+    """The shadow is tested at the planet's light-time epoch.
+
+    Io is 80,000 km off the Sun axis at reception and 68,900 km one light time earlier.
+    """
     import cspyce
     import oops  # noqa: F401  (its first import builds cspyce aliases, which need the real spkpos)
 
@@ -1329,7 +1342,7 @@ def test_the_shadow_is_tested_at_the_planets_light_time_epoch(
 def test_a_failed_shadow_lookup_keeps_the_front_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Io in front of the planet stays a candidate when its planet-relative position is lacking."""
+    """Io in front stays a candidate when its position from the planet is lacking."""
     _fake_spice(
         monkeypatch,
         {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0), ('IO', 'VOYAGER 1'): (5e5, 0, 0)},
@@ -1340,7 +1353,7 @@ def test_a_failed_shadow_lookup_keeps_the_front_candidate(
 def test_a_failed_front_lookup_keeps_the_shadow_candidate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Io in the planet's shadow stays a candidate when its position from the camera is lacking."""
+    """Io shadowing the planet stays a candidate without its position from the camera."""
     _fake_spice(
         monkeypatch,
         {_PLANET: (1e6, 0, 0), _SUN: (-1e8, 0, 0), ('IO', 'JUPITER'): (-4e5, 3e4, 0)},
@@ -1349,10 +1362,10 @@ def test_a_failed_front_lookup_keeps_the_shadow_candidate(
 
 
 def _scattered_frame(name: str, rank: int, k: float, n_outliers: int, n: int) -> CurveFrame:
-    """A frame of ``n`` pixels at 20 degrees of phase, the first ``n_outliers`` far off the law.
+    """A frame of ``n`` pixels at 20 degrees, the first ``n_outliers`` far off the law.
 
-    The outliers are at 150 degrees of phase, so a mean over all the pixels differs from one
-    over those the fits keep.
+    The outliers are at 150 degrees of phase, so a mean over all the pixels differs from
+    one over those kept by the fits.
     """
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     inc = rng.uniform(5.0, 80.0, n)
@@ -1366,7 +1379,7 @@ def _scattered_frame(name: str, rank: int, k: float, n_outliers: int, n: int) ->
 
 
 def test_a_frames_bin_phase_is_the_mean_over_the_pixels_its_fit_keeps() -> None:
-    """Frames with outlying pixels at 150 degrees are binned at the 20 degrees of the rest."""
+    """Frames with outliers at 150 degrees are binned at the 20 degrees of the rest."""
     frames = [_scattered_frame(f'f{i}', i, 0.85, 300, 2500) for i in range(5)]
     curve = build_curve(frames)
     assert curve is not None
@@ -1503,14 +1516,14 @@ def test_a_group_with_a_curve_records_it_with_the_frames_attempted() -> None:
 
 
 def test_a_group_whose_frames_gave_no_pixels_records_that_no_frame_was_measured() -> None:
-    """Two attempted frames without pixels: no curve, and the attempted frames are kept."""
+    """A group of two frames without pixels has no curve and lists both as attempted."""
     record = group_record([], ['a', 'b'])
     assert record['no_curve'] == 'no_frame_measured'
     assert record['attempted_ids'] == ['a', 'b']
 
 
 def test_a_group_without_a_free_exponent_records_why_it_has_no_curve() -> None:
-    """Three frames at 125 degrees do not give a free exponent, so the group has no curve."""
+    """Three frames at 125 degrees lack a free exponent, so the group has no curve."""
     frames = [_curve_frame(f'h{i}', 125.0 + i, rank=i) for i in range(3)]
     record = group_record(frames, [f.image_id for f in frames])
     assert record['no_curve'] == 'no_free_exponent'
@@ -1530,7 +1543,10 @@ def test_a_group_without_a_bin_of_three_records_its_exponent_and_frames() -> Non
 def test_a_lorri_frame_carries_the_path_of_its_fits_product(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The product is the PDS3 index's label path with the FITS suffix, below its volume."""
+    """The product is the label path from the PDS3 index with the FITS suffix.
+
+    The path lies below the frame's volume.
+    """
     spec = ['data/20070108_003059/lor_1_sci.lbl']
     _fake_reader(
         monkeypatch,
@@ -1567,19 +1583,19 @@ def _measure_lorri(
     quality: np.ndarray | None = None,
     moon_failure: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
-    """Measure a 5 by 5 LORRI stand-in frame of 2 DN, recording what the pixel selection gets.
+    """Measure a 5 by 5 LORRI stand-in frame of 2 DN and record the selection's input.
 
     Parameters:
         monkeypatch: The fixture that installs the stand-ins.
         factors: The factors of the observation's ``I/F`` calibrations (none or one).
-        header: The FITS header's ``RSOLAR`` and ``RJUPITER``; equal values, 1.0 each, when
-            None.
+        header: The FITS header's ``RSOLAR`` and ``RJUPITER``, both 1.0 when None.
         quality: The quality map, all zero when None.
         moon_failure: Whether Io is a front candidate whose mask raises.
 
     Returns:
-        The measurement, and the arguments the pixel selection was called with (empty when
-        it was not called), with ``observer``, the spacecraft the moons were looked up from.
+        The measurement, and the arguments passed to the pixel selection (empty when it
+        was not called).  The arguments include ``observer``, the spacecraft from which
+        the moons were looked up.
     """
     import oops.backplane
     from oops.calibration import FlatCalib
@@ -1650,7 +1666,10 @@ def test_a_lorri_frame_is_converted_to_iof_by_its_calibration(
 def test_a_lorri_frames_iof_is_rescaled_to_a_jupiter_spectrum(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An I/F of 0.5 by ``RSOLAR`` 266,400 becomes 0.5 * 266,400 / 234,700 by ``RJUPITER``."""
+    """A LORRI frame's I/F is rescaled from ``RSOLAR`` to ``RJUPITER``.
+
+    An I/F of 0.5 by ``RSOLAR`` 266,400 becomes 0.5 * 266,400 / 234,700 by ``RJUPITER``.
+    """
     header = {'RSOLAR': 266400.0, 'RJUPITER': 234700.0}
     result, seen = _measure_lorri(monkeypatch, factors=[0.25], header=header)
     assert result.if_scale == pytest.approx(0.25 * 266400.0 / 234700.0)
@@ -1708,7 +1727,7 @@ def test_a_lorri_pixel_missing_from_level_1_is_passed_as_missing(
 def test_a_lorri_frame_whose_candidate_moon_mask_fails_is_rejected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A front candidate whose mask raises gives ``moon_mask_failed`` with the moon named."""
+    """A raising front mask gives ``moon_mask_failed`` and lists the moon."""
     result, seen = _measure_lorri(monkeypatch, factors=[0.25], moon_failure=True)
     assert result.reason == 'moon_mask_failed'
     assert result.moons_failed == ('front IO',)
@@ -1722,8 +1741,8 @@ _CURVES_RECORD = Path(__file__).parents[1] / 'realism_results' / 'planet_curves.
 def test_every_frame_of_a_committed_curve_lies_in_its_published_range(body: str) -> None:
     """Each curve of the albedo table matches one curve of the record, bin for bin.
 
-    The phase of every frame behind that curve lies in the curve's published measured range,
-    so the renderer does not warn at the phase of any frame fitted by the curve.
+    The phase of every frame behind that curve lies in the curve's published measured
+    range, so the renderer does not warn at the phase of any frame fitted by the curve.
     """
     from spindoctor.config import DEFAULT_CONFIG
 

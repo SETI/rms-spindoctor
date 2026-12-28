@@ -65,7 +65,7 @@ _SUMMARY_COLUMNS = [
 
 
 def _stem(spec: object) -> str:
-    """The image ID of a file specification, ``lor_0030598439_0x630_sci`` for its label."""
+    """A file specification's image ID: ``lor_0030598439_0x630_sci`` for its label."""
     return str(spec).strip().split('/')[-1].split('.')[0]
 
 
@@ -149,20 +149,20 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     to I/F by the observation's ``I/F`` calibration, made with ``RSOLAR``, times
     ``RSOLAR / RJUPITER`` from the frame's FITS header (see the module docstring).  The
     planet's disc, incidence, emission, and phase come from the observation's backplanes.
-    Pixels are masked where a moon could cover the disc or shadow it, where the quality map
-    flags a pixel saturated in the level 1 data (dilated by one pixel), and where it flags
-    a calibration defect.  The pixels flagged as missing from the level 1 data are passed
-    to the measurement as missing.
+    Pixels are masked where a moon could cover the disc or shadow it, where the quality
+    map flags a pixel saturated in the level 1 data (dilated by one pixel), and where it
+    flags a calibration defect.  The pixels flagged as missing from the level 1 data are
+    passed to the measurement as missing.
 
     Parameters:
         frame: The frame, with its ``product`` path.
         volumes: The PDS3 ``volumes`` directory.
 
     Returns:
-        The measurement, with ``reason`` ``'no_if_factor'`` when the observation does not
-        carry an ``I/F`` calibration (a product whose header lacks ``RSOLAR``) or its
-        header lacks ``RJUPITER``, and
-        ``'moon_mask_failed'`` when the mask of a candidate moon cannot be calculated.
+        The measurement, with ``reason`` ``'no_if_factor'`` when the observation has no
+        ``I/F`` calibration (its header lacks ``RSOLAR``) or the header lacks
+        ``RJUPITER``, and ``'moon_mask_failed'`` when the mask of a candidate moon cannot
+        be calculated.
     """
     from oops.backplane import Backplane
 
@@ -171,7 +171,7 @@ def measure_lorri_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     obs = ObsNewHorizonsLORRI.from_file(str(volumes / frame.product))
     factors = [c.factor for c in obs.subfields['calibrations'] if c.name == 'I/F']
     header = obs.subfields.get('header_dict') or {}
-    # The header writes -1e32 for a value not computed by its pipeline.
+    # The pipeline writes -1e32 in the header for a value it did not compute.
     jupiter = float(header.get(_JUPITER_KEYWORD, math.nan))
     if not factors or not jupiter > 0.0:
         return DiscMeasurement(reason='no_if_factor')

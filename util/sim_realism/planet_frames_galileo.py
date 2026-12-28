@@ -47,7 +47,7 @@ _SUMMARY_COLUMNS = [
 
 
 def _stem(spec: object) -> str:
-    """The image ID of a file specification, ``C0346405900R`` for ``J0/OPNAV/C0346405900R.LBL``."""
+    """A file specification's image ID: ``C0346405900R`` for ``C0346405900R.LBL``."""
     return str(spec).strip().split('/')[-1].split('.')[0]
 
 

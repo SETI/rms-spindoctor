@@ -36,8 +36,9 @@ median, so only their shapes enter.
 **One planet frame.**  :func:`locate_disc_pixels` moves a calibrated frame onto its
 backplane by the limb's shift and selects the pixels of the fit, and :func:`fit_frame`
 fits them with Minnaert's law at a fixed exponent and with the exponent free.  The masks
-and limits (:data:`MAX_LIMB_MARGIN_PX`, :data:`MAX_FIT_RESIDUAL`, :data:`MIN_FRAME_PIXELS`)
-are those of the curves of Saturn's row, and :func:`frame_limit_reason` applies them.
+and limits (:data:`MAX_LIMB_MARGIN_PX`, :data:`MAX_FIT_RESIDUAL`,
+:data:`MIN_FRAME_PIXELS`) are those of the curves of Saturn's row, and
+:func:`frame_limit_reason` applies them.
 """
 
 from __future__ import annotations
@@ -465,7 +466,7 @@ MAX_LIMB_MARGIN_PX = 15.0
 """The widest margin from the limb, in pixels, that may be left out of a frame's fit."""
 
 MAX_FIT_RESIDUAL = 0.25
-"""The largest standard deviation, in ln I/F, of a frame's pixels about its Minnaert fit."""
+"""The largest standard deviation in ln I/F of a frame's pixels about its Minnaert fit."""
 
 MIN_FRAME_PIXELS = 1500
 """The fewest sampled pixels needed for a frame's fit, sampling every third pixel in each
@@ -520,32 +521,34 @@ def limb_shift(
 ) -> LimbShift:
     """Find the shift of the image's limb from the backplane's, over the whole frame.
 
-    Along the normal at the edge pixels of the backplane's disc, the profile of the image is
-    sampled and its steepest drop going outward is the image's limb.  Each drop is measured
-    from the backplane's subpixel boundary, the zero of the smoothed signed distance, not
-    from the edge pixel's center.  The offsets fit a shift (``shift_u``, ``shift_v``) with
-    outliers rejected.
+    Along the normal at the edge pixels of the backplane's disc, the profile of the image
+    is sampled and its steepest drop going outward is the image's limb.  Each drop is
+    measured from the backplane's subpixel boundary, the zero of the smoothed signed
+    distance, not from the edge pixel's center.  The offsets fit a shift (``shift_u``,
+    ``shift_v``) with outliers rejected.
 
     A missing pixel would read as a drop in brightness, so the samples of a profile that
-    draw on one are left out: a sample is left out when missing pixels carry more than
-    1 percent of the weight of the smoothed image at any pixel it is interpolated from.
-    Each level is the mean of the samples kept in its window, and a profile with none kept
-    in a window is skipped.  The steepest drop is sought among the samples at least 1 px
-    from every one left out, and the samples each side of it must be among those too, so a
-    drop cut off by missing samples is not taken for the limb.
+    draw on one are left out.  A sample is left out when missing pixels carry more than 1
+    percent of the weight of the smoothed image at any pixel from which it is
+    interpolated.  Each level is the mean of the samples kept in its window, and a profile
+    with none kept in a window is skipped.  The steepest drop is sought among the samples
+    at least 1 px from every one left out, and the samples each side of it must be among
+    those too, so a drop cut off by missing samples is not taken for the limb.
 
     Only the lit limb is read.  On the night side the steepest drop going outward along a
-    profile is the terminator, so a limb point is taken only where the disc is lit.  Where
-    the lit disc reaches in along the normal less far than the inner window's deeper end,
-    the inner window would lie on the night side, so the inner level is the brightest
-    sample between the limb and that end.  The image's crescent need only overlap that
-    span, so a crescent narrower than the pointing error gives a level too.
+    profile is the terminator, so a limb point is taken only where the disc is lit.  When
+    the lit disc along the normal is shallower than the inner window, that window would
+    lie on the night side.  The inner level is then the brightest sample between the limb
+    and the window's deep end.  The image's crescent need only overlap that span, so a
+    crescent thinner than the window, or than the pointing error, still gives a level.
 
     Parameters:
         iof: The image.
         disc: The pixels placed on the planet by the backplane.
-        bad: Pixels that hide the limb, whose neighborhood is skipped.
-        half_window: How far each side of the backplane's limb the profile reaches, in pixels.
+        bad: Pixels that hide the limb.  A limb point within 12 px of one, counted in
+            steps along the rows and columns, is skipped.
+        half_window: How far each side of the backplane's limb the profile reaches, in
+            pixels.
         sides: The fractions of ``half_window`` between which the inner and outer levels
             are taken.
         edge_skip: Limb points nearer than this many pixels to the frame's edge are
@@ -559,9 +562,9 @@ def limb_shift(
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
         found, when the rejection of outliers leaves fewer than that, or when the kept
         points' normals leave one direction of the shift unresolved (the final solve has
-        rank under 2, as for a crescent whose limb normals are nearly parallel).  A point whose
-        profile reaches outside the frame is skipped, since the frame's boundary would
-        read as a drop in brightness.
+        rank under 2, as for a crescent whose limb normals are nearly parallel).  A point
+        whose profile reaches outside the frame is skipped, since the frame's boundary
+        would read as a drop in brightness.
     """
     height, width = iof.shape
     signed = np.where(
@@ -614,7 +617,7 @@ def limb_shift(
         if night is not None:
             dark = (map_coordinates(night, [along_v, along_u], order=1) >= 0.5) & (steps < 0)
             if dark.any() and -float(steps[dark].max()) < sides[1] * half_window:
-                # A crescent narrower than the window: its brightest sample inside the limb.
+                # A crescent narrower than the window: brightest sample inside the limb.
                 inner_window = (steps >= -sides[1] * half_window) & (steps < 0)
                 brightest = True
         outer_window = (steps >= sides[0] * half_window) & (steps <= sides[1] * half_window)
@@ -722,15 +725,14 @@ def locate_disc_pixels(
     as the inner and outer levels, and the second looks 8 px on the shifted image.  Both
     passes read only the limb lit in the backplane, where the incidence is under 90
     degrees, and take the inner level of a crescent narrower than the inner window as its
-    brightest sample inside the limb.  Both
-    passes leave missing pixels out of their profiles, the second with the missing pixels
-    moved by the first pass's shift.  The margin left out at the limb is the larger of 3 px
-    and 1 px plus twice the 90th percentile of the final offsets.  A pixel is kept when it
-    is on the planet, beyond the margin, inside the shifted frame, and farther than 3 px
-    from a hidden, shadowed, or saturated pixel, with a finite phase, an incidence under
-    85 degrees, and a positive I/F.  The shifted image is interpolated between pixels, and
-    a missing pixel would dim an interpolated value, so a kept pixel must not draw on a
-    missing pixel.
+    brightest sample inside the limb.  Both passes leave missing pixels out of their
+    profiles, the second with the missing pixels moved by the first pass's shift.  The
+    margin left out at the limb is the larger of 3 px and 1 px plus twice the 90th
+    percentile of the final offsets.  A pixel is kept when it is on the planet, beyond the
+    margin, inside the shifted frame, and farther than 3 px from a hidden, shadowed, or
+    saturated pixel, with a finite phase, an incidence under 85 degrees, and a positive
+    I/F.  The shifted image is interpolated between pixels, and a missing pixel would dim
+    an interpolated value, so a kept pixel must not draw on a missing pixel.
 
     Parameters:
         iof: The image in I/F.
@@ -830,8 +832,8 @@ class FrameFit:
 
     Parameters:
         k_fixed: The exponent used in the coefficient's fit.
-        coefficient: The coefficient K of ``I/F = K mu0**k mu**(k - 1)``, the exponential of
-            the clipped mean of ``ln(I/F / (mu0**k mu**(k - 1)))``.
+        coefficient: The coefficient K of ``I/F = K mu0**k mu**(k - 1)``, the exponential
+            of the clipped mean of ``ln(I/F / (mu0**k mu**(k - 1)))``.
         rms: The standard deviation of that logarithm over the kept pixels.
         free_coefficient: K from the fit with the exponent free.
         free_k: The exponent of that fit.
@@ -876,7 +878,7 @@ def _clip_mad(values: NDArrayFloatType) -> NDArrayBoolType:
 
 
 def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
-    """Fit a frame's pixels with Minnaert's law at an exponent, and with the exponent free.
+    """Fit a frame's pixels with Minnaert's law at an exponent and with the exponent free.
 
     The pixels are those with a positive I/F, an incidence under 85 degrees, and an
     emission under 88.  The fixed-exponent coefficient is the exponential of the mean of

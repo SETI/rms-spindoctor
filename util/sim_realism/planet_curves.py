@@ -55,11 +55,11 @@ class CurveFrame:
             backups in phase order.
         pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
             :mod:`util.sim_realism.disc_profile`.
-        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown, for
-            the spacing of the frames of a final bin.
-        ranked_bin: The index of the bin the frame was ranked in, the ``bin`` of its row
-            from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of equal
-            rank are taken in the order of this index, then of their identifiers.
+        time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown,
+            for the spacing of the frames of a final bin.
+        ranked_bin: The index of the bin in which the frame was ranked, the ``bin`` of its
+            row from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of
+            equal rank are taken in the order of this index, then of their identifiers.
     """
 
     image_id: str
@@ -98,8 +98,8 @@ class Curve:
         k: The exponent, the median free exponent of the frames below
             :data:`FREE_K_MAX_PHASE_DEG` with a span of ``ln(mu0 mu)`` of
             :data:`FREE_K_MIN_SPAN` or more, a positive exponent, and at least
-            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels kept by the free
-            fit, to 2 decimals.
+            :data:`~util.sim_realism.disc_profile.MIN_FRAME_PIXELS` pixels kept by the
+            free fit, to 2 decimals.
         k_frames: How many frames gave the exponent.
         k_spread: The 16th and 84th percentiles of those frames' exponents.
         bins: The bins of the longest run.
@@ -109,8 +109,8 @@ class Curve:
             phase, and the number of bins.
         rejected: Each frame left out of the fits, with the reason.
         residuals: The frames' rms in ln I/F at the curve's exponent, by image ID.
-        measured_ids: Every frame offered to :func:`build_curve`, sorted, the full measured
-            set the curve was fitted from.
+        measured_ids: Every frame offered to :func:`build_curve`, sorted: the full
+            measured set from which the curve was fitted.
     """
 
     k: float
@@ -237,10 +237,9 @@ def _bin_members(
 ) -> dict[int, list[CurveFrame]]:
     """The frames each phase bin takes, by the measured phase of their fits.
 
-    A bin's frames come in rank order.  The ranks are given within the bins the frames were
-    ranked in, so frames of equal rank, from different bins, are taken in the order of the
-    bin each was ranked in and then of their identifiers, whatever the order they are
-    given in.
+    A bin's frames come in rank order.  Each frame's rank is counted within the bin in
+    which it was ranked.  Frames of equal rank from different bins are therefore taken in
+    the order of those bins, then of their identifiers, in any input order.
     """
     candidates: dict[int, list[CurveFrame]] = defaultdict(list)
     for item in sorted(frames, key=lambda f: (f.rank, f.ranked_bin, f.image_id)):
@@ -271,11 +270,11 @@ def build_curve(
 
     A frame's phase is the mean over the pixels kept by its fit at the curve's exponent,
     and that phase sets its bin.  The first :data:`PICKS_PER_BIN` valid frames of a bin,
-    in rank order, give the bin's coefficient, the median of their coefficients.  Frames of
-    equal rank are taken in the order of the bin each was ranked in, then of their
-    identifiers.  A bin's frames are at least ``min_spacing_s`` apart in time when enough
-    of them are.  A frame too close to one already taken waits, and then fills a vacancy,
-    the waiting frame farthest in time from the taken frames first.
+    in rank order, give the bin's coefficient, the median of their coefficients.  Frames
+    of equal rank are taken in the order of the bins in which they were ranked, then of
+    their identifiers.  A bin's frames are at least ``min_spacing_s`` apart in time when
+    enough of them are.  A frame too close to one already taken waits, and then fills a
+    vacancy, the waiting frame farthest in time from the taken frames first.
 
     A bin needs :data:`MIN_FRAMES_PER_BIN` frames, and the curve takes the longest run of
     consecutive bins that have them.  The frames of a run that spans less than
@@ -285,8 +284,8 @@ def build_curve(
     coincide.
 
     Parameters:
-        frames: The measured frames.  A frame listed again under one image identifier counts
-            once, the first listing.
+        frames: The measured frames.  A frame listed again under one image identifier
+            counts once, the first listing.
         initial_k: The exponent at which every frame is first fitted, to find the frames
             that give a free exponent.  The default is 0.85.
         min_spacing_s: The least time, in seconds, between two frames of a bin, kept where
@@ -360,15 +359,16 @@ def build_curve(
 NO_CURVE_REASONS = {
     'no_frame_measured': 'no frame of the group gave pixels to fit',
     'no_free_exponent': (
-        'no frame met the frame limits at the initial exponent with a free exponent that '
-        'counts toward the curve'
+        'no frame that met the frame limits at the initial exponent gave a free exponent '
+        'that counts toward the curve'
     ),
     'no_bin_of_3_usable_frames': (
         f'no phase bin holds {MIN_FRAMES_PER_BIN} frames that meet the frame limits at the '
         "curve's exponent"
     ),
 }
-"""Why a group of measured frames gives no curve, by the code :func:`group_record` stores."""
+"""Why a group of measured frames does not give a curve, keyed by the code stored by
+:func:`group_record`."""
 
 
 def group_record(
@@ -389,11 +389,11 @@ def group_record(
 
     Returns:
         With a curve, :func:`curve_record` and ``attempted_ids``.  Without one,
-        ``attempted_ids``, ``measured_ids`` (the frames that gave pixels), ``no_curve``
-        (a key of :data:`NO_CURVE_REASONS`), ``exponent`` (the median free exponent the
-        frames would be fitted at, or None when no frame gives one), and ``rejected``
-        (each frame that fails the frame limits at that exponent, or at ``initial_k``
-        when there is none, with the reason).  The identifiers are sorted.
+        ``attempted_ids``, ``measured_ids`` (the frames that gave pixels), ``no_curve`` (a
+        key of :data:`NO_CURVE_REASONS`), ``exponent`` (the median free exponent, at which
+        the frames would be fitted, or None when no frame gives one), and ``rejected``
+        (each frame that fails the frame limits at that exponent, or at ``initial_k`` when
+        there is none, with the reason).  The identifiers are sorted.
     """
     attempted = sorted(set(attempted_ids))
     curve = build_curve(frames, initial_k=initial_k, min_spacing_s=min_spacing_s)

@@ -2,10 +2,10 @@
 
 The mission readers that measure a planet's disc (``planet_frames_voyager`` and
 ``planet_frames_newhorizons``) share these steps.  :func:`moon_candidates` finds the moons
-that could cover the disc or shadow it, :func:`moon_masks` turns them into pixel masks from
-the observation's backplane, and :class:`DiscMeasurement` is what each reader returns for
-one frame.  :func:`backplane_mask` and :func:`backplane_degrees` read a backplane's values
-as plain arrays with their masks kept.
+that could cover the disc or shadow it, :func:`moon_masks` turns them into pixel masks
+from the observation's backplane, and :class:`DiscMeasurement` is what each reader returns
+for one frame.  :func:`backplane_mask` and :func:`backplane_degrees` read a backplane's
+values as plain arrays with their masks kept.
 """
 
 from __future__ import annotations
@@ -96,15 +96,15 @@ class DiscMeasurement:
 
     Parameters:
         reason: Why the frame could not be measured, or None.  ``'no_if_factor'`` when the
-            product gives no conversion to I/F, and ``'moon_mask_failed'`` when the
-            backplane of a moon that could cover the disc or shadow it raised an exception,
-            so that its pixels cannot be masked.
+            product does not give a conversion to I/F, and ``'moon_mask_failed'`` when the
+            backplane of a moon that could cover the disc or shadow it raised an
+            exception, so that its pixels cannot be masked.
         pixels: The selected pixels, None when ``reason`` is set.
         if_scale: The factor that converts the product's values to I/F.
         moons_front: The moons masked as in front of the disc.
         moons_shadow: The moons masked as shadowing the disc.
-        moons_failed: The moons whose mask could not be calculated, each as ``'front NAME'``
-            or ``'shadow NAME'``.
+        moons_failed: The moons whose mask could not be calculated, each as
+            ``'front NAME'`` or ``'shadow NAME'``.
     """
 
     reason: str | None

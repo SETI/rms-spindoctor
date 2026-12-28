@@ -1,11 +1,11 @@
 """Select the frames that measure a giant planet's disc photometry, from the PDS3 tables.
 
-The Minnaert curve of Saturn's row in the albedo table was measured on calibrated frames of
-the disc, chosen from the geometry summary tables by the rules below.  This module applies
-the same rules to any planet and any mission whose holdings carry a summary table of the
-planet, so the curve of Jupiter, Uranus, or Neptune is measured on frames chosen the same
-way.  It reads the PDS3 index and summary tables with ``pdstable``.  The measurement of a
-picked frame is in ``disc_profile`` and the mission reader.
+The Minnaert curve of Saturn's row in the albedo table was measured on calibrated frames
+of the disc, chosen from the geometry summary tables by the rules below.  This module
+applies the same rules to any planet and any mission whose holdings carry a summary table
+of the planet, so the curve of Jupiter, Uranus, or Neptune is measured on frames chosen
+the same way.  It reads the PDS3 index and summary tables with ``pdstable``.  The
+measurement of a picked frame is in ``disc_profile`` and the mission reader.
 
 **Phase bins.**  Bins are 15 degrees wide from 0 to 135 degrees of phase.  Above 135
 degrees the first bin runs to 142.5 degrees, and the bins after it are 5 degrees wide up
@@ -19,8 +19,8 @@ the frames passed over.  An earlier pick is not reconsidered, so the result can 
 closer pair than an exhaustive search would.
 
 **Which frames.**  Each frame's summary table gives the disc's resolution at its center,
-the range of incidence and emission over the disc in the frame, and the phase at the center.
-A frame is one of three classes:
+the range of incidence and emission over the disc in the frame, and the phase at the
+center.  A frame is one of three classes:
 
 * a *whole-disc* frame, below 135 degrees of phase: the disc, with its radius in pixels
   from the resolution, fits inside 0.92 of the frame, and the table's emission runs from
@@ -148,12 +148,12 @@ MEASUREMENT_RULE = (
 )
 """How the frames of the ranked list are measured, written beside it in the selection.
 
-``util/sim_realism/realism_results/planet_curves.json`` holds
-:func:`~util.sim_realism.planet_curves.group_record` for
-each measured group, keyed by planet and filter (the Voyager ISS filters, and
-``PANCHROMATIC`` for LORRI): the frames attempted, the frames measured, and each curve's
-frame identifiers, so the committed coefficients can be rebuilt from the record, or the
-reason a group has no curve.
+``util/sim_realism/realism_results/planet_curves.json`` holds one
+:func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
+planet and filter (the Voyager ISS filters, and ``PANCHROMATIC`` for LORRI).  Each record
+lists the frames attempted and the frames measured.  For a curve it lists the frame
+identifiers, from which the committed coefficients can be rebuilt.  For a group without a
+curve it gives the reason.
 """
 
 MIN_RANGE_DEG = 15.0
@@ -188,7 +188,7 @@ class PlanetFrame:
             ``NHLORRI``).
         body: The planet's name in upper case.
         image_id: The frame's identifier.
-        volume: The PDS3 volume the frame belongs to.
+        volume: The PDS3 volume that holds the frame's products.
         camera: The camera, such as ``ISSNA`` or ``VG2 ISSWA``.
         filter_name: The filter or filter pair, such as ``CL1+GRN``, or ``CLEAR``.
         time: The frame's start time in ISO form, empty when the tables give none.
@@ -200,9 +200,9 @@ class PlanetFrame:
         max_incidence_deg: The largest incidence angle on the disc in the frame.
         min_emission_deg: The smallest emission angle on the disc in the frame.
         max_emission_deg: The largest emission angle on the disc in the frame.
-        calibration: How the measurement reads the frame's brightness: ``'iof_product'`` when
-            the archive carries a product in I/F, ``'dn_product'`` when the archive carries
-            a calibrated product in other units, and ``'raw_only'`` otherwise.
+        calibration: How the measurement reads the frame's brightness: ``'iof_product'``
+            when the archive carries a product in I/F, ``'dn_product'`` when the archive
+            carries a calibrated product in other units, and ``'raw_only'`` otherwise.
         product: The path of the product loaded by the measurement, below the PDS3
             ``volumes`` directory, or an empty string when the reader does not give one.
     """
@@ -298,8 +298,8 @@ def spice_windows() -> dict[str, list[tuple[datetime, datetime]]]:
     """The usable epochs of each mission's SPICE kernels, from the committed table.
 
     Returns:
-        The windows by mission key.  A mission that has no entry (Galileo SSI) has no window, and
-        its frames are not left out for their epoch.
+        The windows by mission key.  A mission that has no entry (Galileo SSI) has no
+        window, and its frames are not left out for their epoch.
     """
     raw = json.loads(_COVERAGE_FILE.read_text())['windows']
     return {
@@ -319,8 +319,8 @@ def epoch_in_windows(
         windows: The windows from :func:`spice_windows`.
 
     Returns:
-        True when the mission has no windows, or when the time lies inside one.  False when
-        the frame has no time and the mission has windows.
+        True when the mission has no windows, or when the time lies inside one.  False
+        when the frame has no time and the mission has windows.
     """
     spans = windows.get(mission)
     if spans is None:
@@ -374,9 +374,10 @@ def bin_of(phase: float) -> int | None:
 
 
 def clock_s(frame: PlanetFrame) -> float | None:
-    """The frame's start time in seconds, None when the tables give none or an unreadable one.
+    """The frame's start time in seconds, or None.
 
-    The tables give UTC, so a time without an offset is read as UTC and not as local time.
+    The time is None when the tables do not give one or give an unreadable one.  The
+    tables give UTC, so a time without an offset is read as UTC and not as local time.
     """
     try:
         moment = datetime.fromisoformat(frame.time.rstrip('Z'))
@@ -396,8 +397,8 @@ def time_before(time: str, seconds: float | None) -> str:
         seconds: How far to move it, None when the tables do not give the exposure.
 
     Returns:
-        The earlier time to the millisecond, or an empty string when ``seconds`` is None or
-        the time is unreadable.
+        The earlier time to the millisecond, or an empty string when ``seconds`` is None
+        or the time is unreadable.
     """
     if seconds is None:
         return ''
@@ -411,12 +412,12 @@ def time_before(time: str, seconds: float | None) -> str:
 def _spread(
     items: Sequence[PlanetFrame], count: int, min_spacing_s: float = 0.0
 ) -> list[PlanetFrame]:
-    """Pick ``count`` frames evenly spaced along phase, ``min_spacing_s`` apart in time if able.
+    """Pick ``count`` frames evenly spaced in phase, ``min_spacing_s`` apart where able.
 
     A frame whose time lies within the spacing of one already picked gives way to the next
     frame in phase order.  When no later frame is far enough in time, the unpicked frame
-    farthest in time from the picks takes its place.  A frame without a readable time has no
-    spacing to keep.
+    farthest in time from the picks takes its place.  A frame without a readable time has
+    no spacing to keep.
     """
     ordered = sorted(items, key=lambda f: (f.phase_deg, f.image_id))
     if len(ordered) <= count:
@@ -448,7 +449,7 @@ def _spread(
 def pick_frames(
     frames: Iterable[PlanetFrame], *, min_spacing_s: float = PICK_SPACING_S
 ) -> dict[int, tuple[list[PlanetFrame], list[PlanetFrame]]]:
-    """Form the bins of a set of frames, one camera and filter, and pick each bin's frames.
+    """Form the bins of one camera and filter's frames, and pick each bin's frames.
 
     Parameters:
         frames: Frames that passed :func:`unusable_reason`, of one camera and filter.
@@ -495,10 +496,10 @@ def ranked_frames(
         picks: The result of :func:`pick_frames`.
 
     Returns:
-        One row for each listed frame, in bin order and then rank order: the frame's fields
-        with its ``bin``, its ``rank``, and ``primary``, True for a pick.  A bin whose
-        candidates number fewer than :data:`MIN_FRAMES_PER_BIN` is left out, and a bin lists
-        at most :data:`MAX_BACKUPS_PER_BIN` backups.
+        One row for each listed frame, in bin order and then rank order: the frame's
+        fields with its ``bin``, its ``rank``, and ``primary``, True for a pick.  A bin
+        whose candidates number fewer than :data:`MIN_FRAMES_PER_BIN` is left out, and a
+        bin lists at most :data:`MAX_BACKUPS_PER_BIN` backups.
     """
     rows: list[dict[str, Any]] = []
     for index, (chosen, rule) in sorted(picks.items()):
@@ -520,8 +521,8 @@ def measured_runs(
 ) -> list[tuple[float, float, int]]:
     """The phase ranges a curve could carry, one for each run of bins with enough frames.
 
-    A curve does not span a bin with fewer than :data:`MIN_FRAMES_PER_BIN` frames to pick
-    from, so a gap of one bin or more ends a run.
+    A curve does not span a bin that has fewer than :data:`MIN_FRAMES_PER_BIN` candidate
+    frames, so a gap of one bin or more ends a run.
 
     Parameters:
         picks: The result of :func:`pick_frames`.
@@ -547,14 +548,14 @@ def measured_runs(
 def measured_range(
     picks: Mapping[int, tuple[list[PlanetFrame], list[PlanetFrame]]],
 ) -> tuple[float, float, int] | None:
-    """The phase range a curve would carry: that of the longest run of bins with enough frames.
+    """The phase range a curve would carry: the longest run of bins with enough frames.
 
     Parameters:
         picks: The result of :func:`pick_frames`.
 
     Returns:
-        The smallest phase, the largest phase, and the number of bins of the longest run, the
-        lowest in phase when two are as long, or None when no bin has enough frames.
+        The smallest phase, the largest phase, and the number of bins of the longest run,
+        the lowest in phase when two are as long, or None when no bin has enough frames.
     """
     runs = measured_runs(picks)
     if not runs:
@@ -581,12 +582,12 @@ class CoverageRow:
         run_bins: The bins in the run that gives that range.
         thin: Whether the group is too thin to fit a phase dependence: its longest run
             spans less than :data:`MIN_RANGE_DEG` of phase, or it has fewer than 5 frames
-            picked.  :func:`~util.sim_realism.planet_curves.build_curve` pools such a run into
-            one bin.
-        geometry_ok: How many frames of the group pass the geometry and exposure rules, whatever
-            their calibration or epoch.
-        runs: Every run of bins with enough frames, as the smallest phase, the largest phase,
-            and the number of bins.
+            picked.  :func:`~util.sim_realism.planet_curves.build_curve` pools a run that
+            spans less than :data:`MIN_RANGE_DEG` into one bin.
+        geometry_ok: How many frames of the group pass the geometry and exposure rules,
+            whatever their calibration or epoch.
+        runs: Every run of bins with enough frames, as the smallest phase, the largest
+            phase, and the number of bins.
         left_out: The count of frames left out, by reason.
     """
 
@@ -617,15 +618,15 @@ def coverage_table(
     dict[tuple[str, str, str, str], list[PlanetFrame]],
     dict[tuple[str, str, str, str], list[dict[str, Any]]],
 ]:
-    """Group frames by planet, mission, camera, and filter and measure each group's coverage.
+    """Group frames by planet, mission, camera, and filter, and measure their coverage.
 
     Parameters:
         frames: All the frames read for the planets.  A frame listed again under the same
             mission and image identifier is counted once, the first listing.
         windows: The SPICE windows, read from the committed table when None.
-        merge_cameras: Whether the groups ignore the camera, so that one filter's frames of every
-            camera of a mission form one group, as Saturn's curves are measured on frames of
-            both cameras.
+        merge_cameras: Whether the groups ignore the camera, so that one filter's frames
+            of every camera of a mission form one group, as Saturn's curves are measured
+            on frames of both cameras.
 
     Returns:
         The rows, sorted; the picked frames of each group by the group's key
@@ -719,7 +720,7 @@ MISSIONS_BY_BODY = {
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Read the planets' tables, pick the frames, and write the selection, ranked list, and table.
+    """Read the planets' tables, pick the frames, and write the picks, ranks, and table.
 
     Parameters:
         argv: The command-line arguments, ``sys.argv[1:]`` when None.
