@@ -2383,20 +2383,22 @@ The frame selection spaces the frames of a phase bin by the start of each exposu
 PDS3 index gives a Voyager frame's time as the shutter close, so the start is that time
 less the exposure.
 
-The two-pass limb fit leaves a root-mean-square residual of 0.15 to 3.89 pixels (median
-0.93) over the 175 frames of the three planets' curves. In those frames the margin left
-out at the limb is 3.0 to 14.8 pixels (median 3.8). The fit fails when the limb normals
-leave one coordinate of the shift unresolved, as for a limb that crosses the frame in a
-nearly straight arc. Of the 1,136 frames measured, 552 failed the limb fit. Another 21
-raised an error because the kernel set has no pointing of the spacecraft at their time.
-For each of the other 1,115 frames, the kernels give every satellite's position at both
+The two-pass limb fit leaves a root-mean-square residual of 0.15 to 4.48 pixels (median
+0.43) over the 172 frames of the three planets' curves. In those frames the margin left
+out at the limb is 3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It
+fails when the limb normals leave one coordinate of the shift unresolved, as for a limb
+that crosses the frame in a nearly straight arc, and when too little of the lit limb lies
+clear of saturated pixels and the frame's edge. Of the 1,140 frames measured, 493 failed
+the limb fit. Another 21 raised an error because the kernel set has no pointing of the
+spacecraft at their time. For each of the other 1,119 frames, the kernels give every satellite's position at both
 times of the candidate-moon test. A frame's phase is the mean over the pixels kept by its
 fit. For Jupiter's frames it differs from the summary table's phase at the planet's center
 by up to 4.4 degrees.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
-every planet, and ``CH4_JS`` on Jupiter. Uranus's ``CLEAR`` frames were measured, but
-Uranus has no ``CLEAR`` curve, because no phase bin holds 3 of them that meet the frame
+every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
+measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter gives an
+exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that meet the frame
 limits. The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter
 descriptions of the volumes give the center wavelengths of the measured filters as 460,
 480, 400, 585, 615, and 619 nm. Each value is the same for both spacecraft and all four
