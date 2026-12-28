@@ -72,7 +72,7 @@ def _load_builder() -> ModuleType:
 
 
 def test_the_optical_depth_table_runs_at_four_km_over_the_profile_range() -> None:
-    """The table spans the radii both Voyager profiles share, at the profiles' 4 km step."""
+    """The table spans the radii shared by both Voyager profiles, at their 4 km step."""
     profile = load_saturn_tau()
     assert profile.radius_km[0] == 74000.0
     assert profile.radius_km[-1] == 138700.0
@@ -571,7 +571,7 @@ def test_a_ringlet_darker_than_its_sheet_allows_is_drawn_with_no_albedo() -> Non
 
 
 def _coincident_ringlets() -> list[_Band]:
-    """Two ringlets with the same radii, as a dated and an undated copy of one ringlet are."""
+    """Ringlets with the same radii, such as dated and undated copies of one ringlet."""
     return [
         _Band(
             feature={'kind': 'ringlet', 'tau': 0.1},
@@ -984,7 +984,7 @@ def _ring_scene(factors: dict[str, float], offset: tuple[float, float]) -> dict[
 
 
 def test_the_navigators_view_of_a_ring_twin_holds_no_truth() -> None:
-    """The planted offset, the measured factors, and the albedo profile never reach the view."""
+    """The navigator's view is the same for any planted offset and measured factors."""
     first = build_nav_params(parse_scene(_ring_scene({'C': 0.3}, (5.0, -3.0))))
     second = build_nav_params(parse_scene(_ring_scene({'C': 1.7}, (-8.0, 2.0))))
     assert first == second
@@ -1009,15 +1009,15 @@ def test_the_f_ring_and_the_e_ring_are_named() -> None:
 
 
 def test_a_view_of_the_g_ring_alone_lists_it() -> None:
-    """A frame aimed at the G ring, with no radius inside the F ring's limit, lists it."""
+    """A G ring frame that has no radius inside the F ring's limit lists the G ring."""
     lines = undrawn_rings(np.array([166800.0, 167500.0]), drawn=[], reasons={})
     assert lines == ['the G ring (166,000 to 173,000 km)']
 
 
-def test_the_d_ring_and_the_inner_c_ring_are_named() -> None:
+def test_the_d_ring_is_listed() -> None:
     """Radii inside the table's first radius give the D ring's line."""
     lines = undrawn_rings(np.array([70000.0]), drawn=[], reasons={})
-    assert lines == ['the D ring and the C ring below the table (radii under 74,000 km)']
+    assert lines == ['the D ring (66,900 to 74,000 km, where the table starts)']
 
 
 def test_a_view_of_no_ring_names_nothing() -> None:

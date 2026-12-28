@@ -94,7 +94,7 @@ def test_a_region_in_one_radial_bin_is_not_measured() -> None:
     observed, model, radius, clean = _clean_region(2000, 1)
     albedo, _count, reason = fit_region(observed, model, radius, clean)
     assert albedo is None
-    assert reason == 'its clean pixels fill 1 radial bins of 20 km, and 2 are needed'
+    assert reason == 'its clean pixels fill only 1 of the 2 radial bins of 20 km needed'
 
 
 def test_an_isolated_bright_pixel_is_an_outlier_and_a_smooth_ramp_is_not() -> None:
@@ -189,9 +189,9 @@ def _measure(
     pixels clipped as recorded by the frame's raw product are ``clipped``, or None.  The
     drawing without rings is ``without_rings``, or blank sky; the drawing without bodies
     is blank sky, which holds ``sky_level`` everywhere.  A drawing of every region is
-    ``every_rings`` when given, and ``with_rings`` otherwise.  The light time each request
-    for features carries is added to ``light_times`` when it is given.  Each drawing, radius
-    map, and read of the raw clipping is added to ``renders`` when it is given.
+    ``every_rings`` when given, and ``with_rings`` otherwise.  The light time carried by
+    each request for features is added to ``light_times`` when it is given.  Each drawing,
+    radius map, and read of the raw clipping is added to ``renders`` when it is given.
     """
     rows, cols = real.shape
     radius = np.broadcast_to(
@@ -551,7 +551,7 @@ def test_the_second_pass_reads_the_sky_away_from_an_omitted_region(
 def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A region measured with every region drawn, and not without the others, has a reason."""
+    """A region refused in the second pass is dropped with its reason."""
     passes: list[tuple[str, ...]] = []
 
     def fit(*_a: Any, **_kw: Any) -> tuple[RingBrightness, tuple[str, ...]]:

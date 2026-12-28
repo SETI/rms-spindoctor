@@ -207,7 +207,7 @@ def test_a_ring_system_off_the_optical_axis_keeps_the_stated_phase_for_its_photo
     seen: list[dict[str, Any]] = []
 
     def spy(*args: Any, **keys: Any) -> Any:
-        """Record the phase angles the ring renderer is given."""
+        """Record the phase angles passed to the ring renderer."""
         seen.append(keys)
         return render_ring_system(*args, **keys)
 
@@ -229,7 +229,7 @@ def test_a_perspective_ring_system_takes_the_stated_sun(
     seen: list[dict[str, Any]] = []
 
     def spy(*args: Any, **keys: Any) -> Any:
-        """Record the Sun angles the ring renderer is given."""
+        """Record the Sun angles passed to the ring renderer."""
         seen.append(keys)
         return render_ring_system(*args, **keys)
 

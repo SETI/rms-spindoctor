@@ -54,9 +54,7 @@ _PLANTED_OFFSET = (5.0, -3.0)
 # camera (step 2's measurement), and the navigator's star fit adds its own noise on a
 # noiseless frame well below that, so the planted offset must be recovered within 0.1 px.
 _RECOVERY_TOLERANCE_PX = 0.1
-#: How far, in pixels, a ring twin's navigated offset may lie from the planted one.  Ring
-#: edges recover the offset less exactly than stars, since the catalog's edges are fitted
-#: to about a km.
+#: How far, in pixels, a ring twin's navigated offset may lie from the planted one.
 _RING_RECOVERY_TOLERANCE_PX = 1.0
 
 
@@ -831,8 +829,8 @@ def test_the_ring_planes_light_time_is_its_range_over_the_speed_of_light(
 
 #: The radii of the Encke gap's edges, from the navigator's ring catalog, in km.
 _ENCKE_EDGES_KM = (133423.23793, 133744.84)
-#: How far a catalog edge the twin draws may lie from the production ring model's, in
-#: pixels.  Set before the first measurement.
+#: How far a catalog edge drawn by the twin may lie from the production ring model's, in
+#: pixels.
 _EDGE_PLACEMENT_TOLERANCE_PX = 0.1
 
 
@@ -891,7 +889,9 @@ def _edge_residuals_px(
     moves outward, and the row does not measure where the edge was drawn.  A row is
     therefore dropped, and counted in ``clipped``, when a pixel near the edge reaches
     ``clip_level``.  That array has the image's dimensions and holds the value read by a
-    clipped pixel.  On a bright Keeler outer edge, clipping moves the crossing by +0.4 px.
+    clipped pixel.  On the outer edge of the Keeler gap of ``N1492091163``, drawn at a
+    factor of 1, every row clips, and the clip moves the median crossing outward by
+    0.41 px.
     """
     gradient = np.gradient(radius_km, axis=axis)
     residuals: list[float] = []
@@ -1023,11 +1023,10 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
 def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame() -> None:
-    """On a frame 57 km per pixel across, a flat sheet puts both edges within 0.1 px.
+    """On a frame 51 km per pixel across, a flat sheet puts both edges within 0.1 px.
 
     The sheet is one level, so the table's own structure beside the gap does not move the
-    edge the measurement reads.  The frame is ``N1747232897``, the main rings in view
-    whole.
+    measured edge.  The frame is ``N1747232897``, which shows all of the main rings.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
@@ -1258,7 +1257,10 @@ def _stub_saturn_twin(
 def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With no ring drawn, Saturn keeps its observed body entry and the scene has no rings."""
+    """When the twin does not draw any ring, Saturn keeps its observed body entry.
+
+    The scene then has no ring system.
+    """
     obs = _stub_saturn_twin(monkeypatch)
     scene = build_twin_scene(
         obs,  # type: ignore[arg-type]
@@ -1290,7 +1292,10 @@ def test_a_ring_twins_orbits_turn_to_the_lights_departure_from_the_rings(
 def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A view of 74,500 to 81,500 km whose sunlight crosses near 91,000 km keeps that depth."""
+    """A view of 74,500 to 81,500 km keeps the table's depth near 91,000 km.
+
+    The sunlight reaching the planet crosses the rings there.
+    """
     obs = _stub_saturn_twin(
         monkeypatch, view_km=(74500.0, 81500.0), shadow_km=(90900.0, 91000.0, 91100.0)
     )

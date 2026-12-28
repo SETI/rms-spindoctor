@@ -1216,7 +1216,10 @@ def test_a_full_frame_at_95_electrons_per_dn_saturates_at_its_raw_full_well(
 
 
 def test_a_calibrated_frame_has_the_raw_cameras_level_and_none_of_its_own() -> None:
-    """The calibrated block states no level; the raw camera's at 95 e/DN is 1500 DN."""
+    """The calibrated block does not state a level.
+
+    The raw camera's level at 95 e/DN is 1500 DN.
+    """
     obs = _calibrated_obs(gain_mode=1)
     assert obs.saturation_level() is None
     assert obs.raw_saturation_level() == 1500.0
@@ -1225,7 +1228,7 @@ def test_a_calibrated_frame_has_the_raw_cameras_level_and_none_of_its_own() -> N
 def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_warns(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Holdings with only the calibrated tree give no mask and one warning."""
+    """Without the raw tree in the holdings, the mask is None and one warning is logged."""
 
     def vicar_image(path: Any) -> Any:
         raise FileNotFoundError(f'File does not exist: {path}')
