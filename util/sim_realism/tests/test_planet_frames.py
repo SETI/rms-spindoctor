@@ -25,6 +25,7 @@ from util.sim_realism.disc_masks import (
     backplane_mask,
     moon_candidates,
     moon_masks,
+    moon_radius_km,
 )
 from util.sim_realism.disc_profile import DiscPixels, LimbShift
 from util.sim_realism.planet_curves import CurveFrame, build_curve, curve_record, group_record
@@ -1260,7 +1261,10 @@ def test_another_value_error_of_the_observation_class_is_not_hidden(
 def _fake_spice(
     monkeypatch: pytest.MonkeyPatch, positions: dict[tuple[str, str], tuple[float, float, float]]
 ) -> None:
-    """Make ``cspyce.spkpos`` return positions by target and observer, refusing others."""
+    """Make ``cspyce.spkpos`` return positions by target and observer, refusing others.
+
+    The kernels give every moon radii of 30, 25, and 20 km.
+    """
     import cspyce
     import oops  # noqa: F401  (its first import builds cspyce aliases, which need the real spkpos)
 
@@ -1271,6 +1275,7 @@ def _fake_spice(
             raise RuntimeError(f'no kernel data for {target}') from None
 
     monkeypatch.setattr(cspyce, 'spkpos', spkpos)
+    monkeypatch.setattr(cspyce, 'bodvrd', lambda _body, _item: np.array((30.0, 25.0, 20.0)))
 
 
 _PLANET = ('JUPITER', 'VOYAGER 1')
@@ -1326,6 +1331,33 @@ def test_a_moon_between_the_sun_and_the_planet_is_a_shadow_candidate(
     )
     _, shadow = moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0)
     assert shadow == ['IO']
+
+
+def test_a_moon_is_tested_at_its_own_radius(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ganymede, 2,631.2 km in radius, shadows the disc 2,615 km beyond the planet's edge."""
+    _fake_spice(
+        monkeypatch,
+        {
+            _PLANET: (1e6, 0, 0),
+            _SUN: (-1e8, 0, 0),
+            ('GANYMEDE', 'JUPITER'): (-4e5, 71492.0 + 2615.0, 0),
+        },
+    )
+    _, shadow = moon_candidates(0.0, 'JUPITER', 'VOYAGER 1', 71492.0)
+    assert shadow == ['GANYMEDE']
+
+
+def test_a_moons_radius_is_the_largest_of_its_table_radii() -> None:
+    """Io's table radii are 1,829.4, 1,819.4, and 1,815.7 km."""
+    assert moon_radius_km('IO') == pytest.approx(1829.4)
+
+
+def test_a_moon_without_table_radii_takes_the_kernels_largest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Metis has no radii in the body-shape table, so the kernels' 30 km is taken."""
+    _fake_spice(monkeypatch, {})
+    assert moon_radius_km('METIS') == pytest.approx(30.0)
 
 
 def test_a_moon_missing_from_the_kernels_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:

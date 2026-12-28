@@ -27,9 +27,28 @@ __all__ = [
     'backplane_mask',
     'moon_candidates',
     'moon_masks',
+    'moon_radius_km',
 ]
 
-_MOON_RADIUS_KM = 2600.0
+
+def moon_radius_km(moon: str) -> float:
+    """The largest radius of a moon's ellipsoid, in km.
+
+    The radii are the body-shape table's (``sky.bodies.shape``).  A moon whose entry lacks
+    radii takes them from the kernels' ``RADII``, the shape its backplane uses.
+
+    Parameters:
+        moon: The moon's SPICE name.
+
+    Returns:
+        The largest of the three radii.
+    """
+    entry = DEFAULT_CONFIG.sky.bodies.shape.get(moon)
+    if entry is not None and entry.radii_km is not None:
+        return float(max(entry.radii_km))
+    import cspyce
+
+    return float(max(cspyce.bodvrd(moon, 'RADII')))
 
 
 def moon_candidates(
@@ -37,15 +56,15 @@ def moon_candidates(
 ) -> tuple[list[str], list[str]]:
     """Moons that could cover a planet's disc, and moons whose shadow could fall on it.
 
-    The test is conservative: a moon of any size is taken as 2,600 km in radius.  A moon
-    is a front candidate when it is nearer the camera than the planet and within the
-    planet's angular radius plus its own.  It is a shadow candidate when it is on the Sun
-    side of the planet and its distance from the planet-Sun axis is less than the planet's
-    radius plus its own.  The moons are the planet's configured satellites.  The front
-    test uses the arrival time of the frame's light, and the shadow test the departure
-    time of the planet's light, one light time earlier.  The two tests look up the moon
-    separately, so a moon whose position is missing from the kernels at one of the two
-    times is tested at the other.
+    Each moon is taken at its largest radius (:func:`moon_radius_km`).  A moon is a front
+    candidate when it is nearer the camera than the planet and within the planet's angular
+    radius plus its own.  It is a shadow candidate when it is on the Sun side of the planet
+    and its distance from the planet-Sun axis is less than the planet's radius plus its
+    own.  The moons are the planet's configured satellites.  The front test uses the
+    arrival time of the frame's light, and the shadow test the departure time of the
+    planet's light, one light time earlier.  The two tests look up the moon separately, so
+    a moon whose position is missing from the kernels at one of the two times is tested at
+    the other.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
@@ -74,19 +93,22 @@ def moon_candidates(
             rel, _ = cspyce.spkpos(moon, shadow_et, 'J2000', 'LT+S', body)
         except Exception:
             rel = None
+        if pos is None and rel is None:
+            continue
+        moon_km = moon_radius_km(moon)
         if pos is not None:
             distance = float(np.linalg.norm(pos))
             cosine = float(np.dot(pos, planet) / (distance * planet_range))
             angle = math.acos(min(1.0, cosine))
             reach = math.asin(min(1.0, radius_km / planet_range)) + math.asin(
-                min(1.0, _MOON_RADIUS_KM / distance)
+                min(1.0, moon_km / distance)
             )
             if distance < planet_range and angle < reach + 0.01:
                 front.append(moon)
         if rel is not None:
             along = float(np.dot(rel, sun))
             across = float(np.linalg.norm(np.asarray(rel) - along * sun))
-            if along > 0 and across < radius_km + _MOON_RADIUS_KM:
+            if along > 0 and across < radius_km + moon_km:
                 shadow.append(moon)
     return front, shadow
 
