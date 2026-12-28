@@ -72,14 +72,15 @@ grows, about ``1 - 1 / (3 M)``).  The noise floor is the median of the power in 
 band (``REF_BAND``, leaving out the neighborhoods of the 8-pixel line and its second harmonic)
 divided by ``g(M)`` (:func:`averaged_power_median_fraction`).  The amplitude at the line is
 ``sqrt(peak power - floor)`` for the peak inside ``LINE_BAND`` and the upper bound is
-``sqrt(E + 2 s)``, where ``E = max(peak power - floor, 0)`` and ``s = sqrt((F^2 + 2 F E) / M)`` is the
-standard deviation of a mean of M strip powers at a line of power E over a noise floor F (the
-noise alone gives ``F^2``, and its beat with the line ``2 F E``).  A second, coherent, estimate
-averages the complex coefficients over all strips first, which keeps a line whose phase is fixed
-to the detector's columns and cancels one of random phase.  Each strip starts at its own raw
-column ``x0``, so its coefficient at frequency f is first turned back by ``exp(-2 pi i f x0)``,
-which puts every strip's phase on the frame's column grid.  The power of that mean is again a
-single exponential variable, so its floor is its reference median divided by ln 2.
+``sqrt(E + 2 s)``, where ``E = max(peak power - floor, 0)`` and ``s = sqrt((F^2 + 2 F E) / M)``
+is the standard deviation of a mean of M strip powers at a line of power E over a noise floor
+F (the noise alone gives ``F^2``, and its beat with the line ``2 F E``).  A second, coherent,
+estimate averages the complex coefficients over all strips first, which keeps a line whose
+phase is fixed to the detector's columns and cancels one of random phase.  Each strip starts
+at its own raw column ``x0``, so its coefficient at frequency f is first turned back by
+``exp(-2 pi i f x0)``, which puts every strip's phase on the frame's column grid.  The power
+of that mean is again a single exponential variable, so its floor is its reference median
+divided by ln 2.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``):
 
