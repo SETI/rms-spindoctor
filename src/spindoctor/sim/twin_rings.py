@@ -724,7 +724,7 @@ def _read_bands(
     tau: NDArrayFloatType,
     albedo: NDArrayFloatType,
     bands: list[_Band],
-) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, list[tuple[float, float, float]]]:
+) -> tuple[NDArrayFloatType, NDArrayFloatType, NDArrayFloatType, list[_Shoulder]]:
     """Give each band its optical depth, and the table its sheet under each cluster of bands.
 
     A cluster is a span where the bands' windows overlap.  Inside each cluster, the table

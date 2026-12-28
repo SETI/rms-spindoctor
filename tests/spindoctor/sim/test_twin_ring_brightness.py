@@ -374,6 +374,7 @@ def test_a_twin_clips_where_the_model_does() -> None:
     )  # fmt: skip
     twin = SimpleNamespace(is_sim_twin=True, saturation_level=lambda: 4095.0)
     _model, real = _clip_levels(twin, detector, (1, 2))  # type: ignore[arg-type]
+    assert real is not None
     np.testing.assert_allclose(real, np.full((1, 2), 99.9))
 
 

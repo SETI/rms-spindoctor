@@ -672,7 +672,7 @@ def test_a_ringlet_raised_in_the_view_keeps_its_depth() -> None:
             time=3.0e8, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
             config=DEFAULT_CONFIG, height_shift=height_shift,
         )  # fmt: skip
-        return next(f['tau'] for f in rings.features if f['name'] == 'STRANGE_RINGLET')
+        return float(next(f['tau'] for f in rings.features if f['name'] == 'STRANGE_RINGLET'))
 
     assert depth(plane.height_shift()) == pytest.approx(depth((0.0, 0.0)), rel=1e-9)
 
