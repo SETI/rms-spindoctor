@@ -150,10 +150,11 @@ MEASUREMENT_RULE = (
 
 ``util/sim_realism/realism_results/planet_curves.json`` holds one
 :func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
-planet and filter (the Voyager ISS filters, and ``PANCHROMATIC`` for LORRI).  Each record
-lists the frames attempted and the frames measured.  For a curve it lists the frame
-identifiers, from which the committed coefficients can be rebuilt.  For a group without a
-curve it gives the reason.
+planet and filter (the Voyager ISS filters, ``PANCHROMATIC`` for LORRI, and the Cassini ISS
+camera and filter combination, such as ``ISSNA CL1+GRN``).  Each record lists the frames
+attempted and the frames measured.  For a curve it lists the frame identifiers, from which
+the committed coefficients can be rebuilt.  For a group without a curve it gives the
+reason.
 """
 
 MIN_RANGE_DEG = 15.0
@@ -298,8 +299,8 @@ def spice_windows() -> dict[str, list[tuple[datetime, datetime]]]:
     """The usable epochs of each mission's SPICE kernels, from the committed table.
 
     Returns:
-        The windows by mission key.  A mission that has no entry (Galileo SSI) has no
-        window, and its frames are not left out for their epoch.
+        The windows by mission key.  A mission that has no entry has no window, and its
+        frames are not left out for their epoch.
     """
     raw = json.loads(_COVERAGE_FILE.read_text())['windows']
     return {

@@ -48,7 +48,7 @@ from util.sim_realism.planet_frames import (
     spice_windows,
     unusable_reason,
 )
-from util.sim_realism.planet_frames_cassini import read_cassini_frames
+from util.sim_realism.planet_frames_cassini import measure_cassini_frame, read_cassini_frames
 from util.sim_realism.planet_frames_galileo import read_galileo_frames
 from util.sim_realism.planet_frames_newhorizons import measure_lorri_frame, read_lorri_frames
 from util.sim_realism.planet_frames_voyager import (
@@ -134,7 +134,7 @@ def test_a_frame_with_reversed_incidence_suits_no_class() -> None:
 
 
 def test_a_mission_with_no_window_is_never_left_out_for_its_epoch() -> None:
-    """Galileo SSI has no window, so every time passes."""
+    """Galileo SSI has no entry in these windows, so every time passes."""
     assert epoch_in_windows('GOSSI', '1990-01-01T00:00:00', _WINDOWS)
 
 
@@ -155,9 +155,9 @@ def test_a_frame_with_no_time_is_left_out_when_its_mission_has_a_window() -> Non
     assert not epoch_in_windows('VGISS', '', _WINDOWS)
 
 
-def test_the_committed_windows_exclude_the_cassini_jupiter_flyby() -> None:
-    """The Cassini window starts at the Saturn tour, after the 2000 flyby."""
-    assert not epoch_in_windows('COISS', '2000-12-30T00:00:00', spice_windows())
+def test_the_committed_windows_include_the_cassini_jupiter_flyby() -> None:
+    """The Cassini window holds the closest approach to Jupiter, 2000 December 30."""
+    assert epoch_in_windows('COISS', '2000-12-30T00:00:00', spice_windows())
 
 
 def test_the_committed_windows_include_the_new_horizons_jupiter_flyby() -> None:
@@ -525,6 +525,7 @@ def test_a_cassini_frame_reads_its_filter_pair_and_a_calendar_time(
     assert [f.filter_name for f in frames] == ['CL1+GRN']
     assert frames[0].exposure_s == pytest.approx(0.02)
     assert frames[0].time.startswith('2000-10-01T08:43:15')
+    assert frames[0].product == 'COISS_1xxx/COISS_1001/data/1_2/W100_1.IMG'
 
 
 def test_a_cassini_frame_without_a_start_time_has_an_empty_time(
@@ -976,7 +977,7 @@ def test_a_voyager_pixel_at_the_missing_data_marker_is_passed_as_missing(
     monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
     monkeypatch.setattr(vicar, 'VicarImage', RawImage)
     monkeypatch.setattr(voyager_module, 'moon_candidates', lambda *_a: ([], []))
-    monkeypatch.setattr(voyager_module.np, 'loadtxt', lambda *_a, **_k: None)
+    monkeypatch.setattr(np, 'loadtxt', lambda *_a, **_k: None)
     monkeypatch.setattr(
         voyager_module, 'saturation_on_geomed_grid', lambda *_a: np.zeros(shape, dtype=bool)
     )
@@ -1734,6 +1735,133 @@ def test_a_lorri_frame_whose_candidate_moon_mask_fails_is_rejected(
     assert 'iof' not in seen
 
 
+def _measure_cassini(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    conversion: str = '12BIT',
+    raw: np.ndarray | None = None,
+    calibrated: np.ndarray | None = None,
+    moon_failure: bool = False,
+) -> tuple[Any, dict[str, Any]]:
+    """Measure a 5 by 5 Cassini stand-in frame and record the selection's input.
+
+    Parameters:
+        monkeypatch: The fixture that installs the stand-ins.
+        conversion: The label's ``DATA_CONVERSION_TYPE``.
+        raw: The raw product's values, all 100 when None.
+        calibrated: The calibrated product's I/F, all 0.5 when None.
+        moon_failure: Whether Io is a front candidate whose mask raises.
+    """
+    import oops.backplane
+
+    shape = (5, 5)
+    block = SimpleNamespace(noise=SimpleNamespace(marker=lambda: 0.0))
+    seen: dict[str, Any] = {'paths': []}
+
+    def from_file(path: str) -> Any:
+        seen['paths'].append(path)
+        if path.endswith('_CALIB.IMG'):
+            data = np.full(shape, 0.5) if calibrated is None else calibrated
+            return SimpleNamespace(
+                data=data, midtime=0.0, inst_config=block, dict={'DATA_CONVERSION_TYPE': conversion}
+            )
+        return SimpleNamespace(data=np.full(shape, 100) if raw is None else raw)
+
+    class Backplane(_MoonBackplane):
+        def __init__(self, _obs: Any) -> None:
+            super().__init__({'IO': None})
+
+        def incidence_angle(self, _body: str) -> np.ndarray:
+            return np.full(shape, 0.5)
+
+        emission_angle = phase_angle = incidence_angle
+
+        def where_intercepted(self, moon: str) -> np.ndarray:
+            if moon == 'JUPITER':
+                return np.ones(shape, dtype=bool)
+            return super().where_intercepted(moon)
+
+    def candidates(_et: float, _body: str, observer: str, _radius: float) -> Any:
+        seen['observer'] = observer
+        return (['IO'] if moon_failure else []), []
+
+    def select(iof: np.ndarray, _disc: Any, _geometry: Any, **masks: Any) -> str:
+        seen['iof'] = iof
+        seen.update(masks)
+        return 'pixels'
+
+    monkeypatch.setattr('spindoctor.obs.ObsCassiniISS.from_file', staticmethod(from_file))
+    monkeypatch.setattr(oops.backplane, 'Backplane', Backplane)
+    monkeypatch.setattr(cassini_module, 'moon_candidates', candidates)
+    monkeypatch.setattr(cassini_module, 'locate_disc_pixels', select)
+    frame = _frame(
+        mission='COISS',
+        camera='ISSNA',
+        filter_name='CL1+GRN',
+        product='COISS_1xxx/COISS_1004/data/1_2/N100_1.IMG',
+    )
+    return measure_cassini_frame(frame, Path('/holdings/volumes')), seen
+
+
+def test_a_cassini_frame_is_read_from_its_calibrated_product(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The calibrated product lies in the tree beside the volumes, with ``_CALIB`` added."""
+    result, seen = _measure_cassini(monkeypatch)
+    product = 'COISS_1xxx/COISS_1004/data/1_2/N100_1_CALIB.IMG'
+    assert seen['paths'][0] == f'/holdings/calibrated/{product}'
+    assert seen['iof'] == pytest.approx(np.full((5, 5), 0.5))
+    assert result.pixels == 'pixels'
+
+
+def test_a_cassini_frames_moons_are_looked_up_from_cassini(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The candidate moons are found from the spacecraft's SPICE name."""
+    _, seen = _measure_cassini(monkeypatch)
+    assert seen['observer'] == 'CASSINI'
+
+
+def test_a_cassini_pixel_near_the_8_bit_full_scale_is_masked_with_its_neighbors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A raw value of 254 in a ``TABLE`` frame masks the pixel and its four neighbors."""
+    raw = np.full((5, 5), 100)
+    raw[2, 2] = 254
+    _, seen = _measure_cassini(monkeypatch, conversion='TABLE', raw=raw)
+    assert np.argwhere(seen['saturated']).tolist() == [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
+
+
+def test_a_cassini_pixel_below_the_12_bit_limit_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A raw value of 3999 in a ``12BIT`` frame is not saturated."""
+    raw = np.full((5, 5), 100)
+    raw[2, 2] = 3999
+    _, seen = _measure_cassini(monkeypatch, conversion='12BIT', raw=raw)
+    assert not seen['saturated'].any()
+
+
+def test_a_cassini_pixel_at_the_missing_data_marker_is_passed_as_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A calibrated pixel at the camera block's marker, 0, is the one pixel marked missing."""
+    calibrated = np.full((5, 5), 0.5)
+    calibrated[1, 3] = 0.0
+    _, seen = _measure_cassini(monkeypatch, calibrated=calibrated)
+    assert np.argwhere(seen['missing']).tolist() == [[1, 3]]
+
+
+def test_a_cassini_frame_whose_candidate_moon_mask_fails_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A raising front mask gives ``moon_mask_failed`` and lists the moon."""
+    result, seen = _measure_cassini(monkeypatch, moon_failure=True)
+    assert result.reason == 'moon_mask_failed'
+    assert result.moons_failed == ('front IO',)
+    assert 'iof' not in seen
+
+
 _CURVES_RECORD = Path(__file__).parents[1] / 'realism_results' / 'planet_curves.json'
 
 
@@ -1748,7 +1876,9 @@ def test_every_frame_of_a_committed_curve_lies_in_its_published_range(body: str)
 
     record = json.loads(_CURVES_RECORD.read_text())
     measured = [value for key, value in record.items() if key.startswith(f'{body}|')]
-    for curve in DEFAULT_CONFIG.sky.bodies.albedo[body].minnaert_curves:
+    curves = DEFAULT_CONFIG.sky.bodies.albedo[body].minnaert_curves
+    assert curves is not None
+    for curve in curves:
         published = [
             (item.phase_min_deg, item.phase_max_deg, item.normal_albedo, item.frames)
             for item in curve.bins

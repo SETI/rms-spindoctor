@@ -1,11 +1,12 @@
 """Mask the moons in front of a planet's disc and their shadows, for any mission's frames.
 
-The mission readers that measure a planet's disc (``planet_frames_voyager`` and
-``planet_frames_newhorizons``) share these steps.  :func:`moon_candidates` finds the moons
-that could cover the disc or shadow it, :func:`moon_masks` turns them into pixel masks
-from the observation's backplane, and :class:`DiscMeasurement` is what each reader returns
-for one frame.  :func:`backplane_mask` and :func:`backplane_degrees` read a backplane's
-values as plain arrays with their masks kept.
+The mission readers that measure a planet's disc (``planet_frames_cassini``,
+``planet_frames_voyager``, and ``planet_frames_newhorizons``) share these steps.
+:func:`moon_candidates` finds the moons that could cover the disc or shadow it,
+:func:`moon_masks` turns them into pixel masks from the observation's backplane, and
+:class:`DiscMeasurement` is what each reader returns for one frame.
+:func:`backplane_mask` and :func:`backplane_degrees` read a backplane's values as plain
+arrays with their masks kept.
 """
 
 from __future__ import annotations

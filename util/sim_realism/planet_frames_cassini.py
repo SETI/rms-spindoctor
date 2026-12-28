@@ -1,10 +1,15 @@
-"""Read Cassini ISS frames of a giant planet from the PDS3 metadata tables.
+"""Read and measure Cassini ISS frames of a giant planet from the PDS3 holdings.
 
 Cassini imaged Jupiter on its flyby, and the narrow-angle and wide-angle cameras returned
 1,024 by 1,024 pixel frames in full-frame mode.  The cruise volumes ``COISS_1001`` to
 ``COISS_1007`` hold those frames, from 2000 October to 2002 May, each with a Jupiter
 summary table beside its PDS3 index.  The archive carries a calibrated product of every
-frame under ``calibrated/``.
+frame in its ``calibrated`` tree, beside the ``volumes`` tree, under the same path with
+``_CALIB`` added to the file name.  The calibrated product is in I/F, made by CISSCAL.
+
+:func:`measure_cassini_frame` reads the calibrated product through ``ObsCassiniISS``.  It
+takes the saturated pixels from the raw product, whose values are 8-bit when the label's
+``DATA_CONVERSION_TYPE`` is ``TABLE`` or ``8LSB`` and 12-bit when it is ``12BIT``.
 """
 
 from __future__ import annotations
@@ -15,12 +20,29 @@ from typing import Any
 
 import numpy as np
 from filecache import FCPath
+from scipy.ndimage import binary_dilation
+from util.sim_realism.disc_masks import (
+    DiscMeasurement,
+    backplane_degrees,
+    backplane_mask,
+    moon_candidates,
+    moon_masks,
+)
+from util.sim_realism.disc_profile import locate_disc_pixels
 from util.sim_realism.planet_frames import EQUATORIAL_RADIUS_KM, PlanetFrame, read_table
 
-__all__ = ['read_cassini_frames']
+from spindoctor.support.image_class import missing_data_marker, missing_data_mask
 
+__all__ = ['measure_cassini_frame', 'read_cassini_frames']
+
+_VOLUME_SET = 'COISS_1xxx'
 _VOLUMES = [f'COISS_{number}' for number in range(1001, 1008)]
 _FRAME_PX = 1024
+_OBSERVER = 'CASSINI'
+# The raw value from which a pixel counts as saturated, by the label's data conversion:
+# within one step of the 8-bit full scale, or within 95 DN of the 12-bit one, as in the
+# Cassini frames of Saturn's curves.
+_SATURATED_DN = {'TABLE': 254, '8LSB': 254, '12BIT': 4000}
 _INDEX_COLUMNS = [
     'FILE_SPECIFICATION_NAME',
     'INSTRUMENT_ID',
@@ -62,11 +84,11 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         One frame for each full frame listed by the summary table with valid geometry.
         The filter is the filters of the two wheels joined by ``+``.  The frame's
         calibration is ``'iof_product'`` because the archive's calibrated product is in
-        I/F.
+        I/F.  Its ``product`` is the raw image's path under the ``volumes`` directory.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:
-        directory = FCPath(metadata_root) / 'COISS_1xxx' / volume
+        directory = FCPath(metadata_root) / _VOLUME_SET / volume
         label = directory / f'{volume}_{body.lower()}_summary.lbl'
         if not label.exists():
             continue
@@ -79,6 +101,7 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
             if str(iv['INSTRUMENT_MODE_ID'][row]).strip() != 'FULL':
                 continue
             info[_stem(spec)] = {
+                'product': f'{_VOLUME_SET}/{volume}/' + str(spec).strip().replace('.LBL', '.IMG'),
                 'camera': str(iv['INSTRUMENT_ID'][row]).strip(),
                 'filter': '+'.join(str(x).strip() for x in iv['FILTER_NAME'][row]),
                 'time': '' if im['START_TIME'][row] else _iso(str(iv['START_TIME'][row]).strip()),
@@ -116,6 +139,70 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
                     min_emission_deg=float(values['MINIMUM_EMISSION_ANGLE'][row]),
                     max_emission_deg=float(values['MAXIMUM_EMISSION_ANGLE'][row]),
                     calibration='iof_product',
+                    product=got['product'],
                 )
             )
     return out
+
+
+def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
+    """Load a Cassini frame, mask it, and select the pixels of its Minnaert fit.
+
+    The frame's calibrated product, in I/F, is read through ``ObsCassiniISS``.  The
+    planet's disc, incidence, emission, and phase come from the observation's backplanes.
+    Pixels are masked where a moon could cover the disc or shadow it, and where the raw
+    product is at the camera's full scale (:data:`_SATURATED_DN`, dilated by one pixel).
+    The pixels at the camera block's missing-data marker, 0 in the calibrated product, are
+    passed to the measurement as missing.
+
+    Parameters:
+        frame: The frame, with its ``product`` path.
+        volumes: The PDS3 ``volumes`` directory.  The calibrated tree is its sibling.
+
+    Returns:
+        The measurement, with ``reason`` ``'moon_mask_failed'`` when the mask of a
+        candidate moon cannot be calculated.
+    """
+    from oops.backplane import Backplane
+
+    from spindoctor.obs import ObsCassiniISS
+
+    raw_path = volumes / frame.product
+    calib_path = volumes.parent / 'calibrated' / frame.product.replace('.IMG', '_CALIB.IMG')
+    obs = ObsCassiniISS.from_file(str(calib_path))
+    iof = np.asarray(obs.data, dtype=float)
+    backplane = Backplane(obs)
+    body = frame.body
+    inc = backplane_degrees(backplane.incidence_angle(body))
+    em = backplane_degrees(backplane.emission_angle(body))
+    phase = backplane_degrees(backplane.phase_angle(body))
+    disc = backplane_mask(backplane.where_intercepted(body))
+    front, shadow = moon_candidates(float(obs.midtime), body, _OBSERVER, EQUATORIAL_RADIUS_KM[body])
+    hidden, shadowed, failed = moon_masks(backplane, body, front, shadow, disc.shape)
+    if failed:
+        return DiscMeasurement(
+            reason='moon_mask_failed',
+            if_scale=1.0,
+            moons_front=tuple(front),
+            moons_shadow=tuple(shadow),
+            moons_failed=tuple(failed),
+        )
+    raw = ObsCassiniISS.from_file(str(raw_path))
+    limit = _SATURATED_DN[str(obs.dict['DATA_CONVERSION_TYPE']).strip()]
+    saturated = binary_dilation(np.asarray(raw.data) >= limit, iterations=1)
+    pixels = locate_disc_pixels(
+        iof,
+        disc,
+        (inc, em, phase),
+        hidden=hidden,
+        shadowed=shadowed,
+        saturated=saturated,
+        missing=missing_data_mask(iof, missing_data_marker(obs.inst_config)),
+    )
+    return DiscMeasurement(
+        reason=None,
+        pixels=pixels,
+        if_scale=1.0,
+        moons_front=tuple(front),
+        moons_shadow=tuple(shadow),
+    )
