@@ -540,7 +540,7 @@ def limb_shift(
     the lit disc along the normal is shallower than the inner window, that window would
     lie on the night side.  The inner level is then the brightest sample between the limb
     and the window's deep end.  The image's crescent need only overlap that span, so a
-    crescent thinner than the window, or than the pointing error, still gives a level.
+    crescent thinner than the window, or than the pointing error, gives a level too.
 
     Parameters:
         iof: The image.
