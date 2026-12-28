@@ -145,9 +145,9 @@ def apply_reseau_scars(
     edge shows a smooth patch there.  A table longer than ``mark_count`` is thinned
     evenly to that many marks.  The truth record counts the discs that cover at least one
     pixel of the frame.  On a calibrated frame a valid pixel that the smoothing puts
-    exactly on the marker (by underflow, on a sky at the smallest float above it, or by
-    the cancellation of signed values) moves to the next float above it.  A mode that does
-    not fire is a no-op.
+    exactly on the marker (by underflow when the sky lies at the smallest float above the
+    marker, or by the cancellation of signed values) moves to the next float above it.  A
+    mode that does not fire is a no-op.
 
     Parameters:
         signal: The image, modified in place: DN, or I/F on a calibrated frame.
@@ -156,8 +156,8 @@ def apply_reseau_scars(
         rng: The mode's seeded generator (for the activation draw).
         ctx: The stage's shared context, which records whether the frame is on its
             camera's raw grid.  There the table's raw columns give the marks' positions.
-            Its calibration is set on a calibrated frame, and its marker is the one the
-            smoothed pixels are kept off.
+            Its calibration is set on a calibrated frame, and the smoothed valid pixels are
+            kept off its marker.
 
     Returns:
         The realized scar geometry for the truth record.

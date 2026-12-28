@@ -29,9 +29,9 @@ of transmission:
    act on the product grid, and line garble and pixel spikes write only to covered pixels.
 
 On a calibrated frame no valid pixel holds the marker.  Compression, the reseau scars, and
-despike each recompute valid pixels, and each moves a valid pixel it puts exactly on the
-marker to the next float above it, as the detector's calibration inverse does.  The reseau
-smoothing can land on the marker by underflow, on a sky at the smallest float above it.
+despike each recompute valid pixels, and each moves a valid pixel put exactly on the marker
+to the next float above it, as the detector's calibration inverse does.  The reseau smoothing
+can land on the marker by underflow when the sky lies at the smallest float above it.
 
 After the loop come the missing-data markers: the generic per-pixel
 ``detector.missing_data_rate`` dropout knob (a worst-case stress knob, not an
