@@ -218,6 +218,29 @@ def test_a_faint_band_in_many_strips_stands_above_the_averaged_floor() -> None:
     assert summary['amplitude_upper_bound_dn'] > 0.012
 
 
+def test_the_bound_carries_the_scatter_a_detected_band_adds() -> None:
+    """The bound's sigma matches the scatter of the peak power at a band 1.6 times the floor.
+
+    A line of power E over a floor F gives each strip a power of variance F^2 + 2 F E; the
+    noise-only F^2 understates the sigma there by about a third.
+    """
+    rng = np.random.default_rng(7)
+    columns = np.arange(RUN_PATCHES * PATCH_PX)
+    peaks, sigmas = [], []
+    for _ in range(200):
+        profiles = [
+            0.0169 * np.cos(2 * np.pi * columns / 8.0 + rng.uniform(0, 2 * np.pi))
+            + 0.8 / np.sqrt(PATCH_PX) * rng.normal(size=columns.size)
+            for _ in range(50)
+        ]
+        summary = banding_summary(profiles, _columns(50))
+        floor = summary['noise_floor_amplitude_dn'] ** 2
+        excess = summary['amplitude_dn'] ** 2
+        peaks.append(summary['peak_power_over_floor'] * floor)
+        sigmas.append((summary['amplitude_upper_bound_dn'] ** 2 - excess) / 2.0)
+    assert float(np.median(sigmas)) == pytest.approx(float(np.std(peaks)), rel=0.1)
+
+
 def test_the_floor_of_an_averaged_spectrum_is_the_gamma_median() -> None:
     """One power has the exponential median, ln 2; a mean of many approaches its mean."""
     assert averaged_power_median_fraction(1) == pytest.approx(np.log(2.0))
