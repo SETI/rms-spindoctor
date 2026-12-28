@@ -14,7 +14,8 @@ Frames.  The matched frames are the ``vgiss_*`` frames of the committed realism 
 (``util/sim_realism/realism_results/realism_summary.json``).  Each matched frame brings its
 sequence: up to ``SEQUENCE_WANTED`` other frames of the same camera, filter, exposure, and
 target on the same volume, taken in the spread order of their times, found in the volume's
-``INDEX.LBL`` with the helpers of ``measure_dn_scale.py``.
+``INDEX.LBL`` with the helpers of ``measure_dn_scale.py``.  A matched frame without a CALIB row
+in a readable volume index, or whose filter has no DN scale, is listed under ``unmeasured``.
 
 Units.  A level in DN is the I/F times the frame's raw DN per unit I/F: the filter's DN scale
 from the committed ``results/dn_scale.json`` times the exposure times the inverse square of the
@@ -341,17 +342,23 @@ def _matched_frames() -> dict[str, list[str]]:
     return out
 
 
-def _jobs(rows: list[dict[str, Any]], scales: dict[tuple[str, str], float]) -> list[dict[str, Any]]:
-    """The matched frames and their sequences, each with its DN scale."""
+def _jobs(
+    rows: list[dict[str, Any]], scales: dict[tuple[str, str], float]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """The matched frames and their sequences, each with its DN scale, and the unmeasured frames."""
     by_frame = {}
     for row in rows:
         camera = CAMERAS.get((row['host'], row['instrument']))
         if camera is not None:
             by_frame[row['frame']] = {**row, 'camera': camera}
     jobs = []
+    unmeasured = []
     for camera, frames in _matched_frames().items():
         for frame in frames:
-            row = by_frame[frame]
+            row = by_frame.get(frame)
+            if row is None or (camera, row['filter']) not in scales:
+                unmeasured.append(frame)
+                continue
             key = (camera, row['filter'], row['exposure_sec'], row['target'], row['volume'])
             jobs.append({**row, 'role': 'matched', 'scale': scales[(camera, row['filter'])]})
             pool = sorted(
@@ -382,7 +389,7 @@ def _jobs(rows: list[dict[str, Any]], scales: dict[tuple[str, str], float]) -> l
     unique: dict[str, dict[str, Any]] = {}
     for job in jobs:
         unique.setdefault(job['frame'], job)
-    return list(unique.values())
+    return list(unique.values()), unmeasured
 
 
 def _median(values: list[float | None]) -> float | None:
@@ -448,7 +455,7 @@ def main() -> None:
     args = parser.parse_args()
     rows, _ = _load_rows(Path(os.environ['PDS3_HOLDINGS_DIR']))
     scales = _scale_table(Path(__file__).parent / 'results' / 'dn_scale.json')
-    jobs = _jobs(rows, scales)
+    jobs, unmeasured = _jobs(rows, scales)
     for job in jobs:
         job['path'] = str(job['path'])
     with multiprocessing.Pool(min(args.workers, 4)) as pool:
@@ -460,6 +467,7 @@ def main() -> None:
             'GEOMED pixels from the nearest lit pixel.'
         ),
         'summary': _summary(results),
+        'unmeasured': unmeasured,
         'frames': sorted(results, key=lambda r: (r['camera'], r['role'] != 'matched', r['frame'])),
     }
     text = json.dumps(_json_ready(summary), indent=2, sort_keys=True, allow_nan=False) + '\n'
