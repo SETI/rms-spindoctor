@@ -114,6 +114,24 @@ vgiss_1_nac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The realism
+    # match counts a sky patch of a real frame or of its matched frame as dark sky only when the
+    # patch's mean is at most calibrated_sky_if plus this value (the coiss_calib_nac entry gives
+    # the test).  A vidicon entry states its sky in DN, so calibrated_sky_if is the generic
+    # entry's 4e-5, far below every interval here.  The sky residual is in DN, and a matched
+    # frame's DN per unit I/F runs from 23 to 64000, so 1 DN of sky is up to 4.3e-2 I/F on the
+    # shortest frames.  The levels below were measured on 2026-12-27, on the darkest quarter of
+    # the uniform patches of every Voyager matched frame, real and simulated, as the realism
+    # match selects them.  The ceiling sits in an empty interval of the patch levels, above the
+    # dark sky and below the body material, as on the Cassini entries.  On this camera's 5 frames:
+    # - Real dark sky lies at -5.7e-3 to 1.1e-3, and the matched frames' sky at 6.7e-5 to
+    #   1.4e-3.
+    # - No body or ring patch enters a darkest quarter, real or matched, so the census bounds
+    #   the ceiling only from below, at 1.4e-3.
+    # The value is the one of the vgiss_2_nac and vgiss_2_wac entries, which lies below the
+    # lowest lit-body patch on any Voyager matched frame (1.03e-1, the matched Io frame of
+    # vgiss_1_wac).  Any ceiling from 1.4e-3 to 1.03e-1 compares all 5 frames.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -399,6 +417,22 @@ vgiss_1_wac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 9 frames:
+    # - Real dark sky lies at -1.9e-3 to 5.6e-3.  The two Saturn frames, whose sky carries
+    #   scattered light, give the top, at 5.8e-4 to 5.6e-3.
+    # - The Io frame through the SODIUM filter (C1638927) lies at 9.1e-3 to 1.1e-2, 8.7 to
+    #   10.7 DN.  Its sky brightens toward Io across the whole frame, so it is sky brightened by
+    #   Io's light, and the patches nearest Io lie higher still.
+    # - The matched frames' sky lies at -3.1e-4 to just below 0.  No body or ring patch enters
+    #   a darkest quarter, real or matched.
+    # - The real patch levels leave one empty interval, 5.6e-3 to 9.1e-3, and the ceiling sits
+    #   in it.  The brightened sky of C1638927 lies above it, as the halo sky around Rhea lies
+    #   above the coiss_calib_wac ceiling, so that frame pair keeps no real sky patch and is
+    #   dropped.  The other 8 pairs are compared.
+    # A ceiling from 1.12e-2 up to the body material would compare C1638927's brightened sky
+    # with its matched frame's dark sky instead.
+    dark_sky_ceiling_if: 7.0e-3
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -740,6 +774,16 @@ vgiss_2_nac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 8 frames:
+    # - Real dark sky lies at -3.2e-3 to 2.6e-2.  The top comes from the star frame C1205021,
+    #   of 0.48 s, whose sky of 0.3 to 0.8 DN is 9.6e-3 to 2.6e-2 in I/F.
+    # - The matched frames' sky lies at 5.3e-5 to 1.6e-2.
+    # - No body or ring patch enters a darkest quarter, real or matched.  The lowest lit-body
+    #   patch of the camera's frames lies on the matched Ganymede frame (C2058302), at 3.65e-1.
+    # Any ceiling from 2.6e-2 to 3.65e-1 compares all 8 frames.  The value is shared with
+    # vgiss_2_wac.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
@@ -1112,6 +1156,21 @@ vgiss_2_wac:
     # transients away, so the cohort cannot say how many hits the target took.
     # Raw or CALIB Voyager frames, read before the resampling, would give that count.
     cosmic_ray_events_per_pixel_per_sec: 0.0
+    # The realism comparison's dark-sky ceiling, in I/F above calibrated_sky_if.  The
+    # vgiss_1_nac entry describes it and the census.  On this camera's 8 frames:
+    # - Real dark sky lies at -1.0e-1 to 3.1e-2.  The bottom is the star frame C1036959, whose
+    #   4 patches lie at -1.0e-1, about -35 DN; the ceiling bounds a patch only from above, so
+    #   they are kept and that pair is compared.  The top is the star frame C1036118, of
+    #   0.18 s, whose sky of 1.7 to 2.0 DN is 2.7e-2 to 3.1e-2 in I/F.
+    # - The Neptune frame's real sky lies at 6.3e-4 to 6.5e-3.  Its real disc gives no patch to
+    #   the darkest quarter; its patches lie at 3.43e-1 and up.
+    # - The matched frames' sky lies at 7.5e-5 to 3.9e-3.  On the matched Neptune frame, which
+    #   centers a 1074-pixel disc, 73 of the 111 darkest-quarter patches lie on the disc, at
+    #   3.63e-1 and up, and the other 38 on the sky.
+    # - The patch levels leave one empty interval above the sky, 3.1e-2 to 3.43e-1, and the
+    #   ceiling sits in it.  It drops the matched Neptune frame's disc patches and compares all
+    #   8 frames.
+    dark_sky_ceiling_if: 5.0e-2
     vidicon:
       # The DN scale: the raw DN deposited by a surface of I/F 1.0 per second of exposure
       # at 9.5 AU from the Sun, in the low gain state, for each filter that was measured.
