@@ -1,6 +1,6 @@
 {
-  "code_commit": "8a1a21f05835f71c07cc9d3031c8a44d44d3f579",
-  "code_dirty": true,
+  "code_commit": "793f6656a208b82187cc4df882132cec8c3adfc9",
+  "code_dirty": false,
   "instruments": {
     "coiss_calib_nac": {
       "catalog_defaults": {
@@ -6405,5 +6405,5 @@
       }
     }
   },
-  "runtime_sec": 5451.2
+  "runtime_sec": 5259.5
 }
