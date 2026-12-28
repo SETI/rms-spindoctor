@@ -539,7 +539,7 @@ def limb_shift(
     the lit disc reaches in along the normal less far than the inner window's deeper end,
     the inner window would lie on the night side, so the inner level is the brightest
     sample between the limb and that end.  The image's crescent need only overlap that
-    span, so a crescent narrower than the pointing error still gives a level.
+    span, so a crescent narrower than the pointing error gives a level too.
 
     Parameters:
         iof: The image.
@@ -552,8 +552,8 @@ def limb_shift(
             skipped.
         missing: Pixels that hold the product's missing-data marker.  The default, None,
             is a frame without missing pixels.
-        lit: The pixels of the disc that the Sun lights in the backplane.  The default,
-            None, is a disc lit everywhere.
+        lit: The pixels of the disc lit by the Sun in the backplane.  The default, None,
+            is a disc lit everywhere.
 
     Returns:
         The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were

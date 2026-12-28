@@ -380,7 +380,7 @@ def test_the_limb_shift_finds_the_displacement_of_the_image_from_the_backplane()
 
 
 def test_the_terminator_is_not_taken_for_the_limb() -> None:
-    """An aligned disc of radius 110 px at 50 degrees of phase gives no shift.
+    """An aligned disc of radius 110 px at 50 degrees of phase fits a shift under 0.5 px.
 
     On the night side the steepest drop going outward is the terminator, so a fit reading
     the whole disc's boundary would shift the image toward it.  The fit reads only the lit
@@ -401,12 +401,12 @@ def test_the_terminator_is_not_taken_for_the_limb() -> None:
 def test_a_crescent_narrower_than_the_first_window_gives_its_shift(
     shift_u: float, shift_v: float
 ) -> None:
-    """A disc of radius 420 px at 153 degrees of phase, aligned or moved across its crescent.
+    """A disc of radius 420 px at 153 degrees, aligned or moved across its crescent.
 
     The lit crescent is narrower than the first pass's inner window, 51.2 to 64 px inside
     the limb, so the inner level is the brightest sample inside the limb.  Moved 30 px
     along the samples, the image's crescent lies mostly outside the backplane's, and the
-    shift is still found within 0.5 px.
+    shift is found within 0.5 px.
     """
     iof, disc, geometry = _frame_disc(shift_u, shift_v, size=1000, radius=420.0, phase_deg=153.0)
     none = np.zeros_like(disc)
