@@ -296,14 +296,32 @@ def _saturated_pixels(
             directory.
     """
     if conversion == 'TABLE':
-        volumes = [p for p in raw_path.parents if p.name == 'volumes']
-        if not volumes:
-            raise ValueError(
-                f'{raw_path} does not lie under a volumes/ directory, so its 12-to-8-bit table '
-                'cannot be found'
-            )
-        raw = decode_raw(raw, conversion, read_lut(volumes[-1].parent / LUT_PATH))
+        raw = _decode_table(raw, raw_path)
     return np.asarray(raw >= saturation_dn, dtype=bool)
+
+
+def _decode_table(raw: NDArrayAnyType, raw_path: FCPath) -> NDArrayFloatType:
+    """A raw Cassini ISS product sent through the 12-to-8-bit table, in 12-bit DN.
+
+    Parameters:
+        raw: The raw product's image as stored, in 8-bit codes.
+        raw_path: The raw product's path, under whose ``volumes/`` tree the inverse table
+            lies (:data:`LUT_PATH`).
+
+    Returns:
+        The image in 12-bit DN, with a missing pixel kept at 0.
+
+    Raises:
+        FileNotFoundError: If the inverse table cannot be retrieved.
+        ValueError: If the raw product does not lie under a ``volumes/`` directory.
+    """
+    volumes = [p for p in raw_path.parents if p.name == 'volumes']
+    if not volumes:
+        raise ValueError(
+            f'{raw_path} does not lie under a volumes/ directory, so its 12-to-8-bit table '
+            'cannot be found'
+        )
+    return decode_raw(raw, 'TABLE', read_lut(volumes[-1].parent / LUT_PATH))
 
 
 def _version_number(image_name: str) -> int | None:
@@ -749,6 +767,34 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
             )
             return None
         return _saturated_pixels(raw, raw_path, cast(str, conversion), saturation_dn=level)
+
+    def linear_data(self) -> NDArrayFloatType:
+        """The frame's pixels in 12-bit DN, or in I/F for a calibrated frame.
+
+        A raw frame sent through the 12-to-8-bit table (``DATA_CONVERSION_TYPE`` of
+        ``TABLE``) holds 8-bit codes, which are decoded through the inverse table read
+        from :data:`LUT_PATH` under the holdings root that holds the frame's ``volumes/``
+        tree.  A calibrated frame was decoded by its calibration.  A frame of the
+        ``8LSB`` conversion kept only the low 8 bits of each pixel's 12-bit DN, so a
+        pixel above 255 DN wrapped around in the raw frame and in its calibration alike.
+
+        Returns:
+            The pixels.
+
+        Raises:
+            FileNotFoundError: If a raw table frame's inverse table cannot be retrieved.
+            ValueError: If the frame is of the ``8LSB`` conversion, or a raw table frame
+                does not lie under a ``volumes/`` directory.
+        """
+        conversion = self.dict.get('DATA_CONVERSION_TYPE')
+        if conversion == '8LSB':
+            raise ValueError(
+                'the frame kept only the low 8 bits of each pixel (DATA_CONVERSION_TYPE '
+                '8LSB), so a pixel above 255 DN wrapped around'
+            )
+        if conversion != 'TABLE' or self.inst_config.data_units == 'calibrated_if':
+            return super().linear_data()
+        return _decode_table(np.asarray(self.data), FCPath(self.image_url))
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The frame's filter pair, joined by ``+``, and its gain state number.

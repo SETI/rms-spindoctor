@@ -1305,6 +1305,49 @@ def test_a_raw_frame_has_no_clipped_pixels_from_another_product(opened_raw: list
     assert opened_raw == []
 
 
+def _raw_obs(conversion: str, data: np.ndarray[Any, Any]) -> ObsCassiniISS:
+    """A bare raw narrow angle full frame of a conversion type, holding the pixels given."""
+    return bare_observation(
+        ObsCassiniISS,
+        {'DATA_CONVERSION_TYPE': conversion, 'INSTRUMENT_MODE_ID': 'FULL'},
+        image_url=_RAW,
+        detector='NAC',
+        gain_mode=2,
+        data=data,
+        _config=DEFAULT_CONFIG,
+        _camera_block=packaged_camera('cassini_iss', 'nac'),
+    )
+
+
+def test_a_raw_table_frame_is_read_in_twelve_bit_dn(opened_raw: list[str]) -> None:
+    """Codes 254 and 255 decode through the holdings' inverse table to 4079 and 4095 DN."""
+    obs = _raw_obs('TABLE', np.array([[254, 255]], dtype=np.uint8))
+    np.testing.assert_array_equal(obs.linear_data(), np.array([[4079.0, 4095.0]]))
+    assert opened_raw == [_LUT]
+
+
+def test_a_raw_twelve_bit_frame_is_read_as_it_is(opened_raw: list[str]) -> None:
+    """A 12-bit frame's DN are its pixels, and no table is read."""
+    obs = _raw_obs('12BIT', np.array([[254, 4095]], dtype=np.uint16))
+    np.testing.assert_array_equal(obs.linear_data(), np.array([[254.0, 4095.0]]))
+    assert opened_raw == []
+
+
+def test_a_calibrated_table_frame_is_read_as_it_is(opened_raw: list[str]) -> None:
+    """A calibrated frame was decoded by its calibration, so its I/F is read unchanged."""
+    obs = _calibrated_obs(conversion='TABLE')
+    obs.data = np.array([[0.25, 0.5]])
+    np.testing.assert_array_equal(obs.linear_data(), np.array([[0.25, 0.5]]))
+    assert opened_raw == []
+
+
+def test_an_eight_bit_truncated_frame_cannot_be_read_on_a_linear_scale() -> None:
+    """An 8LSB frame kept only the low 8 bits of each pixel, so its pixels are refused."""
+    obs = _raw_obs('8LSB', np.array([[3, 200]], dtype=np.uint8))
+    with pytest.raises(ValueError, match='low 8 bits of each pixel'):
+        obs.linear_data()
+
+
 #: A stand-in inverse lookup table: 12-bit DN 10 times the 8-bit DN, plus one.
 _LUT_TABLE: np.ndarray[Any, Any] = 10.0 * np.arange(256, dtype=np.float64) + 1.0
 

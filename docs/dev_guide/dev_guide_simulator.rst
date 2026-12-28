@@ -6910,6 +6910,13 @@ the model as it does in the twin. Each also goes through the camera's detector c
 models are therefore in the real frame's units, whether calibrated I/F or raw DN. The
 rings' model is the first drawing less the second.
 
+The real frame is read on a scale linear in the light (``ObsSnapshotInst.linear_data``).
+A raw frame whose camera sent its DN through a table that compresses them is decoded
+first, so that it is in the model's DN. An instrument chapter describes such a table. When
+the frame's pixels cannot be put on a linear scale, the generator draws no model and
+measures no region. Each region in view then appears in the list of omissions with the
+instrument's reason.
+
 **The fit.** The renderer is linear in the albedo. A region's factor is therefore the one
 that scales its model to the real frame. Over the region's clean pixels, the generator
 fits the real frame, less its background, as the factor times the model. The fit passes

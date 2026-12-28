@@ -250,6 +250,18 @@ def test_the_reader_scales_the_hosts_image_by_its_factor(
     assert float(obs.data[0, 0]) == pytest.approx(0.0669, rel=1e-12)
 
 
+def test_the_frames_pixels_are_on_a_linear_scale_as_they_are(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A camera that does not encode its pixels gives them unchanged as its linear data."""
+    place_planets_without_kernels(monkeypatch)
+    raw = np.full((1000, 1000), 200, dtype=np.uint8)
+    snapshot = host_snapshot(raw, if_scale=0.0003345, spacecraft=1, planet='SATURN', detector='NAC')
+    monkeypatch.setattr(host_voyager.VoyagerISS, 'from_file', HostCall(snapshot))
+    obs = ObsVoyagerISS.from_file(tmp_path / 'C3421729_GEOMED.IMG')
+    np.testing.assert_array_equal(obs.linear_data(), obs.data)
+
+
 def test_a_voyager_iss_label_is_beside_its_image_with_the_suffix_lbl() -> None:
     """A Voyager ISS image file's label has the image's name and the suffix .LBL."""
     image = FCPath('volume/data/C2783018_GEOMED.IMG')

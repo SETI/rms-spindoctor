@@ -11,7 +11,11 @@ real frame's own units.
    packaged albedo profile as it is.  The model is drawn through the twin's camera map, so
    the planted pointing error moves it as it moves the twin.  A second drawing leaves the
    rings out.  Both drawings pass through the same detector chain as the twin, so they are
-   in the real frame's units.
+   in the real frame's units.  The real frame is read on a scale linear in the light
+   (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`), so a frame
+   whose camera sent its DN through a compressing table is decoded first.  When the
+   frame's pixels cannot be put on that scale, no region is measured, and the reason is
+   returned for every region.
 2. The renderer's brightness is proportional to the albedo.  The region's factor is
    therefore the ratio of the real frame to the model over the region's clean pixels.  The
    factor is fitted through the origin with Tukey biweight weights, after the real frame's
@@ -485,6 +489,7 @@ def _draw_basis(
     obs: ObsSnapshotInst,
     scene: Mapping[str, Any],
     *,
+    real: NDArrayFloatType,
     planet: str,
     time: float,
     radii_km: tuple[float, float],
@@ -497,6 +502,8 @@ def _draw_basis(
 
     Parameters:
         obs: The real observation.
+        real: The real frame's pixels on a scale linear in the light
+            (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).
         scene: The twin's scene with its ring plane and planet, and without ring features.
         planet: The ring planet's name.
         time: The scene's time, in TDB seconds.
@@ -525,7 +532,6 @@ def _draw_basis(
     detector = resolve_render_settings(
         parse(Scene, model_every, source='twin_ring_brightness'), preview=False
     ).detector
-    real = np.asarray(obs.data, dtype=np.float64)
     shape_vu = (int(real.shape[0]), int(real.shape[1]))
     radius, gradient = _ring_radius_map(obs, planet, planted_offset_vu)
     # A pixel at the detector's clip level in either frame does not scale with the albedo.
@@ -706,6 +712,11 @@ def measure_ring_factors(
     bodies without the rings, and the blank sky, are drawn once, as are the radius map and
     the real frame's clipped pixels.  The second pass draws only its own regions.
 
+    The real frame is read on a scale linear in the light
+    (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).  When its
+    pixels cannot be put on that scale, nothing is drawn, and every region takes the
+    reason.
+
     Parameters:
         obs: The real observation.
         scene: The twin's scene with its ring plane and planet, and without ring features.
@@ -725,10 +736,17 @@ def measure_ring_factors(
     Returns:
         The factors, the reasons, and the clean pixel counts.
     """
-
+    try:
+        real = obs.linear_data()
+    except ValueError as error:
+        reason = f'the real frame cannot be compared with the model: {error}'
+        return RingBrightness(
+            factors={}, reasons=dict.fromkeys(SATURN_RING_REGIONS, reason), pixels={}
+        )
     basis = _draw_basis(
         obs,
         scene,
+        real=real,
         planet=planet,
         time=time,
         radii_km=radii_km,

@@ -182,6 +182,8 @@ def _measure(
     light_times: list[float] | None = None,
     clipped: np.ndarray[Any, Any] | None = None,
     renders: list[str] | None = None,
+    stored: np.ndarray[Any, Any] | None = None,
+    linear_error: str | None = None,
 ) -> Any:
     """Measure the C ring on synthetic frames: a ring model over the C ring, a real frame.
 
@@ -216,6 +218,10 @@ def _measure(
             default, when the raw product does not record them.
         renders: A list to which each drawing, radius map, and read of the raw clipping is
             added, or None, the default.
+        stored: The real frame's pixels as its product stores them, or None, the default,
+            for ``real``.  The frame's linear data is ``real`` either way.
+        linear_error: The reason the frame's pixels cannot be put on a linear scale, or
+            None, the default, when they can.
 
     Returns:
         The region factors, pixel counts, and reasons measured.
@@ -298,8 +304,16 @@ def _measure(
         lambda *_a, **_kw: SimpleNamespace(detector=detector),
         raising=False,
     )
+
+    def linear_data() -> np.ndarray[Any, Any]:
+        """The real frame on a linear scale, or the refusal asked for."""
+        if linear_error is not None:
+            raise ValueError(linear_error)
+        return real
+
     obs = SimpleNamespace(
-        data=real,
+        data=real if stored is None else stored,
+        linear_data=linear_data,
         data_shape_vu=real.shape,
         saturation_level=lambda: real_clip_dn,
         clipped_pixels=clipped_pixels,
@@ -316,6 +330,35 @@ def _measure(
         config=DEFAULT_CONFIG,
         light_time_s=light_time_s,
     )
+
+
+def test_the_fit_reads_the_real_frame_on_its_linear_scale(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A frame stored in codes that compress its DN is fitted in its decoded DN."""
+    with_rings = _ring_frame(400.0)
+    real = 0.5 * with_rings
+    result = _measure(monkeypatch, with_rings=with_rings, real=real, stored=np.sqrt(real))
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
+
+
+def test_a_frame_whose_pixels_cannot_be_made_linear_has_no_region_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every region takes the frame's reason, and nothing is drawn."""
+    renders: list[str] = []
+    with_rings = _ring_frame(400.0)
+    result = _measure(
+        monkeypatch,
+        with_rings=with_rings,
+        real=0.5 * with_rings,
+        renders=renders,
+        linear_error='the frame kept only the low 8 bits of each pixel',
+    )
+    assert result.factors == {}
+    assert result.reasons['C'] == (
+        'the real frame cannot be compared with the model: the frame kept only the low 8 '
+        'bits of each pixel'
+    )
+    assert renders == []
 
 
 def test_saturated_pixels_do_not_bias_the_fitted_factor(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -604,7 +647,7 @@ def test_a_region_that_the_second_pass_cannot_measure_is_dropped_and_named(
     monkeypatch.setattr(twin_ring_brightness, '_fit_pass', fit)
     monkeypatch.setattr(twin_ring_brightness, '_draw_basis', lambda *_a, **_kw: None)
     result = measure_ring_factors(
-        None,  # type: ignore[arg-type]
+        SimpleNamespace(linear_data=lambda: np.zeros((1, 1))),  # type: ignore[arg-type]
         {},
         planet='SATURN',
         time=0.0,

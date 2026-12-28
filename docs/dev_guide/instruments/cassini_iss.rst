@@ -296,6 +296,15 @@ the holdings but whose inverse table cannot be retrieved raises an error. A twin
 brightness fit and the realism match both read these pixels (see
 :doc:`../dev_guide_simulator`).
 
+A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it reads
+a raw frame through ``ObsCassiniISS.linear_data``. A raw frame sent through the 12-to-8-bit
+table holds 8-bit codes, and the host does not decode them. The method decodes them
+through the same inverse table, read under the holdings root that holds the frame's
+``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read as they are. An
+``8LSB`` frame, raw or calibrated, is refused. A pixel above 255 DN wrapped around, and a
+wrapped pixel cannot be told from a dim one. The fit then measures no region of the frame
+and gives that reason for each.
+
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
 at 2x2 and 1.35 to 1.45 times at 4x4, at both ends, and edge columns alone reach 4095 DN
