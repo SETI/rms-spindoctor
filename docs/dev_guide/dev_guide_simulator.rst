@@ -7583,8 +7583,9 @@ instrument, on seven figures of merit:
    Cassini instrument page (:doc:`instruments/cassini_iss`) gives the CALIB
    cameras' ceiling and the real patch levels it was chosen from, and the Voyager
    instrument page (:doc:`instruments/voyager_iss`) gives each Voyager camera's.
-   A Voyager entry cannot set ``calibrated_sky_if``, so its ceiling is measured
-   above the generic entry's residual.
+   A Voyager entry states its sky level in raw DN (``calibrated_sky_dn``) and
+   leaves ``calibrated_sky_if`` unset, so the test adds a Voyager camera's ceiling
+   to the generic entry's residual.
 
    If a camera's entry doesn't set a ceiling, its patches aren't tested, and
    every sky patch of both frames enters the sky statistics.  A camera whose

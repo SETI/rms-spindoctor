@@ -2085,8 +2085,7 @@ The scatter is the robust standard deviation over frames. The level is a dark-su
 residual and takes either sign, so the real calibrated sky goes below 0: the 16th
 percentile is negative on every camera. The frame-to-frame scatter, 0.73 to 1.58 DN, is
 larger than each camera's median, and the per-filter medians of one camera differ by up to
-1.65 DN. The simulator
-draws each camera's median on every frame.
+1.65 DN. The simulator draws each camera's median on every frame.
 
 The level of ``vgiss_1_wac`` is 0, so a noise-free sky pixel of that camera calibrates to
 exactly 0 I/F, the missing-data marker. The calibration inverse moves a pixel that lands
@@ -2131,10 +2130,9 @@ frames, so the ceiling has to clear their dark sky. The levels below are in I/F.
 Any ceiling from 3.1e-2 to 3.43e-1 gives the same verdicts on ``vgiss_1_nac``,
 ``vgiss_2_nac``, and ``vgiss_2_wac``. The brightened sky of C1638927 lies above the
 ``vgiss_1_wac`` ceiling, so every real sky patch of that frame fails the test, and its
-pair is dropped.
-A ceiling from 1.1e-2 up would compare that brightened sky with the simulated frame's dark
-sky. The ceiling bounds a patch only from above, so the four patches of C1036959, at
--1.0e-1 I/F (about -35 DN), are kept, and its pair is compared.
+pair is dropped. A ceiling from 1.1e-2 up would compare that brightened sky with the
+simulated frame's dark sky. The ceiling bounds a patch only from above, so the four
+patches of C1036959, at -1.0e-1 I/F (about -35 DN), are kept, and its pair is compared.
 
 **Banding.** The published coherent component of the vidicon readout, vertical bands of
 about 0.5 DN peak to peak at 8 raw pixels, is not found at that size in the archive's
