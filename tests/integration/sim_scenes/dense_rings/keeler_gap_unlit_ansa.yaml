@@ -54,7 +54,7 @@ exposure_sec: 0.56
 #
 # Saturn is the ring system's planet, at the ring center and 60,268 km in
 # equatorial radius.  Its limb lies far outside the frame.  Its shadow, cast
-# at the Sun's 26.7 deg elevation, ends about 123,900 km from its center,
+# at the Sun's 26.67 deg elevation, ends about 123,900 km from its center,
 # short of the gap at 136,500 km.  No shadow falls in the frame.
 #
 # The brightness.  The scene is shot through CL1 + CL2 for 0.56 s, the filter and exposure
