@@ -6926,7 +6926,9 @@ The clip levels are in the frame's own units:
   plateau below the model's calibrated ceiling, so the model's level would let it into
   the fit. When the storage confirms that the holdings lack the raw product, one warning
   says so and the frame clips as the next item says. A retrieval that fails without
-  confirming the absence, such as a timeout or a denied access, stops the fit.
+  confirming the absence, such as a timeout or a denied access, stops the fit. So does a
+  table frame whose raw product is there but whose calibration volume's inverse table is
+  not.
 - Any other calibrated real frame has no fixed level of its own. It clips where the model
   does.
 

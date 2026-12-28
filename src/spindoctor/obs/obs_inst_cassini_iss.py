@@ -3,7 +3,7 @@ import re
 import sys
 from collections.abc import Mapping
 from fractions import Fraction
-from typing import Any
+from typing import Any, cast
 
 import host_cassini
 import numpy as np
@@ -242,6 +242,25 @@ def cassini_clipped_pixels(
         ValueError: If a table frame's raw product lies under no ``volumes/`` directory,
             so the inverse table cannot be found.
     """
+    raw_path = _raw_product_path(image_path, conversion)
+    if raw_path is None:
+        return None
+    raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
+    return _saturated_pixels(raw, raw_path, cast(str, conversion), saturation_dn=saturation_dn)
+
+
+def _raw_product_path(image_path: Any, conversion: str | None) -> FCPath | None:
+    """The raw product of a calibrated Cassini ISS frame whose conversion gives 12-bit DN.
+
+    Parameters:
+        image_path: The calibrated product's path, as an :class:`~filecache.FCPath` or a
+            string.
+        conversion: The frame's ``DATA_CONVERSION_TYPE``.
+
+    Returns:
+        The raw product's path, or None when the product is not a calibrated one or its
+        conversion type does not give 12-bit DN.
+    """
     path = FCPath(image_path)
     if '_CALIB' not in path.name or conversion not in _RAW_CONVERSIONS:
         return None
@@ -251,8 +270,28 @@ def cassini_clipped_pixels(
     calibrated = [p for p in path.parent.parents if p.name == 'calibrated']
     if calibrated:
         raw_dir = calibrated[-1].parent / 'volumes' / path.parent.relative_to(calibrated[-1])
-    raw_path = raw_dir / path.name.replace('_CALIB', '')
-    raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
+    return raw_dir / path.name.replace('_CALIB', '')
+
+
+def _saturated_pixels(
+    raw: NDArrayAnyType, raw_path: FCPath, conversion: str, *, saturation_dn: float
+) -> NDArrayBoolType:
+    """Which pixels of a raw Cassini ISS product reach a level in 12-bit DN.
+
+    Parameters:
+        raw: The raw product's image as stored.
+        raw_path: The raw product's path, under whose ``volumes/`` tree a table frame's
+            inverse table lies.
+        conversion: The frame's ``DATA_CONVERSION_TYPE``, ``TABLE`` or ``12BIT``.
+        saturation_dn: The level, in 12-bit DN.
+
+    Returns:
+        A mask in the image's shape.
+
+    Raises:
+        FileNotFoundError: If a table frame's inverse table cannot be retrieved.
+        ValueError: If a table frame's raw product lies under no ``volumes/`` directory.
+    """
     if conversion == 'TABLE':
         volumes = [p for p in raw_path.parents if p.name == 'volumes']
         if not volumes:
@@ -672,7 +711,9 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         confirms that the raw product is not there, one warning gives its path and no mask is
         returned, so a caller falls back to its own clip level.  A failed retrieval that
         leaves the product's absence unconfirmed, such as a timeout, a server error, or a
-        denied access, is raised, as is any other failure to read the raw product.
+        denied access, is raised, as is any other failure to read the raw product.  Only the
+        raw product's absence falls back.  A table frame whose raw product is there but
+        whose calibration volume's inverse table cannot be retrieved raises the error.
 
         Returns:
             The mask :func:`cassini_clipped_pixels` gives for the frame's image, its
@@ -682,17 +723,20 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
 
         Raises:
             FileNotFoundError: If retrieving the raw product failed without confirming
-                that it is absent.
-            ValueError: If the label does not give a readout mode the camera has.
+                that it is absent, or if a table frame's inverse table cannot be retrieved.
+            ValueError: If the label does not give a readout mode the camera has, or if a
+                table frame's raw product lies under no ``volumes/`` directory.
         """
         level = self.raw_saturation_level()
         if level is None:
             return None
+        conversion = self.dict.get('DATA_CONVERSION_TYPE')
+        raw_path = _raw_product_path(self.image_url, conversion)
+        if raw_path is None:
+            return None
         handled = sys.exception()
         try:
-            return cassini_clipped_pixels(
-                self.image_url, self.dict.get('DATA_CONVERSION_TYPE'), saturation_dn=level
-            )
+            raw = np.asarray(vicar.VicarImage(raw_path).data_2d)
         except FileNotFoundError as error:
             if not _is_absence(error, handled=handled):
                 raise
@@ -701,6 +745,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
                 'its clipped pixels are not known'
             )
             return None
+        return _saturated_pixels(raw, raw_path, cast(str, conversion), saturation_dn=level)
 
     def twin_frame_settings(self) -> TwinFrameSettings:
         """The frame's filter pair, joined by ``+``, and its gain state number.

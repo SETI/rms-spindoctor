@@ -1235,6 +1235,23 @@ def test_a_calibrated_frame_without_its_raw_product_has_no_clipped_pixels_and_wa
     assert 'raw product' in capsys.readouterr().out
 
 
+def test_a_table_frame_whose_inverse_table_is_missing_is_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The raw product is there and the calibration volume's table is not, so it is raised."""
+
+    def vicar_image(path: Any) -> Any:
+        return SimpleNamespace(data_2d=np.array([[254, 255]]))
+
+    def read_lut(path: Any) -> np.ndarray[Any, Any]:
+        raise FileNotFoundError(f'File does not exist: {path}')
+
+    monkeypatch.setattr(vicar, 'VicarImage', vicar_image)
+    monkeypatch.setattr(obstcoiss, 'read_lut', read_lut)
+    with pytest.raises(FileNotFoundError, match=r'lut\.tab'):
+        _calibrated_obs(conversion='TABLE').clipped_pixels()
+
+
 def test_a_raw_product_whose_retrieval_timed_out_is_raised(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
