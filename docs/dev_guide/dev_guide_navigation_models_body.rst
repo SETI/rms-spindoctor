@@ -401,9 +401,9 @@ on its flags that grows for high-phase, non-ellipsoidal bodies; the enclosing
 sigma in quadrature to a shape-irregularity sigma so the blob covariance reflects both noise
 and shape modeling error. The shape-irregularity sigma is the phase-and-irregularity
 factor, built from the body's ellipsoid residual and the phase angle, times the predicted
-radius in pixels. The disc feature carries the same sigma as its position covariance,
-because the disc correlation locates the whole silhouette, as the centroid does. The disc
-technique adds it to its reported covariance.
+radius in pixels. The disc feature carries a position covariance of that sigma squared on
+each axis, because the disc correlation locates the whole silhouette, as the centroid
+does. The disc technique adds that covariance to its reported covariance.
 
 Configuration
 =============

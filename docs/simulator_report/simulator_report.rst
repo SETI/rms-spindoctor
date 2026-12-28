@@ -3180,15 +3180,16 @@ Summary
   detector artifacts, and five symmetry-breaking structure axes) puts the
   95th percentile of recovery error at
   0.17 px cross-track and 0.82 px along-track on clean scenes.
-* The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so the
-  mesh scenes measure the shape mismatch. The mesh disc scene lands 2.15 to 2.18 px off as
-  a success, 1.26 to 1.28 times its reported sigma. The mesh limb scene lands 0.39 to 0.40
-  px off, carried by the limb fit, the disc correlation, and the blob. The mesh crescent
-  lands 21 px off, which is mostly the night-side pedestal of the body template. Over 13
-  mesh shapes at an RMS relief of 8.75% of the mean radius, on 25 noise draws, no success
-  lands more than 2.7 times its reported sigma off when the scene states the relief. When
-  the body definitions state under half the relief, seed 10 ends a success 7.2 to 7.4 px
-  off at 0.72 to 0.87 confidence on every draw.
+* The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so
+  the mesh scenes measure the shape mismatch. The mesh disc scene lands 2.15 to 2.18 px
+  off as a success, 1.26 to 1.28 times its reported sigma. The mesh limb scene lands 0.39
+  to 0.40 px off, carried by the limb fit and the disc correlation, with the blob as the
+  shape-lock veto's witness. The mesh crescent lands 21 px off, which is mostly the
+  night-side pedestal of the body template. Over 13 mesh shapes at an RMS relief of 8.75%
+  of the mean radius, on 25 noise draws, no success lands more than 2.7 times its reported
+  sigma off when the scene states the relief. When the body definitions state under half
+  the relief, seed 10 ends a success 7.2 to 7.4 px off at 0.72 to 0.87 confidence on every
+  draw.
 * The sweeps show the expected qualitative behavior: navigation degrades to a
   clean failure past the noise cliff, the resolved body recovers across the full
   phase range without a mid-phase accuracy penalty, and the primary technique walks

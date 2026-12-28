@@ -96,12 +96,15 @@ def test_irregularity_population_never_confidently_wrong() -> None:
 
     The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
     allows a limb arc, so the model emits the blob alone.  The blob's covariance carries
-    the relief.  Over 25 noise draws the population's highest confidence is 0.51.  Its
-    farthest success is 5.37 px off, at 0.40 confidence.
+    the relief.  Over 25 noise draws every frame succeeds, the population's highest
+    confidence is 0.51, and its farthest success is 5.37 px off, at 0.40 confidence.
     """
+    rows = _population(stated_relief=True)
+    failed = [int(row.value) for row in rows if row.status != 'success']
+    assert failed == []
     wrong = [
         int(row.value)
-        for row in _population(stated_relief=True)
+        for row in rows
         if row.status == 'success'
         and row.confidence >= _CONFIDENT
         and row.offset_error_px is not None
@@ -128,12 +131,15 @@ def test_irregularity_population_never_locks_far_off() -> None:
     too small for the shapes that move it most, and those succeed several pixels off.
     Seed 10 comes closest to the bound, 7.22 to 7.42 px off.
     """
+    carried = [
+        row
+        for row in _population(stated_relief=False)
+        if row.status == 'success' and row.primary_technique not in (None, 'BodyBlobNav')
+    ]
+    assert carried != []
     locked = [
         int(row.value)
-        for row in _population(stated_relief=False)
-        if row.status == 'success'
-        and row.primary_technique not in (None, 'BodyBlobNav')
-        and row.offset_error_px is not None
-        and row.offset_error_px > _SHAPE_LOCK_WRONG_PX
+        for row in carried
+        if row.offset_error_px is not None and row.offset_error_px > _SHAPE_LOCK_WRONG_PX
     ]
     assert locked == []
