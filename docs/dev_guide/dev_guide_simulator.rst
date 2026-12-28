@@ -6591,7 +6591,8 @@ the real frame holds. A ring twin draws four things:
 The twin leaves out the rings beyond the table, any region that cannot be measured, and
 the rings of every other planet. The generator logs each omission for each image
 (``undrawn_in_view``), so that a reader cannot mistake the twin of a ring frame for a
-whole one. Every ring key a twin writes is in km.
+whole one. Its notes also list each catalog gap or ringlet whose optical depth reads as 0
+in the table, which the table alone draws. Every ring key a twin writes is in km.
 
 The ring plane and the planet
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -6798,6 +6799,14 @@ gap is an example. It belongs to the Cassini Division, and its window reaches in
 ring. When only the B ring is drawn, the gap is not drawn, and the B ring keeps the
 table's values at those radii.
 
+A feature whose optical depth reads as 0 in the table is not drawn either, and its window
+keeps the table. The other features are then read again without it, since the
+merged windows and their levels change, until every feature left has an optical depth.
+The generator's notes list each such feature in the view. A view from 77,600 to 78,000 km
+is an example. The table shows the Titan ringlet inside the Colombo gap, but no depth for
+the gap itself. The twin draws the ringlet, and the table draws the gap's radii outside
+the ringlet's window.
+
 **One-sided edges.** Some catalog edges have one side only. The table alone draws such an
 edge, at the table's radius, which differs from the catalog's by a few km. The generator's
 notes list each one-sided edge inside a drawn region. The A ring's inner edge is the
@@ -6916,7 +6925,7 @@ the list of omissions with its reason.
 
 **Two passes.** The first pass draws every region. When a region shaping that drawing is
 not measured, the twin omits it, and the sheet beside it changes, since a feature's window
-can reach into the next region. A region shapes the drawing when it has a sheet, or a
+can reach into the next region. A region shapes the drawing when it has a sheet, or a drawn
 catalog gap or ringlet near the view, whether or not any pixel sees it. A frame on the
 outer B ring, from 117,450 to 117,500 km, is an example: the Cassini Division has no pixel
 there, but the Huygens gap's window reaches into the B ring. The generator therefore draws

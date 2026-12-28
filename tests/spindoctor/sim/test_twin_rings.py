@@ -641,6 +641,42 @@ def test_a_b_only_view_keeps_the_tables_depth_beside_the_omitted_huygens_gap() -
     )
 
 
+def _titan_ringlet_view() -> Any:
+    """The C ring's features for a view of 77,600 to 78,000 km, where the Colombo gap is flat.
+
+    The table gives the Colombo gap no optical depth of its own, and it gives the Titan
+    ringlet inside the gap an excess.
+    """
+    return ring_features_for_view(
+        time=_TIME, radii_km=(77600.0, 78000.0), factors={'C': 1.0}, config=DEFAULT_CONFIG
+    )
+
+
+def test_a_gap_without_optical_depth_keeps_the_table_in_its_window() -> None:
+    """The Colombo gap is not drawn, so the C sheets follow the table beside the Titan ringlet."""
+    rings = _titan_ringlet_view()
+    profile = load_saturn_tau()
+    sheets = [feature for feature in rings.features if feature['name'].startswith('SHEET-C')]
+    base = sheets[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
+    levels = np.sum([[point['level'] for point in sheet['profile']] for sheet in sheets], axis=0)
+    # Inside the Colombo gap's window, inward of the Titan ringlet's window.
+    inside = (radii >= 77740.0) & (radii <= 77830.0)
+    assert inside.any()
+    assert levels[inside] == pytest.approx(
+        np.interp(radii[inside], profile.radius_km, profile.tau), rel=1e-3
+    )
+
+
+def test_a_gap_without_optical_depth_is_named_in_the_notes() -> None:
+    """The Colombo gap, left to the table, is listed in the notes."""
+    rings = _titan_ringlet_view()
+    assert (
+        'catalog gap COLOMBO_GAP has no optical depth of its own in the profile, and the '
+        'profile alone draws it'
+    ) in rings.notes
+
+
 def test_the_cassini_division_shapes_a_view_of_the_outer_b_ring() -> None:
     """The Huygens gap's window reaches a view from 117,450 to 117,500 km, inside the B ring."""
     rings = ring_features_for_view(

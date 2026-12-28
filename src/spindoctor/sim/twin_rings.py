@@ -415,9 +415,9 @@ class RingFeatures:
         notes: What the features leave out of the catalog, one line each.
         regions: The regions that shape the features, in the order of
             :data:`SATURN_RING_REGIONS`.  A region shapes them when it has a sheet, or when
-            a gap or ringlet of its own lies in the catalog read for the view.  Such a gap
-            or ringlet replaces the table under its window, which can reach into the next
-            region's sheet.  Leaving out any of these regions changes the features.
+            a gap or ringlet of its own is drawn from the catalog read for the view.  Such
+            a gap or ringlet replaces the table under its window, which can reach into the
+            next region's sheet.  Leaving out any of these regions changes the features.
     """
 
     features: list[dict[str, Any]]
@@ -496,7 +496,12 @@ def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
                 reach_outer=_orbit_reach_km(outer, float(sigma_outer)),
             )
         )
-    # The smallest band that holds another is its parent.
+    _assign_parents(bands)
+    return bands
+
+
+def _assign_parents(bands: Sequence[_Band]) -> None:
+    """Make the smallest band that holds each band its parent, among these bands alone."""
     for band in bands:
         holders = [
             other
@@ -504,7 +509,6 @@ def _two_sided_bands(features: Sequence[dict[str, Any]]) -> list[_Band]:
             if other is not band and other.inner <= band.inner and band.outer <= other.outer
         ]
         band.parent = min(holders, key=lambda other: other.outer - other.inner, default=None)
-    return bands
 
 
 def _region_at(radius: float) -> str | None:
@@ -657,6 +661,40 @@ def _read_bands(
     return filled, filled_albedo, clusters
 
 
+def _bands_with_depth(
+    profile: TauProfile, table: NDArrayFloatType, bands: list[_Band]
+) -> tuple[list[_Band], list[_Band], NDArrayFloatType, NDArrayFloatType]:
+    """Read the bands from the table, keeping only those given an optical depth by it.
+
+    A band whose optical depth reads as 0 is not drawn, so its window keeps the table.
+    The other bands are then read again without it, since the clusters, the sheets'
+    levels, and the parents change.  The reading repeats until every band left has an
+    optical depth.  Each reading drops at least one band, so the readings end.
+
+    Parameters:
+        profile: The packaged table, whose radii and albedo are read.
+        table: The table's optical depth, with the A ring's plateau in place.
+        bands: The two-sided catalog bands of the drawn regions.
+
+    Returns:
+        The bands with an optical depth, each carrying its ``tau`` from the last reading.
+        Then the bands without one.  Last, the table's optical depth and albedo with a
+        sheet under each cluster of the bands kept (:func:`_read_bands`).
+    """
+    kept = list(bands)
+    flat: list[_Band] = []
+    while True:
+        _assign_parents(kept)
+        filled, filled_albedo, _clusters = _read_bands(
+            profile.radius_km, table, profile.albedo, kept
+        )
+        empty = [band for band in kept if not float(band.feature['tau']) > 0.0]
+        if not empty:
+            return kept, flat, filled, filled_albedo
+        flat.extend(empty)
+        kept = [band for band in kept if float(band.feature['tau']) > 0.0]
+
+
 def _sheet_features(
     radius: NDArrayFloatType,
     tau: NDArrayFloatType,
@@ -783,11 +821,14 @@ def ring_features_for_view(
     Each region with a factor gets the sheets that follow the packaged table, with its
     albedo profile scaled by the factor (:func:`_sheet_features`).  Each catalog gap or
     ringlet with two edges is drawn at the catalog's orbits.  Inside its window, a flat
-    sheet replaces the table (:func:`_read_bands`).  The A ring's sheet starts on the
-    orbit of the catalog's inner edge of the A ring, and the Cassini Division's sheet ends
-    there.  A region without a factor is not drawn, and the catalog features in it are
-    left out too.  The table alone draws each one-sided catalog edge other than the A
-    ring's, at the table's own radius, and a note lists each such edge.
+    sheet replaces the table (:func:`_read_bands`).  A gap or ringlet whose optical depth
+    reads as 0 in the table is not drawn, and its window keeps the table
+    (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.  The
+    A ring's sheet starts on the orbit of the catalog's inner edge of the A ring, and the
+    Cassini Division's sheet ends there.  A region without a factor is not drawn, and the
+    catalog features in it are left out too.  The table alone draws each one-sided catalog
+    edge other than the A ring's, at the table's own radius, and a note lists each such
+    edge.
 
     Parameters:
         time: The scene's time, in TDB seconds, which picks the catalog's dated features.
@@ -841,10 +882,6 @@ def ring_features_for_view(
         for band in _two_sided_bands(catalog_features)
         if _region_at(0.5 * (band.inner + band.outer)) in factors
     ]
-    kept = {id(band) for band in bands}
-    for band in bands:
-        if band.parent is not None and id(band.parent) not in kept:
-            band.parent = None
     table = profile.tau.copy()
     anchor = next(
         (f for f in catalog_features if f['name'] == _A_RING_INNER_EDGE and f['kind'] == 'edge'),
@@ -859,9 +896,14 @@ def ring_features_for_view(
             table[(profile.radius_km >= edge) & (profile.radius_km < edge + _PLATEAU_NEAR_KM)] = (
                 plateau
             )
-    filled, filled_albedo, _clusters_read = _read_bands(
-        profile.radius_km, table, profile.albedo, bands
-    )
+    bands, flat, filled, filled_albedo = _bands_with_depth(profile, table, bands)
+    for band in flat:
+        center = 0.5 * (band.inner + band.outer)
+        if wanted[0] <= center <= wanted[1]:
+            notes.append(
+                f'catalog {band.feature["kind"]} {band.feature["name"]} has no optical depth '
+                'of its own in the profile, and the profile alone draws it'
+            )
     drawn: list[dict[str, Any]] = []
     shaping = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
     for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
@@ -896,10 +938,7 @@ def ring_features_for_view(
         drawn.extend(sheets)
     for band in bands:
         feature = band.feature
-        center = 0.5 * (band.inner + band.outer)
-        band_region = _region_at(center)
-        if not float(feature.get('tau', 0.0)) > 0.0:
-            continue
+        band_region = _region_at(0.5 * (band.inner + band.outer))
         entry = {key: value for key, value in feature.items() if key != 'declared_orbit_sigma'}
         base_albedo = (
             band.albedo if band.albedo is not None else _region_albedo(profile, band_region)
