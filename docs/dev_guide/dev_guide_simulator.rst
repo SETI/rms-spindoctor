@@ -7667,9 +7667,9 @@ right click on the picture shows the object's tab through one, and a drag reload
 object's panel through another. A drag of the rings or of their planet moves both centers
 and reloads both panels. In a perspective drawing, the planet's rotation that puts its pole
 on the ring pole depends on the center, so the drag also sets the planet's ``rotation_z``
-for the new center (``moved_ring_planet_rotation_z_deg``). A scene whose camera projection
-is automatic gets the new rotation when its planet held the perspective rotation before
-the drag. A scene that validation refused before the drag keeps its rotation.
+for the moved center (``moved_ring_planet_rotation_z_deg``). A scene whose camera
+projection is automatic gets that rotation when its planet held the perspective rotation
+before the drag. A scene refused by validation before the drag keeps its rotation.
 
 .. list-table::
    :widths: 30 70

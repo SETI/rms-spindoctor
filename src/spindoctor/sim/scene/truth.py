@@ -1136,17 +1136,18 @@ def _ring_planet_rotations_deg(scene: Scene, center_vu: tuple[float, float]) -> 
 def moved_ring_planet_rotation_z_deg(
     scene: Scene, planet: int, center_vu: tuple[float, float]
 ) -> float:
-    """The ring planet's ``rotation_z`` once its ring system is moved to a new center.
+    """The ring planet's ``rotation_z`` once its ring system is moved to another center.
 
     The orthographic rotation does not depend on the center.  The perspective one does,
-    and is taken at the new center.  A perspective scene takes it.  An automatic scene
+    and is taken at the moved center.  A perspective scene takes it.  An automatic scene
     takes it when the planet held the perspective rotation and not the orthographic one
-    before the move, and otherwise keeps its rotation, which it still accepts.
+    before the move.  Otherwise the planet keeps its rotation, which the scene accepts at
+    any center.
 
     Parameters:
         scene: The valid scene before the move.
         planet: The index of the ring planet among the bodies.
-        center_vu: The ring system's new center, in pixels.
+        center_vu: The ring system's center after the move, in pixels.
 
     Returns:
         The rotation, in degrees.

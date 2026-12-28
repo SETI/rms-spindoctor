@@ -727,13 +727,12 @@ def _sheet_features(
         orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
             from.
         factor: The region's brightness factor, which scales its albedo profile.
-        hold_low: Whether ``low`` is a radius the sheet shares with the sheet inward of
-            it.  The sheet's depth and albedo at ``low`` are then the table's first
-            sample at or outward of ``low``, not interpolated from the samples on both
-            sides.  The step between the two sheets is then at ``low``.  The default is
-            False.
-        hold_high: Whether ``high`` is a radius the sheet shares with the sheet outward
-            of it.  The sheet's depth and albedo at ``high`` are then the table's last
+        hold_low: Whether the sheet inward of this one ends at ``low``.  The sheet's
+            depth and albedo at ``low`` are then those of the table's first sample at or
+            outward of ``low``, so the step between the two sheets lies at ``low``.  The
+            default is False.
+        hold_high: Whether the sheet outward of this one starts at ``high``.  The
+            sheet's depth and albedo at ``high`` are then those of the table's last
             sample at or inward of ``high``.  The default is False.
 
     Returns:

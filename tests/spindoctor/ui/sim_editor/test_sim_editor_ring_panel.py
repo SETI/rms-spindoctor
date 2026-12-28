@@ -619,7 +619,7 @@ def _perspective_rotation(geometry: dict[str, Any]) -> float:
 
 
 def test_a_perspective_drag_turns_the_planet_to_the_new_center(model: Any) -> None:
-    """Dragging an off-axis perspective ring system gives its planet the new center's turn."""
+    """Dragging an off-axis perspective ring system gives its planet the moved center's turn."""
     geometry = {'opening_deg_obs': 30.0, 'node_deg': 40.0, 'center_v': 20.0, 'center_u': 30.0}
     ring_system = {**_FULL_RING_SYSTEM, 'geometry': geometry, 'planet': 'SATURN'}
     planet = dict(_planet_body(ring_system), rotation_z=_perspective_rotation(geometry))

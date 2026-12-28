@@ -855,9 +855,9 @@ class RenderDisplay:
 
         A drag of the ring system or its planet moves both.  A perspective drawing puts
         the planet's pole on the ring pole with a rotation that depends on the center,
-        so the planet's ``rotation_z`` is then taken at the new center
+        so the planet's ``rotation_z`` is then taken at the moved center
         (:func:`~spindoctor.sim.scene.truth.moved_ring_planet_rotation_z_deg`).  A scene
-        that validation refused before the drag keeps the rotation it states.
+        refused by validation before the drag keeps its rotation.
         """
         if self.showing_navigated_view:
             return

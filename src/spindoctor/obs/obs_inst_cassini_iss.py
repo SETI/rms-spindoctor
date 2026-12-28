@@ -568,7 +568,7 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         """The pixels of a calibrated frame that read full scale in its raw product.
 
         Holdings can carry the calibrated tree without the raw one.  When the raw product
-        is not there, one warning says so and no mask is returned, so a caller falls back
+        is not there, one warning names it and no mask is returned, so a caller falls back
         to its own clip level.  Any other failure to read the raw product is raised.
 
         Returns:
