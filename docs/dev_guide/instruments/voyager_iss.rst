@@ -2137,9 +2137,15 @@ spectrum is the mean over its windows, and its noise floor is the median power b
 and 0.235 cycles per raw pixel, away from the 8-pixel line and its harmonic, divided by the
 ratio of median to mean of that power. One window's noise power at a frequency follows an
 exponential distribution, so the mean over M windows follows a gamma distribution, whose
-median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line is the root of the peak power between 0.115 and 0.135
-cycles per pixel less the floor, and the 2-sigma upper bound over M windows adds twice the
-floor over the root of M to that difference before the root.
+median is 0.996 to 0.999 of its mean for these window counts. The amplitude at the line is
+the root of the peak power between 0.115 and 0.135 cycles per pixel less the floor. The
+2-sigma upper bound adds twice the standard deviation of the mean power to that difference
+before the root. For a line of power E over a floor F, one window's power has a variance of
+F\ :sup:`2` + 2FE, so the mean over M windows has a standard deviation of the root of
+(F\ :sup:`2` + 2FE)/M. A second estimate averages the windows' complex Fourier
+coefficients before taking the power, with each window's phase referred to its first raw
+column, which keeps a band fixed to the detector's columns and cancels one whose phase
+changes from window to window.
 
 .. list-table::
    :header-rows: 1
@@ -2154,24 +2160,24 @@ floor over the root of M to that difference before the root.
    * - ``vgiss_1_nac``
      - 37
      - 383
-     - 0.010
+     - 0.011
      - 69
      - 465
-     - 0.013
+     - 0.014
    * - ``vgiss_1_wac``
      - 40
      - 287
-     - 0.023
+     - 0.024
      - 77
      - 528
-     - 0.037
+     - 0.039
    * - ``vgiss_2_nac``
      - 37
      - 89
-     - 0.013
+     - 0.014
      - 60
      - 162
-     - 0.0095
+     - 0.0097
    * - ``vgiss_2_wac``
      - 40
      - 299
@@ -2186,9 +2192,12 @@ amplitude of 0.005 to 0.035 DN. Noise alone lifts the largest power somewhat abo
 floor, because one standard deviation of the mean power is the floor over the root of M,
 0.04 to 0.11 of the floor for these window counts. The highest peak, 1.61 times the floor
 and 0.035 DN at 0.121 cycles per pixel, is on the lit sky of ``vgiss_1_wac``. It lies
-about 14 standard deviations above the floor, so that camera's lit sky holds a band of
-about 0.035 DN, with a bound of 0.037 DN. Each bound lies more than six times below the
-published 0.25 DN amplitude, and the detected band is about 1/15 of that camera's
+about 14 standard deviations of noise alone above the floor, so that camera's lit sky holds
+a band of about 0.035 DN, with a bound of 0.039 DN. The coherent average of that camera's
+lit windows peaks at the same frequency with 0.018 DN, a power about five times its floor
+of 0.009 DN. Noise alone gives a coherent power that high at about one frequency in 160, so
+part of the band is probably fixed to the detector's columns. Each bound lies more than six times
+below the published 0.25 DN amplitude, and the detected band is about 1/15 of that camera's
 frame-to-frame noise of 0.53 DN, so no entry turns ``banding`` on by default.
 
 **Cosmic rays.** The vidicon's cosmic-ray stage reads the rate as events per
@@ -2296,7 +2305,7 @@ frame-to-frame values stand.
      - 26
      - 0.52
      - 0.62
-     - 0.32
+     - 0.31
      - 72
      - 0.58
      - 0.51
@@ -2314,7 +2323,7 @@ frame-to-frame values stand.
      - 31
      - 0.61
      - 0.66
-     - 0.23
+     - 0.22
      - 72
      - 0.67
      - 0.62
@@ -2323,15 +2332,19 @@ frame-to-frame values stand.
      - 24
      - 0.48
      - 0.60
-     - 0.36
+     - 0.35
      - 84
      - 0.77
      - 0.55
      - 0.49, 0.56, 0.62
 
 The pairs are those of the read-noise table with at least 8 patches dark in both frames.
-The shared pattern is the root of the difference of the squares of the single-frame and
-frame-to-frame values. The last column takes the CALIB value in each of three bins of the
+The shared pattern compares two estimates that both cancel the line offsets: one frame's
+horizontal-neighbor difference, and the pair difference differenced again between
+horizontal neighbors. Half the second, taken from the first, leaves twice the shared
+pattern's variance, and the two estimates' digitization cancels. The pair difference with
+only each patch's mean removed, the frame-to-frame column, keeps the line noise of both
+frames. The last column takes the CALIB value in each of three bins of the
 lit frames by raw sky level, split at its 1/3 and 2/3 percentiles, with a frame on a split
 in the upper bin. The level spans 7 to 27, 13 to 58, 9 to 36, and 10 to 48 DN on the
 four cameras in the table's order. On the wide angle cameras the calibrated noise rises with

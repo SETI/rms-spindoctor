@@ -202,7 +202,7 @@ vgiss_1_nac:
       # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
       # 0.62 DN on 26 of these pairs, against 0.52 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.32 DN, is a pixel pattern that consecutive frames share and that grows with
+      # The excess, 0.31 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 72 lit frames the same estimator gives 0.58 DN
       # on the RAW product and 0.51 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
@@ -283,7 +283,7 @@ vgiss_1_nac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.13 times the noise floor over 383 windows of 37
     # dark frames and 1.26 times over 465 windows of 69 lit frames, amplitudes of 0.0078 and 0.011
-    # DN.  The 2-sigma upper bound on the amplitude is 0.010 DN on the dark frames and 0.013 DN on
+    # DN.  The 2-sigma upper bound on the amplitude is 0.011 DN on the dark frames and 0.014 DN on
     # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
@@ -310,7 +310,7 @@ vgiss_1_nac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.010 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.011 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -591,7 +591,7 @@ vgiss_1_wac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.35 times the noise floor over 287 windows of 40
     # dark frames and 1.61 times over 528 windows of 77 lit frames, amplitudes of 0.020 and 0.035
-    # DN.  The 2-sigma upper bound on the amplitude is 0.023 DN on the dark frames and 0.037 DN on
+    # DN.  The 2-sigma upper bound on the amplitude is 0.024 DN on the dark frames and 0.039 DN on
     # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
@@ -620,7 +620,7 @@ vgiss_1_wac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.023 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.024 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -888,7 +888,7 @@ vgiss_2_nac:
       # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
       # 0.66 DN on 31 of these pairs, against 0.61 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.23 DN, is a pixel pattern that consecutive frames share and that grows with
+      # The excess, 0.22 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 72 lit frames the same estimator gives 0.67 DN
       # on the RAW product and 0.62 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.60 DN in the
@@ -969,7 +969,7 @@ vgiss_2_nac:
     # has no line of the published size between 0.115 and 0.135 cycles per raw pixel, around the
     # 8-pixel period.  Its largest power there is 1.17 times the noise floor over 89 windows of 37
     # dark frames and 1.07 times over 162 windows of 60 lit frames, amplitudes of 0.0088 and 0.0052
-    # DN.  The 2-sigma upper bound on the amplitude is 0.013 DN on the dark frames and 0.0095 DN on
+    # DN.  The 2-sigma upper bound on the amplitude is 0.014 DN on the dark frames and 0.0097 DN on
     # the lit frames, against the published 0.25 DN.
     # Per-mode shape defaults, estimated: the beam-bend limb
     # bias that survives reseau-anchored correction, the shortened erase-cycle
@@ -998,7 +998,7 @@ vgiss_2_nac:
       # Published: a faint coherent periodic component (2.4 kHz vertical, ~0.5
       # DN peak-to-peak).  The vidicon chain works in DN, so the amplitude is in DN.
       # The published figure is for the camera model, not a per-camera measurement.  A scene that
-      # turns the mode on draws it, and this camera's dark frames bound it below 0.013 DN.
+      # turns the mode on draws it, and this camera's dark frames bound it below 0.014 DN.
       banding: {amplitude: 0.25, period_px: 8.0, orientation: vertical}
       beam_bend: {amplitude_px: 1.0}
       residual_image: {amplitude: 0.05, prior: self_offset, offset_px: [5, 5]}
@@ -1275,7 +1275,7 @@ vgiss_2_wac:
       # difference of horizontally adjacent pixels in the dark patches of one RAW dark frame gives
       # 0.60 DN on 24 of these pairs, against 0.48 DN from frame to frame on the same patches
       # (util/vgiss_dn_scale/measure_noise_split.py; util/vgiss_dn_scale/results/noise_split.json).
-      # The excess, 0.36 DN, is a pixel pattern that consecutive frames share and that grows with
+      # The excess, 0.35 DN, is a pixel pattern that consecutive frames share and that grows with
       # the raw dark level.  On the dark patches of 84 lit frames the same estimator gives 0.77 DN
       # on the RAW product and 0.55 DN on the CALIB product, which the simulator emulates, so the
       # frame-to-frame values stand.  On the CALIB product the noise runs from 0.49 DN in the
