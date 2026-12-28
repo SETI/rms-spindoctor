@@ -90,7 +90,7 @@ def test_a_disc_that_fits_the_frame_with_a_center_and_a_limb_is_whole() -> None:
 
 
 def test_a_disc_wider_than_the_frame_allowance_is_not_whole() -> None:
-    """A disc of 400 px radius does not fit inside 0.92 of an 800 px frame: part."""
+    """A disc of 400 px radius overflows 0.92 of an 800 px frame, so the frame is part."""
     assert classify(_frame(radius_px=400.0)) == 'part'
 
 
@@ -182,7 +182,7 @@ def test_a_frame_in_window_with_an_exposure_and_a_calibration_is_usable() -> Non
 
 
 def test_a_frame_outside_the_window_is_left_out_for_spice() -> None:
-    """A frame with an exposure whose epoch lies outside the window."""
+    """A frame whose exposure lies outside the window is left out for ``'spice'``."""
     assert unusable_reason(_frame(time='1981-01-01T00:00:00'), _WINDOWS) == 'spice'
 
 

@@ -6,8 +6,8 @@ are those whose body is the planet.  The summary gives the disc's resolution at 
 and the phase there, and masks the incidence and emission ranges when the frame does not
 show the disc's lit surface.  The camera returns an 800 by 800 pixel frame in full-frame
 mode.  The PDS3 index does not give the readout mode, so the width is 800 for every
-frame.  The archive holds only the raw edited records (``REDR``) of the camera: no product
-in I/F.
+frame.  The archive holds only the camera's Raw Experiment Data Records (``REDR``), which
+are in DN.
 """
 
 from __future__ import annotations
@@ -62,9 +62,9 @@ def read_galileo_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         One frame for each summary row of the planet with valid geometry.  The exposure is
         the PDS3 index's, in seconds.  The PDS3 index's image time is the middle of the
         exposure, so the frame's ``time`` is the image time less half the exposure (empty
-        when the exposure or time is unreadable).  The calibration is ``'raw_only'``: the
-        archive's product is the raw edited record, and the repository has no I/F
-        calibration of the camera.
+        when the exposure or time is unreadable).  The calibration is ``'raw_only'``,
+        because the archive's product is the Raw Experiment Data Record and the
+        repository has no I/F calibration of the camera.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:

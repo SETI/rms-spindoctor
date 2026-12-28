@@ -489,13 +489,14 @@ class LimbShift:
     Attributes:
         ok: Whether a shift was found: enough limb points, with normals that resolve both
             directions of the shift.
-        n: The limb points found.
-        n_used: The points kept by the shift's fit.
+        n: The number of limb points found.
+        n_used: The number of points kept by the shift's fit.
         shift_u: The shift along the samples, in pixels.
         shift_v: The shift along the lines, in pixels.
-        raw_rms: The rms of the kept points' offsets before the shift.
-        resid_rms: The rms of the kept points' offsets after it.
-        resid_p90: The 90th percentile of the kept points' absolute offsets after it.
+        raw_rms: The rms of the kept points' offsets before the shift, in pixels.
+        resid_rms: The rms of the kept points' offsets after it, in pixels.
+        resid_p90: The 90th percentile of the kept points' absolute offsets after it, in
+            pixels.
     """
 
     ok: bool
@@ -530,9 +531,10 @@ def limb_shift(
     A missing pixel would read as a drop in brightness, so the samples of a profile that
     draw on one are left out.  A pixel that is not finite counts as missing and is set to
     0, so that it cannot spread through the smoothing.  The image is smoothed before it is
-    sampled.  A sample is left out when any pixel used to interpolate it takes more than
-    1 percent of its smoothed value from missing pixels.  Each level is the mean of
-    the samples kept in its window, and a profile is skipped when none of its samples in a
+    sampled.  The mask of missing pixels is smoothed the same way.  A smoothed pixel is
+    tainted when more than 1 percent of its value comes from missing pixels, and a sample
+    interpolated from a tainted pixel is left out.  Each level is the mean of the samples
+    kept in its window, and a profile is skipped when none of its samples in a
     window is kept.  The steepest drop is sought among the samples at least 1 px from
     every one left out, and the samples each side of it must be among those too, so a drop
     cut off by missing samples is not taken for the limb.
@@ -563,8 +565,8 @@ def limb_shift(
             is a disc lit everywhere.
 
     Returns:
-        The shift, ``ok`` False when fewer than :data:`_MIN_LIMB_POINTS` limb points were
-        found, when the rejection of outliers leaves fewer than that, or when the kept
+        The shift, ``ok`` False when fewer than 40 limb points (:data:`_MIN_LIMB_POINTS`)
+        were found, when the rejection of outliers leaves fewer than that, or when the kept
         points' normals leave one direction of the shift unresolved (the final solve has
         rank under 2, as for a crescent whose limb normals are nearly parallel).  A point
         whose profile reaches outside the frame is skipped, since the frame's boundary
@@ -730,17 +732,17 @@ def locate_disc_pixels(
     several pixels.  The first pass looks 64 px each side of the limb and takes the far
     ends of the profile as the inner and outer levels.  The second looks 8 px each side,
     on the image shifted by the first.  Both passes read only the limb lit in the
-    backplane, where the incidence is under 90 degrees, and take the inner level of a
-    crescent narrower than the inner window as its brightest sample inside the limb.  Both
+    backplane, where the incidence is under 90 degrees.  Where the lit crescent is narrower
+    than the inner window, the inner level is the brightest sample inside the limb.  Both
     passes leave missing pixels out of their profiles, the second with the missing pixels
     moved by the first pass's shift.  A pixel that is not finite counts as missing.
-    Missing pixels are set to 0 before either pass, so the value that a missing pixel
-    holds cannot change the shift.  When the second pass does not find a shift, the
+    Missing pixels are set to 0 before either pass, so the value held by a missing pixel
+    cannot change the shift.  When the second pass does not find a shift, the
     first pass's shift is kept.  The limb margin, left out of the fit inside the limb, is
     the larger of 3 px and 1 px plus twice the 90th percentile of the final offsets.  A
     pixel is kept when it is on the planet, beyond the margin, inside the shifted frame,
-    and farther than 3 px from a hidden, shadowed, or saturated pixel, with a finite
-    phase, an incidence under 85 degrees, and a positive I/F.  The shifted image is
+    and farther than 3 px from a hidden, shadowed, or saturated pixel.  It must also have a
+    finite phase, an incidence under 85 degrees, and a positive I/F.  The shifted image is
     interpolated between pixels, and a missing pixel would dim an interpolated value, so a
     kept pixel must not draw on a missing pixel.
 
@@ -845,12 +847,13 @@ class FrameFit:
         x_span: The span from the 5th to the 95th percentile of ``ln(mu0 mu)`` over the
             pixels kept by the free fit, 0 when they have one value and the fit has no
             slope.
-        free_n_pixels: The sampled pixels kept by the free fit after clipping.
+        free_n_pixels: The number of sampled pixels kept by the free fit after clipping.
         phase_deg: The mean phase angle, in degrees, over the pixels kept by the
             fixed-exponent fit.
         inc_p5: The 5th percentile of the incidence in degrees.
         inc_p95: The 95th percentile of the incidence in degrees.
-        n_pixels: The sampled pixels kept by the fixed-exponent fit after clipping.
+        n_pixels: The number of sampled pixels kept by the fixed-exponent fit after
+            clipping.
     """
 
     k_fixed: float
@@ -897,8 +900,8 @@ def fit_frame(pixels: DiscPixels, k: float) -> FrameFit | None:
         k: The exponent to fix.
 
     Returns:
-        The fit, or None when fewer than :data:`MIN_FRAME_PIXELS` pixels qualify or the
-        clip keeps fewer than that.
+        The fit, or None when fewer than 1,500 pixels (:data:`MIN_FRAME_PIXELS`) qualify
+        or the clip keeps fewer than that.
     """
     use = (pixels.iof > 0) & (pixels.inc < _MAX_INCIDENCE_DEG) & (pixels.em < _MAX_EMISSION_DEG)
     if int(use.sum()) < MIN_FRAME_PIXELS:
@@ -955,9 +958,10 @@ def frame_limit_reason(pixels: DiscPixels, fit: FrameFit | None) -> str | None:
 
     Returns:
         ``'limb_fit_failed'`` when no limb shift was found, ``'few_pixels'`` when under
-        :data:`MIN_FRAME_PIXELS` pixels qualify, ``'poor_fit'`` when the margin exceeds
-        :data:`MAX_LIMB_MARGIN_PX` or the residual exceeds :data:`MAX_FIT_RESIDUAL`,
-        ``'fit_failed'`` when a coefficient or the residual is not finite, or None.
+        1,500 pixels (:data:`MIN_FRAME_PIXELS`) qualify, ``'poor_fit'`` when the margin
+        exceeds 15 px (:data:`MAX_LIMB_MARGIN_PX`) or the residual exceeds 0.25 in ln I/F
+        (:data:`MAX_FIT_RESIDUAL`), ``'fit_failed'`` when a coefficient or the residual is
+        not finite, or None.
     """
     if not pixels.limb.ok:
         return 'limb_fit_failed'

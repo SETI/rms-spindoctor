@@ -47,7 +47,7 @@ __all__ = [
 
 @dataclass(frozen=True)
 class CurveFrame:
-    """One measured frame offered to a curve.
+    """One measured frame offered to a curve, in the bin that holds its measured phase.
 
     Attributes:
         image_id: The frame's identifier.
@@ -56,8 +56,7 @@ class CurveFrame:
         pixels: The frame's selected pixels, from ``locate_disc_pixels`` in
             :mod:`util.sim_realism.disc_profile`.
         time_s: The frame's start time in seconds (:func:`clock_s`), None when unknown.
-            It spaces the frames within a bin.  The frame's bin is the one that holds its
-            measured phase.
+            It spaces the frames within a bin.
         ranked_bin: The index of the bin in which the frame was ranked, the ``bin`` of its
             row from :func:`~util.sim_realism.planet_frames.ranked_frames`.  Frames of
             equal rank are taken in the order of this index, then of their identifiers.

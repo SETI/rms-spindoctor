@@ -442,8 +442,8 @@ def test_a_shifted_sample_drawn_on_a_missing_line_is_left_out() -> None:
     Each sample is interpolated from the image moved by the fitted shift.  A sample drawn
     on a missing line would be dimmed by the marker.  Such samples are left out, so every
     kept I/F at an incidence under 75 degrees matches the law within 3 percent.  Nearer
-    the terminator the law's I/F falls so steeply that a shift a quarter of a pixel off
-    moves it by more.
+    the terminator the law's I/F falls so steeply that a shift error of a quarter pixel
+    changes it by more than 3 percent.
     """
     iof, disc, geometry = _frame_disc(3.5, 2.5)
     missing = np.zeros_like(disc)

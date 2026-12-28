@@ -57,20 +57,20 @@ def moon_candidates(
     """Moons that could cover a planet's disc, and moons whose shadow could fall on it.
 
     Each moon is taken at its largest radius (:func:`moon_radius_km`).  A moon is a front
-    candidate when it is nearer the camera than the planet and within the planet's angular
-    radius plus its own.  It is a shadow candidate when it is on the Sun side of the planet
-    and its distance from the planet-Sun axis is less than the planet's radius plus its
-    own.  The moons are the planet's configured satellites.  The front test uses the
-    arrival time of the frame's light, and the shadow test the departure time of the
-    planet's light, one light time earlier.  The two tests look up the moon separately, so
-    a moon whose position is missing from the kernels at one of the two times is tested at
-    the other.
+    candidate when it is nearer the camera than the planet and its angle from the
+    planet's center is less than the sum of their angular radii plus 0.01 radian.  It is a
+    shadow candidate when it is on the Sun side of the planet and its distance from the
+    planet-Sun axis is less than the planet's radius plus its own.  The moons are the
+    planet's configured satellites.  The front test uses the arrival time of the frame's
+    light, and the shadow test the departure time of the planet's light, one light time
+    earlier.  The two tests look up the moon separately, so a moon whose position is
+    missing from the kernels at one of the two times is tested at the other.
 
     Parameters:
         et: The frame's mid-time in ephemeris seconds.
         body: The planet.
         observer: The SPICE name of the spacecraft.
-        radius_km: The planet's equatorial radius.
+        radius_km: The planet's equatorial radius, in km.
 
     Returns:
         The front candidates and the shadow candidates.
@@ -166,8 +166,9 @@ def moon_masks(
     """The pixels where a candidate moon covers the disc or its shadow falls on it.
 
     :func:`moon_candidates` leaves out a moon whose position is missing from the kernels,
-    so every moon here has a position.  A candidate whose backplane raises leaves its
-    pixels unmasked, and the failure is returned so that the caller rejects the frame.
+    so every moon here has a position.  When the backplane raises an exception for a
+    candidate's mask, that candidate's pixels stay unmasked, and the failure is returned
+    so that the caller rejects the frame.
 
     Parameters:
         backplane: The observation's ``Backplane``.

@@ -42,6 +42,13 @@ epoch inside the usable window of its mission's SPICE kernels
 reason and is not counted.
 
 **The curve.**  ``planet_curves`` fits the curve to the measured frames of a group.
+``util/sim_realism/realism_results/planet_curves.json`` holds one
+:func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
+planet and filter (the Voyager ISS filters, ``PANCHROMATIC`` for LORRI, and the Cassini ISS
+camera and filter combination, such as ``ISSNA CL1+GRN``).  Each record lists the frames
+attempted and the frames measured.  For a curve, it lists the frame identifiers, from
+which the committed coefficients can be rebuilt.  For a group without a curve, it gives
+the reason.
 
 The mission readers are ``planet_frames_cassini``, ``planet_frames_voyager``,
 ``planet_frames_galileo``, and ``planet_frames_newhorizons``.  Each reads the frames of
@@ -146,16 +153,7 @@ MEASUREMENT_RULE = (
     'bin has 5 frames that meet the limits or its list ends.  The list carries only the bins of '
     f'{MIN_FRAMES_PER_BIN} or more candidate frames.'
 )
-"""How the frames of the ranked list are measured, written beside it in the selection.
-
-``util/sim_realism/realism_results/planet_curves.json`` holds one
-:func:`~util.sim_realism.planet_curves.group_record` for each measured group, keyed by
-planet and filter (the Voyager ISS filters, ``PANCHROMATIC`` for LORRI, and the Cassini ISS
-camera and filter combination, such as ``ISSNA CL1+GRN``).  Each record lists the frames
-attempted and the frames measured.  For a curve, it lists the frame identifiers, from
-which the committed coefficients can be rebuilt.  For a group without a curve, it gives
-the reason.
-"""
+"""How the frames of the ranked list are measured, written beside it in the selection."""
 
 MIN_RANGE_DEG = 15.0
 """The smallest phase range, in degrees, over which a curve's longest run is fitted with a
