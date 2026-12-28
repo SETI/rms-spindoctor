@@ -355,10 +355,11 @@ def _jobs(
     unmeasured = []
     for camera, frames in _matched_frames().items():
         for frame in frames:
-            row = by_frame.get(frame)
-            if row is None or (camera, row['filter']) not in scales:
+            found = by_frame.get(frame)
+            if found is None or (camera, found['filter']) not in scales:
                 unmeasured.append(frame)
                 continue
+            row = found
             key = (camera, row['filter'], row['exposure_sec'], row['target'], row['volume'])
             jobs.append({**row, 'role': 'matched', 'scale': scales[(camera, row['filter'])]})
             pool = sorted(
