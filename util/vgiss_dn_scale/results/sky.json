@@ -3,27 +3,27 @@
     "vgiss_1_nac": {
       "banding": {
         "dark_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.008239650230883681,
-          "coherent_amplitude_dn": 0.002110118372600918,
-          "coherent_noise_floor_amplitude_dn": 0.0028537146847560885,
+          "amplitude_dn": 0.007839854474937322,
+          "amplitude_upper_bound_dn": 0.01041937323837958,
+          "coherent_amplitude_dn": 0.0021101183726009187,
+          "coherent_noise_floor_amplitude_dn": 0.002853714684756088,
           "coherent_peak_frequency_cycles_per_px": 0.123046875,
           "frames_with_strips": 37,
-          "noise_floor_amplitude_dn": 0.025774691279835837,
+          "noise_floor_amplitude_dn": 0.021468180777504692,
           "peak_frequency_cycles_per_px": 0.125,
-          "peak_power_over_floor": 0.7862694749683912,
+          "peak_power_over_floor": 1.1333599780012495,
           "strips": 383
         },
         "lit_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.008091310562078914,
+          "amplitude_dn": 0.011262250660440716,
+          "amplitude_upper_bound_dn": 0.013124431598375768,
           "coherent_amplitude_dn": 0.0,
-          "coherent_noise_floor_amplitude_dn": 0.0031566226242712332,
+          "coherent_noise_floor_amplitude_dn": 0.0031566226242712324,
           "coherent_peak_frequency_cycles_per_px": 0.123046875,
           "frames_with_strips": 69,
-          "noise_floor_amplitude_dn": 0.026568504604901406,
+          "noise_floor_amplitude_dn": 0.022127662492162126,
           "peak_frequency_cycles_per_px": 0.115234375,
-          "peak_power_over_floor": 0.8733311455998392,
+          "peak_power_over_floor": 1.2590474376713012,
           "strips": 465
         }
       },
@@ -107,26 +107,26 @@
       "sky_noise_dark_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 19,
-            "median": 0.5795568747962534,
-            "p16": 0.5753615237139457,
-            "p84": 0.5856645289807056,
+            "count": 9,
+            "median": 0.577032889075781,
+            "p16": 0.5735927742354398,
+            "p84": 0.5841732434603909,
             "raw_sky_dn_range": [
               9.0,
               11.0
             ],
-            "robust_sigma": 0.005838363895761722
+            "robust_sigma": 0.005913944256441027
           },
           {
-            "count": 25,
-            "median": 0.59481534790757,
-            "p16": 0.5800225114640489,
-            "p84": 0.6395096249015478,
+            "count": 16,
+            "median": 0.5852581586404995,
+            "p16": 0.579525306274445,
+            "p84": 0.5972850386657228,
             "raw_sky_dn_range": [
               11.0,
               15.0
             ],
-            "robust_sigma": 0.0235659548373922
+            "robust_sigma": 0.008057734183779393
           },
           {
             "count": 15,
@@ -175,15 +175,15 @@
       "sky_noise_lit_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 33,
-            "median": 0.5667851821090153,
-            "p16": 0.5484574150371191,
-            "p84": 0.575724257442489,
+            "count": 23,
+            "median": 0.5599793874607712,
+            "p16": 0.5466488884882711,
+            "p84": 0.5704724300179805,
             "raw_sky_dn_range": [
               7.0,
               11.0
             ],
-            "robust_sigma": 0.01150984117489279
+            "robust_sigma": 0.012528900732986221
           },
           {
             "count": 25,
@@ -244,27 +244,27 @@
     "vgiss_1_wac": {
       "banding": {
         "dark_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.013950415823491907,
+          "amplitude_dn": 0.019902530630026886,
+          "amplitude_upper_bound_dn": 0.023046990366045125,
           "coherent_amplitude_dn": 0.0109056182218876,
-          "coherent_noise_floor_amplitude_dn": 0.004545814305584468,
+          "coherent_noise_floor_amplitude_dn": 0.004545814305584467,
           "coherent_peak_frequency_cycles_per_px": 0.1240234375,
           "frames_with_strips": 40,
-          "noise_floor_amplitude_dn": 0.040601551477889214,
+          "noise_floor_amplitude_dn": 0.03382265204006621,
           "peak_frequency_cycles_per_px": 0.123046875,
-          "peak_power_over_floor": 0.9342405898104492,
+          "peak_power_over_floor": 1.3462591722867558,
           "strips": 287
         },
         "lit_frames": {
-          "amplitude_dn": 0.018442954683161317,
-          "amplitude_upper_bound_dn": 0.024346848582874208,
+          "amplitude_dn": 0.03506421177500051,
+          "amplitude_upper_bound_dn": 0.03747955268914852,
           "coherent_amplitude_dn": 0.010131561140784388,
-          "coherent_noise_floor_amplitude_dn": 0.005433233524622525,
+          "coherent_noise_floor_amplitude_dn": 0.005433233524622523,
           "coherent_peak_frequency_cycles_per_px": 0.123046875,
           "frames_with_strips": 77,
-          "noise_floor_amplitude_dn": 0.05387445622680465,
+          "noise_floor_amplitude_dn": 0.04486759034957135,
           "peak_frequency_cycles_per_px": 0.12109375,
-          "peak_power_over_floor": 1.1171912533042954,
+          "peak_power_over_floor": 1.6107488659287001,
           "strips": 528
         }
       },
@@ -357,26 +357,26 @@
       "sky_noise_dark_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 14,
-            "median": 0.6793997032436891,
-            "p16": 0.6711085690151958,
-            "p84": 0.6952763702165976,
+            "count": 12,
+            "median": 0.6761246733040025,
+            "p16": 0.6688205198101059,
+            "p84": 0.6907032233868086,
             "raw_sky_dn_range": [
               14.0,
               16.0
             ],
-            "robust_sigma": 0.013456306219093675
+            "robust_sigma": 0.008912986526365421
           },
           {
-            "count": 17,
-            "median": 0.7376045472665282,
-            "p16": 0.7156927919686131,
-            "p84": 0.8013805589122057,
+            "count": 14,
+            "median": 0.7290734008420259,
+            "p16": 0.715651667026832,
+            "p84": 0.778590570063825,
             "raw_sky_dn_range": [
               16.0,
               22.0
             ],
-            "robust_sigma": 0.04502242653558205
+            "robust_sigma": 0.01984571219555728
           },
           {
             "count": 14,
@@ -425,26 +425,26 @@
       "sky_noise_lit_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 30,
-            "median": 0.6680578513260116,
-            "p16": 0.6625626436866878,
-            "p84": 0.750181669510639,
+            "count": 27,
+            "median": 0.6672553051139403,
+            "p16": 0.662459057347296,
+            "p84": 0.7137097463816463,
             "raw_sky_dn_range": [
               13.0,
               23.0
             ],
-            "robust_sigma": 0.009942517382671212
+            "robust_sigma": 0.007162109307754144
           },
           {
-            "count": 30,
-            "median": 0.864746917039156,
-            "p16": 0.8468979500008572,
-            "p84": 1.002223044232378,
+            "count": 27,
+            "median": 0.8642534290083859,
+            "p16": 0.8446479237703898,
+            "p84": 0.9614411417664087,
             "raw_sky_dn_range": [
               23.0,
               32.0
             ],
-            "robust_sigma": 0.031025661333936295
+            "robust_sigma": 0.028221842401741012
           },
           {
             "count": 30,
@@ -494,27 +494,27 @@
     "vgiss_2_nac": {
       "banding": {
         "dark_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.011637589789806193,
-          "coherent_amplitude_dn": 0.002537502916335613,
-          "coherent_noise_floor_amplitude_dn": 0.0036737940853717125,
+          "amplitude_dn": 0.008761441933441928,
+          "amplitude_upper_bound_dn": 0.013076348448230354,
+          "coherent_amplitude_dn": 0.0025375029163356142,
+          "coherent_noise_floor_amplitude_dn": 0.003673794085371712,
           "coherent_peak_frequency_cycles_per_px": 0.134765625,
           "frames_with_strips": 37,
-          "noise_floor_amplitude_dn": 0.025275255161965538,
+          "noise_floor_amplitude_dn": 0.02108252120121378,
           "peak_frequency_cycles_per_px": 0.1298828125,
-          "peak_power_over_floor": 0.8159112917846625,
+          "peak_power_over_floor": 1.1727054658668523,
           "strips": 89
         },
         "lit_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.00949095607835092,
-          "coherent_amplitude_dn": 0.001736046634568604,
-          "coherent_noise_floor_amplitude_dn": 0.0033221493168703185,
+          "amplitude_dn": 0.005221414404649319,
+          "amplitude_upper_bound_dn": 0.00947783420941851,
+          "coherent_amplitude_dn": 0.001736046634568605,
+          "coherent_noise_floor_amplitude_dn": 0.003322149316870318,
           "coherent_peak_frequency_cycles_per_px": 0.123046875,
           "frames_with_strips": 60,
-          "noise_floor_amplitude_dn": 0.02394273283084722,
+          "noise_floor_amplitude_dn": 0.019954164634909233,
           "peak_frequency_cycles_per_px": 0.1220703125,
-          "peak_power_over_floor": 0.7421344058431509,
+          "peak_power_over_floor": 1.0684714025103133,
           "strips": 162
         }
       },
@@ -597,15 +597,15 @@
       "sky_noise_dark_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 14,
-            "median": 0.6599226551734318,
-            "p16": 0.6298647980550595,
-            "p84": 0.6650111607347208,
+            "count": 10,
+            "median": 0.6487795318862482,
+            "p16": 0.626013627441862,
+            "p84": 0.6638884834286,
             "raw_sky_dn_range": [
               10.0,
               22.0
             ],
-            "robust_sigma": 0.014395124753918935
+            "robust_sigma": 0.02215797512497593
           },
           {
             "count": 17,
@@ -665,26 +665,26 @@
       "sky_noise_lit_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 26,
-            "median": 0.6280799208543613,
-            "p16": 0.6121027439112368,
-            "p84": 0.6542077249505382,
+            "count": 13,
+            "median": 0.6447718637245998,
+            "p16": 0.631842185799469,
+            "p84": 0.6555894286739931,
             "raw_sky_dn_range": [
               9.0,
               14.0
             ],
-            "robust_sigma": 0.023482144468437036
+            "robust_sigma": 0.014586345068135415
           },
           {
-            "count": 42,
-            "median": 0.6615328274929198,
-            "p16": 0.6141905954015965,
-            "p84": 0.6770363836265461,
+            "count": 31,
+            "median": 0.650723406495672,
+            "p16": 0.6123246438895876,
+            "p84": 0.6700014841459051,
             "raw_sky_dn_range": [
               14.0,
               24.0
             ],
-            "robust_sigma": 0.023201496210572076
+            "robust_sigma": 0.03783764871177846
           },
           {
             "count": 28,
@@ -734,27 +734,27 @@
     "vgiss_2_wac": {
       "banding": {
         "dark_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.011414531243683464,
-          "coherent_amplitude_dn": 0.005331039307281172,
-          "coherent_noise_floor_amplitude_dn": 0.003167864344679238,
+          "amplitude_dn": 0.014882095617247335,
+          "amplitude_upper_bound_dn": 0.01766037218928442,
+          "coherent_amplitude_dn": 0.005331039307281173,
+          "coherent_noise_floor_amplitude_dn": 0.0031678643446792377,
           "coherent_peak_frequency_cycles_per_px": 0.123046875,
           "frames_with_strips": 40,
-          "noise_floor_amplitude_dn": 0.03356300830773949,
+          "noise_floor_amplitude_dn": 0.027958623099427767,
           "peak_frequency_cycles_per_px": 0.134765625,
-          "peak_power_over_floor": 0.8905309985262808,
+          "peak_power_over_floor": 1.2833326489606385,
           "strips": 299
         },
         "lit_frames": {
-          "amplitude_dn": 0.0,
-          "amplitude_upper_bound_dn": 0.012692328007102207,
+          "amplitude_dn": 0.014194225987944101,
+          "amplitude_upper_bound_dn": 0.017698586028500714,
           "coherent_amplitude_dn": 0.008097329620726146,
-          "coherent_noise_floor_amplitude_dn": 0.004487466284500868,
+          "coherent_noise_floor_amplitude_dn": 0.004487466284500867,
           "coherent_peak_frequency_cycles_per_px": 0.1181640625,
           "frames_with_strips": 71,
-          "noise_floor_amplitude_dn": 0.039308660409798586,
+          "noise_floor_amplitude_dn": 0.03274143599965582,
           "peak_frequency_cycles_per_px": 0.1171875,
-          "peak_power_over_floor": 0.8241662970538763,
+          "peak_power_over_floor": 1.1879437917914593,
           "strips": 368
         }
       },
@@ -847,26 +847,26 @@
       "sky_noise_dark_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 14,
-            "median": 0.5938352757475513,
-            "p16": 0.5414533682064211,
-            "p84": 0.6206542157028161,
+            "count": 12,
+            "median": 0.5902449717686977,
+            "p16": 0.5401581041207828,
+            "p84": 0.6112470935979217,
             "raw_sky_dn_range": [
               10.0,
               20.0
             ],
-            "robust_sigma": 0.046455950591983125
+            "robust_sigma": 0.04437525280295085
           },
           {
-            "count": 18,
-            "median": 0.7047545108071063,
-            "p16": 0.6915920687296603,
-            "p84": 0.7298581578799349,
+            "count": 7,
+            "median": 0.6940344870999979,
+            "p16": 0.6891131063022476,
+            "p84": 0.7009176438591385,
             "raw_sky_dn_range": [
               20.0,
               22.0
             ],
-            "robust_sigma": 0.023334910212876273
+            "robust_sigma": 0.007283833614746982
           },
           {
             "count": 21,
@@ -915,15 +915,15 @@
       "sky_noise_lit_frames": {
         "exact_sigma_by_raw_sky_dn_tercile": [
           {
-            "count": 29,
-            "median": 0.6146695427851228,
-            "p16": 0.5655342831938469,
-            "p84": 0.6679388649882457,
+            "count": 26,
+            "median": 0.6002236933636595,
+            "p16": 0.5629419560682436,
+            "p84": 0.6645537397453154,
             "raw_sky_dn_range": [
               10.0,
               21.0
             ],
-            "robust_sigma": 0.06868426965723774
+            "robust_sigma": 0.05996965331753527
           },
           {
             "count": 30,

@@ -32,15 +32,17 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.48856160679427607,
+            "calibrated_dn": 0.4852386494321234,
+            "count": 23,
             "level_dn_range": [
               7.0,
               11.0
             ],
-            "raw_dn": 0.5667851821090153
+            "raw_dn": 0.5599793874607712
           },
           {
             "calibrated_dn": 0.5399488969243218,
+            "count": 25,
             "level_dn_range": [
               11.0,
               16.333333333333336
@@ -49,6 +51,7 @@
           },
           {
             "calibrated_dn": 0.5524554187588484,
+            "count": 24,
             "level_dn_range": [
               16.333333333333336,
               27.0
@@ -1327,23 +1330,26 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.4751906714378154,
+            "calibrated_dn": 0.4715938415673047,
+            "count": 27,
             "level_dn_range": [
               13.0,
               23.0
             ],
-            "raw_dn": 0.6680578513260116
+            "raw_dn": 0.6672553051139403
           },
           {
-            "calibrated_dn": 0.5845330372019396,
+            "calibrated_dn": 0.5875072966142643,
+            "count": 27,
             "level_dn_range": [
               23.0,
               32.0
             ],
-            "raw_dn": 0.864746917039156
+            "raw_dn": 0.8642534290083859
           },
           {
             "calibrated_dn": 0.816695926846932,
+            "count": 30,
             "level_dn_range": [
               32.0,
               58.0
@@ -2739,23 +2745,26 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.5912811984856756,
+            "calibrated_dn": 0.6041923810775793,
+            "count": 13,
             "level_dn_range": [
               9.0,
               14.0
             ],
-            "raw_dn": 0.6280799208543613
+            "raw_dn": 0.6447718637245998
           },
           {
-            "calibrated_dn": 0.6189431445566447,
+            "calibrated_dn": 0.6239252363535432,
+            "count": 31,
             "level_dn_range": [
               14.0,
               24.0
             ],
-            "raw_dn": 0.6615328274929198
+            "raw_dn": 0.650723406495672
           },
           {
             "calibrated_dn": 0.6241709512842175,
+            "count": 28,
             "level_dn_range": [
               24.0,
               36.0
@@ -4109,15 +4118,17 @@
       "lit_frames": {
         "by_level_tercile": [
           {
-            "calibrated_dn": 0.4978378314228034,
+            "calibrated_dn": 0.49219758282172654,
+            "count": 26,
             "level_dn_range": [
               10.0,
               21.0
             ],
-            "raw_dn": 0.6146695427851228
+            "raw_dn": 0.6002236933636595
           },
           {
             "calibrated_dn": 0.5552608405080122,
+            "count": 30,
             "level_dn_range": [
               21.0,
               29.66666666666667
@@ -4126,6 +4137,7 @@
           },
           {
             "calibrated_dn": 0.6202596214567112,
+            "count": 28,
             "level_dn_range": [
               29.66666666666667,
               48.0
