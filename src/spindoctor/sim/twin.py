@@ -12,9 +12,9 @@ A twin holds the camera and its settings, the planted pointing error, the catalo
 the main rings (:mod:`spindoctor.sim.twin_rings`), each region at the brightness measured
 on the real frame (:mod:`spindoctor.sim.twin_ring_brightness`).  When no main ring is in
 view and the rings shadow the planet's lit surface, the twin draws them for that shadow
-alone, at the packaged albedo.  A twin does not draw every ring.  :func:`undrawn_in_view` lists the parts of the rings left out of the twin,
-and any planet whose rings cannot be drawn, so the run log shows that the twin of a
-ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
+alone, at the packaged albedo.  A twin does not draw every ring.  :func:`undrawn_in_view`
+lists the parts of the rings left out of the twin, and any planet whose rings cannot be
+drawn, so the run log shows that the twin of a ring frame is incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
 of its radii, and the twin's notes record that.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
@@ -940,9 +940,7 @@ def build_twin_scene(
             # The rings' shadow on the planet needs the rings where the sunlight crosses
             # them on its way to the planet's visible surface.
             crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
-            shadow_km = (
-                (float(crossings.min()), float(crossings.max())) if crossings.size else None
-            )
+            shadow_km = (float(crossings.min()), float(crossings.max())) if crossings.size else None
             in_view = _drawable(radii)
             if in_view:
                 view_km = (float(radii.min()), float(radii.max()))
