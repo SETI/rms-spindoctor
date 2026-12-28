@@ -4,8 +4,8 @@ instrument: coiss_nac
 size_v: 220
 size_u: 220
 random_seed: 7
-exposure_sec: 0.26
-# The scene is shot through CL1 + CL2 for 0.26 s.  The real frames were counted in windows
+exposure_sec: 0.82
+# The scene is shot through CL1 + CL2 for 0.82 s.  The real frames were counted in windows
 # centered on the geometry at the ring point on the optical axis.  The pixel scale there is
 # 4.1 km per pixel, and its window is a factor of 2 either way.  The observer stands 78.7
 # degrees above the ring plane there.  The Sun stands 27 degrees above it, on the observer's
@@ -15,7 +15,7 @@ exposure_sec: 0.26
 # 137,000 km.  The counted frames are full-resolution NAC frames at gain state 2, shot through
 # two broadband filters (Cassini ISS PDS3 index tables).  Among the 1200 frames in those
 # windows, 1085 are shot through CL1 + CL2, the most common combination.  Their median
-# exposure is 0.82 s.
+# exposure, 0.82 s, is the scene's exposure.
 detector:
   filter: CL1+CL2
 # A flat (rank-1) face-on view of the Encke gap in the A ring at 4 km/px (range 666,667 km).
@@ -89,7 +89,7 @@ offset_rotation_deg: 0.0
 # Measured outcome: success at medium tier on every draw (confidence 0.902).  RingEdgeNav is
 # the only technique in the consensus.  It answers 2.754 px from the planted offset at 0.72 to
 # 0.73 times the reported sigma and is not flagged spurious.  The error along the edge normal
-# is 0.1536 to 0.1547 px.  The measurement covers the committed seed, random_seed 101, 202,
+# is 0.1539 to 0.1545 px.  The measurement covers the committed seed, random_seed 101, 202,
 # ..., 1515, and noise_seed 2101 to 2808: 24 distinct draws.
 expected:
   status: success
@@ -97,4 +97,4 @@ expected:
   techniques:
     RingEdgeNav:
       known_error: {smallest: 2.754, largest: 2.754, margin: 0.05, low: 2.704, high: 2.805}
-  rank1_normal_error: {smallest: 0.1536, largest: 0.1547, margin: 0.05, low: 0.103, high: 0.205}
+  rank1_normal_error: {smallest: 0.1539, largest: 0.1545, margin: 0.05, low: 0.103, high: 0.205}
