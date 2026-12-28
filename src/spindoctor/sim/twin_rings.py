@@ -705,6 +705,8 @@ def _sheet_features(
     high: float,
     orbit: Mapping[str, Any],
     factor: float,
+    hold_low: bool = False,
+    hold_high: bool = False,
 ) -> list[dict[str, Any]]:
     """One region's sheets: envelopes that follow the table's optical depth and albedo.
 
@@ -725,6 +727,14 @@ def _sheet_features(
         orbit: The envelope's orbit, whose semimajor axis is the radius the offsets count
             from.
         factor: The region's brightness factor, which scales its albedo profile.
+        hold_low: Whether ``low`` is a radius the sheet shares with the sheet inward of
+            it.  The sheet's depth and albedo at ``low`` are then the table's first
+            sample at or outward of ``low``, not interpolated from the samples on both
+            sides.  The step between the two sheets is then at ``low``.  The default is
+            False.
+        hold_high: Whether ``high`` is a radius the sheet shares with the sheet outward
+            of it.  The sheet's depth and albedo at ``high`` are then the table's last
+            sample at or inward of ``high``.  The default is False.
 
     Returns:
         The sheets, the one at the higher albedo first.  The list is empty when the
@@ -744,13 +754,25 @@ def _sheet_features(
     if len(offsets) < 2:
         # The view overlaps the sheet by less than the stored precision of 1e-4 km.
         return []
-    levels = np.interp(radii, radius, tau)
+    first = min(int(np.searchsorted(radius, radii[0], side='left')), radius.size - 1)
+    last = max(int(np.searchsorted(radius, radii[-1], side='right')) - 1, 0)
+
+    def at_radii(values: NDArrayFloatType) -> NDArrayFloatType:
+        """The values at the sheet's radii, with each shared end held on its own side."""
+        result: NDArrayFloatType = np.interp(radii, radius, values)
+        if hold_low:
+            result[0] = values[first]
+        if hold_high:
+            result[-1] = values[last]
+        return result
+
+    levels = at_radii(tau)
     if float(levels.max()) <= 0.0:
         return []
     # The extremes come from the albedo interpolated at the sheet's radii.  A sheet
     # narrower than the table's spacing, without a table sample inside it, then has them
     # too.
-    edge_albedo = np.interp(radii, radius, albedo)[levels > 0.0]
+    edge_albedo = at_radii(albedo)[levels > 0.0]
     top = float(edge_albedo.max())
     bottom = float(edge_albedo.min())
     if top - bottom > _ALBEDO_SPAN_FLOOR:
@@ -762,7 +784,7 @@ def _sheet_features(
         shares, albedos, names = [tau], [0.5 * (top + bottom)], [f'SHEET-{region}']
     sheets: list[dict[str, Any]] = []
     for name, part, value in zip(names, shares, albedos, strict=True):
-        part_levels = np.interp(radii, radius, part)
+        part_levels = at_radii(part)
         if float(part_levels.max()) <= 0.0:
             continue
         sheets.append(
@@ -910,13 +932,18 @@ def ring_features_for_view(
         if region not in factors:
             continue
         orbit: dict[str, Any] = {}
+        shared_low = shared_high = False
         if region == 'A' and anchor is not None:
             orbit = dict(anchor['orbit'])
             region_low = float(orbit['a_km'])
+            shared_low = region_low >= wanted[0]
         elif region == 'CD' and anchor is not None:
             # The Cassini Division's sheet ends where the A ring's starts, on the
             # catalog's radius, so every radius between them has an optical depth.
+            # Each sheet takes its own side's depth there, so the step is on that radius
+            # though it falls between two table samples.
             region_high = float(anchor['orbit']['a_km'])
+            shared_high = region_high <= wanted[1]
         low = max(region_low, wanted[0])
         high = min(region_high, wanted[1])
         if low >= high:
@@ -932,6 +959,8 @@ def ring_features_for_view(
             high=high,
             orbit=orbit,
             factor=factors[region],
+            hold_low=shared_low,
+            hold_high=shared_high,
         )
         if sheets:
             shaping.add(region)

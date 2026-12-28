@@ -6765,7 +6765,9 @@ included, so that edge lies where the navigator predicts it. The table is blurre
 that edge. Over the first 15 km outside the edge, the twin replaces the table with its
 median from 15 to 60 km outside the edge, so the blurred step does not draw a second edge.
 The Cassini Division's sheet ends at the semimajor axis of the same orbit, 122,050.08 km.
-Every radius between the two sheets thus has an optical depth. The other sheets are
+Every radius between the two sheets thus has an optical depth. That radius falls between
+two table samples. Each sheet takes its depth and albedo there from the nearest sample on
+its own side, so the step between them is on the catalog's radius. The other sheets are
 circular.
 
 **Gaps and ringlets.** The catalog gives both edges of most gaps and ringlets. The twin

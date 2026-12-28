@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.spindoctor.sim.scenes import typed_ring_feature
 
 from spindoctor.config import DEFAULT_CONFIG
 from spindoctor.obs.sim_oops_ring import _ring_axes
@@ -24,11 +25,13 @@ from spindoctor.obs.sim_real_frame import FlatCamera
 from spindoctor.sim.instruments.resolvers import resolve_frame_rad_per_px
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.rings.photometry import ring_reflection_factor
+from spindoctor.sim.render.rings.profiles import FeatureBoundaries, feature_tau
 from spindoctor.sim.scene.boundary import build_nav_params
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.truth_ring import DEFAULT_RING_PHASE_G
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.sim.shared.lighting import henyey_greenstein_phase
+from spindoctor.sim.shared.ring_layout import ring_feature_layout
 from spindoctor.sim.twin_rings import (
     SATURN_RING_REGIONS,
     SATURN_TAU_FILE,
@@ -594,6 +597,43 @@ def test_the_cassini_division_sheet_ends_where_the_a_ring_sheet_starts() -> None
     assert division_end == pytest.approx(
         a_ring['orbit']['a_km'] + a_ring['profile'][0]['offset_km'], abs=1e-3
     )
+
+
+def _rendered_sheet_depth(sheets: list[dict[str, Any]], radii: np.ndarray) -> np.ndarray:
+    """The sheets' summed optical depth at ``radii`` in km, as the renderer draws it.
+
+    Each sheet is drawn about its orbit's semimajor axis, which is where the Cassini
+    Division's sheet ends and the A ring's starts.
+    """
+    total = np.zeros(radii.size)
+    for sheet in sheets:
+        feature = typed_ring_feature(sheet)
+        layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
+        bounds = FeatureBoundaries(
+            inner=np.full(radii.size, float(sheet['orbit']['a_km'])), outer=None
+        )
+        total += feature_tau(layout, radii, bounds)
+    return total
+
+
+def test_the_optical_depth_steps_at_the_catalogs_inner_edge_of_the_a_ring() -> None:
+    """Across the edge, the depth goes from the division's last sample to the A ring's plateau.
+
+    The edge falls between two table samples.  Within half a kilometer of it, on each
+    side, the drawn depth is each sheet's own.
+    """
+    rings = ring_features_for_view(
+        time=_TIME, radii_km=(121900.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
+    )
+    a_ring = next(f for f in rings.features if f['name'] == 'SHEET-A')
+    edge = float(a_ring['orbit']['a_km'])
+    profile = load_saturn_tau()
+    division_last = float(profile.tau[profile.radius_km < edge][-1])
+    plateau_radii = (profile.radius_km >= edge + 15.0) & (profile.radius_km <= edge + 60.0)
+    plateau = float(np.median(profile.tau[plateau_radii]))
+    inward, outward = _rendered_sheet_depth(_sheets(rings), np.array([edge - 0.5, edge + 0.5]))
+    assert inward == pytest.approx(division_last, rel=0.02)
+    assert outward == pytest.approx(plateau, rel=0.02)
 
 
 def test_the_catalogs_one_sided_edges_in_a_drawn_region_are_named() -> None:
