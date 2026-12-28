@@ -5,17 +5,20 @@ flat-fielded, still in DN), which is linear in the exposure, so the navigator's 
 the photometric image.
 
 Frames come from the cumulative supplemental index of the calibrated volumes
-(``NHxxLO_2999``), inside the epochs the local SPICE kernels cover, leaving out
-the targets whose disk or rings fill much of the field (Jupiter and its Galilean moons, the
-Jovian rings, and the Sun), Pluto and Charon after 2015-07-04 (when Pluto spans more than a few
-dozen pixels), and the cover-closed noise and bias tests.  What remains is star calibrations,
+(``NHxxLO_2999``), inside the epochs covered by the local SPICE kernels.  The selection
+leaves out the targets whose disk or rings fill much of the field (Jupiter and its
+Galilean moons, the Jovian rings, and the Sun), and the cover-closed noise and bias tests.
+It leaves out Pluto and Charon from 2015-07-04, when the spacecraft was 12.5 million km
+from Pluto and Pluto's 2,377 km disk spanned 190 microradians, about 38 pixels of an
+unbinned frame.  It leaves out Arrokoth (``2014 MU69``) within 190,000 km, the range at
+which its 36 km length spans the same 190 microradians (:data:`ARROKOTH_RESOLVED_WITHIN_KM`).
+What remains is star calibrations, including the star-cluster calibrations (M7, NGC 3532),
 optical-navigation and satellite-search frames in which Pluto, a small moon, or a distant
-Kuiper-belt object is a point among the stars, the star-cluster calibrations (M7, NGC
-3532), and similar fields.  Every target group, binning mode,
-and exposure octave present is sampled: up to ``--per-group`` frames each, evenly spaced in
-the index.  The target group is the target, except that minor planets (Kuiper-belt objects
-and centaurs, named by a number or a provisional designation) share one.  LORRI has one gain
-state and no filter.
+Kuiper-belt object is a point among the stars, and similar fields.  Every target group,
+binning mode, and exposure octave present is sampled: up to ``--per-group`` frames each,
+evenly spaced in the index.  The target group is the target, except that minor planets
+(Kuiper-belt objects and centaurs, named by a number or a provisional designation) share
+one.  LORRI has one gain state and no filter.
 
 Usage::
 
@@ -46,7 +49,7 @@ from util.star_photometry.frame_measure import (
 
 from spindoctor.obs import ObsNewHorizonsLORRI
 
-__all__ = ['PARAMS_BY_BINNING', 'lorri_frames', 'main', 'measure']
+__all__ = ['ARROKOTH_RESOLVED_WITHIN_KM', 'PARAMS_BY_BINNING', 'lorri_frames', 'main', 'measure']
 
 #: The usable observation windows of the local SPICE kernels (inclusive ISO dates), from the
 #: New Horizons entry of ``util/cohort_curation/spice_coverage.json``.
@@ -62,6 +65,13 @@ EXCLUDED_TARGETS = frozenset({'JUPITER', 'IO', 'EUROPA', 'GANYMEDE', 'CALLISTO',
 
 #: Targets resolved after ``PLUTO_RESOLVED_FROM``.
 PLUTO_SYSTEM_RESOLVED = frozenset({'PLUTO', 'CHARON'})
+
+#: Arrokoth's index target name.
+ARROKOTH_TARGET = 'ASTEROID 486958 (2014 MU69)'
+
+#: The index's target range, in km, within which Arrokoth is resolved: its 36 km length
+#: spans 190 microradians there, the span of Pluto's disk on ``PLUTO_RESOLVED_FROM``.
+ARROKOTH_RESOLVED_WITHIN_KM = 190_000.0
 
 #: Observation descriptions of cover-closed or dark-only frames.
 EXCLUDED_DESCRIPTION_WORDS = ('NOISE TEST', 'BIAS', 'COVER DOOR CLOSED')
@@ -172,6 +182,7 @@ def lorri_frames(holdings: Path, per_group: int) -> list[FrameInput]:
             'EXPOSURE_DURATION',
             'INSTRUMENT_COMPRESSION_TYPE',
             'OBSERVATION_DESC',
+            'TARGET_CENTER_DISTANCE',
         ],
         defer_load=True,
     )
@@ -185,6 +196,11 @@ def lorri_frames(holdings: Path, per_group: int) -> list[FrameInput]:
         if target in EXCLUDED_TARGETS:
             continue
         if target in PLUTO_SYSTEM_RESOLVED and day >= PLUTO_RESOLVED_FROM:
+            continue
+        if (
+            target == ARROKOTH_TARGET
+            and float(row['TARGET_CENTER_DISTANCE']) < ARROKOTH_RESOLVED_WITHIN_KM
+        ):
             continue
         if any(word in description for word in EXCLUDED_DESCRIPTION_WORDS):
             continue
