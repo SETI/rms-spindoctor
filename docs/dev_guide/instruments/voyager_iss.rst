@@ -2388,21 +2388,22 @@ The two-pass limb fit leaves a root-mean-square residual of 0.15 to 4.48 pixels 
 out at the limb is 3.0 to 13.7 pixels (median 3.0). The fit reads only the lit limb. It
 fails when the limb normals leave one coordinate of the shift unresolved, as for a limb
 that crosses the frame in a nearly straight arc, and when too little of the lit limb lies
-clear of saturated pixels and the frame's edge. Of the 1,140 frames measured, 493 failed
-the limb fit. Another 21 raised an error because the kernel set has no pointing of the
-spacecraft at their time. For each of the other 1,119 frames, the kernels give every satellite's position at both
-times of the candidate-moon test. A frame's phase is the mean over the pixels kept by its
-fit. For Jupiter's frames it differs from the summary table's phase at the planet's center
-by up to 4.4 degrees.
+clear of saturated pixels and the frame's edge. Of the 1,140 frames attempted, 21 raised
+an error because the kernel set has no pointing of the spacecraft at their time. Of the
+1,119 frames measured, 493 failed the limb fit. For each of the 1,119, the kernels give
+every satellite's position at both times of the candidate-moon test. A frame's phase is
+the mean over the pixels kept by its fit. For Jupiter's frames it differs from the summary
+table's phase at the planet's center by up to 4.4 degrees.
 
 The filters measured are ``CLEAR``, ``BLUE``, ``VIOLET``, ``GREEN``, and ``ORANGE`` on
 every planet, and ``CH4_JS`` on Jupiter. The ``CLEAR`` frames of Jupiter and Uranus were
 measured, but only Neptune has a ``CLEAR`` curve. No ``CLEAR`` frame of Jupiter gives an
-exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that meet the frame
-limits. The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter
-descriptions of the volumes give the center wavelengths of the measured filters as 460,
-480, 400, 585, 615, and 619 nm. Each value is the same for both spacecraft and all four
-cameras.
+exponent, and no phase bin holds 3 ``CLEAR`` frames of Uranus that meet the frame limits.
+The ultraviolet, sodium, and ``CH4_U`` filters are not measured. The filter descriptions
+of the volumes give the center wavelengths of the measured filters: ``CLEAR`` 460 nm,
+``BLUE`` 480 nm, ``VIOLET`` 400 nm, ``GREEN`` 585 nm, ``ORANGE`` 615 nm, and ``CH4_JS``
+619 nm. Only the two wide-angle cameras carry ``CH4_JS``. Each camera that carries a
+filter has the same center wavelength for it, on both spacecraft.
 
 Image library and test coverage
 ===============================

@@ -1599,7 +1599,7 @@ selection, at 0.8 to 20.3 and 53.1 to 141.2 degrees of phase.
 
 A scene of Jupiter takes the row's curve nearest its combination's effective wavelength.
 Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so the scene
-takes Jupiter's LORRI curve (607.62 nm).
+takes Jupiter's curve at 607.62 nm, the nearest.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

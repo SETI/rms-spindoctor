@@ -797,14 +797,14 @@ frame of the disc gives DN. The Jupiter summary tables of GO_0002 to GO_0023 lis
 frames with Jupiter geometry. Of these, 77 meet the geometry rules of the frame selection:
 
 - ``CLEAR``: 8 frames at 9.3 degrees of phase;
-- ``IR-7270``: 1 frame;
+- ``IR-7270``: 1 frame at 155.8 degrees;
 - ``IR-7560``: 24 frames at 79.6 to 156.1 degrees;
 - ``IR-8890``: 23 frames at 51.4 to 155.8 degrees;
 - ``VIOLET``: 21 frames at 143.8 to 156.0 degrees.
 
 A scene of Jupiter takes the row's curve nearest its filter's wavelength. Through
 ``CLEAR``, or without a filter, the wavelength is 611 nm, so the scene takes Jupiter's
-LORRI curve (607.62 nm).
+curve at 607.62 nm, the nearest.
 
 Image library and test coverage
 ===============================

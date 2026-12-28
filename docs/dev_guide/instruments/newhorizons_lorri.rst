@@ -582,11 +582,12 @@ width, the disc profile, and the law) are unchecked.
 
 **Jupiter's Minnaert curve.** Jupiter's row in the albedo table carries one curve measured
 on LORRI frames (see :ref:`the configuration guide <config-body-jupiter-curves>`). Its
-wavelength is the pivot wavelength in the FITS header of each product, 607.62 nm, so a
-LORRI scene of Jupiter takes this curve. The curve is a single pooled bin from 9.4 to 9.9
-degrees of phase. It holds 5 frames of the whole disc, at phases of 9.40 to 9.84 degrees,
-with an exponent ``k`` of 0.95 and a coefficient ``K`` of 0.853. A scene at any other
-phase takes this value and issues the phase warning.
+wavelength is 607.62 nm, the pivot wavelength in the FITS header of each product. It is
+Jupiter's curve nearest the camera's wavelength of 607.6 nm, so a LORRI scene of Jupiter
+takes it. The curve is a single pooled bin from 9.4 to 9.9 degrees of phase. It holds 5
+frames of the whole disc, at phases of 9.40 to 9.84 degrees, with an exponent ``k`` of
+0.95 and a coefficient ``K`` of 0.853. A scene at any other phase takes this value and
+issues the phase warning.
 
 The frames are the level 2 products of the Jupiter encounter volume, in calibrated DN.
 Each is converted to I/F by the formula of the New Horizons SOC Instrument Interface
@@ -594,15 +595,14 @@ Control Document in the volume (05310-SOCINST-01, March 2017, page 45):
 ``I/F = pi r**2 DN / (t RJUPITER F)``. Here ``t`` is the exposure, ``r`` is Jupiter's
 distance from the Sun in AU, ``F`` is the solar flux at 1 AU at the pivot wavelength (176
 erg/cm²/s/Å, from the same page), and ``RJUPITER`` is the FITS header's conversion from
-DN/s per pixel to the radiance of a target with a spectrum like Jupiter's. The document
-says that the header's photometry keywords ``RSOLAR``, ``RCHARON``, ``RJUPITER``, and
-``RPHOLUS`` convert count rates into radiance at the pivot wavelength for a target with a
-solar-like, Charon-like, Jupiter-like, or Pholus-like spectrum. The image host attaches
-the conversion by ``RSOLAR`` to each observation as its I/F calibration, so the
-measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both read from the frame's
-header. For the frames of the curve ``RSOLAR`` is 266,400 and ``RJUPITER`` 234,700
-(DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
-
+DN/s per pixel to the radiance of a target with a spectrum like Jupiter's. The Interface
+Control Document says that the header's photometry keywords ``RSOLAR``, ``RCHARON``,
+``RJUPITER``, and ``RPHOLUS`` convert count rates into radiance at the pivot wavelength
+for a target with a solar-like, Charon-like, Jupiter-like, or Pholus-like spectrum. The
+image host attaches the conversion by ``RSOLAR`` to each observation as its I/F
+calibration, so the measurement multiplies that I/F by ``RSOLAR / RJUPITER``, both read
+from the frame's header. For the frames of the curve ``RSOLAR`` is 266,400 and
+``RJUPITER`` 234,700 (DN/s/pixel)/(erg/cm²/s/Å/sr), a factor of 1.135.
 .. The image host's I/F calibration by RSOLAR is SETI/rms-host-new-horizons issue 29.
 
 The product's quality map flags each pixel saturated in the level 1 data. The measurement
@@ -611,23 +611,26 @@ defects. None of the 5 frames of the curve has a saturated pixel on the disc. Th
 flags each pixel missing from the level 1 data. The measurement moves the image by the
 limb shift and interpolates each moved pixel from its neighbors, so it leaves out every
 moved pixel interpolated from a missing pixel. Both passes of the limb fit also leave out
-the samples of their brightness profiles that draw on a missing pixel. In these frames the missing pixels are the
-34 pixels of the housekeeping header, at the start of the first row.
+the samples of their brightness profiles that draw on a missing pixel. In these frames the
+missing pixels are the 34 pixels of the housekeeping header, at the start of the first
+row.
 
 The frame selection reads the Jupiter summary table, and 97 of its frames meet the
 geometry rules. They fall in three groups of phase:
 
 - 79 frames from 2.9 to 9.8 degrees, 70 of the whole disc and 9 of part of it;
 - 3 crescent frames at 151.3 degrees;
-- 15 crescent frames at 158.2 to 158.9 degrees, 10 by the strict crescent rule and 5 by
-  the looser one.
+- 15 crescent frames at 158.2 to 158.9 degrees. Ten have a disc of 400 to 4,000 px in
+  radius and a lit pixel at an incidence below 75 degrees. The other 5 meet only the
+  looser limits of a radius of 150 px or more and an incidence below 80 degrees.
 
-Each group lies in a single phase bin. The first 5 frames measured near 9 degrees all
-meet the frame limits. The 13 crescent frames measured do not fill a bin with 3 frames
-that meet the limits, and 12 of them failed the limb fit. The fit reads only the lit
-limb, and skips each point within 12 pixels of a saturated pixel or a moon. In each of the
-12 frames, every point of the lit limb away from the frame's edge lies that near a
-saturated pixel, or in one frame a saturated pixel or a moon.
+Each group lies in a single phase bin. The first 5 frames measured near 9 degrees all meet
+the frame limits. The 13 crescent frames measured do not fill a bin with 3 frames that
+meet the limits, and 12 of them failed the limb fit. The fit reads only the lit limb, and
+skips each point within 12 pixels of a saturated pixel or a moon. In 11 of the 12 frames,
+every point of the lit limb away from the frame's edge lies within 12 pixels of a
+saturated pixel. In the twelfth, each such point lies that close to a saturated pixel or a
+moon.
 
 Image library and test coverage
 ===============================
