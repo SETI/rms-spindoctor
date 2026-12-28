@@ -25,6 +25,7 @@ from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.idealized_ring import RING_SHAPE_KEYS
 from spindoctor.sim.scene.truth_ring import RingFeature
 from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.shared.ring_projection import RingProjection, ring_planet_rotation_z_deg
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
 from spindoctor.ui.sim_editor.ring import RING_FEATURE_SUB_PANELS, ring_planet_choices
 
@@ -597,6 +598,45 @@ def test_a_planet_drag_moves_the_rings_too(model: Any) -> None:
     validate_sim_params(model.sim_params)
     row = model.object_tabs.ring_system_panel.controls.all_rows()['geometry.center_v']
     assert row.editor.value() == pytest.approx(43.0)
+
+
+# A plate scale wide enough that the perspective turn of the planet changes by more than the
+# rules' tolerance across a drag of a few pixels.
+_WIDE_PLATE_SCALE_ARCSEC = 200.0
+
+
+def _perspective_rotation(geometry: dict[str, Any]) -> float:
+    """The planet rotation that a perspective drawing of ``geometry`` in a wide frame requires."""
+    return ring_planet_rotation_z_deg(
+        RingProjection(
+            geometry['opening_deg_obs'],
+            geometry['node_deg'],
+            distance=1.0 / resolve_frame_rad_per_px('generic', 1, _WIDE_PLATE_SCALE_ARCSEC),
+            axis_dv=geometry['center_v'] - _FRAME['size_v'] / 2.0,
+            axis_du=geometry['center_u'] - _FRAME['size_u'] / 2.0,
+        )
+    )
+
+
+def test_a_perspective_drag_turns_the_planet_to_the_new_center(model: Any) -> None:
+    """Dragging an off-axis perspective ring system gives its planet the new center's turn."""
+    geometry = {'opening_deg_obs': 30.0, 'node_deg': 40.0, 'center_v': 20.0, 'center_u': 30.0}
+    ring_system = {**_FULL_RING_SYSTEM, 'geometry': geometry, 'planet': 'SATURN'}
+    planet = dict(_planet_body(ring_system), rotation_z=_perspective_rotation(geometry))
+    _loaded(
+        model,
+        ring_system,
+        bodies=[planet],
+        camera_projection='perspective',
+        detector={'sky_pixel_scale_arcsec': _WIDE_PLATE_SCALE_ARCSEC},
+    )
+    model.display.selected_model_key = ('ring', 0)
+    model.display.last_drag_img_vu = (10.0, 10.0)
+    model.display.move_selected_by(13.0, 10.0)
+    validate_sim_params(copy.deepcopy(model.sim_params))
+    assert model.sim_params['bodies'][0]['rotation_z'] == pytest.approx(
+        _perspective_rotation(dict(geometry, center_v=23.0)), abs=1e-9
+    )
 
 
 def test_the_planet_row_offers_each_body_by_the_name_validation_reads(model: Any) -> None:

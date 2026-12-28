@@ -65,7 +65,7 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.scene.boundary import PLANTED_POINTING_KEYS
 from spindoctor.sim.scene.errors import SimSceneValidationError
 from spindoctor.sim.scene.fields import default_body_name
-from spindoctor.sim.scene.truth import Scene
+from spindoctor.sim.scene.truth import Scene, moved_ring_planet_rotation_z_deg
 from spindoctor.sim.scene.validate import parse_scene, validate_scene
 from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.ui.common import ZoomPanController
@@ -342,6 +342,17 @@ class RenderDisplay:
             for panel in self._panels():
                 panel.show_refusal(None)
             QMessageBox.critical(self._parent, 'Error', f'Failed to preview the scene:\n{e!s}')
+
+    def _valid_scene(self) -> Scene | None:
+        """The typed form of the scene, if validation accepts it.
+
+        Returns:
+            The typed scene, or None when validation refuses it.
+        """
+        try:
+            return validate_scene(self._scene())
+        except SimSceneValidationError:
+            return None
 
     def _report_refusal(self) -> bool:
         """Validate the scene and, if validation refuses it, say why in the status bar.
@@ -841,6 +852,12 @@ class RenderDisplay:
 
         Every object stays in place while the navigated view is shown: its objects are
         not where the scene puts them.
+
+        A drag of the ring system or its planet moves both.  A perspective drawing puts
+        the planet's pole on the ring pole with a rotation that depends on the center,
+        so the planet's ``rotation_z`` is then taken at the new center
+        (:func:`~spindoctor.sim.scene.truth.moved_ring_planet_rotation_z_deg`).  A scene
+        that validation refused before the drag keeps the rotation it states.
         """
         if self.showing_navigated_view:
             return
@@ -870,10 +887,17 @@ class RenderDisplay:
             self._scene()['stars'][idx]['u'] = star_u + du
         else:
             raise AssertionError(f'Unknown kind: {kind}')
+        before = self._valid_scene() if moved and planet is not None else None
         for block in moved:
             center_v, center_u = _center_vu(block, scene)
             block['center_v'] = center_v + dv
             block['center_u'] = center_u + du
+        if before is not None and planet is not None:
+            body = scene['bodies'][planet]
+            center = _center_vu(scene['ring_system']['geometry'], scene)
+            rotation = moved_ring_planet_rotation_z_deg(before, planet, center)
+            if rotation != float(body.get('rotation_z', 0.0)):
+                body['rotation_z'] = rotation
         self._on_moved(kind, idx)
         self.last_drag_img_vu = (img_v, img_u)
 

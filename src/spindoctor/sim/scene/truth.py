@@ -17,7 +17,7 @@ scene's mapping, which stays the scene's saved form.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import AfterValidator
 
@@ -77,6 +77,7 @@ __all__ = [
     'SpkError',
     'Star',
     'StarCompanion',
+    'moved_ring_planet_rotation_z_deg',
     'scene_binning',
     'scene_readout',
 ]
@@ -1082,16 +1083,7 @@ def _check_ring_planet(scene: Scene) -> None:
             ('bodies', index, 'semi_b_km'),
         )
     rotation = float(value_or(body.rotation_z, 0.0))
-    node = float(value_or(geometry.node_deg, 0.0))
-    orthographic = (180.0 - node) % 360.0
-    projection = RingProjection(
-        opening,
-        node,
-        distance=1.0 / frame_rad_per_px(scene, scene_readout(scene)),
-        axis_dv=ring_center[0] - scene.size_v / 2.0,
-        axis_du=ring_center[1] - scene.size_u / 2.0,
-    )
-    perspective = ring_planet_rotation_z_deg(projection)
+    orthographic, perspective = _ring_planet_rotations_deg(scene, ring_center)
     mode = value_or(scene.camera_projection, 'auto')
     # Off the optical axis, the two drawings turn the pole differently.  A scene whose
     # camera projection is automatic may be drawn either way, so it accepts either
@@ -1115,6 +1107,62 @@ def _check_ring_planet(scene: Scene) -> None:
             f'got {rotation!r}',
             ('ring_system', 'geometry', 'node_deg'),
         )
+
+
+def _ring_planet_rotations_deg(scene: Scene, center_vu: tuple[float, float]) -> tuple[float, float]:
+    """The ``rotation_z`` that puts the ring planet's pole on the ring pole, in each drawing.
+
+    Parameters:
+        scene: The scene, which has a ring system.
+        center_vu: The ring system's center, in pixels.
+
+    Returns:
+        The rotation in an orthographic drawing, 180 degrees minus the node angle, and in a
+        perspective one, from
+        :func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`.
+    """
+    geometry = cast(RingSystem, scene.ring_system).geometry
+    node = float(value_or(geometry.node_deg, 0.0))
+    projection = RingProjection(
+        float(geometry.opening_deg_obs),
+        node,
+        distance=1.0 / frame_rad_per_px(scene, scene_readout(scene)),
+        axis_dv=center_vu[0] - scene.size_v / 2.0,
+        axis_du=center_vu[1] - scene.size_u / 2.0,
+    )
+    return (180.0 - node) % 360.0, ring_planet_rotation_z_deg(projection)
+
+
+def moved_ring_planet_rotation_z_deg(
+    scene: Scene, planet: int, center_vu: tuple[float, float]
+) -> float:
+    """The ring planet's ``rotation_z`` once its ring system is moved to a new center.
+
+    The orthographic rotation does not depend on the center.  The perspective one does,
+    and is taken at the new center.  A perspective scene takes it.  An automatic scene
+    takes it when the planet held the perspective rotation and not the orthographic one
+    before the move, and otherwise keeps its rotation, which it still accepts.
+
+    Parameters:
+        scene: The valid scene before the move.
+        planet: The index of the ring planet among the bodies.
+        center_vu: The ring system's new center, in pixels.
+
+    Returns:
+        The rotation, in degrees.
+    """
+    rotation = float(value_or((scene.bodies or ())[planet].rotation_z, 0.0))
+    frame_shape = (scene.size_v, scene.size_u)
+    old_center = cast(RingSystem, scene.ring_system).geometry.center_vu(frame_shape)
+    orthographic, perspective = _ring_planet_rotations_deg(scene, old_center)
+    mode = value_or(scene.camera_projection, 'auto')
+    held_perspective = (
+        _angle_gap_deg(rotation, perspective) <= _PLANET_TOLERANCE
+        and _angle_gap_deg(rotation, orthographic) > _PLANET_TOLERANCE
+    )
+    if mode == 'perspective' or (mode == 'auto' and held_perspective):
+        return _ring_planet_rotations_deg(scene, center_vu)[1]
+    return rotation
 
 
 def scene_binning(scene: Scene) -> int:
