@@ -104,7 +104,9 @@ edges come from the navigator's ring catalog. The optical depth and brightness o
 rings between those features come from a table derived from Voyager images of the rings'
 lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
 Division, and the A ring) is drawn at the brightness measured for it on the real frame. A
-region is left out when the real frame shows too little of it to measure.
+region is left out when the real frame shows too little of it to measure. It is also left
+out when the camera saturated part of it and the saturated pixels contradict the
+brightness measured on the rest.
 
 The twin also leaves out the D ring, the innermost part of the C ring, the F, G, and E
 rings, and the rings of Jupiter, Uranus, and Neptune. The run log lists each omitted

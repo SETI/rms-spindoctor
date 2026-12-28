@@ -317,6 +317,35 @@ def test_a_plateau_clipped_in_the_raw_product_is_left_out(monkeypatch: pytest.Mo
     assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
 
 
+def test_a_region_whose_clipped_pixels_contradict_its_fit_is_not_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Half the region clipped at 2.5 times its model refuses the 0.5 fitted to the rest."""
+    model = _ring_frame(60.0)
+    real = 0.5 * model
+    real[:, :40] = 150.0
+    result = _measure(
+        monkeypatch, with_rings=model, real=real, model_clip_dn=4095.0, clipped=real >= 150.0
+    )
+    assert result.reasons['C'] == (
+        'the real frame clipped 3478 of the 6956 pixels that pass every other test (50%), '
+        'and their values put its factor at no less than 2.5, above the 0.5 fitted to the rest'
+    )
+
+
+def test_a_region_whose_few_clipped_pixels_agree_with_its_fit_is_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A clipped strip whose values sit below the fitted factor times the model is kept."""
+    true_model = _ring_frame(60.0)
+    true_model[:, 20:30] = 200.0
+    real = np.minimum(0.5 * true_model, 80.0)
+    result = _measure(
+        monkeypatch, with_rings=true_model, real=real, model_clip_dn=4095.0, clipped=real >= 80.0
+    )
+    assert result.factors['C'] == pytest.approx(0.5, rel=1e-6)
+
+
 def test_a_model_plateau_at_the_full_well_below_the_adc_ceiling_is_left_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -6926,6 +6926,19 @@ set a region's level. These minimums were fixed before any frame was measured. A
 that is not measured is not drawn and is not interpolated from a neighbor. It appears in
 the list of omissions with its reason.
 
+**Clipped regions.** A region is not measured either when the real frame's clipped pixels
+contradict its factor. These are the region's pixels that pass every clean-pixel test
+except the real frame's clip. A clipped pixel holds the clip level, below the value it
+would have had. Its value over the model, after the background is removed, is therefore a
+lower bound on the factor at that pixel. When the median of these bounds exceeds the factor
+fitted to the unclipped pixels, the region is not measured. The reason gives the share of
+pixels clipped, the median bound, and the fitted factor. No share of clipped pixels is
+fixed in advance: the test is the contradiction itself. A region without clipped pixels is
+unaffected. On ``N1486991973``, the real frame clips 64 percent of the A ring's pixels
+that pass every other test. The fit to the rest gives 0.97, but the clipped pixels put the
+factor at no less than 1.91. The model does not predict which pixels clip: the clipped
+pixels have a lower median model than the unclipped ones.
+
 **Two passes.** The first pass draws every region. When a region shaping that drawing is
 not measured, the twin omits it, and the sheet beside it changes, since a feature's window
 can reach into the next region. A region shapes the drawing when it has a sheet, or a drawn
@@ -6945,9 +6958,9 @@ either.
 - A region has one factor. The single-scattering photometry misses part of the
   brightness's dependence on the frame's geometry. That part goes into the region's level,
   and the structure within the region does not show it.
-- A region that clips in the model at a factor of 1 keeps only its pixels below the clip.
-  Those are its dimmest pixels, and its factor rests on them. The A ring of
-  ``N1486991973`` clips over most of its pixels, and its factor is measured on 878.
+- A region that clips in the model, or whose clipped pixels in the real frame agree with
+  its factor, keeps only its pixels below the clip. Those are its dimmest pixels, and its
+  factor rests on them.
 
 **Measured factors.** The table gives the factors measured on the library's six ring
 frames, with the clean pixels for each. Each frame is measured with its verified offset
@@ -6965,9 +6978,10 @@ from the image library planted, as the generator plants the offset of a navigati
      - 0.61
      - 254,832
    * - ``N1486991973``
-     - A
-     - 0.97
-     - 878
+     - none, the real frame clips 64 percent of the A ring's pixels, and they put its
+       factor at no less than 1.91, above the 0.97 fitted to the rest
+     -
+     -
    * - ``N1747232897``
      - B
      - 0.39

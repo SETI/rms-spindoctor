@@ -38,7 +38,15 @@ real frame's own units.
    fill at least ``MIN_RADIAL_BINS`` radial bins of ``RADIAL_BIN_KM``, each holding at
    least ``MIN_BIN_PIXELS``.  A region that is not measured is not drawn, and the reason
    is returned.
-6. The first pass draws every region in the model.  The sheet beside an omitted region
+6. A region is not measured either when the real frame's clipped pixels contradict its
+   factor.  These are the region's pixels that pass every test of rule 4 except the real
+   frame's clip.  A clipped pixel's value is the clip level, below the value the pixel
+   would have had.  Its value over the model, after the background is removed, is
+   therefore a lower bound on the factor there.  When the median of these bounds exceeds
+   the factor fitted to the unclipped pixels, the region is not measured, and the reason
+   gives the share clipped and both numbers.  A region without clipped pixels is
+   unaffected.
+7. The first pass draws every region in the model.  The sheet beside an omitted region
    differs from the first pass's.  So when a region shaping the first model is not
    measured, the measured regions are drawn alone and fitted a second time.  A region
    shapes the model when it has a sheet or a catalog gap or ringlet near the view, with
@@ -349,6 +357,48 @@ def _real_unclipped(
     return unclipped
 
 
+def _clipped_contradiction(
+    observed: NDArrayFloatType,
+    model: NDArrayFloatType,
+    candidates: NDArrayBoolType,
+    unclipped: NDArrayBoolType,
+    factor: float,
+) -> str | None:
+    """Why a region's clipped pixels contradict its fitted factor, or None when they do not.
+
+    The candidates are the region's pixels that pass every clean-pixel test except the real
+    frame's clip.  A clipped pixel's value is the clip level, below the value it would have
+    had, so its value over the model is a lower bound on the factor there.  When the median
+    of these bounds exceeds the factor fitted to the unclipped pixels, the region cannot be
+    measured.
+
+    Parameters:
+        observed: The real frame, with its background removed.
+        model: The model's ring brightness, drawn at a factor of :data:`_REFERENCE_FACTOR`.
+        candidates: The region's pixels that pass every test but the real frame's clip.
+        unclipped: The pixels the real frame left unclipped.
+        factor: The factor fitted to the region's clean pixels.
+
+    Returns:
+        A message stating the share of pixels clipped, the median lower bound, and the
+        fitted factor; or None when no pixel is clipped or the bound does not exceed the
+        factor.
+    """
+    clipped = candidates & ~unclipped
+    clipped_count = int(clipped.sum())
+    if clipped_count == 0:
+        return None
+    bound = float(np.median(observed[clipped] / model[clipped])) * _REFERENCE_FACTOR
+    if not bound > factor:
+        return None
+    total = int(candidates.sum())
+    return (
+        f'the real frame clipped {clipped_count} of the {total} pixels that pass every other '
+        f'test ({clipped_count / total:.0%}), and their values put its factor at no less than '
+        f'{bound:.3g}, above the {factor:.3g} fitted to the rest'
+    )
+
+
 def _model_scene(
     scene: Mapping[str, Any], rings: dict[str, Any] | None, ring_epoch: float | None = None
 ) -> dict[str, Any]:
@@ -492,8 +542,10 @@ def _fit_pass(
     background = float(np.median(real[empty])) if int(empty.sum()) >= MIN_CLEAN_PIXELS else None
     # A pixel at the detector's clip level in either frame does not scale with the albedo.
     model_level, real_level = _clip_levels(obs, detector, shape_vu)
-    unsaturated = (with_rings < model_level) & _real_unclipped(obs, real, real_level)
-    usable = read & ~_outliers(real) & ~bodies & np.isfinite(radius) & unsaturated
+    # The real frame's clip is kept apart, so that the pixels it alone removes can be
+    # checked against the fitted factor.
+    real_unclipped = _real_unclipped(obs, real, real_level)
+    usable = read & ~_outliers(real) & ~bodies & np.isfinite(radius) & (with_rings < model_level)
     factors: dict[str, float] = {}
     reasons: dict[str, str] = {}
     pixels: dict[str, int] = {}
@@ -523,8 +575,15 @@ def _fit_pass(
         # twice.
         bright = in_region & (ring_signal >= MODEL_FLOOR_FRACTION * top) & (ring_signal > 0.0)
         clear = _erode(bright, margin)
-        clean = clear & away & inside
+        candidates = clear & away & inside
+        clean = candidates & real_unclipped
         factor, count, reason = fit_region(observed, ring_signal, radius, clean)
+        if factor is not None:
+            reason = _clipped_contradiction(
+                observed, ring_signal, candidates, real_unclipped, factor
+            )
+            if reason is not None:
+                factor = None
         pixels[region] = count
         if factor is None:
             reasons[region] = str(reason)
