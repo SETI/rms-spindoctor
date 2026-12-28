@@ -418,8 +418,10 @@ def _spread(
     A frame whose time lies within the spacing of an earlier pick gives way to the next
     frame in phase order.  When no later frame is far enough in time, the unpicked frame
     farthest in time from the picks takes its place.  A frame without a readable time has
-    no spacing to keep. """ ordered = sorted(items, key=lambda f: (f.phase_deg,
-    f.image_id)) if len(ordered) <= count:
+    no spacing to keep.
+    """
+    ordered = sorted(items, key=lambda f: (f.phase_deg, f.image_id))
+    if len(ordered) <= count:
         return ordered
     positions = sorted(set(np.linspace(0, len(ordered) - 1, count).round().astype(int).tolist()))
     if min_spacing_s <= 0.0:
