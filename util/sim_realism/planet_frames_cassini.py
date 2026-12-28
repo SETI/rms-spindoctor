@@ -7,12 +7,14 @@ summary table beside its PDS3 index.  The archive carries a calibrated product o
 frame in its ``calibrated`` tree, beside the ``volumes`` tree, under the same path with
 ``_CALIB`` added to the file name.  The calibrated product is in I/F, made by CISSCAL.
 
+The PDS3 index gives each frame's ``DATA_CONVERSION_TYPE``.  An ``8LSB`` frame keeps only
+the low 8 bits of each 12-bit value, so a bright pixel wraps around to a low value instead
+of reaching the full scale.  Its saturated pixels cannot be found, and
+:func:`read_cassini_frames` leaves it out, as the star photometry leaves it out.
+
 :func:`measure_cassini_frame` reads the calibrated product through ``ObsCassiniISS``.  It
 takes the saturated pixels from the raw product, whose values are 8-bit when the label's
-``DATA_CONVERSION_TYPE`` is ``TABLE`` and 12-bit when it is ``12BIT``.  An ``8LSB`` frame
-kept only the low 8 bits of each 12-bit value, so a bright pixel wraps around to a low
-value instead of reaching the full scale.  Its saturated pixels cannot be found, and the
-frame is left out, as the star photometry leaves it out.
+``DATA_CONVERSION_TYPE`` is ``TABLE`` and 12-bit when it is ``12BIT``.
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ _INDEX_COLUMNS = [
     'FILE_SPECIFICATION_NAME',
     'INSTRUMENT_ID',
     'INSTRUMENT_MODE_ID',
+    'DATA_CONVERSION_TYPE',
     'FILTER_NAME',
     'EXPOSURE_DURATION',
     'START_TIME',
@@ -84,10 +87,11 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         body: The planet, ``'JUPITER'``.
 
     Returns:
-        One frame for each full frame listed by the summary table with valid geometry.
-        The filter is the filters of the two wheels joined by ``+``.  The frame's
-        calibration is ``'iof_product'`` because the archive's calibrated product is in
-        I/F.  Its ``product`` is the raw image's path under the ``volumes`` directory.
+        One frame for each full frame listed by the summary table with valid geometry,
+        except an ``8LSB`` frame, whose saturated pixels cannot be found.  The filter is
+        the filters of the two wheels joined by ``+``.  The frame's calibration is
+        ``'iof_product'`` because the archive's calibrated product is in I/F.  Its
+        ``product`` is the raw image's path under the ``volumes`` directory.
     """
     out: list[PlanetFrame] = []
     for volume in _VOLUMES:
@@ -102,6 +106,8 @@ def read_cassini_frames(metadata_root: str | Path | FCPath, body: str) -> list[P
         info: dict[str, dict[str, Any]] = {}
         for row, spec in enumerate(iv['FILE_SPECIFICATION_NAME']):
             if str(iv['INSTRUMENT_MODE_ID'][row]).strip() != 'FULL':
+                continue
+            if str(iv['DATA_CONVERSION_TYPE'][row]).strip() == '8LSB':
                 continue
             info[_stem(spec)] = {
                 'product': f'{_VOLUME_SET}/{volume}/' + str(spec).strip().replace('.LBL', '.IMG'),
@@ -163,8 +169,7 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         volumes: The PDS3 ``volumes`` directory.  The calibrated tree is its sibling.
 
     Returns:
-        The measurement, with ``reason`` ``'eight_lsb'`` for an ``8LSB`` frame, whose
-        saturated pixels cannot be found, and ``'moon_mask_failed'`` when the mask of a
+        The measurement, with ``reason`` ``'moon_mask_failed'`` when the mask of a
         candidate moon cannot be calculated.
     """
     from oops.backplane import Backplane
@@ -175,8 +180,6 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
     calib_path = volumes.parent / 'calibrated' / frame.product.replace('.IMG', '_CALIB.IMG')
     obs = ObsCassiniISS.from_file(str(calib_path))
     conversion = str(obs.dict['DATA_CONVERSION_TYPE']).strip()
-    if conversion == '8LSB':
-        return DiscMeasurement(reason='eight_lsb')
     iof = np.asarray(obs.data, dtype=float)
     backplane = Backplane(obs)
     body = frame.body

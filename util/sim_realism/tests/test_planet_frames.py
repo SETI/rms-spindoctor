@@ -525,6 +525,7 @@ def test_a_cassini_frame_reads_its_filter_pair_and_a_calendar_time(
         FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL', 'data/1_2/W200_1.LBL'],
         INSTRUMENT_ID=['ISSWA', 'ISSWA'],
         INSTRUMENT_MODE_ID=['FULL', 'SUM2'],
+        DATA_CONVERSION_TYPE=['TABLE', 'TABLE'],
         FILTER_NAME=[('CL1', 'GRN'), ('CL1', 'GRN')],
         EXPOSURE_DURATION=[20.0, 20.0],
         IMAGE_TIME=['2000-275T08:43:35.492', '2000-275T08:43:35.492'],
@@ -557,6 +558,7 @@ def test_a_cassini_frame_without_a_start_time_has_an_empty_time(
         FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL'],
         INSTRUMENT_ID=['ISSWA'],
         INSTRUMENT_MODE_ID=['FULL'],
+        DATA_CONVERSION_TYPE=['TABLE'],
         FILTER_NAME=[('CL1', 'GRN')],
         EXPOSURE_DURATION=[20.0],
         IMAGE_TIME=['2000-275T08:43:35.492'],
@@ -583,9 +585,35 @@ def test_a_cassini_summary_row_of_a_summed_mode_image_is_dropped(
         FILE_SPECIFICATION_NAME=['data/1_2/W200_1.LBL'],
         INSTRUMENT_ID=['ISSWA'],
         INSTRUMENT_MODE_ID=['SUM2'],
+        DATA_CONVERSION_TYPE=['TABLE'],
         FILTER_NAME=[('CL1', 'GRN')],
         EXPOSURE_DURATION=[20.0],
         IMAGE_TIME=['2000-275T08:43:15.492'],
+    )
+    _fake_reader(monkeypatch, cassini_module, {'summary': summary, 'index': index})
+    assert read_cassini_frames(tmp_path, 'JUPITER') == []
+
+
+def test_a_cassini_8lsb_frame_is_left_out_at_reading(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A frame kept to the low 8 bits of each value is not read."""
+    volume = tmp_path / 'COISS_1xxx' / 'COISS_1001'
+    volume.mkdir(parents=True)
+    (volume / 'COISS_1001_jupiter_summary.lbl').touch()
+    summary = _table(
+        FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL'],
+        TARGET_NAME=['JUPITER'],
+        **_SUMMARY_VALUES,
+    )
+    index = _table(
+        FILE_SPECIFICATION_NAME=['data/1_2/W100_1.LBL'],
+        INSTRUMENT_ID=['ISSWA'],
+        INSTRUMENT_MODE_ID=['FULL'],
+        DATA_CONVERSION_TYPE=['8LSB'],
+        FILTER_NAME=[('CL1', 'GRN')],
+        EXPOSURE_DURATION=[20.0],
+        START_TIME=['2000-275T08:43:15.492'],
     )
     _fake_reader(monkeypatch, cassini_module, {'summary': summary, 'index': index})
     assert read_cassini_frames(tmp_path, 'JUPITER') == []
@@ -1840,13 +1868,6 @@ def test_a_cassini_pixel_near_the_8_bit_full_scale_is_masked_with_its_neighbors(
     raw[2, 2] = 254
     _, seen = _measure_cassini(monkeypatch, conversion='TABLE', raw=raw)
     assert np.argwhere(seen['saturated']).tolist() == [[1, 2], [2, 1], [2, 2], [2, 3], [3, 2]]
-
-
-def test_a_cassini_8lsb_frame_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An ``8LSB`` frame gives ``eight_lsb`` and is not measured."""
-    result, seen = _measure_cassini(monkeypatch, conversion='8LSB')
-    assert result.reason == 'eight_lsb'
-    assert 'iof' not in seen
 
 
 def test_a_cassini_pixel_below_the_12_bit_limit_is_kept(
