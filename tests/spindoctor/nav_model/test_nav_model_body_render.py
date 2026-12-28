@@ -607,7 +607,7 @@ def test_metadata_bookkeeping_entries(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_km_per_pixel_at_limb_is_the_body_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The mean limb km/px is the body's resolution, whatever part of a pixel it covers.
+    """The mean limb km/px is the body's resolution, at any coverage of a limb pixel.
 
     The resolution backplane is zero off the silhouette, so a limb pixel's mean is taken
     over the sub-samples on the body alone.
