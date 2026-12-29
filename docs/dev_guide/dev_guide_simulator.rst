@@ -7739,8 +7739,9 @@ ansa, the point where a ring reaches farthest from the planet in the image. The 
 placed beside the matched body. A point of the rings lies off to one side of the body, along
 the direction in which the ring radius grows in the image, and every ring edge, as drawn with
 its eccentricity and modes, lies at least 10 px outside the body's limb in the renderer's
-perspective view. Saturn lies outside the frame. Only the body's position, size, and
-lighting come from the real frame; the rings are drawn from the catalog.
+perspective view. Saturn lies outside the frame, and both edges of the anchor ringlet, around
+which the scene chooses the other ringlets, cross the frame. Only the body's position, size,
+and lighting come from the real frame; the rings are drawn from the catalog.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring

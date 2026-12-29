@@ -550,7 +550,7 @@ def _ring_scene_coarser(
             curved=curved,
             min_width_px=feature_min_width_px(),
         )
-        if placed is not None and anchor_crosses_frame(*placed):
+        if placed is not None:
             return placed[0]
     return None
 
@@ -660,8 +660,9 @@ def _ring_scene_at(
 
     Returns:
         The scene and the upper-cased key of its anchor ringlet, or None when no catalog
-        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame and
-        the rings clear of the body.
+        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame,
+        keeps the rings clear of the body, and puts both edges of the anchor ringlet within
+        the frame (see :func:`~util.ring_frame.anchor_crosses_frame`).
     """
     scene = copy.deepcopy(base)
     size_vu = (scene['size_v'], scene['size_u'])
@@ -692,8 +693,9 @@ def _ring_scene_at(
     # The rings lie at the far side of the planet at the first longitude, where Saturn can
     # cover the whole frame in perspective.  The longitude on the near side then keeps them
     # in view.  The perspective test is the one the renderer's pinhole camera implies, and it
-    # holds the planet out of the frame at either longitude.
-    center: tuple[float, float] | None = None
+    # holds the planet out of the frame at either longitude.  Beside an off-center body, the
+    # rings at one longitude can miss the detector while those at the other cross it.
+    pin_ring_epoch(scene)
     for lon_deg in dict.fromkeys((first_lon_deg, (180.0 + first_lon_deg) % 360.0)):
         if body is not None:
             # The rings lie off to the side of the body.  The compositor refuses a ring system
@@ -712,9 +714,9 @@ def _ring_scene_at(
             )
             if placed is None:
                 continue
-            candidate = placed[1]
+            center = placed[1]
         else:
-            candidate = ring_center_under(
+            center = ring_center_under(
                 frame_center,
                 frame_center,
                 radius_km=radius_km,
@@ -724,9 +726,9 @@ def _ring_scene_at(
                 opening_deg_obs=opening,
                 node_deg=0.0,
             )
-        if not planet_covers_point(
+        if planet_covers_point(
             frame_center,
-            candidate,
+            center,
             frame_center_vu=frame_center,
             rad_per_px=rad_per_px,
             km_per_px=km_per_px,
@@ -734,14 +736,15 @@ def _ring_scene_at(
             node_deg=0.0,
             margin_px=half_diagonal_px,
         ):
-            center = candidate
-            break
-    if center is None:
-        return None
-    pin_ring_epoch(scene)
-    add_saturn(scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
-    scene['stars'] = _star_list(scene['random_seed'], 5, size_vu, vmag_bright=9.5, vmag_step=0.5)
-    return scene, anchor.key.upper()
+            continue
+        placed_scene = copy.deepcopy(scene)
+        add_saturn(placed_scene, center, km_per_px=km_per_px, opening_deg_obs=opening, node_deg=0.0)
+        if anchor_crosses_frame(placed_scene, anchor.key):
+            placed_scene['stars'] = _star_list(
+                placed_scene['random_seed'], 5, size_vu, vmag_bright=9.5, vmag_step=0.5
+            )
+            return placed_scene, anchor.key.upper()
+    return None
 
 
 def _ring_scene_draw(
@@ -780,19 +783,16 @@ def _ring_scene_draw(
     scene, key = first
     if anchor_edges_resolved(scene, key):
         return scene, scene
-    # The geometric fallback is a frame whose anchor ringlet crosses the detector.  A scene
-    # whose rings miss the detector is not one.
-    geometric = scene if anchor_crosses_frame(scene, key) else None
     at_floor = at(floor)
     if at_floor is None or not anchor_edges_resolved(*at_floor):
-        return None, geometric
+        return None, scene
     for _ in range(_RING_SCALE_REDRAWS):
         upper = km_per_px
         km_per_px = rng.uniform(floor, upper)
         drawn = at(km_per_px)
         if drawn is not None and anchor_edges_resolved(*drawn):
-            return drawn[0], geometric
-    return at_floor[0], geometric
+            return drawn[0], scene
+    return at_floor[0], scene
 
 
 # The modes of the archive's processing carried by a Voyager GEOMED frame.

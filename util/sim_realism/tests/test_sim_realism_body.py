@@ -17,6 +17,7 @@ import pytest
 import scipy.ndimage
 from util.ring_frame import (
     RING_EPOCH_SUN_DISTANCE_AU,
+    anchor_crosses_frame,
     edge_scale_limit_km_per_px,
     frame_rad_per_px,
     planet_covers_point,
@@ -335,6 +336,24 @@ def test_the_rings_of_an_off_center_matched_body_clear_its_limb(
         node_deg=0.0,
     )
     assert distance - diameter_px / 2.0 >= 10.0
+
+
+def test_the_rings_beside_a_large_off_center_body_cross_the_frame() -> None:
+    """Beside a 300 px body right of center on a 256 px frame, the anchor ringlet crosses it.
+
+    The scene tries the second ring longitude when the rings at the first miss the detector.
+    """
+    scene = matched_scene(
+        'N1',
+        'ring_plus_body',
+        'coiss_calib_nac',
+        0.5,
+        size_vu=(256, 256),
+        diameter_px=300.0,
+        body_center_vu=(128.0, 200.0),
+    )
+    anchor = scene['ring_system']['features'][0]['name']
+    assert anchor_crosses_frame(scene, anchor)
 
 
 def test_a_curved_ring_frame_keeps_its_class_opening() -> None:
