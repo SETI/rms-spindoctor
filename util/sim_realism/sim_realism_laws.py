@@ -165,6 +165,8 @@ class StudyFrame:
             instrument's bias.  A vidicon frame's bias is its raw dark level.
         calibrated_sky_dn: Its far-sky level in raw DN, which its twins state, or None
             for twins that take their camera's sky level.
+        calibrated_sky_if: The same level in I/F, which comes off a real disc's I/F
+            before the disc's albedo is measured, or None to take the I/F as it is.
     """
 
     image_id: str
@@ -178,6 +180,7 @@ class StudyFrame:
     sun_distance_au: float | None = None
     bias_dn: float | None = None
     calibrated_sky_dn: float | None = None
+    calibrated_sky_if: float | None = None
 
 
 @dataclass
@@ -643,9 +646,16 @@ def _twins(
         match its brightness.
     """
     phase_rad = math.radians(disc.phase_deg)
+    sky_if = disc.frame.calibrated_sky_if
     albedos = {
         law: disc_normal_albedo(
-            disc.intensity, disc.mu0, disc.mu, law=law, phase_angle=phase_rad, minnaert_k=minnaert_k
+            disc.intensity,
+            disc.mu0,
+            disc.mu,
+            law=law,
+            phase_angle=phase_rad,
+            minnaert_k=minnaert_k,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         for law in laws
     }
@@ -787,9 +797,7 @@ def _twin_limb_peak(
     offset, with the reason, when its limb is refused, and when its offset falls in
     another limb bin than the real one.
     """
-    image, features, model_metadata = prepare_frame_features(
-        obs, only_models=['body:*']
-    )
+    image, features, model_metadata = prepare_frame_features(obs, only_models=['body:*'])
     features = [f for f in features if isinstance(f.geometry, LimbPolyline)]
     model = twin_body_model(model_metadata, scene['bodies'][0]['name'])
     frame = extract_feature_samples(

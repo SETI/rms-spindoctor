@@ -160,6 +160,9 @@ class FrameSettings:
         calibrated_sky_dn: The frame's far-sky level in raw DN, measured on the frame,
             which the matched scene takes as its calibrated sky level on a camera that
             states its sky level in DN; None leaves the matched scene its camera's level.
+        calibrated_sky_if: The same level in I/F, at the frame's own DN per unit I/F, or
+            None when the level is None.  The realism match takes it off the real disc's
+            I/F before measuring the disc's albedo.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
             whose label gives a filter without a measured scale for the instrument is
             left out, since its twin could not render in that filter.
@@ -175,6 +178,7 @@ class FrameSettings:
     sun_distance_au: float | None = None
     bias_dn: float | None = None
     calibrated_sky_dn: float | None = None
+    calibrated_sky_if: float | None = None
     excluded_reason: str | None = None
 
 

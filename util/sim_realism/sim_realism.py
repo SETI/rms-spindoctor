@@ -418,6 +418,7 @@ def _frame_samples_real(
     clipped = data >= saturation if np.isfinite(saturation) else None
     reader = frame_settings_reader(sidecar.mission)
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = {}
+    sky_if: float | None = None
     if reader is not None:
         # Matching content, not tuning: the sim renders the frame's own filter
         # throughput, gain state, and downlink table, so its DN-to-I/F scale
@@ -438,6 +439,7 @@ def _frame_samples_real(
         record.sun_distance_au = settings.sun_distance_au
         record.bias_dn = settings.bias_dn
         record.calibrated_sky_dn = settings.calibrated_sky_dn
+        sky_if = settings.calibrated_sky_if
         silhouette_radii_km = settings.silhouette_radii_km
         # A bias-subtracted product clips at the camera's full scale less that bias.
         saturation = saturation_level(instrument, bias_subtracted_dn=settings.bias_subtracted_dn)
@@ -466,6 +468,7 @@ def _frame_samples_real(
             sun_distance_au=record.sun_distance_au,
             bias_dn=record.bias_dn,
             calibrated_sky_dn=record.calibrated_sky_dn,
+            calibrated_sky_if=sky_if,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
@@ -490,6 +493,7 @@ def _frame_samples_real(
             calibrated=calibrated,
             clipped=clipped,
             hidden=bodies.hidden,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         if body is not None:
             record.diameter_px = body.diameter_px

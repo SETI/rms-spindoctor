@@ -142,6 +142,7 @@ def voyager_frame_settings(
         sun_distance_au=sun_distance_au,
         bias_dn=voyager_raw_dark_level_dn(image_path, dn_per_if=dn_per_if),
         calibrated_sky_dn=sky_dn,
+        calibrated_sky_if=None if sky_dn is None else sky_dn / dn_per_if,
     )
 
 
