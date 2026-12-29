@@ -333,6 +333,7 @@ def test_the_noise_terciles_hold_each_frame_once() -> None:
         'util.vgiss_dn_scale.measure_sky',
         'util.vgiss_dn_scale.measure_noise_split',
         'util.vgiss_dn_scale.measure_matched_sky',
+        'util.vgiss_dn_scale.measure_sky_pattern',
     ],
 )
 def test_the_documented_command_runs_from_the_repository_root(module: str) -> None:

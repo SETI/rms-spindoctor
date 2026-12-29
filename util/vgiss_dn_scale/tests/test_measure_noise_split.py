@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from util.vgiss_dn_scale.measure_noise_split import (
+    _robust_line,
     _terciles,
     calibrated_sigma,
     pair_sigmas,
@@ -95,6 +96,14 @@ def test_the_level_terciles_hold_each_frame_once() -> None:
     level = [10.0, 10.0, 10.0, 11.0, 11.0, 11.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0]
     bins = _terciles(level, {'raw_dn': [0.5] * len(level)})
     assert [b['count'] for b in bins] == [3, 5, 4]
+
+
+def test_the_variance_line_follows_the_trend_past_a_frame_far_off_it() -> None:
+    """Variances on a line of slope 0.01, with one frame 1 DN^2 above it, give a slope of 0.01."""
+    level = [10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0]
+    variance = [0.2 + 0.01 * x for x in level]
+    variance[3] += 1.0
+    assert _robust_line(level, variance)['per_dn'] == pytest.approx(0.01)
 
 
 def test_a_frame_to_frame_line_noise_does_not_hide_the_fixed_pattern() -> None:
