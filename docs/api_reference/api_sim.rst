@@ -33,6 +33,21 @@ spindoctor.sim
    :undoc-members:
    :show-inheritance:
 
+.. automodule:: spindoctor.sim.twin_ring_plane
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.twin_rings
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.twin_ring_brightness
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 spindoctor.sim.scene
 --------------------
 
@@ -464,6 +479,11 @@ spindoctor.sim.render.rings
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.rings.photometry
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+.. automodule:: spindoctor.sim.render.rings.shadows
    :members:
    :undoc-members:
    :show-inheritance:
