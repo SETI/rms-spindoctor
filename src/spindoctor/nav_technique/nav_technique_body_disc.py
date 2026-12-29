@@ -295,7 +295,7 @@ class BodyDiscCorrelateNav(NavTechnique):
             )
             dv = float(ncc_result['offset'][0])
             du = float(ncc_result['offset'][1])
-            covariance_2x2 = np.asarray(ncc_result['cov'], np.float64)
+            covariance_2x2: NDArrayFloatType = np.asarray(ncc_result['cov'], np.float64)
             if covariance_2x2.shape != (2, 2):
                 raise RuntimeError(
                     f'BodyDiscCorrelateNav: navigate_with_pyramid_kpeaks returned '

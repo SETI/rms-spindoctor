@@ -175,7 +175,7 @@ def _own_bleed(
     # run through the core.
     in_band = np.zeros_like(sub)
     in_band[:, core_cols[0] : core_cols[-1] + 1] = sub[:, core_cols[0] : core_cols[-1] + 1]
-    first, last = _unbroken(in_band.any(axis=1), int(core_rows[0]), int(core_rows[-1]))
+    first, last = _unbroken(np.asarray(in_band.any(axis=1)), int(core_rows[0]), int(core_rows[-1]))
     labels, _ = label(sub, structure=np.ones((3, 3), dtype=bool))
     joined = np.isin(labels, np.unique(labels[core]))
     widths = joined[first : last + 1].sum(axis=1)
