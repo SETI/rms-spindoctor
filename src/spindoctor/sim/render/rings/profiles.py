@@ -50,8 +50,12 @@ feature's orbit radius at the pixel's longitude, ``r_o`` the orbit radius widene
 - ``envelope``: ``tau * exp(-x**2 / (2 * sigma**2))`` for ``x = r - r_e`` (a Gaussian of
   full width at half maximum ``2 * sqrt(2 * ln 2) * sigma``, cut to exactly zero past 8
   sigma), or ``tau`` times a table of relative optical depth interpolated linearly in
-  ``x`` and zero outside the table.  It has no boundary the footprint integration cuts
-  at: each pixel is evaluated at its center.
+  ``x`` and zero outside the table.  A Gaussian has no boundary the footprint integration
+  cuts at, and each pixel reads it at its center.  A table's jumps are boundaries: both
+  samples of each stretch of at most
+  :data:`~spindoctor.sim.shared.ring_layout.ENVELOPE_STEP_KM` across which the level
+  changes, and each end of the table above zero.  A pixel cut by any boundary reads a
+  table at the points of its footprint, like the other kinds.
 """
 
 import math
@@ -384,9 +388,13 @@ def feature_breakpoint_radii(
     Returns:
         One array of radii per boundary: both ends of a ringlet or gap; the orbit
         radius, the end of the linear part, and (outward) the outer boundary of a ramp;
-        the step of an edge; and none for a wave.
+        the step of an edge; each of a tabulated envelope's ``steps``, offset from the
+        orbit radius; and none for a wave or a Gaussian envelope.
     """
-    return [_radius(name, layout, bounds) for name in layout.breakpoints]
+    radii = [_radius(name, layout, bounds) for name in layout.breakpoints]
+    if layout.envelope is not None:
+        radii.extend(bounds.inner + offset for offset in layout.envelope.steps)
+    return radii
 
 
 @dataclass(frozen=True)
