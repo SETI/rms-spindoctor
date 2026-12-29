@@ -2112,8 +2112,10 @@ frames, so the ceiling has to clear their dark sky. The levels below are in I/F.
 * ``vgiss_1_nac``: real dark sky lies at -5.7e-3 to 1.1e-3 and simulated sky at 6.7e-5
   to 1.4e-3. No body or ring patch enters a darkest quarter, so these frames bound the
   ceiling only from below. The camera takes the value of the Voyager 2 cameras, which lies
-  below the lowest patch on a lit body on any matched frame (1.03e-1, on the simulated Io
-  frame).
+  below every patch on a lit body on the real and simulated Voyager matched frames. The
+  lowest such patch lies on the real ``vgiss_1_wac`` Callisto frame (C1642205), at
+  7.58e-2. The lowest on a simulated frame lies on the simulated ``vgiss_1_wac`` Io frame
+  (C1638927), at 1.02e-1.
 * ``vgiss_1_wac``: real dark sky lies at -1.9e-3 to 5.6e-3, and the two Saturn frames,
   whose sky carries scattered light, give the top. The sky of the Io frame through the
   SODIUM filter (C1638927) lies at 9.1e-3 to 1.1e-2, 8.7 to 10.7 DN, and brightens toward
@@ -2122,7 +2124,7 @@ frames, so the ceiling has to clear their dark sky. The levels below are in I/F.
 * ``vgiss_2_nac``: real dark sky lies at -3.2e-3 to 2.6e-2. The top comes from the star
   frame C1205021, of 0.48 s, whose sky of 0.3 to 0.8 DN is 9.6e-3 to 2.6e-2 in I/F.
   Simulated sky lies at 5.3e-5 to 1.6e-2. The lowest patch on a lit body lies on the
-  simulated Ganymede frame, at 3.65e-1.
+  simulated Ganymede frame, at 3.66e-1.
 * ``vgiss_2_wac``: real dark sky lies at -1.0e-1 to 3.1e-2. The bottom is the star frame
   C1036959, and the top the star frame C1036118, of 0.18 s, whose sky of 1.7 to 2.0 DN is
   2.7e-2 to 3.1e-2 in I/F. Simulated sky lies at 7.5e-5 to 3.9e-3. On the simulated
