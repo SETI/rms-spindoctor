@@ -260,10 +260,11 @@ class StarRefineNav(NavTechnique):
             # residuals.
             base_v, base_u = prior_v, prior_u
             if prior_rotation_rad is not None:
-                moved = inlier_expected_vu - np.asarray(
-                    [list(star.geometry.predicted_vu) for star in inliers],  # type: ignore[union-attr, misc]
-                    dtype=np.float64,
-                )
+                predicted: list[tuple[float, float]] = [
+                    star.geometry.predicted_vu  # type: ignore[union-attr]
+                    for star in inliers
+                ]
+                moved = inlier_expected_vu - np.asarray(predicted, dtype=np.float64)
                 base_v = float(np.sum(weights * moved[:, 0]) / total_weight)
                 base_u = float(np.sum(weights * moved[:, 1]) / total_weight)
             distances = np.hypot(per_star_residuals_v, per_star_residuals_u)
@@ -624,10 +625,11 @@ class StarRefineNav(NavTechnique):
             ``(rotation_rad, sigma_rotation_rad, covariance_3x3,
             translation_vu, catalog_centroid_vu)``.
         """
-        cat_pts = np.asarray(
-            [list(star.geometry.predicted_vu) for star in inliers],  # type: ignore[union-attr, misc]
-            dtype=np.float64,
-        )
+        predicted: list[tuple[float, float]] = [
+            star.geometry.predicted_vu  # type: ignore[union-attr]
+            for star in inliers
+        ]
+        cat_pts = np.asarray(predicted, dtype=np.float64)
         det_pts = expected_vu + np.column_stack([residuals_v, residuals_u])
         # Run Procrustes with the inverse-trace weights derived from the
         # per-star CRLB (matching the translation-only path's weighting).

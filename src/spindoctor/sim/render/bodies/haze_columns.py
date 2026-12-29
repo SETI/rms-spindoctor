@@ -166,7 +166,7 @@ def tangent_optical_depth(
         tau = tau + spec.tau_ref * SHELL_AMPLITUDE * np.exp(
             np.maximum(-0.5 * bump * bump, -MAX_EXP_ARG)
         )
-    return cast(NDArrayFloatType, tau)
+    return tau
 
 
 def vertical_optical_depth(
