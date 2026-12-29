@@ -3594,17 +3594,17 @@ mean of +0.003 over the 27 Cassini discs. Over all 37 discs they differ by an rm
 and a mean of +0.022. Twins of those discs under the default law reproduce how the
 brightness falls across them, measured by Minnaert's exponent, to a median of 0.04 below
 60 degrees phase and 0.06 from 60 to 120 degrees. A Lommel-Seeliger twin misses by 0.12
-and 0.20, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose exponent follows the
+and 0.21, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose exponent follows the
 real discs' own trend with phase does about as well as the default, 0.04 and 0.06, which
 the study cannot tell apart from it. The default misses the Voyager discs of Triton and
-Callisto by more than the Saturnian discs: medians of 0.20 and 0.14.
+Callisto by more than the Saturnian discs: medians of 0.19 and 0.13.
 
 On the two limbs under 100 px across below 60 degrees phase, too few for a verdict, the
 real limbs put the steepest brightness fall 0.04 px outside the silhouette, the default
-law 0.01 px outside, and the Lambert law 0.48 px inside. On the discs over 400 px across
+law 0.01 px outside, and the Lambert law 0.49 px inside. On the discs over 400 px across
 below 60 degrees, every law lies within the band of 0.85 px. On the six limbs of 100 to
 400 px below 60 degrees phase no law reaches the real median of +0.79 px, and the
-default's is +0.15 px. Above about 104 degrees the blend reaches 0 and the default is
+default's is +0.14 px. Above about 104 degrees the blend reaches 0 and the default is
 Lambert's.
 
 The study reads calibrated frames only, because its albedo and its fits need each pixel
