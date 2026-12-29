@@ -3465,9 +3465,11 @@ outline. At oversample 4 a detector pixel on the limb then takes its coverage fr
 points. Where the limb runs along a grid axis, the drawn limb lies within 1/32 of a pixel
 of the limb of the true coverage. Sampled by the render pixels' centers alone, it would
 step by up to about 0.15 pixels there. A crossed render pixel whose center lies outside
-the body takes the mean light of its neighbors whose centers lie inside
+the body takes the mean law shading of its neighbors whose centers lie inside
 (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), because the
-law can give 0 on the limb itself. The sampling adds 1.1% to the single-core render time
+law can give 0 on the limb itself. The textures and transits are then applied at the
+pixel's own center, as at every other pixel, so a crossed pixel whose center lies in a
+moon's shadow renders dark. The sampling adds 1.1% to the single-core render time
 of the 1024 x 1024 lit-body budget scene, and 1.7% with the body's relief taken out.
 
 .. The coverage of the render pixels crossed by the outline is #1684 (2026-12-29).

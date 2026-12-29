@@ -75,13 +75,13 @@ from spindoctor.sim.render.bodies.craters import (
 )
 from spindoctor.sim.render.bodies.ellipsoid_grid import (
     CraterPlane,
+    OutlineCoverage,
     bilinear_upsample,
     body_box,
     coverage_mask,
     crater_plane_site,
     light_crossed_pixels,
     silhouette_coverage,
-    silhouette_mask,
 )
 from spindoctor.sim.render.bodies.ellipsoid_relief import (
     add_detector_relief,
@@ -371,8 +371,8 @@ def render_ellipsoid_body(
             scale=up_factor,
             craters=craters,
             inside=inside,
+            edge=edge,
         )
-        light_crossed_pixels(intensity_work, inside, edge)
         mask = coverage_mask(inside, edge)
         intensity_work *= mask
 
@@ -522,8 +522,8 @@ def _shade_body_box(
         up_factor=up_factor,
         craters=craters,
         inside=inside,
+        edge=edge,
     )
-    light_crossed_pixels(shaded, inside, edge)
     mask = np.zeros(shape)
     mask[work_rows, work_cols] = coverage_mask(inside, edge)
     intensity = np.zeros(shape)
@@ -645,6 +645,7 @@ def _shade_disc(
     scale: int,
     craters: _CraterLayout,
     inside: NDArrayBoolType,
+    edge: OutlineCoverage | None,
 ) -> NDArrayFloatType:
     """Shade the disc on one grid, with all its surface detail evaluated there.
 
@@ -652,7 +653,10 @@ def _shade_disc(
     hemisphere, so pixels just outside the limb carry the limb's shading values.
     With relief the normals are the relief surface's and the terrain casts
     shadows (:func:`~spindoctor.sim.render.bodies.ellipsoid_relief.relief_shading`),
-    which render as night.
+    which render as night.  A covered pixel whose center lies outside the body takes
+    the law shading of its neighbors inside
+    (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`), and the
+    textures and transits are then applied at its own center, as at every other pixel.
 
     Parameters:
         grid: The geometry to shade on.
@@ -666,6 +670,8 @@ def _shade_disc(
         craters: Where the craters are drawn and how many there are.
         inside: The grid's pixels inside the body's silhouette.  The relief is
             computed at those pixels only, since every other pixel is masked off.
+        edge: The coverage of the pixels crossed by the outline, or None when each
+            pixel is covered by its center alone.
 
     Returns:
         The intensity on the grid.
@@ -699,8 +705,11 @@ def _shade_disc(
         # the terminator.
         np.copyto(cos_i, -1.0, where=shadowed)
     intensity = _apply_law(cos_i, _emission_cosines(grid, (normal_v, normal_u, normal_z)), spec)
+    light_crossed_pixels(intensity, inside, edge)
     factor = _texture_factor(grid, spec, scale=scale)
-    return _apply_surface_textures(intensity, grid, spec, field, factor=factor, scale=scale)
+    return _apply_surface_textures(
+        intensity, grid, spec, factor=factor, scale=scale, inside=inside, edge=edge
+    )
 
 
 def _shade_disc_with_detector_detail(
@@ -713,6 +722,7 @@ def _shade_disc_with_detector_detail(
     up_factor: int,
     craters: _CraterLayout,
     inside: NDArrayBoolType,
+    edge: OutlineCoverage | None,
 ) -> NDArrayFloatType:
     """Shade the disc on the working grid, with relief and craters from the detector grid.
 
@@ -725,8 +735,10 @@ def _shade_disc_with_detector_detail(
     :func:`~spindoctor.sim.render.bodies.ellipsoid_relief.add_detector_relief` lists
     the regions where the relief's normals and shadows are computed on the working
     grid too.  Relief too fine for the detector grid is computed wholly on the working
-    grid.  Textures and transits are drawn on the
-    working grid.  Only the rectangle the body covers is shaded.
+    grid.  Textures and transits are drawn on the working grid, after each covered
+    pixel whose center lies outside the body takes the law shading of its neighbors
+    inside (:func:`~spindoctor.sim.render.bodies.ellipsoid_grid.light_crossed_pixels`).
+    Only the rectangle covered by the body is shaded.
 
     Parameters:
         work_grid: The working-grid geometry over the rectangle the body covers,
@@ -741,6 +753,8 @@ def _shade_disc_with_detector_detail(
         inside: The working-grid rectangle's pixels inside the body's silhouette.
             The relief is computed on the working grid at those pixels only, since
             every other pixel is masked off.
+        edge: The coverage of the working-grid rectangle's pixels crossed by the
+            outline, or None when each pixel is covered by its center alone.
 
     Returns:
         The intensity on the working-grid rectangle.
@@ -798,12 +812,13 @@ def _shade_disc_with_detector_detail(
     intensity = _apply_law(
         cos_i, _emission_cosines(work_grid, (normal_v, normal_u, normal_z)), spec
     )
+    light_crossed_pixels(intensity, inside, edge)
     # The texture factor is cheap to evaluate, and its spots and storms have sharp
     # edges, so it is evaluated on the working grid, where a sampled edge cannot
     # move the light.
     factor = _texture_factor(work_grid, spec, scale=up_factor)
     return _apply_surface_textures(
-        intensity, work_grid, spec, field, factor=factor, scale=up_factor
+        intensity, work_grid, spec, factor=factor, scale=up_factor, inside=inside, edge=edge
     )
 
 
@@ -838,10 +853,11 @@ def _apply_surface_textures(
     intensity: NDArrayFloatType,
     grid: EllipsoidProjection,
     spec: EllipsoidBodySpec,
-    field: ReliefField | None,
     *,
     factor: NDArrayFloatType | None,
     scale: int,
+    inside: NDArrayBoolType,
+    edge: OutlineCoverage | None,
 ) -> NDArrayFloatType:
     """Apply a texture factor and the spec's transits to the shading.
 
@@ -850,16 +866,19 @@ def _apply_surface_textures(
     transiting moon discs overwrite on top (from the pre-texture smooth-law
     shading -- a foreground moon does not inherit the parent's texture).
     The silhouette is rasterized separately, so it is untouched by
-    construction.  Transits reach every sample of the body's silhouette: the
-    relief outline when the body has relief, else the smooth limb.
+    construction.  Transits reach every pixel covered by the body, including a pixel
+    crossed by the outline whose center lies outside the body, and each pixel is
+    tested at its center.
 
     Parameters:
         intensity: The law-shaded intensity on ``grid``.
         grid: The geometry the intensity lies on.
         spec: The body spec (transit fields are read).
-        field: The relief realization, or None for the smooth limb.
         factor: The texture factor on ``grid``, or None for no texture.
         scale: Pixels of ``grid`` per detector pixel, the unit of transit lengths.
+        inside: The pixels whose centers lie inside the body's silhouette.
+        edge: The coverage of the pixels crossed by the outline, or None when each
+            pixel is covered by its center alone.
 
     Returns:
         The textured intensity (the input array, unchanged, when there is no
@@ -877,7 +896,7 @@ def _apply_surface_textures(
             base_intensity=intensity,
             v_ctr=grid.v_coords / scale,
             u_ctr=grid.u_coords / scale,
-            disc_mask=silhouette_mask(grid, field),
+            disc_mask=coverage_mask(inside, edge) > 0.0,
         )
     return textured
 

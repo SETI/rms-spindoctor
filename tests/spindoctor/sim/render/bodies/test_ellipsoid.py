@@ -9,7 +9,8 @@ albedo spot's edge is drawn on the working grid.  A sample exactly on a smooth
 body's limb lies outside the body, and a cratered body renders in a frame one
 detector pixel tall or wide.  On an oversampled grid, a limb running along a grid axis
 covers each detector pixel by the fraction of its area inside the body, and each render
-pixel crossed by the outline takes the coverage of a grid supersampled 4 times.
+pixel crossed by the outline takes the coverage of a grid supersampled 4 times.  A crossed
+render pixel whose center lies inside a transit's umbra renders dark.
 """
 
 import dataclasses
@@ -34,7 +35,7 @@ from spindoctor.sim.render.bodies.ellipsoid_grid import (
 )
 from spindoctor.sim.render.bodies.relief import synthesize_relief_field
 from spindoctor.sim.render.bodies.render import render_single_body
-from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec
+from spindoctor.sim.render.bodies.texture import AlbedoTextureSpec, TransitSpec
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.shared.body_view import BodyView
@@ -623,3 +624,26 @@ def test_a_crossed_pixel_takes_the_coverage_of_a_supersampled_grid() -> None:
     expected = _detector(silhouette_mask(fine, field).astype(np.float64), 4)
     coverage = coverage_mask(*silhouette_coverage(grid, field, subsamples=4))
     np.testing.assert_array_equal(coverage, expected)
+
+
+def test_a_crossed_pixel_inside_a_transit_umbra_renders_dark() -> None:
+    """A crossed render pixel takes a transit's shadow at its own center.
+
+    At oversample 4 the top of a sphere of radius 96.25 render pixels crosses render pixel
+    (31, 128) three quarters of the way down from its top edge, so the body covers a
+    quarter of the pixel and the pixel's center lies outside the body.  The center lies
+    inside a fully dark shadow 2.05 detector pixels in radius, whose edge passes between
+    it and the centers of the pixels below it.
+    """
+    radius = 96.25
+    spec = EllipsoidBodySpec(
+        radius,
+        radius,
+        radius,
+        anti_aliasing=1.0,
+        photometric_law='lommel_seeliger',
+        transits=(TransitSpec(shadow=(-26.0, 0.0, 2.05, 1.0)),),
+    )
+    drawn = render_ellipsoid_body((256, 256), (128.0, 128.0), spec, RenderGrid((64, 64), 4))
+    assert drawn.silhouette[31, 128] == pytest.approx(0.25)
+    assert drawn.intensity[31, 128] == 0.0
