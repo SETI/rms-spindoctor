@@ -343,7 +343,7 @@ def ring_plane_from_sky(
         y = y / sin_b
         lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
     r = stable_hypot(x, y)
-    return r, cast(NDArrayFloatType, lam), cast(NDArrayFloatType, x), cast(NDArrayFloatType, y)
+    return r, lam, x, y
 
 
 def _perspective_plane_from_sky(
@@ -374,7 +374,7 @@ def _perspective_plane_from_sky(
     lam = np.mod(np.arctan2(y, x), 2.0 * math.pi)
     r = np.where(hits, stable_hypot(x, y), np.inf)
     return (
-        cast(NDArrayFloatType, r),
+        r,
         cast(NDArrayFloatType, lam),
         cast(NDArrayFloatType, x),
         cast(NDArrayFloatType, y),
@@ -406,7 +406,8 @@ def ring_los_depth(
     camera = _camera(projection)
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
-    return cast(NDArrayFloatType, camera.focal - reach)
+    depth: NDArrayFloatType = camera.focal - reach
+    return depth
 
 
 def ring_view_cosine(
@@ -437,7 +438,8 @@ def ring_view_cosine(
     camera = _camera(projection)
     px, py, pz = camera.position
     reach = np.sqrt((x - px) ** 2 + (y - py) ** 2 + pz * pz)
-    return cast(NDArrayFloatType, abs(pz) / reach)
+    cosine: NDArrayFloatType = abs(pz) / reach
+    return cosine
 
 
 def ring_view_axes(
@@ -633,7 +635,8 @@ def _perspective_radial_scale(
         tilt = axis[2] / ray_z
         move_x = step * (axis[0] - ray_x * tilt)
         move_y = step * (axis[1] - ray_y * tilt)
-        return cast(NDArrayFloatType, move_x * unit_x + move_y * unit_y)
+        rate: NDArrayFloatType = move_x * unit_x + move_y * unit_y
+        return rate
 
     scale = stable_hypot(radial_rate(camera.axis_u), radial_rate(camera.axis_v))
     return cast(NDArrayFloatType, np.where(usable, scale, 1.0))

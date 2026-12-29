@@ -192,7 +192,7 @@ def _separation2(
     """
     d_dec = ref_dec - dec
     d_ra = (np.remainder(ref_ra - ra + math.pi, 2.0 * math.pi) - math.pi) * math.cos(dec)
-    return cast('NDArrayFloatType', d_ra * d_ra + d_dec * d_dec)
+    return d_ra * d_ra + d_dec * d_dec
 
 
 def _nearest_within(

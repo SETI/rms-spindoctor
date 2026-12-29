@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 from oops import Meshgrid, Pair
 from oops.backplane import Backplane
@@ -500,7 +501,8 @@ def _predicted_limb_coverage(
     band_v, band_u = np.divmod(band, shape[1])
     v = (band_v[:, np.newaxis] + sub_v).ravel()
     u = (band_u[:, np.newaxis] + sub_u).ravel()
-    backplane = Backplane(real, Meshgrid(real.fov, np.stack([u, v], axis=-1)))
+    uv: npt.NDArray[np.float64] = np.stack([u, v], axis=-1)
+    backplane = Backplane(real, Meshgrid(real.fov, uv))
     hit = np.asarray(backplane.where_intercepted(name).vals, dtype=np.float64).ravel()
     coverage.ravel()[band] = hit.reshape(band.size, -1).mean(axis=1)
     return np.asarray(coverage, dtype=np.float64)

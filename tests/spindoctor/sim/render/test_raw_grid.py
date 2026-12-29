@@ -115,7 +115,7 @@ def test_a_point_returns_to_its_place_through_the_raw_grid(camera: str) -> None:
     """
     rmap = raw_grid_map(camera, 800, 1000)
     axis = np.arange(0.0, 1000.0, 7.5)
-    points = np.array([(v, u) for v in axis for u in axis])
+    points = np.array([(v, u) for v in axis for u in axis], dtype=np.float64)
     raw = rmap.geo_to_raw_at(points)
     inside = np.isfinite(raw[:, 0]) & (raw.min(axis=1) >= 0.0) & (raw.max(axis=1) <= 799.0)
     back = rmap.raw_to_geo_at(raw[inside])

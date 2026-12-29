@@ -279,11 +279,11 @@ def _surface_normals(field: ReliefField, points: NDArrayFloatType) -> NDArrayFlo
     def chord(tangent: NDArrayFloatType) -> NDArrayFloatType:
         ahead = points * math.cos(step) + tangent * math.sin(step)
         behind = points * math.cos(step) - tangent * math.sin(step)
-        return cast(
-            NDArrayFloatType,
+        difference: NDArrayFloatType = (
             ahead * (1.0 + field.sample_points(ahead))[:, np.newaxis]
-            - behind * (1.0 + field.sample_points(behind))[:, np.newaxis],
+            - behind * (1.0 + field.sample_points(behind))[:, np.newaxis]
         )
+        return difference
 
     normals = np.cross(chord(east), chord(north))
     normals /= np.linalg.norm(normals, axis=-1, keepdims=True)

@@ -95,7 +95,6 @@ to 1.8 times high at 10 deg and 1.1 to 1.3 times high at 15 deg, and they fall 1
 import functools
 import math
 from dataclasses import dataclass
-from typing import cast
 
 import numpy as np
 
@@ -449,7 +448,8 @@ def _solve(system: NDArrayFloatType, rhs: NDArrayFloatType) -> NDArrayFloatType:
     Returns:
         ``x``, ``(..., k, cols)``.
     """
-    a = np.array(np.broadcast_to(system, rhs.shape[:-2] + system.shape[-2:]), dtype=np.float64)
+    shape: tuple[int, ...] = rhs.shape[:-2] + system.shape[-2:]
+    a = np.array(np.broadcast_to(system, shape), dtype=np.float64)
     x = np.array(rhs, dtype=np.float64)
     for k in range(a.shape[-1]):
         pivot = a[..., k, k, None].copy()
@@ -751,7 +751,7 @@ class HazeColumnOptics:
         mu_surface = effective_cosine(surface[0], c)
         mu0_surface = effective_cosine(surface[1], c)
         direct = np.exp(-np.minimum(tau * (1.0 + mu_surface / mu0_surface), MAX_EXP_ARG))
-        return haze, cast(NDArrayFloatType, direct)
+        return haze, direct
 
     def tangent_column(
         self,
@@ -790,4 +790,4 @@ class HazeColumnOptics:
             weight=twilight_weight(cosines[1], self.delta_wrap),
             weight_far=twilight_weight(far_incidence, self.delta_wrap),
         )
-        return haze, cast(NDArrayFloatType, np.exp(-tau))
+        return haze, np.exp(-tau)
