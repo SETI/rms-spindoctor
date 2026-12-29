@@ -3,7 +3,7 @@
 A flat field lets the statistical properties of each term be asserted in DN.  Whole
 scenes check the calibrated I/F round trip, the Voyager vidicon DN path, and the
 ``instrument_defaults`` physical-chain opt-in against the disabled floor (a scene with
-neither an artifacts nor a noise block).
+without an artifacts block or a noise block).
 """
 
 from typing import Any
