@@ -201,7 +201,8 @@ def measure_cassini_frame(frame: PlanetFrame, volumes: Path) -> DiscMeasurement:
         )
     raw = ObsCassiniISS.from_file(str(raw_path))
     conversion = str(raw.dict['DATA_CONVERSION_TYPE']).strip()
-    dn = decode_raw(np.asarray(raw.data), conversion, read_lut(volumes.parent / LUT_PATH))
+    lut = read_lut(volumes.parent / LUT_PATH) if conversion == 'TABLE' else np.empty(0)
+    dn = decode_raw(np.asarray(raw.data), conversion, lut)
     level = raw.saturation_level()
     assert level is not None  # The raw Cassini camera blocks give a saturation level.
     saturated = binary_dilation(dn >= level, iterations=1)
