@@ -14,6 +14,7 @@ from tests.spindoctor.sim.scenes import disc_scene, frame_scene, settings_for
 
 from spindoctor.nav_orchestrator.instrument_config import instrument_settings_from_obs
 from spindoctor.obs.obs_inst_sim import ObsSim
+from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.detector.pixel_defects import HotPixelPopulation
@@ -243,6 +244,30 @@ def test_a_scene_noise_key_wins_over_the_noise_group() -> None:
     """A read noise the scene sets replaces the camera's under the noise group."""
     detector = _nac_detector(['noise'], noise={'read_noise_dn': 4.0})
     assert detector.read_noise_e == 4.0 * detector.gain_e_per_dn
+
+
+def _wac_pixel_noise_dn(**extra: Any) -> float:
+    """The resolved pixel noise of a vgiss_1_wac disc under the noise group."""
+    scene = disc_scene('vgiss_1_wac', artifacts={'instrument_defaults': ['noise']}, **extra)
+    return float(settings_for(scene).detector.vidicon_read_noise_pixel_dn)
+
+
+def test_a_vidicon_frames_pixel_noise_variance_rises_with_its_bias() -> None:
+    """Each DN of bias above the entry's adds the camera's slope to the pixel variance."""
+    detector = instrument_entry('vgiss_1_wac').detector
+    vidicon = detector.vidicon
+    assert vidicon is not None
+    sigma = _wac_pixel_noise_dn(detector={'bias_dn': detector.bias_for_state(0) + 10.0})
+    expected = vidicon.read_noise_pixel_dn**2 + 10.0 * vidicon.read_noise_pixel_dn2_per_bias_dn
+    assert sigma**2 == pytest.approx(expected)
+
+
+def test_a_scene_pixel_noise_is_the_frames_at_any_bias() -> None:
+    """A pixel noise the scene sets is not moved by the scene's bias."""
+    sigma = _wac_pixel_noise_dn(
+        detector={'bias_dn': 50.0}, noise={'vidicon': {'read_noise_pixel_dn': 0.3}}
+    )
+    assert sigma == 0.3
 
 
 def test_the_cosmic_rays_group_gives_the_cameras_rate() -> None:

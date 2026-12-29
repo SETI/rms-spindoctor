@@ -24,6 +24,11 @@ artifacts default to zero so an unconfigured scene renders a clean DN frame, per
 stage-activation rule).  The missing-data loss modes are transmission artifacts, not
 physical-chain noise, and no group turns them on.
 
+A vidicon frame's bias is its raw dark level.  A scene ``detector.bias_dn`` above the
+entry's raises the camera's per-pixel read-noise variance by the entry's
+``read_noise_pixel_dn2_per_bias_dn`` per DN, and one below it lowers the variance.  A
+scene ``noise.vidicon.read_noise_pixel_dn`` sets the frame's per-pixel noise outright.
+
 The ``noise.read_noise_dn`` key is a DN value, converted to electrons through
 the resolved gain, so a scene that pins a DN read-noise level gets exactly that
 DN-level behavior out of the electron chain.  On the CCD chain a signal of 1.0
@@ -48,6 +53,7 @@ reference exposure of one second.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
@@ -143,7 +149,7 @@ class DetectorParams:
         vidicon_read_noise_line_dn: Sigma, in DN, of the vidicon's per-line readout
             noise; 0 disables.  Read on the vidicon path only.
         vidicon_read_noise_pixel_dn: Sigma, in DN, of the vidicon's per-pixel readout
-            noise; 0 disables.  Read on the vidicon path only.
+            noise at the frame's bias; 0 disables.  Read on the vidicon path only.
         calibration_scale_dn_per_s_per_if: Derived I/F calibration scale.
         dark_dn: Dark pedestal in DN subtracted before the I/F divide: the dark current
             over the integration time.
@@ -530,6 +536,12 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
             scene, str(value_or(detector_block.detector_model, detector_defaults.detector_model))
         ),
     )
+    # A vidicon frame's bias is its raw dark level, and its pixel noise follows the level.
+    bias_rise_dn = 0.0
+    if detector_block.bias_dn is not None and detector_defaults.vidicon is not None:
+        bias_rise_dn = chain['bias_dn'] - detector_defaults.bias_for_state(
+            chain['gain_state'], chain['quantization']
+        )
     noise = _resolve_noise(
         scene.noise or Noise(),
         detector_defaults,
@@ -538,6 +550,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         binning=binning,
         noise_defaults='noise' in default_groups,
         cosmic_ray_defaults='cosmic_rays' in default_groups,
+        bias_rise_dn=bias_rise_dn,
     )
     calibration = _resolve_calibration(
         chain,
@@ -795,6 +808,7 @@ def _resolve_noise(
     binning: int,
     noise_defaults: bool,
     cosmic_ray_defaults: bool,
+    bias_rise_dn: float,
 ) -> _Noise:
     """Resolve the physical-chain noise terms (see the module docstring for the order).
 
@@ -808,6 +822,9 @@ def _resolve_noise(
         noise_defaults: Whether the scene turns on the camera's ``noise`` group.
         cosmic_ray_defaults: Whether the scene turns on the camera's ``cosmic_rays``
             group.
+        bias_rise_dn: The frame's bias less the entry's, in DN, on a vidicon chain whose
+            scene sets the bias, else 0.  The vidicon's default per-pixel noise variance
+            rises by the entry's ``read_noise_pixel_dn2_per_bias_dn`` per DN of it.
 
     Returns:
         The :class:`DetectorParams` noise fields, keyed by name.
@@ -886,7 +903,12 @@ def _resolve_noise(
         ),
         'vidicon_read_noise_pixel_dn': _default_or_zero(
             scene_vidicon.read_noise_pixel_dn,
-            None if default_vidicon is None else default_vidicon.read_noise_pixel_dn,
+            None
+            if default_vidicon is None
+            else math.sqrt(
+                default_vidicon.read_noise_pixel_dn**2
+                + default_vidicon.read_noise_pixel_dn2_per_bias_dn * bias_rise_dn
+            ),
             group_on=noise_defaults,
         ),
     }

@@ -329,7 +329,12 @@ class VidiconChain:
             own DN scale (filter, exposure, and Sun distance) turns it into the I/F of a
             calibrated frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
-        read_noise_pixel_dn: The per-pixel read noise, in DN.
+        read_noise_pixel_dn: The per-pixel read noise, in DN, of a frame at the entry's
+            bias.
+        read_noise_pixel_dn2_per_bias_dn: The per-pixel noise variance, in DN squared,
+            added per DN of a frame's bias above the entry's, and taken away per DN below
+            it.  The bias of a vidicon frame is its raw dark level.  0, the default, keeps
+            the per-pixel noise at ``read_noise_pixel_dn`` at every bias.
         raw_grid: The raw grid on which the camera is read out, or None for a camera whose
             frame is drawn on its product grid alone.
         star_broadening: The broadening of a bright star's core, or None for a camera that
@@ -343,6 +348,7 @@ class VidiconChain:
     calibrated_sky_dn: NonNeg
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+    read_noise_pixel_dn2_per_bias_dn: NonNeg = 0.0
     raw_grid: RawGrid | None = None
     star_broadening: StarBroadening | None = None
 
