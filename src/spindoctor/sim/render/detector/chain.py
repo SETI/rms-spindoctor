@@ -51,7 +51,6 @@ import numpy as np
 from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
-from spindoctor.sim.render.detector.bias import add_bias_structure
 from spindoctor.sim.render.detector.dark import (
     add_dark_current,
     add_readout_dark,
@@ -59,6 +58,7 @@ from spindoctor.sim.render.detector.dark import (
 )
 from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_column_map
 from spindoctor.sim.render.detector.fixed_pattern import (
+    add_bias_structure,
     add_fixed_pattern_dn,
     add_fixed_pattern_response,
 )

@@ -187,7 +187,7 @@ relative to ``sim/render/``):
      - The detector stage as a package: the CCD electron chain, the vidicon DN
        chain, and the calibrated-I/F inversion (``chain.py``), the
        resolved-parameter view (``params.py``), and one module per kind of effect:
-       ``shot_noise.py``, ``dark.py``, ``bias.py``, ``banding.py``,
+       ``shot_noise.py``, ``dark.py``, ``banding.py``,
        ``pixel_defects.py``, ``fixed_pattern.py``, ``transients.py``,
        ``saturation.py``, ``shutter.py``, ``vidicon.py``, and
        ``quantization.py`` with its companding tables (``sqrt_lut.py``).
@@ -1511,7 +1511,7 @@ toggling one of those never changes another.
    * - Bias structure
      - ``artifacts.bias_structure``
      - both
-     - ``bias.py``
+     - ``fixed_pattern.py``
    * - Residual image
      - ``artifacts.residual_image``
      - vidicon

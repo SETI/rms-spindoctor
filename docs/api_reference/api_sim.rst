@@ -531,11 +531,6 @@ spindoctor.sim.render.detector
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.render.detector.bias
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 .. automodule:: spindoctor.sim.render.detector.banding
    :members:
    :undoc-members:

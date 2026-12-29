@@ -10,12 +10,11 @@ split across these modules:
   orchestration that applies every effect at its physical point.
 - :mod:`~spindoctor.sim.render.detector.shot_noise`: the per-pixel Poisson sampler.
 - :mod:`~spindoctor.sim.render.detector.dark`: the dark current and the readout dark.
-- :mod:`~spindoctor.sim.render.detector.bias`: the bias structure.
 - :mod:`~spindoctor.sim.render.detector.banding`: the banding.
 - :mod:`~spindoctor.sim.render.detector.pixel_defects`: the hot pixels and the
   anti-blooming pairs.
-- :mod:`~spindoctor.sim.render.detector.fixed_pattern`: the fixed-pattern response and
-  offsets.
+- :mod:`~spindoctor.sim.render.detector.fixed_pattern`: the fixed-pattern response, its
+  offsets, and the bias structure.
 - :mod:`~spindoctor.sim.render.detector.transients`: the cosmic rays and the radiation
   hits.
 - :mod:`~spindoctor.sim.render.detector.saturation`: the full well, the column bloom,
