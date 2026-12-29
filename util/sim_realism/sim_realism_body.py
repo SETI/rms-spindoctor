@@ -82,7 +82,7 @@ verified offset places the silhouette to about a pixel.
 """
 
 MIN_CLIPPED_FRACTION = 0.01
-"""The fraction of a disc's interior pixels at the full scale that makes it clipped."""
+"""The fraction of a disc's interior pixels that must be clipped for the disc to be clipped."""
 
 
 def saturation_level(instrument: str, *, bias_subtracted_dn: float = 0.0) -> float:

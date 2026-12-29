@@ -119,9 +119,10 @@ _FACE_ON_COS = 1.0e-9
 #: ends at the outer radius of oops's ``SATURN_B_RING``.  The navigator's ring catalog has
 #: no entry named for either B-ring edge.  The A ring's inner edge is the catalog's
 #: ``a_ring_inner_edge``.  Its outer edge is the outer edge of the catalog's ringlet
-#: outside the Keeler gap, in the entry dated 2006 to 2009.  Each of the four boundaries
-#: other than the profile's first radius lies within 15 km of the half-level radius of the
-#: Voyager profile's step, on the lit face and on the unlit face.
+#: outside the Keeler gap, in the entry dated 2006 to 2009.  At each of the four
+#: boundaries other than the profile's first radius, the step in the Voyager profiles
+#: crosses half its height within 15 km of the boundary, on the lit face and on the unlit
+#: face.
 SATURN_RING_REGIONS: dict[str, tuple[float, float]] = {
     'C': (74000.0, 91975.0),
     'B': (91975.0, 117507.0),
@@ -758,10 +759,11 @@ def _read_bands(
     together.  The albedo inside the cluster would otherwise mix in the table's dark
     samples at the blurred edges and in the gaps.  Between a gap's edges, each moved
     toward the gap's middle by its reach, the albedo is instead the table's over the gap's
-    interior, weighted the same way, or its median there where the interior is dark.  The
-    gap removes optical depth from the sheet but leaves the sheet's albedo, so the optical
-    depth left by the gap, and any feature inside the gap, are drawn with that albedo.  A
-    ringlet's albedo is the table's albedo over the ringlet, weighted by optical depth.
+    interior, weighted the same way.  Where the interior is dark, it is the table's median
+    albedo over the interior.  The gap removes optical depth from the sheet but leaves the
+    sheet's albedo, so the optical depth left by the gap, and any feature inside the gap,
+    are drawn with that albedo.  A ringlet's albedo is the table's albedo over the
+    ringlet, weighted by optical depth.
 
     The sheets interpolate the table between its samples, 4 km apart.  Each change of
     level or albedo inside a cluster is therefore drawn as a step: two samples 1e-3 km
