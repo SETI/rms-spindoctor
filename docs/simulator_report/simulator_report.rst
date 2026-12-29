@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``3cb69729e`` on 2026-12-28. A separate tool
+The current record was made at commit ``35bb97350`` on 2026-12-28. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -438,7 +438,7 @@ real IQR):
      - -- [#copop]_
      - 0.17
      - 3052
-     - 3046
+     - 3047
    * - ring-edge rise width (FOM 4)
      - 3.34 px
      - 0.47
@@ -541,13 +541,13 @@ The FOM 3 strata behind the pooled number (2026-12-28; p = phase bin
      - 200
      - 199
    * - p0 r2
-     - 0.56
+     - 0.55
      - 3.09
      - 3.46
      - 733
-     - 694
+     - 695
    * - p1 r0
-     - 0.40
+     - 0.39
      - 2.19
      - 2.13
      - 226
@@ -652,44 +652,44 @@ of the body its matched frame renders, and only when both frames measured it:
      - 1
      - --
 
-Each matched body takes the real body's brightness, measured from the real disc's
-I/F, is shaded with the lunar-Lambert law, and is lit from the direction the real
-body's light comes from.  Each real limb is measured against a silhouette whose radii,
-for the mid-sized Saturnian moons, are the IAU values; the Cassini kernels give older
-radii, which put four of the five real Tethys limbs inside their matched limbs by 0.24%
-to 0.35% of the radius.  Every limb is read along each point's direction from the
-body's center, so the result does not change as a limb turns in the image.  A real limb
-point counts only when nothing but its body and the sky lies along its track: another
-moon in front or behind, the planet, the planet's main rings in front of the body or
-beside it, and the planet's shadow over the body are kept out, and so are the rise
-widths whose profiles reach them.  The widths come only from the body the matched frame
-renders, and the matched frame's limb and widths are measured over the same stretch of
-limb as the real ones.  A real limb whose remaining arc is too short to tell a radial
-offset from a shift of the whole limb, or whose offset is known to worse than 0.2 px,
-is left out with its reason.  Four real NAC limbs are left out this way.  A Dione limb
-that runs off the frame keeps too short an arc (128 degrees).  Three give too imprecise
-an offset: a Rhea limb that runs off the frame, a Dione limb mostly off the frame, and
-the Dione limb in front of Rhea, of which 38 points on a 41 degree arc remain.
+Each matched body takes the real body's brightness, measured from the real disc's I/F, is
+shaded with the lunar-Lambert law, and is lit at the real body's phase angle from the
+direction the real body's light comes from.  Each real limb is measured against a
+silhouette whose radii, for the mid-sized Saturnian moons, are the IAU values, because the
+Cassini kernels give older radii.  Each matched limb is measured against the outline of
+its sphere as the renderer draws it.  Every limb is read along each point's direction from
+the body's center, so the result does not change as a limb turns in the image.  A real
+limb point counts only when its track crosses its body and the sky alone: another moon in
+front or behind, the planet, the planet's main rings in front of the body or beside it,
+and the planet's shadow over the body are kept out, and so are the rise widths whose
+profiles reach them.  The widths come only from the body the matched frame renders, and
+the matched frame's limb and widths are measured over the same stretch of limb as the real
+ones.  A real limb whose remaining arc is too short to tell a radial offset from a shift
+of the whole limb, or whose offset is known to worse than 0.2 px, is left out with its
+reason.  Four real NAC limbs are left out this way.  A Dione limb that runs off the frame
+keeps too short an arc (128 degrees).  Three give too imprecise an offset: a Rhea limb
+that runs off the frame, a Dione limb mostly off the frame, and the Dione limb in front of
+Rhea, of which 38 points on a 41 degree arc remain.
 
-In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase,
-lie from 0.06 px inside the silhouette to 0.10 px outside it, with a median 0.09 px
-outside, and their matched limbs give 0.09 px: the two medians differ by 0.002 px.  The
-10 real limbs of bodies under 400 px across are the r0 and r1 rows of the table, which
-gives each row's medians.  p0 r2 lies outside its band: two of its three real limbs are
-Enceladus limbs, 869 and 789 px across, that peak 0.83 and 1.17 px outside their
-shape model's silhouette, while the matched spheres' median peak lies 0.06 px outside
-theirs.  At those scales a pixel is 0.58 to 0.64 km, so the difference between
-Enceladus's shape model and its true shape is a large part of a pixel, and a sphere cannot show it.  The
-record keeps the bin as a finding.  Three real NAC discs are clipped at
-the camera's full scale; they have no real limb and no albedo, and their matched bodies
-render white.  Prometheus and Pan have no limb in the real frames, because the
-navigator places none on their shapes, so their matched limbs are not measured.  Of the
-23 matched bodies with an unclipped real disc, one still overflows the detector's full
-well, an Enceladus at 21 degrees phase (11,878 pixels, at up to 1.13 times the full
-well), where the law brightens the limb above the disc interior the albedo is measured
-on.  The bins without a verdict are set by one or two limbs, such as a 377 px Mimas
-whose real limb peaks 1.63 px outside.  The WAC cohort's one limb peaks -0.12 px real
-against +0.25 px matched.
+In p1 r1, the three real limbs, of Dione and Tethys between 75 and 111 degrees phase, lie
+from 0.05 px inside the silhouette to 0.10 px outside it, with a median 0.09 px outside.
+Their matched limbs give 0.09 px, and the two medians differ by 0.004 px.  The 10 real
+limbs of bodies under 400 px across are the r0 and r1 rows of the table, which gives each
+row's medians.  p0 r2 lies outside its band.  Two of its three real limbs are Enceladus
+limbs, 869 and 789 px across, that peak 0.83 and 1.17 px outside their shape model's
+silhouette, while the bin's three matched spheres have a median peak 0.06 px outside their
+silhouettes.  At those scales a pixel is 0.58 to 0.64 km, so the difference between
+Enceladus's shape model and its true shape is a large part of a pixel, and a sphere cannot
+show it.  The record keeps the bin as a finding.  Three real NAC discs are clipped at the
+camera's full scale; they have no real limb and no albedo, and their matched bodies render
+white.  Prometheus and Pan have no limb in the real frames, because the navigator does not
+place a limb on their shapes, so their matched limbs are not measured.  Of the 23 matched
+bodies with an unclipped real disc, one overflows the detector's full well, an Enceladus
+at 21 degrees phase (11,878 pixels, at up to 1.13 times the full well), where the law
+brightens the limb above the disc interior on which the albedo is measured.  The bins
+without a verdict are set by one or two limbs, such as a 377 px Mimas whose real limb
+peaks 1.63 px outside.  The WAC cohort's one limb peaks -0.12 px real against +0.10 px
+matched.
 
 The record also holds the photometric-law study
 (:ref:`sim-realism-law-study`).  For every moon the cohort shows resolved, whatever its
@@ -732,26 +732,26 @@ Each law's median distance of its twins' exponent from the real discs':
      - 0.117
      - 0.153
    * - Lommel-Seeliger
-     - 0.122
-     - 0.202
+     - 0.123
+     - 0.213
      - 0.086
    * - lunar-Lambert (the default)
      - 0.045
-     - 0.060
+     - 0.056
      - 0.153
    * - Minnaert, exponent from the real discs' trend
      - 0.040
-     - 0.063
-     - 0.118
+     - 0.062
+     - 0.120
 
 In both bins with a comparison the default agrees best among the laws that separate from
 it (bands 0.025 and 0.047).  Minnaert's law, whose exponent is fitted to the same real
 discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
-default's disc-profile check lies within its band in both bins with a verdict: -0.011
-against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
+default's disc-profile check lies within its band in both bins with a verdict: -0.010
+against 0.020 below 60 degrees (11 discs), and +0.036 against 0.055 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
-degrees lie within their band (+0.065 against 0.249), and the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.051).  The
+degrees lie within their band (+0.067 against 0.242), and the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees lie within theirs (+0.035 against 0.052).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
@@ -761,11 +761,11 @@ default by 0.20).  The two discs above 120 degrees, where the default is Lambert
 more gently than Lambert's law: over the pixels also counted by their twins, their
 exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
 the Voyager discs of Triton and Callisto, which the default misses by more than it misses
-the Saturnian moons' discs.  The default's median distance is 0.20 on Triton's two discs,
+the Saturnian moons' discs.  The default's median distance is 0.19 on Triton's two discs,
 whose default twins fall more gently than the real discs.  Lambert's twins miss them by
-0.04 and 0.01.  On Callisto's two discs it is 0.14, and both default twins fall more
+0.04 and 0.01.  On Callisto's two discs it is 0.13, and both default twins fall more
 steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
-0.08, 0.08, and 0.09.
+0.08, 0.07, and 0.07.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1418,46 +1418,41 @@ amplitude defaults to 0 and its wavenumber to 8.  A scene sets either one. Of th
 filter listed without a value has too few frames or bodies for a fit, though its frames may be
 measured.  That is different from a measured amplitude of 0.
 
-The headline reading: each matched star frame now holds the catalog stars
-of its real frame's field, and the simulated star cutouts number 45, from 14
-of the matched frames, against 57 real cutouts from 12 frames.  The record
-before (2026-11-07) had 32 simulated cutouts, drawn from a made-up magnitude
-ladder.  The simulator draws NAC stars fainter than real stars of the same
-catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On those 45
-cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
+The headline reading: each matched star frame holds the catalog stars of its real frame's
+field, and the simulated star cutouts number 45, from 14 of the matched frames, against 57
+real cutouts from 12 frames.  The record before (2026-11-07) had 32 simulated cutouts,
+drawn from a made-up magnitude ladder.  The simulator draws NAC stars fainter than real
+stars of the same catalog magnitude.  The record rates FOM 2 as supported on the NAC.  On
+those 45 cutouts the simulated EE50 and EE80 medians are 0.84 and 1.88 px, against 0.80
 and 1.66 px real (W1/IQR 0.87 and 0.35).  The kernel is the tuned one.  The isolated
-stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against
-2.7e-6 simulated, with hot pixels recurring at fixed detector positions on both
-sides.  This comparison counts a spike only where no other spike of its frame lies
-within 6 px, and is a separate measurement from the committed record cited above,
-whose stationary fractions are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The
-Cassini ISS chapter <coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share
-comes from the catalog's fitted cosmic-ray terms (see the measured-transients
-known gap).  Limb rise widths differ in the
-like-for-like pool (co-populated-strata medians 2.57 sim vs 2.59 px
-real, W1/IQR 0.15) with per-stratum divergences from 0.21 to 0.92.  The
-simulated limb measures narrower than the real one in five of the eight strata,
-by 0.001 to 0.50 px, and wider in three, by 0.19 to 0.46 px: the 100-400 and
-over 400 px bodies at low phase (2.82 and 3.49 px against 2.63 and 3.09 px) and
-the over 400 px bodies at 60 to 120 degrees phase (3.04 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law, which
-keeps more of the brightness near the limb than Lambert's does and so steepens the
-rise.  Ring-edge widths
-differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The sky-noise
-distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
-simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky enter it, and the split by
-downlink format remains (the table's first footnote).  The record doesn't
-separate the causes of the differences in limb width.  Limb content may
-contribute (real topography, the smooth law's approximation), and so may
-the rendered PSF: the simulated star cutouts are wider than the
-real ones at both EE50 and EE80.  The curve *shapes* agree
-closer than the scalar samples: the density-W1 of the frame-averaged
-curves is 0.05 for the sky power spectrum, 0.09 for the star radial
-profile, 0.09 for the limb profile, and 0.09 for the ring radial profile
-(axis units over the real IQR; ``curve_divergences`` in the summary).
-The sky power spectrum's distance fell from 0.29 in the 2026-11-07
-record.  A tile's spectrum enters only when its brightest patch is no more than the
-patch-to-patch scatter above the brightest kept sky patch.  The scatter is 1.4826 times
-the median absolute deviation of the kept patches' means.  Each of the tile's four
+stationary artifact rate is 3.3e-6 of pixels real, with a spread of 1.4e-6, against 2.7e-6
+simulated, with hot pixels recurring at fixed detector positions on both sides.  This
+comparison counts a spike only where no other spike of its frame lies within 6 px, and is
+a separate measurement from the committed record cited above, whose stationary fractions
+are 1.6e-5 real and 2.8e-5 simulated.  :ref:`The Cassini ISS chapter
+<coiss-calibrated-hot-pixels>` gives the fit.  The transient (cosmic-ray) share comes from
+the catalog's fitted cosmic-ray terms (see the measured-transients known gap).  Limb rise
+widths differ in the like-for-like pool (co-populated-strata medians 2.73 sim vs 2.59 px
+real, W1/IQR 0.17) with per-stratum divergences from 0.21 to 0.92.  The simulated limb
+measures narrower than the real one in five of the eight strata, by 0.0004 to 0.50 px, and
+wider in three, by 0.19 to 0.51 px: the 100-400 and over 400 px bodies at low phase (2.82
+and 3.46 px against 2.63 and 3.09 px) and the over 400 px bodies at 60 to 120 degrees
+phase (3.09 px against 2.58 px).  The matched bodies shade with the lunar-Lambert law,
+which keeps more of the brightness near the limb than Lambert's does and so steepens the
+rise.  Ring-edge widths differ by 1.0 px (2.34 sim vs 3.34 px real, W1/IQR 0.18).  The
+sky-noise distribution has a W1/IQR of 1.44 (from 10.0 before the tuning pass), with the
+simulated median above the real one (2.5e-4 vs 2.0e-4 I/F).  Only patches on dark sky
+enter it, and the split by downlink format remains (the table's first footnote).  The
+record doesn't separate the causes of the differences in limb width.  Limb content may
+contribute (real topography, the smooth law's approximation), and so may the rendered PSF:
+the simulated star cutouts are wider than the real ones at both EE50 and EE80.  The curve
+*shapes* agree closer than the scalar samples: the density-W1 of the frame-averaged curves
+is 0.05 for the sky power spectrum, 0.09 for the star radial profile, 0.09 for the limb
+profile, and 0.09 for the ring radial profile (axis units over the real IQR;
+``curve_divergences`` in the summary).  The sky power spectrum's distance fell from 0.29
+in the 2026-11-07 record.  A tile's spectrum enters only when its brightest patch lies at
+most the patch-to-patch scatter above the brightest kept sky patch.  The scatter is 1.4826
+times the median absolute deviation of the kept patches' means.  Each of the tile's four
 patches must also pass the instrument's dark-sky ceiling and, on a companded frame, the
 code step test.  That keeps most ring and limb light out of the spectrum.
 

@@ -1917,15 +1917,15 @@ NAIF's pck00010 and pck00011 (Thomas 2010), in
 ``util/sim_realism/sim_realism_frames_cassini.py``. The Cassini frames load the
 Cassini PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys
 540.4 by 531.1 by 527.5 km against 538.4 by 528.3 by 526.3 km, and Rhea's long axis
-767.2 km against 765.0 km. Against the IAU radii, the two real Tethys limbs that the
-realism match measures, at 111 and 1.5 degrees phase, lie 0.13 and 0.27 px inside their
-matched limbs, and the narrow angle bin at 60 to 120 degrees phase and 100 to 400 px lies
-within its band. Only the silhouettes use the IAU radii. The body models, the albedo
-measurement, and real navigation keep the Cassini PCK's.
+767.2 km against 765.0 km. The realism match measures five real Tethys limbs on the
+narrow angle camera, at 1.5 to 136 degrees phase. Against the IAU radii they lie 0.08 to
+0.27 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
+100 to 400 px lies within its band. Only the silhouettes use the IAU radii. The body
+models, the albedo measurement, and real navigation keep the Cassini PCK's.
 
 In that bin a Dione frame taken through the P120 polarizer and the MT2 methane-band
 filter at 107 degrees phase, N1489256001, peaks 0.10 px outside its silhouette, and its
-matched limb 0.11 px. Of the other two real limbs the bin keeps, one, Dione at 75
+matched limb 0.11 px. Of the other two real limbs kept by the bin, one, Dione at 75
 degrees, lies 0.09 px outside its silhouette and the other, Tethys at 111 degrees,
 0.05 px inside it. The bin's fourth limb, of Dione in N1487595731 at 92 degrees, passes in
 front of Rhea; with the vertices whose tracks cross Rhea's disc left out, the arc that

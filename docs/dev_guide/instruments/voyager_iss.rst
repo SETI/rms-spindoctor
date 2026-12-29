@@ -656,7 +656,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - 4.9e-3
      - 4.2e-3
      - 0.087
-     - 4763 / 4445
+     - 4762 / 4445
    * - ``vgiss_2_nac``
      - Constant-row fraction
      - 0.017
@@ -680,19 +680,19 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - 9.3e-4
      - 1.3e-3
      - 0.29
-     - 1550 / 1288
+     - 1549 / 1288
    * - ``vgiss_2_wac``
      - Sky level above the floor (I/F)
      - 3.5e-3
      - 3.5e-3
      - 0.19
-     - 1550 / 1288
+     - 1549 / 1288
    * - ``vgiss_2_wac``
      - Noise at signal (I/F)
      - 9.5e-4
      - 1.1e-3
      - 0.29
-     - 4665 / 3853
+     - 4658 / 3853
    * - ``vgiss_2_wac``
      - Constant-row fraction
      - 0.016
@@ -707,7 +707,7 @@ stratum holds 5 frames for ``vgiss_1_wac``, 2 for ``vgiss_2_wac``, 1 for
      - --
    * - ``vgiss_2_wac``
      - p95 - p50 spread (I/F)
-     - 0.024
+     - 0.025
      - 0.024
      - --
      - --
@@ -763,9 +763,9 @@ thinner than that and stays covered.
 
 The remaining offsets are measured differences. The simulated sky level above the floor
 is higher than the real one on ``vgiss_1_nac`` and ``vgiss_2_nac``, about equal on
-``vgiss_2_wac`` (3.49e-3 against 3.45e-3 I/F), and lower on ``vgiss_1_wac`` (see the
-table). Each camera's simulated sky-spectrum curve lies 0.12 (``vgiss_1_nac``, 5
-frames), 0.26 (``vgiss_1_wac``, 8), 0.096 (``vgiss_2_nac``, 8), and 0.29 (``vgiss_2_wac``,
+``vgiss_2_wac`` (3.47e-3 against 3.45e-3 I/F), and lower on ``vgiss_1_wac`` (see the
+table). Each camera's simulated sky-spectrum curve lies 0.11 (``vgiss_1_nac``, 5
+frames), 0.26 (``vgiss_1_wac``, 8), 0.096 (``vgiss_2_nac``, 8), and 0.30 (``vgiss_2_wac``,
 7 real and 8 simulated) real IQRs from its real curve. On every camera the real curve
 holds more power than the simulated one in the lowest frequency bin. The simulated and
 the real spectra both lack a line near 0.125 cycles per pixel. The entries do not draw
@@ -858,11 +858,13 @@ two causes.
 * On the Voyager 2 wide angle frame of Neptune through the ORANGE filter at 7.68 s
   (C1137515), the levels of 74 to 87 DN near Neptune are its limb-darkened disc. The sky
   beside the disc falls from 2.2 DN within 10 pixels of it to 1.1 DN 80 to 160 pixels
-  away, and the real darkest quarter, on the far sky, is 0.71 DN. The matched scene
-  places the disc where the real one lies, 160 px right of the frame's center. The
-  dark-sky ceiling drops 10 of the 134 darkest-quarter patches of the simulated frame,
-  and the simulated darkest quarter, from the other 124, is 0.27 DN, 0.001 DN above the
-  camera's level.
+  away. The real darkest quarter is 0.71 DN. Its tiles lie 20 to 320 pixels from the
+  disc, and their level falls from 1.0 DN at 20 to 40 pixels to 0.21 DN at 160 to 320
+  pixels. The matched scene places the disc where the real one lies, 160 px right of the
+  frame's center. The dark-sky ceiling drops 8 of the simulated frame's 132
+  darkest-quarter patches. The other 124 give a darkest quarter of 0.27 DN, 0.001 DN
+  above the camera's level. The real darkest quarter therefore holds light from Neptune
+  on the sky near the disc, and the simulated one does not.
 
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
 the CALIB product: on the same darkest-quarter tiles, the darkest-quarter levels of the
@@ -2713,10 +2715,10 @@ cameras.
 at least that large, and each gives one disc: three from each wide angle camera and two
 from each narrow angle camera, of Ganymede, Callisto, Triton, Io, Europa, and Mimas. The
 default law's disc-profile check has a verdict for two of the four cameras. On the Voyager
-1 wide angle camera the twins' exponents differ from the real ones by a median of +0.065
-over three discs below 60 degrees, within the band of 0.249. On the Voyager 2 wide angle
-camera they differ by +0.061 over three discs at 60 to 120 degrees, outside the band of
-0.051. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
+1 wide angle camera the twins' exponents differ from the real ones by a median of +0.067
+over three discs below 60 degrees, within the band of 0.242. On the Voyager 2 wide angle
+camera they differ by +0.035 over three discs at 60 to 120 degrees, within the band of
+0.052. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
 Image library and test coverage
