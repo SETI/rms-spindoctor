@@ -51,12 +51,15 @@ import numpy as np
 from spindoctor.sim.artifact_modes import residual_image_offset_px, transient_amplitude_e
 from spindoctor.sim.instruments.navigator_link import navigator_marker
 from spindoctor.sim.render.detector.banding import add_banding
-from spindoctor.sim.render.detector.dark import (
+from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_column_map
+from spindoctor.sim.render.detector.exposure import (
     add_dark_current,
     add_readout_dark,
+    apply_frame_transfer_smear,
+    apply_shutter_offset,
+    apply_shutter_shading,
     readout_dark_profile,
 )
-from spindoctor.sim.render.detector.detector_maps import AmplitudeLaw, detector_column_map
 from spindoctor.sim.render.detector.fixed_pattern import (
     add_bias_structure,
     add_fixed_pattern_dn,
@@ -71,11 +74,6 @@ from spindoctor.sim.render.detector.pixel_defects import (
 from spindoctor.sim.render.detector.quantization import quantize_dn
 from spindoctor.sim.render.detector.saturation import add_serial_tail, apply_saturation
 from spindoctor.sim.render.detector.shot_noise import sample_poisson
-from spindoctor.sim.render.detector.shutter import (
-    apply_frame_transfer_smear,
-    apply_shutter_offset,
-    apply_shutter_shading,
-)
 from spindoctor.sim.render.detector.transients import (
     add_cosmic_rays,
     deposit_morphological_events,

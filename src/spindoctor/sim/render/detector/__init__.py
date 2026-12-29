@@ -9,7 +9,8 @@ split across these modules:
   chain, the vidicon DN chain, and the calibrated-I/F inversion), and the
   orchestration that applies every effect at its physical point.
 - :mod:`~spindoctor.sim.render.detector.shot_noise`: the per-pixel Poisson sampler.
-- :mod:`~spindoctor.sim.render.detector.dark`: the dark current and the readout dark.
+- :mod:`~spindoctor.sim.render.detector.exposure`: the dark current, the readout dark,
+  the shutter shading, and the frame-transfer smear.
 - :mod:`~spindoctor.sim.render.detector.banding`: the banding.
 - :mod:`~spindoctor.sim.render.detector.pixel_defects`: the hot pixels and the
   anti-blooming pairs.
@@ -19,8 +20,6 @@ split across these modules:
   hits.
 - :mod:`~spindoctor.sim.render.detector.saturation`: the full well, the column bloom,
   and the serial tail.
-- :mod:`~spindoctor.sim.render.detector.shutter`: the shutter shading and the
-  frame-transfer smear.
 - :mod:`~spindoctor.sim.render.detector.vidicon`: the vidicon's residual image and beam
   bend.
 - :mod:`~spindoctor.sim.render.detector.quantization`: the quantization sub-modes.

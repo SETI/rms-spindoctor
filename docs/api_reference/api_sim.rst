@@ -526,7 +526,7 @@ spindoctor.sim.render.detector
    :undoc-members:
    :show-inheritance:
 
-.. automodule:: spindoctor.sim.render.detector.dark
+.. automodule:: spindoctor.sim.render.detector.exposure
    :members:
    :undoc-members:
    :show-inheritance:
@@ -552,11 +552,6 @@ spindoctor.sim.render.detector
    :show-inheritance:
 
 .. automodule:: spindoctor.sim.render.detector.saturation
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-.. automodule:: spindoctor.sim.render.detector.shutter
    :members:
    :undoc-members:
    :show-inheritance:
