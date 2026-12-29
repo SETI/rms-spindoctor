@@ -243,6 +243,26 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
     assert scene['sun']['illumination_angle'] == 123.0
 
 
+def test_a_matched_limb_body_sits_where_its_real_body_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The matched limb body is centered at the real body's center in the image."""
+    monkeypatch.setattr(ObsSim, 'from_file', staticmethod(lambda _path, sim_params: sim_params))
+    record = FrameRecord(
+        image_id='N1',
+        scene_class='body_partial_overflow',
+        instrument='coiss_calib_nac',
+        exposure_sec=0.5,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+        body_center_vu=(90.5, 210.25),
+    )
+    _obs, scene = sim_realism._sim_obs_for_record(record)
+    body = scene['bodies'][0]
+    assert (body['center_v'], body['center_u']) == (90.5, 210.25)
+
+
 def _ring_record(image_id: str) -> FrameRecord:
     """A curved ring frame record on a 256 px wide-angle frame."""
     return FrameRecord(
