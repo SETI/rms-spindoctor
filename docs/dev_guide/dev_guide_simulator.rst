@@ -7774,6 +7774,19 @@ Sun angles for a body on the boresight, and the renderer turns them by each body
 off the boresight. The scene's Sun angles are therefore chosen so that, after that turn,
 the matched body takes the real body's phase angle and light direction.
 
+A ring-plus-body frame's matched body is placed and lit in the same way. Its rings are up
+to three catalog ringlets around Saturn. They are seen at the class's opening angle of 12
+degrees, near an ansa (the point where a ring reaches farthest from the planet in the
+image). The scene chooses one anchor ringlet at random and picks the other ringlets
+nearest it. The rings are placed beside the matched body. Their anchor point, on the ansa
+at the mean radius of the chosen ringlets, lies off to one side of the body, along the
+direction in which the ring radius grows in the image. Every ring edge lies at least 10 px
+outside the body's limb in the renderer's perspective view. The distance is measured to
+each edge as it is drawn, with its eccentricity and modes. Saturn lies outside the frame.
+Both edges of the anchor ringlet cross the frame. The body's position, size, and lighting
+come from the real frame, and so does its brightness where the real disc's brightness can
+be measured. The rings come from the ring catalog.
+
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
 feature from the scene, the pair is left out of both sides and its image id is listed in the
