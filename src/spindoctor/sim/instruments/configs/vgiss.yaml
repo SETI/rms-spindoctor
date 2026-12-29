@@ -1290,9 +1290,10 @@ vgiss_2_wac:
       # line value is the median of 25 pairs over scan rates 1:1 to 5:1.  The pixel component's
       # median, 0.48 DN, is the noise from frame to frame, and the calibrated sky sets the pixel
       # value (below).  The medians of a single scan rate run from 0.47 to 0.50 DN for the pixel
-      # component and 0.01 to 0.09 DN for the line component.  For comparison, Benesh and Jepsen 1978 (Voyager Imaging Science Subsystem
-      # Calibration Report, JPL 618-802; DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS
-      # volumes), Table 4-9 and p. 4-129, give the published values.  This camera is ISS S/N 04
+      # component and 0.01 to 0.09 DN for the line component.  For comparison, Benesh and Jepsen
+      # 1978 (Voyager Imaging Science Subsystem Calibration Report, JPL 618-802;
+      # DOCUMENT/REPORTS/BENESH_JEPSEN_1978.PDF of the VGISS volumes), Table 4-9 and p. 4-129,
+      # give the published values.  This camera is ISS S/N 04
       # (VG2WINST.CAT).  Its low-gain flat fields, at mean levels of 42 to 159 DN, show random noise
       # of 0.6972 DN rms on average (0.7216 with the periodic part), which includes the digitization
       # and a part that grows with signal.  At high gain the report gives 2.6 DN (random, bench 1).
