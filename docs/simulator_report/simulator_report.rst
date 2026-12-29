@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``11b97c126`` on 2026-12-27. A separate tool
+The current record was made at commit ``614d609d3`` on 2026-12-27. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -728,30 +728,30 @@ Each law's median distance of its twins' exponent from the real discs':
      - 60 to 120 deg (16 discs)
      - above 120 deg (2 discs)
    * - Lambert
-     - 0.324
-     - 0.108
+     - 0.333
+     - 0.117
      - 0.153
    * - Lommel-Seeliger
      - 0.122
-     - 0.231
+     - 0.202
      - 0.086
    * - lunar-Lambert (the default)
-     - 0.046
-     - 0.054
+     - 0.045
+     - 0.060
      - 0.153
    * - Minnaert, exponent from the real discs' trend
      - 0.040
-     - 0.071
+     - 0.063
      - 0.118
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.026 and 0.054).  Minnaert's law, whose exponent is fitted to the same real
+it (bands 0.025 and 0.047).  Minnaert's law, whose exponent is fitted to the same real
 discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
 default's disc-profile check lies within its band in both bins with a verdict: -0.011
 against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
-degrees lie within their band (+0.053 against 0.234), and the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees lie outside theirs (-0.163 against 0.064).  The
+degrees lie within their band (+0.065 against 0.249), and the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.051).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
@@ -761,11 +761,11 @@ default by 0.20).  The two discs above 120 degrees, where the default is Lambert
 more gently than Lambert's law: over the pixels also counted by their twins, their
 exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
 the Voyager discs of Triton and Callisto, which the default misses by more than it misses
-the Saturnian moons' discs.  The default's median distance is 0.22 on Triton's two discs,
+the Saturnian moons' discs.  The default's median distance is 0.20 on Triton's two discs,
 whose default twins fall more gently than the real discs.  Lambert's twins miss them by
-0.03 each.  On Callisto's two discs it is 0.19: the default twin falls more steeply than
-the real disc at 50 degrees and more gently at 92 degrees.  On Ganymede's three discs,
-Io's one, and Europa's one it is 0.08, 0.08, and 0.03.
+0.04 and 0.01.  On Callisto's two discs it is 0.14, and both default twins fall more
+steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
+0.08, 0.08, and 0.09.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1602,8 +1602,12 @@ background glow the matched sky frames do not model (see the known gaps).
 library frames: 5 for the Voyager 1 narrow angle camera, 9 for the Voyager 1 wide angle
 camera, 8 for the Voyager 2 narrow angle camera, and 8 for the Voyager 2 wide angle
 camera.  The one Titan frame, from the Voyager 1 narrow angle camera, is left out because
-its matched scene cannot draw Titan's haze.  The results for each camera are on the
-Voyager ISS page of the developer guide (:doc:`/dev_guide/instruments/voyager_iss`).
+its matched scene cannot draw Titan's haze.  In FOM 1 the sky of a frame pair is compared
+only on patches that lie on dark sky in both frames.  Of the 30 pairs, 29 are compared,
+and the Voyager 1 wide angle frame of Io through the SODIUM filter is dropped, because
+Io's light lifts its sky above the camera's dark-sky ceiling.  The results for each camera
+are on the Voyager ISS page of the developer guide
+(:doc:`/dev_guide/instruments/voyager_iss`).
 
 .. The LORRI wing is tracked as issue #1492.
 
@@ -1643,7 +1647,7 @@ are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
   lock on both sides too: the wide angle pair at 0.94 on 7 of 15 predicted stars real and
   0.95 on 8 of 12 simulated, and the narrow angle pair at 0.95 on 7 of 19 real and 0.94 on
   8 of 8 simulated.  On the narrow angle pair the simulated inliers sit farther from their
-  predictions (0.51 px against 0.40 px).
+  predictions (0.53 px against 0.40 px).
 - The Cassini ring pair agrees on confidence, and the simulated residual is smaller.
   ``RingEdgeNav`` reports 0.84 on the real frame and on its matched render, and
   both fits stop without converging.  The mean per-edge DT residual is 0.88 px real
@@ -2886,15 +2890,13 @@ The realism match above compares exactly that path against the real
 calibrated cohorts.
 
 Every calibrated instrument marks a lost pixel with ``0``, as the Cassini CALIB
-and Voyager GEOMED products do, and the calibration inverse adds a calibrated sky
-residual so a dark sky never reads as missing data. On the four ``vgiss`` cameras the
-residual is 1.5 DN on each frame's own DN scale. For a ``vgiss_1_nac`` frame through
-CLEAR at 1 s at the 9.5 AU reference distance, that is 0.0035 I/F (1.5 over 427). It is
-above 0, as the GEOMED sky is. On the calibrated Cassini cameras the residual is 4.0e-5
-I/F, and their real sky scatters around 0. The disc scene with a planted (3, -2) px offset
-recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac`` alike: exactly on
-the noise-free floor, and to within 0.07 px under ``instrument_defaults`` (see
-:doc:`/dev_guide/instruments/voyager_iss`).
+and Voyager GEOMED products do. The calibration inverse adds a calibrated sky
+residual and moves a pixel that lands exactly on 0 to the next float above it, so a
+dark sky never reads as missing data. Each camera's sky residual or sky level, and the
+real sky measurement behind it, is on its instrument page. The disc scene with a planted
+(3, -2) px offset recovers it on ``coiss_nac``, ``coiss_calib_nac``, and ``vgiss_1_nac``
+alike: exactly on the noise-free floor, and to within 0.07 px under
+``instrument_defaults`` (see :doc:`/dev_guide/instruments/voyager_iss`).
 
 Model-mismatch sensitivity
 ==========================

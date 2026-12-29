@@ -210,7 +210,7 @@ def illumination_vector(
     if illum_mag > 1e-10:
         illum_v_3d /= illum_mag
         illum_u_3d /= illum_mag
-        illum_z_norm = illum_z / illum_mag
+        illum_z_norm: float = illum_z / illum_mag
     else:
         illum_z_norm = 1.0  # Directly toward observer
     return float(illum_v_3d), float(illum_u_3d), float(illum_z_norm)

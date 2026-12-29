@@ -701,10 +701,11 @@ def _weighted_center_vu(residuals: _BlobResiduals) -> tuple[float, float]:
     Returns:
         ``(v, u)`` in the extended frame, pixel centric.
     """
-    centers = np.asarray(
-        [list(f.geometry.predicted_center_vu) for f in residuals.consumed],  # type: ignore[union-attr, misc]
-        np.float64,
-    )
+    predicted: list[tuple[float, float]] = [
+        f.geometry.predicted_center_vu  # type: ignore[union-attr]
+        for f in residuals.consumed
+    ]
+    centers = np.asarray(predicted, np.float64)
     weights = residuals.weights
     total = float(weights.sum())
     return (

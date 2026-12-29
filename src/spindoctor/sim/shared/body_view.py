@@ -878,7 +878,7 @@ def view_axis_depth(
         Each point's coordinate along the camera's optical axis, in pixels.
     """
     e1, e2, third = view_axes(view, cos_rz, sin_rz)
-    return cast(
-        NDArrayFloatType,
-        -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2],
+    depth: NDArrayFloatType = (
+        -third[2] * view.focal + first * e1[2] + second * e2[2] + toward * third[2]
     )
+    return depth

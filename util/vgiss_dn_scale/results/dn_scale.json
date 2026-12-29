@@ -2,7 +2,6 @@
   "cameras": {
     "vgiss_1_nac": {
       "BLUE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.007617362112171676,
         "degrees_of_freedom": 21,
         "exposure_exponent": 1.0241456786824643,
         "exposure_exponent_error": 0.06973097837908684,
@@ -32,7 +31,6 @@
         ]
       },
       "CLEAR": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0035123586930602617,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9966921195163249,
         "exposure_exponent_error": 0.0054743062815995,
@@ -65,7 +63,6 @@
         ]
       },
       "GREEN": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.016178984588077056,
         "degrees_of_freedom": 20,
         "exposure_exponent": 0.9115945179024131,
         "exposure_exponent_error": 0.03546771346609625,
@@ -97,7 +94,6 @@
         ]
       },
       "ORANGE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.035079751440499705,
         "degrees_of_freedom": 19,
         "exposure_exponent": -2.916352093381052,
         "exposure_exponent_error": 4.405224665861382,
@@ -130,7 +126,6 @@
         ]
       },
       "UV": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.08775020182081257,
         "degrees_of_freedom": 20,
         "exposure_exponent": 0.7944134117195241,
         "exposure_exponent_error": 0.056961984229239856,
@@ -162,7 +157,6 @@
         ]
       },
       "VIOLET": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.009349980029829256,
         "degrees_of_freedom": 19,
         "exposure_exponent": 1.0441706339183277,
         "exposure_exponent_error": 0.04908760943103754,
@@ -197,7 +191,6 @@
     },
     "vgiss_1_wac": {
       "BLUE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0010834809271768081,
         "degrees_of_freedom": 21,
         "exposure_exponent": 0.9961749422978603,
         "exposure_exponent_error": 0.012966458755365968,
@@ -227,7 +220,6 @@
         ]
       },
       "CH4_JS": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.05504114164569886,
         "degrees_of_freedom": 21,
         "exposure_exponent": -4.975934447466014,
         "exposure_exponent_error": 9.350821876846037,
@@ -257,7 +249,6 @@
         ]
       },
       "CLEAR": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0005590009208804801,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9973435290873085,
         "exposure_exponent_error": 0.013348108398046938,
@@ -290,7 +281,6 @@
         ]
       },
       "GREEN": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.00202551488296869,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9946190767628711,
         "exposure_exponent_error": 0.02098885358811762,
@@ -323,7 +313,6 @@
         ]
       },
       "ORANGE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.008392070584243072,
         "degrees_of_freedom": 20,
         "exposure_exponent": 0.9619136059316437,
         "exposure_exponent_error": 0.03064502629351761,
@@ -355,7 +344,6 @@
         ]
       },
       "SODIUM": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0778109448583486,
         "degrees_of_freedom": 4,
         "exposure_exponent": 0.7862008795746078,
         "exposure_exponent_error": 0.025599294692893806,
@@ -388,7 +376,6 @@
         ]
       },
       "VIOLET": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0020605674990297,
         "degrees_of_freedom": 21,
         "exposure_exponent": 0.9602408722679716,
         "exposure_exponent_error": 0.015066697814303425,
@@ -420,7 +407,6 @@
     },
     "vgiss_2_nac": {
       "BLUE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.005493299460555224,
         "degrees_of_freedom": 20,
         "exposure_exponent": 0.9909693389159712,
         "exposure_exponent_error": 0.010512772895682091,
@@ -454,7 +440,6 @@
         ]
       },
       "CLEAR": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.002276215500614157,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.992580546487055,
         "exposure_exponent_error": 0.007174705034112452,
@@ -489,7 +474,6 @@
         ]
       },
       "GREEN": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.010689324989478896,
         "degrees_of_freedom": 17,
         "exposure_exponent": 0.9916258598255913,
         "exposure_exponent_error": 0.02560360226276609,
@@ -526,7 +510,6 @@
         ]
       },
       "ORANGE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.024698270467104384,
         "degrees_of_freedom": 20,
         "exposure_exponent": 0.9872887173253306,
         "exposure_exponent_error": 0.012338826795894011,
@@ -560,7 +543,6 @@
         ]
       },
       "UV": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0720137278961865,
         "degrees_of_freedom": 20,
         "exposure_exponent": 1.0283731751728926,
         "exposure_exponent_error": 0.018719401740193372,
@@ -594,7 +576,6 @@
         ]
       },
       "VIOLET": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.007274983776449151,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9920245450254195,
         "exposure_exponent_error": 0.008379746032879897,
@@ -631,7 +612,6 @@
     },
     "vgiss_2_wac": {
       "BLUE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0008119600312169547,
         "degrees_of_freedom": 18,
         "exposure_exponent": 0.9826349286333329,
         "exposure_exponent_error": 0.012425019596907318,
@@ -667,7 +647,6 @@
         ]
       },
       "CH4_JS": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.040623741849957845,
         "degrees_of_freedom": 21,
         "exposure_exponent": 1.0472827547806052,
         "exposure_exponent_error": 0.024342834184526166,
@@ -699,7 +678,6 @@
         ]
       },
       "CH4_U": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.017889052604188497,
         "degrees_of_freedom": 18,
         "exposure_exponent": 0.9820006354553066,
         "exposure_exponent_error": 0.03068154870098722,
@@ -733,7 +711,6 @@
         ]
       },
       "CLEAR": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.00042083819796975174,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9838549084860502,
         "exposure_exponent_error": 0.005744349651066372,
@@ -768,7 +745,6 @@
         ]
       },
       "GREEN": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.0014009330090422188,
         "degrees_of_freedom": 21,
         "exposure_exponent": 0.9699108226980333,
         "exposure_exponent_error": 0.01454845851601201,
@@ -800,7 +776,6 @@
         ]
       },
       "ORANGE": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.005153550995509375,
         "degrees_of_freedom": 19,
         "exposure_exponent": 0.9510300926060664,
         "exposure_exponent_error": 0.018868509542909362,
@@ -853,7 +828,6 @@
         "note": "fewer than 6 usable frames, so no exponent test"
       },
       "VIOLET": {
-        "calibrated_sky_if_for_1p5_dn_at_1s": 0.001880110346439143,
         "degrees_of_freedom": 21,
         "exposure_exponent": 0.9914323556774425,
         "exposure_exponent_error": 0.011289885114900854,
