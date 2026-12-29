@@ -345,7 +345,7 @@ def resolve_body_photometry(
             curve=None,
             phase_shape=None,
         )
-    if methane_band and wavelength_nm is not None:
+    if methane_band:
         warn_unmatched_methane_band(curve, wavelength_nm, name=body.name or '')
     return BodyPhotometry(
         law=law,

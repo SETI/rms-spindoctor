@@ -3735,7 +3735,8 @@ curve. A methane band's filters lie within a few nm of each other, and the catal
 lie 79 nm or more apart (540, 619, 727, and 889 nm). A methane-band curve more than 25 nm
 from the filter was therefore measured in another band. When the chosen curve gives the
 body's albedo and is a continuum curve or a methane-band curve of another band, the scene
-issues one ``MethaneBandWarning`` (a ``UserWarning``). The disc then has the brightness
+issues one ``MethaneBandWarning`` (a ``UserWarning``), including when the filter has no
+effective wavelength and takes a continuum default curve. The disc then has the brightness
 measured in another band. A continuum curve makes the disc too bright, because methane
 absorbs the light of the filter's band. A methane-band curve of another band gives the
 brightness of that band (see :ref:`the simulator report <sim-report-known-gaps>`).
