@@ -561,9 +561,10 @@ def _place_ring_system(
 ) -> RingSystemMaps | None:
     """Place the ring system on the render grid and render its per-pixel maps.
 
-    The pointing error places the system's center as it places a body's, the parallax
-    taken at the system's range (see :meth:`~spindoctor.sim.render.roll.Pointing.place`),
-    and the roll adds to the node angle, which turns the whole projected pattern.  A
+    The pointing error places the system's center as it places a body's, with the
+    parallax taken at the system's range (see
+    :meth:`~spindoctor.sim.render.roll.Pointing.place`).  The roll adds to the node angle,
+    which turns the whole projected pattern.  A
     perspective view looks at the ring center along the line of sight through its stated
     position turned by the roll, which turns the frame about the optical axis.  The
     planted offset and the parallax move the drawn system as they move every other object.

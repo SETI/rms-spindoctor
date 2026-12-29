@@ -51,10 +51,11 @@ feature's orbit radius at the pixel's longitude, ``r_o`` the orbit radius widene
   full width at half maximum ``2 * sqrt(2 * ln 2) * sigma``, cut to exactly zero past 8
   sigma), or ``tau`` times a table of relative optical depth interpolated linearly in
   ``x`` and zero outside the table.  The footprint integration does not cut a pixel
-  anywhere in a Gaussian, so each pixel reads it at its center.  A table jumps in two
-  places, and each is a boundary.  One is the two samples of a stretch of at most
+  anywhere in a Gaussian, so each pixel reads it at its center.  A table jumps at two
+  kinds of place, and each is a boundary.  The first is a stretch of at most
   :data:`~spindoctor.sim.shared.ring_layout.ENVELOPE_STEP_KM` across which the level
-  changes.  The other is each end of the table above zero.  A pixel cut by any boundary
+  changes, and both of its samples are boundaries.  The second is each end of the table
+  above zero.  A pixel cut by any boundary
   reads a table at the points of its footprint, like the other kinds.
 """
 

@@ -576,8 +576,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
     def saturation_level(self) -> float | None:
         """Return the DN at and above which a pixel of this frame is saturated.
 
-        The level is the frame's own camera block's saturation level for its readout mode
-        and gain state (:meth:`_saturation_level_in`).
+        The level is the saturation level in the frame's own camera block for its readout
+        mode and gain state (:meth:`_saturation_level_in`).
 
         Returns:
             The level in DN, or None for a camera block that has no saturation level.
@@ -612,7 +612,8 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         none.
 
         A label that does not give a gain state leaves the frame without a table entry, so
-        it saturates at ``noise.saturation_dn`` and one warning says so.
+        it saturates at ``noise.saturation_dn``, and one warning in the image log gives
+        the label's gain value.
 
         Parameters:
             block: The camera block whose saturation levels apply.
@@ -663,14 +664,15 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         """The pixels of a calibrated frame that are saturated in its raw product.
 
         The level is the saturation level of the raw camera block (``cassini_iss``) for
-        the frame's readout mode and gain state (:meth:`raw_saturation_level`).  A full
-        frame at 95 e-/DN fills its full well below the ADC ceiling, so its raw product
-        saturates at the full well.
+        the frame's readout mode and gain state (:meth:`raw_saturation_level`).  A frame
+        read out in mode ``FULL`` at 95 e-/DN fills its full well below the ADC ceiling,
+        so its raw product saturates at the full well.
 
         Holdings can carry the calibrated tree without the raw one.  When the raw product is
-        missing, one warning gives its path and no mask is returned, so a caller falls back
-        to its own clip level.  A table frame whose raw product is there but whose
-        calibration volume's inverse table is missing raises the error.
+        missing, one warning in the image log gives the error, and no mask is returned.  A
+        caller then falls back to its own clip level.  A table frame whose raw product is
+        there but whose calibration volume's inverse table is missing raises
+        FileNotFoundError.
 
         Returns:
             The mask of the pixels whose raw 12-bit DN reaches that level.  None for a raw

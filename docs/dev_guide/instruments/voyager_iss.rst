@@ -2727,7 +2727,7 @@ two radial profiles of the rings in volume ``VG_2810`` (Showalter and Gordon 200
 
 - the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``), taken 1981-08-25 at a phase
   angle of 47, an incidence angle of 81.95, and an emission angle of 66.7 degrees;
-- the dark-side profile of Voyager 1 (``IS1_P0001_V01_KM004``), taken 1980-11-12 at a
+- the unlit-side profile of Voyager 1 (``IS1_P0001_V01_KM004``), taken 1980-11-12 at a
   phase angle of 46.6, an incidence angle of 86.13, and an emission angle of 101.9
   degrees.
 

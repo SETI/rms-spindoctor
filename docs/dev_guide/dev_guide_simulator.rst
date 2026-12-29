@@ -5736,9 +5736,9 @@ which puts the Sun behind the observer. The ring renderer reads that direction i
 two frames (:func:`~spindoctor.sim.render.rings.shadows.ring_frame`):
 
 - An orthographic view reads it in the frame seen along the line of sight to the ring
-  center. Its phase angle is then the phase angle at the ring center.
+  center. The stated phase angle is then the phase angle at the ring center.
 - A perspective view reads it in the camera frame, along the ring axes used by its sight
-  rays. Its phase angle is then the phase angle at a point on the optical axis.
+  rays. The stated phase angle is then the phase angle at a point on the optical axis.
 
 The perspective view lifts the line of nodes onto the plane perpendicular to the line of
 sight to the ring center. The body renderer instead turns the camera frame along the
@@ -5876,8 +5876,8 @@ and ``navigable`` (default false). The kinds and their shape keys:
   two ways. Its level can change between two samples at most 10 m apart
   (``ENVELOPE_STEP_KM``). It also drops to zero past an end whose level is above 0. Each
   jump is a boundary of the footprint integration. A pixel cut by any boundary reads the
-  table along its footprint, as it reads the other kinds, and every other pixel reads the
-  table at its center.
+  table along its footprint, as for the other kinds. Every other pixel reads the table at
+  its center.
 
 An envelope has no boundary for the navigator to fit, so a navigator told about one
 (``navigable: true``) predicts nothing from it, and the scene still draws it. A
@@ -6100,14 +6100,8 @@ one of these rules:
 The angle that turns the planet's pole onto the ring pole (``rotation_z``) depends on how
 the scene is drawn. In an orthographic drawing, and for a ring center on the optical axis,
 it is 180 minus ``node_deg``. In a perspective drawing with the ring center off the axis,
-the ring renderer and the body renderer build their frames differently:
-
-- the ring renderer lifts the line of nodes onto the plane perpendicular to the line of
-  sight to the ring center;
-- the body renderer carries ``rotation_z`` through the shortest turn from the optical axis
-  to that line of sight.
-
-The two frames then differ. At an opening angle of 10 degrees, a node angle of -45
+the ring renderer and the body renderer build their frames differently (see *The Sun*
+under :ref:`sim-ring-renderer`). At an opening angle of 10 degrees, a node angle of -45
 degrees, and a ring center 0.4 of a focal length off the axis along a row or a column, the
 difference is 2.1 degrees. A helper derives the perspective value
 (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`). The value
@@ -6598,10 +6592,10 @@ points, which lie on the plane all the same.
 
 - Saturn's main rings are in view when a sample lies between 74,000 and 136,770 km, the
   span of the four regions.
-- When no sample sees the main rings, the twin draws them if, for some sample that sees
-  the planet's lit surface, the sunlight reaching that point crosses the ring plane inside
-  that span. The rings are then drawn for their shadow on the planet alone (see *Region
-  sheets* below).
+- When no sample sees the main rings, the twin draws them if the sunlight on its way to a
+  sampled point of the planet's lit surface crosses the ring plane inside that span. The
+  rings are then drawn for their shadow on the planet alone (see *Region envelopes*
+  below).
 
 Saturn's center can lie behind the camera, as it does for a camera that looks away from
 Saturn toward the rings. The flat camera (see *Drawing through the real camera* above)
@@ -6670,25 +6664,25 @@ renderer's ring albedo. Its value at each radius fits both profiles described be
 absorbs the brightness that the single-scattering photometry does not model, so it can
 exceed 1. The table's source is the Voyager ISS radial ring profiles of Showalter and
 Gordon (2004): volume ``VG_2810``, data set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``. It uses
-two of the profiles, one of the rings' lit side and one of their dark side. The Voyager
+two of the profiles, one of the rings' lit side and one of their unlit side. The Voyager
 ISS chapter gives each profile's product and the geometry at which it was taken
 (:ref:`Ring profiles for twins <vgiss-ring-profiles>`). Both profiles are sampled every
 4 km. The table covers the radii they share, 74,000 to 138,700 km.
 ``util/ring_profiles/derive_saturn_tau.py`` builds the table from the volume. An
 integration test rebuilds it and compares it with the packaged file.
 
-One brightness profile cannot give the rings as seen from the other side. The dark side's
+One brightness profile cannot give the rings as seen from the other side. The unlit side's
 mean I/F is 1.2 times the lit side's in the C ring, and 0.03 times in the B ring. The
 table therefore holds optical depth and albedo, and the renderer turns them into
 brightness at the twin's own geometry. The builder finds them in three steps:
 
-1. It registers the dark profile to the lit one. The shift is searched up to 12 km, in
-   windows of 1000 km. The largest shift applied is 7 km.
+1. It registers the unlit-side profile to the lit-side one. The shift is searched up to 12
+   km, in windows of 1000 km. The largest shift applied is 7 km.
 2. At each radius, it finds the optical depth and albedo for which the renderer's
    photometry gives both measured I/F values, each at its own profile's geometry. The
    albedo is bounded to 0.05 through 4. Where the optical depth is zero, the albedo is
    written as 0.05.
-3. The dark side cannot tell an optical depth above about 1.5 from a larger one. A thick
+3. The unlit side cannot tell an optical depth above about 1.5 from a larger one. A thick
    ring therefore takes the smallest value that fits both profiles.
 
 A closure check renders the packaged table through the renderer's photometry at each
@@ -6703,9 +6697,9 @@ so the table keeps an albedo at every radius.
 
    * - Region (km)
      - Lit residual
-     - Dark residual
+     - Unlit residual
      - Lit, one albedo
-     - Dark, one albedo
+     - Unlit, one albedo
    * - C (74,000 to 91,975)
      - 2.8 percent
      - 2.6 percent
@@ -6736,11 +6730,12 @@ The region boundaries come from three sources:
   the catalog's ringlet outside the Keeler gap, in the catalog entry dated 2006 to 2009.
 
 At each of the four boundaries other than 74,000 km, the step in the Voyager profiles
-crosses its half level within 15 km of the boundary, on the lit side and on the dark side.
+crosses its half level within 15 km of the boundary, on the lit side and on the unlit
+side.
 
 **Drawing each radius once.** The renderer adds the optical depths of the features that
 overlap at a radius. The twin therefore draws each radius of the main rings with one
-feature at most (``ring_features_for_view``):
+feature at most (:func:`~spindoctor.sim.twin_rings.ring_features_for_view`):
 
 - Each catalog gap or ringlet that has two edges, and does not lie inside another one, is
   a band. Its window covers its radii, widened by its edges' reach and by 10 km. An edge's
@@ -6764,16 +6759,18 @@ feature at most (``ring_features_for_view``):
 Each piece takes its optical depth and albedo from the table:
 
 - A side ringlet takes the table's values on its window's circle, where the sheet ends.
-- The interior's radii start 10 km inside each edge's reach. The window of each ringlet
-  inside the band is left out. The interior takes the table's median optical depth over
-  those radii, and its albedo is the table's mean there, weighted by optical depth.
-- A band too narrow to hold 3 table samples there keeps the table's equivalent width. The
-  span read is the band widened by its edges' reach and by 15 km on each side, which holds
-  the band wherever the profile crossed it. The band's optical depth is the mean level of
-  its side ringlets, plus the table's area above that level over the span, spread over the
-  band's width. A ringlet inside a band is read the same way, with two differences. Its
-  level is measured from the band's interior level. Its span ends at the band's edges,
-  less their reach.
+- The interior is read over the band's radii, less each edge's reach and a further 10 km.
+  The window of each ringlet inside the band is left out. The interior takes the table's
+  median optical depth over those radii, and its albedo is the table's mean there,
+  weighted by optical depth.
+- A band whose interior holds fewer than 3 table samples keeps the table's equivalent
+  width. The span read is the band widened by its edges' reach and by 15 km on each side.
+  The reach covers every radius taken by an edge, so the span holds the band at the
+  longitude where the Voyager profile crossed it. The band's optical depth is the mean
+  level of its side ringlets, plus the table's area above that level over the span, spread
+  over the band's width. A ringlet inside a band is read the same way, with two
+  differences. Its level is measured from the band's interior level. Its span ends at the
+  band's edges, less their reach.
 - A piece whose optical depth is 0 is not drawn. A gap whose interior has no optical
   depth in the table is drawn by its side ringlets and the ringlets inside it alone.
 
@@ -6787,30 +6784,32 @@ inner side ringlet carries the B ring's factor out to the edge at every longitud
 holds also where the edge swings out past 117,507 km, into the radii of the Cassini
 Division.
 
-**Region sheets.** The renderer gives each feature one albedo. Where features overlap, it
-takes the mean of their albedos, weighted by optical depth. The table's albedo varies with
-radius, so the twin draws each region's span of the sheet as two envelope features over
-the same radii, called sheets:
+**Region envelopes.** The renderer gives each feature one albedo. Where features overlap,
+it takes the mean of their albedos, weighted by optical depth. The table's albedo varies
+with radius, so the twin draws each region's span of the sheet as two envelope features
+over the same radii:
 
-- The first sheet has the largest albedo over the span, and the second has its smallest.
-- At each radius, the first sheet takes the share ``w = (albedo - smallest) / (largest -
-  smallest)`` of the sheet's optical depth, and the second takes the rest. The pair
-  therefore has the sheet's optical depth and the table's albedo at every radius.
+- The first envelope has the largest albedo over the span, and the second has its
+  smallest.
+- At each radius, the first envelope takes the share
+  ``w = (albedo - smallest) / (largest - smallest)`` of the sheet's optical depth, and the
+  second takes the rest. The pair therefore has the sheet's optical depth and the table's
+  albedo at every radius.
 - The region's brightness factor scales both albedos.
 
-A sheet's profile is a table of levels, and it drops to zero at each window. The renderer
-integrates such a profile across a pixel's footprint at each of these drops (see the
-``envelope`` kind above). On a coarse frame, a drop and a catalog edge can share a pixel,
-and the pixel then mixes the sheet, the side ringlet, and the band by the share of the
-footprint covered by each.
+An envelope's profile is a table of levels, and it drops to zero at each window. The
+renderer integrates such a profile across a pixel's footprint at each of these drops (see
+the ``envelope`` kind above). On a coarse frame, a drop and a catalog edge can share a
+pixel, and the pixel then mixes the sheet, the side ringlet, and the band by the share of
+the footprint covered by each.
 
-A region's sheets cover the part of the region inside the view's radii, widened by a
+A region's envelopes cover the part of the region inside the view's radii, widened by a
 quarter of the view's radial span plus 200 km. When the planet's sunlit surface is in
 view, the sunlight reaching it crosses the ring plane at radii that can lie outside the
 view (:attr:`~spindoctor.sim.twin_ring_plane.RingView.shadow_radii`). The rings at those
-radii cast their shadow on the planet, so the sheets also cover those radii, widened the
-same way. A band is drawn when its window meets the covered radii. A sheet is left out
-when the table is zero across it.
+radii cast their shadow on the planet, so the envelopes also cover those radii, widened
+the same way. A band is drawn when its window meets the covered radii. An envelope is left
+out when its optical depth is zero across it.
 
 When no sample sees the main rings, the crossings alone set the radii covered, and the
 generator does not measure any region. Every region then takes a factor of 1, the table's
@@ -6891,9 +6890,11 @@ give the instrument's reason (see *Stand-in factors* below).
 that scales its model to the real frame. Over the region's clean pixels, the generator
 fits the real frame, less its background, as a scale times the model. The fit passes
 through the origin and uses Tukey biweight weights. It starts from the median of the
-ratios of data to model. On a quantized plateau the residual scale can be zero, and the
-fit then stops at its starting value, the median of the ratios. The factor is then the one
-shared by most of the pixels.
+ratios of data to model. The residual scale can be zero on a quantized plateau, where the
+data and the model are both flat. The fit then stops at its starting value, the median of
+the ratios. The residual scale is zero only when more than half of the pixels have the
+same residual. The plateau then holds more than half of the pixels, and the factor is its
+ratio.
 
 **The background.** The background is the median of the real frame over its empty sky.
 Empty sky is the pixels farther than the margin (3 or 25 pixels, see below) from every
@@ -6935,8 +6936,8 @@ of the level:
   there (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.clipped_pixels`). An
   instrument chapter describes how such a raw product records them. The real calibration
   and downlink can put a clipped plateau below any level read from the calibrated pixels.
-  When the raw product is missing, one warning gives its path, and the frame clips as the
-  next item describes.
+  When the raw product is missing, one warning in the image log gives the error, and the
+  frame clips as the next item describes.
 - Any other calibrated real frame does not state a level of its own. It clips where the
   twin's detector does: at the ADC ceiling, or for a CCD at the full well plus the bias
   where that is lower, mapped through the frame's calibration.
@@ -6995,10 +6996,10 @@ view, so the A ring is drawn at a factor of 1.
   and at 95 of the C ring's 4,494, the albedo reaches its upper bound of 4. These samples
   have an optical depth between 0.001 and 0.0033. The bound does not change the brightness
   drawn by a twin, because a thin ring's brightness depends only on that product. The
-  bound does set their optical depth, so the light they block is not measured. This is the
-  light of the planet seen through them, and the sunlight that casts their shadow on the
-  planet. At these optical depths, that light is small unless the line of sight or the
-  sunlight meets the ring plane nearly edge-on.
+  bound does set their optical depth, so the light they block is set by the bound rather
+  than by the profiles. This is the light of the planet seen through them, and the
+  sunlight that casts their shadow on the planet. At these optical depths, that light is
+  small unless the line of sight or the sunlight meets the ring plane nearly edge-on.
 
 .. The window pieces' brightness is issue #1763. The effective table's transfer between
    geometries is issue #1734.
@@ -7016,12 +7017,13 @@ A catalog edge drawn by the twin lies where the production ring model puts it on
 frame. Integration tests render a twin with every region at a factor of 1, without stars,
 PSF, or noise. For each row, they find where an edge crosses its half level. They read
 oops's ring radius there on the real frame. They convert its difference from the catalog
-radius to pixels with the local radial gradient. Each test holds the median within 0.1 px.
+radius to pixels with the local radial gradient. Each test requires the median to lie
+within 0.1 px.
 The test of an eccentric edge reads the production model's radius with the edge's
 eccentricity.
 
 Another test plants an offset in a twin. It navigates the twin with every model and
-technique, and it holds the recovered offset within 1 px of the planted one.
+technique, and it requires the recovered offset to lie within 1 px of the planted one.
 
 The Cassini ISS chapter gives the edges and frames tested and the results
 (:ref:`Ring twins <coiss-ring-twins>`).

@@ -7,7 +7,7 @@ Usage::
 ``<VG_2810 volume directory>`` is the Voyager ISS radial ring profile volume of the PDS
 archive (``VG_2810``, data set ``VG1/VG2-SR-ISS-4-PROFILES-V1.0``, Showalter and Gordon
 2004).  The builder reads two of its products at the 4 km sampling: the lit-side profile
-of Voyager 2 (``IS2_P0001_V01_KM004``) and the dark-side profile of Voyager 1
+of Voyager 2 (``IS2_P0001_V01_KM004``) and the unlit-side profile of Voyager 1
 (``IS1_P0001_V01_KM004``).  By default it writes
 ``src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv``.  The twin generator draws the
 rings of a real frame from that table (:mod:`spindoctor.sim.twin_rings`).  The table holds
@@ -37,11 +37,11 @@ The steps:
 1. Read each profile with ``pdstable``.  The labels name the table object ``SERIES``,
    which ``pdstable`` does not read, so the label text is read with that word renamed
    ``TABLE``.
-2. Register the dark profile to the lit one.  The same feature lies up to several km apart
-   in the two profiles.  In windows of 1000 km that overlap by half, the dark profile is
-   shifted by up to 12 km to best match the lit profile's absolute radial gradient.  A
-   window whose best correlation is below 0.6 keeps a shift of zero.  The shift at each
-   radius is interpolated between the window centers.
+2. Register the unlit-side profile to the lit-side one.  The same feature lies up to
+   several km apart in the two profiles.  In windows of 1000 km that overlap by half, the
+   unlit-side profile is shifted by up to 12 km to best match the lit-side profile's
+   absolute radial gradient.  A window whose best correlation is below 0.6 keeps a shift
+   of zero.  The shift at each radius is interpolated between the window centers.
 3. At each radius, search a fixed grid of optical depths.  For each, the albedo is the
    weighted least-squares value that fits both brightnesses, bounded to 0.05 through 4.
    Each weight is the inverse variance of the profile's noise.  The noise combines the
@@ -52,8 +52,8 @@ The steps:
 
 The photometry uses the default asymmetry of the renderer's ring features.  The product
 labels' ``PHASE_ANGLE``, ``INCIDENCE_ANGLE``, and ``EMISSION_ANGLE`` give each profile's
-geometry.  The dark profile's emission angle is above 90 degrees, which puts the observer
-on the unlit face.
+geometry.  The unlit-side profile's emission angle is above 90 degrees, which puts the
+observer on the unlit face.
 """
 
 from __future__ import annotations
@@ -87,14 +87,14 @@ __all__ = [
 REPO = Path(__file__).resolve().parents[2]
 OUT_FILE = REPO / 'src/spindoctor/sim/ring_data/saturn_voyager_tau_4km.csv'
 
-#: The lit-side and dark-side products, relative to the volume directory.
+#: The lit-side and unlit-side products, relative to the volume directory.
 LIT_LABEL = 'DATA/IS2_P0001_V01_KM004.LBL'
 DARK_LABEL = 'DATA/IS1_P0001_V01_KM004.LBL'
 
 #: The radial regions of the main rings covered by the closure report.
 REGIONS = SATURN_RING_REGIONS
 
-# Registration of the dark profile to the lit one.
+# Registration of the unlit-side profile to the lit-side one.
 _WINDOW_KM = 1000.0
 _HOP_KM = 500.0
 _MAX_SHIFT_KM = 12.0
@@ -195,15 +195,16 @@ def read_profile(label_path: Path) -> Profile:
 
 
 def register_dark(lit: Profile, dark: Profile) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """Resample the dark profile at the lit profile's radii, registered to it.
+    """Resample the unlit-side profile at the lit-side profile's radii, registered to it.
 
     Parameters:
         lit: The lit-side profile, which sets the radii.
-        dark: The dark-side profile.
+        dark: The unlit-side profile.
 
     Returns:
-        The dark I/F at each lit radius after the shift.  Then the shift applied at each
-        radius, in km; the dark profile is read at the radius plus the shift.
+        A tuple: the unlit-side I/F at each lit-side radius after the shift, and the shift
+        applied at each radius, in km.  The unlit-side profile is read at the radius plus
+        the shift.
     """
     radius = lit.radius_km
     lit_gradient = np.abs(np.gradient(lit.i_over_f))
@@ -254,9 +255,9 @@ def invert(
 
     Parameters:
         lit_if: The lit-side I/F at each radius.
-        dark_if: The dark-side I/F at the same radii, registered to the lit side.
-        lit: The lit profile's geometry.
-        dark: The dark profile's geometry.
+        dark_if: The unlit-side I/F at the same radii, registered to the lit side.
+        lit: The lit-side profile's geometry.
+        dark: The unlit-side profile's geometry.
 
     Returns:
         The optical depth and the albedo at each radius.
@@ -402,10 +403,11 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         f'# Lit side: {lit.label}, Voyager 2, {lit.start_time[:10]}, phase '
         f'{lit.geometry.phase_deg:g}, incidence {lit.geometry.incidence_deg:g}, emission '
         f'{lit.geometry.emission_deg:g} degrees.',
-        f'# Dark side: {dark.label}, Voyager 1, {dark.start_time[:10]}, phase '
+        f'# Unlit side: {dark.label}, Voyager 1, {dark.start_time[:10]}, phase '
         f'{dark.geometry.phase_deg:g}, incidence {dark.geometry.incidence_deg:g}, emission '
         f'{dark.geometry.emission_deg:g} degrees.',
-        '# Method: the dark profile is registered to the lit one, with a shift searched up to '
+        '# Method: the unlit-side profile is registered to the lit-side one, with a shift '
+        'searched up to '
         f'{_MAX_SHIFT_KM:g} km.',
         '# At each radius, the builder finds the optical depth and albedo for which the',
         "# simulator's single-scattering photometry (Henyey-Greenstein asymmetry "
@@ -414,7 +416,7 @@ def build(volume: Path) -> tuple[str, list[Closure], list[Closure]]:
         "# an effective albedo: the simulator's ring albedo.  It absorbs the brightness that",
         '# the single-scattering photometry does not model, so it can exceed 1.',
         '# The albedo is 0.05, its lower bound, where the optical depth is 0 and no albedo is',
-        '# measurable.  Above an optical depth of about 1.5, the dark side cannot tell values',
+        '# measurable.  Above an optical depth of about 1.5, the unlit side cannot tell values',
         '# apart, and the table holds the smallest consistent one.  The radii cover the range',
         f'# shared by both profiles: {radius[0]:.0f} to {radius[-1]:.0f} km.',
         '# Regenerate with util/ring_profiles/derive_saturn_tau.py.',

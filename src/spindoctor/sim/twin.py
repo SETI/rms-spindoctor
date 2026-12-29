@@ -793,7 +793,8 @@ def build_twin_scene(
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
     planted_offset_known: bool = True,
 ) -> TwinScene:
-    """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
+    """The scene of a real frame's twin: its camera, pointing error, stars, bodies, Sun,
+    and rings.
 
     Parameters:
         obs: The real observation, loaded as the scene's ``real_frame`` loads it.

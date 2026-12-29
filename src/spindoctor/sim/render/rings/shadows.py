@@ -272,8 +272,12 @@ def sun_for_ring_elevation(
         distance: For a perspective view, the camera's distance from the ring center, in
             units of the ring plane's pixel size at the center.  It is also the focal
             length in pixels.  None, the default, selects an orthographic view.
-        axis_dv: The ring center's offset from the optical axis along v, in pixels.
-        axis_du: The ring center's offset from the optical axis along u, in pixels.
+        axis_dv: For a perspective view, the ring center's offset from the optical axis
+            along v, in pixels.  An orthographic view does not read it.  The default, 0,
+            puts the center on the axis.
+        axis_du: For a perspective view, the ring center's offset from the optical axis
+            along u, in pixels.  An orthographic view does not read it.  The default, 0,
+            puts the center on the axis.
 
     Returns:
         ``(illumination_angle, phase_angle)`` in degrees: the illumination angle in

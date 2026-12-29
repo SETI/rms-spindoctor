@@ -103,18 +103,22 @@ The twin of a frame that shows Saturn's main rings draws them. Their gaps, ringl
 edges come from the navigator's ring catalog. The optical depth and brightness of the
 rings between those features come from a table derived from Voyager images of the rings'
 lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
-Division, and the A ring) is drawn at the brightness measured for it on the real frame.
-The measurement leaves out each pixel saturated by the camera. A region goes unmeasured
-when the real frame shows too little of it outside those pixels. Every region goes
-unmeasured when the camera kept only part of each pixel's value, because a bright pixel
-then cannot be told from a dim one. An unmeasured region takes the table's brightness,
-scaled by the median of the scalings measured for the frame's other regions, and the run
+Division, and the A ring) is drawn at the table's brightness times a brightness factor
+measured for it on the real frame. The measurement reads only the region's pixels that
+hold data and are clear of the planet, the moons, the stars, cosmic-ray hits, the
+catalog's gaps and ringlets, and the region's edges. It also leaves out each pixel
+saturated by the camera, and the region's faintest parts, such as the planet's shadow on
+the rings. A region goes unmeasured when too few of its pixels are left, or when its
+measured factor is not positive. A ring seen only in front of the planet is therefore
+unmeasured. Every region goes unmeasured when the camera kept only the low bits of each
+pixel's value, because a bright pixel then cannot be told from a dim one. An unmeasured
+region takes the median of the factors measured for the frame's other regions, and the run
 log gives the reason. When the frame has no measured region, every region takes the
 table's brightness.
 
 The twin of a close-up of Saturn draws the rings' shadow on the planet when no ring is in
-view. The rings are then drawn at the table's brightness, out of the frame, for their
-shadow alone.
+view. The rings themselves lie outside the frame. They are drawn at the table's brightness
+only to cast that shadow.
 
 The twin leaves out Saturn's rings inside 74,000 km, where the table starts, and outside
 the A ring. These hold most of the D ring and all of the F, G, and E rings. The twin also

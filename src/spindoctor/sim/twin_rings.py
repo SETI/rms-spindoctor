@@ -324,8 +324,9 @@ def _level_and_albedo(
     resolution, and it leaves out the window of each child.  When it holds at least 3
     samples, the band takes the table's median optical depth and weighted albedo there.
     Otherwise the band keeps the table's equivalent width over its span.  The span is the
-    band widened by its edges' reach and 15 km on each side.  It holds the band wherever
-    the profile crossed it.  The band's depth is the baseline plus the table's area above
+    band widened by its edges' reach and 15 km on each side.  The reach covers every
+    radius taken by an edge, so the span holds the band at the longitude where the Voyager
+    profile crossed it.  The band's depth is the baseline plus the table's area above
     the baseline over the span, spread over the band's width, and its albedo is the
     table's over the span.
 

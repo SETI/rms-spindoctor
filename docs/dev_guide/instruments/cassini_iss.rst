@@ -301,14 +301,14 @@ its clipped pixels raises an error. A twin's ring brightness fit reads these pix
 :doc:`../dev_guide_simulator`).
 
 A twin's ring brightness fit compares the real frame with a model in 12-bit DN, so it
-reads a raw frame through
-:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.linear_data`. A raw frame sent
-through the 12-to-8-bit table holds 8-bit codes, and the host does not decode them. That
-method decodes them through the same inverse table, read under the holdings root that
-holds the frame's ``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read
-as they are. An ``8LSB`` frame, raw or calibrated, is refused, because a pixel above 255
-DN wrapped around and cannot be told from a dim one. The twin's ring brightness fit does
-not measure any region of such a frame, and gives that reason for each.
+reads a raw frame on a scale linear in the light
+(:meth:`~spindoctor.obs.obs_inst_cassini_iss.ObsCassiniISS.linear_data`). A raw frame sent
+through the 12-to-8-bit table holds 8-bit codes, which the host does not decode. The fit's
+reading decodes them through the same inverse table, read under the holdings root that
+holds the frame's ``volumes/`` tree. A calibrated frame and a 12-bit raw frame are read as
+they are. An ``8LSB`` frame, raw or calibrated, is refused, because a pixel above 255 DN
+wrapped around and cannot be told from a dim one. The twin's ring brightness fit does not
+measure any region of such a frame, and gives that reason for each.
 
 The first and last column of a summed frame read about 1.4 to 1.8 times the column beside
 them. Over 633 sampled summed frames the median excess over the bias is 1.7 to 1.8 times
@@ -2181,29 +2181,29 @@ frame's verified offset from the image library planted in it.
      - 1.83
      - 231,629
    * - ``N1486991973``
-     - none, the Cassini Division and the A ring have no clean pixel
+     - None: no clean pixel in the Cassini Division or the A ring
      -
      -
    * - ``N1492091163``
-     - none, the A ring has no clean pixel
+     - None: no clean pixel in the A ring
      -
      -
 
 Three placement tests check that a catalog edge drawn by the twin lies where the
 production ring model puts it on the real frame (see *Placement accuracy* under
-:ref:`sim-twin-rings`). Each test holds the median within 0.1 px:
+:ref:`sim-twin-rings`). Each test requires the median to lie within 0.1 px:
 
 - Both edges of the Encke gap on ``N1867601758``, at 0.44 km per pixel. The medians are
-  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest single row is
-  0.12 px.
-- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test holds the
+  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest residual in a
+  single row is 0.12 px.
+- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test draws the
   sheet and the gap's side ringlets at one level, so the table's structure beside the gap
   does not move the measured edge. At the frame's exposure of 0.22 s, the flat sheet
   stands 5.6 DN above the gap, and rounding to whole DN limits the measurement of an edge
   to about 0.1 px. The test therefore draws the frame at 100 times its exposure.
 - The inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km per pixel radially.
-  The edge is eccentric by 18.9 km. The test also holds 90 percent of the rows within 0.3
-  px.
+  The edge is eccentric by 18.9 km. The test also requires 90 percent of the rows to lie
+  within 0.3 px.
 
 The planted-offset test plants an offset of (5, -3) px in the twin of ``N1867601758``.
 Navigating the twin recovers the offset to 0.43 px.

@@ -952,9 +952,9 @@ def _unit_factor_twin(real: Any, frame: RealFrame, **kwargs: Any) -> twin.TwinSc
 def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, Any]:
     """The twin's drawing of the Encke gap, the model's radius, and the clip level.
 
-    The twin is the zero-offset twin cut down to its A sheet and catalog gaps, without
-    stars, PSF, or noise.  The model's radius is oops's ring radius at the real frame's
-    pixels, in km.
+    The twin is the zero-offset twin cut down to its A ring envelopes and catalog gaps,
+    without stars, PSF, or noise.  The model's radius is oops's ring radius at the real
+    frame's pixels, in km.
     """
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
@@ -1268,14 +1268,16 @@ def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
         RealFrame(dataset='vgiss', image='C1205021'),
         config=DEFAULT_CONFIG,
     ).scene
-    sheets = [
+    envelopes = [
         feature
         for feature in scene['ring_system']['features']
         if feature['name'].startswith('SHEET-C')
     ]
-    base = sheets[0]['orbit']['a_km']
-    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
-    levels = np.sum([[point['level'] for point in sheet['profile']] for sheet in sheets], axis=0)
+    base = envelopes[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in envelopes[0]['profile']])
+    levels = np.sum(
+        [[point['level'] for point in envelope['profile']] for envelope in envelopes], axis=0
+    )
     profile = load_saturn_tau()
     assert np.interp(91000.0, radii, levels, right=0.0) == pytest.approx(
         np.interp(91000.0, profile.radius_km, profile.tau), rel=1e-3
@@ -1300,13 +1302,13 @@ def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
         RealFrame(dataset='vgiss', image='C1205021'),
         config=DEFAULT_CONFIG,
     )
-    sheets = [
+    envelopes = [
         feature
         for feature in written.scene['ring_system']['features']
         if feature['name'].startswith('SHEET-B')
     ]
-    base = sheets[0]['orbit']['a_km']
-    radii = np.array([base + point['offset_km'] for point in sheets[0]['profile']])
+    base = envelopes[0]['orbit']['a_km']
+    radii = np.array([base + point['offset_km'] for point in envelopes[0]['profile']])
     assert radii.min() <= 99000.0
     assert radii.max() >= 101000.0
     assert (
@@ -1333,9 +1335,9 @@ def test_a_saturn_close_up_under_the_ring_shadow_draws_the_shadow() -> None:
 
     The frame shows Saturn's northern hemisphere from 0.08 degrees below the ring plane.
     Every main ring lies outside the frame.  The sunlight reaching the lit surface crosses
-    the ring plane from 97,000 to 141,000 km, through the B ring and the A ring.  Over the
-    planet's lit pixels in the twin drawn without rings, the median ratio of the twin to
-    that drawing is 0.22.
+    the ring plane from 97,000 to 141,000 km, through the B ring, the Cassini Division,
+    and the A ring.  Over the planet's lit pixels in the twin drawn without rings, the
+    median ratio of the twin to that drawing is 0.22.
     """
     real = load_real_frame(RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)
     written = build_twin_scene(real, RealFrame(**_SHADOW_FRAME), config=DEFAULT_CONFIG)

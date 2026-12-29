@@ -291,8 +291,7 @@ def _composed(
     Each feature's edges are drawn at the radii of its orbits at the longitude, from the
     epoch to the time, shifted by the edges' heights as the view shows them.  The albedo
     is the mean weighted by each feature's optical depth.  Last comes the number of
-    ringlets and region sheets with optical depth at each radius, a region's two sheets
-    counting once.
+    features with optical depth at each radius, a region's two envelopes counting once.
     """
     total = np.zeros(radii_km.size)
     weighted = np.zeros(radii_km.size)
@@ -362,7 +361,8 @@ def test_the_catalogs_bands_nest_one_deep_with_windows_apart() -> None:
 
 
 def test_every_radius_is_drawn_by_at_most_one_feature() -> None:
-    """Across the main rings, at four longitudes, no two ringlets or sheets overlap."""
+    """Across the main rings, at four longitudes, no two features overlap, a region's two
+    envelopes counting as one."""
     rings = _full_view()
     radii = np.arange(74001.0, 136770.0, 7.3)
     for lam in (0.0, 0.5 * math.pi, math.pi, 1.5 * math.pi):
@@ -385,8 +385,8 @@ def test_the_drawn_depth_and_albedo_outside_every_window_are_the_tables() -> Non
         assert tau == pytest.approx(table_tau, abs=2e-5)
         thick = table_tau > 0.05
         table_albedo = _FACTORS[region] * np.interp(radii, profile.radius_km, profile.albedo)
-        # The sheets' two levels are drawn linearly between the table's samples, so their
-        # weighted albedo follows the table's to a few percent between samples.
+        # The two envelopes' levels are drawn linearly between the table's samples, so
+        # their weighted albedo follows the table's to a few percent between samples.
         assert albedo[thick] == pytest.approx(table_albedo[thick], rel=0.05)
 
 
@@ -442,9 +442,9 @@ def test_the_b_ring_up_to_its_edge_at_the_huygens_gap_is_drawn_at_the_b_factor()
     )
 
 
-def test_a_view_at_a_hundredth_of_a_degree_from_a_million_km_keeps_every_sheet() -> None:
+def test_a_view_at_a_hundredth_of_a_degree_from_a_million_km_keeps_every_envelope() -> None:
     """At a 0.01 degree opening from 1e6 km, the Strange ringlet's height shows up to
-    47,655 km from its radius, and each region's sheet is drawn at its middle."""
+    47,655 km from its radius, and each region's envelopes are drawn at its middle."""
     rings = _full_view(factors=_EVERY_REGION)
     shift = RingProjection(0.01, 0.0, distance=1.0e6).height_shift()
     profile = load_saturn_tau()
@@ -454,7 +454,7 @@ def test_a_view_at_a_hundredth_of_a_degree_from_a_million_km_keeps_every_sheet()
         rings.features, middles, lam=0.5 * math.pi, epoch=rings.ring_epoch, time=_TIME,
         height_shift=shift,
     )  # fmt: skip
-    # The scene stores a sheet's levels to six significant digits.
+    # The scene stores an envelope's levels to six significant digits.
     assert np.all(tau >= np.interp(middles, profile.radius_km, profile.tau) * (1.0 - 1e-5))
 
 
@@ -471,30 +471,32 @@ def test_the_encke_gap_is_drawn_on_the_catalogs_orbits_in_km() -> None:
     assert _named(rings, 'ENCKE_GAP-INNER')['outer_orbit'] == gap['orbit']
 
 
-def _sheets(rings: Any) -> list[dict[str, Any]]:
+def _envelopes(rings: Any) -> list[dict[str, Any]]:
     """The envelope features of a ring view."""
     return [feature for feature in rings.features if feature['kind'] == 'envelope']
 
 
-def test_a_region_sheet_follows_the_table_between_the_views_radii() -> None:
-    """The sheet's table is cut to the view's radii, widened, and starts at offset zero."""
+def test_a_region_envelope_follows_the_table_between_the_views_radii() -> None:
+    """The envelope's table is cut to the view's radii, widened, and starts at offset
+    zero."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(133300.0, 133900.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )
-    sheet = _sheets(rings)[0]
-    offsets = [point['offset_km'] for point in sheet['profile']]
-    assert sheet['name'] == 'SHEET-A'
+    envelope = _envelopes(rings)[0]
+    offsets = [point['offset_km'] for point in envelope['profile']]
+    assert envelope['name'] == 'SHEET-A'
     assert offsets[0] == 0.0
-    assert offsets[-1] == pytest.approx(133900.0 + 0.25 * 600.0 + 200.0 - sheet['orbit']['a_km'])
-    assert max(point['level'] for point in sheet['profile']) == pytest.approx(sheet['tau'])
+    assert offsets[-1] == pytest.approx(133900.0 + 0.25 * 600.0 + 200.0 - envelope['orbit']['a_km'])
+    assert max(point['level'] for point in envelope['profile']) == pytest.approx(envelope['tau'])
 
 
-def test_a_region_is_two_sheets_that_carry_the_tables_depth_and_albedo() -> None:
-    """The two sheets' depths add to the table's, and their weighted albedo is the table's."""
+def test_a_region_is_two_envelopes_that_carry_the_tables_depth_and_albedo() -> None:
+    """The two envelopes' depths add to the table's, and their weighted albedo is the
+    table's."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(125000.0, 130000.0), factors={'A': 0.8}, config=DEFAULT_CONFIG
     )
-    high, low = _sheets(rings)
+    high, low = _envelopes(rings)
     assert high['name'] == 'SHEET-A'
     assert low['name'] == 'SHEET-A-LOW'
     assert high['albedo'] > low['albedo']
@@ -536,7 +538,8 @@ def test_every_feature_the_builder_writes_validates_in_a_scene() -> None:
 
 
 def test_the_catalogs_one_sided_edges_are_not_features_of_the_scene() -> None:
-    """No feature of the scene is a one-sided edge: the A ring's edge is its sheet's start."""
+    """No feature of the scene is a one-sided edge: the A ring's edge is where its
+    envelopes start."""
     rings = ring_features_for_view(
         time=_TIME, radii_km=(121900.0, 122200.0), factors=_FACTORS, config=DEFAULT_CONFIG
     )

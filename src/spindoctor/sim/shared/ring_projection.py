@@ -455,8 +455,8 @@ def ring_view_axes(
     Sun in this frame.  Its phase angle is therefore the phase angle at the ring center.  A
     perspective view places them in the camera axes of its sight rays
     (:func:`ring_camera_axes`).  Those axes turn with the ring center's offset from the
-    optical axis.  The phase angle of a perspective view is the phase angle at the optical
-    axis.
+    optical axis.  The phase angle of a perspective view is the phase angle at a point on
+    the optical axis.
 
     Parameters:
         projection: The view, of which only the opening angle and the node angle are read.

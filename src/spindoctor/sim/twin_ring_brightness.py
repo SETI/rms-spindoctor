@@ -1,6 +1,6 @@
 """The brightness of each region of Saturn's rings in a twin, measured on the real frame.
 
-The twin's ring sheets carry the optical depth and the albedo profile of the packaged
+The twin's rings carry the optical depth and the albedo profile of the packaged
 table.  The renderer turns both into brightness at the frame's own geometry (see
 :mod:`spindoctor.sim.twin_rings`).  Each region's brightness factor scales its albedo
 profile.  The factor is measured on the real frame, through the twin's own scene, in the
@@ -212,9 +212,11 @@ def tukey_scale(observed: NDArrayFloatType, model: NDArrayFloatType) -> float:
         The factor ``k`` of ``observed ~ k * model``.
     """
     # The fit starts from the median of the ratios, which is robust to a minority of
-    # outliers.  A quantized plateau can give a residual scale of 0, which ends the fit at
-    # once.  The fit then ends at the majority's factor, where a least-squares start would
-    # keep the outliers' pull.
+    # outliers.  A quantized plateau, where the data and the model are both flat, can give
+    # a residual scale of 0, which ends the fit at once.  The residual scale is 0 only when
+    # more than half of the pixels have the same residual.  The plateau then holds more
+    # than half of the pixels, and the fit ends at its ratio, where a least-squares start
+    # would keep the outliers' pull.
     scale = float(np.median(observed / model))
     for _ in range(_TUKEY_ITERATIONS):
         residual = observed - scale * model
@@ -244,9 +246,9 @@ def fit_region(
         clean: The region's clean pixels.
 
     Returns:
-        The factor that scales the model to the real frame, or None when the region
-        cannot be measured.  Then the number of clean pixels.  Last, a message explaining
-        the failure, or None when the factor is given.
+        A tuple: the factor that scales the model to the real frame (None when the region
+        cannot be measured), the number of clean pixels, and a message explaining the
+        failure (None when the factor is given).
     """
     count = int(clean.sum())
     if count < MIN_CLEAN_PIXELS:
