@@ -855,6 +855,7 @@ def matched_scene(
     gain_state: int | None = None,
     quantization: str | None = None,
     sun_distance_au: float | None = None,
+    calibrated_sky_dn: float | None = None,
     stars: list[dict[str, Any]] | None = None,
     sky_counts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -894,6 +895,8 @@ def matched_scene(
         sun_distance_au: The real frame's distance from the Sun in AU, used by a camera
             whose surface scale follows the Sun distance; None keeps the
             camera's default distance.
+        calibrated_sky_dn: The real frame's far-sky level in raw DN, which the matched
+            scene states as its calibrated sky level; None keeps the camera's level.
         stars: The real frame's catalog stars as scene star entries, held by a star
             class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.
@@ -954,6 +957,8 @@ def matched_scene(
         scene.setdefault('detector', {})['quantization'] = quantization
     if sun_distance_au is not None:
         scene.setdefault('sun', {})['distance_au'] = sun_distance_au
+    if calibrated_sky_dn is not None:
+        scene.setdefault('detector', {})['calibrated_sky_dn'] = calibrated_sky_dn
     if instrument.startswith('vgiss_'):
         # Every Voyager frame of the cohort is a GEOMED product, despiked and resampled by the
         # archive.
