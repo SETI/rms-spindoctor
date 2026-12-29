@@ -294,7 +294,7 @@ def _curved_among(
 
     def square_at(dv: int, du: int) -> NDArrayFloatType:
         value = r[rows + dv, cols + du]
-        return cast(NDArrayFloatType, value * value)
+        return value * value
 
     r0 = square_at(0, 0)
     a_u = (square_at(0, 1) - square_at(0, -1)) / 4.0
