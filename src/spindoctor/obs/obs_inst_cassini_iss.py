@@ -673,9 +673,9 @@ class ObsCassiniISS(ObsSnapshotInst, HostLabel):
         calibration volume's inverse table is missing raises the error.
 
         Returns:
-            The mask of the pixels whose raw 12-bit DN reaches that level, or None for a
-            raw product, a calibrated one whose raw product is missing, or a camera block
-            without a level.
+            The mask of the pixels whose raw 12-bit DN reaches that level.  None for a raw
+            product, for a calibrated frame whose raw product is missing, or for a frame
+            whose camera block has no level.
 
         Raises:
             FileNotFoundError: If a table frame's inverse table is missing.

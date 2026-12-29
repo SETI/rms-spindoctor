@@ -638,8 +638,8 @@ def _add_bodies(
         sun_scaled: Whether the frame's surface scale follows the Sun distance.
 
     Returns:
-        A note for each body drawn as the ellipsoid of its radii, and for each body
-        without a row in the albedo table.
+        A note for each irregular body, which is drawn as the ellipsoid of its radii, and
+        for each body without a row in the albedo table.
     """
     scene['bodies'] = [body_entry(body, flat=flat) for body in observed_bodies(obs, names)]
     # The real camera is a pinhole, so every body is drawn in perspective.
@@ -665,9 +665,9 @@ def _ring_host(view: RingView, names: Sequence[str]) -> tuple[str | None, dict[s
     """The planet whose rings the twin draws, or why each region of the rings is left out.
 
     The rings need their planet in the scene for the shadows and the ring plane, even when
-    the planet lies far off the detector.  The flat camera can project a center only in
-    front of the camera.  A camera that looks away from the planet has the planet behind
-    it, and then the rings are left out.
+    the planet lies far off the detector.  The flat camera projects a body's center only
+    when the center lies in front of the camera.  A camera that looks away from the planet
+    has the planet behind it, and then the rings are left out.
 
     Parameters:
         view: The frame's ring view.
@@ -675,8 +675,8 @@ def _ring_host(view: RingView, names: Sequence[str]) -> tuple[str | None, dict[s
 
     Returns:
         The planet's name in upper case (:func:`ring_planet`), or None when its rings are
-        not drawn.  Then the reason each region of the main rings is left out, by region
-        name, which is empty unless the planet lies behind the camera.
+        not drawn.  The second item is the reason each region of the main rings is left
+        out, by region name.  It is empty unless the planet lies behind the camera.
     """
     ring_host = ring_planet(view)
     if ring_host is None or ring_host in names:
@@ -684,8 +684,8 @@ def _ring_host(view: RingView, names: Sequence[str]) -> tuple[str | None, dict[s
     if observed_bodies(view.obs, [ring_host])[0].center_km[2] > 0.0:
         return ring_host, {}
     reason = (
-        f'{ring_host} lies behind the camera, and the twin can project only a center in '
-        'front of the camera'
+        f'{ring_host} lies behind the camera, and the twin can project a center only when '
+        'the center lies in front of the camera'
     )
     return None, dict.fromkeys(SATURN_RING_REGIONS, reason)
 
@@ -693,7 +693,7 @@ def _ring_host(view: RingView, names: Sequence[str]) -> tuple[str | None, dict[s
 def _region_factors(
     scene: dict[str, Any], view: RingView, plane: RingPlane, *, config: Config, offset_known: bool
 ) -> tuple[dict[str, float], list[str]]:
-    """Each region's factor, measured on the real frame or stood in, with the notes.
+    """Each region's factor, measured on the real frame or a stand-in, with the notes.
 
     Parameters:
         scene: The twin's scene, with its ring system and without ring features.

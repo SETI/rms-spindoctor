@@ -6976,18 +6976,34 @@ view, so the A ring is drawn at a factor of 1.
   dimmest pixels, and its factor rests on them.
 - A side ringlet is flat at the table's level on its window's circle. The real ring can
   vary across the ringlet, which spans the window's margin of 10 km plus the edge's reach.
-- The pieces drawn in a band's window are too bright for their region. These are the side
-  ringlets, the interior, and the ringlets inside the band. On ``N1467344214``, the C
-  ring's factor is 0.79 over its clean pixels outside the windows, and 0.47 over the
-  pixels inside them. Next to the sheet, the window pieces are therefore drawn about 1.7
-  times brighter than the real frame shows them. The fit leaves the windows out, so the
-  measured factor is the sheet's. The cause has not been found.
+- The pieces drawn in a band's window are its side ringlets, its interior, and the
+  ringlets inside it. Relative to the sheet, they are drawn brighter than the real frame
+  shows them. On ``N1467344214``, the C ring's factor is 0.79 over its clean pixels
+  outside the windows and 0.47 over the pixels inside them. The window pieces are
+  therefore drawn about 1.7 times too bright. The fit leaves the windows out, so the
+  measured factor is the sheet's. The cause is not known.
 - The table's effective optical depth and albedo reproduce the Voyager brightness only at
-  the geometries of the two Voyager profiles. At another geometry, the contrast between two
-  levels of the table differs from the real rings' contrast, and one factor per region
-  cannot correct it. The B ring's factor is 0.16 on ``N1541398634`` and 2.85 on
-  ``N1627300636``, 18 times larger. At 10.4 percent of the Cassini Division's samples in
-  the table, the inversion's albedo is clipped to its upper bound of 4.
+  the geometries of the two Voyager profiles. At another geometry, the contrast between
+  two levels of a region comes from the single-scattering photometry alone. That contrast
+  can differ from the real rings' contrast, and it changes strongly with the geometry. For
+  example, the B ring has an optical depth of 0.83 and an albedo of 0.62 at 115,356 km. At
+  105,556 km, it has an optical depth of 1.93 and an albedo of 0.61. At the geometry of
+  the Voyager unlit-face profile, the ring at 115,356 km is drawn 207 times brighter than
+  the ring at 105,556 km. Seen from 30 degrees above the unlit face, with the Sun 11.5
+  degrees above the ring plane, it is drawn 8.4 times brighter. One factor per region
+  scales all of a region's levels together. It corrects the region's overall level, but it
+  cannot correct the contrast between the region's levels. The overall level can move a
+  long way. The B ring's factor is 0.16 on ``N1541398634`` and 2.85 on ``N1627300636``.
+- Where the rings are thin, the two Voyager profiles fix only the product of the optical
+  depth and the albedo. The inversion then takes the smallest optical depth that fits, and
+  the albedo rises to match. At 118 of the Cassini Division's 1,136 samples in the table,
+  and at 95 of the C ring's 4,494, the albedo reaches its upper bound of 4. These samples
+  have an optical depth between 0.001 and 0.0033. The bound does not change the brightness
+  drawn by a twin, because a thin ring's brightness depends only on that product. The
+  bound does set their optical depth, so the light they block is not measured. This is the
+  light of the planet seen through them, and the sunlight that casts their shadow on the
+  planet. At these optical depths, that light is small unless the line of sight or the
+  sunlight meets the ring plane nearly edge-on.
 
 .. The window pieces' brightness is issue #1763. The effective table's transfer between
    geometries is issue #1734.

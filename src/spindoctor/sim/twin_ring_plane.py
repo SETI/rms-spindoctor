@@ -6,7 +6,8 @@ and the node angle.  The plane is fitted to the ring points that oops finds for 
 grid of the frame's pixels (:func:`observed_ring_plane`), so it carries the stellar
 aberration and the light time of the navigator's ring model.  The same coarse grid gives
 the ring-plane radii in view and the radii that shadow the planet's visible surface.  One
-:class:`RingView` reads the grid for all three.
+:class:`RingView` reads the grid once for the plane's fit, the radii in view, and the
+shadow radii.
 """
 
 from __future__ import annotations
@@ -366,10 +367,11 @@ def _ring_sample_meshgrid(obs: ObsSnapshotInst, planted_offset_vu: tuple[float, 
 
 
 class RingView:
-    """The ring plane of a frame's closest planet, read on a coarse grid of its pixels.
+    """The ring plane of a frame's closest planet, read on a coarse grid of the frame.
 
-    The grid samples the frame every 16 pixels (``_RING_SAMPLE_STEP_PX``), at the pixels
-    less the planted offset (:func:`_ring_sample_meshgrid`).  One oops backplane over the
+    The grid samples the frame every 16 pixels (``_RING_SAMPLE_STEP_PX``).  Each sample is
+    moved back by the planted offset, so that it falls where the SPICE pointing puts the
+    twin's pixel (:func:`_ring_sample_meshgrid`).  One oops backplane over the
     grid gives the ring points of the plane's fit (:attr:`points`), the radii in view
     (:attr:`radii`), and the radii that shadow the planet (:attr:`shadow_radii`).  Each is
     computed when it is first read.  Each is empty when the frame has no closest planet,
@@ -452,7 +454,7 @@ class RingView:
 
     @functools.cached_property
     def shadow_radii(self) -> NDArrayFloatType:
-        """Where the sunlight reaching the planet's visible, lit surface crosses the rings.
+        """Where the sunlight on the planet's visible, lit surface crosses the ring plane.
 
         The rings' shadow on the planet is cast by the rings at these radii, which can lie
         outside the radii in view.  There is one radius, in km, for each sampled pixel

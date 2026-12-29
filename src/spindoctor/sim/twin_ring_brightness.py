@@ -124,12 +124,13 @@ _BACKGROUND_FRACTION = 1.0e-3
 _OUTLIER_SIGMA = 5.0
 #: A point-like pixel also exceeds its local median by this fraction of it.
 _OUTLIER_FRACTION = 0.5
-#: The smallest robust scatter used for point-like pixels, so that a frame without
-#: scatter flags only the pixels above their local median.
+#: The floor on the robust scatter in the test for point-like pixels.  In a frame without
+#: scatter, every pixel above its local median passes the 5-sigma test, and the test
+#: against half the local median decides.
 _MIN_OUTLIER_SPREAD = 1.0e-30
 #: The most reweighting passes of the Tukey fit.
 _TUKEY_ITERATIONS = 50
-#: The Tukey fit ends when a pass moves the factor by less than this fraction of it.
+#: The Tukey fit ends when a pass moves the factor by at most this fraction of it.
 _TUKEY_TOLERANCE = 1.0e-12
 #: A pixel at or above this fraction of the detector's ceiling is saturated.
 _SATURATION_FRACTION = 0.999
@@ -493,8 +494,8 @@ def _draw_models(
 ) -> _Models:
     """Draw the rings model, the scene without rings, and the blank sky, once each.
 
-    The model's features cover the radii in view, at the observation's midtime, with the
-    plane's catalog longitude and light time.  Every region is drawn at a factor of 10,000
+    The model's features cover the radii in view, placed as described in
+    :func:`measure_ring_factors`.  Every region is drawn at a factor of 10,000
     (:data:`_MODEL_FACTOR`), and the rings' light is divided by it.
 
     Parameters:
@@ -625,7 +626,8 @@ def measure_ring_factors(
 
     The rings model, the drawing without rings, and the blank sky are each drawn once, and
     each region is fitted once.  The model's features cover the radii in view, at the
-    observation's midtime, with the plane's catalog longitude and light time.  A region
+    observation's midtime.  The catalog's orbits are turned to the scene's longitude
+    origin, and each is drawn where it was when the light left the rings.  A region
     that is not measured is drawn in the twin at a stand-in factor
     (:func:`stand_in_factors`).
 
@@ -636,7 +638,7 @@ def measure_ring_factors(
 
     Parameters:
         view: The frame's ring view: the real observation, the planted pointing error, and
-            the ring-plane radii in view, at least one.
+            the ring-plane radii in view, of which there is at least one.
         scene: The twin's scene with its ring plane and planet, and without ring features.
         plane: The ring plane, which gives the ring planet, the longitude of the scene's
             origin in the catalog's frame, and the light time from the rings to the

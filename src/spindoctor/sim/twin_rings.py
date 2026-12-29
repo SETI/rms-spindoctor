@@ -98,8 +98,9 @@ _EXCESS_MARGIN_KM = 15.0
 # longest stretch drawn by the renderer as a jump.  It is wider than the 1e-4 km to which
 # the scene stores a profile's offsets, so the two sides of a step stay distinct points.
 _STEP_KM = 0.1 * ENVELOPE_STEP_KM
-# The smallest spread of a span's albedos that splits the sheet's depth between its two
-# envelopes.  A span of one albedo gives all of its depth to the lower envelope.
+# The floor on the spread of a span's albedos when the depth is shared between its two
+# envelopes, so that a span of one albedo does not divide by zero.  Such a span gives all
+# of its depth to the lower envelope.
 _MIN_ALBEDO_SPREAD = 1.0e-30
 # The features cover the view widened on each side by this fraction of its width plus
 # _VIEW_MARGIN_KM, so that the rings reach past the frame's corners.
