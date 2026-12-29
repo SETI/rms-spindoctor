@@ -66,7 +66,9 @@ from spindoctor.sim.instruments.resolvers import (
 )
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.scene.fields import MESH_UNSUPPORTED_KEYS, default_limb_roughness_rms
-from spindoctor.sim.scene.validate import validate_sim_params
+from spindoctor.sim.scene.idealized import frame_rad_per_px
+from spindoctor.sim.scene.truth import scene_readout
+from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 
 _ALL_CLASSES = (
     'star_dominated',
@@ -97,6 +99,13 @@ def _full_frame(instrument: str) -> tuple[int, int]:
     size = resolve_native_frame_size_px(instrument)
     assert size is not None, f'{instrument} states no native_frame_size_px'
     return (size, size)
+
+
+def test_the_cohort_holds_every_voyager_camera_and_no_titan_frame() -> None:
+    """Each Voyager camera has a cohort, and the Voyager 1 Titan frame is not in any of them."""
+    cohort = discover_cohort()
+    assert {'vgiss_1_nac', 'vgiss_1_wac', 'vgiss_2_nac', 'vgiss_2_wac'} <= set(cohort)
+    assert 'C3487016_GEOMED' not in {s.image_id for group in cohort.values() for s in group}
 
 
 @pytest.mark.parametrize('instrument', sorted(set(INSTRUMENT_FOR.values())))
@@ -233,7 +242,48 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
         light_deg=123.0,
     )
     _obs, scene = sim_realism._sim_obs_for_record(record)
-    assert scene['sun']['illumination_angle'] == 123.0
+    assert scene['sun']['illumination_angle'] == pytest.approx(123.0, abs=1e-9)
+
+
+def test_a_matched_limb_body_sits_where_its_real_body_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The matched limb body is centered at the real body's center in the image."""
+    monkeypatch.setattr(ObsSim, 'from_file', staticmethod(lambda _path, sim_params: sim_params))
+    record = FrameRecord(
+        image_id='N1',
+        scene_class='body_partial_overflow',
+        instrument='coiss_calib_nac',
+        exposure_sec=0.5,
+        stratum='0.5s_to_5s',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(256, 256),
+        body_center_vu=(90.5, 210.25),
+    )
+    _obs, scene = sim_realism._sim_obs_for_record(record)
+    body = scene['bodies'][0]
+    assert (body['center_v'], body['center_u']) == (90.5, 210.25)
+
+
+def test_an_off_axis_matched_body_is_lit_at_its_real_bodys_angles() -> None:
+    """The renderer lights a body 300 px right of center at the real body's angles."""
+    scene = parse_scene(
+        matched_scene(
+            'W1',
+            'body_full_fov',
+            'coiss_calib_wac',
+            0.5,
+            size_vu=(1024, 1024),
+            diameter_px=400.0,
+            phase_angle_deg=59.5,
+            illumination_deg=90.0,
+            body_center_vu=(512.0, 812.0),
+        )
+    )
+    light = (scene.bodies or ())[0].light_angles(
+        scene.sun, (scene.size_v, scene.size_u), frame_rad_per_px(scene, scene_readout(scene))
+    )
+    assert light == pytest.approx((90.0, 59.5), abs=1e-9)
 
 
 def _ring_record(image_id: str) -> FrameRecord:
@@ -516,6 +566,13 @@ def test_a_12_bit_frame_keeps_its_sky_level() -> None:
     assert pair.real_level == pytest.approx(1e-4)
     assert pair.level_excluded_reason is None
     assert 'sky_mean_minus_floor' in real.samples
+
+
+def test_a_pair_records_its_matched_scenes_bias_and_sky_level() -> None:
+    """A pair carries the bias and sky level stated by its matched scene."""
+    record = replace(_sky_record('vgiss_1_wac'), bias_dn=24.0, calibrated_sky_dn=-0.4)
+    pair = pair_sky(record, _sky_frame(1e-4), _sky_frame(4e-5), twins_with_sky=True)
+    assert (pair.bias_dn, pair.calibrated_sky_dn) == (24.0, -0.4)
 
 
 def _grid_patch(v0: int, u0: int, mean: float = _REF) -> SkyPatch:

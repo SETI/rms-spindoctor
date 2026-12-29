@@ -363,7 +363,8 @@ def _nearby_cell_slopes(grid: NDArrayFloatType) -> NDArrayFloatType:
     lat = -np.pi + cell * np.arange(n + 2)
     lower, upper = grid[rows], grid[rows + 1]
     lower_next, upper_next = np.roll(lower, -1, axis=1), np.roll(upper, -1, axis=1)
-    along_lat = np.maximum(np.abs(upper - lower), np.abs(upper_next - lower_next))
+    along_lat = np.abs(upper - lower)
+    np.maximum(along_lat, np.abs(upper_next - lower_next), out=along_lat)
     pole_below = (rows == n // 4)[:, np.newaxis]
     pole_above = (rows + 1 == 3 * n // 4)[:, np.newaxis]
     cos_lower = np.cos(lat[rows])[:, np.newaxis]

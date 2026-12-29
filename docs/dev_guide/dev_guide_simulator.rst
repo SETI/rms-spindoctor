@@ -186,11 +186,10 @@ relative to ``sim/render/``):
    * - ``detector/``
      - The detector stage as a package: the CCD electron chain, the vidicon DN
        chain, and the calibrated-I/F inversion (``chain.py``), the
-       resolved-parameter view (``params.py``), and one module per kind of effect:
-       ``shot_noise.py``, ``dark.py``, ``bias.py``, ``banding.py``,
-       ``pixel_defects.py``, ``fixed_pattern.py``, ``transients.py``,
-       ``saturation.py``, ``shutter.py``, ``vidicon.py``, and
-       ``quantization.py`` with its companding tables (``sqrt_lut.py``).
+       resolved-parameter view (``params.py``), and the effect modules:
+       ``shot_noise.py``, ``exposure.py``, ``banding.py``, ``pixel_defects.py``,
+       ``fixed_pattern.py``, ``transients.py``, ``saturation.py``, ``vidicon.py``,
+       and ``quantization.py`` with its companding tables (``sqrt_lut.py``).
        ``detector_maps.py`` holds the maps that stay the same for a detector in
        every scene (see :ref:`sim-detector-stage`).
    * - ``telemetry/stage.py``
@@ -1045,7 +1044,8 @@ most the I/F ceiling. A garbled line and a uniform spike draw anywhere in the AD
 The codec doesn't clip what it rebuilds, so a saturated block can come back above the
 word, but a garbled line or a uniform spike drawn after it stays inside the word. A
 calibrated value that lands exactly on the 0 I/F marker moves to the next float above
-it, as the calibration inverse does.
+it, as the calibration inverse does. The same holds for a valid pixel that ``despike``
+or the ``reseau_scars`` smoothing puts on the marker.
 
 The inverse subtracts the bias and dark pedestals, which would put a noise-free
 dark sky at exactly 0 I/F, the marker. A real calibrated product's dark sky keeps
@@ -1056,9 +1056,14 @@ The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block.
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
 value. A camera whose ``vidicon`` block has ``calibrated_sky_dn`` (the Voyager cameras)
-gives the residual in raw DN instead. The inverse divides it by the frame's own DN per
-unit I/F, so the pedestal is the same number of DN at every filter, exposure, and Sun
-distance. Each camera's value, and the real sky measurements behind it, are on its
+gives a calibrated sky level in raw DN instead. The inverse divides the frame's level by
+the frame's own DN per unit I/F, so a level is the same number of DN at every filter,
+exposure, and Sun distance. The frame's level is the scene's
+``detector.calibrated_sky_dn`` when the scene sets it. Otherwise a frame drawn with the
+camera's ``noise`` group draws its level from a normal distribution about the camera's
+median level (``calibrated_sky_dn``), with the camera's frame-to-frame scatter
+(``calibrated_sky_scatter_dn``) as its standard deviation. Any other frame takes the
+median level. Each camera's value, and the real sky measurements behind it, are on its
 instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
 CALIB cameras.
 
@@ -1460,19 +1465,19 @@ toggling one of those never changes another.
    * - Dark current
      - ``noise.dark_current_e_per_sec``
      - CCD
-     - ``dark.py``
+     - ``exposure.py``
    * - Readout dark
      - ``artifacts.readout_dark``
      - both
-     - ``dark.py``
+     - ``exposure.py``
    * - Shutter shading
      - ``artifacts.shutter_shading``
      - both
-     - ``shutter.py``
+     - ``exposure.py``
    * - Frame-transfer smear
      - ``artifacts.frame_transfer_smear``
      - CCD
-     - ``shutter.py``
+     - ``exposure.py``
    * - Fixed pattern
      - ``artifacts.fixed_pattern``
      - CCD
@@ -1512,7 +1517,7 @@ toggling one of those never changes another.
    * - Bias structure
      - ``artifacts.bias_structure``
      - both
-     - ``bias.py``
+     - ``fixed_pattern.py``
    * - Residual image
      - ``artifacts.residual_image``
      - vidicon
@@ -1592,23 +1597,32 @@ The Cassini cameras' table and its measurement are on the Cassini page
 (:doc:`instruments/cassini_iss`).
 
 **The vidicon path.** The Voyager vidicon
-(:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch)
-is not photon-noise dominated, so it skips the electron conversion: the signal
-maps to DN through the chain's DN per unit I/F. For a Voyager camera, that is the
-camera's ``dn_per_s_per_if`` for the scene's filter, times the exposure, times the
-square of the ratio of the camera's ``reference_sun_distance_au`` to the scene's Sun
-distance. When the scene does not set a filter, the CLEAR value is used. When the scene
-does not set ``sun.distance_au`` or ``sun.distance_body``, the Sun distance is the
-reference distance. For another vidicon camera, the DN per unit I/F is
-``signal_full_scale_frac`` times the full scale. The target saturates where the charge
-stored on it (the signal, the stars, the residual image, and the cosmic-ray hits
-together) passes its full scale (``full_well_dn``), and the noise is applied in DN -- a
-line-correlated read-noise term (a per-line offset plus a within-line white
-component) and the banding -- then 8-bit quantization. The ``amplitude`` of the
+(:func:`~spindoctor.sim.render.detector.chain.apply_detector`, vidicon branch) is not
+photon-noise dominated, so it skips the electron conversion: the signal maps to DN through
+the chain's DN per unit I/F. For a Voyager camera, that is the camera's
+``dn_per_s_per_if`` for the scene's filter, times the exposure, times the square of the
+ratio of the camera's ``reference_sun_distance_au`` to the scene's Sun distance. When the
+scene does not set a filter, the CLEAR value is used. When the scene does not set
+``sun.distance_au`` or ``sun.distance_body``, the Sun distance is the reference distance.
+For another vidicon camera, the DN per unit I/F is ``signal_full_scale_frac`` times the
+full scale. The target saturates where the charge stored on it (the signal, the stars, the
+residual image, and the cosmic-ray hits together) passes its full scale
+(``full_well_dn``), and the noise is applied in DN -- a line-correlated read-noise term (a
+per-line offset plus a within-line white component) and the banding -- then 8-bit
+quantization. A frame drawn with the camera's ``noise`` group also takes its large-scale
+sky pattern (``sky_pattern``), a smooth surface across the frame drawn anew on each frame.
+The real pattern lies in the raw signal, so the surface is added in raw DN before the
+bias, the quantization, and the ADC clip. A saturated pixel therefore reads the ceiling
+even where the surface is negative. A vidicon frame's bias is its raw dark level, the
+raw DN of its dark sky. The entry may give a slope (``read_noise_pixel_dn2_per_bias_dn``),
+in DN squared per DN. When a scene sets its bias (``detector.bias_dn``), the variance of
+the white component rises by the slope for each DN above the entry's bias, and falls by it
+for each DN below. A scene that sets the white component
+(``noise.vidicon.read_noise_pixel_dn``) draws it at every bias. The ``amplitude`` of the
 ``banding`` and ``readout_dark`` modes is in the units of the chain that draws them:
-electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through
-the CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it
-draws the same 0.25 DN bands and 6 DN readout dark.
+electrons on the CCD chain and DN on this one. A ``vgiss`` scene that renders through the
+CCD chain reads the camera's values as electrons at a gain of 1 e- per DN, so it draws the
+same 0.25 DN bands and 6 DN readout dark.
 
 Cosmic rays work on the vidicon through the CCD's stage: the event count is a
 Poisson draw with mean ``cosmic_ray_events_per_pixel_per_sec`` x
@@ -1964,7 +1978,11 @@ The keys of an entry, all directly under the instrument's top-level key:
        ``gain_e_per_dn_by_state``,
        ``default_gain_state``, ``read_noise_e``, and ``dark_current_e_per_sec``); a
        ``vidicon`` entry states the ``vidicon`` sub-map, which only a vidicon
-       may carry. The sub-map holds the read-noise terms. A camera whose surface scale
+       may carry. The sub-map holds the line and pixel sigmas (``read_noise_line_dn``,
+       ``read_noise_pixel_dn``) and an optional slope
+       (``read_noise_pixel_dn2_per_bias_dn``). The slope is the pixel noise variance, in
+       DN squared, added for each DN of a frame's bias above the entry's bias. It is 0
+       when left out. A camera whose surface scale
        follows its exposure and the Sun distance (the Voyager cameras) also states these
        three keys:
 
@@ -1975,8 +1993,18 @@ The keys of an entry, all directly under the instrument's top-level key:
          filters.
        * ``reference_sun_distance_au``, the distance at which ``dn_per_s_per_if`` is
          stated.
-       * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
-         in place of ``calibrated_sky_if``.
+       * ``calibrated_sky_dn``, the median calibrated sky level of the camera's frames in
+         raw DN, 0 or above, stated by a ``vidicon`` entry in place of
+         ``calibrated_sky_if``.
+       * ``calibrated_sky_scatter_dn``, the standard deviation, in raw DN, of the normal
+         distribution from which a frame drawn with the ``noise`` group takes its level.
+       * ``sky_pattern``, the large-scale pattern of the calibrated dark sky. It holds
+         ``line_dn``, ``sample_dn``, ``line_squared_dn``, ``sample_squared_dn``, and
+         ``line_sample_dn``: the standard deviations, in raw DN, of the coefficients of
+         ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``, where ``v``
+         and ``u`` run from -1 to 1 across the camera's field along the lines and the
+         samples. A frame drawn with the ``noise`` group draws each coefficient from a
+         normal distribution of mean 0.
        * ``star_broadening``, optional: the broadening of a bright star's core, drawn
          with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
          magnitude-0 star would have per second through the clear filter if it kept the
@@ -2112,7 +2140,8 @@ so the scene validator, the renderer, and the scene editor's instrument list pic
 the entry up as it is. The realism match picks it up too, as long as the match
 renders the camera's frames at the camera's own settings. If the matched scene
 must copy commanded settings from the camera's real frames (a filter, a gain
-state, a downlink table), the realism match needs a reader of the real label.
+state, a downlink table), or a value measured on them (a vidicon frame's raw dark
+level), the realism match needs a reader of the real frame.
 That reader goes in a mission-named module,
 ``util/sim_realism/sim_realism_frames_<mission>.py``, which registers it for
 the sidecar's mission when imported.
@@ -3587,29 +3616,37 @@ brightness-versus-phase surge signature. Because the navigator always shades
 Lambert, every other law, the default included, and any surge move the terminator
 and the limb-darkening profile by a known amount.
 
-The default is lunar-Lambert because the discs of real airless icy moons follow it. On
-real frames of Saturn's mid-sized moons the photometric-law study (see
-:ref:`sim-realism-law-study`) fits each disc's own blend ``L``. McEwen's curve differs
-from the fitted values by an rms of 0.15, with a mean difference under 0.001, over 27
-discs from 1.5 to 136 degrees phase. Twins of those discs under the default law
-reproduce how the brightness falls across them, measured by Minnaert's exponent, to a
-median of 0.03 below 60 degrees phase and 0.05 from 60 to 120 degrees. A Lommel-Seeliger
-twin misses by 0.13 and 0.22, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose
-exponent follows the real discs' own trend with phase does about as well as the default,
-0.02 and 0.06, which the study cannot tell apart from it. The default also puts each
-limb's steepest brightness fall where the real limbs put it. On the discs under 100 px
-across below 60 degrees phase, the real limbs put it 0.04 px outside the silhouette and
-the default law 0.01 px outside, where the Lambert law puts it 0.54 px inside. Above
-about 104 degrees the blend reaches 0 and the default is Lambert's.
+The default is lunar-Lambert because the discs of real airless icy moons follow it. The
+photometric-law study (see :ref:`sim-realism-law-study`) fits each real disc's own blend
+``L``, on 27 Cassini discs of Saturn's mid-sized moons and 10 Voyager discs, from 1.5 to
+136 degrees phase. The fitted blends differ from McEwen's curve by an rms of 0.15 and a
+mean of +0.003 over the 27 Cassini discs. Over all 37 discs they differ by an rms of 0.22
+and a mean of +0.022. Twins of those discs under the default law reproduce how the
+brightness falls across them, measured by Minnaert's exponent, to a median of 0.04 below
+60 degrees phase and 0.08 from 60 to 120 degrees. A Lommel-Seeliger twin misses by 0.12
+and 0.21, and a Lambert twin by 0.32 and 0.13. At 60 to 120 degrees the study cannot tell
+Lambert's 0.13 from the default's 0.08. A Minnaert twin whose exponent follows the
+real discs' own trend with phase does about as well as the default, 0.04 and 0.07, which
+the study cannot tell apart from it. The default misses the Voyager discs of Triton and
+Callisto by more than the Saturnian discs: medians of 0.19 and 0.13.
+
+On the two limbs under 100 px across below 60 degrees phase, too few for a verdict, the
+real limbs put the steepest brightness fall 0.04 px outside the silhouette, the default
+law 0.01 px outside, and the Lambert law 0.49 px inside. On the discs over 400 px across
+below 60 degrees, every law lies within the band of 0.85 px. On the six limbs of 100 to
+400 px below 60 degrees phase no law reaches the real median of +0.79 px, and the
+default's is +0.14 px. Above about 104 degrees the blend reaches 0 and the default is
+Lambert's.
 
 The study reads calibrated frames only, because its albedo and its fits need each pixel
 in I/F, and it leaves out moons under 10 px across. So only the cameras whose cohort
 frames meet both conditions back the choice of law. Each instrument chapter of this
 guide (:doc:`instruments/instruments`) says whether its camera's frames enter the study,
 and so whether the body statistics (the limb peak, the rise width, the disc profile, and
-the law) are checked for that camera. The default law is also untested on surfaces unlike the Saturnian icy moons, such as
-volcanic or rocky and icy ones. The one dark surface the study measures is Iapetus's
-dark terrain, on one frame, and it follows the default (see
+the law) are checked for that camera. The default law's tests on surfaces unlike the
+Saturnian icy moons rest on few discs: Io's volcanic surface on one, and the rocky and
+icy Ganymede and Callisto on three and two. The one dark surface measured on a Cassini
+frame is Iapetus's dark terrain, on one frame, and it follows the default (see
 :ref:`sim-realism-law-study`).
 
 At zero phase the default law is Lommel-Seeliger's, 1 wherever the surface faces, so
@@ -5475,7 +5512,7 @@ Under ``auto`` each object is drawn in perspective when 1.6 times its gap bound 
 the cutoff. The gap bound is the closed-form estimate
 ``R * (tan(theta)**2 + R / (2 * focal))`` of how far the perspective view moves the
 object's drawing from the orthographic one, in pixels. Here ``R`` is the object's largest
-reach, and ``theta`` is the angle of the object's center off the optical axis. A ring
+reach, and ``theta`` is the angle of the object's center off the boresight. A ring
 system's reach is the largest reach among its navigable features. A system without a
 navigable feature has a reach of zero and is drawn orthographically under ``auto``. The
 cutoff is half of a fine pixel. A fine pixel is one pixel of the default anti-aliasing
@@ -5698,7 +5735,7 @@ sides project through the same view
 edges land in projected positions by construction.
 
 A ring system that is drawn in perspective is seen by a pinhole camera at its
-``range_km``, with its optical axis through the frame center and a focal length of
+``range_km``, with its boresight through the frame center and a focal length of
 ``1 / rad_per_px`` pixels. Here ``rad_per_px`` is the frame's angular pixel scale, equal
 to ``km_per_pixel / range_km`` for the system's km per pixel.
 :ref:`sim-camera-projection` gives the rule that chooses the view. A loaded scene always
@@ -6305,7 +6342,7 @@ they select. It reads the real observation with ``load_real_frame``, and the sce
 - the filter and gain state, from ``ObsSnapshotInst.twin_frame_settings``, which an
   instrument's observation class overrides when its simulated entry has a filter table or
   more than one gain state (the default leaves both unset);
-- the plate scale at the optical axis, taken through the navigator's own direction (see
+- the plate scale at the boresight, taken through the navigator's own direction (see
   *The navigator's direction* below), as ``detector.sky_pixel_scale_arcsec``.
 
 The scene turns on the camera's cataloged defaults (``artifacts: {instrument_defaults:
@@ -6346,7 +6383,7 @@ body's oops surface, which the navigator's body model reads on the real frame. T
 semi-axis a is the body's pole, its z axis; semi-axis b is its x axis, which points at the
 planet for a synchronously turning moon; and semi-axis c is its y axis. The orientation
 comes from the body frame at the time the light left the body, carried into the camera
-frame, then back along the shortest turn from the line of sight to the optical axis
+frame, then back along the shortest turn from the line of sight to the boresight
 (``body_orientation_deg``), since the renderer and a simulated observation carry a body's
 frame onto its line of sight by that turn. ``rotation_z``, ``sub_observer_lat_deg``, and
 ``sub_observer_lon_deg`` follow; a body whose equatorial radii are equal leaves the
@@ -6356,7 +6393,7 @@ since the real camera is a pinhole.
 The Sun's direction is the one from the closest planet's center when the planet is on the
 detector, and from the first body otherwise, at the time the light left that body. The
 generator writes it as the scene Sun's ``illumination_angle`` and ``phase_angle`` for a
-body on the optical axis (``sun_angles_deg``); each body's own angles follow from its
+body on the boresight (``sun_angles_deg``); each body's own angles follow from its
 position (``IdealizedBody.light_angles``), and they are exact for the flat camera. With
 each body's orientation set from its body frame, its sub-solar point is the real one to
 within the Sun's parallax across the system, under 0.05 degrees for Saturn. The keys
@@ -6411,8 +6448,8 @@ passes identify the instrument from the class of the loaded observation, through
 
 **Drawing through the real camera.** The scene is drawn through the simulator's flat
 camera (``spindoctor.obs.sim_real_frame.FlatCamera``), a pinhole camera at the scene's
-plate scale whose optical axis falls on the frame center. The drawing leaves out the
-planted offset and roll. The flat camera uses the oops camera frame (+Z the optical axis,
+plate scale whose boresight falls on the frame center. The drawing leaves out the
+planted offset and roll. The flat camera uses the oops camera frame (+Z the boresight,
 +X toward increasing u, +Y toward increasing v) and the scene's pixel corner coordinates.
 The renderer and the twin generator both use it to go between a line of sight and a
 drawing position.
@@ -6434,12 +6471,12 @@ it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton'
 from ``los_from_uv``, to within 1e-9 pixels.
 
 *The camera turn.* The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
-become a turn of the camera (``planted_turn``): a tilt that moves the image of the
-optical axis, the boresight, by exactly ``(offset_v, offset_u)``, followed by a roll
-about the real optical axis that turns the frame about the boresight from +v toward +u.
-That is the navigator's convention for an offset with a rotation, in which a feature
-predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. A turn of a
-real camera is a pure pixel shift only at the boresight. Elsewhere in the field the
+become a turn of the camera (``planted_turn``). A tilt moves the boresight pixel ``B``,
+where the boresight meets the detector, by exactly ``(offset_v, offset_u)``. A roll about
+the tilted boresight then turns the frame about that pixel from +v toward +u. That is the
+navigator's convention for an offset with a rotation, in which a feature predicted at
+``x`` is found at ``B + R (x - B + d)``. A turn of a real camera is a pure pixel shift
+only at the boresight pixel. Elsewhere in the field the
 camera's distortion and the projection move a feature by a little more or less, so a
 large planted offset leaves a residual that varies across the field and that a
 translation fit cannot remove.
@@ -6551,6 +6588,14 @@ chain, is a validation error.
 default: how many magnitudes brighter each star renders per magnitude of its B-V above
 0.65. It takes a finite value from -2 through 2, so a negative one dims red stars. The star render
 reads it, and it is truth, as :ref:`sim-star-params` describes.
+
+``calibrated_sky_dn`` sets the frame's calibrated sky level, in raw DN, on a camera whose
+``vidicon`` block states its sky level in DN. The level is signed, because a real
+calibrated sky can lie below 0. A scene that leaves it out and turns on the camera's
+``noise`` group draws a level from the camera's frame-to-frame distribution, and any
+other scene takes the camera's median level. Setting it on another camera, or on a frame
+rendered through the CCD chain, is a validation error. The realism match's twin of a real
+frame sets it to the far-sky level measured on that frame, where there is one.
 
 ``binning`` selects a binned or summed readout mode, 1 by default: each frame
 pixel sums a ``b`` by ``b`` block of native pixels. Each instrument entry's
@@ -7575,7 +7620,11 @@ instrument, on seven figures of merit:
    brightened sky counts as dark sky and is compared with the matched frame's
    dark sky.  Above it, the brightened sky drops out with the content.  The
    Cassini instrument page (:doc:`instruments/cassini_iss`) gives the CALIB
-   cameras' ceiling and the real patch levels it was chosen from.
+   cameras' ceiling and the real patch levels it was chosen from, and the Voyager
+   instrument page (:doc:`instruments/voyager_iss`) gives each Voyager camera's.
+   A Voyager entry states its sky level in raw DN (``calibrated_sky_dn``) and
+   leaves ``calibrated_sky_if`` unset, so the test adds a Voyager camera's ceiling
+   to the generic entry's residual.
 
    If a camera's entry doesn't set a ceiling, its patches aren't tested, and
    every sky patch of both frames enters the sky statistics.  A camera whose
@@ -7633,7 +7682,10 @@ instrument, on seven figures of merit:
    the sky spans a code boundary.  They are content-bright fields that carry scattered
    light, which the simulated twins do not draw.  The frame's patches add to the sky
    noise pools, and their levels stay out of the pooled sky level above the floor.
-   Every other frame's ``level_excluded_reason`` is null.
+   Every other frame's ``level_excluded_reason`` is null.  Each entry also gives the bias
+   and the calibrated sky level stated by the frame's matched scene, ``bias_dn`` and
+   ``calibrated_sky_dn``, in raw DN.  Each is null when the matched scene does not state
+   it.
 
    The support label of figure 1 counts, on each side, every frame that adds any
    of its statistics.  The noise-at-signal statistic uses the uniform patches brighter
@@ -7707,11 +7759,22 @@ instrument signal chain (``artifacts: {instrument_defaults: true}`` on the
 instrument whose ``data_units`` match the cohort's products -- e.g.
 ``coiss_calib_nac`` for the Cassini CALIB cohort), the same exposure, and
 scene content of the same class -- a star field for a star frame, an
-ellipsoid at the real body's apparent diameter and phase angle for a limb
-frame, a multi-feature ring system for a ring frame, near-empty sky for the
+ellipsoid at the real body's apparent diameter, phase angle, and position for a
+limb frame, a multi-feature ring system for a ring frame, near-empty sky for the
 negative and scattered-light frames.  Scene seeds derive from the real
 frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
+
+A limb frame's matched body is centered where the real body sits in the image, so that
+the sky statistics and the limb profiles compare the same parts of both frames. The
+center is the real body's center as predicted from the frame's SPICE kernels, moved by
+the frame's operator-verified offset against those kernels. A real body that overflows
+one side of its frame overflows the same side of the matched frame. The matched body is
+lit at the real body's phase angle. Its light comes from the same direction in the image
+as the real body's light (the scene's ``illumination_angle``). A scene states these two
+Sun angles for a body on the boresight, and the renderer turns them by each body's angle
+off the boresight. The scene's Sun angles are therefore chosen so that, after that turn,
+the matched body takes the real body's phase angle and light direction.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
@@ -8222,10 +8285,17 @@ SPICE shape.  A mission's frame reader can give some bodies other radii for this
 than the frame's kernels do, when the kernels' radii are known to be out of date; the
 shape returns to the kernels' once the trace is done, so nothing else sees the change.
 The instrument chapters say which bodies and why (see :doc:`instruments/cassini_iss`).
-On a matched frame, the silhouette is the circle the scene states.  Only the lit half
-of the limb is measured, because the unlit half has no edge against the sky.  On a real
-frame a vertex counts when the Sun is above the horizon just inside the silhouette.  On
-a matched frame it counts when its direction from the center leans toward the light.
+On a matched frame, the silhouette is the outline of the scene's sphere as the renderer
+draws it.  Where the renderer draws the sphere in perspective, as it does for a large
+sphere or one far off the boresight, the silhouette is where the camera's lines of sight
+touch the sphere.  That outline lies outside the circle of the sphere's radius.
+Otherwise the silhouette is the circle of that radius.  Only the lit part of the limb is
+measured, because the unlit part has no edge against the sky.  On a real frame a vertex
+counts when the Sun is above the horizon just inside the silhouette.  On a matched frame
+it counts when the renderer lights the point where the line of sight through that
+vertex's silhouette point touches the sphere.  In perspective the surface normal there
+leans slightly toward the camera.  More than half of the outline is therefore lit below
+90 degrees phase, and less than half above it.
 
 The image is sampled along that direction from 4 px inside the silhouette point to
 4 px outside it, every 0.05 px, by cubic spline interpolation.  The peak is where the
@@ -8351,14 +8421,16 @@ emission both at least 0.3.  The angles come from the real frame's SPICE geometr
 computed at each image pixel's center after the frame is moved by its verified offset,
 fraction and all (``util/sim_realism/sim_realism_body.py``).  A pixel that a nearer
 body, the planet's main rings, or the planet's shadow covers is left out, as the disc
-fits leave it out.  The clipped-disc test reads the same pixels.  The value includes
-the surface's darkening with phase, since the laws have no phase function: a Dione disc
-at 34 degrees phase in the RED and GRN filters measures 0.50, and one at 107 degrees
-through a methane-band filter 0.14.  A raw product is not in I/F, and a clipped disc's
-I/F is the clip level, so either leaves its matched body white.  The same measurement
-made on the matched frame gives back the albedo it was given to 0.1% on the four NAC
-limb frames.  Over all 22 matched NAC frames that take an albedo it comes back within
-1.6%, least closely on small discs and at high phase.
+fits leave it out.  The clipped-disc test reads the same pixels.  When a frame's matched
+scene states the frame's far-sky level, the scene adds that level to every pixel.  The
+level, in I/F at the frame's own DN scale, is therefore taken off each real disc pixel's
+I/F before the albedo is measured.  The value includes the surface's darkening with phase,
+since the laws have no phase function: a Dione disc at 34 degrees phase in the RED and GRN
+filters measures 0.50, and one at 107 degrees through a methane-band filter 0.14.  A raw
+product is not in I/F, and a clipped disc's I/F is the clip level, so either leaves its
+matched body white.  The same measurement made on the matched frame gives back the albedo
+it was given to 0.1% on the four NAC limb frames.  Over all 22 matched NAC frames that
+take an albedo, it comes back within 1.6%, least closely on small discs and at high phase.
 
 **What the matched limbs show.**  On 2026-11-27, with each matched body at its real
 body's brightness and lit from its real body's direction, two NAC bins have at least 3
@@ -8571,14 +8643,20 @@ sine of the phase, so an error in either cosine grows as the phase falls, and at
 phase the circle is not defined.  Below 5 degrees phase the profile bins the pixels by
 ``mu`` instead.
 
-**The twins.**  For each real disc the study renders a twin under every law.  The twin
-is a sphere at the moon's apparent size and position in the real frame, lit from the
+**The twins.**  For each real disc the study renders a twin under every law.  The twin is
+a sphere at the moon's apparent size and position in the real frame, lit from the
 direction the real disc's incidence cosines give and at its phase, through the frame's
-filter, gain state, downlink, and exposure.  Its normal albedo is measured from the real
-disc against the twin's own law.  Minnaert's law needs an exponent, and the twin takes it
-from a straight line fitted to all the real discs' exponents against phase, held to 0.2
-to 1.5, so Minnaert's form enters at its best; the record holds the line.  When every
-disc lies at one phase, the line is flat at their mean exponent.
+filter, gain state, downlink, and exposure, and at its Sun distance.  A twin takes its
+frame's raw dark level as its bias and its far-sky level as its calibrated sky level, when
+the frame's reader measures them.  The realism match's twin of the frame does the same.
+The record's entry for the disc gives both (``bias_dn`` and ``calibrated_sky_dn``), and
+each is null for a twin that does not state it.  The twin adds the far-sky level to every
+pixel, so that level, in I/F, is first taken off the real disc's I/F.  The twin's normal
+albedo is then measured from the real disc against the twin's own law.  Minnaert's law
+needs an exponent, and the twin takes it from a straight line fitted to all the real
+discs' exponents against phase, held to 0.2 to 1.5, so Minnaert's form enters at its best;
+the record holds the line.  When every disc lies at one phase, the line is flat at their
+mean exponent.
 
 Every twin of a disc is fitted over the same pixels: the ones the real disc's fits
 counted, less any that the sphere's own geometry would not count by the same rules and any
@@ -8645,10 +8723,13 @@ exponent and not judged.
 and its fits need each pixel in I/F, and it leaves out moons under 10 px across.  Each
 instrument chapter of this guide (:doc:`instruments/instruments`) says whether its
 camera's frames enter the study, and so whether the body statistics (the limb peak, the
-rise width, the disc profile, and the law) are checked for that camera.  The default law is also untested on surfaces unlike the Saturnian icy moons,
-such as volcanic or rocky and icy ones; the one dark surface the study measures is
-Iapetus's dark terrain, on one frame.  The cohort does not hold a resolved frame of the
-Jovian moons, the Uranian and Neptunian moons, Charon, Phoebe, Janus, Helene, Telesto,
+rise width, the disc profile, and the law) are checked for that camera.  The default
+law's tests on surfaces unlike the Saturnian icy moons rest on few discs: Io's volcanic
+surface on one disc, and the rocky and icy Ganymede and Callisto on three and two.  The
+one dark surface measured by the study on a Cassini frame is Iapetus's dark terrain, on
+one frame.  The study measures four of the Jovian moons (Io, Europa, Ganymede, and
+Callisto) and Triton, on Voyager frames.  It does not measure any other moon of Jupiter,
+any moon of Uranus, any other moon of Neptune, or Charon, Phoebe, Janus, Helene, Telesto,
 or Daphnis.
 
 **Running the study for other bodies.**  The study measures every moon in view in every
@@ -8674,22 +8755,26 @@ the study's figures to ``docs/simulator_report/_figures/`` and its ``law_study``
 to the record.  The unit tests of the study's helpers are in
 ``util/sim_realism/tests/test_sim_realism_laws.py``.
 
-**What the study finds.**  On 2026-11-28 the study measured 27 discs on 23 frames
-between 1.5 and 136 degrees phase: 7 of Dione, 6 of Tethys, 5 of Mimas, 4 of Rhea, 3 of
-Enceladus, and Iapetus's dark terrain and its bright terrain once each.  It left out 93
-moons in view: 70 under 10 px across, 9 of irregular shape (Epimetheus, Hyperion,
-Pandora, and Prometheus), 5 whose shape is not known (Atlas, Calypso, and Pan), 3 whose
-disc is clipped, 4 Iapetus terrain caps that are not lit on the side in view, a Dione of
-which 18% of the lit disc lies in the frame, and a Mimas with 82 lit pixels clear of the
-limb and the terminator.
-The real discs' Minnaert exponent rises with phase, from 0.55 at 1.5 degrees to 0.97 at
-117 degrees, and the line the Minnaert twins take is ``k = 0.605 + 0.00272 a`` in phase
-``a`` in degrees.  The blend fitted to each disc follows McEwen's curve with an rms
-difference of 0.15 and a mean difference under 0.001.  Above 104 degrees, where
-McEwen's blend is 0, all five discs fit a blend between 0.02 and 0.13.
+**What the study finds.**  The record's run measured 37 discs on 33 frames between 1.5 and
+136 degrees phase: 7 of Dione, 6 of Tethys, 6 of Mimas, 4 of Rhea, 3 of Enceladus, 3 of
+Ganymede, 2 of Callisto, 2 of Triton, Iapetus's dark terrain and its bright terrain once
+each, and one each of Io and Europa.  Of these, 27 are on Cassini frames and 10 on Voyager
+frames (3 each from the two wide-angle cameras and 2 each from the two narrow-angle
+cameras).  It left out 93 moons in view: 70 under 10 px across, 9 of irregular shape
+(Epimetheus, Hyperion, Pandora, and Prometheus), 5 whose shape is not known (Atlas,
+Calypso, and Pan), 3 whose disc is clipped, 4 Iapetus terrain caps that are not lit on the
+side in view, a Dione of which 18% of the lit disc lies in the frame, and a Mimas with 82
+lit pixels clear of the limb and the terminator.  The real discs' Minnaert exponent rises
+with phase on the whole and runs from 0.46, on a Ganymede at 20 degrees, to 1.10, on
+Iapetus's bright terrain at 81 degrees.  The Minnaert twins take their exponent from the
+line ``k = 0.589 + 0.00284 a``, in phase ``a`` in degrees.  The blend fitted to each disc
+differs from McEwen's curve by an rms of 0.22 and a mean of +0.022 over all 37 discs.  The
+27 Cassini discs alone differ by an rms of 0.15 and a mean of +0.003, and the 10 Voyager
+discs by an rms of 0.34 and a mean of +0.074.  Above 104 degrees, where McEwen's blend is
+0, all six discs fit a blend between 0.02 and 0.13.
 
 Each law's median distance of its twins' exponent from the real one, and its median
-profile residual, by phase bin (12, 13, and 2 discs):
+profile residual, by phase bin (19, 16, and 2 discs):
 
 .. list-table::
    :header-rows: 1
@@ -8703,99 +8788,111 @@ profile residual, by phase bin (12, 13, and 2 discs):
      - above 120, k
      - above 120, profile
    * - Lambert
-     - 0.332
+     - 0.324
      - 0.238
-     - 0.119
-     - 0.093
-     - 0.142
-     - 0.030
+     - 0.133
+     - 0.098
+     - 0.153
+     - 0.085
    * - Lommel-Seeliger
-     - 0.132
-     - 0.075
-     - 0.223
+     - 0.123
+     - 0.109
+     - 0.213
      - 0.108
-     - 0.052
-     - 0.015
+     - 0.086
+     - 0.073
    * - lunar-Lambert (the default)
-     - 0.031
-     - 0.054
-     - 0.054
-     - 0.093
-     - 0.142
-     - 0.030
+     - 0.045
+     - 0.075
+     - 0.056
+     - 0.112
+     - 0.153
+     - 0.085
    * - Minnaert, exponent from the line
-     - 0.020
-     - 0.058
-     - 0.064
+     - 0.040
+     - 0.076
+     - 0.062
      - 0.110
-     - 0.107
-     - 0.024
+     - 0.120
+     - 0.078
 
-In both bins with a comparison the default agrees best with the real discs among the
-laws it separates from.  Below 60 degrees the band is 0.025, and Lambert and
-Lommel-Seeliger separate from the default; at 60 to 120 degrees the band is 0.046, and
-they separate again.  Minnaert's law with the fitted exponent does not separate from the
-default in either bin, so the record claims no order between those two.  Above 120
-degrees the two discs, Mimas at 126 and Tethys at 136 degrees, give no verdict.  There
-the default is Lambert's, and both discs fall more gently than it.  Over the pixels
-their twins also count, their exponents are 0.85 and 0.81, where the Lambert twins fit
-0.98 and 0.97.  Lommel-Seeliger's twin misses the Mimas disc by 0.10 and matches the
-Tethys disc to under 0.001.
+In both bins with a comparison, the default agrees best with the real discs among the laws
+it separates from.  Below 60 degrees the band is 0.025, and Lambert and Lommel-Seeliger
+separate from the default; at 60 to 120 degrees the band is 0.062, and only
+Lommel-Seeliger separates from the default.  Lambert's 0.133 lies within the band of the
+default's 0.078, so the record claims no order between Lambert and the default there.
+Minnaert's law with the fitted exponent does not separate from the default in either bin.
+Above 120 degrees the two discs, Mimas at 126 and Tethys at 136 degrees, give no verdict.
+There the default is Lambert's, and both discs fall more gently than it.  Over the pixels
+also counted by their twins, their exponents are 0.85 and 0.74, where the Lambert twins
+fit 0.95 and 0.95.  Lommel-Seeliger's twin misses the Mimas disc by 0.12 and the Tethys
+disc by 0.05.
 
 Those two crescents show why every fit of a disc reads the same pixels.  The Mimas disc
 is 55 px across, its real fit keeps only 176 pixels, and its twin's sphere does not
 count some of them.  Over all of its counted pixels the real disc fits 0.75, and over
-the pixels its twin also counts, 0.85.  In all, 44 of the study's 108 twins leave
-out some of their real disc's pixels.  Only these two discs' exponents move by more
-than 0.01 when they are fitted again, by +0.10 and -0.03; the clipped twins below move
-theirs by 0.005 to 0.008.
+the pixels its twin also counts, 0.85.  Three discs' exponents move by more than 0.005
+when they are fitted again over the pixels counted by all their twins: Mimas's by +0.10,
+Tethys's at 136 degrees by -0.02, and a Voyager 1 wide-angle Callisto's by -0.03.
 
-Two discs' twins reach the camera's ceiling, both bright moons at low phase.  On the
-Enceladus frame at 21 degrees, of the 50,706 pixels the real fits count, the Lambert
-twin reads 12,057 at the ceiling, the Lommel-Seeliger twin 4,446, the default's 1,193,
-and the Minnaert twin 625.  Each of those twins is clipped by the real disc's test, so
-none of them gives a limb peak.  On the Tethys frame at 17 degrees the Lommel-Seeliger
-twin reads 2,018 of 57,044 pixels at the ceiling.  Every twin of each disc leaves out
-the pixels any one of them reads at the ceiling, so all four Enceladus twins are fitted
-without the Lambert twin's 12,057, and all four Tethys twins without the
-Lommel-Seeliger twin's 2,018.  Over those pixels the real exponents are 0.684 and 0.667,
-against 0.689 and 0.675 over every pixel the real fits count.
+Three discs' twins reach the camera's ceiling, all on Voyager frames.  On the Voyager 2
+narrow-angle Triton frame, of the 54,619 pixels counted by the real fit, the
+Lommel-Seeliger twin reads 1,583 at the ceiling and the Minnaert twin 446.  On the
+Voyager 1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the
+Lommel-Seeliger twin reads 2,195, the Minnaert twin 1,182, and the default's 268.  On the
+Voyager 1 wide-angle Callisto frame at 50 degrees, of 48,384 pixels, every twin reads
+7,430 to 8,782 at the ceiling, the Lambert twin the most.  Each twin takes its real
+frame's raw dark level as its bias.  A bias below the camera's entry value leaves room for
+more signal below the ceiling.  The instrument page gives these frames' biases
+(:doc:`instruments/voyager_iss`).  Seven of these nine twins are clipped by the real
+disc's test and do not give a limb peak.  Triton's Minnaert twin and Ganymede's default
+twin pass the test and give limb peaks of +0.17 and +0.21 px.  Every twin of each disc
+leaves out the pixels read at the ceiling by any one of them.  Without those pixels the
+real exponents are 0.947, 0.685, and 0.512, against 0.947, 0.689, and 0.539 over every
+pixel counted by the real fits.
 
-The default law's disc-profile check: on the narrow-angle camera the twins' exponents
-differ from the real ones by a median of -0.017 below 60 degrees (11 discs, band 0.023)
-and +0.040 at 60 to 120 degrees (13 discs, band 0.046), both within their bands, the
-second close to its edge.  No bin lies outside its band.  The two discs above 120 degrees differ by +0.14, without a verdict, and
-the wide-angle camera's one disc by +0.06.
+The default law's disc-profile check: on the Cassini narrow-angle camera the twins'
+exponents differ from the real ones by a median of -0.010 below 60 degrees (11 discs, band
+0.020) and +0.036 at 60 to 120 degrees (13 discs, band 0.055), both within their bands.
+The two discs above 120 degrees differ by +0.15, without a verdict, and the Cassini
+wide-angle camera's one disc by +0.03.  On the Voyager cameras the Voyager 1 wide-angle
+camera's three discs below 60 degrees differ by +0.067 (band 0.242), and the Voyager 2
+wide-angle camera's three discs at 60 to 120 degrees by +0.035 (band 0.052), both within
+their bands.  The two discs of each narrow-angle Voyager camera, +0.068 on Voyager 1 and
+-0.070 on Voyager 2, are too few for a verdict.
 
-By body, the default's median distance is 0.03 for Mimas and Enceladus, 0.05 for Dione and
-Tethys, and 0.08 for Rhea, where Lommel-Seeliger's is 0.12 and Minnaert's 0.08.  Two of
-Rhea's four discs are small ones at 74 and 92 degrees that fall more gently than their
-twins.  Iapetus's dark terrain, at 58 degrees, follows the default as the icy moons do:
-its exponent is 0.85, and the default's twin misses by 0.04.  Its bright terrain, at 81
-degrees, falls more steeply than any twin: its exponent is 1.10, and the twins miss by
-0.09 (Lambert), 0.21 (the default), 0.27 (Minnaert), and 0.41 (Lommel-Seeliger).  For caps
-of 20 to 50 degrees the bright terrain's exponent stays between 1.06 and 1.10 and the dark
-terrain's between 0.84 and 0.93, so the caps' size does not decide either finding.  One
-frame of each terrain cannot say what law it follows.
+By body, the default's median distance is 0.03 for Mimas and Enceladus, 0.05 for Dione,
+and 0.06 for Tethys and for Rhea.  On Rhea, Lommel-Seeliger's is 0.13 and Minnaert's 0.06.
+Two of Rhea's four discs are small ones at 74 and 92 degrees that fall more gently than
+their twins.  The Voyager discs of the outer planets' moons are missed by more: the
+default's median distance is 0.08 for Ganymede's three discs, 0.07 for Io's one and for
+Europa's one, 0.13 for Callisto's two, and 0.19 for Triton's two.  Callisto's default
+twins fall more steeply than the real discs, by 0.23 in exponent at 50 degrees and by
+0.04 at 92 degrees.  Triton's default twins fall more gently than the real discs, by 0.22
+and 0.17, and Lambert's twins miss Triton's by 0.04 and 0.001.  Iapetus's dark terrain, at
+58 degrees, follows the default as the icy moons do: its exponent is 0.85, and the
+default's twin misses by 0.02.  Its bright terrain, at 81 degrees, falls more steeply than
+any twin: its exponent is 1.10, and the twins miss by 0.09 (Lambert), 0.20 (the default),
+0.27 (Minnaert), and 0.41 (Lommel-Seeliger).  For caps of 20 to 50 degrees the bright
+terrain's exponent stays between 1.06 and 1.10 and the dark terrain's between 0.84 and
+0.93, so the caps' size does not decide either finding.  One frame of each terrain cannot
+say what law it follows.
 
 The limb peaks of the twins, where the realism match measured the real limb, bin as the
 limb-peak check does, and each twin's limb is measured over the directions whose peaks its
-real limb's fit kept.  In the two bins with a verdict, the real medians are -0.12 px
-(phase below 60 degrees, over 400 px, 3 limbs, band 0.24 px) and +0.09 px (60 to 120
-degrees, 100 to 400 px, 3 limbs, band 0.10 px, the band's floor).  The default's twins
-give +0.05 and +0.10 px; Lambert's -0.34 and +0.10 px; Minnaert's +0.02 and +0.14 px; and
-Lommel-Seeliger's +0.06 and +0.19 px.  Every law lies within both bands.  In the second
-bin the default's and Lambert's medians lie 0.006 px from the real median, Minnaert's
-0.045 px, and Lommel-Seeliger's 0.096 px, 0.004 px inside the band's edge; with three
-limbs and the band at its floor, the bin cannot rank the laws.  The study's first bin
-holds a different set of limbs from the matched check's: the twins of the Enceladus frame
-at 21 degrees are clipped, so the bin holds the Tethys limb at 1.5 degrees, the wide-angle
-camera's Rhea limb, and the Enceladus limb at 40 degrees, and its median is the Rhea
-limb's.  The study's twins sit where the real disc does and are lit from the real
-direction, as the realism match's matched frames are, and on the three limbs of the second
-bin the default's twins and the matched frames agree to within 0.02 px.  On the two limbs
-under 100 px across below 60 degrees, without a verdict, the real median is +0.04 px, the
-default's +0.01 px, and Lambert's -0.54 px.
+real limb's fit kept.  Three bins have a verdict.  Below 60 degrees at over 400 px, the
+real median is -0.12 px (5 limbs, band 0.85 px), and the default's twins give +0.04 px;
+Lambert's -0.22 px; Minnaert's +0.03 px; and Lommel-Seeliger's +0.06 px over its 4 limbs,
+against a real median of +0.35 px for those limbs.  At 60 to 120 degrees at 100 to 400 px,
+the real median is +0.10 px (5 limbs, band 0.18 px).  The default's and Lambert's twins
+give +0.08 px, Minnaert's +0.12 px, and Lommel-Seeliger's +0.18 px, so every law lies
+within the band, and the bin cannot rank the laws.  Below 60 degrees at 100 to 400 px, the
+real median is +0.79 px (6 limbs, band 0.12 px), and no law reaches it: the default's
+twins give +0.14 px and Lambert's -0.31 px, and Minnaert's +0.02 px and Lommel-Seeliger's
++0.08 px over the 5 limbs on which they give a peak, against a real median of +0.84 px for
+those limbs, outside the band of 0.25 px.  On the two limbs under 100 px across below 60
+degrees, without a verdict, the real median is +0.04 px, the default's +0.01 px, Lambert's
+-0.49 px, Minnaert's -0.09 px, and Lommel-Seeliger's +0.05 px.
 
 The JSON summary's ``law_study`` block holds every disc's fits and twins, the moons left
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
@@ -8919,11 +9016,10 @@ navigation pairs.  Outputs:
   committed record backing the report's tables (divergences, support
   labels, FOM 7 rows, runtime).
 
-The full-cohort run takes 32 to 54 minutes on a workstation with local
-holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 59 minutes (3,564 seconds).  ``--skip-law-study``
-leaves the study out.
-That includes building the 19 star frames' catalog star lists, of which the
+The full-cohort run of the committed record of 2026-12-29, with the photometric-law
+study, took 61 minutes (3,657 seconds) on a workstation with local holdings.
+``--skip-law-study`` leaves the study out.  The run includes building the 39 star
+frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation

@@ -182,15 +182,6 @@ MIN_SUN_DISTANCE_SPAN = 1.3
 #: The largest 1-sigma error of either exponent for the exponents to count as determined.
 MAX_EXPONENT_ERROR = 0.25
 
-#: The sky pedestal of a calibrated frame, in raw DN, kept above 0 by the simulator so that
-#: no digitized sky pixel reads 0 or less; the summary states it in I/F at an effective
-#: exposure of ``SKY_EXPOSURE_SEC``, the exposure of a scene that does not state one.
-SKY_DN = 1.5
-
-#: The effective exposure (exposure scaled to the reference Sun distance) at which the sky
-#: pedestal is stated.
-SKY_EXPOSURE_SEC = 1.0
-
 #: The shutter modes of a lit exposure: one camera alone, or both cameras together.
 LIT_SHUTTER_MODES = ('NAONLY', 'WAONLY', 'BOTSIM', 'BOTALT', 'BSIMAN')
 
@@ -745,8 +736,6 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     ``MAX_EXPONENT_ERROR``); otherwise the verdict is None and the normalized K stands.  K is
     the geometric mean over the kept frames of the normalized value, and its scatter the
     standard deviation of the logarithm.
-    The sky pedestal is ``SKY_DN`` raw DN over the camera's scale at an effective exposure
-    (the exposure scaled to the reference Sun distance) of ``SKY_EXPOSURE_SEC``.
     """
     all_fits = fits
     t = np.array([f['exposure_sec'] for f in fits])
@@ -803,7 +792,6 @@ def _camera_summary(fits: list[dict[str, Any]]) -> dict[str, Any]:
     effective_exposure = float(np.median((t * (REFERENCE_SUN_DISTANCE_AU / r) ** 2)[keep]))
     return {
         'median_effective_exposure_sec_kept': effective_exposure,
-        'calibrated_sky_if_for_1p5_dn_at_1s': SKY_DN / (k_geomean * SKY_EXPOSURE_SEC),
         'frames_fitted': len(all_fits),
         'frames_kept': int(keep.sum()),
         'frames_clipped': ratio_clipped

@@ -27,7 +27,7 @@ from scipy import ndimage
 from scipy.fft import dctn, idctn
 
 from spindoctor.sim.instruments.resolvers import RESEAU_DIR
-from spindoctor.sim.render.detector.chain import keep_off_marker
+from spindoctor.sim.render.detector.chain import keep_off_marker, keep_valid_off_marker
 from spindoctor.sim.render.telemetry.loss import TelemetryContext, mode_activated
 from spindoctor.support.types import NDArrayFloatType
 
@@ -62,7 +62,9 @@ def apply_compression_dct(
     calibrated frame ``calibration`` maps the I/F image back to those DN, the
     coefficients are quantized there, and the result maps back to I/F, so the
     step is ``scale_factor`` DN on both kinds of frame and the pedestal the
-    calibration subtracts takes part in the quantization as it does on board.
+    calibration subtracts takes part in the quantization as it does on board.  A
+    valid pixel of a calibrated frame that the round trip puts exactly on the
+    marker moves to the next float above it.
 
     Parameters:
         signal: The image, modified in place: DN, or I/F when the context carries a
@@ -92,15 +94,18 @@ def apply_compression_dct(
         pv0, pv1, pu0, pu1 = ctx.protect
         saved = signal[pv0:pv1, pu0:pu1].copy()
     region = signal[: n_bv * block, : n_bu * block]
+    valid = region != ctx.marker_dn
     columns = slice(0, n_bu * block)
     dn = region if ctx.calibration is None else ctx.calibration.to_dn(region, columns=columns)
     blocks = dn.reshape(n_bv, block, n_bu, block)
     coeffs = dctn(blocks, axes=(1, 3), norm='ortho')
     quantized = np.round(coeffs / scale) * scale
     restored = idctn(quantized, axes=(1, 3), norm='ortho').reshape(region.shape)
-    region[:] = (
-        restored if ctx.calibration is None else ctx.calibration.to_if(restored, columns=columns)
-    )
+    if ctx.calibration is None:
+        region[:] = restored
+    else:
+        region[:] = ctx.calibration.to_if(restored, columns=columns)
+        keep_valid_off_marker(region, valid, ctx.marker_dn)
     if ctx.protect is not None and saved is not None:
         pv0, pv1, pu0, pu1 = ctx.protect
         signal[pv0:pv1, pu0:pu1] = saved
@@ -139,15 +144,20 @@ def apply_reseau_scars(
     camera's table (:func:`reseau_positions`), so a mark that sat on a limb or ring
     edge shows a smooth patch there.  A table longer than ``mark_count`` is thinned
     evenly to that many marks.  The truth record counts the discs that cover at least one
-    pixel of the frame.  A mode that does not fire is a no-op.
+    pixel of the frame.  On a calibrated frame a valid pixel that the smoothing puts
+    exactly on the marker (by underflow when the sky lies at the smallest float above the
+    marker, or by the cancellation of signed values) moves to the next float above it.  A
+    mode that does not fire is a no-op.
 
     Parameters:
-        signal: The DN image, modified in place.
+        signal: The image, modified in place: DN, or I/F on a calibrated frame.
         cfg: The resolved mode config (``probability``, ``positions``,
             ``patch_radius_px``, ``mark_count``).
         rng: The mode's seeded generator (for the activation draw).
         ctx: The stage's shared context, which records whether the frame is on its
             camera's raw grid.  There the table's raw columns give the marks' positions.
+            Its calibration is set on a calibrated frame, and the smoothed valid pixels are
+            kept off its marker.
 
     Returns:
         The realized scar geometry for the truth record.
@@ -165,6 +175,8 @@ def apply_reseau_scars(
         points = points[keep]
     size_v, size_u = signal.shape
     smoothed = ndimage.gaussian_filter(signal, sigma=max(1.0, radius / 2.0))
+    if ctx.calibration is not None:
+        keep_valid_off_marker(smoothed, signal != ctx.marker_dn, ctx.marker_dn)
     scarred = 0
     for v, u in points:
         v0, v1 = max(0, int(np.floor(v - radius))), min(size_v, int(np.ceil(v + radius)) + 1)

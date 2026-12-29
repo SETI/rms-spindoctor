@@ -63,6 +63,7 @@ __all__ = [
     'SaturationDn',
     'ShutterOffsetSec',
     'SignalFullScaleFrac',
+    'SkyPattern',
     'StarBroadening',
     'VidiconChain',
     'canonical_filter_elements',
@@ -281,6 +282,45 @@ class RawGrid:
 
 
 @dataclass(frozen=True)
+class SkyPattern:
+    """The large-scale pattern of a vidicon's calibrated dark sky.
+
+    A calibrated frame's dark sky is not flat: its level changes smoothly across the frame,
+    differently on each frame.  A frame drawn with the camera's noise adds a surface of five
+    terms in ``v`` and ``u``, which run from -1 to 1 across the camera's full field along the
+    lines and the samples: ``v``, ``u``, ``(3 v^2 - 1) / 2``, ``(3 u^2 - 1) / 2``, and ``v u``.
+    Each term averages to 0 over the field, so the pattern leaves the frame's level as it is.
+    Each frame draws each term's coefficient from a normal distribution of mean 0 and the
+    term's spread.
+
+    Parameters:
+        line_dn: The spread of the coefficient of ``v``, in raw DN.
+        sample_dn: The spread of the coefficient of ``u``, in raw DN.
+        line_squared_dn: The spread of the coefficient of ``(3 v^2 - 1) / 2``, in raw DN.
+        sample_squared_dn: The spread of the coefficient of ``(3 u^2 - 1) / 2``, in raw DN.
+        line_sample_dn: The spread of the coefficient of ``v u``, in raw DN.
+    """
+
+    __pydantic_config__ = SCHEMA_CONFIG
+
+    line_dn: NonNeg
+    sample_dn: NonNeg
+    line_squared_dn: NonNeg
+    sample_squared_dn: NonNeg
+    line_sample_dn: NonNeg
+
+    def spreads(self) -> tuple[float, float, float, float, float]:
+        """The five spreads, in the order of the terms."""
+        return (
+            self.line_dn,
+            self.sample_dn,
+            self.line_squared_dn,
+            self.sample_squared_dn,
+            self.line_sample_dn,
+        )
+
+
+@dataclass(frozen=True)
 class StarBroadening:
     """The broadening of a bright star's core on a vidicon camera.
 
@@ -311,7 +351,7 @@ class StarBroadening:
 
 @dataclass(frozen=True)
 class VidiconChain:
-    """The DN-domain scale, sky pedestal, and noise of a vidicon's readout.
+    """The DN-domain scale, sky level, and noise of a vidicon's readout.
 
     A signal of 1.0 (a surface of I/F 1.0) deposits the DN scale of the frame's filter,
     ``dn_per_s_per_if[filter]``, raw DN per second of exposure at the reference Sun
@@ -325,11 +365,23 @@ class VidiconChain:
             The table holds ``CLEAR``, the default of a scene that does not set a filter.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
-        calibrated_sky_dn: The calibrated sky pedestal, in raw DN.  The frame's own DN scale
-            (filter, exposure, and Sun distance) turns it into the I/F of a calibrated
-            frame's sky.
+        calibrated_sky_dn: The median calibrated sky level of the camera's frames, in raw DN,
+            zero or above.  The frame's own DN scale (filter, exposure, and Sun distance)
+            turns a level into the I/F of a calibrated frame's sky.
+        calibrated_sky_scatter_dn: The scatter of the level from frame to frame, in raw DN.
+            A frame drawn with the camera's noise takes its level from a normal
+            distribution of this standard deviation about ``calibrated_sky_dn``; any other
+            frame takes ``calibrated_sky_dn``.
+        sky_pattern: The large-scale pattern of the calibrated dark sky, drawn on a frame
+            drawn with the camera's noise.
         read_noise_line_dn: The per-line read noise, in DN.
-        read_noise_pixel_dn: The per-pixel read noise, in DN.
+        read_noise_pixel_dn: The per-pixel read noise, in DN, of a frame at the entry's
+            bias.
+        read_noise_pixel_dn2_per_bias_dn: The rise in per-pixel noise variance, in DN
+            squared, for each DN of a frame's bias above the entry's bias.  The variance
+            falls by the same amount for each DN below.  The bias of a vidicon frame is its
+            raw dark level.  0, the default, keeps the per-pixel noise at
+            ``read_noise_pixel_dn`` at every bias.
         raw_grid: The raw grid on which the camera is read out, or None for a camera whose
             frame is drawn on its product grid alone.
         star_broadening: The broadening of a bright star's core, or None for a camera that
@@ -340,9 +392,12 @@ class VidiconChain:
 
     dn_per_s_per_if: dict[FilterCombination, Positive]
     reference_sun_distance_au: Positive
-    calibrated_sky_dn: Positive
+    calibrated_sky_dn: NonNeg
+    calibrated_sky_scatter_dn: NonNeg
+    sky_pattern: SkyPattern
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
+    read_noise_pixel_dn2_per_bias_dn: NonNeg = 0.0
     raw_grid: RawGrid | None = None
     star_broadening: StarBroadening | None = None
 
@@ -501,7 +556,7 @@ class Detector:
             )
         if self.vidicon is not None and self.calibrated_sky_if is not None:
             raise RuleError(
-                'a detector with a vidicon chain states its sky pedestal in DN as the '
+                'a detector with a vidicon chain states its calibrated sky level in DN as the '
                 "chain's calibrated_sky_dn, so it cannot state calibrated_sky_if",
                 at='calibrated_sky_if',
                 reads=('calibrated_sky_if', 'vidicon'),

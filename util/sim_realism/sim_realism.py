@@ -117,6 +117,7 @@ from spindoctor.sim.instruments.catalog import instrument_entry, realism_cohort_
 from spindoctor.sim.instruments.resolvers import (
     resolve_data_units,
 )
+from spindoctor.support.constants import PIXEL_CENTER_TO_CORNER_PX
 from spindoctor.support.image_class import missing_data_marker
 from spindoctor.support.memory import release_transient_memory
 
@@ -210,6 +211,10 @@ class FrameRecord:
             else None.
         sun_distance_au: The frame's distance from the Sun in AU when its mission's
             label reader gives one, for the matched scene to state; else None.
+        bias_dn: The frame's bias in raw DN when its mission's reader gives one, for the
+            matched scene to state; else None.
+        calibrated_sky_dn: The frame's far-sky level in raw DN when its mission's reader
+            gives one, for the matched scene to state as its sky level; else None.
         lossy_compression: Whether the frame was downlinked with lossy compression,
             which the sim does not draw.  Its sky is left out of the pairing.
         stars: For a star frame, its catalog stars as the twin's scene star
@@ -222,9 +227,12 @@ class FrameRecord:
         limb_width_directions_deg: The directions of the real limb's vertices that gave
             rise widths, which the matched frame's widths are taken near; empty when the
             real frame gave none.
-        light_deg: The in-image direction the light comes from on the real body, as a
-            scene's ``illumination_angle`` gives it, which the matched body is lit from;
-            None when the real frame has no body in view.
+        light_deg: The in-image direction the light comes from on the real body, in
+            degrees (0 from the top of the image, 90 from the right), which the matched body
+            is lit from; None when the real frame has no body in view.
+        body_center_vu: The real body's center in the image as a pixel-corner position,
+            moved by the verified offset.  The matched body is placed there.  None when the
+            real frame has no body in view.
         saturation_measured: Whether the real frame's saturated fraction is measured, which
             it is not on a calibrated product or a bias-subtracted one whose bias is
             unrecorded; the matched frame's is then left out too.
@@ -247,11 +255,14 @@ class FrameRecord:
     quantization: str | None = None
     lossy_compression: bool = False
     sun_distance_au: float | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
     stars: list[dict[str, Any]] | None = None
     sky_counts: dict[str, Any] | None = None
     limb_directions_deg: tuple[float, ...] | None = None
     limb_width_directions_deg: tuple[float, ...] = ()
     light_deg: float | None = None
+    body_center_vu: tuple[float, float] | None = None
     saturation_measured: bool = True
 
 
@@ -355,10 +366,17 @@ def _load_real_obs(sidecar: Sidecar) -> ObsSnapshotInst:
 
 
 def discover_cohort() -> dict[str, list[Sidecar]]:
-    """Group the image library's sidecars by matched sim instrument."""
+    """Group the sidecars of the library and its realism-only set by matched sim instrument.
+
+    A frame tagged ``titan`` is left out: the matched scene draws a hard-limbed body, and
+    the production body model leaves Titan out, so the match has no haze-aware scene to
+    compare it with.
+    """
     cohort: dict[str, list[Sidecar]] = {}
-    for path in LibraryRoot().discover_sidecar_paths():
+    for path in LibraryRoot().discover_all_sidecar_paths():
         sidecar = load_sidecar(path)
+        if 'titan' in sidecar.scene_tags:
+            continue
         instrument = INSTRUMENT_FOR.get((sidecar.mission, sidecar.spacecraft, sidecar.camera))
         if instrument is not None:
             cohort.setdefault(instrument, []).append(sidecar)
@@ -405,6 +423,7 @@ def _frame_samples_real(
     clipped = data >= saturation if np.isfinite(saturation) else None
     reader = frame_settings_reader(sidecar.mission)
     silhouette_radii_km: Mapping[str, tuple[float, float, float]] = {}
+    sky_if: float | None = None
     if reader is not None:
         # Matching content, not tuning: the sim renders the frame's own filter
         # throughput, gain state, and downlink table, so its DN-to-I/F scale
@@ -423,6 +442,9 @@ def _frame_samples_real(
         record.quantization = settings.quantization
         record.lossy_compression = settings.lossy_compression
         record.sun_distance_au = settings.sun_distance_au
+        record.bias_dn = settings.bias_dn
+        record.calibrated_sky_dn = settings.calibrated_sky_dn
+        sky_if = settings.calibrated_sky_if
         silhouette_radii_km = settings.silhouette_radii_km
         # A bias-subtracted product clips at the camera's full scale less that bias.
         saturation = saturation_level(instrument, bias_subtracted_dn=settings.bias_subtracted_dn)
@@ -449,6 +471,9 @@ def _frame_samples_real(
             gain_state=record.gain_state,
             quantization=record.quantization,
             sun_distance_au=record.sun_distance_au,
+            bias_dn=record.bias_dn,
+            calibrated_sky_dn=record.calibrated_sky_dn,
+            calibrated_sky_if=sky_if,
         )
         collect_real_discs(study, obs, frame, backplane=backplane, clipped=clipped)
     if scene_class in STAR_CLASSES:
@@ -473,6 +498,7 @@ def _frame_samples_real(
             calibrated=calibrated,
             clipped=clipped,
             hidden=bodies.hidden,
+            sky_if=0.0 if sky_if is None else sky_if,
         )
         if body is not None:
             record.diameter_px = body.diameter_px
@@ -483,6 +509,11 @@ def _frame_samples_real(
         selection = None if body is None else bodies.limb_selection(body.name)
         if selection is not None:
             record.light_deg = selection.orientation.light_deg
+            center_v, center_u = selection.orientation.center_vu
+            record.body_center_vu = (
+                center_v + PIXEL_CENTER_TO_CORNER_PX,
+                center_u + PIXEL_CENTER_TO_CORNER_PX,
+            )
         features_real = extract_feature_samples(
             image,
             features,
@@ -515,11 +546,14 @@ def _matched_scene_for_record(record: FrameRecord) -> dict[str, Any]:
         phase_angle_deg=record.phase_angle_deg,
         normal_albedo=record.normal_albedo,
         illumination_deg=0.0 if record.light_deg is None else record.light_deg,
+        body_center_vu=record.body_center_vu,
         body_name=record.body_name,
         filter_name=record.filter_name,
         gain_state=record.gain_state,
         quantization=record.quantization,
         sun_distance_au=record.sun_distance_au,
+        bias_dn=record.bias_dn,
+        calibrated_sky_dn=record.calibrated_sky_dn,
         stars=record.stars,
         sky_counts=record.sky_counts,
     )

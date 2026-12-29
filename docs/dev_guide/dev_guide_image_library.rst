@@ -44,9 +44,21 @@ The directory tree IS the registry — there is no ``manifest.yaml``::
        ring_only_curved/
          N1601122100_1.yaml
        ...
+     realism_only/
+       star_dominated/
+         C1737336_GEOMED.yaml
+       ...
 
 Adding a sidecar to the right scene-class directory enrolls it in CI
-automatically; removing a sidecar stops its tests. The set of
+automatically; removing a sidecar stops its tests.
+
+The ``realism_only/`` tree holds verified frames read only by the realism tools. The
+realism match, the sky-count fit, and the filter survey read both trees, and the
+per-image regression test navigates only ``images/``. A frame goes there when it adds
+statistics to the realism match without adding a navigation case to the regression suite,
+such as a second frame of the same star field at a similar exposure. Its sidecar has the
+same schema and the same scene-class directories, and the structural-invariants test
+checks both trees. The set of
 scene-class subdirectories is checked against the master list in
 :data:`tests.integration.sidecar.DECLARED_SCENE_CLASSES`, so
 typos like ``body_overflow`` vs ``body_partial_overflow`` fail loudly

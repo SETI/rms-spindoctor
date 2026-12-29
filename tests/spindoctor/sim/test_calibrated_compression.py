@@ -21,7 +21,7 @@ from tests.spindoctor.sim.scenes import (
 
 from spindoctor.nav_orchestrator import NavOrchestrator
 from spindoctor.obs.obs_inst_sim import ObsSim
-from spindoctor.sim.render.detector.params import calibration_map
+from spindoctor.sim.render.detector.params import CalibrationMap, calibration_map
 from spindoctor.sim.render.driver import render_scene
 from spindoctor.sim.render.stages import RenderGrid, SimFrame
 from spindoctor.sim.render.telemetry.artifacts import apply_compression_dct
@@ -114,6 +114,16 @@ def test_the_codec_compresses_a_calibrated_frame_in_its_transmitted_dn() -> None
         telemetry_context(protect=None, calibration=calibration),
     )
     np.testing.assert_allclose(from_if, calibration.to_if(from_dn), rtol=0.0, atol=1e-12)
+
+
+def test_the_codec_keeps_a_calibrated_sky_off_the_marker() -> None:
+    """A sky the round trip puts on exactly 0 I/F moves to the next float above it."""
+    calibration = CalibrationMap(dn_per_if=10.0, bias_dn=19.0, dark_dn=0.0, sky_if=0.0)
+    signal = np.full((16, 16), float(np.nextafter(0.0, np.inf)))
+    cfg = {'probability': 1.0, 'scale_factor': 8.0, 'block': 8}
+    context = telemetry_context(protect=None, calibration=calibration)
+    apply_compression_dct(signal, cfg, np.random.default_rng(0), context)
+    assert int((signal == 0.0).sum()) == 0
 
 
 def test_the_telemetry_stage_calibrates_each_column_by_its_own_open_time() -> None:

@@ -6,11 +6,11 @@ optional opposition-surge factor.  A body that leaves the law out shades with
 :data:`~spindoctor.sim.scene.truth_body.DEFAULT_PHOTOMETRIC_LAW`, lunar-Lambert with
 McEwen's blend.  Real Cassini frames of Saturn's icy moons follow that law: over 27
 discs at phases from 1.5 to 136 degrees, the blend fitted to each real disc differs from
-McEwen's curve by an rms of 0.15 and a mean under 0.001, and the law reproduces both the
-brightness across the disc and the position of the limb's brightness gradient peak.  A
-Lambert disc is too dark toward the sunlit limb at low phase: on discs under 100 px
-across below 60 degrees, its gradient peak sits 0.53 px inside the silhouette, where the
-real limbs' sits 0.06 px inside and the default law's 0.01 px.
+McEwen's curve by an rms of 0.15 and a mean of +0.003, and the law reproduces the
+brightness across the disc.  A Lambert disc is too dark toward the sunlit limb at low
+phase: on the two discs under 100 px across below 60 degrees, its gradient peak sits
+0.48 px inside the silhouette, where the real limbs' sits 0.04 px outside and the
+default law's 0.01 px outside.
 
 The law is a truth key: the navigator's predicted-body model always shades with
 Lambert (:func:`spindoctor.sim.shared.ellipsoid.lambert_from_normals`), so a scene
@@ -83,7 +83,6 @@ curve coefficient.
 import math
 from collections.abc import Callable
 from functools import lru_cache
-from typing import cast
 
 import numpy as np
 
@@ -159,7 +158,8 @@ def incidence_cosines(
         # Scalar normals, or normals of mixed types: the plain expression, which keeps
         # their type.  With a float32 v and u and a float64 z, it rounds v's and u's
         # terms and their sum in float32, which a sum built in float64 would not.
-        return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+        cosines: NDArrayFloatType = normal_v * illum_v + normal_u * illum_u + normal_z * illum_z
+        return cosines
     # v * illum_v + u * illum_u + z * illum_z, summed in place in that order, which
     # gives the same bits, shape, and type as the plain expression with two fewer
     # temporaries.
@@ -269,7 +269,7 @@ def _lommel_seeliger(mu0: NDArrayFloatType, mu: NDArrayFloatType) -> NDArrayFloa
     with np.errstate(divide='ignore', invalid='ignore'):
         np.divide(value, denominator, out=value)
     np.copyto(value, 0.0, where=np.logical_not(np.greater(denominator, 0.0)))
-    return cast(NDArrayFloatType, np.nan_to_num(value, copy=False, nan=0.0))
+    return np.nan_to_num(value, copy=False, nan=0.0)
 
 
 def lunar_lambert_blend(phase_angle: float) -> float:
