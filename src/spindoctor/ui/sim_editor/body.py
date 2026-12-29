@@ -67,7 +67,7 @@ from spindoctor.sim.scene.idealized import (
     frame_rad_per_px,
 )
 from spindoctor.sim.scene.rules_body import check_body_names_unique
-from spindoctor.sim.scene.truth import Scene, scene_readout
+from spindoctor.sim.scene.truth import Scene, drawn_body, scene_readout
 from spindoctor.sim.scene.truth_atmosphere import HAZE_MODEL_KEYS
 from spindoctor.sim.scene.truth_body import (
     DEFAULT_PHOTOMETRIC_LAW,
@@ -88,6 +88,7 @@ __all__ = [
     'body_unavailable',
     'new_body_semi_axes_km',
     'new_transit_entry',
+    'ring_planet_unavailable',
 ]
 
 #: Each sub-panel's title and the body keys whose controls it holds.
@@ -168,6 +169,10 @@ _MESH_ONLY_KEYS = (
 _ELLIPSOID_ONLY_KEYS = MESH_UNSUPPORTED_KEYS
 _MESH_REASON = 'A polyhedral_mesh body does not use this key.'
 _ELLIPSOID_REASON = 'An ellipsoid body does not use this key.'
+_RING_PLANET_REASON = (
+    'A perspective scene draws its ring planet with the rotation that puts its pole on the '
+    'ring pole.'
+)
 # The keys of the scene's bodies whose controls hold names.
 _NAME_PATHS = ('name', 'nav_override.name')
 
@@ -247,6 +252,9 @@ def body_effective_values(scene: Mapping[str, Any], index: int) -> dict[str, Any
         'center_u': typed.size_u / 2.0,
         'limb_roughness_rms': body.limb_roughness(),
     }
+    drawn = drawn_body(typed, index)
+    if drawn is not body:
+        values['rotation_z'] = drawn.rotation_z
     law, minnaert_k, normal_albedo = _rendered_photometry(typed, index)
     if body.effective_shape_model() != 'polyhedral_mesh':
         values['photometric_law'], values['minnaert_k'] = law, minnaert_k
@@ -395,6 +403,35 @@ def body_unavailable(body: Mapping[str, Any]) -> dict[str, str]:
         for prefix in ('', 'nav_override.'):
             _reasons(reasons, BODY_SHAPE_KEYS, unnamed, prefix=prefix)
     return reasons
+
+
+def ring_planet_unavailable(scene: Mapping[str, Any], index: int) -> dict[str, str]:
+    """Why a perspective scene's ring planet does not use its ``rotation_z``.
+
+    The planet is drawn with the rotation that puts its pole on the ring pole
+    (:func:`~spindoctor.sim.scene.truth.drawn_body`).
+
+    Parameters:
+        scene: A scene mapping, which validation may refuse.
+        index: The body's position in the scene's ``bodies`` list.
+
+    Returns:
+        The reason keyed by ``rotation_z`` when the body is the ring planet of a perspective
+        scene; else empty.
+    """
+    ring_system = scene.get('ring_system')
+    bodies = scene.get('bodies') or []
+    body = bodies[index] if index < len(bodies) else None
+    if (
+        scene.get('camera_projection') != 'perspective'
+        or not isinstance(ring_system, Mapping)
+        or not isinstance(body, Mapping)
+        or not isinstance(ring_system.get('planet'), str)
+        or not isinstance(body.get('name'), str)
+        or body['name'].upper() != ring_system['planet'].upper()
+    ):
+        return {}
+    return {'rotation_z': _RING_PLANET_REASON}
 
 
 class BodyPanel:
@@ -554,7 +591,10 @@ class BodyPanel:
 
     def _show_unused(self) -> None:
         """Gray out each key that the body does not use, and tie the crater radii."""
-        reasons = body_unavailable(self.block())
+        reasons = {
+            **ring_planet_unavailable(self._scene(), self.index),
+            **body_unavailable(self.block()),
+        }
         for controls in self.groups.values():
             paths = controls.all_rows()
             controls.show_unavailable(
