@@ -84,7 +84,7 @@ from spindoctor.sim.render.detector.vidicon import add_residual_image, apply_bea
 from spindoctor.sim.render.feature_loci import dilated_pixels, extract_feature_loci
 from spindoctor.sim.render.stages import SimFrame
 from spindoctor.sim.seeds import derive_effect_seed
-from spindoctor.support.types import NDArrayFloatType, NDArrayIntType
+from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType, NDArrayIntType
 
 __all__ = [
     'EXPOSURE_REF_READERS',
@@ -93,6 +93,7 @@ __all__ = [
     'DetectorContext',
     'apply_detector',
     'keep_off_marker',
+    'keep_valid_off_marker',
 ]
 
 # The noise keys the calibration inverse reads, on either chain, for a calibrated frame.
@@ -719,6 +720,21 @@ def keep_off_marker(values: NDArrayFloatType, marker: float) -> None:
     if np.isnan(marker):
         return
     values[values == marker] = np.nextafter(marker, np.inf)
+
+
+def keep_valid_off_marker(values: NDArrayFloatType, valid: NDArrayBoolType, marker: float) -> None:
+    """Move every valid value exactly on a numeric marker to the next float above it.
+
+    A value outside ``valid`` may hold the marker as lost data and is left alone.
+
+    Parameters:
+        values: The calibrated values, modified in place.
+        valid: Which values are valid pixels, of the shape of ``values``.
+        marker: The frame's missing-data marker, possibly NaN.
+    """
+    kept = values[valid]
+    keep_off_marker(kept, marker)
+    values[valid] = kept
 
 
 def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> None:

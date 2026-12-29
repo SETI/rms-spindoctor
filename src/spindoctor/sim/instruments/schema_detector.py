@@ -311,7 +311,7 @@ class StarBroadening:
 
 @dataclass(frozen=True)
 class VidiconChain:
-    """The DN-domain scale, sky pedestal, and noise of a vidicon's readout.
+    """The DN-domain scale, sky level, and noise of a vidicon's readout.
 
     A signal of 1.0 (a surface of I/F 1.0) deposits the DN scale of the frame's filter,
     ``dn_per_s_per_if[filter]``, raw DN per second of exposure at the reference Sun
@@ -325,9 +325,9 @@ class VidiconChain:
             The table holds ``CLEAR``, the default of a scene that does not set a filter.
         reference_sun_distance_au: The Sun distance, in AU, at which ``dn_per_s_per_if``
             holds.
-        calibrated_sky_dn: The calibrated sky pedestal, in raw DN.  The frame's own DN scale
-            (filter, exposure, and Sun distance) turns it into the I/F of a calibrated
-            frame's sky.
+        calibrated_sky_dn: The calibrated sky level, in raw DN, zero or above.  The frame's
+            own DN scale (filter, exposure, and Sun distance) turns it into the I/F of a
+            calibrated frame's sky.
         read_noise_line_dn: The per-line read noise, in DN.
         read_noise_pixel_dn: The per-pixel read noise, in DN.
         raw_grid: The raw grid on which the camera is read out, or None for a camera whose
@@ -340,7 +340,7 @@ class VidiconChain:
 
     dn_per_s_per_if: dict[FilterCombination, Positive]
     reference_sun_distance_au: Positive
-    calibrated_sky_dn: Positive
+    calibrated_sky_dn: NonNeg
     read_noise_line_dn: ReadNoiseLineDn
     read_noise_pixel_dn: ReadNoisePixelDn
     raw_grid: RawGrid | None = None
@@ -501,7 +501,7 @@ class Detector:
             )
         if self.vidicon is not None and self.calibrated_sky_if is not None:
             raise RuleError(
-                'a detector with a vidicon chain states its sky pedestal in DN as the '
+                'a detector with a vidicon chain states its calibrated sky level in DN as the '
                 "chain's calibrated_sky_dn, so it cannot state calibrated_sky_if",
                 at='calibrated_sky_if',
                 reads=('calibrated_sky_if', 'vidicon'),

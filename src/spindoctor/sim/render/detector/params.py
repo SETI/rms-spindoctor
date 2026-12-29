@@ -972,10 +972,10 @@ def _calibrated_sky_if(
 ) -> float:
     """The calibrated sky residual of a frame, in I/F.
 
-    A camera whose vidicon chain states a sky pedestal in DN reads that pedestal through
-    the frame's own DN scale, which carries the filter, the exposure, and the Sun distance,
-    so the pedestal is the same number of DN on every frame.  Any other camera states the
-    residual in I/F.
+    A camera whose vidicon chain states a calibrated sky level in DN reads that level
+    through the frame's own DN scale, which carries the filter, the exposure, and the Sun
+    distance, so the level is the same number of DN on every frame.  Any other camera states
+    the residual in I/F.
 
     Parameters:
         chain: The fields :func:`_resolve_signal_chain` resolved.

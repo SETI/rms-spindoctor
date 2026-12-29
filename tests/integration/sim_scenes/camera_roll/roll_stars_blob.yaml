@@ -46,7 +46,7 @@ offset_rotation_deg: -1.37
 # 2101 to 2808).  On 21 draws the star techniques land within 0.06 px: StarUniqueMatchNav
 # within 0.036 px, StarRefineNav within 0.058 px, and StarFieldFromCatalogNav within
 # 0.014 px.  On those draws the converted blob lands 0.82 to 0.83 px off and the fused
-# answer 0.38 to 0.40 px off, 1.9 to 2.0 of its reported sigmas.  On three draws,
+# answer 0.37 to 0.40 px off, 1.85 to 1.96 of its reported sigmas.  On three draws,
 # random_seed 1313 and noise_seed 2404 and 2707, the converted blob lands 2.65 px off and
 # the fused answer 1.22 px off, 6.1 to 6.2 sigmas.  Those draws are listed as outliers of the
 # fused and blob rows: each tolerance is measured over the other 21 draws and each outlier
@@ -58,14 +58,14 @@ expected:
   confidence_tier: medium
   techniques:
     fused:
-      tolerance: {error_px: 0.378, worst_px: 0.401, spread_px: 0.025, margin_px: 0.09}
+      tolerance: {error_px: 0.369, worst_px: 0.404, spread_px: 0.036, margin_px: 0.09}
       outliers:
         - random_seed: 1313
-          known_error: {smallest: 1.224, largest: 1.224, margin: 0.05, low: 1.174, high: 1.274}
+          known_error: {smallest: 1.223, largest: 1.223, margin: 0.05, low: 1.173, high: 1.274}
         - noise_seed: 2404
-          known_error: {smallest: 1.220, largest: 1.220, margin: 0.05, low: 1.170, high: 1.270}
+          known_error: {smallest: 1.219, largest: 1.219, margin: 0.05, low: 1.169, high: 1.270}
         - noise_seed: 2707
-          known_error: {smallest: 1.222, largest: 1.222, margin: 0.05, low: 1.172, high: 1.272}
+          known_error: {smallest: 1.222, largest: 1.222, margin: 0.05, low: 1.171, high: 1.272}
     BodyBlobNav:
       tolerance: {error_px: 0.823, worst_px: 0.832, spread_px: 0.012, margin_px: 0.17}
       outliers:

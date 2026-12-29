@@ -1043,7 +1043,8 @@ most the I/F ceiling. A garbled line and a uniform spike draw anywhere in the AD
 The codec doesn't clip what it rebuilds, so a saturated block can come back above the
 word, but a garbled line or a uniform spike drawn after it stays inside the word. A
 calibrated value that lands exactly on the 0 I/F marker moves to the next float above
-it, as the calibration inverse does.
+it, as the calibration inverse does. The same holds for a valid pixel that ``despike``
+or the ``reseau_scars`` smoothing puts on the marker.
 
 The inverse subtracts the bias and dark pedestals, which would put a noise-free
 dark sky at exactly 0 I/F, the marker. A real calibrated product's dark sky keeps
@@ -1054,8 +1055,8 @@ The value is ``calibrated_sky_if`` in the instrument entry's ``detector`` block.
 the entry sets none, as when a scene pins a raw camera to ``calibrated_if``, the
 generic entry's value applies. The generic value is the Cassini CALIB cameras'
 value. A camera whose ``vidicon`` block has ``calibrated_sky_dn`` (the Voyager cameras)
-gives the residual in raw DN instead. The inverse divides it by the frame's own DN per
-unit I/F, so the pedestal is the same number of DN at every filter, exposure, and Sun
+gives a calibrated sky level in raw DN instead. The inverse divides it by the frame's own
+DN per unit I/F, so the level is the same number of DN at every filter, exposure, and Sun
 distance. Each camera's value, and the real sky measurements behind it, are on its
 instrument page: the Voyager page for the ``vgiss`` cameras and the Cassini page for the
 CALIB cameras.
@@ -1973,8 +1974,8 @@ The keys of an entry, all directly under the instrument's top-level key:
          filters.
        * ``reference_sun_distance_au``, the distance at which ``dn_per_s_per_if`` is
          stated.
-       * ``calibrated_sky_dn``, the sky pedestal in raw DN, stated by a ``vidicon`` entry
-         in place of ``calibrated_sky_if``.
+       * ``calibrated_sky_dn``, the calibrated sky level in raw DN, 0 or above, stated by
+         a ``vidicon`` entry in place of ``calibrated_sky_if``.
        * ``star_broadening``, optional: the broadening of a bright star's core, drawn
          with the star's light kept. It holds ``linear_peak_dn_per_s_vmag0`` (the peak a
          magnitude-0 star would have per second through the clear filter if it kept the
@@ -2682,21 +2683,26 @@ other twelve:
 - In ``roll_blob_only``, the moon is of the highly irregular shape class and resolved, so
   the production body model withholds its limb, terminator, and disc and emits the blob
   alone. Its limb uncertainty of 8.16 px would also exceed the 3 px that the emission rule
-  allows. No technique fits the roll. The fused answer is the blob's, stated
-  with the roll left at 0, and it lands 7.09 to 7.10 px off as a low-confidence success
-  that is 1.49 times its reported sigma.
-- In ``roll_disc``, the limb fit reports a roll 0.47 to 0.50 degrees short of the planted
-  one, with a sigma of 1.8 degrees. The disc correlation and the blob fit do not report
-  an angle, so their shifts are stated with that short roll, and the fused answer lands
-  2.33 to 2.51 px off as a medium-confidence success, 2.46 to 2.65 times its reported
-  sigma.
+  allows. No technique fits the roll. The fused answer is the blob's, stated with the
+  roll taken as 0 and the camera's limit as its uncertainty. It lands 7.09 to 7.10 px off,
+  0.31 times its reported sigma, as a success in the low confidence tier.
+- In ``roll_disc``, the limb fit reports a roll 0.57 degrees short of the planted one,
+  with a sigma of 2.7 degrees. The disc correlation and the blob fit do not report an
+  angle, so their shifts are stated with that short roll. Each also carries the roll's
+  sigma times the moon's distance from the boresight, 304 px. The fused answer lands 2.78
+  to 2.89 px off, 0.62 to 0.63 times its reported sigma. It is a success with a
+  confidence of 0.99, in the low tier because its sigma is above the medium tier's
+  limit.
 - In ``roll_limb_terminator``, the elongated moon's limb uncertainty is 5.0 px, so its limb
   is withheld, and the limb fit runs on the crescent of the large moon instead. Both
   moons are lit by the scene's one Sun, at 90 degrees illumination and 90 degrees phase.
-  The frame is a low-confidence success on all 24 draws, with a confidence of 0.58. The
-  limb fit, which carries the fused answer, lands 11.57 to 11.71 px off with a roll near
-  0. The blob lands 12.20 to 12.25 px off, and the terminator fit is flagged spurious on
-  every draw and lands 2.9 to 63.9 px off.
+  The crescent is an arc of a near circle, so the limb fit leaves its angle out, and no
+  technique measures the roll. The limb fit lands 11.74 to 11.77 px off and the blob
+  12.15 to 12.20 px off, each stated with the roll taken as 0 and the camera's limit as
+  its uncertainty. The terminator fit is flagged spurious on every draw and lands 2.9 to
+  63.9 px off. The fused answer lands 17.27 to 17.36 px off, 1.08 times its reported
+  sigma. The frame is a success on all 24 draws, with a confidence of 0.99, in the low
+  tier because its sigma is above the medium tier's limit.
 
 Pinning bare ``status: success`` on such a scene would quietly freeze the wrong
 answer as correct behavior. So the scene also declares the known error in one of two
@@ -3580,29 +3586,36 @@ brightness-versus-phase surge signature. Because the navigator always shades
 Lambert, every other law, the default included, and any surge move the terminator
 and the limb-darkening profile by a known amount.
 
-The default is lunar-Lambert because the discs of real airless icy moons follow it. On
-real frames of Saturn's mid-sized moons the photometric-law study (see
-:ref:`sim-realism-law-study`) fits each disc's own blend ``L``. McEwen's curve differs
-from the fitted values by an rms of 0.15, with a mean difference under 0.001, over 27
-discs from 1.5 to 136 degrees phase. Twins of those discs under the default law
-reproduce how the brightness falls across them, measured by Minnaert's exponent, to a
-median of 0.03 below 60 degrees phase and 0.05 from 60 to 120 degrees. A Lommel-Seeliger
-twin misses by 0.13 and 0.22, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose
-exponent follows the real discs' own trend with phase does about as well as the default,
-0.02 and 0.06, which the study cannot tell apart from it. The default also puts each
-limb's steepest brightness fall where the real limbs put it. On the discs under 100 px
-across below 60 degrees phase, the real limbs put it 0.04 px outside the silhouette and
-the default law 0.01 px outside, where the Lambert law puts it 0.54 px inside. Above
-about 104 degrees the blend reaches 0 and the default is Lambert's.
+The default is lunar-Lambert because the discs of real airless icy moons follow it. The
+photometric-law study (see :ref:`sim-realism-law-study`) fits each real disc's own blend
+``L``, on 27 Cassini discs of Saturn's mid-sized moons and 10 Voyager discs, from 1.5 to
+136 degrees phase. The fitted blends differ from McEwen's curve by an rms of 0.15 and a
+mean of +0.003 over the 27 Cassini discs. Over all 37 discs they differ by an rms of 0.22
+and a mean of +0.022. Twins of those discs under the default law reproduce how the
+brightness falls across them, measured by Minnaert's exponent, to a median of 0.04 below
+60 degrees phase and 0.06 from 60 to 120 degrees. A Lommel-Seeliger twin misses by 0.12
+and 0.20, and a Lambert twin by 0.33 and 0.12. A Minnaert twin whose exponent follows the
+real discs' own trend with phase does about as well as the default, 0.04 and 0.06, which
+the study cannot tell apart from it. The default misses the Voyager discs of Triton and
+Callisto by more than the Saturnian discs: medians of 0.20 and 0.14.
+
+On the two limbs under 100 px across below 60 degrees phase, too few for a verdict, the
+real limbs put the steepest brightness fall 0.04 px outside the silhouette, the default
+law 0.01 px outside, and the Lambert law 0.48 px inside. On the discs over 400 px across
+below 60 degrees, every law lies within the band of 0.85 px. On the six limbs of 100 to
+400 px below 60 degrees phase no law reaches the real median of +0.79 px, and the
+default's is +0.15 px. Above about 104 degrees the blend reaches 0 and the default is
+Lambert's.
 
 The study reads calibrated frames only, because its albedo and its fits need each pixel
 in I/F, and it leaves out moons under 10 px across. So only the cameras whose cohort
 frames meet both conditions back the choice of law. Each instrument chapter of this
 guide (:doc:`instruments/instruments`) says whether its camera's frames enter the study,
 and so whether the body statistics (the limb peak, the rise width, the disc profile, and
-the law) are checked for that camera. The default law is also untested on surfaces unlike the Saturnian icy moons, such as
-volcanic or rocky and icy ones. The one dark surface the study measures is Iapetus's
-dark terrain, on one frame, and it follows the default (see
+the law) are checked for that camera. The default law's tests on surfaces unlike the
+Saturnian icy moons rest on few discs: Io's volcanic surface on one, and the rocky and
+icy Ganymede and Callisto on three and two. The one dark surface measured on a Cassini
+frame is Iapetus's dark terrain, on one frame, and it follows the default (see
 :ref:`sim-realism-law-study`).
 
 At zero phase the default law is Lommel-Seeliger's, 1 wherever the surface faces, so
@@ -8153,7 +8166,11 @@ instrument, on seven figures of merit:
    brightened sky counts as dark sky and is compared with the matched frame's
    dark sky.  Above it, the brightened sky drops out with the content.  The
    Cassini instrument page (:doc:`instruments/cassini_iss`) gives the CALIB
-   cameras' ceiling and the real patch levels it was chosen from.
+   cameras' ceiling and the real patch levels it was chosen from, and the Voyager
+   instrument page (:doc:`instruments/voyager_iss`) gives each Voyager camera's.
+   A Voyager entry states its sky level in raw DN (``calibrated_sky_dn``) and
+   leaves ``calibrated_sky_if`` unset, so the test adds a Voyager camera's ceiling
+   to the generic entry's residual.
 
    If a camera's entry doesn't set a ceiling, its patches aren't tested, and
    every sky patch of both frames enters the sky statistics.  A camera whose
@@ -8700,7 +8717,7 @@ The committed summary of the realism match is the *record*.  Each run of the mat
 rewrites it, at ``util/sim_realism/realism_results/realism_summary.json``, and a run
 worth keeping is committed.  No test reads it, and CI does not run the match, because
 the match needs the image library's holdings, SPICE kernels, and star catalogs, and
-takes about an hour.  The record is where the simulator report's numbers come from.
+takes about two hours.  The record is where the simulator report's numbers come from.
 
 The summary records the code that made it.  ``code_commit`` is the commit checked
 out, and ``code_dirty`` says whether tracked files differed from that commit.  Both
@@ -9223,10 +9240,13 @@ exponent and not judged.
 and its fits need each pixel in I/F, and it leaves out moons under 10 px across.  Each
 instrument chapter of this guide (:doc:`instruments/instruments`) says whether its
 camera's frames enter the study, and so whether the body statistics (the limb peak, the
-rise width, the disc profile, and the law) are checked for that camera.  The default law is also untested on surfaces unlike the Saturnian icy moons,
-such as volcanic or rocky and icy ones; the one dark surface the study measures is
-Iapetus's dark terrain, on one frame.  The cohort does not hold a resolved frame of the
-Jovian moons, the Uranian and Neptunian moons, Charon, Phoebe, Janus, Helene, Telesto,
+rise width, the disc profile, and the law) are checked for that camera.  The default
+law's tests on surfaces unlike the Saturnian icy moons rest on few discs: Io's volcanic
+surface on one disc, and the rocky and icy Ganymede and Callisto on three and two.  The
+one dark surface measured by the study on a Cassini frame is Iapetus's dark terrain, on
+one frame.  The study measures four of the Jovian moons (Io, Europa, Ganymede, and
+Callisto) and Triton, on Voyager frames.  It does not measure any other moon of Jupiter,
+any moon of Uranus, any other moon of Neptune, or Charon, Phoebe, Janus, Helene, Telesto,
 or Daphnis.
 
 **Running the study for other bodies.**  The study measures every moon in view in every
@@ -9252,22 +9272,26 @@ the study's figures to ``docs/simulator_report/_figures/`` and its ``law_study``
 to the record.  The unit tests of the study's helpers are in
 ``util/sim_realism/tests/test_sim_realism_laws.py``.
 
-**What the study finds.**  On 2026-11-28 the study measured 27 discs on 23 frames
-between 1.5 and 136 degrees phase: 7 of Dione, 6 of Tethys, 5 of Mimas, 4 of Rhea, 3 of
-Enceladus, and Iapetus's dark terrain and its bright terrain once each.  It left out 93
-moons in view: 70 under 10 px across, 9 of irregular shape (Epimetheus, Hyperion,
-Pandora, and Prometheus), 5 whose shape is not known (Atlas, Calypso, and Pan), 3 whose
-disc is clipped, 4 Iapetus terrain caps that are not lit on the side in view, a Dione of
-which 18% of the lit disc lies in the frame, and a Mimas with 82 lit pixels clear of the
-limb and the terminator.
-The real discs' Minnaert exponent rises with phase, from 0.55 at 1.5 degrees to 0.97 at
-117 degrees, and the line the Minnaert twins take is ``k = 0.605 + 0.00272 a`` in phase
-``a`` in degrees.  The blend fitted to each disc follows McEwen's curve with an rms
-difference of 0.15 and a mean difference under 0.001.  Above 104 degrees, where
-McEwen's blend is 0, all five discs fit a blend between 0.02 and 0.13.
+**What the study finds.**  The record's run measured 37 discs on 33 frames between 1.5 and
+136 degrees phase: 7 of Dione, 6 of Tethys, 6 of Mimas, 4 of Rhea, 3 of Enceladus, 3 of
+Ganymede, 2 of Callisto, 2 of Triton, Iapetus's dark terrain and its bright terrain once
+each, and one each of Io and Europa.  Of these, 27 are on Cassini frames and 10 on Voyager
+frames (3 each from the two wide-angle cameras and 2 each from the two narrow-angle
+cameras).  It left out 93 moons in view: 70 under 10 px across, 9 of irregular shape
+(Epimetheus, Hyperion, Pandora, and Prometheus), 5 whose shape is not known (Atlas,
+Calypso, and Pan), 3 whose disc is clipped, 4 Iapetus terrain caps that are not lit on the
+side in view, a Dione of which 18% of the lit disc lies in the frame, and a Mimas with 82
+lit pixels clear of the limb and the terminator.  The real discs' Minnaert exponent rises
+with phase on the whole and runs from 0.46, on a Ganymede at 20 degrees, to 1.10, on
+Iapetus's bright terrain at 81 degrees.  The Minnaert twins take their exponent from the
+line ``k = 0.589 + 0.00284 a``, in phase ``a`` in degrees.  The blend fitted to each disc
+differs from McEwen's curve by an rms of 0.22 and a mean of +0.022 over all 37 discs.  The
+27 Cassini discs alone differ by an rms of 0.15 and a mean of +0.003, and the 10 Voyager
+discs by an rms of 0.34 and a mean of +0.074.  Above 104 degrees, where McEwen's blend is
+0, all six discs fit a blend between 0.02 and 0.13.
 
 Each law's median distance of its twins' exponent from the real one, and its median
-profile residual, by phase bin (12, 13, and 2 discs):
+profile residual, by phase bin (19, 16, and 2 discs):
 
 .. list-table::
    :header-rows: 1
@@ -9281,99 +9305,106 @@ profile residual, by phase bin (12, 13, and 2 discs):
      - above 120, k
      - above 120, profile
    * - Lambert
-     - 0.332
+     - 0.333
      - 0.238
-     - 0.119
-     - 0.093
-     - 0.142
-     - 0.030
+     - 0.117
+     - 0.097
+     - 0.153
+     - 0.085
    * - Lommel-Seeliger
-     - 0.132
-     - 0.075
-     - 0.223
-     - 0.108
-     - 0.052
-     - 0.015
+     - 0.122
+     - 0.101
+     - 0.202
+     - 0.111
+     - 0.086
+     - 0.073
    * - lunar-Lambert (the default)
-     - 0.031
-     - 0.054
-     - 0.054
-     - 0.093
-     - 0.142
-     - 0.030
+     - 0.045
+     - 0.075
+     - 0.060
+     - 0.115
+     - 0.153
+     - 0.085
    * - Minnaert, exponent from the line
-     - 0.020
-     - 0.058
-     - 0.064
-     - 0.110
-     - 0.107
-     - 0.024
+     - 0.040
+     - 0.077
+     - 0.063
+     - 0.111
+     - 0.118
+     - 0.078
 
-In both bins with a comparison the default agrees best with the real discs among the
-laws it separates from.  Below 60 degrees the band is 0.025, and Lambert and
-Lommel-Seeliger separate from the default; at 60 to 120 degrees the band is 0.046, and
-they separate again.  Minnaert's law with the fitted exponent does not separate from the
-default in either bin, so the record claims no order between those two.  Above 120
-degrees the two discs, Mimas at 126 and Tethys at 136 degrees, give no verdict.  There
-the default is Lambert's, and both discs fall more gently than it.  Over the pixels
-their twins also count, their exponents are 0.85 and 0.81, where the Lambert twins fit
-0.98 and 0.97.  Lommel-Seeliger's twin misses the Mimas disc by 0.10 and matches the
-Tethys disc to under 0.001.
+In both bins with a comparison, the default agrees best with the real discs among the laws
+it separates from.  Below 60 degrees the band is 0.025, and Lambert and Lommel-Seeliger
+separate from the default; at 60 to 120 degrees the band is 0.047, and they separate
+again.  Minnaert's law with the fitted exponent does not separate from the default in
+either bin, so the record claims no order between those two.  Above 120 degrees the two
+discs, Mimas at 126 and Tethys at 136 degrees, give no verdict.  There the default is
+Lambert's, and both discs fall more gently than it.  Over the pixels also counted by their
+twins, their exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.
+Lommel-Seeliger's twin misses the Mimas disc by 0.12 and the Tethys disc by 0.05.
 
 Those two crescents show why every fit of a disc reads the same pixels.  The Mimas disc
 is 55 px across, its real fit keeps only 176 pixels, and its twin's sphere does not
 count some of them.  Over all of its counted pixels the real disc fits 0.75, and over
-the pixels its twin also counts, 0.85.  In all, 44 of the study's 108 twins leave
-out some of their real disc's pixels.  Only these two discs' exponents move by more
-than 0.01 when they are fitted again, by +0.10 and -0.03; the clipped twins below move
-theirs by 0.005 to 0.008.
+the pixels its twin also counts, 0.85.  Three discs' exponents move by more than 0.005
+when they are fitted again over the pixels counted by all their twins: Mimas's by +0.10,
+Tethys's at 136 degrees by -0.02, and a Voyager 1 wide-angle Callisto's by -0.03.
 
-Two discs' twins reach the camera's ceiling, both bright moons at low phase.  On the
-Enceladus frame at 21 degrees, of the 50,706 pixels the real fits count, the Lambert
-twin reads 12,057 at the ceiling, the Lommel-Seeliger twin 4,446, the default's 1,193,
-and the Minnaert twin 625.  Each of those twins is clipped by the real disc's test, so
-none of them gives a limb peak.  On the Tethys frame at 17 degrees the Lommel-Seeliger
-twin reads 2,018 of 57,044 pixels at the ceiling.  Every twin of each disc leaves out
-the pixels any one of them reads at the ceiling, so all four Enceladus twins are fitted
-without the Lambert twin's 12,057, and all four Tethys twins without the
-Lommel-Seeliger twin's 2,018.  Over those pixels the real exponents are 0.684 and 0.667,
-against 0.689 and 0.675 over every pixel the real fits count.
+Three discs' twins reach the camera's ceiling, all on Voyager frames.  On the Voyager 2
+narrow-angle Triton frame, of the 54,619 pixels counted by the real fit, the
+Lommel-Seeliger twin reads 1,579 at the ceiling and the Minnaert twin 442.  On the
+Voyager 1 wide-angle Ganymede frame at 54 degrees, of 46,245 pixels, the
+Lommel-Seeliger twin reads 2,190, the Minnaert twin 1,179, and the default's 267.  On the
+Voyager 1 wide-angle Callisto frame at 50 degrees, of 48,384 pixels, every twin reads
+7,458 to 8,838 at the ceiling, the Lambert twin the most.  Seven of these nine twins are
+clipped by the real disc's test and do not give a limb peak.  Triton's Minnaert twin and
+Ganymede's default twin pass the test and give limb peaks of +0.18 and +0.23 px.  Every
+twin of each disc leaves out the pixels read at the ceiling by any one of them.  Without
+those pixels the real exponents are 0.947, 0.686, and 0.512, against 0.947, 0.689, and
+0.539 over every pixel counted by the real fits.
 
-The default law's disc-profile check: on the narrow-angle camera the twins' exponents
-differ from the real ones by a median of -0.017 below 60 degrees (11 discs, band 0.023)
-and +0.040 at 60 to 120 degrees (13 discs, band 0.046), both within their bands, the
-second close to its edge.  No bin lies outside its band.  The two discs above 120 degrees differ by +0.14, without a verdict, and
-the wide-angle camera's one disc by +0.06.
+The default law's disc-profile check: on the Cassini narrow-angle camera the twins'
+exponents differ from the real ones by a median of -0.011 below 60 degrees (11 discs,
+band 0.020) and +0.037 at 60 to 120 degrees (13 discs, band 0.056), both within their
+bands.  The two discs above 120 degrees differ by +0.15, without a verdict, and the
+Cassini wide-angle camera's one disc by +0.02.  On the Voyager cameras the Voyager 1
+wide-angle camera's three discs below 60 degrees differ by +0.065 (band 0.249), within
+the band, and the Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.061
+(band 0.051), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
+Voyager 1 and -0.071 on Voyager 2, are too few for a verdict.
 
-By body, the default's median distance is 0.03 for Mimas and Enceladus, 0.05 for Dione and
-Tethys, and 0.08 for Rhea, where Lommel-Seeliger's is 0.12 and Minnaert's 0.08.  Two of
-Rhea's four discs are small ones at 74 and 92 degrees that fall more gently than their
-twins.  Iapetus's dark terrain, at 58 degrees, follows the default as the icy moons do:
-its exponent is 0.85, and the default's twin misses by 0.04.  Its bright terrain, at 81
-degrees, falls more steeply than any twin: its exponent is 1.10, and the twins miss by
-0.09 (Lambert), 0.21 (the default), 0.27 (Minnaert), and 0.41 (Lommel-Seeliger).  For caps
-of 20 to 50 degrees the bright terrain's exponent stays between 1.06 and 1.10 and the dark
-terrain's between 0.84 and 0.93, so the caps' size does not decide either finding.  One
-frame of each terrain cannot say what law it follows.
+By body, the default's median distance is 0.04 for Mimas and Enceladus, 0.05 for Dione,
+0.06 for Tethys, and 0.07 for Rhea, where Lommel-Seeliger's is 0.13 and Minnaert's 0.06.
+Two of Rhea's four discs are small ones at 74 and 92 degrees that fall more gently than
+their twins.  The Voyager discs of the outer planets' moons are missed by more: the
+default's median distance is 0.08 for Ganymede's three discs and Io's one, 0.09 for
+Europa's one, 0.14 for Callisto's two, and 0.20 for Triton's two.  Callisto's default
+twins fall more steeply than the real discs, by 0.22 in exponent at 50 degrees and by
+0.06 at 92 degrees.  Triton's default twins fall more gently than the real discs, by 0.22
+and 0.19, and Lambert's twins miss Triton's by 0.04 and 0.01.  Iapetus's dark terrain, at
+58 degrees, follows the default as the icy moons do: its exponent is 0.85, and the
+default's twin misses by 0.02.  Its bright terrain, at 81 degrees, falls more steeply than
+any twin: its exponent is 1.10, and the twins miss by 0.09 (Lambert), 0.20 (the default),
+0.27 (Minnaert), and 0.41 (Lommel-Seeliger).  For caps of 20 to 50 degrees the bright
+terrain's exponent stays between 1.06 and 1.10 and the dark terrain's between 0.84 and
+0.93, so the caps' size does not decide either finding.  One frame of each terrain cannot
+say what law it follows.
 
 The limb peaks of the twins, where the realism match measured the real limb, bin as the
 limb-peak check does, and each twin's limb is measured over the directions whose peaks its
-real limb's fit kept.  In the two bins with a verdict, the real medians are -0.12 px
-(phase below 60 degrees, over 400 px, 3 limbs, band 0.24 px) and +0.09 px (60 to 120
-degrees, 100 to 400 px, 3 limbs, band 0.10 px, the band's floor).  The default's twins
-give +0.05 and +0.10 px; Lambert's -0.34 and +0.10 px; Minnaert's +0.02 and +0.14 px; and
-Lommel-Seeliger's +0.06 and +0.19 px.  Every law lies within both bands.  In the second
-bin the default's and Lambert's medians lie 0.006 px from the real median, Minnaert's
-0.045 px, and Lommel-Seeliger's 0.096 px, 0.004 px inside the band's edge; with three
-limbs and the band at its floor, the bin cannot rank the laws.  The study's first bin
-holds a different set of limbs from the matched check's: the twins of the Enceladus frame
-at 21 degrees are clipped, so the bin holds the Tethys limb at 1.5 degrees, the wide-angle
-camera's Rhea limb, and the Enceladus limb at 40 degrees, and its median is the Rhea
-limb's.  The study's twins sit where the real disc does and are lit from the real
-direction, as the realism match's matched frames are, and on the three limbs of the second
-bin the default's twins and the matched frames agree to within 0.02 px.  On the two limbs
-under 100 px across below 60 degrees, without a verdict, the real median is +0.04 px, the
-default's +0.01 px, and Lambert's -0.54 px.
+real limb's fit kept.  Three bins have a verdict.  Below 60 degrees at over 400 px, the
+real median is -0.12 px (5 limbs, band 0.85 px), and the default's twins give +0.05 px;
+Lambert's -0.18 px; Minnaert's +0.03 px; and Lommel-Seeliger's +0.06 px over its 4 limbs,
+against a real median of +0.35 px for those limbs.  At 60 to 120 degrees at 100 to 400 px,
+the real median is +0.10 px (5 limbs, band 0.18 px).  The default's and Lambert's twins
+give +0.08 px, Minnaert's +0.12 px, and Lommel-Seeliger's +0.18 px, so every law lies
+within the band, and the bin cannot rank the laws.  Below 60 degrees at 100 to 400 px, the
+real median is +0.79 px (6 limbs, band 0.12 px), and no law reaches it: the default's
+twins give +0.15 px and Lambert's -0.32 px, and Minnaert's +0.02 px and Lommel-Seeliger's
++0.09 px over the 5 limbs on which they give a peak, against a real median of +0.84 px for
+those limbs, outside the band of 0.25 px.  On the two limbs under 100 px across below 60
+degrees, without a verdict, the real median is +0.04 px, the default's +0.01 px, Lambert's
+-0.48 px, Minnaert's -0.09 px, and Lommel-Seeliger's +0.05 px.
 
 The JSON summary's ``law_study`` block holds every disc's fits and twins, the moons left
 out with their reasons, and the statistics by phase bin, body, and limb bin.  The
@@ -9497,11 +9528,10 @@ navigation pairs.  Outputs:
   committed record backing the report's tables (divergences, support
   labels, FOM 7 rows, runtime).
 
-The full-cohort run takes 32 to 54 minutes on a workstation with local
-holdings without the photometric-law study, and 45 to 100 minutes with it: the
-committed record of 2026-12-26 took 59 minutes (3,564 seconds).  ``--skip-law-study``
-leaves the study out.
-That includes building the 19 star frames' catalog star lists, of which the
+The full-cohort run of the committed record of 2026-12-27, with the photometric-law
+study, took 108 minutes (6,510 seconds) on a workstation with local holdings.
+``--skip-law-study`` leaves the study out.  The run includes building the 39 star
+frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is
 dominated by the navigator's feature extraction on the real frames and the
 full-size matched renders.  ``--skip-fom7`` saves about 17% -- the navigation

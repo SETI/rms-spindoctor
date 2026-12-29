@@ -700,7 +700,7 @@ _REFUSED: list[tuple[dict[str, str], str, str]] = [
             )
         },
         r'^cam\.yaml: cam: readout_modes\.1\.calibrated_sky_if: a detector with a vidicon '
-        r'chain takes its sky pedestal from calibrated_sky_dn of its chain',
+        r'chain takes its sky level from calibrated_sky_dn of its chain',
         'vidicon-readout-mode-sky-if',
     ),
     (

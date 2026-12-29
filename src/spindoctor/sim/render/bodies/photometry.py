@@ -6,11 +6,11 @@ optional opposition-surge factor.  A body that leaves the law out shades with
 :data:`~spindoctor.sim.scene.truth_body.DEFAULT_PHOTOMETRIC_LAW`, lunar-Lambert with
 McEwen's blend.  Real Cassini frames of Saturn's icy moons follow that law: over 27
 discs at phases from 1.5 to 136 degrees, the blend fitted to each real disc differs from
-McEwen's curve by an rms of 0.15 and a mean under 0.001, and the law reproduces both the
-brightness across the disc and the position of the limb's brightness gradient peak.  A
-Lambert disc is too dark toward the sunlit limb at low phase: on discs under 100 px
-across below 60 degrees, its gradient peak sits 0.53 px inside the silhouette, where the
-real limbs' sits 0.06 px inside and the default law's 0.01 px.
+McEwen's curve by an rms of 0.15 and a mean of +0.003, and the law reproduces the
+brightness across the disc.  A Lambert disc is too dark toward the sunlit limb at low
+phase: on the two discs under 100 px across below 60 degrees, its gradient peak sits
+0.48 px inside the silhouette, where the real limbs' sits 0.04 px outside and the
+default law's 0.01 px outside.
 
 The law is a truth key: the navigator's predicted-body model always shades with
 Lambert (:func:`spindoctor.sim.shared.ellipsoid.lambert_from_normals`), so a scene
