@@ -34,10 +34,11 @@ real frame's own units.
    region then takes its background from the blank-sky drawing, as the median over the
    region's pixels.  That background is the model's, so the real frame's own level above
    the model stays in the factor.
-4. A clean pixel lies in the region, between the radii of :data:`SATURN_RING_REGIONS`,
-   and is finite in the real frame.  It is not a point-like outlier, such as a star or a
-   cosmic ray.  It lies clear of every body, including the planet's disc and its wings.
-   It lies outside the window of every catalog gap and ringlet
+4. A clean pixel lies in the region, between the radii of
+   :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS`, and is finite in the real
+   frame.  It is not a point-like outlier, such as a star or a cosmic ray.  It lies clear
+   of every body, including the planet's disc and its wings.  It lies outside the window
+   of every catalog gap and ringlet
    (:attr:`~spindoctor.sim.twin_rings.RingFeatures.windows`), whose brightness is drawn
    from the catalog's orbits rather than from the table.  It is below the real frame's
    clip level.  Its model value is at least 5 percent of the region's largest, taken over
@@ -169,7 +170,8 @@ def stand_in_factors(measured: Mapping[str, float]) -> dict[str, float]:
         measured: The measured factor of each region, by region name.
 
     Returns:
-        A factor for every region of :data:`SATURN_RING_REGIONS`.
+        A factor for every region of
+        :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS`.
     """
     stand_in = float(np.median(list(measured.values()))) if measured else 1.0
     return {region: measured.get(region, stand_in) for region in SATURN_RING_REGIONS}
@@ -183,7 +185,8 @@ def stand_in_notes(brightness: RingBrightness, factors: Mapping[str, float]) -> 
         factors: The factors drawn (:func:`stand_in_factors`).
 
     Returns:
-        The notes, in the order of :data:`SATURN_RING_REGIONS`.
+        The notes, in the order of
+        :data:`~spindoctor.sim.twin_rings.SATURN_RING_REGIONS`.
     """
     drawn = (
         'at {:.4f} times its packaged albedo, the median of the factors measured on the frame'

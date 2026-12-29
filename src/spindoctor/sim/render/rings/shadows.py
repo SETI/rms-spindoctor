@@ -215,7 +215,7 @@ class RingSun:
 
     @property
     def mu0(self) -> float:
-        """The sine of the Sun's elevation, unsigned: the rings' slant factor for sunlight."""
+        """The rings' slant factor for sunlight, the unsigned sine of the Sun's elevation."""
         return abs(self.z)
 
 
