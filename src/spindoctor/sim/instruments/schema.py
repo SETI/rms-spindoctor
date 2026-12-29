@@ -841,6 +841,9 @@ class InstrumentEntry:
             their passband tables give the wavelength.  A camera without a filter table
             has one passband, keyed ``CLEAR``.  A filter left out takes the camera's
             default curve.  None when no filter has a published wavelength.
+        methane_band_filters: The filter elements whose passband lies in a methane
+            absorption band, in canonical spelling.  A frame through a combination with one
+            of them takes a body's methane-band photometry.
         realism_cohort: The real cameras whose products it emulates.
     """
 
@@ -861,6 +864,7 @@ class InstrumentEntry:
     downlink_tables: DownlinkTables | None = None
     filters: Filters | None = None
     effective_wavelength_nm: dict[Str, Positive] | None = None
+    methane_band_filters: list[Str] = field(default_factory=list)
     realism_cohort: list[CohortCamera] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -891,6 +895,7 @@ class InstrumentEntry:
             )
         self._check_surface_scale_keys(model)
         self._check_effective_wavelengths()
+        self._check_methane_band_filters()
         offset = ('detector', 'shutter_offset_sec')
         if self.detector.shutter_offset_sec is not None and self.native_frame_size_px is None:
             raise RuleError(
@@ -901,6 +906,14 @@ class InstrumentEntry:
             )
         self._check_filter_psf()
         self._check_mode_chains()
+
+    def _filter_names(self) -> set[str]:
+        """The camera's filters: its filter table's combinations, or its vidicon's filters."""
+        if self.filters is not None:
+            return set(self.filters.throughput_e_per_s_per_if)
+        if self.detector.vidicon is not None:
+            return set(self.detector.vidicon.dn_per_s_per_if)
+        return {VIDICON_CLEAR_FILTER}
 
     def _check_effective_wavelengths(self) -> None:
         """Check that each wavelength belongs to a filter of the entry."""
@@ -915,18 +928,26 @@ class InstrumentEntry:
                 at=at,
                 reads=(at, ('filters', 'passbands')),
             )
-        if self.filters is not None:
-            table = set(self.filters.throughput_e_per_s_per_if)
-        elif self.detector.vidicon is not None:
-            table = set(self.detector.vidicon.dn_per_s_per_if)
-        else:
-            table = {VIDICON_CLEAR_FILTER}
+        table = self._filter_names()
         for name in stated:
             if name not in table:
                 raise RuleError(
                     f'{name!r} is not a filter of the camera: {sorted(table)}',
                     at=(at, name),
                     reads=((at, name), 'filters', ('detector', 'vidicon')),
+                )
+
+    def _check_methane_band_filters(self) -> None:
+        """Check that each methane-band filter is an element of one of the camera's filters."""
+        elements = {
+            item for name in self._filter_names() for item in canonical_filter_elements(name)
+        }
+        for index, name in enumerate(self.methane_band_filters):
+            if name not in elements:
+                raise RuleError(
+                    f'{name!r} is not a filter element of the camera: {sorted(elements)}',
+                    at=('methane_band_filters', index),
+                    reads=(('methane_band_filters', index), 'filters', ('detector', 'vidicon')),
                 )
 
     def _check_surface_scale_keys(self, model: str) -> None:

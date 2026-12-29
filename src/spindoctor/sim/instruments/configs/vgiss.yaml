@@ -560,6 +560,10 @@ vgiss_1_wac:
     SODIUM: 589.0
     VIOLET: 400.0
 
+  # The filter that passes a methane absorption band: CH4_JS, centered at 619 nm.  A frame
+  # through it takes a body's methane-band photometry.
+  methane_band_filters: [CH4_JS]
+
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.
   readout_modes:
@@ -1331,6 +1335,10 @@ vgiss_2_wac:
     GREEN: 585.0
     ORANGE: 615.0
     VIOLET: 400.0
+
+  # The filters that pass a methane absorption band: CH4_JS, centered at 619 nm, and CH4_U,
+  # centered at 540 nm.  A frame through one of them takes a body's methane-band photometry.
+  methane_band_filters: [CH4_JS, CH4_U]
 
   # The vidicon has no binned readout.  The readout modes describe the spacecraft
   # data system and are the same for all four cameras.

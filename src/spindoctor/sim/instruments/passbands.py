@@ -36,7 +36,10 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_psf_kernel,
 )
 from spindoctor.sim.instruments.schema import PowerLawWing, PsfKernel
-from spindoctor.sim.instruments.schema_detector import VIDICON_CLEAR_FILTER
+from spindoctor.sim.instruments.schema_detector import (
+    VIDICON_CLEAR_FILTER,
+    canonical_filter_elements,
+)
 from spindoctor.support.types import NDArrayFloatType
 
 __all__ = [
@@ -47,6 +50,7 @@ __all__ = [
     'filter_psf_kernel',
     'has_passbands',
     'is_blocked_pair',
+    'is_methane_band',
     'solar_weighted_passband',
 ]
 
@@ -166,6 +170,23 @@ def effective_wavelength_nm(instrument: str | None, filter_name: str | None) -> 
     else:
         name = VIDICON_CLEAR_FILTER
     return entry.effective_wavelength_nm.get(name)
+
+
+def is_methane_band(instrument: str | None, filter_name: str | None) -> bool:
+    """Whether a scene's filter combination passes a methane absorption band.
+
+    Parameters:
+        instrument: The sim instrument name.
+        filter_name: The scene's ``detector.filter``, or None for the clear combination.
+
+    Returns:
+        True when one of the combination's elements is in the entry's
+        ``methane_band_filters``; False for the clear combination.
+    """
+    if filter_name is None:
+        return False
+    methane = instrument_entry(instrument).methane_band_filters
+    return any(element in methane for element in canonical_filter_elements(filter_name))
 
 
 def is_blocked_pair(instrument: str | None, filter_name: str | None) -> bool:
