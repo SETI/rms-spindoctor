@@ -1012,13 +1012,17 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
 
     The sheet, which ends at the edges of the catalog windows, and the gap's two side
     ringlets are one level, so the table's own structure beside the gap does not move the
-    measured edge.  The frame is ``N1747232897``, which shows all of the main rings.
+    measured edge.  The frame is ``N1747232897``, which shows all of the main rings.  At
+    the frame's own exposure the sheet stands about 5 DN above the gap, so whole-DN
+    rounding can move a measured edge by a tenth of a pixel.  The test therefore draws
+    the frame at 100 times its exposure.
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
     scene = _unit_factor_twin(real, frame).scene
     scene['stars'] = []
     scene['artifacts'] = {'instrument_defaults': False}
+    scene['exposure_sec'] = 100.0 * scene['exposure_sec']
     system = scene['ring_system']
     system['features'] = [f for f in system['features'] if not f['name'].endswith('-LOW')]
     sheet_albedo = next(f['albedo'] for f in system['features'] if f['name'] == 'SHEET-A')
