@@ -8748,7 +8748,7 @@ profile residual, by phase bin (19, 16, and 2 discs):
    * - lunar-Lambert (the default)
      - 0.045
      - 0.075
-     - 0.059
+     - 0.060
      - 0.115
      - 0.153
      - 0.085
@@ -8799,7 +8799,7 @@ bands.  The two discs above 120 degrees differ by +0.15, without a verdict, and 
 Cassini wide-angle camera's one disc by +0.02.  On the Voyager cameras the Voyager 1
 wide-angle camera's three discs below 60 degrees differ by +0.065 (band 0.250), within
 the band, and the Voyager 2 wide-angle camera's three discs at 60 to 120 degrees by +0.061
-(band 0.052), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
+(band 0.051), outside it.  The two discs of each narrow-angle Voyager camera, +0.067 on
 Voyager 1 and -0.071 on Voyager 2, are too few for a verdict.
 
 By body, the default's median distance is 0.04 for Mimas and Enceladus, 0.05 for Dione,
@@ -8958,7 +8958,7 @@ navigation pairs.  Outputs:
   labels, FOM 7 rows, runtime).
 
 The full-cohort run of the committed record of 2026-12-29, with the photometric-law
-study, took 81 minutes (4,838 seconds) on a workstation with local holdings.
+study, took 72 minutes (4,346 seconds) on a workstation with local holdings.
 ``--skip-law-study`` leaves the study out.  The run includes building the 39 star
 frames' catalog star lists, of which the
 hidden-star geometry passes alone take 37 seconds on W1580760393.  The cost is

@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``b8241f396`` on 2026-12-29. A separate tool
+The current record was made at commit ``eb5b21c3c`` on 2026-12-29. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -740,7 +740,7 @@ Each law's median distance of its twins' exponent from the real discs':
      - 0.086
    * - lunar-Lambert (the default)
      - 0.045
-     - 0.059
+     - 0.060
      - 0.153
    * - Minnaert, exponent from the real discs' trend
      - 0.040
@@ -754,7 +754,7 @@ default's disc-profile check lies within its band in both bins with a verdict: -
 against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
 degrees lie within their band (+0.065 against 0.250), and the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.052).  The
+camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.051).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
