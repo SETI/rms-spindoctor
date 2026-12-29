@@ -30,8 +30,8 @@ from spindoctor.sim.render.settings import resolve_render_settings
 from spindoctor.sim.render.stages import RenderGrid
 from spindoctor.sim.scene.declare import scene_key
 from spindoctor.sim.scene.errors import SimSceneValidationError
-from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.fields import default_limb_roughness_rms
+from spindoctor.sim.scene.truth import drawn_body
 from spindoctor.sim.scene.truth_body import Body
 from spindoctor.sim.scene.validate import parse_scene, validate_sim_params
 from spindoctor.ui.sim_editor import CreateSimulatedImageModel
