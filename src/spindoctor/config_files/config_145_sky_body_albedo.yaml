@@ -34,13 +34,15 @@
 #         cameras: [str]            # the sim cameras the frames come from (provenance only)
 #         source: str               # the measurement, its frame set, and its masking
 #         default: bool             # optional, false: exactly one curve of a row sets it true
+#         methane_band: bool        # optional, false: the frames' filter passes a methane band
 #
 # A load refuses a phase_curve whose form is not quadratic_akimov, one that leaves out a
 # key, and one whose smallest phase is not below its largest, with the file and the path.  It
 # refuses a minnaert_curves list with no curve, a curve with no bin, a bin whose lower edge is
 # not below its upper edge, bins that overlap, a measured range that is not inside the first
-# and last bins, a row with no default curve or with two, a row with two curves of one
-# wavelength, and a row that carries both kinds of curve.
+# and last bins, a row with no default curve or with two, a default curve that sets
+# methane_band, a row with two curves of one wavelength, and a row that carries both kinds
+# of curve.
 #
 # A simulated body whose row has a phase_curve that leaves out normal_albedo takes its
 # brightness at the scene's phase from the curve: the disc's mean I/F is the curve's value
@@ -53,20 +55,39 @@
 # spindoctor.sim.render.bodies.photometry.table_normal_albedo).  A scene that states
 # normal_albedo, 1.0 included, overrides the row.  A body that is not a row stays white.
 #
-# A simulated body whose row has minnaert_curves takes the curve whose wavelength_nm is nearest
-# the effective wavelength of its scene's camera and filter (spindoctor.sim.instruments
-# .passbands.effective_wavelength_nm); a scene that sets no filter takes its camera's clear
-# combination.  A scene whose camera has no passband table takes the default curve.  Each key the body states
-# (photometric_law, minnaert_k, normal_albedo) is used as stated.  A body that leaves
-# photometric_law or minnaert_k out draws with the Minnaert law or the exponent of the curve.
-# A body that leaves normal_albedo out and is drawn with the Minnaert law and the curve's
-# exponent takes the curve's coefficient at the scene's phase: linear between the bins'
-# centers, and the end bins' values beyond the outermost centers.  A phase outside
-# measured_phase_min_deg to measured_phase_max_deg takes the value at the nearest end of that
-# range and issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A body
-# drawn with another law or exponent takes the normal albedo derived from its row's value.  A
-# polyhedral_mesh body is drawn with Lambert shading, so it takes that derived value.  The
-# navigator reads only quantity and value.
+# A simulated body whose row has minnaert_curves takes one curve of the kind of its scene's
+# filter.  A filter that passes a methane absorption band (an instrument entry's
+# methane_band_filters) takes a curve that sets methane_band, and any other filter takes a
+# continuum curve.  Of those, the body takes the one whose wavelength_nm is nearest the
+# effective wavelength of its scene's camera and filter
+# (spindoctor.sim.instruments.passbands.effective_wavelength_nm).  A scene that does not
+# set a filter takes its camera's clear combination.  A methane-band filter on a body
+# without a methane-band curve takes the nearest continuum curve.  When the chosen curve
+# gives the body's normal albedo and is a continuum curve, or a methane-band curve more
+# than 25 nm from the filter, it was measured in another band, and the scene warns once.
+# A scene whose camera or filter has no effective wavelength takes the default curve.
+#
+# Each key stated by the body (photometric_law, minnaert_k, normal_albedo) is used as
+# stated.  A body that leaves photometric_law or minnaert_k out draws with the Minnaert law
+# or the exponent of the curve.  A body that leaves normal_albedo out and is drawn with the
+# Minnaert law and the curve's exponent takes the curve's coefficient at the scene's phase.
+# Inside the curve's measured range (measured_phase_min_deg to measured_phase_max_deg) the
+# coefficient is linear between the bins' centers and holds the end bins' values beyond the
+# outermost centers.  Outside that range it follows the body's phase shape, scaled to the
+# curve's value at the nearer end of the range, so the coefficient is continuous there.  A
+# phase outside the shape's range takes the shape's end value, and a phase outside both
+# ranges issues one warning (see spindoctor.sim.shared.albedo.minnaert_curve_albedo).  A
+# body drawn with another law or exponent takes the normal albedo derived from its row's
+# value.  A polyhedral_mesh body is drawn with Lambert shading, so it takes that derived
+# value.  The navigator reads only quantity and value.
+#
+# A body's phase shape is built when a scene first reads it, from the body's curves of one
+# kind: its continuum curves, or its methane-band curves, each kind on its own.  The chain
+# starts as the curve with the widest measured range.  The remaining curve whose measured
+# range overlaps the chain's most joins it next, scaled so that its mean over the overlap
+# equals the chain's.  The chain's value at a phase is the median of the scaled curves
+# measured there.  A curve whose measured range never overlaps the chain's stays out of the
+# chain and follows it.  Each curve keeps its own minnaert_k.
 #
 # The navigator's body model reads the same rows when sky.bodies.use_albedo is true.  It
 # scales a body's brightness by the geometric albedo of its row.  That is the published
@@ -420,6 +441,7 @@ sky:
             band: Voyager ISS CH4_JS, vgiss_1_wac, vgiss_2_wac
             wavelength_nm: 619
             cameras: [vgiss_1_wac, vgiss_2_wac]
+            methane_band: true
             source: 'Measured for issue 1680 on calibrated Voyager ISS CH4_JS frames of Jupiter, 18 in all (4 from vgiss_1_wac, 14 from vgiss_2_wac), at phases of 12.53 to 52.01 degrees, each the mean over the pixels kept by the frame''s fit. Each frame is the GEOMED product, converted to I/F by the factor of its label (REFLECTANCE_SCALING_FACTOR). Each frame was chosen from the PDS3 summary tables by the rules of the Saturn curves. Below 135 degrees a frame shows the whole disc (emission under 20 degrees at the center and over 80 at the limb), or part of it with an emission span of 45 degrees or more. From 135 degrees a frame shows the lit part near the limb. A phase bin takes at most 5 frames, spread over its phase and picked in turn. A frame within 10 minutes of an earlier pick is passed over, and a bin left short is filled with the frames passed over. These pixels are left out of each frame: the moons in front of the planet and their shadows, saturated pixels (those at 255 DN in the RAW product, grown by one pixel and moved onto the GEOMED grid by its GEOMA tiepoints, and those at the 16-bit limit of the product), the pixels interpolated from a missing pixel (0 in the product) when the image is moved by the limb shift, and pixels within the limb margin (3.0 to 3.5 px). Only pixels with incidence below 85 and emission below 88 degrees count. A frame is used when its limb fit leaves a margin of at most 15 px, it keeps at least 1500 sampled pixels (every third pixel in each direction), and its Minnaert fit leaves a residual of at most 0.25 in ln I/F. K is the log-space mean of I/F over mu0**k * mu**(k - 1) with k fixed at 1, clipped at 3.5 sigma, per frame. A bin''s value is the median K of its first 5 usable frames. k is 1, the median exponent of 20 frames below 120 degrees fitted with k free (16 to 84 percent 0.93 to 1.14). Each of those frames has a positive exponent, spans at least 1 in ln(mu0 mu) from the 5th to the 95th percentile, and keeps at least 1500 sampled pixels in that fit. A bin needs at least 3 usable frames, and the curve takes the longest run of consecutive bins that each have at least 3. Other runs measured and left out (phase range and bins): 123.1 to 146.5 degrees (3 bins). The wavelength is the center wavelength of the CH4_JS filter, 619 nm, in the filter descriptions of the Voyager ISS volumes (DOCUMENT/FILTERS, Center Filter Wavelength), the same for both wide-angle cameras, the only ones that carry the filter, so their frames share one curve.'
           - minnaert_k: 0.95
             bins:

@@ -50,6 +50,7 @@ from spindoctor.sim.scene.validate import validate_sim_params
 from spindoctor.sim.shared import albedo
 from spindoctor.sim.shared.albedo import (
     MinnaertPhaseWarning,
+    body_phase_shape,
     derive_geometric_albedo,
     derive_normal_albedo,
     minnaert_curve_albedo,
@@ -722,7 +723,7 @@ def _saturn_curves() -> tuple[AlbedoMinnaertCurve, ...]:
 
 def _saturn_curve(wavelength_nm: float | None = None) -> AlbedoMinnaertCurve:
     """The curve of SATURN's row that a scene of an effective wavelength takes."""
-    return nearest_minnaert_curve(_saturn_curves(), wavelength_nm)
+    return nearest_minnaert_curve(_saturn_curves(), wavelength_nm, methane_band=False)
 
 
 #: The effective wavelength of CL1+GRN, whose curve covers the widest range of phase.
@@ -731,7 +732,13 @@ _GREEN_NM = 568.21414
 
 def _curve_albedo(phase: float, wavelength_nm: float | None = None) -> float:
     """The curve's coefficient at a phase in degrees, for a scene of an effective wavelength."""
-    return minnaert_curve_albedo(_saturn_curve(wavelength_nm), np.radians(phase), name='SATURN')
+    curve = _saturn_curve(wavelength_nm)
+    return minnaert_curve_albedo(
+        curve,
+        np.radians(phase),
+        shape=body_phase_shape(_saturn_curves(), curve),
+        name='SATURN',
+    )
 
 
 def test_the_curves_of_saturn_are_the_three_cassini_passbands() -> None:
@@ -794,20 +801,24 @@ def test_a_curve_holds_the_last_bin_value_between_its_center_and_the_measured_en
 _BL1_NM = 462.86
 
 
+#: The phase range of Saturn's continuum phase shape: that of the CL1+GRN curve.
+_SHAPE_LOW_DEG, _SHAPE_HIGH_DEG = 3.6, 160.4
+
+
 @pytest.mark.parametrize(
     ('phase', 'wavelength_nm'),
-    [(0.0, None), (12.44, None), (12.2, _BL1_NM), (170.0, None), (180.0, None)],
-    ids=['zero', 'just-below-clear', 'just-below-bl1', 'high', 'back'],
+    [(0.0, None), (2.0, _BL1_NM), (170.0, None), (180.0, None)],
+    ids=['zero', 'low-bl1', 'high', 'back'],
 )
-def test_a_phase_outside_the_measured_range_holds_the_end_value_and_warns(
+def test_a_phase_outside_the_phase_shape_holds_the_end_value_and_warns(
     phase: float, wavelength_nm: float | None
 ) -> None:
-    """The value at the nearest end of the range is held, so the curve is continuous there."""
+    """The value at the nearest end of the shape's range is held, so the curve is continuous."""
     curve = _saturn_curve(wavelength_nm)
     low, high = curve.measured_phase_min_deg, curve.measured_phase_max_deg
     with pytest.warns(MinnaertPhaseWarning) as caught:
         value = _curve_albedo(phase, wavelength_nm)
-    end = low if phase < low else high
+    end = _SHAPE_LOW_DEG if phase < low else _SHAPE_HIGH_DEG
     assert value == pytest.approx(_curve_albedo(end, wavelength_nm), rel=1e-12)
     assert len(caught) == 1
     assert f'phase of {phase:g} degrees' in str(caught[0].message)
@@ -815,15 +826,23 @@ def test_a_phase_outside_the_measured_range_holds_the_end_value_and_warns(
 
 
 @pytest.mark.filterwarnings('error::spindoctor.sim.shared.albedo.MinnaertPhaseWarning')
-def test_a_phase_inside_the_measured_range_does_not_warn() -> None:
+@pytest.mark.parametrize(
+    ('phase', 'wavelength_nm'),
+    [(60.0, None), (12.2, _BL1_NM)],
+    ids=['measured', 'in-shape'],
+)
+def test_a_phase_inside_the_phase_shape_does_not_warn(
+    phase: float, wavelength_nm: float | None
+) -> None:
     """The warning is an error here, so a call that warned would fail."""
-    assert _curve_albedo(60.0) > 0.0
+    assert _curve_albedo(phase, wavelength_nm) > 0.0
 
 
 def test_a_measured_end_is_inside_the_range_after_the_trip_through_radians() -> None:
     """A curve whose range starts at 7.5 deg gives a value at 7.5 deg, which radians round below."""
     curve = replace(_saturn_curve(), measured_phase_min_deg=7.5)
-    albedo = minnaert_curve_albedo(curve, float(np.radians(7.5)), name='SATURN')
+    shape = body_phase_shape(_saturn_curves(), _saturn_curve())
+    albedo = minnaert_curve_albedo(curve, float(np.radians(7.5)), shape=shape, name='SATURN')
     assert albedo == pytest.approx(curve.bins[0].normal_albedo)
 
 
@@ -867,12 +886,12 @@ def test_a_body_named_saturn_in_a_filter_without_a_wavelength_takes_the_clear_cu
 
 
 def test_a_saturn_at_an_unmeasured_phase_is_drawn_with_the_end_value_and_a_warning() -> None:
-    """The render of a Saturn disc at 175 degrees holds the last bin's value and warns once."""
+    """The render of a Saturn disc at 175 degrees holds the shape's end value and warns once."""
     stated, _ = _drawn(
         _ellipsoid(
             photometric_law='minnaert',
             minnaert_k=_saturn_curve().minnaert_k,
-            normal_albedo=_saturn_curve().bins[-1].normal_albedo,
+            normal_albedo=_curve_albedo(_SHAPE_HIGH_DEG),
         ),
         phase=175.0,
     )
@@ -968,7 +987,9 @@ def test_the_resolution_is_the_one_function_that_places_every_body(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A placed body carries the photometry that the one resolver returned for it."""
-    sentinel = BodyPhotometry(law='lambert', minnaert_k=0.25, normal_albedo=0.3, curve=None)
+    sentinel = BodyPhotometry(
+        law='lambert', minnaert_k=0.25, normal_albedo=0.3, curve=None, phase_shape=None
+    )
     monkeypatch.setattr(compose_module, 'resolve_body_photometry', lambda *_a, **_k: sentinel)
     scene = typed_scene(frame_scene(size=_SIZE, bodies=[_ellipsoid(name='SATURN')]))
     grid = resolve_render_settings(scene, preview=False).grid

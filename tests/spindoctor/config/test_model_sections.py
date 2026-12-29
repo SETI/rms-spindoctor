@@ -419,6 +419,13 @@ def test_a_row_with_two_default_curves_is_refused(nav_config_with: NavConfigWith
         nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
 
 
+def test_a_methane_band_default_curve_is_refused(nav_config_with: NavConfigWith) -> None:
+    """A scene without a wavelength takes the default curve, which is a continuum curve."""
+    row = _row_with_minnaert(methane_band=True)
+    with pytest.raises(SchemaError, match='the default Minnaert curve of a row is a continuum'):
+        nav_config_with({'sky': {'bodies': {'albedo': {'TITAN': row}}}})
+
+
 def test_two_curves_of_one_wavelength_are_refused(nav_config_with: NavConfigWith) -> None:
     """Two curves of one wavelength leave the nearest one ambiguous."""
     row = _row_with_minnaert()

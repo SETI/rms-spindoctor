@@ -72,12 +72,14 @@ exponent and a coefficient for each phase bin.  :func:`resolve_body_photometry` 
 each body's law, exponent, and the curve that gives its albedo once, when the scene is
 composed, and the lit body carries the result.  The body's own ``photometric_law``,
 ``minnaert_k``, and ``normal_albedo`` are used as stated.  A key it leaves out is taken from
-the curve of the row whose effective wavelength is nearest the scene's camera and filter:
-the law is ``minnaert`` and the exponent is the curve's, and a body that is drawn with that
-law and exponent takes the curve's coefficient at the scene's phase as its normal albedo.
-A phase outside the measured range takes the value at the nearest end of it and warns when
-the albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it takes no
-curve coefficient.
+the curve of the row, of the kind of the scene's filter (continuum or methane band), whose
+effective wavelength is nearest the scene's camera and filter: the law is ``minnaert`` and
+the exponent is the curve's, and a body that is drawn with that law and exponent takes the
+curve's coefficient at the scene's phase as its normal albedo.  Outside the curve's
+measured range the coefficient follows the phase shape of the body's curves of the same
+kind, and a phase outside that shape's range too takes the end value and warns when the
+albedo is read.  A polyhedral_mesh body is shaded with the Lambert law, so it does not take
+a curve coefficient.
 """
 
 import math
@@ -99,11 +101,13 @@ from spindoctor.sim.scene.truth_body import (
 )
 from spindoctor.sim.shared.albedo import (
     MINNAERT_CEILING,
+    body_phase_shape,
     derive_normal_albedo,
     disc_nodes,
     minnaert_curve_albedo,
     nearest_minnaert_curve,
     phase_curve_disc_reflectance,
+    warn_unmatched_methane_band,
 )
 from spindoctor.sim.shared.inplace import result_array, ufunc_result
 from spindoctor.sim.shared.lighting import illumination_vector
@@ -286,36 +290,45 @@ def lunar_lambert_blend(phase_angle: float) -> float:
     return float(min(1.0, max(0.0, blend)))
 
 
-def resolve_body_photometry(body: Body, *, wavelength_nm: float | None) -> BodyPhotometry:
+def resolve_body_photometry(
+    body: Body, *, wavelength_nm: float | None, methane_band: bool
+) -> BodyPhotometry:
     """The law, exponent, and albedo source a body is drawn with, resolved once for its scene.
 
     Each key the body states is used as stated.  A body whose albedo-table row has measured
-    Minnaert curves takes the curve whose effective wavelength is nearest the scene's (the
-    row's default curve when the scene has none), and that curve supplies the keys the body
-    leaves out: the law is ``minnaert`` and the exponent is the curve's.  The curve also gives
-    the body's normal albedo, at the scene's phase, when the body states none, is drawn with
-    the Minnaert law and the curve's exponent, and is not a mesh, which is shaded with the
-    Lambert law.  Any other body leaves the albedo to :func:`effective_normal_albedo`.
+    Minnaert curves takes one curve of the kind of the scene's filter, continuum or methane
+    band, whose effective wavelength is nearest the scene's
+    (:func:`~spindoctor.sim.shared.albedo.nearest_minnaert_curve`; the row's default curve
+    when the scene has no wavelength).  That curve supplies the keys left out by the body:
+    the law is ``minnaert`` and the exponent is the curve's.  The curve also gives the
+    body's normal albedo, at the scene's phase, when the body does not state one, is drawn
+    with the Minnaert law and the curve's exponent, and is not a mesh, which is shaded with
+    the Lambert law.  A methane-band scene whose curve gives the albedo and was measured
+    outside the filter's band issues one
+    :class:`~spindoctor.sim.shared.albedo.MethaneBandWarning`.  Any other body leaves the
+    albedo to :func:`effective_normal_albedo`.
 
     Parameters:
         body: The body (its ``name``, ``shape_model``, ``photometric_law``, ``minnaert_k``,
             and ``normal_albedo`` are read).
         wavelength_nm: The effective wavelength of the scene's camera and filter, in nm, or
             None for a scene whose camera or filter has none.
+        methane_band: Whether the scene's filter passes a methane absorption band.
 
     Returns:
         The resolved photometry.
     """
     entry = body_albedo_row(body.name)
     curves = None if entry is None else entry.minnaert_curves
-    curve = None if curves is None else nearest_minnaert_curve(curves, wavelength_nm)
-    if curve is None:
+    if curves is None:
         return BodyPhotometry(
             law=value_or(body.photometric_law, DEFAULT_PHOTOMETRIC_LAW),
             minnaert_k=value_or(body.minnaert_k, DEFAULT_MINNAERT_K),
             normal_albedo=body.normal_albedo,
             curve=None,
+            phase_shape=None,
         )
+    curve = nearest_minnaert_curve(curves, wavelength_nm, methane_band=methane_band)
     law = value_or(body.photometric_law, 'minnaert')
     minnaert_k = value_or(body.minnaert_k, curve.minnaert_k)
     gives_albedo = (
@@ -324,11 +337,22 @@ def resolve_body_photometry(body: Body, *, wavelength_nm: float | None) -> BodyP
         and minnaert_k == curve.minnaert_k
         and body.effective_shape_model() != 'polyhedral_mesh'
     )
+    if not gives_albedo:
+        return BodyPhotometry(
+            law=law,
+            minnaert_k=minnaert_k,
+            normal_albedo=body.normal_albedo,
+            curve=None,
+            phase_shape=None,
+        )
+    if methane_band and wavelength_nm is not None:
+        warn_unmatched_methane_band(curve, wavelength_nm, name=body.name or '')
     return BodyPhotometry(
         law=law,
         minnaert_k=minnaert_k,
         normal_albedo=body.normal_albedo,
-        curve=curve if gives_albedo else None,
+        curve=curve,
+        phase_shape=body_phase_shape(curves, curve),
     )
 
 
@@ -483,8 +507,9 @@ def effective_normal_albedo(
 
     This is the body's own ``normal_albedo``.  When the body leaves it out, it is the
     coefficient that the measured Minnaert curve :func:`resolve_body_photometry` chose gives at
-    the phase when the body is shaded by its own law (the phase outside the curve's measured
-    range takes the end value and warns), the
+    the phase when the body is shaded by its own law (outside the curve's measured range it
+    follows the body's phase shape, see
+    :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`), the
     value :func:`table_phase_curve_albedo` gives a body whose row has a phase curve, else the
     value :func:`table_normal_albedo` derives from the albedo table, or 1 for a body that is
     not a row of the table.
@@ -502,8 +527,9 @@ def effective_normal_albedo(
     """
     if body.photometry.normal_albedo is not None:
         return body.photometry.normal_albedo
-    if body.photometry.curve is not None and law in (None, body.photometry.law):
-        return minnaert_curve_albedo(body.photometry.curve, phase_angle, name=body.name or '')
+    curve, shape = body.photometry.curve, body.photometry.phase_shape
+    if curve is not None and shape is not None and law in (None, body.photometry.law):
+        return minnaert_curve_albedo(curve, phase_angle, shape=shape, name=body.name or '')
     table_albedo = table_phase_curve_albedo(
         body, phase_angle=phase_angle, law=law, disc_mean=disc_mean
     )

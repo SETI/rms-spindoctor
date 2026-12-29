@@ -188,9 +188,9 @@ class AlbedoMinnaertCurve:
 
     The coefficient at a phase is read from the bins by linear interpolation between the
     bins' centers, and between the measured range's end and the nearest center it is that
-    bin's value.  A phase outside the measured range takes the value at the nearest end of
-    the range, which for an end that lies between bin centers is itself interpolated, and the
-    simulator warns once.
+    bin's value.  Outside the measured range the coefficient follows the phase shape of the
+    body's curves of the same kind, scaled to the curve's value at the nearer end of the
+    range (see :func:`~spindoctor.sim.shared.albedo.minnaert_curve_albedo`).
 
     Parameters:
         minnaert_k: The Minnaert exponent that every bin's coefficient was fitted with.
@@ -200,12 +200,16 @@ class AlbedoMinnaertCurve:
         measured_phase_max_deg: The largest phase of any frame that the bins use.
         band: The filter and camera the frames were taken in, as the source calls them.
         wavelength_nm: The effective wavelength of the passband the frames were taken in,
-            in nm.  A scene takes the curve whose wavelength is nearest its filter's.
+            in nm.  A scene takes the curve of its filter's kind whose wavelength is nearest
+            its filter's.
         cameras: The simulator's camera names whose frames the curve was measured on.  They
             are provenance, and the choice of curve does not read them.
         source: Where the values come from: the measurement, its frame set, and its masking.
         default: Whether a scene whose camera or filter has no effective wavelength takes
-            this curve.  One curve of a row sets it.
+            this curve.  One curve of a row sets it, and that curve is a continuum curve.
+        methane_band: Whether the frames were taken through a filter that passes a methane
+            absorption band.  A scene through a methane-band filter takes a methane-band
+            curve, and any other scene takes a continuum curve.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -219,6 +223,7 @@ class AlbedoMinnaertCurve:
     cameras: tuple[Str, ...]
     source: Str
     default: Bool = False
+    methane_band: Bool = False
 
     def __post_init__(self) -> None:
         """Refuse bins that are empty, overlap, or leave the measured range outside them."""
@@ -279,8 +284,9 @@ class BodyAlbedoEntry:
             scene's phase from it.
         minnaert_curves: The body's measured Minnaert laws, one for each passband, or None
             for a body that has none.  A simulated body that leaves its law out takes the law
-            of the curve whose effective wavelength is nearest its scene's, and a body that
-            leaves its normal albedo out takes that curve's coefficient at the scene's phase.
+            of the curve of its scene's kind of band (continuum or methane) whose effective
+            wavelength is nearest its scene's, and a body that leaves its normal albedo out
+            takes that curve's coefficient at the scene's phase.
             A row carries a phase curve or Minnaert curves, not both.
     """
 
@@ -308,6 +314,11 @@ class BodyAlbedoEntry:
         if sum(curve.default for curve in curves) != 1:
             raise RuleError(
                 'exactly one Minnaert curve of a row sets default: true',
+                at=('minnaert_curves',),
+            )
+        if any(curve.default and curve.methane_band for curve in curves):
+            raise RuleError(
+                'the default Minnaert curve of a row is a continuum curve',
                 at=('minnaert_curves',),
             )
         wavelengths = [curve.wavelength_nm for curve in curves]
