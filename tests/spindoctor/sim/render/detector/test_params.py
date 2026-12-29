@@ -16,6 +16,7 @@ from spindoctor.nav_orchestrator.instrument_config import instrument_settings_fr
 from spindoctor.obs.obs_inst_sim import ObsSim
 from spindoctor.sim.instruments.catalog import instrument_entry
 from spindoctor.sim.instruments.resolvers import instrument_default_modes, resolve_calibrated_sky_if
+from spindoctor.sim.instruments.schema_detector import Detector
 from spindoctor.sim.render.detector.params import CalibrationMap
 from spindoctor.sim.render.detector.pixel_defects import HotPixelPopulation
 from spindoctor.sim.render.driver import render_scene
@@ -262,8 +263,18 @@ def test_a_vidicon_frames_pixel_noise_variance_rises_with_its_bias() -> None:
     assert sigma**2 == pytest.approx(expected)
 
 
-def test_a_scene_pixel_noise_is_the_frames_at_any_bias() -> None:
-    """A pixel noise the scene sets is not moved by the scene's bias."""
+def test_a_scene_pixel_noise_is_the_frames_at_any_bias(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A pixel noise set by the scene is drawn as stated, without the camera's noise law.
+
+    The law's lookup of the entry's bias is replaced by one that raises, so the test
+    fails if the law is evaluated.
+    """
+
+    def _refuse(*_args: Any, **_kwargs: Any) -> float:
+        """Raise: the noise law looked up the entry's bias."""
+        raise AssertionError('the noise law was evaluated')
+
+    monkeypatch.setattr(Detector, 'bias_for_state', _refuse)
     sigma = _wac_pixel_noise_dn(
         detector={'bias_dn': 50.0}, noise={'vidicon': {'read_noise_pixel_dn': 0.3}}
     )
