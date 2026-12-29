@@ -27,12 +27,13 @@ A real limb vertex is used only when nothing but its own body and the sky lies a
 its track.  :func:`tracks_touching` tests each track against a mask of the other bodies,
 the planet, the planet's rings, and its shadow over the body, which the real frame's
 geometry gives (:func:`~util.sim_realism.sim_realism_laws_discs.foreign_pixels`).  The
-matched frame's sphere is lit at the real body's phase and illumination angles and
-stands alone in its frame, so its limb is measured over the same stretch of limb
-instead: a matched vertex is used only near the directions of the real vertices kept
-by the real fit, each measured from the light's direction.  A fit whose used vertices
-span too short an arc is refused, because over a short arc a translation of the limb
-mimics a radial offset (:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
+matched frame's sphere stands alone in its frame.  It is lit at the real body's phase
+angle, and its light comes from the same direction in the image as the real body's light
+(the scene's ``illumination_angle``).  Its limb is measured over the same stretch as the
+real limb.  A matched vertex is used only near the directions of the real vertices kept
+by the real fit, with each direction measured from the light's direction.  A fit whose
+used vertices span too short an arc is refused, because over a short arc a translation of
+the limb mimics a radial offset (:data:`MAX_OFFSET_TRANSLATION_CORRELATION`).
 
 Each limb's offset is a sample of kind ``limb_peak_<bin>``, binned like the limb widths.
 Each frame measures one limb, that of the body its matched scene renders, and
@@ -509,11 +510,12 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     at the surface point touched by the line of sight
     (:func:`~spindoctor.sim.render.bodies.photometry.incidence_cosines`).  In perspective
     that point is the line's closest approach to the center, and its normal leans toward
-    the camera.  A little more than half the outline is therefore lit, and all of it at a
-    phase below the sphere's angular radius.  Drawn orthographically, the normal lies in
-    the image plane.  A vertex whose silhouette point gives a cosine of 0 or less gets
-    NaN.  At zero phase the light comes from behind the camera and lights the whole limb,
-    so every vertex keeps its silhouette.
+    the camera by the sphere's angular radius.  More than half the outline is therefore
+    lit below 90 degrees phase, and less than half above it.  The whole outline is lit
+    when the phase angle is below the sphere's angular radius.  Drawn orthographically,
+    the normal lies in the image plane.  A vertex whose silhouette point gives a cosine of
+    0 or less gets NaN.  At zero phase the light comes from behind the camera and lights
+    the whole limb, so every vertex keeps its silhouette.
 
     Parameters:
         scene: The matched scene the frame was rendered from.
@@ -561,7 +563,10 @@ def matched_silhouette_offsets(scene: dict[str, Any], obs: Any) -> SilhouetteOff
     illumination_deg, phase_deg = _matched_body_light(scene, body)
 
     def incidence(silhouette_rel: NDArrayFloatType) -> NDArrayFloatType:
-        """The renderer's cosine of the incidence at the surface under silhouette points."""
+        """The renderer's cosine of the incidence for each silhouette point.
+
+        It is taken at the surface point touched by the silhouette point's line of sight.
+        """
         if perspective:
             # In the sphere's parameter space, where it is the unit sphere, the normal at
             # the point touched by a line is the line's closest approach to the center.

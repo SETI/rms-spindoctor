@@ -6440,12 +6440,12 @@ it finds the line of sight that ``uv_from_los`` maps onto that pixel, by Newton'
 from ``los_from_uv``, to within 1e-9 pixels.
 
 *The camera turn.* The planted ``offset_v``, ``offset_u``, and ``offset_rotation_deg``
-become a turn of the camera (``planted_turn``): a tilt that moves the boresight's pixel
-by exactly ``(offset_v, offset_u)``, followed by a roll about the tilted boresight, which
-turns the frame about that pixel from +v toward +u.
-That is the navigator's convention for an offset with a rotation, in which a feature
-predicted at ``x`` is found at ``B + R (x - B + d)`` for the boresight ``B``. A turn of a
-real camera is a pure pixel shift only at the boresight. Elsewhere in the field the
+become a turn of the camera (``planted_turn``). A tilt moves the boresight pixel ``B``,
+where the boresight meets the detector, by exactly ``(offset_v, offset_u)``. A roll about
+the tilted boresight then turns the frame about that pixel from +v toward +u. That is the
+navigator's convention for an offset with a rotation, in which a feature predicted at
+``x`` is found at ``B + R (x - B + d)``. A turn of a real camera is a pure pixel shift
+only at the boresight pixel. Elsewhere in the field the
 camera's distortion and the projection move a feature by a little more or less, so a
 large planted offset leaves a residual that varies across the field and that a
 translation fit cannot remove.
@@ -7727,11 +7727,12 @@ A limb frame's matched body is centered where the real body sits in the image, s
 the sky statistics and the limb profiles compare the same parts of both frames. The
 center is the real body's center as predicted from the frame's SPICE kernels, moved by
 the frame's operator-verified offset against those kernels. A real body that overflows
-one side of its frame overflows the same side of the matched frame. The light falls on
-the matched body at the real body's phase and illumination angles. A scene states the
-Sun's angles for a body on the boresight, and the renderer turns them by each body's
-angle off the boresight. The scene's Sun angles are therefore chosen so that, after that
-turn, the matched body takes the real body's angles.
+one side of its frame overflows the same side of the matched frame. The matched body is
+lit at the real body's phase angle. Its light comes from the same direction in the image
+as the real body's light (the scene's ``illumination_angle``). A scene states these two
+Sun angles for a body on the boresight, and the renderer turns them by each body's angle
+off the boresight. The scene's Sun angles are therefore chosen so that, after that turn,
+the matched body takes the real body's phase angle and light direction.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
@@ -8249,9 +8250,10 @@ touch the sphere.  That outline lies outside the circle of the sphere's radius.
 Otherwise the silhouette is the circle of that radius.  Only the lit part of the limb is
 measured, because the unlit part has no edge against the sky.  On a real frame a vertex
 counts when the Sun is above the horizon just inside the silhouette.  On a matched frame
-it counts when the renderer lights the point where the line of sight through the
-silhouette touches the sphere.  In perspective the surface there faces slightly toward
-the camera, so a little more than half of the outline is lit.
+it counts when the renderer lights the point where the line of sight through that
+vertex's silhouette point touches the sphere.  In perspective the surface normal there
+leans slightly toward the camera.  More than half of the outline is therefore lit below
+90 degrees phase, and less than half above it.
 
 The image is sampled along that direction from 4 px inside the silhouette point to
 4 px outside it, every 0.05 px, by cubic spline interpolation.  The peak is where the

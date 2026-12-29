@@ -136,11 +136,13 @@ def test_an_off_axis_matched_silhouette_is_the_perspective_one() -> None:
 
 
 def test_a_perspective_limb_is_lit_past_the_half_facing_the_light() -> None:
-    """At 0.5 degrees phase the perspective limb facing away from the light is lit.
+    """At 0.5 degrees phase the left limb, on the side away from the light, is lit.
 
-    The sphere is the one of the off-axis test, lit from +u.  Where the lines of sight
-    touch its left side, the surface faces about 0.7 degrees toward the camera, more than
-    the phase.  The renderer lights it there, so the left limb keeps its silhouette,
+    The sphere is the one of the off-axis test, drawn in perspective and lit from +u.
+    Where the lines of sight touch its left side, the surface normal leans about 0.7
+    degrees toward the camera, out of the plane perpendicular to the line of sight to the
+    sphere's center.  That is more than the 0.5 degree phase angle.  The renderer lights
+    the surface there, so the left limb keeps its silhouette,
     ``300 - f tan(atan(300 / f) - asin(200 / f))`` from the center along -u.
     """
     scene = limb_scene(
