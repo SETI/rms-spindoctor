@@ -134,6 +134,11 @@ class SkyPair:
             (:data:`TABLE_LEVEL_EXCLUDED_REASON` for a table frame), else None.  Both
             levels are then NaN and the patches' levels stay out of the pooled sky
             level.
+        bias_dn: The bias stated by the matched scene, in raw DN, or None when it takes
+            its camera's bias.  A vidicon frame's bias is its raw dark level.
+        calibrated_sky_dn: The calibrated sky level stated by the matched scene, in raw DN,
+            or None when it takes its camera's level.  It is the real frame's far-sky
+            level.
     """
 
     image_id: str
@@ -151,6 +156,8 @@ class SkyPair:
     sim_step_dn: float = float('nan')
     noise_dn: float = float('nan')
     level_excluded_reason: str | None = None
+    bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
 
     @property
     def compared(self) -> bool:
@@ -464,4 +471,6 @@ def pair_sky(
         sim_step_dn=nan if code_steps is None else code_steps.median_step_dn(all_sim),
         noise_dn=nan if code_steps is None else code_steps.median_noise_dn(all_real),
         level_excluded_reason=TABLE_LEVEL_EXCLUDED_REASON if level_excluded else None,
+        bias_dn=record.bias_dn,
+        calibrated_sky_dn=record.calibrated_sky_dn,
     )

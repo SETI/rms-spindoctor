@@ -371,6 +371,14 @@ def test_the_study_writes_its_record_block_and_figures(tmp_path: Path) -> None:
     ]
 
 
+def test_the_record_holds_each_discs_bias() -> None:
+    """A disc's record entry holds the bias stated by its twins."""
+    disc = _sphere_disc('lambert')
+    disc.frame = dataclasses.replace(_FRAME, bias_dn=31.0)
+    study = run_law_study(LawStudyInputs(discs=[disc]), laws=('lambert',))
+    assert [entry['bias_dn'] for entry in law_study_summary(study)['discs']] == [31.0]
+
+
 def test_the_twin_ceiling_reads_a_scene_mapping() -> None:
     """The ceiling parses a scene mapping and returns a positive level in I/F or DN."""
     scene = {'instrument': 'coiss_nac', 'size_v': 64, 'size_u': 64, 'random_seed': 0}

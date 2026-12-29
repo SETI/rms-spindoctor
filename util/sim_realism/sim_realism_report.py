@@ -492,7 +492,8 @@ def _sky_comparison(comparison: InstrumentComparison) -> dict[str, Any]:
         ``n_frames``, an ``n_<status>`` count for each pairing status, and
         ``sigma_ratio_quartiles`` (None when no frame was compared).  ``frames``
         holds one entry per frame, with its downlink label, status, sky levels,
-        patch counts, and sigma ratio.
+        patch counts, sigma ratio, and the bias and calibrated sky level stated by its
+        matched scene (None where the scene takes its camera's).
     """
     groups: dict[str, list[SkyPair]] = {}
     for pair in comparison.sky_pairs:
@@ -529,6 +530,8 @@ def _sky_comparison(comparison: InstrumentComparison) -> dict[str, Any]:
                 'sim_step_dn': _round(p.sim_step_dn),
                 'noise_dn': _round(p.noise_dn),
                 'level_excluded_reason': p.level_excluded_reason,
+                'bias_dn': _round_optional(p.bias_dn),
+                'calibrated_sky_dn': _round_optional(p.calibrated_sky_dn),
             }
             for p in comparison.sky_pairs
         ],
