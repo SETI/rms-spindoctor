@@ -103,12 +103,14 @@ The twin of a frame that shows Saturn's main rings draws them. Their gaps, ringl
 edges come from the navigator's ring catalog. The optical depth and brightness of the
 rings between those features come from a table derived from Voyager images of the rings'
 lit and unlit sides. Each region of the main rings (the C ring, the B ring, the Cassini
-Division, and the A ring) is drawn at the brightness measured for it on the real frame. A
-region is left out when the real frame shows too little of it to measure. It is also left
-out when the camera saturated part of it, and the saturated pixels show that the region is
-brighter than its unsaturated pixels indicate. Every region is left out when the camera
-kept only part of each pixel's value, because a bright pixel then cannot be told from a
-dim one.
+Division, and the A ring) is drawn at the brightness measured for it on the real frame.
+A region goes unmeasured when the real frame shows too little of it. It also goes
+unmeasured when the camera saturated part of it, and the saturated pixels show that the
+region is brighter than its unsaturated pixels indicate. Every region goes unmeasured when
+the camera kept only part of each pixel's value, because a bright pixel then cannot be
+told from a dim one. An unmeasured region takes the table's brightness, scaled by the
+median of the scalings measured for the frame's other regions, and the run log gives the
+reason. When the frame has no measured region, every region takes the table's brightness.
 
 The twin of a close-up of Saturn draws the rings' shadow on the planet when no ring is in
 view. The rings are then drawn at the table's brightness, out of the frame, for their

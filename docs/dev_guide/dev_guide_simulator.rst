@@ -6791,8 +6791,8 @@ generator's output says that the rings are drawn for their shadow alone. On
 sunlight reaching the lit surface crosses the rings from 97,000 to 141,000 km. An
 integration test renders the twin with and without its rings. Over the planet's lit
 pixels, the twin with its rings is 0.22 times as bright as the twin without them, in the
-median. When a main ring is in view, only the regions with a factor are drawn. The shadow
-of a region out of view is then left out. The twin leaves a sheet out when the table is
+median. When a main ring is in view, every region is drawn, at its measured factor or at
+its stand-in factor (see *Stand-in factors* below), and so is its shadow. The twin leaves a sheet out when the table is
 zero across it. It also leaves a sheet out when the sheet's span holds fewer than two
 distinct radii at four decimals, the precision of the written profile.
 
@@ -6881,8 +6881,8 @@ every albedo.
 Only a feature in a drawn region replaces the table. When the twin omits a region, it
 omits that region's features too, and the table beside them stays as it is. The Huygens
 gap is an example. It belongs to the Cassini Division, and its window reaches into the B
-ring. When only the B ring is drawn, the gap is not drawn, and the B ring keeps the
-table's values at those radii.
+ring. When the caller gives a factor for the B ring alone, the gap is not drawn, and the B
+ring keeps the table's values at those radii.
 
 A feature whose optical depth reads as 0 in the table is not drawn either, and its window
 keeps the table. The other features' optical depths are then computed again without it,
@@ -6933,9 +6933,16 @@ table's albedo as it is.
 
 **Model drawings.** The generator draws three models of the frame from the twin's scene:
 
-- the rings model, with every region at a factor of 1;
+- the rings model, with every region at a factor of 1 at first;
 - the same scene without the rings;
 - the blank sky, without bodies or a ring system.
+
+A region whose rings clip the rings model, where the scene without the rings is below the
+clip, is drawn again at a quarter of its factor. This repeats up to 3 times, down to 1/64
+of the table's albedo. A clipped plateau does not scale with the albedo, so a bright
+region would otherwise keep only its dimmest pixels. On ``N1549740663``, the rings model
+at a factor of 1 clips 26,093 of the B ring's 26,191 candidate pixels, while the real
+frame holds them at 0.0006 to 0.0058 I/F, below its clip of 0.0087.
 
 Each drawing has the camera's PSF and uses the twin's ring epoch (see *Orbit time* above).
 Each leaves out the stars, the faint-star sky, the noise, the cosmic rays, and the
@@ -6948,12 +6955,13 @@ The real frame is read on a scale linear in the light (``ObsSnapshotInst.linear_
 A raw frame whose camera sent its DN through a table that compresses them is decoded
 first, so that it is in the model's DN. An instrument chapter describes such a table. When
 the frame's pixels cannot be put on a linear scale, the generator does not draw a model
-or measure any region. Each region in view then appears in the list of omissions with the
-instrument's reason.
+or measure any region. Every region is then drawn at a factor of 1, and the twin's notes
+give the instrument's reason (see *Stand-in factors* below).
 
 **The fit.** The renderer is linear in the albedo. A region's factor is therefore the one
 that scales its model to the real frame. Over the region's clean pixels, the generator
-fits the real frame, less its background, as the factor times the model. The fit passes
+fits the real frame, less its background, as a scale times the model. The factor is that
+scale times the factor at which the region is drawn in the model. The fit passes
 through the origin and uses Tukey biweight weights. It starts from the median of the
 ratios of data to model. On a quantized plateau the residual scale can be zero, and the
 fit then stops at its first step. That step is the median of the ratios, so the factor is
@@ -6972,7 +6980,9 @@ the model.
 
 **Clean pixels.** A pixel is clean when all of these hold:
 
-- It lies in the region and has a ring-plane radius.
+- It lies in the region and has a ring-plane radius. The regions' radii are those of the
+  table above, except at the B ring's outer edge when the Huygens gap is drawn (see
+  *Region boundary at the Huygens gap* below).
 - It is finite in the real frame and does not carry the camera's missing-data marker.
 - It is not a star or a cosmic ray. Such a pixel exceeds the median of its 5 by 5
   neighbors by more than half that median. It also exceeds it by more than 5 times the
@@ -7022,8 +7032,7 @@ approximates that turn, and the margin covers the difference.
 
 **Minimums.** A region is measured when it has at least 500 clean pixels, and at least 2
 radial bins of 20 km hold at least 50 of them each. A single ring edge therefore cannot
-set a region's level. A region that is not measured is not drawn and is not interpolated
-from a neighbor. It appears in the list of omissions with its reason.
+set a region's level.
 
 **Clipped regions.** A region is not measured either when the real frame's clipped pixels
 contradict its factor. These are the region's pixels that pass every clean-pixel test
@@ -7033,26 +7042,32 @@ lower bound on the factor at that pixel. When the median of these bounds exceeds
 factor fitted to the unclipped pixels, the region is not measured. The reason gives the
 share of pixels clipped, the median bound, and the fitted factor. No share of clipped
 pixels is fixed in advance. The test is the contradiction itself. A region without clipped
-pixels is unaffected. On ``N1486991973``, the real frame clips 64 percent of the A ring's
-pixels that pass every other test. The fit to the rest gives 0.96, but the clipped pixels
-put the factor at no less than 1.94. The model does not predict which pixels clip. The
-clipped pixels have a lower median model than the unclipped ones.
+pixels is unaffected. On ``N1549740663``, the real frame clips 26 of the A ring's 329,296
+pixels that pass every other test. The fit to the rest gives 0.367, but the clipped pixels
+put the factor at no less than 0.644.
 
-**Two passes.** The first pass draws every region. A region shapes that drawing when it
-has a sheet, or a drawn catalog gap or ringlet near the view, whether or not any pixel
-sees it. When a region shaping the drawing is not measured, the twin omits it. The sheet
-beside it then changes, since a feature's window can reach into the next region. The
-generator therefore draws the measured regions alone and fits them again. A frame on the
-outer B ring, from 117,450 to 117,500 km, is an example. The Cassini Division has no pixel
-there, but the Huygens gap's window reaches into the B ring.
+**Stand-in factors.** A region that is not measured is drawn at the median of the
+factors measured on the frame (``stand_in_factors``). When the frame has no measured
+region, every region is drawn at a factor of 1. The twin's notes give each such region,
+the reason the fit gives, and the factor drawn. The rule comes from the survey's ring
+frames. On the 7 frames with at least 2 measured regions and the navigator's offset
+confirmed by eye, each of the 18 measured factors was predicted from the others on its
+frame. The median of the others missed by 23 percent in the median, and the nearest
+measured region missed by 29 percent. A ring in front of the planet's disc has no clean
+pixel, because the planet's light behind it does not scale with the ring's albedo. On
+``N1632165444``, the A ring crosses the disc and has no clean pixel, and no other region is
+in view, so the A ring is drawn at a factor of 1.
 
-The second pass draws only the measured regions. It reads the sky away from every region
-in view, including the omitted ones, because an omitted region lights the real frame. It
-reuses the first pass's drawings of every region, of the bodies without the rings, and of
-the blank sky. It also reuses the first pass's radius map and the real frame's clipped
-pixels. None of these depends on the regions fitted. A region that fails the second pass
-is dropped, and its reason states that it failed in the second pass. There is no third
-pass. When the first pass does not measure any region, there is no second pass either.
+**Region boundary at the Huygens gap.** The Huygens gap's inner edge is the B ring's outer
+edge, and it lies up to 119.5 km from its semimajor axis. When the gap is drawn, its inner
+shoulder carries the B ring's level and factor out to the drawn edge (see *Gaps and
+ringlets* above). The B ring's sheet then ends, and the Cassini Division's starts, on the
+shoulder's circle, so the middle piece of the gap's window takes the Cassini Division's
+factor. The fit follows the same edge: a pixel belongs to the B ring when its radius lies
+inside the edge's radius at its longitude, and to the Cassini Division outside it. On
+``N1627300636``, which holds the B ring's outer edge, the Cassini Division has too few
+clean pixels and is drawn at the B ring's factor. The twin's edge then lies 0.05 px
+inside the production model's edge, and the real frame's lies 0.87 px outside it.
 
 **Known biases.**
 
@@ -7061,9 +7076,14 @@ pass. When the first pass does not measure any region, there is no second pass e
 - A region has one factor. The single-scattering photometry misses part of the
   brightness's dependence on the frame's geometry. That part goes into the region's level,
   and the structure within the region does not show it.
-- A region that clips in the model, or whose clipped pixels in the real frame agree with
-  its factor, keeps only its pixels below the clip. Those are its dimmest pixels, and its
-  factor rests on them.
+- A region whose clipped pixels in the real frame agree with its factor keeps only its
+  pixels below the clip. Those are its dimmest pixels, and its factor rests on them. A
+  region whose rings clip the model at 1/64 of the table's albedo loses its clipped pixels
+  the same way.
+- Inside a gap's window, the ring beside the gap is flat at the table's level just outside
+  the window. The real ring can vary across that span. On ``N1872471216``, the real frame
+  matches a factor of 0.38 at 38 km inside the B ring's outer edge and 0.68 at 3 km inside
+  it. The B ring's one factor of 0.376 is the fit across that span.
 
 **Measured factors.** The table gives the factors measured on the library's six ring
 frames, with the clean pixels for each. Each frame is measured with its verified offset
@@ -7079,19 +7099,19 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1467344214``
      - C
      - 0.63
-     - 295,365
+     - 297,306
    * - ``N1486991973``
-     - none (clipped A ring; see *Clipped regions*)
-     -
-     -
+     - A
+     - 0.69
+     - 1,516
    * - ``N1747232897``
      - B
      - 0.39
-     - 65,204
+     - 65,132
    * - ``N1747232897``
      - Cassini Division
      - 1.34
-     - 50,073
+     - 50,206
    * - ``N1747232897``
      - A
      - 1.40
@@ -7099,13 +7119,13 @@ from the image library planted, as the generator plants the offset of a navigati
    * - ``N1863267861``
      - A
      - 1.33
-     - 1,005,202
+     - 1,020,015
    * - ``N1867601758``
      - A
      - 1.81
-     - 286,213
+     - 286,281
    * - ``N1492091163``
-     - none, the A ring has 0 clean pixels
+     - none, the A ring has 177 clean pixels
      -
      -
 
@@ -7282,10 +7302,8 @@ What a twin leaves out
 The generator lists each part of the rings in view and left out of the twin, one line each
 (``undrawn_in_view``):
 
-- a region of the main rings that is not drawn, with the reason: too few clean pixels or
-  radial bins, clipped pixels that contradict the fit, a failed fit or a failure in the
-  second pass, pixels that cannot be put on a linear scale, no brightness given for it, a
-  configuration without Saturn's ring catalog, or Saturn behind the camera;
+- a region of the main rings that is not drawn, with the reason: no brightness given for
+  it, a configuration without Saturn's ring catalog, or Saturn behind the camera;
 - the D ring, from its inner edge at 66,900 km to 74,000 km, where the table starts;
 - the radii from the A ring's outer edge to the F ring's outer limit, which hold the F
   ring;
