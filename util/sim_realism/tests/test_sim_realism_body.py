@@ -302,20 +302,29 @@ def test_saturn_stays_out_of_a_ring_plus_body_frame_at_the_ansa() -> None:
 
 
 @pytest.mark.parametrize(
-    ('size', 'diameter_px', 'body_center_vu'),
-    [(1024, 60.0, (512.0, 812.0)), (256, 230.0, (110.0, 165.0))],
-    ids=['small_body_far_right', 'large_body_beside_an_eccentric_ringlet'],
+    ('image_id', 'size', 'diameter_px', 'body_center_vu', 'anchor'),
+    [
+        ('N1', 1024, 60.0, (512.0, 812.0), 'FEATURE_27_41_RINGLET'),
+        ('N53', 256, 230.0, (110.0, 165.0), 'MAXWELL_RINGLET'),
+    ],
+    ids=['small_body_far_right', 'large_body_beside_the_maxwell_ringlet'],
 )
 def test_the_rings_of_an_off_center_matched_body_clear_its_limb(
-    size: int, diameter_px: float, body_center_vu: tuple[float, float]
+    image_id: str,
+    size: int,
+    diameter_px: float,
+    body_center_vu: tuple[float, float],
+    anchor: str,
 ) -> None:
     """The drawn ring edges beside an off-center body lie at least 10 px off its limb.
 
     The gap is measured from the body's center to the edges drawn by the renderer, with
-    their eccentricity and modes, in the perspective view of the scene.
+    their eccentricity and modes, in the perspective view of the scene.  The Maxwell
+    ringlet is eccentric.  Beside the 230 px body, a circle at its inner edge's catalog
+    radius lies about 0.7 px farther from the limb than the drawn inner edge.
     """
     scene = matched_scene(
-        'N1',
+        image_id,
         'ring_plus_body',
         'coiss_calib_nac',
         0.5,
@@ -335,13 +344,15 @@ def test_the_rings_of_an_off_center_matched_body_clear_its_limb(
         opening_deg_obs=ring['geometry']['opening_deg_obs'],
         node_deg=0.0,
     )
+    assert ring['features'][0]['name'] == anchor
     assert distance - diameter_px / 2.0 >= 10.0
 
 
 def test_the_rings_beside_a_large_off_center_body_cross_the_frame() -> None:
-    """Beside a 300 px body right of center on a 256 px frame, the anchor ringlet crosses it.
+    """Beside a 300 px body right of center on a 256 px frame, the anchor ringlet is in view.
 
-    The scene tries the second ring longitude when the rings at the first miss the detector.
+    Both edges of the anchor ringlet cross the frame.  The scene tries the opposite ansa
+    when the rings at the first ansa tried miss the detector.
     """
     scene = matched_scene(
         'N1',
