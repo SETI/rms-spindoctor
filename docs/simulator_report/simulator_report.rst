@@ -2732,8 +2732,8 @@ off, the limb fit 2.30 to 2.31 px, and the blob 2.12 px. The mesh's relief moves
 them. The fused answer is a success 2.15 to 2.18 px off at 0.83 to 0.84 confidence, 1.26
 to 1.28 times its reported sigma. The same scene with ``mesh_lumpiness`` 0, a smooth body
 at the same pose, recovers 0.06 px off on the committed draw, so the error is the cost of
-the relief. The disc reports the body's ellipsoid residual as part of its sigma, so the
-shape-lock veto finds the blob within the disc's and the blob's combined uncertainty and
+the relief. The disc reports the body's ellipsoid residual as part of its sigma. The blob
+then lies within the disc's and the blob's combined uncertainty, so the shape-lock veto
 does not decline the frame.
 
 The mesh limb scene draws Janus 134 px across. The body model emits its limb, disc, and
@@ -3183,8 +3183,8 @@ Summary
 * The navigator predicts a mesh body as an ellipsoid with its axes along the mesh's, so
   the mesh scenes measure the shape mismatch. The mesh disc scene lands 2.15 to 2.18 px
   off as a success, 1.26 to 1.28 times its reported sigma. The mesh limb scene lands 0.39
-  to 0.40 px off, carried by the limb fit and the disc correlation, with the blob as the
-  shape-lock veto's witness. The mesh crescent lands 21 px off, which is mostly the
+  to 0.40 px off, carried by the limb fit and the disc correlation; the blob is read only
+  by the shape-lock veto. The mesh crescent lands 21 px off, which is mostly the
   night-side pedestal of the body template. Over 13 mesh shapes at an RMS relief of 8.75%
   of the mean radius, on 25 noise draws, no success lands more than 2.7 times its reported
   sigma off when the scene states the relief. When the body definitions state under half

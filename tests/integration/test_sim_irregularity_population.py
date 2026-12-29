@@ -92,7 +92,7 @@ _CONFIDENT_WRONG_PX = 5.0
 
 
 def test_irregularity_population_never_confidently_wrong() -> None:
-    """Told the mesh's relief, no success at 0.6 confidence lands over 5 px off.
+    """Given the relief, every frame succeeds, and each confident one lands within 5 px.
 
     The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
     allows a limb arc, so the model emits the blob alone.  The blob's covariance carries

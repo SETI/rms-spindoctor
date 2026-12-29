@@ -406,8 +406,8 @@ across body size and resolution instead of pinning to a constant floor:
   mismatch displaces the peak by a roughly fixed fraction of the body's extent, so a large
   body's uncertainty is larger in absolute pixels than a small body's;
 - a **body-shape** term, the position covariance attached to the disc feature by the body
-  model: the square of the body's ellipsoid residual in pixels, scaled by the blob's phase
-  factor (see :doc:`dev_guide_navigation_models_body`). A body that departs from its
+  model: the body's ellipsoid residual in pixels, scaled by the blob's phase factor, then
+  squared (see :doc:`dev_guide_navigation_models_body`). A body that departs from its
   ellipsoid moves the correlation peak as it moves the centroid. The silhouette term is
   the same for a smooth body and a lumpy one, so it does not cover this. With several
   bodies in the template, the largest term among the discs read at the measured offset
