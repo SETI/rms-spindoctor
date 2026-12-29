@@ -662,7 +662,7 @@ the body's center, so the result does not change as a limb turns in the image.  
 limb point counts only when its track crosses its body and the sky alone: another moon in
 front or behind, the planet, the planet's main rings in front of the body or beside it,
 and the planet's shadow over the body are kept out, and so are the rise widths whose
-profiles reach them.  The widths come only from the body the matched frame renders, and
+profiles reach them.  The widths come only from the body drawn in the matched frame, and
 the matched frame's limb and widths are measured over the same stretch of limb as the real
 ones.  A real limb whose remaining arc is too short to tell a radial offset from a shift
 of the whole limb, or whose offset is known to worse than 0.2 px, is left out with its
