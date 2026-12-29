@@ -7720,7 +7720,9 @@ instrument, on seven figures of merit:
    registration error rather than optics.  The widths come only from the limb
    of the body the matched frame renders, so that every real width has a
    simulated width of the same body beside it, and a real width is left out
-   when its profile runs onto anything other than its body and the sky.  The
+   when its profile runs onto anything other than its body and the sky.  A body
+   whose disc is clipped at the camera's full scale is left out too (see
+   :ref:`sim-realism-limb-peak`).  The
    matched body is lit from the real body's direction, and its widths are taken
    only near the directions of the real widths from the body's center (see
    :ref:`sim-realism-limb-peak`).  The same limbs also give the
@@ -8368,17 +8370,18 @@ correlation (on Rhea in N1489603610, 0.942 real and 0.942 matched).  Every limb
 refused on either side is listed in the record's ``limb_peak_refusals`` with its
 reason.
 
-**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat
-level over its brightest part, so its limb rises to a plateau and its I/F is the
-clip level.  A disc counts as clipped when at least 1% of its interior pixels read
-the full scale.  For a calibrated Cassini frame the test reads the raw product beside
-the calibrated one, at DN 255 for a frame sent through the 12-to-8-bit table and DN
-4095 for a 12-bit frame, because calibration rescales each pixel and the flat top no
-longer reads one value.  On a raw-DN cohort the test reads the frame itself, at the
-camera's saturation level.  A clipped disc has no real limb and no albedo.  Of the
-26 Cassini frames whose matched frame renders a body (25 NAC and 1 WAC), three have
-one, with 51% to 93% of their disc interior at DN 255, while no other frame has more
-than 0.07% of its disc at full scale.
+**Clipped discs.**  A real disc that reaches the camera's full scale reads one flat level
+over its brightest part, so its limb rises to a plateau and its I/F is the clip level.  A
+disc counts as clipped when at least 1% of its interior pixels read the full scale.  For a
+calibrated Cassini frame the test reads the raw product beside the calibrated one, at DN
+255 for a frame sent through the 12-to-8-bit table and DN 4095 for a 12-bit frame, because
+calibration rescales each pixel and spreads the flat top over several values.  On a raw-DN
+cohort the test reads the frame itself, at the camera's saturation level.  A clipped
+disc's rise width measures its saturation, so its limb is left out of the rise widths, the
+limb profile, and the gradient peak, and its matched frame's limb is left out with it.  A
+clipped disc's albedo is not measured.  Of the 25 Cassini frames whose matched frame
+renders a body (24 NAC and 1 WAC), three have one, with 51% to 93% of their disc interior
+at DN 255, while no other frame has more than 0.07% of its disc at full scale.
 
 **Bins and band.**  Each limb's radial offset is one sample of kind
 ``limb_peak_<bin>``, in the same phase and diameter bins as the rise widths.  The
@@ -8493,7 +8496,7 @@ more than half the limb, and the real limb counts a vertex there as lit, while t
 matched limb counts only the half its direction leans toward the light.
 
 The three matched bodies whose real disc is clipped render white and overflow the full
-well; their limbs are not compared.  Of the 23 others, one still overflows before the
+well; their limbs are not compared.  Of the 22 others, one overflows before the
 detector caps it, an Enceladus 789 px across at 21 degrees phase: its albedo comes from
 the disc interior, and the law brightens toward the sunlit limb above that, to 1.13
 times the full well over 11,878 pixels.  Its real limb peaks well outside its shape
@@ -8564,16 +8567,19 @@ published values:
      - 0.84
      - one WAC frame, 1.8 km per pixel
 
-With the published values, every resolved moon's twin comes within about 0.4 px of its
-real median width, and the pooled limb widths of the co-populated strata match with a
-W1/IQR of 0.31 on the calibrated NAC (0.63 with smooth twins) and 0.52 on the calibrated
-WAC (0.77 smooth).  On the cohort's moons seen at 7 km per pixel or coarser, the
-roughness spans under a tenth of a pixel and moves the measured width by 0.01 px or less;
-under a twentieth of a pixel the body is drawn smooth.  Two kinds of NAC limb stay
-wider than their twins with or without it: small moons, 50 to 90 px across, at low phase
-in the ring frames (2.33 to 3.50 px real against 1.79 to 2.57 px), and the two limbs
-above 120 degrees phase (1.71 and 1.75 px against 1.51 and 1.39 px).  The
-photometric-law study's twins stay smooth.
+With the published values, the pooled limb widths of the co-populated strata match with a
+W1/IQR of 0.17 on the calibrated NAC and 0.44 on the calibrated WAC.  On the cohort's
+moons seen at 7 km per pixel or coarser, the roughness spans under a tenth of a pixel and
+moves the measured width by 0.01 px or less; under a twentieth of a pixel the body is
+drawn smooth.  The NAC's two limbs above 120 degrees phase match their twins to within 0.1
+px: 1.75 and 1.75 px real against 1.66 and 1.75 px.  Two kinds of NAC limb differ from
+their twins.  The twins of bodies over 400 px across are wider than the real limbs: the
+medians are 3.09 px real against 3.46 px below 60 degrees phase, and 2.58 px against 3.09
+px from 60 to 120 degrees.  Small moons, 50 to 90 px across, at low phase in the ring
+frames are narrower in their twins.  Three of the five have clipped discs and are left out
+of the limb widths.  On the two whose discs are not clipped, a Tethys 64 px across and a
+Mimas 52 px across, the twins measure 0.28 px narrower: 2.72 and 3.50 px real against 2.44
+and 3.22 px.  The photometric-law study's twins stay smooth.
 
 .. _sim-realism-law-study:
 

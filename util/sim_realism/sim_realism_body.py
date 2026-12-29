@@ -7,12 +7,14 @@ more facts about that body from the real frame.
 **Whether its disc is clipped.**  A disc that reaches the camera's full scale reads one
 flat level over its brightest part, so its I/F is the clip level and its limb rises to a
 plateau.  :func:`disc_is_clipped` calls a disc clipped when at least 1% of its interior
-pixels that nothing else hides read the full scale.  On the Cassini NAC cohort the
-clipped discs have 51% to 93% of their interior pixels at the full scale and the rest
-have at most 0.007%, so the choice of 1% does not decide any frame.  Which pixels read
-the full scale comes from the raw product: on a raw-DN cohort it is the frame itself,
-and on a calibrated cohort it is the raw product a mission's frame reader opens beside
-the calibrated one (:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A
+pixels not hidden by anything else read the full scale.  On the Cassini NAC cohort the
+clipped discs have 51% to 93% of their interior pixels at the full scale and the rest have
+at most 0.007%, so the choice of 1% does not decide any frame.  A clipped disc is left out
+of the limb statistics (the rise widths, the limb profile, and the gradient peak), because
+its rise width measures the saturation (:attr:`RealBody.limb_model`).  Which pixels read
+the full scale comes from the raw product: on a raw-DN cohort it is the frame itself, and
+on a calibrated cohort it is the raw product a mission's frame reader opens beside the
+calibrated one (:class:`~util.sim_realism.sim_realism_support.FrameSettings`).  A
 calibrated cohort whose mission has no such reader is taken as unclipped.
 
 **Its normal albedo.**  A simulated body is white unless its scene gives it a normal
@@ -130,17 +132,17 @@ class RealBody:
     limb_emitted: bool
 
     @property
-    def model(self) -> str:
-        """The body's model, whose limb gives the real frame's FOM 3 widths."""
-        return f'body:{self.name}'
+    def limb_model(self) -> str | None:
+        """The body model whose limb gives the real frame's limb statistics, or None.
 
-    @property
-    def limb_peak_model(self) -> str | None:
-        """The body model whose limb gives the real frame's gradient peak, or None.
+        The limb statistics are the rise widths and the limb profile of figure of merit 3,
+        and the gradient peak.  A clipped disc's limb rises to a plateau at the clip level,
+        so its rise width measures the saturation.
 
-        A clipped disc's limb rises to a plateau, so it gives none.
+        Returns:
+            ``'body:<name>'``, or None when the disc is clipped.
         """
-        return None if self.disc_clipped else self.model
+        return None if self.disc_clipped else f'body:{self.name}'
 
 
 def offset_backplane(obs: Any, offset_vu: tuple[float, float], *, pad_px: int = 0) -> Backplane:
