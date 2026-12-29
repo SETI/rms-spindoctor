@@ -794,9 +794,10 @@ def _subtract_calibration_residual(dn: NDArrayFloatType, dp: DetectorParams) -> 
 def _half_field_px(frame: SimFrame, dp: DetectorParams) -> float:
     """Half the side of the camera's field, in the pixels of the frame's signal plane.
 
-    A frame on its camera's raw grid spans the raw grid.  Any other frame's pixels each
-    hold ``binning`` native pixels on a side of the camera's native frame, or the frame
-    is the field when the camera does not state a native frame size.
+    A frame on its camera's raw grid spans the raw grid.  On any other frame, each pixel
+    spans ``binning`` native pixels, so half the field is half the native frame size over
+    the binning.  A camera that does not state a native frame size takes the frame as its
+    field.
     """
     if frame.raw_grid is not None:
         return frame.raw_grid.raw_size / 2.0

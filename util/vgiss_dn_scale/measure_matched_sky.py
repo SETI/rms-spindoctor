@@ -117,8 +117,8 @@ BORDER_PX = 15
 #: The edges of the distance bins, in GEOMED pixels.
 DISTANCE_EDGES_PX = (0, 10, 20, 40, 80, 160, 320, 640, 2000)
 
-#: A sky pixel at least this far from every lit pixel is far sky, in GEOMED pixels: the light
-#: near a limb ends by 40 pixels on the matched Saturn frames.
+#: The distance, in GEOMED pixels, beyond which a sky pixel is far sky.  On the matched
+#: Saturn frames the light near a limb ends within 40 pixels.
 FAR_SKY_PX = 40
 
 #: The side of a large-scale block, in GEOMED pixels.

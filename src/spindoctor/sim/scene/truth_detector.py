@@ -240,7 +240,9 @@ class DetectorOverride:
         missing_data_rate: The fraction of the pixels lost in the downlink.
         star_color_mag_per_bv: How many magnitudes brighter each star renders per
             magnitude of its B-V above 0.65.
-        calibrated_sky_dn: The frame's calibrated sky level, in raw DN.
+        calibrated_sky_dn: The frame's calibrated sky level, in raw DN, or None to draw it
+            from the camera's distribution when the scene turns on the camera's noise
+            group and to take the camera's median otherwise.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG

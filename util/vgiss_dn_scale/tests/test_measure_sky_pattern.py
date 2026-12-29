@@ -35,7 +35,8 @@ def _surface(corners: np.ndarray, coefficients: list[float]) -> np.ndarray:
 
 
 def test_patch_coordinates_span_the_frame() -> None:
-    """The grid's first and last patch centers lie 0.96 of the half frame from the center."""
+    """A patch at the grid's first corner lies 0.92 of the half frame from the center, and
+    one at corner 768 lies 0.96."""
     v, u = patch_coordinates(np.array([[GRID_START_PX, 768]]))
     assert (v[0], u[0]) == pytest.approx((-0.92, 0.96))
 

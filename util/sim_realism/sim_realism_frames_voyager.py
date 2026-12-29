@@ -17,7 +17,7 @@ The real sky level also changes from frame to frame, so a twin takes its frame's
 level as its calibrated sky level: the median sky at least 40 GEOMED pixels from every lit
 pixel, measured on the real frame by ``util/vgiss_dn_scale/measure_matched_sky.py``
 (``far_sky_dn`` in ``util/vgiss_dn_scale/results/matched_sky.json``).  A frame without that
-measurement keeps its camera's level.
+measurement leaves its twin to draw its level as any scene with the camera's noise does.
 
 When it is imported, it registers its reader for the ``VGISS`` cohort (see
 :mod:`util.sim_realism.sim_realism_frames_cassini` for the pattern).
@@ -44,7 +44,8 @@ from spindoctor.sim.instruments.resolvers import (
 
 __all__ = ['MATCHED_SKY', 'far_sky_levels', 'voyager_frame_settings', 'voyager_raw_dark_level_dn']
 
-#: The measurement of the realism match's Voyager frames whose far-sky levels the twins take.
+#: The measurement of the far-sky levels taken by the twins of the realism match's Voyager
+#: frames.
 MATCHED_SKY = (
     Path(__file__).resolve().parents[1] / 'vgiss_dn_scale' / 'results' / 'matched_sky.json'
 )
@@ -73,7 +74,7 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
         for ext in ('LBL', 'IMG')
     ]
     level = measure_lit_frame(local[0].parent, frame, dn_per_if=dn_per_if).get('sky_raw_dn')
-    # The 8-bit chain rounds a half-DN bias, while the calibration subtracts it as given.
+    # An 8-bit raw frame stores its pedestal in whole DN, so the level is rounded, a half DN up.
     return None if level is None else float(math.floor(level + 0.5))
 
 

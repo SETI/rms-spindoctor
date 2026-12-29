@@ -493,7 +493,7 @@ def _sky_comparison(comparison: InstrumentComparison) -> dict[str, Any]:
         ``sigma_ratio_quartiles`` (None when no frame was compared).  ``frames``
         holds one entry per frame, with its downlink label, status, sky levels,
         patch counts, sigma ratio, and the bias and calibrated sky level stated by its
-        matched scene (None where the scene takes its camera's).
+        matched scene (None where the scene does not state one).
     """
     groups: dict[str, list[SkyPair]] = {}
     for pair in comparison.sky_pairs:

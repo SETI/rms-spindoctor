@@ -898,7 +898,8 @@ def matched_scene(
             camera's default distance.
         bias_dn: The real frame's bias in raw DN; None keeps the camera's bias.
         calibrated_sky_dn: The real frame's far-sky level in raw DN, which the matched
-            scene states as its calibrated sky level; None keeps the camera's level.
+            scene states as its calibrated sky level; None leaves the level to the
+            camera's draw.
         stars: The real frame's catalog stars as scene star entries, held by a star
             class's scene (see :func:`star_field_scene`).  The other classes
             don't read it.

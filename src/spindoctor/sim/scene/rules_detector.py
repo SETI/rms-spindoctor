@@ -4,13 +4,14 @@ The typed scene checks every key on its own and the rules inside one block
 (:mod:`spindoctor.sim.scene.truth_detector` and
 :mod:`spindoctor.sim.scene.truth_artifacts`).  The rules here read the instrument
 catalog as well: the scene's camera must be cataloged, and so must the gain state,
-readout mode, filter, and downlink table its ``detector`` block selects.  A key that
-the frame's quantization never reads is refused, and so is a downlink table that
-decodes above the frame's ADC ceiling.  So is an exposure no longer than the camera's
-shutter offset, which would leave part of the frame without light, and a sky level in DN
-on a frame whose sky level is not stated in DN.  Each artifact mode the scene sets must be
-offered by the camera and rendered by the frame's detector chain, and so must each mode
-the ``detector_artifacts`` group of ``instrument_defaults`` turns on.
+readout mode, filter, and downlink table its ``detector`` block selects.  A key that the
+frame's quantization never reads is refused, and so is a downlink table that decodes
+above the frame's ADC ceiling.  So is an exposure that does not exceed the camera's
+shutter offset, which would leave part of the frame without light.  So is a sky level in DN
+(``detector.calibrated_sky_dn``) on a camera whose sky level is not stated in DN.  Each
+artifact mode the scene sets must be offered by the camera and rendered by the frame's
+detector chain, and so must each mode the ``detector_artifacts`` group of
+``instrument_defaults`` turns on.
 
 :func:`spindoctor.sim.scene.validate.parse_scene` runs :func:`check_scene_camera`
 after the typed scene is built.

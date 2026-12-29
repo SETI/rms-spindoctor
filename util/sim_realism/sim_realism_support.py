@@ -159,7 +159,7 @@ class FrameSettings:
             the pixel noise of an entry that sets a slope follows it.
         calibrated_sky_dn: The frame's far-sky level in raw DN, measured on the frame,
             which the matched scene takes as its calibrated sky level on a camera that
-            states its sky level in DN; None leaves the matched scene its camera's level.
+            states its sky level in DN; None leaves the level to the camera's draw.
         calibrated_sky_if: The same level in I/F, at the frame's own DN per unit I/F, or
             None when the level is None.  The realism match takes it off the real disc's
             I/F before measuring the disc's albedo.

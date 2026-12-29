@@ -7,7 +7,7 @@ Usage::
 The realism match states a frame's sky level as the median of the darkest quarter of its
 near-uniform tiles.  A flat sky puts that quarter at the frame's level, and the real sky
 puts it a few tenths of a DN below, because the real sky is not flat.  This script measures
-the pattern that does it, per camera, so the simulator can draw it.
+that pattern for each camera, so the simulator can draw it.
 
 Frames.  The lit frames of ``measure_sky.py`` that it used for the sky level (the ``lit``
 rows of ``results/sky_frames.csv`` with status ``ok``), read again from their RAW, CLEANED,
@@ -33,18 +33,18 @@ alone, is reported, with the robust spread of the patches about the fit.
 
 Two checks say whether the pattern is fixed to the detector or drawn anew on each frame.
 The frames' residuals about their own median level, mapped onto the patch grid and averaged
-over the frames, give a fixed map; the frames are split in two halves at random
-(``SPLIT_SEED``), and the correlation of the two halves' maps over the cells that both cover
+over the frames, give a fixed map.  The frames are split at random into two halves
+(``SPLIT_SEED``).  The correlation of the two halves' maps, over the cells that both cover,
 is near 1 for a fixed pattern and near 0 for a pattern drawn per frame.  The correlation of the
 residuals of two patches a lag of 1 to 16 patches apart, along the lines and the samples,
 gives the pattern's scale.
 
 Darkest quarter.  A frame's darkest-quarter offset is the median of its patches at or below
-their 25th percentile less the median of all its patches, the realism match's statistic
-taken on the dark patches.  It is reported on the patch levels, on each frame's fitted surface
-alone, and on surfaces drawn with the camera's spreads, ``DRAWS`` per frame at that frame's
-patch centers (``DRAW_SEED``), each coefficient drawn from a normal of zero mean and the term's
-spread.  The camera's value is the median over frames.
+their 25th percentile, less the median of all its patches.  It is the realism match's
+statistic, taken on the dark patches.  It is reported on the patch levels, on each frame's
+fitted surface alone, and on surfaces drawn with the camera's spreads, ``DRAWS`` per frame at
+that frame's patch centers (``DRAW_SEED``), each coefficient drawn from a normal of zero mean
+and the term's spread.  The camera's value is the median over frames.
 
 Outputs, in ``--out-dir`` (default ``util/vgiss_dn_scale/results``): ``sky_pattern.json``.
 """
@@ -337,7 +337,7 @@ def camera_summary(frames: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _jobs(holdings: Path, results: Path) -> list[tuple[dict[str, Any], float]]:
-    """The lit frames ``measure_sky.py`` used, with their index rows and DN scales."""
+    """The lit frames used by ``measure_sky.py``, with their index rows and DN scales."""
     rows, _ = _load_rows(holdings)
     by_frame = {(r['volume'], r['frame']): r for r in rows}
     scales = _scale_table(results / 'dn_scale.json')

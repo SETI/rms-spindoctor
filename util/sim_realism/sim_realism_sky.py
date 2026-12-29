@@ -137,8 +137,8 @@ class SkyPair:
         bias_dn: The bias stated by the matched scene, in raw DN, or None when it takes
             its camera's bias.  A vidicon frame's bias is its raw dark level.
         calibrated_sky_dn: The calibrated sky level stated by the matched scene, in raw DN,
-            or None when it takes its camera's level.  It is the real frame's far-sky
-            level.
+            or None when the scene leaves the level to the camera's draw.  It is the real
+            frame's far-sky level.
     """
 
     image_id: str
