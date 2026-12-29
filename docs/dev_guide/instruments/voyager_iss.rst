@@ -3208,34 +3208,12 @@ curve's run of bins and leaves the other runs out (see :ref:`the configuration g
   with the filter's 7 to 10 frames in it, and so is a constant. For four of the filters,
   the frames near 137 degrees form a second run of one bin, and the curves leave it out.
 
-Where two measured curves disagree, two filters near each other in wavelength take
-different values (see :ref:`the simulator report <sim-report-known-gaps>`). On Jupiter,
-three Voyager filters take a value that differs by more than 20% from that of a filter
-within 25 nm, at one of the phases 5, 30, 60, 90, 120, and 140 degrees:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Filter (curve taken)
-     - Filter within 25 nm (curve taken)
-     - Largest difference
-     - Values (the two filters)
-   * - ``BLUE``, 480 nm (its own curve)
-     - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm (its own curve)
-     - 35% at 140 degrees
-     - 1.731 and 1.286
-   * - ``VIOLET``, 400 nm (its own curve)
-     - Cassini ISS wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
-     - 23% at 5 degrees
-     - 0.435 and 0.534
-   * - ``CLEAR``, 460 nm (the Cassini ISS wide-angle ``CL1+BL1`` curve)
-     - ``BLUE``, 480 nm (its own curve)
-     - 21% at 140 degrees
-     - 1.426 and 1.731
-
-The ``BLUE`` curve and the Cassini narrow-angle ``BL1+CL2`` curve are both measured near
-139 degrees, where their bins centered at 138.75 degrees give 1.62 and 1.23. At 127.5
-degrees they give 0.896 and 1.124, so their measured slopes differ.
+A scene of Jupiter through ``BLUE``, ``VIOLET``, ``GREEN``, or ``ORANGE`` takes its
+filter's curve. A scene of Jupiter through ``CLEAR`` takes the 462.9 nm curve, measured on
+Cassini wide-angle ``CL1+BL1`` frames. Where two measured curves disagree, filters near
+each other in wavelength take different values. The :ref:`simulator report
+<sim-report-known-gaps>` lists the pairs of filters within 25 nm of each other whose
+values on Jupiter differ by more than 20%.
 
 Image library and test coverage
 ===============================

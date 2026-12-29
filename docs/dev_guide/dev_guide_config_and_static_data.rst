@@ -1058,8 +1058,8 @@ Uranus and Neptune curve is a single bin, so each of those planets has a flat pr
 its curves are constants at every phase. Saturn's continuum profile covers 3.6 to 160.4
 degrees, the range of its CL1+GRN curve. Filters within 25 nm of each other can take
 curves whose values disagree by more than 20 percent where the measured curves disagree.
-The :ref:`simulator report <sim-report-known-gaps>` describes this gap, and each camera's
-instrument chapter lists its filters that show it.
+The :ref:`simulator report <sim-report-known-gaps>` describes this gap and lists the
+filters that show it.
 
 These notes apply to the curves:
 

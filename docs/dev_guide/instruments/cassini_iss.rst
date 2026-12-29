@@ -1740,40 +1740,11 @@ curves takes that combination's curve. Through the clear combination of either c
 the scene takes Jupiter's curve at 607.62 nm, the nearest. Through ``CL1+CB1``, at 619.3
 nm, the scene takes the Voyager ``ORANGE`` curve at 615 nm.
 
-Where two measured curves disagree, two filters near each other in wavelength take
-different values (see :ref:`the simulator report <sim-report-known-gaps>`). On Jupiter,
-three Cassini combinations take a value that differs by more than 20% from that of a
-filter within 25 nm, at one of the phases 5, 30, 60, 90, 120, and 140 degrees:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Combination (curve taken)
-     - Filter within 25 nm (curve taken)
-     - Largest difference
-     - Values (the two filters)
-   * - wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
-     - narrow-angle ``CL1+BL2``, 441.0 nm (the narrow-angle ``BL1+CL2`` curve)
-     - 37% at 120 degrees
-     - 0.659 and 0.905
-   * - narrow-angle ``BL1+CL2``, 455.5 nm (its own curve)
-     - Voyager ISS ``BLUE``, 480 nm (its own curve)
-     - 35% at 140 degrees
-     - 1.286 and 1.731
-   * - wide-angle ``CL1+VIO``, 419.8 nm (its own curve)
-     - Voyager ISS ``VIOLET``, 400 nm (its own curve)
-     - 23% at 5 degrees
-     - 0.534 and 0.435
-
-The ``CL1+VIO`` curve is measured from 60.8 to 77.2 degrees, inside the measured range of
-the ``BL1+CL2`` curve. Their bins centered at 67.5 degrees give 0.465 and 0.564, 21%
-apart. The ``CL1+BL2`` combination lies 21.2 nm from the ``CL1+VIO`` curve and 14.5 nm
-from the ``BL1+CL2`` curve, so it takes the second. At 120 degrees the ``BL1+CL2`` curve
-is measured, and the ``CL1+VIO`` curve follows Jupiter's phase profile. The profile rises
-less between 77 and 120 degrees than the ``BL1+CL2`` curve does. The ``BL1+CL2`` curve and
-the Voyager ``BLUE`` curve are both measured near 139 degrees, where their bins centered
-at 138.75 degrees give 1.23 and 1.62. At 127.5 degrees they give 1.124 and 0.896, so their
-measured slopes differ.
+Through the narrow-angle ``CL1+BL2`` combination, at 441.0 nm, the scene takes the
+narrow-angle ``BL1+CL2`` curve, 14.5 nm away. Where two measured curves disagree, filters
+near each other in wavelength take different values. The :ref:`simulator report
+<sim-report-known-gaps>` lists the pairs of filters within 25 nm of each other whose
+values on Jupiter differ by more than 20%.
 
 The narrow-angle entry lists ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a
 methane absorption band (``methane_band_filters``). The wide-angle entry lists ``MT2`` and
