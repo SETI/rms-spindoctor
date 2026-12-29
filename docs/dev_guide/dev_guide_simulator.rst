@@ -8789,7 +8789,7 @@ Lommel-Seeliger twin reads 2,195, the Minnaert twin 1,182, and the default's 268
 Voyager 1 wide-angle Callisto frame at 50 degrees, of 48,384 pixels, every twin reads
 7,430 to 8,782 at the ceiling, the Lambert twin the most.  Seven of these nine twins are
 clipped by the real disc's test and do not give a limb peak.  Triton's Minnaert twin and
-Ganymede's default twin pass the test and give limb peaks of +0.17 and +0.22 px.  Every
+Ganymede's default twin pass the test and give limb peaks of +0.17 and +0.21 px.  Every
 twin of each disc leaves out the pixels read at the ceiling by any one of them.  Without
 those pixels the real exponents are 0.947, 0.686, and 0.512, against 0.947, 0.689, and
 0.539 over every pixel counted by the real fits.
@@ -8824,8 +8824,8 @@ say what law it follows.
 The limb peaks of the twins, where the realism match measured the real limb, bin as the
 limb-peak check does, and each twin's limb is measured over the directions whose peaks its
 real limb's fit kept.  Three bins have a verdict.  Below 60 degrees at over 400 px, the
-real median is -0.12 px (5 limbs, band 0.85 px), and the default's twins give +0.05 px;
-Lambert's -0.21 px; Minnaert's +0.03 px; and Lommel-Seeliger's +0.06 px over its 4 limbs,
+real median is -0.12 px (5 limbs, band 0.85 px), and the default's twins give +0.04 px;
+Lambert's -0.22 px; Minnaert's +0.03 px; and Lommel-Seeliger's +0.06 px over its 4 limbs,
 against a real median of +0.35 px for those limbs.  At 60 to 120 degrees at 100 to 400 px,
 the real median is +0.10 px (5 limbs, band 0.18 px).  The default's and Lambert's twins
 give +0.08 px, Minnaert's +0.12 px, and Lommel-Seeliger's +0.18 px, so every law lies

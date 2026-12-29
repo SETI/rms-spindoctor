@@ -535,7 +535,7 @@ mission and the camera, so the match can tell the four cameras apart. The entry 
 so a simulated frame is in I/F.
 
 **Realism match.** The match compares each camera with its own library frames
-(the 2026-12-28 record in ``util/sim_realism/realism_results/``): 5 frames for
+(the 2026-12-29 record in ``util/sim_realism/realism_results/``): 5 frames for
 ``vgiss_1_nac``, 9 for ``vgiss_1_wac``, 8 for ``vgiss_2_nac``, and 8 for ``vgiss_2_wac``.
 The record leaves out the one Titan frame. Its matched scene would draw Titan as a
 hard-limbed body, and the production body model leaves Titan out. Each matched scene

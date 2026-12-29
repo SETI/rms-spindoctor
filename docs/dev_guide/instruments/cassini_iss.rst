@@ -1920,7 +1920,7 @@ PCK after NAIF's, and it gives the older radii of Thomas et al. (2007): Tethys 5
 against 765.0 km. The IAU radii are used because they are the later fits, made to the
 images of Cassini's nominal mission. The realism match measures five real Tethys limbs on
 the narrow angle camera, at 1.5 to 136 degrees phase. Against the IAU radii they lie 0.08
-to 0.27 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
+to 0.26 px inside their matched limbs. The narrow angle bin at 60 to 120 degrees phase and
 100 to 400 px lies within its band. Only the silhouettes use the IAU radii. The body
 models, the albedo measurement, and real navigation keep the Cassini PCK's.
 
