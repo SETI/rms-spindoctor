@@ -199,7 +199,7 @@ The realism match runs only when someone runs it. It needs the image library's
 holdings, SPICE kernels, and star catalogs and takes about two hours for the whole
 library, so neither CI nor the test suite runs it. Its committed record is the
 evidence for the numbers below. The record stores the commit of the code that made it.
-The current record was made at commit ``614d609d3`` on 2026-12-27. A separate tool
+The current record was made at commit ``dcb9a3f00`` on 2026-12-29. A separate tool
 measures how far each statistic moves between runs on unchanged code (see
 :ref:`sim-realism-record`), so that a later run can be read against that spread.
 For each statistic whose support is *limited* or *supported* (defined below) it
@@ -213,7 +213,7 @@ the navigator's own outputs, and tuning the image side until the
 navigator's diagnostics agree would re-admit circularity through parameter
 fitting.
 
-Cohort support (2026-12-27 record, 102 frames).  A label counts the frames that
+Cohort support (2026-12-29 record, 102 frames).  A label counts the frames that
 contribute to the figure of merit on each side, real and simulated, and the
 smaller count sets it: *unsupported* below 2 frames, *limited* for 2 to 7, and
 *supported* for 8 or more.
@@ -390,7 +390,7 @@ rendered frames match the real Cassini cohort on FOMs 1-6.  The instrument
 entries under ``sim/instruments/configs/`` state each tuned value, with its
 tuning date and cohort statistics in the comment beside it.  This table records
 the headline divergences before that pass and in the current record
-(2026-12-27; normalized W1; smaller is better, ~1 means displaced by one
+(2026-12-29; normalized W1; smaller is better, ~1 means displaced by one
 real IQR):
 
 .. list-table::
@@ -515,7 +515,7 @@ real IQR):
    like-for-like "before" number cannot be reconstructed for the
    pre-tuning model, so the cell is blank.
 
-The FOM 3 strata behind the pooled number (2026-12-27; p = phase bin
+The FOM 3 strata behind the pooled number (2026-12-29; p = phase bin
 < 60 / 60-120 / > 120 deg, r = diameter bin < 100 / 100-400 / > 400 px):
 
 .. list-table::
@@ -733,25 +733,25 @@ Each law's median distance of its twins' exponent from the real discs':
      - 0.153
    * - Lommel-Seeliger
      - 0.122
-     - 0.202
+     - 0.217
      - 0.086
    * - lunar-Lambert (the default)
      - 0.045
-     - 0.060
+     - 0.054
      - 0.153
    * - Minnaert, exponent from the real discs' trend
-     - 0.040
-     - 0.063
+     - 0.039
+     - 0.072
      - 0.118
 
 In both bins with a comparison the default agrees best among the laws that separate from
-it (bands 0.025 and 0.047).  Minnaert's law, whose exponent is fitted to the same real
+it (bands 0.025 and 0.054).  Minnaert's law, whose exponent is fitted to the same real
 discs, does not separate from it.  On the Cassini narrow-angle camera's discs the
 default's disc-profile check lies within its band in both bins with a verdict: -0.011
 against 0.020 below 60 degrees (11 discs), and +0.037 against 0.056 at 60 to 120 degrees
 (13 discs).  On the Voyager discs the Voyager 1 wide-angle camera's three discs below 60
-degrees lie within their band (+0.065 against 0.249), and the Voyager 2 wide-angle
-camera's three discs at 60 to 120 degrees lie outside theirs (+0.061 against 0.051).  The
+degrees lie within their band (+0.059 against 0.234), and the Voyager 2 wide-angle
+camera's three discs at 60 to 120 degrees lie within theirs (+0.019 against 0.267).  The
 two narrow-angle Voyager cameras have two discs each, too few for a verdict.  Each band
 comes from the scatter of the same twin-and-real pairs it judges.  Iapetus's dark terrain
 follows the default (exponent 0.85; the default misses by 0.02).  Three findings stand
@@ -761,11 +761,11 @@ default by 0.20).  The two discs above 120 degrees, where the default is Lambert
 more gently than Lambert's law: over the pixels also counted by their twins, their
 exponents are 0.85 and 0.74, where the Lambert twins fit 0.95 and 0.95.  The third is in
 the Voyager discs of Triton and Callisto, which the default misses by more than it misses
-the Saturnian moons' discs.  The default's median distance is 0.20 on Triton's two discs,
+the Saturnian moons' discs.  The default's median distance is 0.22 on Triton's two discs,
 whose default twins fall more gently than the real discs.  Lambert's twins miss them by
-0.04 and 0.01.  On Callisto's two discs it is 0.14, and both default twins fall more
+0.05 and 0.06.  On Callisto's two discs it is 0.19, and both default twins fall more
 steeply than the real discs.  On Ganymede's three discs, Io's one, and Europa's one it is
-0.08, 0.08, and 0.09.
+0.08, 0.08, and 0.02.
 
 .. figure:: _figures/realism_law_fits.png
    :width: 100%
@@ -1636,7 +1636,7 @@ For a handful of matched pairs per instrument (at most three: one star
 field, one limb frame, one ring frame) the full navigator ran on both the
 real frame and its matched simulated frame; the per-technique diagnostics
 are recorded in the summary JSON (``fom7_rows``).  Headline reading of the
-2026-12-27 pairs:
+2026-12-29 pairs:
 
 - Star-field pairs behave comparably where both sides lock: ``StarFieldFromCatalogNav``
   reports 0.95 confidence on both sides of the LORRI star pair, with the simulated inlier
