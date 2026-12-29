@@ -851,16 +851,38 @@ curve. A row carries one or the other. The list has one
 :class:`~spindoctor.config.sections_models.AlbedoMinnaertCurve` for each passband. A curve's
 keys are the Minnaert exponent ``minnaert_k``, a list of phase bins, the smallest and largest
 phase the frames measured, the band, the effective wavelength ``wavelength_nm`` of the
-passband the frames were taken in, the ``cameras`` the frames come from, the citation, and
-``default``. Each bin holds its phase range, the coefficient ``K`` (the disc's I/F at normal
-incidence and emission, the law's coefficient), and the number of frames behind it. A load
-refuses a list with no curve, a curve with no bin, a bin whose lower edge is not below its
-upper edge, bins that overlap, a measured range that does not lie in the first and last bins,
-two curves of one wavelength, and a list in which the number of curves that set ``default`` is
-not one. A scene takes the curve whose ``wavelength_nm`` is nearest the effective wavelength
-of its camera and filter, and the default curve when its camera or filter has none (see the
+passband the frames were taken in, the ``cameras`` the frames come from, the citation,
+``default``, and ``methane_band``. A curve sets ``methane_band`` when its frames were taken
+through a filter that passes a methane absorption band. Each bin holds its phase range, the
+coefficient ``K`` (the disc's I/F at normal incidence and emission, the law's coefficient),
+and the number of frames behind it. A load refuses a list with no curve, a curve with no
+bin, a bin whose lower edge is not below its upper edge, bins that overlap, a measured range
+that does not lie in the first and last bins, two curves of one wavelength, a list in which
+the number of curves that set ``default`` is not one, and a default curve that sets
+``methane_band``.
+
+A scene through a methane-band filter takes a methane-band curve, and a scene through any
+other filter takes a continuum curve. Of those, the scene takes the curve whose
+``wavelength_nm`` is nearest the effective wavelength of its camera and filter. A scene
+whose camera or filter has no effective wavelength takes the default curve (see the
 :ref:`simulator guide <sim-minnaert-curves>`). The ``cameras`` key records provenance and
 does not choose the curve.
+
+A curve gives its own bins' values inside its measured range. Outside that range it
+follows the body's phase shape, scaled to the curve's value at the nearer end of the range,
+so the coefficient is continuous there. The phase shape is built from the body's curves of
+one kind, continuum or methane band, when a scene first reads it. The table stores only
+the curves. The shape is a chain of the curves:
+
+1. The chain starts as the curve with the widest measured range.
+2. The remaining curve whose measured range overlaps the chain's most joins it next. It is
+   scaled so that its mean over the overlap equals the chain's.
+3. The chain's value at a phase is the median of the scaled curves measured at that phase.
+4. Steps 2 and 3 repeat until no remaining curve overlaps the chain. A curve that never
+   overlaps it stays out of the chain, and follows it.
+
+The shape covers the phases from the smallest to the largest measured phase of its chained
+curves. Beyond that range the shape holds its end value. Each curve keeps its own exponent.
 
 Saturn's CL1+GRN curve is the disc photometry measured in issue 1672 on Cassini ISS frames
 of the planet through CL1 and GRN (568 nm), 67 frames from both cameras at phases of 3.6 to 160.4
@@ -994,12 +1016,14 @@ down and the largest rounded up, so every frame of the curve lies inside it. The
 below rounds the frames' phases to 0.1 degree. A run whose frames span less than 15
 degrees of phase (the width of a bin below 135 degrees) is pooled into a single bin. The
 edges of that bin are the smallest and largest phase of its frames, rounded outward to 0.1
-degree, and the curve is a constant. A scene takes the curve nearest the effective
-wavelength of its filter, given in each camera's instrument chapter. It takes the
-``GREEN`` curve, the default of each row, only when its camera or filter has no effective
-wavelength. The choice reads only the wavelength, so a scene of any camera takes the
-nearest curve, whichever camera measured it. Each camera's instrument chapter lists the
-filters whose Jupiter scenes take the LORRI curve or a Cassini curve.
+degree, and the curve is a constant. A scene takes the curve of its filter's kind
+(continuum or methane band) nearest the effective wavelength of its filter, given in each
+camera's instrument chapter. It takes the ``GREEN`` curve, the default of each row, only
+when its camera or filter has no effective wavelength. The choice reads only the kind and
+the wavelength, so a scene of any camera takes the nearest curve, whichever camera measured
+it. Jupiter's ``CH4_JS`` curve is its one methane-band curve. Each camera's instrument
+chapter lists the filters whose Jupiter scenes take the LORRI curve, a Cassini curve, or
+the ``CH4_JS`` curve.
 
 A frame's free exponent is the ``k`` of its Minnaert fit with ``k`` left free. Every frame
 is first fitted at a starting exponent of 0.85. Each curve's exponent ``k`` is the median
@@ -1171,8 +1195,16 @@ fitted at the curve's exponent ``k``. The measured curves are:
      - 136.3 to 137.5 (1 bin)
 
 These notes apply to the curves. A scene at a phase outside its curve's measured range
-takes the end value and issues the phase warning of the :ref:`simulator guide
-<sim-minnaert-curves>`.
+takes the value of the body's phase shape, scaled to the curve's end value. A scene at a
+phase outside the shape's range too takes the end value and issues the phase warning of the
+:ref:`simulator guide <sim-minnaert-curves>`. Jupiter's continuum shape covers 12.47 to
+149.22 degrees. The LORRI curve's measured range, 9.40 to 9.84 degrees, overlaps no other
+curve's, so that curve stays out of the chain. Each Uranus and Neptune curve is a single
+bin, so each of those planets has a flat shape, and its curves are constants at every
+phase. Saturn's continuum shape covers 3.6 to 160.4 degrees, the range of its CL1+GRN
+curve. Filters within 25 nm of each other can take curves whose values disagree by more
+than 20 percent where the measured curves disagree. The :ref:`simulator report
+<sim-report-known-gaps>` lists these filters.
 
 - A frame's phase is the mean over the pixels kept by its fit. It can differ from the
   summary table's phase at the planet's center, and each camera's instrument chapter gives

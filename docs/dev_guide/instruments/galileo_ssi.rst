@@ -808,9 +808,12 @@ A scene of Jupiter takes the row's curve nearest its filter's wavelength. Throug
 curve at 607.62 nm, the nearest. Through ``VIOLET``, at 404 nm, the scene takes the
 Voyager ``VIOLET`` curve at 400 nm, measured from 116.0 to 148.5 degrees of phase. Through
 ``GREEN``, at 559 nm, the scene takes the curve at 568.21 nm, measured on Cassini
-wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm) and the four infrared filters (734
-to 986 nm), it takes the curve at 647.24 nm, measured on Cassini wide-angle ``CL1+RED``
-frames.
+wide-angle ``CL1+GRN`` frames. Through ``RED`` (671 nm), ``IR-7560`` (756 nm), and
+``IR-9680`` (986 nm), it takes the curve at 647.24 nm, measured on Cassini wide-angle
+``CL1+RED`` frames. The entry lists ``IR-7270`` and ``IR-8890`` as methane-band filters
+(``methane_band_filters``), the filters named METHANE7270 and METHANE8890 in the instrument
+catalog of GO_0001. Through either, the scene takes Jupiter's one methane-band curve, the
+Voyager ``CH4_JS`` curve at 619 nm, and warns that the curve was measured in another band.
 
 Image library and test coverage
 ===============================

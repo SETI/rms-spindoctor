@@ -1679,7 +1679,18 @@ combination's effective wavelength. A scene through one of the six combinations 
 curves takes that combination's curve. Through the clear combination of either camera
 (651.06 nm narrow, 633.82 nm wide) the scene takes the wide-angle ``CL1+RED`` curve, at
 647.24 nm. Through the narrow-angle ``RED+GRN`` combination the wavelength is 601.0 nm, so
-the scene takes Jupiter's curve at 607.62 nm, the nearest.
+the scene takes Jupiter's curve at 607.62 nm, the nearest. Through ``CL1+CB1``, at 619.3
+nm, the scene takes the Voyager ``ORANGE`` curve at 615 nm.
+
+The entries list ``MT1``, ``MT2``, and ``MT3`` as the elements that pass a methane
+absorption band (``methane_band_filters``; the wide-angle camera carries ``MT2`` and
+``MT3``). Their combinations with the clear element of the other wheel have effective
+wavelengths of 619.0, 727.4, and 889.2 nm on the narrow-angle camera and 728.6 and 890.3
+nm on the wide-angle camera. A scene through a combination with one of them takes a
+methane-band curve. Jupiter's one methane-band curve is the Voyager ``CH4_JS`` curve, at
+619 nm. Through ``MT1`` the scene takes it. Through ``MT2`` or ``MT3`` the scene takes it
+too, and warns that the curve was measured in another band. A methane-band scene of
+Saturn takes the nearest continuum curve and warns.
 
 **Sun distance.** An entry that states ``filters.reference_sun_distance_au`` holds its
 throughput table at that Sun distance. The reference distance is 9.04 AU for

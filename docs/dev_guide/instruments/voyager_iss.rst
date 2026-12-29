@@ -1334,9 +1334,15 @@ one.
 The ``CLEAR`` value is the middle of the 0.28 to 0.64 micron limits of the filter; the vidicon and the optics shape the passband further. A scene without a filter takes it, 460 nm,
 which lies nearest the 462.9 nm curve of Saturn's row in the albedo table. In Jupiter's
 row the nearest curve is the 462.9 nm curve, measured on Cassini wide-angle ``CL1+BL1``
-frames. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes the 568.2
-nm curve, measured on Cassini wide-angle ``CL1+GRN`` frames. Every filter of each camera's
-DN scale table has a published value.
+frames. Every filter of each camera's DN scale table has a published value.
+
+The wide-angle entries list ``CH4_JS`` (and ``vgiss_2_wac`` also ``CH4_U``) as the filters
+that pass a methane absorption band (``methane_band_filters``). A scene through one of them
+takes a methane-band curve. A scene of Jupiter through ``CH4_JS`` takes Jupiter's
+``CH4_JS`` curve. A ``vgiss_2_wac`` scene of Jupiter through ``CH4_U``, at 540 nm, takes
+the same curve, 79 nm away, and warns that the curve was measured in another band. A
+methane-band scene of Saturn, Uranus, or Neptune takes the nearest continuum curve and
+warns.
 
 **PSF kernel.** Each Voyager 2 camera's kernel is fitted to its own stars on the raw
 frames. The configured kernel is stated in GEOMED pixels (see To GEOMED pixels below).

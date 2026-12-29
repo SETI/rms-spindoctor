@@ -2088,6 +2088,12 @@ The keys of an entry, all directly under the instrument's top-level key:
        of a camera without a filter table. It chooses a body's measured Minnaert curve
        for a camera whose ``filters`` has no passband table, and an entry with one
        leaves it out. A filter left out takes the default curve.
+   * - ``methane_band_filters``
+     - no
+     - The filter elements whose passband lies in a methane absorption band, in
+       canonical spelling. A scene through a combination with one of them takes a body's
+       methane-band Minnaert curve, and any other scene takes a continuum curve. Each
+       element must be an element of one of the camera's filters. Empty by default.
    * - ``realism_cohort``
      - no
      - The image library's ``{mission, camera}`` pairs, with an optional
@@ -3716,10 +3722,23 @@ passband table gives the solar-weighted mean wavelength of the scene's combinati
 Cassini values are in the :ref:`Cassini ISS chapter <coiss-effective-wavelengths>`. Any other
 camera gives the wavelength stated by its entry for the filter, a published value given
 with its source in the camera's instrument chapter. A scene that
-names no filter takes its camera's clear combination. The curve whose wavelength is nearest
-applies. A camera or filter that has no effective wavelength takes the row's default curve,
-which for Saturn is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN``
-curve.
+names no filter takes its camera's clear combination. A filter that passes a methane
+absorption band takes a curve measured in a methane band, and any other filter takes a
+continuum curve. Each camera's entry lists its methane-band filter elements
+(``methane_band_filters``), and a combination with one of them is a methane-band filter.
+Of the curves of the filter's kind, the one whose wavelength is nearest applies. A camera
+or filter that has no effective wavelength takes the row's default curve, which for Saturn
+is the CL1+CL2 curve and for Jupiter, Uranus, and Neptune the ``GREEN`` curve.
+
+A methane-band filter on a body without a methane-band curve takes the nearest continuum
+curve. A methane band's filters lie within a few nm of each other, and the cataloged bands
+lie 79 nm or more apart (540, 619, 727, and 889 nm). A methane-band curve more than 25 nm
+from the filter was therefore measured in another band. When the chosen curve gives the
+body's albedo and is a continuum curve or a methane-band curve of another band, the scene
+issues one ``MethaneBandWarning`` (a ``UserWarning``). The disc then has the brightness
+measured in another band. A continuum curve makes the disc too bright, because methane
+absorbs the light of the filter's band. A methane-band curve of another band gives the
+brightness of that band (see :ref:`the simulator report <sim-report-known-gaps>`).
 
 *What a body takes.*  One function, ``resolve_body_photometry``, resolves each body's law,
 exponent, and curve when the scene is composed, and the lit body carries the result. The
@@ -3737,9 +3756,14 @@ renderer and the scene editor both read it. The rule is:
   mesh body is shaded with Lambert, so it takes that value too.
 
 *Phase.*  Beyond the centers of the first and last bins, ``K`` takes the end bin's value. A
-phase outside the measured range takes the value at the nearest end of that range, so ``K``
-is continuous there, and issues one ``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun
-distance table issues a ``SunDistanceTableWarning``. The warning is issued where the albedo
+phase outside the measured range takes the value of the body's phase shape, scaled to the
+curve's value at the nearer end of the range, so ``K`` is continuous there. The phase shape
+joins the body's curves of one kind, continuum or methane band, where their measured ranges
+overlap. Its construction is in :ref:`the configuration guide
+<config-body-albedo-table>`. Beyond the shape's own range the shape holds its end value. A
+phase outside both the curve's measured range and the shape's range issues one
+``MinnaertPhaseWarning`` (a ``UserWarning``), as the Sun distance table issues a
+``SunDistanceTableWarning``. The warning is issued where the albedo
 is read, so it names a body that the renderer or the editor reads. A scene never refuses a
 disc for its phase or its filter. The suite turns warnings into errors, except that
 committed ring scenes put an undrawn Saturn at zero phase, and ``pyproject.toml`` lets that
@@ -3802,7 +3826,9 @@ or 116 to 149 degrees, and its Cassini curves lie within 53.2 to 139.1 degrees. 
 Uranus and Neptune curve is a single bin, a constant. Uranus's curves cover 13.7 to 19.1
 degrees, and Neptune's 13.8 to 15.3 degrees. Jupiter's LORRI curve is a constant, with a
 measured range of 9.40 to 9.84 degrees. A scene at a phase outside a curve's measured
-range takes the end value and issues the phase warning above. The wavelengths, the
+range takes the body's phase shape, scaled to the curve's end value. Jupiter's continuum
+shape covers 12.47 to 149.22 degrees, and the shapes of Uranus and Neptune are flat, since
+each of their curves is a constant. The wavelengths, the
 measured ranges, the runs left out, and the frames not measured are in :ref:`the
 configuration guide <config-body-jupiter-curves>`.
 
@@ -6561,8 +6587,9 @@ also sets the haze of a body whose atmosphere block sets ``haze_model: titan``: 
 filter's passband sets that haze's optical depth, albedo, and phase function (see :ref:`Titan's haze <sim-titan-haze>`). A
 haze whose block sets its own keys, star color, and the PSF do not depend on the
 filter. A filter changes a body's photometry only by choosing, for a body whose
-albedo-table row holds measured Minnaert curves at several wavelengths, the curve nearest
-the filter's wavelength (see :ref:`the Minnaert curves <sim-minnaert-curves>`).
+albedo-table row holds measured Minnaert curves at several wavelengths, the curve of the
+filter's kind (continuum or methane band) nearest the filter's wavelength (see :ref:`the
+Minnaert curves <sim-minnaert-curves>`).
 
 ``optics_cover`` closes the camera's protective optics cover, false by default. A camera
 whose entry states ``filters.optics_cover_factor`` takes it, with the factor's source in

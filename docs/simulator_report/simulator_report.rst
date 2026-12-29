@@ -1778,6 +1778,55 @@ cannot close, it is recorded here rather than force-fitted:
 
    At cosines of 0.9 and 0.3 the errors stay within 6% of these.
 
+5. **Giant-planet brightness across filters.**  A giant planet's disc takes the
+   coefficient of the measured Minnaert curve of its filter's kind nearest the filter's
+   wavelength, and outside the curve's measured range the curve follows the planet's
+   phase shape (see :ref:`the Minnaert curves <sim-minnaert-curves>`).  Each curve keeps
+   its measured values inside its measured range, so where two measured curves disagree,
+   two filters near each other in wavelength take different values.  On Jupiter, four pairs of continuum
+   filters within 25 nm of each other differ by more than 20% at one of the phases 5,
+   30, 60, 90, 120, and 140 degrees:
+
+   .. list-table::
+      :header-rows: 1
+
+      * - Filters (curve taken)
+        - Largest difference
+        - Values
+      * - Cassini ISS wide-angle ``CL1+VIO``, 419.8 nm (its own curve); Cassini ISS
+          narrow-angle ``CL1+BL2``, 441.0 nm (the narrow-angle ``BL1+CL2`` curve)
+        - 37% at 120 degrees
+        - 0.659 and 0.905
+      * - Cassini ISS narrow-angle ``BL1+CL2``, 455.5 nm (its own curve); Voyager ISS
+          ``BLUE``, 480 nm (its own curve)
+        - 35% at 140 degrees
+        - 1.286 and 1.731
+      * - Voyager ISS ``VIOLET``, 400 nm (its own curve); Cassini ISS wide-angle
+          ``CL1+VIO``, 419.8 nm (its own curve)
+        - 23% at 5 degrees
+        - 0.435 and 0.534
+      * - Voyager ISS ``CLEAR``, 460 nm (the Cassini ISS wide-angle ``CL1+BL1`` curve);
+          Voyager ISS ``BLUE``, 480 nm (its own curve)
+        - 21% at 140 degrees
+        - 1.426 and 1.731
+
+   The two largest differences come from the measured curves.  The ``BL1+CL2`` and
+   ``BLUE`` curves are both measured near 139 degrees, where their bins centered at
+   138.75 degrees give 1.23 and 1.62.  At 127.5 degrees they give 1.124 and 0.896, so
+   their measured slopes differ.  The ``CL1+VIO`` and ``BL1+CL2`` curves are both
+   measured from 60.8 to 77.2 degrees, where they give 0.465 and 0.564 at 67.5 degrees,
+   21% apart.  The ``CL1+BL2`` combination lies 21.2 nm from the ``CL1+VIO`` curve and
+   14.5 nm from the ``BL1+CL2`` curve, so it takes the second.  At 120 degrees the
+   ``BL1+CL2`` curve is measured, and the ``CL1+VIO`` curve follows the phase shape,
+   which rises less between 77 and 120 degrees than the ``BL1+CL2`` curve does.
+
+   Jupiter's one methane-band curve is measured through the Voyager ISS ``CH4_JS``
+   filter, at 619 nm.  A frame through a methane-band filter of another band (Cassini
+   ISS ``MT2`` and ``MT3``, Galileo SSI ``IR-7270`` and ``IR-8890``, and Voyager ISS
+   ``CH4_U``) takes that curve and warns, so its disc has the brightness of the 619 nm
+   band.  A methane-band frame of Saturn, Uranus, or Neptune takes a continuum curve and
+   warns, and its disc comes out too bright.
+
 Example scenes
 ==============
 
