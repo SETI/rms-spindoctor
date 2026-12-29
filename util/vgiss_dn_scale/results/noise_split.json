@@ -34,6 +34,7 @@
           {
             "calibrated_dn": 0.4839770789325545,
             "count": 16,
+            "level_dn": 9.0,
             "level_dn_range": [
               7.0,
               11.0
@@ -43,6 +44,7 @@
           {
             "calibrated_dn": 0.550242440590166,
             "count": 19,
+            "level_dn": 12.0,
             "level_dn_range": [
               11.0,
               16.0
@@ -52,6 +54,7 @@
           {
             "calibrated_dn": 0.5899040610311628,
             "count": 19,
+            "level_dn": 18.0,
             "level_dn_range": [
               16.0,
               27.0
@@ -62,8 +65,17 @@
         "calibrated_at_0": 0,
         "calibrated_dn": 0.5195564959490215,
         "calibrated_over_raw": 0.8711659750928378,
+        "calibrated_variance_against_level_dn2": {
+          "at_0_dn": 0.11812677767203822,
+          "per_dn": 0.012651892543978624,
+          "per_dn_95": [
+            0.00750687331492049,
+            0.018024205280854022
+          ]
+        },
         "frames": 54,
         "frames_without_fitted_scale": 18,
+        "level_dn": 12.0,
         "patches": 9690,
         "rank_correlation_with_level": {
           "calibrated_dn": 0.542686210582526,
@@ -1244,6 +1256,7 @@
           {
             "calibrated_dn": 0.5072615295544489,
             "count": 24,
+            "level_dn": 15.0,
             "level_dn_range": [
               13.0,
               24.0
@@ -1253,6 +1266,7 @@
           {
             "calibrated_dn": 0.5850179691234199,
             "count": 26,
+            "level_dn": 26.0,
             "level_dn_range": [
               24.0,
               37.33333333333336
@@ -1262,6 +1276,7 @@
           {
             "calibrated_dn": 0.8212893724562452,
             "count": 25,
+            "level_dn": 44.0,
             "level_dn_range": [
               37.33333333333336,
               58.0
@@ -1272,8 +1287,17 @@
         "calibrated_at_0": 0,
         "calibrated_dn": 0.609598910166173,
         "calibrated_over_raw": 0.6391886698446972,
+        "calibrated_variance_against_level_dn2": {
+          "at_0_dn": 0.03210015544963796,
+          "per_dn": 0.013058102916390302,
+          "per_dn_95": [
+            0.010870170706688926,
+            0.014935030712124125
+          ]
+        },
         "frames": 75,
         "frames_without_fitted_scale": 9,
+        "level_dn": 26.0,
         "patches": 13528,
         "rank_correlation_with_level": {
           "calibrated_dn": 0.7714552667216493,
@@ -2712,6 +2736,7 @@
           {
             "calibrated_dn": 0.6283119875639134,
             "count": 18,
+            "level_dn": 14.0,
             "level_dn_range": [
               10.0,
               15.333333333333336
@@ -2721,6 +2746,7 @@
           {
             "calibrated_dn": 0.6182600521551973,
             "count": 10,
+            "level_dn": 22.0,
             "level_dn_range": [
               15.333333333333336,
               24.0
@@ -2730,6 +2756,7 @@
           {
             "calibrated_dn": 0.6506602568869158,
             "count": 25,
+            "level_dn": 25.0,
             "level_dn_range": [
               24.0,
               36.0
@@ -2740,8 +2767,17 @@
         "calibrated_at_0": 0,
         "calibrated_dn": 0.6315179530934142,
         "calibrated_over_raw": 0.9420321252093806,
+        "calibrated_variance_against_level_dn2": {
+          "at_0_dn": 0.296453740089989,
+          "per_dn": 0.0044504863038829,
+          "per_dn_95": [
+            0.0006740040635494341,
+            0.007693706407867884
+          ]
+        },
         "frames": 53,
         "frames_without_fitted_scale": 19,
+        "level_dn": 23.0,
         "patches": 6097,
         "rank_correlation_with_level": {
           "calibrated_dn": 0.3048519737480798,
@@ -3984,6 +4020,7 @@
           {
             "calibrated_dn": 0.47300363034537435,
             "count": 15,
+            "level_dn": 16.0,
             "level_dn_range": [
               10.0,
               20.0
@@ -3993,6 +4030,7 @@
           {
             "calibrated_dn": 0.5442693942133114,
             "count": 19,
+            "level_dn": 22.0,
             "level_dn_range": [
               20.0,
               30.0
@@ -4002,6 +4040,7 @@
           {
             "calibrated_dn": 0.6285163024174558,
             "count": 19,
+            "level_dn": 34.0,
             "level_dn_range": [
               30.0,
               42.0
@@ -4012,8 +4051,17 @@
         "calibrated_at_0": 0,
         "calibrated_dn": 0.5620557105968101,
         "calibrated_over_raw": 0.7500887091962253,
+        "calibrated_variance_against_level_dn2": {
+          "at_0_dn": 0.05847467216084734,
+          "per_dn": 0.010095370574652466,
+          "per_dn_95": [
+            0.007166306838193985,
+            0.013209449106558491
+          ]
+        },
         "frames": 53,
         "frames_without_fitted_scale": 31,
+        "level_dn": 25.5,
         "patches": 8994,
         "rank_correlation_with_level": {
           "calibrated_dn": 0.7625200185699628,
