@@ -6976,6 +6976,21 @@ view, so the A ring is drawn at a factor of 1.
   dimmest pixels, and its factor rests on them.
 - A side ringlet is flat at the table's level on its window's circle. The real ring can
   vary across the ringlet, which spans the window's margin of 10 km plus the edge's reach.
+- The pieces drawn in a band's window are too bright for their region. These are the side
+  ringlets, the interior, and the ringlets inside the band. On ``N1467344214``, the C
+  ring's factor is 0.79 over its clean pixels outside the windows, and 0.47 over the
+  pixels inside them. Next to the sheet, the window pieces are therefore drawn about 1.7
+  times brighter than the real frame shows them. The fit leaves the windows out, so the
+  measured factor is the sheet's. The cause has not been found.
+- The table's effective optical depth and albedo reproduce the Voyager brightness only at
+  the geometries of the two Voyager profiles. At another geometry, the contrast between two
+  levels of the table differs from the real rings' contrast, and one factor per region
+  cannot correct it. The B ring's factor is 0.16 on ``N1541398634`` and 2.85 on
+  ``N1627300636``, 18 times larger. At 10.4 percent of the Cassini Division's samples in
+  the table, the inversion's albedo is clipped to its upper bound of 4.
+
+.. The window pieces' brightness is issue #1763. The effective table's transfer between
+   geometries is issue #1734.
 
 **Measured factors.** The table gives the factors measured on six ring frames of the
 image library, with the clean pixels for each. Each frame's twin is measured with the

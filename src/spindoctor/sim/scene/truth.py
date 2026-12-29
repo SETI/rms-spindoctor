@@ -1104,8 +1104,8 @@ def drawn_body(scene: Scene, index: int) -> Body:
     system's center
     (:func:`~spindoctor.sim.shared.ring_projection.ring_planet_rotation_z_deg`).  That
     rotation follows from the opening and node angles, the center, the plate scale, and
-    the binning, so it is derived here and the planet's own ``rotation_z`` is not read.
-    Every other body is the scene's own.
+    the binning, so it is derived here.  A ``rotation_z`` stated for the ring planet in
+    such a scene is ignored.  Every other body is the scene's own.
 
     Parameters:
         scene: The scene.
