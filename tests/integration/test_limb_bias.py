@@ -67,7 +67,7 @@ def test_photometric_law_mismatch_pulls_the_limb_fit() -> None:
     """A body drawn with a law the production model does not assume is fit worse.
 
     The production body model predicts the brightness with the Lambert law.  The
-    default simulated law brightens the lit limb, so the steepest slope moves from
+    Lommel-Seeliger law brightens the lit limb, so the steepest slope moves from
     where the model puts it and the fit moves by a fraction of a pixel: 0.32 px under
     the Lommel-Seeliger law against 0.03 px under the Lambert law.
     """

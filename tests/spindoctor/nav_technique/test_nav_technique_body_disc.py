@@ -606,6 +606,46 @@ def test_body_disc_leaves_out_the_shape_covariance_of_an_unread_disc(
     np.testing.assert_allclose(cov_shaped, cov_bare, rtol=1e-12, atol=0.0)
 
 
+def test_body_disc_adds_the_largest_shape_covariance_of_the_read_discs(
+    disc_image: DiscImageFactory,
+    make_nav_context: NavContextFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With two read discs, the disc adds only the larger of their shape terms."""
+    shape = (120, 240)
+    image = disc_image(shape, (60.0, 60.0), 15.0)
+    near, far = (
+        _make_disc_feature(
+            name,
+            extfov_shape=shape,
+            image_center_vu=center,
+            radius=15.0,
+            planted_offset_vu=(1.0, -1.0),
+            subject_range_km=range_km,
+        )
+        for name, center, range_km in (
+            ('moonA', (60.0, 60.0), 1.0e6),
+            ('moonB', (60.0, 180.0), 2.0e6),
+        )
+    )
+    context = make_nav_context(image, extfov_margin_vu=(8, 8))
+    shaped = [
+        dataclasses.replace(near, position_cov_px=np.diag([2.0**2, 2.0**2])),
+        dataclasses.replace(far, position_cov_px=np.diag([3.0**2, 3.0**2])),
+    ]
+    tuning = dataclasses.replace(
+        BodyDiscCorrelateNav().tuning,
+        localization_uncertainty_scale=0.0,
+        model_error_size_frac=0.0,
+        model_error_floor_px=0.0,
+    )
+    monkeypatch.setattr(BodyDiscCorrelateNav, 'tuning', tuning)
+    cov_bare = np.asarray(BodyDiscCorrelateNav().navigate([near, far], context).covariance_px2)
+    cov_shaped = np.asarray(BodyDiscCorrelateNav().navigate(shaped, context).covariance_px2)
+    for axis in (0, 1):
+        assert cov_shaped[axis, axis] == pytest.approx(cov_bare[axis, axis] + 3.0**2, rel=1e-9)
+
+
 def _record_pyramid_refinements(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the final-pass refinement of every pyramid the disc technique runs.
 
