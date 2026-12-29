@@ -45,6 +45,7 @@ from util.sim_realism.sim_realism_laws_report import (
     law_study_summary,
     write_law_figures,
 )
+from util.sim_realism.sim_realism_scenes import matched_scene
 
 from spindoctor.sim.render.bodies.photometry import shade_surface
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -333,13 +334,12 @@ def test_a_twin_is_fitted_only_over_the_real_discs_pixels() -> None:
 def test_a_twin_states_its_real_frames_bias(monkeypatch: pytest.MonkeyPatch) -> None:
     """A twin's scene states the bias of the real frame it renders through."""
     scenes: list[dict[str, Any]] = []
-    build = sim_realism_laws.matched_scene
 
     def recorded(*args: Any, **kwargs: Any) -> dict[str, Any]:
-        scenes.append(build(*args, **kwargs))
+        scenes.append(matched_scene(*args, **kwargs))
         return scenes[-1]
 
-    monkeypatch.setattr(sim_realism_laws, 'matched_scene', recorded)
+    monkeypatch.setattr(f'{sim_realism_laws.__name__}.matched_scene', recorded)
     disc = _sphere_disc('lambert')
     disc.frame = dataclasses.replace(_FRAME, bias_dn=31.0)
     _twins_of(disc, ('lambert',), minnaert_k=0.6, limb_peak=False)
