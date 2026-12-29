@@ -118,6 +118,7 @@
         "p10": 349.2907098678692
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": 0.4036512006405559,
       "filter": "GREEN",
       "frame": "C1635651",
       "geomed_counts_dq_dn": 0.29105346407794547,
@@ -262,6 +263,7 @@
         "p10": 86.57883288739946
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -0.2539918068244982,
       "filter": "CLEAR",
       "frame": "C1737332",
       "geomed_counts_dq_dn": -0.4339068039730819,
@@ -406,6 +408,7 @@
         "p10": 74.67261881037788
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -0.29208977884509163,
       "filter": "CLEAR",
       "frame": "C1737336",
       "geomed_counts_dq_dn": -0.4746644934879253,
@@ -550,6 +553,7 @@
         "p10": 91.43850392476902
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.31748628347170577,
       "filter": "CLEAR",
       "frame": "C1737348",
       "geomed_counts_dq_dn": -0.5170933823965926,
@@ -694,6 +698,7 @@
         "p10": 64.60049013716116
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -0.3428894081899802,
       "filter": "CLEAR",
       "frame": "C1737330",
       "geomed_counts_dq_dn": -0.5627017588395467,
@@ -839,6 +844,7 @@
         "p10": 77.89736837660179
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -0.2793906053758984,
       "filter": "CLEAR",
       "frame": "C1737334",
       "geomed_counts_dq_dn": -0.46377625103579584,
@@ -984,6 +990,7 @@
         "p10": 199.9574604144097
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.3174884547196683,
       "filter": "CLEAR",
       "frame": "C1737338",
       "geomed_counts_dq_dn": -0.492696194721704,
@@ -1128,6 +1135,7 @@
         "p10": 184.40173534975207
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.31748802047397906,
       "filter": "CLEAR",
       "frame": "C1737340",
       "geomed_counts_dq_dn": -0.4922924598716641,
@@ -1272,6 +1280,7 @@
         "p10": 191.50676184526134
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.3174875862263384,
       "filter": "CLEAR",
       "frame": "C1737342",
       "geomed_counts_dq_dn": -0.5038255152517577,
@@ -1416,6 +1425,7 @@
         "p10": 180.76088708774523
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.31748715197674576,
       "filter": "CLEAR",
       "frame": "C1737344",
       "geomed_counts_dq_dn": -0.5068322727894398,
@@ -1560,6 +1570,7 @@
         "p10": 210.42806554099852
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": -0.3174867177252017,
       "filter": "CLEAR",
       "frame": "C1737346",
       "geomed_counts_dq_dn": -0.5053123560044275,
@@ -1704,6 +1715,7 @@
         "p10": 100.0
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 10.128302170011542,
       "filter": "SODIUM",
       "frame": "C1638927",
       "geomed_counts_dq_dn": 9.768350985813552,
@@ -1848,6 +1860,7 @@
         "p10": 32.17432169523594
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": 0.0,
       "filter": "CLEAR",
       "frame": "C1640315",
       "geomed_counts_dq_dn": -0.13324133201205696,
@@ -1992,6 +2005,7 @@
         "p10": 99.73719352189383
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -1.0573427654187393,
       "filter": "BLUE",
       "frame": "C1642205",
       "geomed_counts_dq_dn": -1.812332810008842,
@@ -2136,6 +2150,7 @@
         "p10": 96.20246689154014
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.07979812346279845,
       "filter": "CLEAR",
       "frame": "C1737237",
       "geomed_counts_dq_dn": -0.095227838741738,
@@ -2280,6 +2295,7 @@
         "p10": 44.021220974115224
       },
       "exposure_sec": 5.76,
+      "far_sky_dn": 0.23938963234217484,
       "filter": "CLEAR",
       "frame": "C1737306",
       "geomed_counts_dq_dn": 0.08493188811514855,
@@ -2424,6 +2440,7 @@
         "p10": 46.65190065485767
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.12767194040424562,
       "filter": "CLEAR",
       "frame": "C1737335",
       "geomed_counts_dq_dn": -0.30490403345564715,
@@ -2568,6 +2585,7 @@
         "p10": 75.61551428756647
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.2234246672364561,
       "filter": "CLEAR",
       "frame": "C1737343",
       "geomed_counts_dq_dn": -0.38371503432120435,
@@ -2712,6 +2730,7 @@
         "p10": 109.13449030083457
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.439465933510948,
       "filter": "CH4_JS",
       "frame": "C3446143",
       "geomed_counts_dq_dn": 1.0150765142463436,
@@ -2856,6 +2875,7 @@
         "p10": 163.6462860731682
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.365273631122003,
       "filter": "CH4_JS",
       "frame": "C3448723",
       "geomed_counts_dq_dn": 1.0229377239762025,
@@ -3000,6 +3020,7 @@
         "p10": 333.5807483696156
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": -0.8437143940600282,
       "filter": "SODIUM",
       "frame": "C1636049",
       "geomed_counts_dq_dn": -1.0875069565659654,
@@ -3144,6 +3165,7 @@
         "p10": 170.04239391199468
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 0.23946762726996823,
       "filter": "SODIUM",
       "frame": "C1636833",
       "geomed_counts_dq_dn": -0.022118015807806247,
@@ -3288,6 +3310,7 @@
         "p10": 263.01028295346913
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 1.2643569547009064,
       "filter": "SODIUM",
       "frame": "C1636845",
       "geomed_counts_dq_dn": 0.6755154045161234,
@@ -3432,6 +3455,7 @@
         "p10": 0.0
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 60.22604823138757,
       "filter": "SODIUM",
       "frame": "C1637249",
       "geomed_counts_dq_dn": 66.05438663805909,
@@ -3576,6 +3600,7 @@
         "p10": 144.1819018088743
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": -0.6315884740875793,
       "filter": "SODIUM",
       "frame": "C1637541",
       "geomed_counts_dq_dn": -0.7538054790609068,
@@ -3720,6 +3745,7 @@
         "p10": 223.0436264087116
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": -0.6218110111936972,
       "filter": "SODIUM",
       "frame": "C1637755",
       "geomed_counts_dq_dn": -0.7628115158803931,
@@ -3864,6 +3890,7 @@
         "p10": 114.54693361238441
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 3.441353410408535,
       "filter": "SODIUM",
       "frame": "C1638224",
       "geomed_counts_dq_dn": 2.8956976264681344,
@@ -4008,6 +4035,7 @@
         "p10": 83.8
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 9.544670517063668,
       "filter": "SODIUM",
       "frame": "C1639009",
       "geomed_counts_dq_dn": 9.195833315793056,
@@ -4152,6 +4180,7 @@
         "p10": 61.619811696912116
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 9.591053151571026,
       "filter": "SODIUM",
       "frame": "C1639053",
       "geomed_counts_dq_dn": 9.540904036784992,
@@ -4296,6 +4325,7 @@
         "p10": 31.414125567453112
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 8.196589997802946,
       "filter": "SODIUM",
       "frame": "C1639139",
       "geomed_counts_dq_dn": 8.183581549074258,
@@ -4440,6 +4470,7 @@
         "p10": 82.05485969764375
       },
       "exposure_sec": 15.36,
+      "far_sky_dn": 15.90598390913541,
       "filter": "SODIUM",
       "frame": "C1639151",
       "geomed_counts_dq_dn": 15.730292098313933,
@@ -4584,6 +4615,7 @@
         "p10": 74.0
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": 0.7773082717255968,
       "filter": "CLEAR",
       "frame": "C1640143",
       "geomed_counts_dq_dn": 0.4535563401914493,
@@ -4728,6 +4760,7 @@
         "p10": 51.492699434097624
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": 0.233169757961598,
       "filter": "CLEAR",
       "frame": "C1640253",
       "geomed_counts_dq_dn": 0.0641748145691833,
@@ -4872,6 +4905,7 @@
         "p10": 156.11671873332884
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": 0.07771323339965178,
       "filter": "CLEAR",
       "frame": "C1640431",
       "geomed_counts_dq_dn": -0.06947896989978633,
@@ -5016,6 +5050,7 @@
         "p10": null
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.23311417375455673,
       "filter": "CLEAR",
       "frame": "C1640559",
       "geomed_counts_dq_dn": -0.3334701290899738,
@@ -5160,6 +5195,7 @@
         "p10": 48.00832971957145
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.38852173750690583,
       "filter": "CLEAR",
       "frame": "C1640603",
       "geomed_counts_dq_dn": -0.5599417775514567,
@@ -5304,6 +5340,7 @@
         "p10": 52.59152135017999
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.3885198560526556,
       "filter": "CLEAR",
       "frame": "C1640607",
       "geomed_counts_dq_dn": -0.47806154162729103,
@@ -5448,6 +5485,7 @@
         "p10": 175.8165480487051
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.1553955622024187,
       "filter": "CLEAR",
       "frame": "C1640714",
       "geomed_counts_dq_dn": -0.2533903710815319,
@@ -5592,6 +5630,7 @@
         "p10": 42.12848241796594
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.3107896719533904,
       "filter": "CLEAR",
       "frame": "C1640718",
       "geomed_counts_dq_dn": -0.3629926246643115,
@@ -5736,6 +5775,7 @@
         "p10": 160.28066337714776
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.38848527785582676,
       "filter": "CLEAR",
       "frame": "C1640722",
       "geomed_counts_dq_dn": -0.43393502032372533,
@@ -5880,6 +5920,7 @@
         "p10": 56.29005043264888
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.5438718071301005,
       "filter": "CLEAR",
       "frame": "C1640734",
       "geomed_counts_dq_dn": -0.6001710371650524,
@@ -6024,6 +6065,7 @@
         "p10": 142.41137595009747
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.5438680322493347,
       "filter": "CLEAR",
       "frame": "C1640740",
       "geomed_counts_dq_dn": -0.6521408673525434,
@@ -6168,6 +6210,7 @@
         "p10": 102.07134669110606
       },
       "exposure_sec": 0.09,
+      "far_sky_dn": -0.543865521535086,
       "filter": "CLEAR",
       "frame": "C1640744",
       "geomed_counts_dq_dn": -0.6838532290172615,
@@ -6312,6 +6355,7 @@
         "p10": 74.83524310021068
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.16023525862180313,
       "filter": "BLUE",
       "frame": "C1641827",
       "geomed_counts_dq_dn": -0.2937437768406727,
@@ -6456,6 +6500,7 @@
         "p10": 83.27261519647367
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.48070129754576435,
       "filter": "BLUE",
       "frame": "C1641837",
       "geomed_counts_dq_dn": -0.59264586403803,
@@ -6600,6 +6645,7 @@
         "p10": 203.0640435381038
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.38449651397314827,
       "filter": "BLUE",
       "frame": "C1642141",
       "geomed_counts_dq_dn": -0.9293563608004943,
@@ -6744,6 +6790,7 @@
         "p10": 58.56635663111252
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": 0.5125808551263614,
       "filter": "BLUE",
       "frame": "C1642441",
       "geomed_counts_dq_dn": 0.2982129340249315,
@@ -6888,6 +6935,7 @@
         "p10": 55.8055692619538
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": 0.06407061659034187,
       "filter": "BLUE",
       "frame": "C1642517",
       "geomed_counts_dq_dn": -0.06410190107109887,
@@ -7032,6 +7080,7 @@
         "p10": 80.88793253658443
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.38441973498618626,
       "filter": "BLUE",
       "frame": "C1642529",
       "geomed_counts_dq_dn": -0.4922718701070259,
@@ -7176,6 +7225,7 @@
         "p10": 88.4327153809671
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.9289031605942709,
       "filter": "BLUE",
       "frame": "C1642750",
       "geomed_counts_dq_dn": -1.2623523689703127,
@@ -7320,6 +7370,7 @@
         "p10": 162.24980739587951
       },
       "exposure_sec": 0.72,
+      "far_sky_dn": -0.9609246298266204,
       "filter": "BLUE",
       "frame": "C1642802",
       "geomed_counts_dq_dn": -1.2073492468114548,
@@ -7464,6 +7515,7 @@
         "p10": 99.31505088853385
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.03989895260688964,
       "filter": "CLEAR",
       "frame": "C1737241",
       "geomed_counts_dq_dn": -0.1387696481537475,
@@ -7608,6 +7660,7 @@
         "p10": 104.38479265194947
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.0,
       "filter": "CLEAR",
       "frame": "C1737245",
       "geomed_counts_dq_dn": -0.18348013081436265,
@@ -7752,6 +7805,7 @@
         "p10": 47.80373818536806
       },
       "exposure_sec": 5.76,
+      "far_sky_dn": 0.09575559102100806,
       "filter": "CLEAR",
       "frame": "C1737310",
       "geomed_counts_dq_dn": -0.06587872448662127,
@@ -7896,6 +7950,7 @@
         "p10": 41.72956570529678
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.12767228964500038,
       "filter": "CLEAR",
       "frame": "C1737331",
       "geomed_counts_dq_dn": -0.28077929324271567,
@@ -8040,6 +8095,7 @@
         "p10": 63.74393650314252
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.1915073815018454,
       "filter": "CLEAR",
       "frame": "C1737339",
       "geomed_counts_dq_dn": -0.35781396255703685,
@@ -8184,6 +8240,7 @@
         "p10": 66.83897024097621
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.2553417783412557,
       "filter": "CLEAR",
       "frame": "C1737347",
       "geomed_counts_dq_dn": -0.41265500530516164,
@@ -8328,6 +8385,7 @@
         "p10": 161.1072812931466
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 4.764921568604906,
       "filter": "CH4_JS",
       "frame": "C3441257",
       "geomed_counts_dq_dn": 4.251055404234983,
@@ -8473,6 +8531,7 @@
         "p10": 161.8032273412542
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 3.753570712645511,
       "filter": "CH4_JS",
       "frame": "C3441531",
       "geomed_counts_dq_dn": 3.126577497808794,
@@ -8618,6 +8677,7 @@
         "p10": 180.8009955724802
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 3.1029058156972704,
       "filter": "CH4_JS",
       "frame": "C3442039",
       "geomed_counts_dq_dn": 2.457477164580553,
@@ -8763,6 +8823,7 @@
         "p10": 214.40762223679462
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.235525408572828,
       "filter": "CH4_JS",
       "frame": "C3443055",
       "geomed_counts_dq_dn": 1.6859399660166803,
@@ -8908,6 +8969,7 @@
         "p10": 199.43866039334588
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.234799209654139,
       "filter": "CH4_JS",
       "frame": "C3443603",
       "geomed_counts_dq_dn": 1.704893285666403,
@@ -9053,6 +9115,7 @@
         "p10": 161.86615926920965
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.594292744249359,
       "filter": "CH4_JS",
       "frame": "C3444153",
       "geomed_counts_dq_dn": 2.006452919685695,
@@ -9198,6 +9261,7 @@
         "p10": 39.886903636363115
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.7284817110354365,
       "filter": "CH4_JS",
       "frame": "C3445127",
       "geomed_counts_dq_dn": 1.302269179749843,
@@ -9343,6 +9407,7 @@
         "p10": 195.3057987392333
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.511930274776639,
       "filter": "CH4_JS",
       "frame": "C3445635",
       "geomed_counts_dq_dn": 1.1291666765677466,
@@ -9488,6 +9553,7 @@
         "p10": 170.0139367025321
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.5831553826107025,
       "filter": "CH4_JS",
       "frame": "C3446417",
       "geomed_counts_dq_dn": 1.1390876063892434,
@@ -9633,6 +9699,7 @@
         "p10": 173.28266044899672
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.2944677638589852,
       "filter": "CH4_JS",
       "frame": "C3447433",
       "geomed_counts_dq_dn": 0.9053268198733819,
@@ -9778,6 +9845,7 @@
         "p10": 170.2322189884809
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.36593891828401,
       "filter": "CH4_JS",
       "frame": "C3447941",
       "geomed_counts_dq_dn": 0.9994606517624982,
@@ -9923,6 +9991,7 @@
         "p10": 149.92713124207853
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.4373635308772215,
       "filter": "CH4_JS",
       "frame": "C3448449",
       "geomed_counts_dq_dn": 1.011734081023466,
@@ -10068,6 +10137,7 @@
         "p10": 43.767362052722724
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 0.2251795263383747,
       "filter": "CLEAR",
       "frame": "C1138709",
       "geomed_counts_dq_dn": 0.07835837033063886,
@@ -10212,6 +10282,7 @@
         "p10": 307.68464065480856
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.9787579442009156,
       "filter": "CLEAR",
       "frame": "C1205021",
       "geomed_counts_dq_dn": 0.6343155091735987,
@@ -10356,6 +10427,7 @@
         "p10": 117.87494958143145
       },
       "exposure_sec": 1.44,
+      "far_sky_dn": 0.5575113349283654,
       "filter": "CLEAR",
       "frame": "C1205128",
       "geomed_counts_dq_dn": 0.373901909365084,
@@ -10500,6 +10572,7 @@
         "p10": 233.37825532686563
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.44600659130557935,
       "filter": "CLEAR",
       "frame": "C1205151",
       "geomed_counts_dq_dn": 0.2734125421446163,
@@ -10644,6 +10717,7 @@
         "p10": 136.47009605273948
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": 0.4583944469932429,
       "filter": "CLEAR",
       "frame": "C1205202",
       "geomed_counts_dq_dn": 0.28802096191725984,
@@ -10788,6 +10862,7 @@
         "p10": 248.71013513956018
       },
       "exposure_sec": 0.36,
+      "far_sky_dn": 0.4204486510790582,
       "filter": "CLEAR",
       "frame": "C1205245",
       "geomed_counts_dq_dn": 0.2765217079857427,
@@ -10932,6 +11007,7 @@
         "p10": null
       },
       "exposure_sec": 5.76,
+      "far_sky_dn": 1.5328391992840145,
       "filter": "BLUE",
       "frame": "C2032603",
       "geomed_counts_dq_dn": 1.111557905027669,
@@ -11076,6 +11152,7 @@
         "p10": 192.7554762309722
       },
       "exposure_sec": 0.24,
+      "far_sky_dn": -0.4823515586260705,
       "filter": "BLUE",
       "frame": "C2058302",
       "geomed_counts_dq_dn": -0.5142598351350471,
@@ -11220,6 +11297,7 @@
         "p10": 350.4047229006375
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.4772036525626089,
       "filter": "CLEAR",
       "frame": "C1120241",
       "geomed_counts_dq_dn": -0.6975203573911263,
@@ -11364,6 +11442,7 @@
         "p10": 107.78775265166873
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 0.3515809586893368,
       "filter": "CLEAR",
       "frame": "C1120835",
       "geomed_counts_dq_dn": 0.2575791580018209,
@@ -11508,6 +11587,7 @@
         "p10": 265.9758814147826
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.7783701058634245,
       "filter": "CLEAR",
       "frame": "C1121643",
       "geomed_counts_dq_dn": -1.0832913965471636,
@@ -11652,6 +11732,7 @@
         "p10": 254.54469155729805
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 0.878667502897262,
       "filter": "CLEAR",
       "frame": "C1122418",
       "geomed_counts_dq_dn": 0.3675742709525293,
@@ -11796,6 +11877,7 @@
         "p10": 152.50693113555852
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": -0.2259088167460816,
       "filter": "CLEAR",
       "frame": "C1123139",
       "geomed_counts_dq_dn": -0.4386420704495179,
@@ -11940,6 +12022,7 @@
         "p10": 222.92809319591902
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": 0.8610569193614855,
       "filter": "CLEAR",
       "frame": "C1205032",
       "geomed_counts_dq_dn": 0.56341104940291,
@@ -12084,6 +12167,7 @@
         "p10": 130.50129562102083
       },
       "exposure_sec": 1.44,
+      "far_sky_dn": 0.7805243450822758,
       "filter": "CLEAR",
       "frame": "C1205043",
       "geomed_counts_dq_dn": 0.5083897990790036,
@@ -12228,6 +12312,7 @@
         "p10": 90.63470561811388
       },
       "exposure_sec": 0.48,
+      "far_sky_dn": 0.6008765163391268,
       "filter": "CLEAR",
       "frame": "C1205106",
       "geomed_counts_dq_dn": 0.36994001292371353,
@@ -12373,6 +12458,7 @@
         "p10": 79.09290416490444
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": 0.6008749219897078,
       "filter": "CLEAR",
       "frame": "C1205117",
       "geomed_counts_dq_dn": 0.38274561366672855,
@@ -12517,6 +12603,7 @@
         "p10": 123.17766096234534
       },
       "exposure_sec": 1.44,
+      "far_sky_dn": 0.44600422446856275,
       "filter": "CLEAR",
       "frame": "C1205213",
       "geomed_counts_dq_dn": 0.30298016469330463,
@@ -12661,6 +12748,7 @@
         "p10": null
       },
       "exposure_sec": 5.76,
+      "far_sky_dn": 1.8905184684074232,
       "filter": "BLUE",
       "frame": "C2032553",
       "geomed_counts_dq_dn": 1.5125445083623896,
@@ -12805,6 +12893,7 @@
         "p10": 145.20911392941565
       },
       "exposure_sec": 0.24,
+      "far_sky_dn": -0.20972057944094233,
       "filter": "BLUE",
       "frame": "C2058252",
       "geomed_counts_dq_dn": -0.16007578602640676,
@@ -12949,6 +13038,7 @@
         "p10": 253.2277837152355
       },
       "exposure_sec": 0.24,
+      "far_sky_dn": -0.46138196137952775,
       "filter": "BLUE",
       "frame": "C2058258",
       "geomed_counts_dq_dn": -0.47362922757736853,
@@ -13093,6 +13183,7 @@
         "p10": 133.38991069029893
       },
       "exposure_sec": 0.24,
+      "far_sky_dn": -0.6081780294926914,
       "filter": "BLUE",
       "frame": "C2058308",
       "geomed_counts_dq_dn": -0.6291394456155958,
@@ -13237,6 +13328,7 @@
         "p10": 146.3196243423961
       },
       "exposure_sec": 0.18,
+      "far_sky_dn": 2.177093046212736,
       "filter": "CLEAR",
       "frame": "C1036118",
       "geomed_counts_dq_dn": 1.9530523634117034,
@@ -13381,6 +13473,7 @@
         "p10": 9.719977827023746
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.562660846667626,
       "filter": "CLEAR",
       "frame": "C1036959",
       "geomed_counts_dq_dn": -34.80347129821882,
@@ -13525,6 +13618,7 @@
         "p10": 34.289698787845865
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.1716861885520131,
       "filter": "ORANGE",
       "frame": "C1137515",
       "geomed_counts_dq_dn": 0.7134457478991765,
@@ -13669,6 +13763,7 @@
         "p10": 296.57268493759943
       },
       "exposure_sec": 1.92,
+      "far_sky_dn": -0.8942022885313897,
       "filter": "GREEN",
       "frame": "C1139416",
       "geomed_counts_dq_dn": -1.4548649006365868,
@@ -13813,6 +13908,7 @@
         "p10": 88.1213930682909
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 2.988692924171058,
       "filter": "CLEAR",
       "frame": "C1205026",
       "geomed_counts_dq_dn": 2.296542049197936,
@@ -13957,6 +14053,7 @@
         "p10": 86.43659518362479
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.9834788159462076,
       "filter": "CLEAR",
       "frame": "C1205207",
       "geomed_counts_dq_dn": 1.2962134576337652,
@@ -14101,6 +14198,7 @@
         "p10": 153.42306387620062
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.4237421344227891,
       "filter": "GREEN",
       "frame": "C2061703",
       "geomed_counts_dq_dn": -0.6355264348790882,
@@ -14245,6 +14343,7 @@
         "p10": 185.78751023015192
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6572136425468857,
       "filter": "CLEAR",
       "frame": "C2065233",
       "geomed_counts_dq_dn": -0.9225689622578624,
@@ -14389,6 +14488,7 @@
         "p10": 249.03094504715315
       },
       "exposure_sec": 0.18,
+      "far_sky_dn": 2.9090482432775264,
       "filter": "CLEAR",
       "frame": "C1036459",
       "geomed_counts_dq_dn": 2.53552795722108,
@@ -14533,6 +14633,7 @@
         "p10": 4.211077027627484
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.53094994231738,
       "filter": "CLEAR",
       "frame": "C1036636",
       "geomed_counts_dq_dn": -34.78718248554977,
@@ -14677,6 +14778,7 @@
         "p10": 11.999158275930155
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.63438524303746,
       "filter": "CLEAR",
       "frame": "C1036652",
       "geomed_counts_dq_dn": -34.832712413774054,
@@ -14821,6 +14923,7 @@
         "p10": 5.120294101747088
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -39.56302223367565,
       "filter": "CLEAR",
       "frame": "C1036708",
       "geomed_counts_dq_dn": -34.16353082078306,
@@ -14965,6 +15068,7 @@
         "p10": 5.289117562233507
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -38.80243076155219,
       "filter": "CLEAR",
       "frame": "C1036740",
       "geomed_counts_dq_dn": -33.504614987186265,
@@ -15109,6 +15213,7 @@
         "p10": 5.761966684720111
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.04533848793329,
       "filter": "CLEAR",
       "frame": "C1036851",
       "geomed_counts_dq_dn": -34.41635843268507,
@@ -15253,6 +15358,7 @@
         "p10": 2.821320343559643
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.52883746841312,
       "filter": "CLEAR",
       "frame": "C1036907",
       "geomed_counts_dq_dn": -34.79896725753554,
@@ -15397,6 +15503,7 @@
         "p10": 5.120294101747088
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -39.560905595016,
       "filter": "CLEAR",
       "frame": "C1036943",
       "geomed_counts_dq_dn": -34.16035340843109,
@@ -15541,6 +15648,7 @@
         "p10": 13.998570043723982
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.45895253054951,
       "filter": "CLEAR",
       "frame": "C1037003",
       "geomed_counts_dq_dn": -34.80969906947365,
@@ -15685,6 +15793,7 @@
         "p10": 2.6110770276274833
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.59693140806169,
       "filter": "CLEAR",
       "frame": "C1037019",
       "geomed_counts_dq_dn": -34.81493909527704,
@@ -15829,6 +15938,7 @@
         "p10": 9.0
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -39.52542685490981,
       "filter": "CLEAR",
       "frame": "C1037051",
       "geomed_counts_dq_dn": -34.15799956435937,
@@ -15973,6 +16083,7 @@
         "p10": 3.4166155414412254
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.596202751921545,
       "filter": "CLEAR",
       "frame": "C1037111",
       "geomed_counts_dq_dn": -34.80080126938732,
@@ -16117,6 +16228,7 @@
         "p10": 5.761966684720111
       },
       "exposure_sec": 0.96,
+      "far_sky_dn": -40.04318224986208,
       "filter": "CLEAR",
       "frame": "C1037127",
       "geomed_counts_dq_dn": -34.41457276661552,
@@ -16261,6 +16373,7 @@
         "p10": 233.48049027373247
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.79507975995759,
       "filter": "ORANGE",
       "frame": "C1120950",
       "geomed_counts_dq_dn": 2.071418740446621,
@@ -16405,6 +16518,7 @@
         "p10": 245.2743261203123
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.0863904051713804,
       "filter": "ORANGE",
       "frame": "C1123556",
       "geomed_counts_dq_dn": 0.5184366042854377,
@@ -16549,6 +16663,7 @@
         "p10": 205.59073864964643
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 0.17733753936316812,
       "filter": "ORANGE",
       "frame": "C1124446",
       "geomed_counts_dq_dn": -0.19727502395221572,
@@ -16693,6 +16808,7 @@
         "p10": 199.02398205475754
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 0.2437379079507409,
       "filter": "ORANGE",
       "frame": "C1126453",
       "geomed_counts_dq_dn": -0.170209728687902,
@@ -16837,6 +16953,7 @@
         "p10": 163.89631702524352
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 1.4620470868377162,
       "filter": "ORANGE",
       "frame": "C1127729",
       "geomed_counts_dq_dn": 0.9508692690342152,
@@ -16981,6 +17098,7 @@
         "p10": 125.34154898872411
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.966717804196687,
       "filter": "ORANGE",
       "frame": "C1130454",
       "geomed_counts_dq_dn": 2.210065958678895,
@@ -17125,6 +17243,7 @@
         "p10": 93.18272665157254
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 0.28770042466231494,
       "filter": "ORANGE",
       "frame": "C1132418",
       "geomed_counts_dq_dn": -0.09610905862930548,
@@ -17269,6 +17388,7 @@
         "p10": 83.88138863715146
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.06638782325197091,
       "filter": "ORANGE",
       "frame": "C1132738",
       "geomed_counts_dq_dn": -0.4864442407194789,
@@ -17413,6 +17533,7 @@
         "p10": 155.06181758271464
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.8407826303874917,
       "filter": "ORANGE",
       "frame": "C1133500",
       "geomed_counts_dq_dn": -1.1948719949915991,
@@ -17557,6 +17678,7 @@
         "p10": 43.41508954091519
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.26539615792668936,
       "filter": "ORANGE",
       "frame": "C1135542",
       "geomed_counts_dq_dn": -0.5935128922383971,
@@ -17701,6 +17823,7 @@
         "p10": 157.82615143584778
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -0.8403510830809564,
       "filter": "ORANGE",
       "frame": "C1135942",
       "geomed_counts_dq_dn": -1.3447625775294647,
@@ -17845,6 +17968,7 @@
         "p10": 132.00317522522408
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": -1.0835121379468011,
       "filter": "ORANGE",
       "frame": "C1136403",
       "geomed_counts_dq_dn": -1.6053367316466667,
@@ -17989,6 +18113,7 @@
         "p10": 68.2157655848124
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.7072393448259167,
       "filter": "CLEAR",
       "frame": "C1205037",
       "geomed_counts_dq_dn": 1.9810351645243869,
@@ -18133,6 +18258,7 @@
         "p10": 79.60489607620953
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 2.3587634188008044,
       "filter": "CLEAR",
       "frame": "C1205111",
       "geomed_counts_dq_dn": 1.6790143527371428,
@@ -18277,6 +18403,7 @@
         "p10": 60.108235708594876
       },
       "exposure_sec": 7.68,
+      "far_sky_dn": 2.2247368857243086,
       "filter": "CLEAR",
       "frame": "C1205122",
       "geomed_counts_dq_dn": 1.5115761594023158,
@@ -18421,6 +18548,7 @@
         "p10": 79.73325286470683
       },
       "exposure_sec": 3.84,
+      "far_sky_dn": 2.0638955781404342,
       "filter": "CLEAR",
       "frame": "C1205156",
       "geomed_counts_dq_dn": 1.4096947587084978,
@@ -18565,6 +18693,7 @@
         "p10": 101.79241066070975
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.25994217840770717,
       "filter": "GREEN",
       "frame": "C2060635",
       "geomed_counts_dq_dn": -0.4416986234662212,
@@ -18709,6 +18838,7 @@
         "p10": 142.10699434548616
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.10938361342904267,
       "filter": "GREEN",
       "frame": "C2061348",
       "geomed_counts_dq_dn": -0.24967824554561388,
@@ -18853,6 +18983,7 @@
         "p10": 149.01342221424215
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.13672873710837605,
       "filter": "GREEN",
       "frame": "C2061352",
       "geomed_counts_dq_dn": -0.2751398785991403,
@@ -18997,6 +19128,7 @@
         "p10": 125.16043623386372
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.4237470955855793,
       "filter": "GREEN",
       "frame": "C2061655",
       "geomed_counts_dq_dn": -0.6130476740413221,
@@ -19141,6 +19273,7 @@
         "p10": 151.53915863678094
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.4237446157147316,
       "filter": "GREEN",
       "frame": "C2061659",
       "geomed_counts_dq_dn": -0.6263795472466628,
@@ -19285,6 +19418,7 @@
         "p10": 157.00687791039925
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.35534050722945826,
       "filter": "GREEN",
       "frame": "C2061850",
       "geomed_counts_dq_dn": -0.558656298127894,
@@ -19429,6 +19563,7 @@
         "p10": 182.4885538518559
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.38267211436221904,
       "filter": "GREEN",
       "frame": "C2061854",
       "geomed_counts_dq_dn": -0.5929802840770163,
@@ -19573,6 +19708,7 @@
         "p10": 210.56588856396056
       },
       "exposure_sec": 0.04,
+      "far_sky_dn": -0.39633661476755017,
       "filter": "GREEN",
       "frame": "C2061858",
       "geomed_counts_dq_dn": -0.6134101893529091,
@@ -19717,6 +19853,7 @@
         "p10": 134.4089705418765
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.47597209504564086,
       "filter": "CLEAR",
       "frame": "C2065141",
       "geomed_counts_dq_dn": -0.688415369238724,
@@ -19861,6 +19998,7 @@
         "p10": 243.35367495147162
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6119293584069824,
       "filter": "CLEAR",
       "frame": "C2065205",
       "geomed_counts_dq_dn": -0.8571614652917251,
@@ -20005,6 +20143,7 @@
         "p10": 112.6190890728178
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6119235460075221,
       "filter": "CLEAR",
       "frame": "C2065209",
       "geomed_counts_dq_dn": -0.8636160577695859,
@@ -20149,6 +20288,7 @@
         "p10": 139.97856981727085
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6345813479908934,
       "filter": "CLEAR",
       "frame": "C2065213",
       "geomed_counts_dq_dn": -0.8809154161807177,
@@ -20293,6 +20433,7 @@
         "p10": 204.17345520892235
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6345753095883317,
       "filter": "CLEAR",
       "frame": "C2065217",
       "geomed_counts_dq_dn": -0.8863072979832007,
@@ -20437,6 +20578,7 @@
         "p10": 266.22306429077537
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6572324539363315,
       "filter": "CLEAR",
       "frame": "C2065221",
       "geomed_counts_dq_dn": -0.8958377572057141,
@@ -20581,6 +20723,7 @@
         "p10": 148.97348178752105
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6345632168675568,
       "filter": "CLEAR",
       "frame": "C2065225",
       "geomed_counts_dq_dn": -0.9069947151247831,
@@ -20725,6 +20868,7 @@
         "p10": 182.3584306519807
       },
       "exposure_sec": 0.02,
+      "far_sky_dn": -0.6572199184236035,
       "filter": "CLEAR",
       "frame": "C2065229",
       "geomed_counts_dq_dn": -0.9089004448350132,
@@ -20806,6 +20950,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.2730407928347949,
       "frames": 4,
       "geomed_minus_resampled_dn": -3.0860108392160074e-05,
       "realism_dq_dn": -0.4542856487305036,
@@ -20867,6 +21012,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.3111400067829393,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.0003519404725373037,
       "realism_dq_dn": -0.5132390049376712,
@@ -20928,6 +21074,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.3111400067829393,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.0003519404725373037,
       "realism_dq_dn": -0.5132390049376712,
@@ -20989,6 +21136,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.3174875862263384,
       "frames": 5,
       "geomed_minus_resampled_dn": 0.0001162052615966269,
       "realism_dq_dn": -0.5038255152517577,
@@ -21050,6 +21198,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.07979812346279845,
       "frames": 9,
       "geomed_minus_resampled_dn": 0.0001583613853243956,
       "realism_dq_dn": -0.09522783874173799,
@@ -21111,6 +21260,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 3.441353410408535,
       "frames": 11,
       "geomed_minus_resampled_dn": 5.7093555315912215e-05,
       "realism_dq_dn": 2.895697626468134,
@@ -21172,6 +21322,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.3496374749046086,
       "frames": 12,
       "geomed_minus_resampled_dn": -0.00011850349759122665,
       "realism_dq_dn": -0.39846382249401835,
@@ -21233,6 +21384,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.38445812447966726,
       "frames": 8,
       "geomed_minus_resampled_dn": -0.00020563933856261433,
       "realism_dq_dn": -0.5424588670725279,
@@ -21294,6 +21446,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.01994947630344482,
       "frames": 2,
       "geomed_minus_resampled_dn": 0.0002971862299303864,
       "realism_dq_dn": -0.16112488948405507,
@@ -21355,6 +21508,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.09575559102100806,
       "frames": 1,
       "geomed_minus_resampled_dn": 0.0002876878731480428,
       "realism_dq_dn": -0.06587872448662126,
@@ -21416,6 +21570,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.12767228964500038,
       "frames": 1,
       "geomed_minus_resampled_dn": -2.1335097953675493e-05,
       "realism_dq_dn": -0.28077929324271567,
@@ -21477,6 +21632,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.22342457992155057,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.00028396034477317007,
       "realism_dq_dn": -0.38523448393109927,
@@ -21538,6 +21694,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 1.9816404603447877,
       "frames": 12,
       "geomed_minus_resampled_dn": -0.0002591792371619107,
       "realism_dq_dn": 1.4941045728832616,
@@ -21599,6 +21756,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 1.9816404603447877,
       "frames": 12,
       "geomed_minus_resampled_dn": -0.0002591792371619107,
       "realism_dq_dn": 1.4941045728832616,
@@ -21660,6 +21818,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.4522005191494111,
       "frames": 8,
       "geomed_minus_resampled_dn": 4.912875850138105e-05,
       "realism_dq_dn": 0.28227133495150125,
@@ -21721,6 +21880,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.2259088167460816,
       "frames": 5,
       "geomed_minus_resampled_dn": 0.00011593963749079305,
       "realism_dq_dn": -0.4386420704495179,
@@ -21782,6 +21942,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.6008765163391268,
       "frames": 1,
       "geomed_minus_resampled_dn": -9.376243061322058e-05,
       "realism_dq_dn": 0.36994001292371353,
@@ -21843,6 +22004,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.6132642847754193,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.0003994640806719073,
       "realism_dq_dn": 0.40568498188615415,
@@ -21904,6 +22066,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.6008765163391268,
       "frames": 1,
       "geomed_minus_resampled_dn": -9.376243061322058e-05,
       "realism_dq_dn": 0.36994001292371353,
@@ -21965,6 +22128,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.7309659206755967,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.001359894798427544,
       "realism_dq_dn": 0.4730783315348193,
@@ -22026,6 +22190,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 1.8905184684074232,
       "frames": 1,
       "geomed_minus_resampled_dn": -0.00400306640336674,
       "realism_dq_dn": 1.5125445083623894,
@@ -22087,6 +22252,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.46138196137952775,
       "frames": 3,
       "geomed_minus_resampled_dn": 0.0001121131059690497,
       "realism_dq_dn": -0.4736292275773687,
@@ -22148,6 +22314,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.373972027064612,
       "frames": 8,
       "geomed_minus_resampled_dn": 9.660004798729905e-05,
       "realism_dq_dn": 0.038959656510044016,
@@ -22209,6 +22376,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 2.9090482432775264,
       "frames": 1,
       "geomed_minus_resampled_dn": -0.0002679812110193664,
       "realism_dq_dn": 2.53552795722108,
@@ -22270,6 +22438,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -40.2521455092414,
       "frames": 12,
       "geomed_minus_resampled_dn": 0.0007853386081420732,
       "realism_dq_dn": -34.60177045911742,
@@ -22331,6 +22500,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 0.2105377236569545,
       "frames": 12,
       "geomed_minus_resampled_dn": -4.521782228667355e-05,
       "realism_dq_dn": -0.18374237632005885,
@@ -22392,6 +22562,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 2.2113294984706195,
       "frames": 2,
       "geomed_minus_resampled_dn": 0.000749375290582194,
       "realism_dq_dn": 1.54435455572282,
@@ -22453,6 +22624,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": 2.4659881152751124,
       "frames": 2,
       "geomed_minus_resampled_dn": -0.0001475334423449614,
       "realism_dq_dn": 1.7463056619633515,
@@ -22514,6 +22686,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.3690063107958387,
       "frames": 8,
       "geomed_minus_resampled_dn": -3.582391915223749e-05,
       "realism_dq_dn": -0.5758182911024551,
@@ -22575,6 +22748,7 @@
           "to_px": 2000
         }
       ],
+      "far_sky_dn": -0.6345692632279443,
       "frames": 8,
       "geomed_minus_resampled_dn": -0.00011271061771640857,
       "realism_dq_dn": -0.8836113570819593,
