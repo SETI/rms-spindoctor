@@ -295,9 +295,9 @@ e-/DN the full well fills before the ADC ceiling is reached, so a frame read out
 is first decoded to 12-bit DN through the calibration volume's inverse table. An ``8LSB``
 frame kept only the low 8 bits of each pixel, so its clipped pixels are not known. When
 the raw product is missing from the holdings, a warning in the image log gives the error,
-and the frame's clipped pixels are not known either. When a table frame's raw product is
-in the holdings but its inverse table cannot be retrieved, reading its clipped pixels
-raises an error. A twin's ring brightness fit reads these pixels (see
+and the frame's clipped pixels are not known either. When the raw product of a frame sent
+through the table is in the holdings but its inverse table cannot be retrieved, reading
+its clipped pixels raises an error. A twin's ring brightness fit reads these pixels (see
 :doc:`../dev_guide_simulator`). They are not read for a simulated twin of a Cassini frame,
 whose pixels come from the renderer.
 

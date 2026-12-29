@@ -10,16 +10,16 @@ real frame's own units.
    artifacts.  It keeps the camera's PSF.  The model is drawn through the twin's camera
    map, so the planted pointing error moves it as it moves the twin.  A second drawing
    leaves the rings out.  Both drawings pass through the same detector chain as the twin,
-   so they are in the real frame's units, but with the ADC ceiling and the full well
-   raised far above any ring's brightness and with the quantization exact.  The rings are
-   drawn at a factor of 10,000, and their light, the difference of the two drawings, is
-   divided by it.  The model is then the packaged albedo profile at a factor of 1, and the
-   rounding of the drawings to whole DN moves it by at most 0.0001 DN.  The model is
-   linear in the albedo at every pixel, so a region fainter than 1 DN is measured, and a
-   region bright enough to clip the twin's own detector is measured as it is.  The real
-   frame is read on a scale linear in the light
-   (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`), so a frame
-   whose camera sent its DN through a compressing table is decoded first.  When the
+   so they are in the real frame's units.  Their ADC ceiling and full well are raised far
+   above any ring's brightness.  Their quantization mode is ``exact``, which only rounds
+   each pixel to the nearest whole DN.  The rings are drawn at a factor of 10,000, and
+   their light, the difference of the two drawings, is divided by it.  The model is then
+   the packaged albedo profile at a factor of 1, and the rounding of the drawings to whole
+   DN moves it by at most 0.0001 DN.  The model is linear in the albedo at every pixel, so
+   a region fainter than 1 DN is measured, and a region bright enough to clip the twin's
+   own detector is measured as it is.  The real frame is read on a scale linear in the
+   light (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`), so a
+   frame whose camera sent its DN through a compressing table is decoded first.  When the
    frame's pixels cannot be put on that scale, no region is measured, and the reason is
    returned for every region.
 2. The renderer's brightness is proportional to the albedo.  The region's factor is
@@ -436,12 +436,12 @@ def _model_scene(
 ) -> dict[str, Any]:
     """The twin's scene made into a model for the fit, without stars, noise, or clipping.
 
-    The model keeps the camera's PSF and leaves out every other artifact.  Its ADC
-    ceiling and full well are raised to :data:`_UNCLIPPED_DN`, and its quantization is
-    exact, which rounds each pixel to whole DN.  The 8-bit quantization of a camera clips
-    at 255 on its own, whatever the ceiling.  Raising these values does not change the
-    signal scale of any twin camera.  It does not change the bias of any quantization
-    either, except the 8LSB one, which a twin never reads.
+    The model keeps the camera's PSF and leaves out every other artifact.  Its ADC ceiling
+    and full well are raised to :data:`_UNCLIPPED_DN`.  Its quantization mode is
+    ``exact``, which only rounds each pixel to the nearest whole DN.  The 8-bit
+    quantization of a camera clips at 255 on its own, whatever the ceiling.  Raising these
+    values does not change the signal scale of any twin camera.  It does not change the
+    bias of any quantization either, except the 8LSB one, which a twin never reads.
 
     Parameters:
         scene: The twin's scene.

@@ -17,8 +17,8 @@ When no main ring is in view and the rings shadow the planet's lit surface, the 
 them for that shadow alone, at the packaged albedo.  A twin does not draw every ring.
 :func:`undrawn_in_view` lists the parts of the rings left out of the twin, and any planet
 whose rings cannot be drawn, so the run log shows that the twin of a ring frame is
-incomplete.  A body whose shape class is irregular is drawn as the ellipsoid
-of its radii, and the twin's notes record that.
+incomplete.  A body whose shape class is irregular is drawn as the ellipsoid of its radii,
+and the twin's notes record that.
 
 Every star and every body is placed by its line of sight in the real camera frame at the
 SPICE pointing, through the flat camera's projection

@@ -388,8 +388,11 @@ def test_a_region_bright_enough_to_clip_the_twin_is_fitted_whole(
 
 
 def test_a_region_fainter_than_1_dn_is_measured(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A ring 0.4 DN above a pedestal of 100 DN, which rounds away in a drawing at its
-    factor of 1, is fitted at the real frame's 0.5."""
+    """A ring 0.4 DN above a pedestal of 100 DN is measured.
+
+    A drawing at a factor of 1 would round the ring away.  The fit recovers the real
+    frame's factor of 0.5.
+    """
     model = 100.0 + _ring_frame(0.4)
     real = 100.0 + 0.5 * _ring_frame(0.4)
     result = _measure(monkeypatch, with_rings=model, real=real, sky_level=100.0)

@@ -20,9 +20,8 @@ Each radius of the drawn rings is drawn by one feature at most
 (:func:`ring_features_for_view`):
 
 - Each catalog gap or ringlet that has two edges and does not lie inside another is a
-  band.
-  Its window covers its radii, widened by the reach of its edges in the ring plane and a
-  margin of 10 km, twice the profile's resolution.  The table holds the band at its
+  band.  Its window covers its radii, widened by the reach of its edges in the ring plane
+  and a margin of 10 km, twice the profile's resolution.  The table holds the band at its
   radii, blurred by that resolution, so the window takes the band out of the table.
 - The sheet is the table with each band's window cut out.  Each region is drawn as its
   own span of the sheet (:func:`_sheet_features`).
@@ -694,8 +693,9 @@ def undrawn_rings(radii_km: NDArrayFloatType, *, undrawn: Mapping[str, str]) -> 
 
     Returns:
         One line for each undrawn region in view, then one line when any radius in view
-        lies outside the main rings, from oops's inner edge of the D ring to its outer
-        limit of the F ring.
+        lies outside the main rings.  That line covers the radii between oops's inner edge
+        of the D ring and the C ring's inner boundary at 74,000 km, and between the A
+        ring's outer boundary at 136,770 km and oops's outer limit of the F ring.
     """
     radii = np.asarray(radii_km, dtype=np.float64)
 

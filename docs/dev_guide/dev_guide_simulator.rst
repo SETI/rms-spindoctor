@@ -6451,7 +6451,7 @@ shape model of a moon, so the twin of an irregular moon leaves out the navigator
 from the moon's real shape. Hyperion's orientation is also unknown: the kernels give it a fixed
 pole and a constant spin as placeholders, while the moon tumbles.
 
-A frame that shows Saturn's main rings also draws the rings and their planet.
+The twin of a frame that shows Saturn's main rings also draws the rings and their planet.
 :ref:`sim-twin-rings` describes them.
 
 The limbs of a body twin lie where oops places them on the real frame. On a narrow-angle
@@ -6610,11 +6610,11 @@ reason given for each region is that the planet is behind the camera.
 
 **The ring plane.** The generator takes the ring plane from oops at the midtime
 (:func:`~spindoctor.sim.twin_ring_plane.observed_ring_plane`). It fits a plane through
-oops's own ring points in the camera
-frame, as *The plane fit* below describes. The fit's origin gives ``center_v``,
-``center_u``, and ``range_km``, and its normal gives the pole. The origin starts at the
-planet's apparent center and ends within a few km of it. A frame that has fewer than 12
-ring points takes the planet's apparent center and oops's ring pole as they are.
+oops's own ring points in the camera frame, as *The plane fit* below describes. The fit's
+origin gives ``center_v``, ``center_u``, and ``range_km``, and its normal gives the pole.
+The origin starts at the planet's apparent center and ends within a few km of it. A frame
+that has fewer than 12 ring points takes the planet's apparent center and oops's ring pole
+as they are.
 
 The scene states the plane by its center, an opening angle, and a node angle. The renderer
 rebuilds the pole from those three values. The pole is ``-sin(opening)`` along the line of
@@ -6748,9 +6748,8 @@ overlap at a radius. The twin therefore draws each radius of the main rings with
 feature at most (``ring_features_for_view``):
 
 - Each catalog gap or ringlet that has two edges, and does not lie inside another one, is
-  a band.
-  Its window covers its radii, widened by its edges' reach and by 10 km. An edge's reach
-  is its eccentric term, plus the amplitudes of its radial modes, plus its orbit's
+  a band. Its window covers its radii, widened by its edges' reach and by 10 km. An edge's
+  reach is its eccentric term, plus the amplitudes of its radial modes, plus its orbit's
   uncertainty. The window therefore holds the edge at every longitude. The table holds the
   band at those radii, blurred by the profile's 5 km resolution, so the window takes the
   band out of the table.
@@ -6877,11 +6876,12 @@ Each leaves out the stars, the faint-star sky, the noise, the cosmic rays, and t
 artifacts. Each goes through the twin's camera map, so the planted pointing error lands in
 the model as it does in the twin. Each also goes through the camera's detector chain, so
 the models are in the real frame's units, whether calibrated I/F or raw DN. In these
-drawings, the ADC ceiling and the full well are raised to 1e12 DN, and the quantization is
-exact, which rounds each pixel to whole DN. The rings' model is the first drawing less
-the second, divided by 10,000. The rounding then moves the model by at most 0.0001 DN, so
-the model is linear in the albedo at every pixel. A region fainter than 1 DN is fitted,
-and a region bright enough to clip the twin's own detector is fitted on all of its pixels.
+drawings, the ADC ceiling and the full well are raised to 1e12 DN. The quantization mode
+is ``exact``, which only rounds each pixel to the nearest whole DN. The rings' model is
+the first drawing less the second, divided by 10,000. The rounding then moves the model by
+at most 0.0001 DN, so the model is linear in the albedo at every pixel. A region fainter
+than 1 DN is fitted, and a region bright enough to clip the twin's own detector is fitted
+on all of its pixels.
 
 The real frame is read on a scale linear in the light
 (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.linear_data`).
@@ -6937,10 +6937,10 @@ of the level:
   camera gives one.
 - A calibrated real frame whose raw product records its clipped pixels takes them from
   there (:meth:`~spindoctor.obs.obs_snapshot_inst.ObsSnapshotInst.clipped_pixels`). An
-  instrument chapter describes how such a
-  raw product records them. The real calibration and downlink can put a clipped plateau
-  below any level read from the calibrated pixels. When the raw product is missing, one
-  warning gives its path, and the frame clips as the next item describes.
+  instrument chapter describes how such a raw product records them. The real calibration
+  and downlink can put a clipped plateau below any level read from the calibrated pixels.
+  When the raw product is missing, one warning gives its path, and the frame clips as the
+  next item describes.
 - Any other calibrated real frame does not state a level of its own. It clips where the
   twin's detector does: at the ADC ceiling, or for a CCD at the full well plus the bias
   where that is lower, mapped through the frame's calibration.
@@ -7073,10 +7073,11 @@ The generator lists each part of the rings in view and left out of the twin, one
 - another planet's rings, as a whole, when a sample lies within the radii of the planet's
   ring catalog, since an optical-depth profile is stored for Saturn alone.
 
-The D ring's inner edge and the F ring's limit are oops's constants. The D and F rings lie
-outside the table, and the production ring catalog has no edge in either. Leaving them out
-therefore changes only light outside the navigator's model, and the navigator's prediction
-is the same.
+The D ring's inner edge and the F ring's limit are oops's constants. The production ring
+catalog has no entry for the D ring or the F ring. The A ring's outer edge is the
+catalog's only edge near the radii left out, and the twin draws it as part of its band.
+Leaving these radii out therefore changes only light outside the navigator's model, and
+the navigator's prediction is the same.
 
 .. _sim-detector-block:
 
