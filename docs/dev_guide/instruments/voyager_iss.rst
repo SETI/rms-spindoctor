@@ -862,9 +862,10 @@ two causes.
   disc, and their level falls from 1.0 DN at 20 to 40 pixels to 0.21 DN at 160 to 320
   pixels. The matched scene places the disc where the real one lies, 160 px right of the
   frame's center. The dark-sky ceiling drops 8 of the simulated frame's 132
-  darkest-quarter patches. The other 124 give a darkest quarter of 0.27 DN, 0.001 DN
-  above the camera's level. The real darkest quarter therefore holds light from Neptune
-  on the sky near the disc, and the simulated one does not.
+  darkest-quarter patches. Those 8 lie on the disc (see Dark-sky ceiling below).
+  The other 124 give a darkest quarter of 0.27 DN, 0.001 DN above the camera's level.
+  The real darkest quarter therefore holds light from Neptune on the sky near the disc,
+  and the simulated one does not.
 
 Two measurements rule out other causes. The GEOMED product equals a bilinear resample of
 the CALIB product: on the same darkest-quarter tiles, the darkest-quarter levels of the
@@ -2125,9 +2126,9 @@ frames, so the ceiling has to clear their dark sky. The levels below are in I/F.
 * ``vgiss_2_wac``: real dark sky lies at -1.0e-1 to 3.1e-2. The bottom is the star frame
   C1036959, and the top the star frame C1036118, of 0.18 s, whose sky of 1.7 to 2.0 DN is
   2.7e-2 to 3.1e-2 in I/F. Simulated sky lies at 7.5e-5 to 3.9e-3. On the simulated
-  Neptune frame, 73 of the 111 darkest-quarter patches lie on the disc, at 3.63e-1 and
-  above. Every darkest-quarter patch of the real frame lies on the sky, and its disc
-  patches lie at 3.43e-1 and above.
+  Neptune frame (C1137515), 8 of the 132 darkest-quarter patches lie on the disc, at
+  3.66e-1 and above, and the ceiling drops them. Every darkest-quarter patch of the real
+  frame lies on the sky, and its disc patches lie at 3.43e-1 and above.
 
 Any ceiling from 3.1e-2 to 3.43e-1 gives the same verdicts on ``vgiss_1_nac``,
 ``vgiss_2_nac``, and ``vgiss_2_wac``. The brightened sky of C1638927 lies above the
