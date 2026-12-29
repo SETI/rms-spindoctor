@@ -240,6 +240,7 @@ class DetectorOverride:
         missing_data_rate: The fraction of the pixels lost in the downlink.
         star_color_mag_per_bv: How many magnitudes brighter each star renders per
             magnitude of its B-V above 0.65.
+        calibrated_sky_dn: The frame's calibrated sky level, in raw DN.
     """
 
     __pydantic_config__ = SCHEMA_CONFIG
@@ -353,6 +354,15 @@ class DetectorOverride:
             minimum=-STAR_COLOR_COEFFICIENT_MAX, maximum=STAR_COLOR_COEFFICIENT_MAX, decimals=3
         ),
         label='Star color (mag per B-V)',
+    )
+    calibrated_sky_dn: Float | None = optional(
+        'truth',
+        "The frame's calibrated sky level, in raw DN, on a camera whose vidicon chain states "
+        "its sky level in DN. The frame's DN scale turns it into the I/F of its sky. The "
+        'level is signed, because a real calibrated sky can lie below 0.',
+        when_absent="a level drawn from the camera's frame-to-frame distribution when the "
+        "scene turns on the camera's noise, else the camera's median level",
+        label='Calibrated sky level (DN)',
     )
 
     def __post_init__(self) -> None:

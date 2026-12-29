@@ -51,6 +51,9 @@ Per frame:
   not lit, at least ``BORDER_PX`` from the uncovered border) are binned by distance
   (``DISTANCE_EDGES_PX``), and each bin gives the median level and the count; the
   darkest-quarter tiles are binned by the distance of their centers.
+* Far sky: ``sky_median_dn`` is the median level of all the sky pixels, and ``far_sky_dn`` of
+  those at least ``FAR_SKY_PX`` from every lit pixel, None when there are none.  The far sky
+  is the level the frame's twin in the realism match takes as its calibrated sky level.
 * Large-scale structure: the median level of the sky pixels of each 125 by 125 block that is at
   least half sky, with the spread of the block medians.  A frame without such a block (a body
   filling all but a strip of the field) keeps its other values and is listed under
@@ -113,6 +116,10 @@ BORDER_PX = 15
 
 #: The edges of the distance bins, in GEOMED pixels.
 DISTANCE_EDGES_PX = (0, 10, 20, 40, 80, 160, 320, 640, 2000)
+
+#: A sky pixel at least this far from every lit pixel is far sky, in GEOMED pixels: the light
+#: near a limb ends by 40 pixels on the matched Saturn frames.
+FAR_SKY_PX = 40
 
 #: The side of a large-scale block, in GEOMED pixels.
 BLOCK_PX = 125
@@ -290,6 +297,21 @@ def distance_profile(
     return out
 
 
+def far_sky_level(level_dn: np.ndarray, sky: np.ndarray, distance: np.ndarray) -> float | None:
+    """The median level of the sky pixels at least ``FAR_SKY_PX`` from every lit pixel.
+
+    Parameters:
+        level_dn: The frame in DN.
+        sky: The sky pixels.
+        distance: Each pixel's distance from the nearest lit pixel, in GEOMED pixels.
+
+    Returns:
+        The median, in DN, or None when no sky pixel lies that far.
+    """
+    far = sky & (distance >= FAR_SKY_PX)
+    return float(np.median(level_dn[far])) if far.any() else None
+
+
 def block_statistics(level_dn: np.ndarray, sky: np.ndarray) -> dict[str, Any]:
     """The count and the spread of :func:`block_medians`, or a count of 0 when there are none."""
     blocks = block_medians(level_dn, sky)
@@ -394,6 +416,7 @@ def measure(job: dict[str, Any]) -> dict[str, Any]:
     sky = covered & ~lit
     result['sky_pixels'] = int(sky.sum())
     result['sky_median_dn'] = float(np.median(level_dn[sky]))
+    result['far_sky_dn'] = far_sky_level(level_dn, sky, distance)
     result['distance_profile'] = distance_profile(level_dn, sky, distance)
     centers = [distance[p.v0 + TILE_PX // 2, p.u0 + TILE_PX // 2] for p in sky_tiles]
     result['dq_tile_distance_px'] = {
@@ -529,6 +552,7 @@ def _summary(results: list[dict[str, Any]]) -> dict[str, Any]:
         'realism_dq_dn',
         'uniform_median_dn',
         'sky_median_dn',
+        'far_sky_dn',
         'calib_dq_dn',
         'calib_native_dq_dn',
         'geomed_minus_resampled_dn',

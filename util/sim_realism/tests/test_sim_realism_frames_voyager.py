@@ -183,3 +183,30 @@ def test_the_matched_scene_states_the_frames_bias() -> None:
         bias_dn=_LEVEL_DN,
     )
     assert _matched_scene_for_record(record)['detector']['bias_dn'] == _LEVEL_DN
+
+
+def test_a_measured_frame_twin_takes_its_far_sky_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The frame's measured far-sky level is its twin's sky level."""
+    monkeypatch.setattr(f'{_MODULE}.far_sky_levels', lambda: {'C1205021': 0.6})
+    assert _settings('GREEN').calibrated_sky_dn == 0.6
+
+
+def test_an_unmeasured_frame_twin_keeps_its_camera_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A frame without a far-sky measurement leaves its twin's sky level unset."""
+    monkeypatch.setattr(f'{_MODULE}.far_sky_levels', dict)
+    assert _settings(None).calibrated_sky_dn is None
+
+
+def test_the_matched_scene_states_the_frames_sky_level() -> None:
+    """A record's far-sky level becomes the matched scene's calibrated sky level."""
+    record = FrameRecord(
+        image_id='C1205021',
+        scene_class='no_body_no_stars',
+        instrument='vgiss_2_nac',
+        exposure_sec=1.0,
+        stratum='mid',
+        offset_vu=(0.0, 0.0),
+        frame_shape_vu=(1000, 1000),
+        calibrated_sky_dn=-0.4,
+    )
+    assert _matched_scene_for_record(record)['detector']['calibrated_sky_dn'] == -0.4

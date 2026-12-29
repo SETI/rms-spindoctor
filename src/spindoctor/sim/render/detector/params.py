@@ -13,16 +13,16 @@ A scene's ``detector`` key replaces the instrument entry's value.  The entry's g
 bias, ADC ceiling, full well, signal scale, and missing-data rate apply whatever
 ``instrument_defaults`` says.  Three of the switch's groups act here.  The ``noise``
 group supplies the entry's Poisson shot noise, read noise, dark current, calibration
-residuals, and vidicon read noise; the ``cosmic_rays`` group its cosmic-ray rate,
-readout dwell, deposit, and spread (radiation on the detector is physics of the
-environment, not a transmission defect; every CCD entry records either a
-cohort-measured rate or a retained zero); and the ``detector_artifacts`` group the
-artifact modes the entry lists under ``artifact_modes.instrument_defaults``.  Each term
-resolves in this order, highest first: an explicit scene ``noise`` key, then the
-detector default when the term's group is on, then the disabled floor (physical-chain
-artifacts default to zero so an unconfigured scene renders a clean DN frame, per the
-stage-activation rule).  The missing-data loss modes are transmission artifacts, not
-physical-chain noise, and no group turns them on.
+residuals, vidicon read noise, and a vidicon frame's drawn sky level and sky pattern;
+the ``cosmic_rays`` group its cosmic-ray rate, readout dwell, deposit, and spread
+(radiation on the detector is physics of the environment, not a transmission defect;
+every CCD entry records either a cohort-measured rate or a retained zero); and the
+``detector_artifacts`` group the artifact modes the entry lists under
+``artifact_modes.instrument_defaults``.  Each term resolves in this order, highest first:
+an explicit scene ``noise`` key, then the detector default when the term's group is on,
+then the disabled floor (physical-chain artifacts default to zero so an unconfigured scene
+renders a clean DN frame, per the stage-activation rule).  The missing-data loss modes are
+transmission artifacts, not physical-chain noise, and no group turns them on.
 
 A vidicon frame's bias is its raw dark level.  A scene bias (``detector.bias_dn``) above
 the entry's bias raises the camera's per-pixel read-noise variance by the entry's slope
@@ -83,6 +83,7 @@ from spindoctor.sim.instruments.resolvers import (
 from spindoctor.sim.instruments.schema_detector import Detector, VidiconChain
 from spindoctor.sim.instruments.sun_distance import resolve_sun_distance_au
 from spindoctor.sim.render.detector.sqrt_lut import DownlinkCurve, resolve_sqrt_lut
+from spindoctor.sim.render.detector.vidicon import frame_sky_dn
 from spindoctor.sim.scene.declare import declared_value
 from spindoctor.sim.scene.fields import DEFAULT_BINNING, value_or
 from spindoctor.sim.scene.idealized import DEFAULT_EXPOSURE_SEC
@@ -158,6 +159,13 @@ class DetectorParams:
             I/F divide on a calibrated frame: the instrument's detector default,
             else the generic entry's (see
             :func:`~spindoctor.sim.instruments.resolvers.resolve_calibrated_sky_if`).
+            A camera whose vidicon chain states its level in DN takes the frame's level
+            (:func:`~spindoctor.sim.render.detector.vidicon.frame_sky_dn`) over the
+            frame's DN per unit I/F.
+        vidicon_sky_pattern_dn: The spreads of the five terms of a vidicon frame's sky
+            pattern, in raw DN
+            (:class:`~spindoctor.sim.instruments.schema_detector.SkyPattern`); all 0
+            unless the camera states a vidicon chain and the ``noise`` group is on.
         missing_data_rate: The fraction of the pixels the downlink loses at random.
         random_seed: The scene seed for the detector's fixed-pattern streams and for
             each artifact mode's activation draw.
@@ -243,6 +251,7 @@ class DetectorParams:
     extra_integration_sec: float = 0.0
     shutter_offset_coefficients: tuple[float, ...] | None = None
     native_frame_size_px: int | None = None
+    vidicon_sky_pattern_dn: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0)
 
     @property
     def integration_sec(self) -> float:
@@ -526,6 +535,9 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
     )
     exposure_sec = float(value_or(scene.exposure_sec, DEFAULT_EXPOSURE_SEC))
     random_seed = scene.random_seed
+    # A scene's noise_seed redraws the per-frame detector streams of the same scene.
+    noise_seed = int(value_or(scene.noise_seed, scene.random_seed))
+    noise_defaults = 'noise' in default_groups
 
     chain = _resolve_signal_chain(
         detector_block,
@@ -543,7 +555,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         chain,
         scene_sets_bias=detector_block.bias_dn is not None,
         binning=binning,
-        noise_defaults='noise' in default_groups,
+        noise_defaults=noise_defaults,
         cosmic_ray_defaults='cosmic_rays' in default_groups,
     )
     calibration = _resolve_calibration(
@@ -554,6 +566,16 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         exposure_sec=exposure_sec,
         dark_current_e_per_sec=noise['dark_current_e_per_sec'],
         binning=binning,
+        sky_dn=(
+            None
+            if detector_defaults.vidicon is None
+            else frame_sky_dn(
+                detector_defaults.vidicon,
+                scene_level_dn=detector_block.calibrated_sky_dn,
+                drawn=noise_defaults,
+                seed=noise_seed,
+            )
+        ),
     )
     detector_modes = _resolve_detector_modes(
         artifacts,
@@ -570,8 +592,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         if scene.artifacts is not None and declared_value(scene.artifacts, 'adversarial')
         else frozenset()
     )
-    # A scene's noise_seed redraws the per-frame detector streams of the same scene.
-    noise_seed = value_or(scene.noise_seed, scene.random_seed)
+    vidicon = detector_defaults.vidicon
     return DetectorParams(
         **chain,
         **noise,
@@ -582,7 +603,7 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
             value_or(detector_block.missing_data_rate, detector_defaults.missing_data_rate)
         ),
         random_seed=random_seed,
-        noise_seed=int(noise_seed),
+        noise_seed=noise_seed,
         detector_id=resolve_detector_id(instrument),
         binning=binning,
         quantization_contour_step=int(value_or(detector_block.contour_step, DEFAULT_CONTOUR_STEP)),
@@ -592,6 +613,11 @@ def resolve_detector_params(scene: Scene, *, default_groups: frozenset[str]) -> 
         adversarial_modes=adversarial_modes,
         detector_modes=detector_modes,
         native_frame_size_px=resolve_native_frame_size_px(instrument),
+        vidicon_sky_pattern_dn=(
+            vidicon.sky_pattern.spreads()
+            if vidicon is not None and noise_defaults
+            else (0.0, 0.0, 0.0, 0.0, 0.0)
+        ),
     )
 
 
@@ -947,6 +973,7 @@ def _resolve_calibration(
     exposure_sec: float,
     dark_current_e_per_sec: float,
     binning: int,
+    sky_dn: float | None,
 ) -> _Calibration:
     """Resolve the I/F calibration scale, the dark pedestal, and the timing terms.
 
@@ -974,6 +1001,8 @@ def _resolve_calibration(
         exposure_sec: The scene exposure, as commanded.
         dark_current_e_per_sec: The resolved dark current.
         binning: The readout mode's binning factor.
+        sky_dn: The frame's calibrated sky level in raw DN, for a camera whose vidicon
+            chain states one; None for any other camera.
 
     Returns:
         The :class:`DetectorParams` fields ``calibration_scale_dn_per_s_per_if``,
@@ -1007,33 +1036,26 @@ def _resolve_calibration(
     return {
         'calibration_scale_dn_per_s_per_if': calibration_scale,
         'dark_dn': dark_dn,
-        'calibrated_sky_if': _calibrated_sky_if(chain, detector_defaults, instrument=instrument),
+        'calibrated_sky_if': (
+            _calibrated_sky_if(detector_defaults, instrument=instrument)
+            if sky_dn is None
+            else sky_dn / chain['vidicon_dn_per_if']
+        ),
         'extra_integration_sec': extra_integration_sec,
         'shutter_offset_coefficients': None if shutter_offset is None else tuple(shutter_offset),
     }
 
 
-def _calibrated_sky_if(
-    chain: _SignalChain, detector_defaults: Detector, *, instrument: str | None
-) -> float:
-    """The calibrated sky residual of a frame, in I/F.
-
-    A camera whose vidicon chain states a calibrated sky level in DN reads that level
-    through the frame's own DN scale, which carries the filter, the exposure, and the Sun
-    distance, so the level is the same number of DN on every frame.  Any other camera states
-    the residual in I/F.
+def _calibrated_sky_if(detector_defaults: Detector, *, instrument: str | None) -> float:
+    """The calibrated sky residual, in I/F, of a camera that states it in I/F.
 
     Parameters:
-        chain: The fields :func:`_resolve_signal_chain` resolved.
         detector_defaults: The instrument's detector defaults in the scene's readout mode.
         instrument: The sim instrument name, for the generic sky residual.
 
     Returns:
-        The sky residual in I/F.
+        The entry's ``calibrated_sky_if``, else the generic entry's.
     """
-    vidicon = detector_defaults.vidicon
-    if vidicon is not None:
-        return vidicon.calibrated_sky_dn / chain['vidicon_dn_per_if']
     if detector_defaults.calibrated_sky_if is None:
         return resolve_calibrated_sky_if(instrument)
     return detector_defaults.calibrated_sky_if

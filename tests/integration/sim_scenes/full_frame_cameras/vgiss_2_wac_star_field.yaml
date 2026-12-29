@@ -35,13 +35,13 @@ exposure_sec: 0.48
 # the boresight, the frame center after the offset, and the roll moves them
 # 0.07 to 3.2 px; their mean position moves 1.6 px.
 #
-# The fused answer lands 1.03 to 1.36 px off over 24 distinct draws, at medium
+# The fused answer lands 1.02 to 1.37 px off over 24 distinct draws, at medium
 # tier (confidence 0.67 to 0.72), within 1.9 of its reported sigmas.  The
-# refinement carries it on 6 stars.  The two-star match lands 0.03 to 0.98 px
+# refinement carries it on 6 stars.  The two-star match lands 0.01 to 1.02 px
 # off on 20 draws and 35.2 px off on 4, and the fused answer does not follow
 # those 4.  The star-field fit locks on 3 stars by its wide-offset lock and
-# lands 0.11 to 0.57 px off.  Without the roll, the committed draw lands 0.15
-# px off, against 1.30 px with it.  The tolerance holds that 1.30 px error.  A
+# lands 0.15 to 0.70 px off.  Without the roll, the committed draw lands 0.17
+# px off, against 1.32 px with it.  The tolerance holds that 1.32 px error.  A
 # lost twist passes the tolerance and fails the baseline.
 artifacts:
   instrument_defaults: true
@@ -75,4 +75,4 @@ expected:
   status: success
   techniques:
     fused:
-      tolerance: {error_px: 1.303, worst_px: 1.365, spread_px: 0.337, margin_px: 0.28}
+      tolerance: {error_px: 1.320, worst_px: 1.369, spread_px: 0.348, margin_px: 0.28}

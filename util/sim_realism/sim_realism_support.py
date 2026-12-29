@@ -157,6 +157,9 @@ class FrameSettings:
         bias_dn: The frame's bias in raw DN, which its matched scene states, or None to
             take the instrument's bias.  A vidicon frame's bias is its raw dark level, and
             the pixel noise of an entry that sets a slope follows it.
+        calibrated_sky_dn: The frame's far-sky level in raw DN, measured on the frame,
+            which the matched scene takes as its calibrated sky level on a camera that
+            states its sky level in DN; None leaves the matched scene its camera's level.
         excluded_reason: Why the match leaves the frame out, or None to keep it.  A frame
             whose label gives a filter without a measured scale for the instrument is
             left out, since its twin could not render in that filter.
@@ -171,6 +174,7 @@ class FrameSettings:
     bias_subtracted_dn: float = 0.0
     sun_distance_au: float | None = None
     bias_dn: float | None = None
+    calibrated_sky_dn: float | None = None
     excluded_reason: str | None = None
 
 

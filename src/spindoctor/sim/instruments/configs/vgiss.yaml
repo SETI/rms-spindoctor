@@ -171,6 +171,29 @@ vgiss_1_nac:
       # -0.63 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.23 to 0.55 DN.
       calibrated_sky_dn: 0.16
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about calibrated_sky_dn whose standard deviation is the frames' scatter above (0.92 DN).  A
+      # scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 0.92
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames of
+      # the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 69 frames with at least 30 dark patches
+      # (12182 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit takes a median 0.79 of a
+      # frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.08 DN.
+      # The pattern changes from frame to frame: the mean residual map over the frames spreads by
+      # 0.11 DN, and the maps of two random halves of the frames correlate at 0.49.  Each frame
+      # therefore draws each coefficient from a normal distribution of mean 0 and the term's spread.
+      # The darkest quarter of a frame's patches lies a median -0.24 DN from their median, and -0.30
+      # DN on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.58
+        sample_dn: 0.24
+        line_squared_dn: 0.16
+        sample_squared_dn: 0.19
+        line_sample_dn: 0.18
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -486,6 +509,29 @@ vgiss_1_wac:
       # -1.12 and 1.32 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.88 to 0.77 DN.
       calibrated_sky_dn: 0.0
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about calibrated_sky_dn whose standard deviation is the frames' scatter above (1.31 DN).  A
+      # scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 1.31
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames of
+      # the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 84 frames with at least 30 dark patches
+      # (14966 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit takes a median 0.73 of a
+      # frame's patch variance (a plane alone 0.52), and the patches scatter about it by 0.10 DN.
+      # The pattern changes from frame to frame: the mean residual map over the frames spreads by
+      # 0.10 DN, and the maps of two random halves of the frames correlate at 0.07.  Each frame
+      # therefore draws each coefficient from a normal distribution of mean 0 and the term's spread.
+      # The darkest quarter of a frame's patches lies a median -0.33 DN from their median, and -0.29
+      # DN on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.60
+        sample_dn: 0.16
+        line_squared_dn: 0.22
+        sample_squared_dn: 0.28
+        line_sample_dn: 0.29
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -847,6 +893,29 @@ vgiss_2_nac:
       # -0.40 and 1.54 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from 0.15 to 0.65 DN.
       calibrated_sky_dn: 0.38
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about calibrated_sky_dn whose standard deviation is the frames' scatter above (0.73 DN).  A
+      # scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 0.73
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames of
+      # the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 69 frames with at least 30 dark patches
+      # (8245 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit takes a median 0.81 of a
+      # frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.09 DN.
+      # The pattern changes from frame to frame: the mean residual map over the frames spreads by
+      # 0.07 DN, and the maps of two random halves of the frames correlate at 0.63.  Each frame
+      # therefore draws each coefficient from a normal distribution of mean 0 and the term's spread.
+      # The darkest quarter of a frame's patches lies a median -0.22 DN from their median, and -0.24
+      # DN on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.49
+        sample_dn: 0.23
+        line_squared_dn: 0.20
+        sample_squared_dn: 0.12
+        line_sample_dn: 0.16
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal
@@ -1249,6 +1318,29 @@ vgiss_2_wac:
       # -1.07 and 1.77 DN), so the real calibrated sky is signed and goes below 0.  The per-filter
       # medians run from -0.46 to 1.04 DN.
       calibrated_sky_dn: 0.27
+      # A frame drawn with the camera's noise takes its own level, drawn from a normal distribution
+      # about calibrated_sky_dn whose standard deviation is the frames' scatter above (1.58 DN).  A
+      # scene may state the level instead (detector.calibrated_sky_dn).
+      calibrated_sky_scatter_dn: 1.58
+      # The large-scale pattern of the calibrated dark sky.  Measured 2026-12-28 on the frames of
+      # the sky level with util/vgiss_dn_scale/measure_sky_pattern.py
+      # (util/vgiss_dn_scale/results/sky_pattern.json): 82 frames with at least 30 dark patches
+      # (13139 patches).  Each frame's patch levels are fitted with a constant and five terms in v
+      # and u, which run from -1 to 1 across the raw frame's lines and samples: v, u, (3v^2-1)/2,
+      # (3u^2-1)/2, and v u.  Each value is the robust spread over the frames of that term's
+      # coefficient, in DN; the medians lie within 0.12 DN of 0.  The fit takes a median 0.83 of a
+      # frame's patch variance (a plane alone 0.69), and the patches scatter about it by 0.10 DN.
+      # The pattern changes from frame to frame: the mean residual map over the frames spreads by
+      # 0.08 DN, and the maps of two random halves of the frames correlate at 0.31.  Each frame
+      # therefore draws each coefficient from a normal distribution of mean 0 and the term's spread.
+      # The darkest quarter of a frame's patches lies a median -0.27 DN from their median, and -0.24
+      # DN on surfaces drawn this way at the same patches.
+      sky_pattern:
+        line_dn: 0.59
+        sample_dn: 0.16
+        line_squared_dn: 0.22
+        sample_squared_dn: 0.14
+        line_sample_dn: 0.17
       # The response at high signal.  The simulated chain is linear up to the 255 DN full scale.
       # Measured 2026-12-25 on this camera's own frames (util/vgiss_dn_scale/measure_dn_scale.py
       # --response; util/vgiss_dn_scale/results/response.json).  Extended sources: the raw signal

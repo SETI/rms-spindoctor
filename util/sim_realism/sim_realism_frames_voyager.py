@@ -13,12 +13,20 @@ CLEANED, and CALIB products, which lie beside its GEOMED product.  It uses the s
 dark-patch estimator as the measurements behind the noise law
 (:func:`util.vgiss_dn_scale.measure_sky.measure_lit_frame`).
 
+The real sky level also changes from frame to frame, so a twin takes its frame's far-sky
+level as its calibrated sky level: the median sky at least 40 GEOMED pixels from every lit
+pixel, measured on the real frame by ``util/vgiss_dn_scale/measure_matched_sky.py``
+(``far_sky_dn`` in ``util/vgiss_dn_scale/results/matched_sky.json``).  A frame without that
+measurement keeps its camera's level.
+
 When it is imported, it registers its reader for the ``VGISS`` cohort (see
 :mod:`util.sim_realism.sim_realism_frames_cassini` for the pattern).
 """
 
 from __future__ import annotations
 
+import json
+from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -33,7 +41,12 @@ from spindoctor.sim.instruments.resolvers import (
     resolve_vidicon_dn_scale,
 )
 
-__all__ = ['voyager_frame_settings', 'voyager_raw_dark_level_dn']
+__all__ = ['MATCHED_SKY', 'far_sky_levels', 'voyager_frame_settings', 'voyager_raw_dark_level_dn']
+
+#: The measurement of the realism match's Voyager frames whose far-sky levels the twins take.
+MATCHED_SKY = (
+    Path(__file__).resolve().parents[1] / 'vgiss_dn_scale' / 'results' / 'matched_sky.json'
+)
 
 
 def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | None:
@@ -61,10 +74,26 @@ def voyager_raw_dark_level_dn(image_path: Any, *, dn_per_if: float) -> float | N
     return None if level is None else float(level)
 
 
+@cache
+def far_sky_levels() -> dict[str, float]:
+    """The far-sky level, in raw DN, of each measured matched frame, keyed by its frame name.
+
+    Returns:
+        ``far_sky_dn`` of each frame of :data:`MATCHED_SKY` that has the role ``matched``
+        and a far-sky level.
+    """
+    frames = json.loads(MATCHED_SKY.read_text())['frames']
+    return {
+        f['frame']: float(f['far_sky_dn'])
+        for f in frames
+        if 'matched' in f['roles'] and f.get('far_sky_dn') is not None
+    }
+
+
 def voyager_frame_settings(
     obs: Any, *, image_id: str, instrument: str, image_path: Any
 ) -> FrameSettings:
-    """Read the filter, Sun distance, and raw dark level of a Voyager ISS frame.
+    """Read the filter, Sun distance, raw dark level, and far-sky level of a Voyager frame.
 
     Parameters:
         obs: The real observation, whose ``subfields`` carry the label's ``filter``, whose
@@ -75,14 +104,16 @@ def voyager_frame_settings(
             CLEANED, and CALIB products lie.
 
     Returns:
-        The frame's settings, with the Sun distance in AU and the raw dark level as the
-        bias (:func:`voyager_raw_dark_level_dn`).  The filter is None when the label
-        does not give one, and the matched scene renders at the CLEAR scale.  A label with
-        a filter that has no cataloged DN scale gives the reason for leaving the frame out
-        of the match, with the image ID, the filter, and the measured ones, since a twin
-        cannot stand in a different filter.
+        The frame's settings, with the Sun distance in AU, the raw dark level as the bias
+        (:func:`voyager_raw_dark_level_dn`), and the frame's far-sky level
+        (:func:`far_sky_levels`), None when it was not measured.  The filter is None when
+        the label does not give one, and the matched scene renders at the CLEAR scale.  A
+        label with a filter that has no cataloged DN scale gives the reason for leaving the
+        frame out of the match, with the image ID, the filter, and the measured ones, since
+        a twin cannot stand in a different filter.
     """
     sun_distance_au = obs.sun_distance_au()
+    sky_dn = far_sky_levels().get(image_id.split('_')[0])
     filter_name: str | None = obs.subfields.get('filter')
     measured = cataloged_filters(instrument)
     if filter_name is not None and canonical_filter(instrument, filter_name) not in measured:
@@ -107,6 +138,7 @@ def voyager_frame_settings(
         filter_name=filter_name,
         sun_distance_au=sun_distance_au,
         bias_dn=voyager_raw_dark_level_dn(image_path, dn_per_if=dn_per_if),
+        calibrated_sky_dn=sky_dn,
     )
 
 
