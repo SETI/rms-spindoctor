@@ -1233,7 +1233,7 @@ def test_a_raw_header_keyword_longer_than_32_characters_is_read(tmp_path: Path) 
     raw['UNEVEN_BIT_WEIGHT_CORRECTION_FLAG'] = 'ON'
     raw.write_file(raw_path)
     obs = _calibrated_obs()
-    obs.image_url = tmp_path / 'calibrated' / 'COISS_2009' / 'N1486991973_1_CALIB.IMG'
+    obs.image_url = str(tmp_path / 'calibrated' / 'COISS_2009' / 'N1486991973_1_CALIB.IMG')
     mask = obs.clipped_pixels()
     assert mask is not None
     np.testing.assert_array_equal(mask, np.array([[False, True]]))
