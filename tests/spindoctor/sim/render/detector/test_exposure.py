@@ -189,9 +189,6 @@ def test_the_readout_dark_carries_shot_noise() -> None:
     assert float(img[-1].std()) == pytest.approx(10.0, rel=0.3)
 
 
-_SIZE = 64
-
-
 def test_shutter_shading_scales_by_line() -> None:
     """The shutter shading scales line 0 by 1 and the last line by the ratio."""
     electrons = np.full((_SIZE, _SIZE), 10.0, dtype=np.float64)
