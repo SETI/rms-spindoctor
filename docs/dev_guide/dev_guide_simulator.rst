@@ -7723,11 +7723,14 @@ negative and scattered-light frames.  Scene seeds derive from the real
 frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
 
-A limb frame's matched body is centered where the real body sits in the image: at the
-real body's predicted center, moved by the frame's operator-verified offset. A real body
-that overflows one side of its frame overflows the same side of the matched frame, so the
-sky statistics, the limb profiles, and every measurement taken from the sky beside the
-limb read the same parts of both frames.
+A limb frame's matched body is centered where the real body sits in the image, so that
+the sky statistics and the limb profiles compare the same parts of both frames. The
+center is the real body's predicted center, moved by the frame's operator-verified
+offset. A real body that overflows one side of its frame overflows the same side of the
+matched frame. The matched body is lit at the real body's phase angle and from the real
+body's direction in the image. A scene states the Sun for a body on the optical axis, and
+the renderer turns it by each body's angle off the axis, so the scene's Sun angles are the
+real body's angles carried back to the optical axis.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
@@ -8238,10 +8241,14 @@ SPICE shape.  A mission's frame reader can give some bodies other radii for this
 than the frame's kernels do, when the kernels' radii are known to be out of date; the
 shape returns to the kernels' once the trace is done, so nothing else sees the change.
 The instrument chapters say which bodies and why (see :doc:`instruments/cassini_iss`).
-On a matched frame, the silhouette is the circle the scene states.  Only the lit half
-of the limb is measured, because the unlit half has no edge against the sky.  On a real
-frame a vertex counts when the Sun is above the horizon just inside the silhouette.  On
-a matched frame it counts when its direction from the center leans toward the light.
+On a matched frame, the silhouette is the outline of the scene's sphere as the renderer
+draws it.  Where the renderer draws the sphere in perspective, as it does for a large
+sphere or one far off the optical axis, the silhouette is where the camera's lines of
+sight touch the sphere, and it is wider than the sphere's radius.  Otherwise it is the
+circle of that radius.  Only the lit half of the limb is measured, because the unlit
+half has no edge against the sky.  On a real frame a vertex counts when the Sun is above
+the horizon just inside the silhouette.  On a matched frame it counts when its direction
+from the center leans toward the light that falls on the sphere where it sits.
 
 The image is sampled along that direction from 4 px inside the silhouette point to
 4 px outside it, every 0.05 px, by cubic spline interpolation.  The peak is where the

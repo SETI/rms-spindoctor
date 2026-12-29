@@ -223,12 +223,12 @@ class FrameRecord:
         limb_width_directions_deg: The directions of the real limb's vertices that gave
             rise widths, which the matched frame's widths are taken near; empty when the
             real frame gave none.
-        light_deg: The in-image direction the light comes from on the real body, as a
-            scene's ``illumination_angle`` gives it, which the matched body is lit from;
-            None when the real frame has no body in view.
-        body_center_vu: The real body's center in the image, at the verified offset, as a
-            pixel-corner position, where the matched body is placed; None when the real
-            frame has no body in view.
+        light_deg: The in-image direction the light comes from on the real body, in
+            degrees (0 from the top of the image, 90 from the right), which the matched body
+            is lit from; None when the real frame has no body in view.
+        body_center_vu: The real body's center in the image as a pixel-corner position,
+            moved by the verified offset.  The matched body is placed there.  None when the
+            real frame has no body in view.
         saturation_measured: Whether the real frame's saturated fraction is measured, which
             it is not on a calibrated product or a bias-subtracted one whose bias is
             unrecorded; the matched frame's is then left out too.

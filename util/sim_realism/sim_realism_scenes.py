@@ -296,11 +296,10 @@ def limb_scene(
     """A matched limb frame: one ellipsoid at the real body's scale, phase, and position.
 
     The frame renders at the real frame's size with the real body's apparent diameter,
-    centered where the real body sits, so the matched frame's sky lies where the real
-    frame's does.  A frame-filling real body is matched by a frame-filling simulated one,
-    and a body that overflows one side of the real frame overflows the same side of the
-    matched frame.  The FOM 1/5 floor statistics and the sky beside the limb then compare
-    the same parts of the frame.
+    centered where the real body sits, so the FOM 1/5 floor statistics and the sky beside
+    the limb are measured on the same parts of both frames.  A frame-filling real body is
+    matched by a frame-filling simulated one, and a body that overflows one side of the
+    real frame overflows the same side of the matched frame.
 
     Parameters:
         image_id: The matched real frame's image_id (drives the seed).
