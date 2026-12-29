@@ -7,7 +7,7 @@ tests cover the oversample resolution, the determinism of the no-optics path, th
 the oversampled render preserves body flux and position after the downsample, that
 a smooth body on an oversampled or anti-aliased grid renders as the navigator
 predicts it (on the render grid, and on the detector grid away from its limb after the
-scene scaling and the downsample), that a surface setting that changes nothing leaves a body
+scene scaling and the downsample), that a surface setting without effect leaves a body
 smooth, and that the classifying truth arrays come back describing the pixels the
 image put the body on.
 """
