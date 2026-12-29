@@ -2719,6 +2719,18 @@ camera they differ by +0.061 over three discs at 60 to 120 degrees, outside the 
 0.051. Each narrow angle camera has two discs, too few for a verdict. The limb peak has no
 verdict for any Voyager camera, because no bin holds three of its limbs.
 
+.. _vgiss-ring-profiles:
+
+**Ring profiles for twins.** The twin of a ring frame draws Saturn's main rings from a
+table of optical depth and albedo (see :ref:`sim-twin-rings`). The table is derived from
+two radial profiles of the rings in volume ``VG_2810`` (Showalter and Gordon 2004):
+
+- the lit-side profile of Voyager 2 (``IS2_P0001_V01_KM004``), taken 1981-08-25 at a phase
+  angle of 47, an incidence angle of 81.95, and an emission angle of 66.7 degrees;
+- the dark-side profile of Voyager 1 (``IS1_P0001_V01_KM004``), taken 1980-11-12 at a
+  phase angle of 46.6, an incidence angle of 86.13, and an emission angle of 101.9
+  degrees.
+
 Image library and test coverage
 ===============================
 

@@ -2141,6 +2141,73 @@ against 0.69 DN on N1702239331, a 150 ms clear-filter frame, whose sky also carr
 detector effects those scenes leave off. Only the two steps of the read-noise sweep set
 their own level, 4 and 20 DN.
 
+.. _coiss-ring-twins:
+
+**Ring twins.** The simulator guide describes how the twin of a ring frame draws Saturn's
+main rings and measures each region's brightness factor on the real frame (see
+:ref:`sim-twin-rings`). The table gives the factors measured on six ring frames of the
+image library, with the clean pixels for each. Each frame's twin is measured with the
+frame's verified offset from the image library planted in it.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Frame
+     - Region
+     - Factor
+     - Clean pixels
+   * - ``N1467344214``
+     - C
+     - 0.79
+     - 130,244
+   * - ``N1747232897``
+     - B
+     - 0.39
+     - 64,316
+   * - ``N1747232897``
+     - Cassini Division
+     - 1.35
+     - 24,192
+   * - ``N1747232897``
+     - A
+     - 1.41
+     - 259,317
+   * - ``N1863267861``
+     - A
+     - 1.26
+     - 441,290
+   * - ``N1867601758``
+     - A
+     - 1.83
+     - 231,629
+   * - ``N1486991973``
+     - none, the Cassini Division and the A ring have no clean pixel
+     -
+     -
+   * - ``N1492091163``
+     - none, the A ring has no clean pixel
+     -
+     -
+
+Three placement tests check that a catalog edge drawn by the twin lies where the
+production ring model puts it on the real frame (see *Placement accuracy* under
+:ref:`sim-twin-rings`). Each test holds the median within 0.1 px:
+
+- Both edges of the Encke gap on ``N1867601758``, at 0.44 km per pixel. The medians are
+  -0.01 px at the inner edge and 0.00 px at the outer edge, and the largest single row is
+  0.12 px.
+- Both edges of the Encke gap on ``N1747232897``, at 51 km per pixel. The test holds the
+  sheet and the gap's side ringlets at one level, so the table's structure beside the gap
+  does not move the measured edge. At the frame's exposure of 0.22 s, the flat sheet
+  stands 5.6 DN above the gap, and rounding to whole DN limits the measurement of an edge
+  to about 0.1 px. The test therefore draws the frame at 100 times its exposure.
+- The inner edge of the Maxwell ringlet on ``N1467344214``, at 0.18 km per pixel radially.
+  The edge is eccentric by 18.9 km. The test also holds 90 percent of the rows within 0.3
+  px.
+
+The planted-offset test plants an offset of (5, -3) px in the twin of ``N1867601758``.
+Navigating the twin recovers the offset to 0.43 px.
+
 Image library and test coverage
 ===============================
 
