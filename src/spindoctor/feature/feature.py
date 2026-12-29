@@ -127,9 +127,11 @@ class NavFeature:
             ``None`` means the mask is the coverage: the subject covers every
             masked pixel whole.
         position_cov_px: 2x2 image-plane covariance in pixels for scalar
-            features (STAR, BODY_BLOB).  ``None`` for polyline-payload and
-            template-payload features whose covariance is per-vertex or
-            derived from the matching peak.
+            features (STAR, BODY_BLOB).  For BODY_DISC it is the body-shape term,
+            which the disc technique adds to the covariance of its matching peak.
+            ``None`` for polyline-payload features, whose covariance is per-vertex,
+            and for other template-payload features, whose covariance is derived
+            from the matching peak.
         intensity_sigma_rel: Relative brightness uncertainty (scalar in
             ``[0, 1]``); ``0`` is "perfect brightness prediction".
         preferred_filter: NavFilterSpec the feature requests for both the

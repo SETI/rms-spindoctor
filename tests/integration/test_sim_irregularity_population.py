@@ -95,9 +95,10 @@ def test_irregularity_population_never_confidently_wrong() -> None:
     """Given the relief, every frame succeeds, and confident successes land within 5 px.
 
     The relief gives a limb uncertainty of about 3.1 px, past the 3 px the body model
-    allows a limb arc, so the model emits the blob alone.  The blob's covariance carries
-    the relief.  Over 25 noise draws every frame succeeds, the population's highest
-    confidence is 0.51, and its farthest success is 5.37 px off, at 0.40 confidence.
+    allows a limb arc, so the model emits the blob alone.  The blob reports its centroid
+    noise and a fixed fraction of the body's radius as its sigma.  Over 25 noise draws
+    every frame succeeds, the population's highest confidence is 0.51, and its farthest
+    success is 5.37 px off, at 0.40 confidence.
     """
     rows = _population(stated_relief=True)
     failed = [int(row.value) for row in rows if row.status != 'success']

@@ -381,7 +381,7 @@ Restrictions and assumptions
 Sources of uncertainty
 ----------------------
 
-The reported covariance is a matched-filter (peak-curvature) statistical term plus five
+The reported covariance is a matched-filter (peak-curvature) statistical term plus six
 model-error terms added in quadrature on the translation diagonal.
 
 The statistical term is ``sigma_n**2 * inv(sum grad M grad M^T)``, evaluated on the aligned

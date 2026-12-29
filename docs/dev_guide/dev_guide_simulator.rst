@@ -653,10 +653,12 @@ What it cannot do
 - **Fix the gaps it exposes.** A known-error check is evidence, not
   mitigation. Closing the gap it documents requires ensemble work (consuming
   declared model-error bars, cross-technique vetoes). The body-witness veto
-  closes part of the shape-mismatch mode: at the extreme lumpiness of the
-  irregularity population it declines 1 to 2 of 13 irregular shapes per noise draw
-  with the ``body_shape_lock_suspect`` reason, but some of the others end
-  disc-carried successes up to 7.42 px wrong at 0.72 to 0.82 confidence. It does not close the haze mode: in
+  closes part of the shape-mismatch mode. At the extreme lumpiness of the irregularity
+  population, with the body definitions stating under half the mesh's relief, it
+  declines 3 of 325 frames over 25 noise draws with the ``body_shape_lock_suspect``
+  reason, and seed 10 ends a disc-carried success 7.2 to 7.4 px wrong at 0.72 to 0.87
+  confidence on every draw. When the scene states the relief, the body model emits the
+  blob alone, and no frame reaches 0.6 confidence. It does not close the haze mode: in
   ``titan_haze_limb`` the ensemble returns a medium-tier success 7.04 to
   7.43 px wrong on 14 of 16 draws. That scene, the ring planted-orbit-error lock, and the other
   hazards under a known-error check (:ref:`sim-expected`) stand until their own

@@ -185,7 +185,8 @@ reported sigma. Three shared corrections restore calibration:
     centroid analog scales with body extent for the same reason. The disc
     correlation also adds a body-shape term, attached to its feature by the body
     model: the body's ellipsoid residual in pixels, scaled by phase. The blob
-    carries the same term.
+    feature carries the same term, but ``BodyBlobNav`` does not include it in
+    its reported covariance.
 
 **Ring orbit inflation.**
     Both ring techniques

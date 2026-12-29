@@ -1890,14 +1890,15 @@ Observations:
   around their known errors instead, because their lunar-Lambert bodies at 30 deg
   phase bias the navigator's Lambert template. Every technique lands inside its
   check.
-* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-25
-  measurement) the mesh disc lands 2.12 px off, because the navigator predicts the mesh as an
-  ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the ellipsoid bodies
-  the template bias puts the disc 0.44 px and the limb 0.22 px toward the Sun, and
-  the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px over
-  the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the default law is Lambert's, and the crescent's
-  blob centroid recovers to 0.01 px. The full ensemble on the limb scene fuses the
-  limb fit with the disc correlation and lands 0.40 px off.
+* At this phase (2026-11-25 measurement, except the mesh disc, which is the 2026-12-28
+  measurement) the mesh disc lands 2.17 px off, because the navigator predicts the mesh as
+  an ellipsoid, the ring edge ~0.10 px, and the fused star field to ~0.04 px. On the
+  ellipsoid bodies the template bias puts the disc 0.44 px and the limb 0.22 px toward the
+  Sun, and the blob centroid 0.27 px away from it. The ring edge's error varies by 0.21 px
+  over the noise seeds. Every other error varies by 0.02 px or less. At 120 deg phase the
+  default law is Lambert's, and the crescent's blob centroid recovers to 0.01 px. The full
+  ensemble on the limb scene fuses the limb fit with the disc correlation and lands 0.40
+  px off.
 * These are single-phase samples, so a given technique can sit above or below its
   multi-offset median in the offset-accuracy section. The sweeps' disc and blob
   bodies shade with the Lambert law, so the disc's median on the dense fractional
