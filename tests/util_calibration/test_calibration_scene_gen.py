@@ -418,7 +418,10 @@ def test_saturn_covers_a_point_that_only_the_perspective_view_covers() -> None:
 
 
 def test_a_face_on_ring_circle_lies_its_radius_from_its_center() -> None:
-    """The nearest sample of a face-on circular edge seen from afar is its radius away."""
+    """The nearest edge of a face-on circular ringlet seen from afar is its inner radius away.
+
+    The distance is measured from the ring center.
+    """
     gap = ring_clearance_px(
         _DISC_CENTER,
         _DISC_CENTER,

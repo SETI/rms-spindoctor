@@ -249,7 +249,7 @@ def test_a_matched_frame_is_lit_from_its_real_bodys_direction(
 def test_a_matched_body_sits_where_its_real_body_does(
     scene_class: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The matched limb or ring-plus-body body is centered at the real body's center."""
+    """The matched body of a limb or ring-plus-body frame sits at the real body's center."""
     monkeypatch.setattr(ObsSim, 'from_file', staticmethod(lambda _path, sim_params: sim_params))
     record = FrameRecord(
         image_id='N1',

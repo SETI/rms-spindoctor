@@ -373,26 +373,27 @@ def ring_clearance_px(
     """How far a pixel lies from the nearest drawn edge of some ringlets, in the renderer's view.
 
     The frame is the pinhole view of :func:`ring_center_under`, with the optical axis
-    through the frame center and the ring center at ``center_vu``.  Each edge is the orbit
-    that the renderer draws at the catalog epoch, which :func:`pin_ring_epoch` makes the
-    scene's time: the catalog's ellipse and radial modes, and the radial shift that the view
-    gives an inclination mode's height.  Each edge is sampled every hundredth of a degree of
-    longitude, about a pixel at the scales of a ring frame.
+    through the frame center and the ring center at ``center_vu``.  Each edge is traced as
+    the renderer draws it at the catalog epoch, and :func:`pin_ring_epoch` sets the scene's
+    time to that epoch.  The edge has the catalog's ellipse and radial modes.  An inclination
+    mode lifts the edge out of the ring plane.  Its height shifts the edge to a larger or
+    smaller radius in this view, as it does in the renderer.  Each edge is sampled every
+    hundredth of a degree of longitude, about a pixel at the scales of a ring frame.
 
     Parameters:
         from_vu: The image position ``(v, u)`` the distance is measured from.
         center_vu: The ring center's image position ``(v, u)``.
         frame_center_vu: The image position of the optical axis.
-        ringlets: Scene ringlets from :func:`catalog_ringlet`, each with an ``orbit`` and an
-            ``outer_orbit``.
+        ringlets: Scene ringlets from :func:`catalog_ringlet`, each with an ``orbit`` block
+            for its inner edge and an ``outer_orbit`` block for its outer edge, in km.
         km_per_px: The ring-plane scale at the ring center.
         rad_per_px: The angle one pixel spans, in radians.
         opening_deg_obs: The observer's ring opening angle, in degrees.
         node_deg: The image position angle of the line of nodes, in degrees.
 
     Returns:
-        The distance from ``from_vu`` to the nearest sample of an edge that projects, in
-        pixels.
+        The distance from ``from_vu`` to the nearest edge sample, in pixels.  A sample whose
+        image position is not finite is skipped.
     """
     view = RingProjection(
         opening_deg_obs,

@@ -348,11 +348,12 @@ def _add_matched_body(
     """Set a scene's matched body, and a Sun that lights it at the real body's angles.
 
     The scene states the Sun as a body on the optical axis sees it, and the renderer turns
-    it by each body's offset from the axis.  The real body's light is therefore turned back
-    into the camera frame, and its angles are read there as the twin generator reads a real
-    frame's Sun (:func:`~spindoctor.sim.twin.sun_angles_deg`).  The renderer then lights the
-    body, at its position, at the real body's phase angle and from the real body's direction
-    in the image.
+    it by each body's offset from the axis.  So the direction to the Sun, as seen from the
+    real body, is turned back into the camera frame, where it is the direction seen by a
+    body on the optical axis.  The scene's Sun angles are read from that direction, as the
+    twin generator reads a real frame's Sun (:func:`~spindoctor.sim.twin.sun_angles_deg`).
+    The renderer then lights the body at its position, at the real body's phase angle, with
+    its light coming from the same direction in the image as the real body's.
 
     Parameters:
         scene: The scene mapping, which has an ``instrument``, its frame's size, and the
@@ -364,8 +365,8 @@ def _add_matched_body(
         phase_angle_deg: The real body's phase angle, in degrees.
         normal_albedo: The real body's normal albedo, measured from its disc's I/F; None
             leaves the body white (normal albedo 1).
-        illumination_deg: The in-image direction the real body's light comes from, in
-            degrees (0 from the top of the image, 90 from the right).
+        illumination_deg: The direction in the image from which the real body's light comes,
+            in degrees (0 from the top of the image, 90 from the right).
     """
     size_v, size_u = scene['size_v'], scene['size_u']
     center_v, center_u = (size_v / 2.0, size_u / 2.0) if center_vu is None else center_vu
@@ -471,13 +472,14 @@ def ring_scene(
             small moons at every phase, and a fixed-size body would place
             the sim widths in a different FOM 3 stratum than the matched
             real body's.
-        phase_angle_deg: The real body's phase angle for the ``with_body`` case (same
-            stratification argument), in degrees.
+        phase_angle_deg: The real body's phase angle, in degrees, for the ``with_body``
+            case.  It puts the sim widths in the same FOM 3 phase stratum as the matched real
+            body's.  The default, 45, applies when the caller does not pass the real angle.
         normal_albedo: The real body's normal albedo for the ``with_body`` case;
             None leaves the body white.
-        illumination_deg: The in-image direction the real body's light comes from, for
-            the ``with_body`` case, in degrees (0 from the top of the image, 90 from the
-            right).
+        illumination_deg: The direction in the image from which the real body's light
+            comes, for the ``with_body`` case, in degrees (0 from the top of the image, 90
+            from the right).
         body_center_vu: The real body's center in the image for the ``with_body`` case, as
             a pixel-corner position; None centers the body in the frame.
 
@@ -573,7 +575,7 @@ def _body_offset_point(
     The rings lie off to one side of the body, along the direction in which the ring radius
     grows on the sky.  The first offset is the one in the orthographic view.  The renderer's
     perspective view moves the edges, so each pass measures the gap to the drawn edges in that
-    view and moves the point out by the shortfall.
+    view and moves the point out by the shortfall plus a 2 px margin.
 
     Parameters:
         lon_deg: The anchor point's ring-plane longitude, in degrees.
@@ -585,7 +587,8 @@ def _body_offset_point(
         frame_center: The image position of the frame center and the optical axis.
         body_vu: The image position of the body's center.
         body_semi_px: The body's radius, in pixels.
-        minimum_offset_px: The least distance of the anchor point from the body's center.
+        minimum_offset_px: The least distance of the anchor point from the body's center,
+            in pixels.
 
     Returns:
         The anchor point and the ring center, or None when no pass clears the body.
@@ -659,10 +662,10 @@ def _ring_scene_at(
             other ring features may be.
 
     Returns:
-        The scene and the upper-cased key of its anchor ringlet, or None when no catalog
-        ringlet is wide enough or no placement of the rings keeps Saturn out of the frame,
-        keeps the rings clear of the body, and puts both edges of the anchor ringlet within
-        the frame (see :func:`~util.ring_frame.anchor_crosses_frame`).
+        The scene and the upper-cased key of its anchor ringlet.  None when no catalog
+        ringlet is wide enough, or when no placement meets all three conditions: Saturn
+        outside the frame, the rings clear of the body, and both edges of the anchor ringlet
+        within the frame (:func:`~util.ring_frame.anchor_crosses_frame`).
     """
     scene = copy.deepcopy(base)
     size_vu = (scene['size_v'], scene['size_u'])
@@ -698,8 +701,8 @@ def _ring_scene_at(
     pin_ring_epoch(scene)
     for lon_deg in dict.fromkeys((first_lon_deg, (180.0 + first_lon_deg) % 360.0)):
         if body is not None:
-            # The rings lie off to the side of the body.  The compositor refuses a ring system
-            # that overlaps a body that lacks a range.
+            # The rings lie off to the side of the body, with every drawn edge at least
+            # _RING_BODY_CLEARANCE_PX off its limb.
             placed = _body_offset_point(
                 lon_deg,
                 radius_km,
@@ -841,9 +844,9 @@ def matched_scene(
             ring_plus_body, measured from its disc's I/F
             (:func:`~util.sim_realism.albedo.disc_normal_albedo`).  None
             leaves the body white.
-        illumination_deg: The in-image direction the real body's light comes from, for
-            the limb classes and ring_plus_body, in degrees (0 from the top of the image,
-            90 from the right).
+        illumination_deg: The direction in the image from which the real body's light
+            comes, for the limb classes and ring_plus_body, in degrees (0 from the top of
+            the image, 90 from the right).
         body_center_vu: The real body's center in the image for the limb classes and
             ring_plus_body, as a pixel-corner position; None centers the body in the frame.
         body_name: The real body's name.  A body with a published limb fit
