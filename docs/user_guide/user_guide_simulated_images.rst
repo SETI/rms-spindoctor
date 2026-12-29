@@ -116,9 +116,11 @@ The twin of a close-up of Saturn draws the rings' shadow on the planet when no r
 view. The rings are then drawn at the table's brightness, out of the frame, for their
 shadow alone.
 
-The twin also leaves out the D ring, the F, G, and E rings, and the rings of Jupiter,
-Uranus, and Neptune. The run log lists each omitted part of the rings in view, with the
-reason.
+The twin leaves out Saturn's rings inside 74,000 km, where the table starts, and outside
+the A ring. These hold most of the D ring and all of the F, G, and E rings. The twin also
+leaves out the rings of Jupiter, Uranus, and Neptune. The run log has a line for the radii
+in view between the inner edge of the D ring and the outer limit of the F ring, and a line
+for the rings of another planet in view.
 
 The sunlight on each body comes from one direction for the whole frame. The twin therefore
 leaves out a shadow cast by one body on another, the shadow of the planet on a moon, and
