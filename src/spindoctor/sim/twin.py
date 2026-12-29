@@ -46,15 +46,10 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
-from oops import Body, Event, Frame, Meshgrid, Pair, Path, Vector3
-from oops.backplane import Backplane
-from oops.body import (
-    JUPITER_MAIN_RING_LIMIT,
-    NEPTUNE_ADAMS_LIMIT,
-    URANUS_MU_LIMIT,
-)
+from oops import Body, Event, Frame, Path, Vector3
 
 from spindoctor.config import Config
+from spindoctor.config.sections_rings import RingCatalog
 from spindoctor.obs.obs_snapshot_inst import ObsSnapshotInst
 from spindoctor.obs.sim_real_frame import (
     CameraKey,
@@ -74,21 +69,19 @@ from spindoctor.sim.instruments.sun_distance import KM_PER_AU
 from spindoctor.sim.scene.truth import RealFrame
 from spindoctor.sim.shared.body_view import sight_turn
 from spindoctor.sim.twin_ring_brightness import (
-    RingBrightness,
     measure_ring_factors,
     stand_in_factors,
     stand_in_notes,
 )
-from spindoctor.sim.twin_rings import (
-    SATURN_RING_REGIONS,
-    RingPlane,
-    fit_ring_plane,
-    ring_features_for_view,
-    ring_plane_geometry,
+from spindoctor.sim.twin_ring_plane import (
+    camera_vector,
+    observed_ring_plane,
     ring_planet_entry,
+    ring_radii_in_view,
+    ring_shadow_radii,
     ring_system_entry,
-    undrawn_rings,
 )
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, ring_features_for_view, undrawn_rings
 from spindoctor.sim.twin_stars import (
     CatalogStar,
     select_twin_stars,
@@ -104,19 +97,11 @@ __all__ = [
     'body_orientation_deg',
     'build_twin_scene',
     'observed_bodies',
-    'observed_ring_plane',
-    'other_rings_in_view',
     'ring_planet',
     'sim_instrument_for_camera',
     'sun_angles_deg',
     'undrawn_in_view',
 ]
-
-# The ring-plane samples that decide whether rings are in view are this many pixels
-# apart, which is fine enough to find a ring a few hundred pixels wide.
-_RING_SAMPLE_STEP_PX = 16
-# The fewest sampled ring points that fix the ring plane.
-_MIN_PLANE_POINTS = 12
 
 # The planets whose rings are drawn in a twin: those with a stored optical-depth profile.
 _RING_PROFILE_PLANETS = ('SATURN',)
@@ -180,172 +165,28 @@ def _camera_los(
     return np.asarray(los.vals, dtype=np.float64)
 
 
-def _ring_sample_meshgrid(obs: ObsSnapshotInst, planted_offset_vu: tuple[float, float]) -> Meshgrid:
-    """A coarse grid of the real frame's pixels, moved back by the planted offset.
-
-    The twin's pixel ``q`` shows what the SPICE pointing predicts at ``q - d``, where
-    ``d`` is the planted offset.  The ring plane is therefore sampled at ``q - d``, as in
-    the brightness fit and the twin's camera map.
-
-    Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
-
-    Returns:
-        The grid.
-    """
-    grid = Meshgrid.for_fov(obs.fov, undersample=_RING_SAMPLE_STEP_PX)
-    if planted_offset_vu == (0.0, 0.0):
-        return grid
-    uv = np.asarray(grid.uv.vals, dtype=np.float64)
-    shifted = uv - np.array([planted_offset_vu[1], planted_offset_vu[0]])
-    return Meshgrid(obs.fov, shifted)
-
-
-def ring_radii_in_view(
-    obs: ObsSnapshotInst,
-    *,
-    planted_offset_vu: tuple[float, float] = (0.0, 0.0),
-    off_disc: bool = False,
-) -> NDArrayFloatType:
-    """The ring-plane radii of a coarse grid of the frame's pixels, in km.
-
-    Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint on the ring plane moves with it.
-        off_disc: True to keep only the pixels off the planet's disc.  A pixel whose line
-            of sight meets the planet is left out, whether its ring point lies behind the
-            planet or in front of it.  False, the default, keeps every pixel that sees the
-            ring plane except one whose ring point lies behind the planet's disc, which
-            the navigator's ring model also leaves out.
-
-    Returns:
-        The radius of each sampled pixel that sees the planet's ring plane.  The array is
-        empty when the frame has no closest planet, or oops lacks a ring plane for it.
-    """
-    planet = obs.closest_planet
-    ring_key = None if planet is None else obs.oops_ring_key(planet)
-    if planet is None or ring_key is None or not obs.has_oops_rings:
-        return np.empty(0)
-    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
-    radius = backplane.ring_radius(ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    if off_disc:
-        hit = backplane.where_intercepted(obs.oops_surface_key(planet.upper()))
-        valid &= ~np.broadcast_to(np.asarray(hit.vals, dtype=bool), values.shape)
-    else:
-        # The grid holds a few thousand samples, so the depth test's transient memory,
-        # about a kilobyte a sample, stays small without being split into strips, as the
-        # navigator does.
-        hidden = backplane.where_in_front(obs.oops_key(planet.lower()), ring_key)
-        valid &= ~np.broadcast_to(np.asarray(hidden.vals, dtype=bool), values.shape)
-    result: NDArrayFloatType = values[valid]
-    return result
-
-
-def ring_shadow_radii(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> NDArrayFloatType:
-    """Where the sunlight reaching the planet's visible, lit surface crosses its ring plane.
-
-    The rings' shadow on the planet is cast by the rings at these radii, which can lie
-    outside the radii in view.
-
-    Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint moves with it.
-
-    Returns:
-        The ring-plane radius, in km, at which the ray toward the Sun crosses the ring
-        plane, for each pixel of the coarse grid of :func:`ring_radii_in_view` whose line
-        of sight meets a sunlit point of the planet that lies on the far side of the ring
-        plane from the Sun.
-        The array is empty when no such pixel exists, the frame has no closest planet, or
-        oops lacks a ring plane for it.
-    """
-    planet = obs.closest_planet
-    ring_key = None if planet is None else obs.oops_ring_key(planet)
-    if planet is None or ring_key is None or not obs.has_oops_rings:
-        return np.empty(0)
-    backplane = Backplane(obs, _ring_sample_meshgrid(obs, planted_offset_vu))
-    surface = obs.oops_surface_key(planet.upper())
-    radius = backplane.ring_shadow_radius(surface, ring_key)
-    values = np.asarray(radius.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), values.shape)
-    valid &= np.broadcast_to(
-        np.asarray(backplane.where_sunward(surface).vals, dtype=bool), values.shape
-    )
-    result: NDArrayFloatType = values[valid]
-    return result
-
-
-# The outer radius, in km, of the rings of each planet whose rings cannot be drawn.
-# The radii are oops's limits: of Jupiter's main ring, of Uranus's mu ring (the outermost
-# Uranian ring held by oops), and of Neptune's Adams ring.  The rings are taken to start
-# at the planet.
-_OTHER_RING_LIMIT_KM = {
-    'JUPITER': JUPITER_MAIN_RING_LIMIT,
-    'URANUS': max(URANUS_MU_LIMIT),
-    'NEPTUNE': NEPTUNE_ADAMS_LIMIT,
-}
-
-
-def other_rings_in_view(
-    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
-) -> bool:
-    """Whether the frame shows the rings of Jupiter, Uranus, or Neptune.
-
-    The twin cannot draw these rings.  They count as in view when a pixel of a coarse
-    grid, off the planet's disc, meets the ring plane inside the planet's outermost ring.
-    The test does not consult the navigation catalog.
-
-    Parameters:
-        obs: The real observation.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
-
-    Returns:
-        True when a sampled pixel looks at the ring plane inside the planet's ring limit.
-    """
-    planet = obs.closest_planet
-    limit = None if planet is None else _OTHER_RING_LIMIT_KM.get(planet.upper())
-    if limit is None:
-        return False
-    values = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu, off_disc=True)
-    return bool((values <= limit).any())
-
-
 def ring_planet(
-    obs: ObsSnapshotInst, config: Config, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
+    obs: ObsSnapshotInst, *, planted_offset_vu: tuple[float, float] = (0.0, 0.0)
 ) -> str | None:
     """The planet whose rings are drawn in the twin, when its drawable rings or their shadow
     are in view.
 
     The drawable rings of Saturn are its main ring regions, the radii covered by the
-    stored optical-depth profile.  The navigation catalog's own radii do not enter.
+    stored optical-depth profile.
 
     Parameters:
         obs: The real observation.
-        config: The configuration.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
 
     Returns:
-        The planet's name in upper case, or None.  The name is returned when three things
-        hold.  A ring optical-depth profile is stored for the planet, which is true of
-        Saturn alone.  The configuration holds the planet's ring catalog, the source of
-        the drawn gaps and ringlets.  A sampled pixel sees a drawable part of the rings
-        (:func:`ring_radii_in_view`).  Or, for a sampled pixel that sees the planet's lit
-        surface, the sunlight reaching that point crosses a drawable part
-        (:func:`ring_shadow_radii`).
+        The planet's name in upper case, or None.  The name is returned when a ring
+        optical-depth profile is stored for the planet, which is true of Saturn alone, and
+        a sampled pixel sees a drawable part of the rings (:func:`ring_radii_in_view`).
+        It is also returned when, for a sampled pixel that sees the planet's lit surface,
+        the sunlight reaching that point crosses a drawable part (:func:`ring_shadow_radii`).
     """
     planet = obs.closest_planet
-    if (
-        planet is None
-        or planet.upper() not in _RING_PROFILE_PLANETS
-        or planet.upper() not in config.sky.rings.ring_features
-    ):
+    if planet is None or planet.upper() not in _RING_PROFILE_PLANETS:
         return None
     if _drawable(ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)):
         return planet.upper()
@@ -493,44 +334,50 @@ def undrawn_in_view(
     obs: ObsSnapshotInst,
     config: Config,
     *,
-    drawn: Sequence[str] = (),
-    reasons: Mapping[str, str] | None = None,
+    undrawn: Mapping[str, str],
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
 ) -> list[str]:
     """What is in the real frame that a twin does not draw.
 
     Parameters:
         obs: The real observation.
-        config: The configuration.
-        drawn: The regions of Saturn's main rings drawn in the twin.  The default is empty.
-        reasons: The reason each undrawn region is left out, by region name, or None.
+        config: The configuration, which holds the ring catalogs.
+        undrawn: The reason each region of Saturn's main rings left out of the twin is
+            left out, by region name.
         planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
             footprint on the ring plane moves with it.
 
     Returns:
         One line for each part of the rings in view and left out of the twin.  For another
-        planet, the line covers its rings as a whole, since the simulator stores an
-        optical-depth profile for Saturn alone.  For Saturn, the lines cover the undrawn
-        regions of the main rings, the D ring, the F ring, the G ring, and the E ring (see
-        :func:`~spindoctor.sim.twin_rings.undrawn_rings`).
+        planet, one line covers its rings as a whole, when a sampled pixel sees the ring
+        plane inside the radii of the planet's ring catalog, since the simulator stores an
+        optical-depth profile for Saturn alone.  For Saturn, the lines are those of
+        :func:`~spindoctor.sim.twin_rings.undrawn_rings`.
     """
     planet = obs.closest_planet
     if planet is None:
         return []
-    if planet.upper() not in _RING_PROFILE_PLANETS:
-        if not other_rings_in_view(obs, planted_offset_vu=planted_offset_vu):
-            return []
-        return [f'{planet.upper()} rings (no optical-depth profile is stored for the planet)']
-    reasons = dict(reasons or {})
-    if planet.upper() not in config.sky.rings.ring_features:
-        reasons = dict.fromkeys(
-            SATURN_RING_REGIONS, f'the configuration has no ring catalog for {planet.upper()}'
-        )
-    return undrawn_rings(
-        ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu),
-        drawn=drawn,
-        reasons=reasons,
-    )
+    radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
+    if planet.upper() in _RING_PROFILE_PLANETS:
+        return undrawn_rings(radii, undrawn=undrawn)
+    catalog = obs.ring_catalog(planet, config.sky.rings.ring_features)
+    extent = None if catalog is None else _ring_extent_km(catalog)
+    if extent is None or not ((radii >= extent[0]) & (radii <= extent[1])).any():
+        return []
+    return [f'{planet.upper()} rings (no optical-depth profile is stored for the planet)']
+
+
+def _ring_extent_km(catalog: RingCatalog) -> tuple[float, float] | None:
+    """The innermost and outermost base-orbit radii of a ring catalog, in km."""
+    radii = [
+        entry.a
+        for feature in catalog.features.values()
+        for edge in (feature.inner_data, feature.outer_data)
+        if edge is not None
+        for entry in edge
+        if entry.a is not None
+    ]
+    return (min(radii), max(radii)) if radii else None
 
 
 def bodies_on_detector(
@@ -569,14 +416,6 @@ def bodies_on_detector(
     return [name for name in candidates if name in inventory and inventory[name]['inside']]
 
 
-def _camera_vector(obs: ObsSnapshotInst, vector_j2000: Vector3) -> NDArrayFloatType:
-    """A J2000 vector in the camera frame at the midtime."""
-    transform = Frame.as_frame(obs.frame).wrt(Frame.J2000).transform_at_time(obs.midtime)
-    rotated = transform.rotate(vector_j2000)
-    assert rotated is not None
-    return np.asarray(rotated.vals, dtype=np.float64)
-
-
 def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeometry]:
     """Each named body as the real observation sees it.
 
@@ -597,7 +436,7 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
         body_frame = Frame.as_frame(body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
         axes = np.stack(
             [
-                _camera_vector(obs, cast(Vector3, body_frame.unrotate(Vector3(unit))))
+                camera_vector(obs, cast(Vector3, body_frame.unrotate(Vector3(unit))))
                 for unit in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
             ],
             axis=-1,
@@ -615,100 +454,6 @@ def observed_bodies(obs: ObsSnapshotInst, names: Sequence[str]) -> list[BodyGeom
             )
         )
     return bodies
-
-
-def observed_ring_plane(
-    obs: ObsSnapshotInst,
-    planet: str,
-    *,
-    flat: FlatCamera,
-    planted_offset_vu: tuple[float, float] = (0.0, 0.0),
-) -> RingPlane:
-    """A planet's ring plane as the real observation sees it, with oops's conventions.
-
-    The plane is fitted to the ring points found by oops for a coarse grid of the frame's
-    pixels (:func:`~spindoctor.sim.twin_rings.fit_ring_plane`).  Each point is the pixel's
-    apparent line of sight times the photon's path length to the ring.  The fitted plane
-    therefore carries the stellar aberration and the light-time applied by oops to the
-    navigator's ring model.  The fit starts from the planet's apparent center, as
-    :func:`observed_bodies` gives it, and from the z axis of oops's ring frame when the
-    light left the planet.  For Saturn, that axis is the planet's own pole.  The plane's
-    light time is the time from that departure to the observation.  When fewer than 12
-    sampled points meet the ring plane (``_MIN_PLANE_POINTS``), the plane is the one
-    through the apparent center with that pole.
-
-    Parameters:
-        obs: The real observation.
-        planet: The planet's name.
-        flat: The flat camera of the scene.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.  The twin's
-            footprint on the ring plane moves with it.
-
-    Returns:
-        The ring plane, in the scene's terms.
-
-    Raises:
-        ValueError: If oops lacks a ring plane for the planet.
-    """
-    body = Body.as_body(planet)
-    ring_body = body.ring_body
-    if ring_body is None:
-        raise ValueError(f'oops lacks a ring plane for {planet}')
-    obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
-    departure, arrival = body.path.photon_to_event(obs_event)
-    center = arrival.neg_arr_ap
-    assert center is not None
-    ring_frame = Frame.as_frame(ring_body.frame).wrt(Frame.J2000).transform_at_time(departure.time)
-    pole = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.ZAXIS)))
-    ring_x = _camera_vector(obs, cast(Vector3, ring_frame.unrotate(Vector3.XAXIS)))
-    center_vec = np.asarray(center.vals, dtype=np.float64)
-    ring_key = obs.oops_ring_key(planet)
-    if ring_key is not None:
-        points, radius = _frame_ring_points(obs, ring_key, planted_offset_vu)
-        if radius.size >= _MIN_PLANE_POINTS:
-            origin, normal = fit_ring_plane(points, radius, center_km=center_vec, pole=pole)
-            center_vec = np.asarray(origin, dtype=np.float64)
-            pole = np.asarray(normal, dtype=np.float64)
-    return ring_plane_geometry(
-        center_vec,
-        pole,
-        flat=flat,
-        planet=planet,
-        ring_x=ring_x,
-        light_time_s=float(obs.midtime) - float(departure.time.vals),
-    )
-
-
-def _frame_ring_points(
-    obs: ObsSnapshotInst, ring_key: Any, planted_offset_vu: tuple[float, float]
-) -> tuple[NDArrayFloatType, NDArrayFloatType]:
-    """The ring points seen by a coarse grid of the frame's pixels, in the camera frame.
-
-    Parameters:
-        obs: The real observation.
-        ring_key: The observation's ring event key for the planet.
-        planted_offset_vu: The planted ``(dv, du)`` pointing error, in pixels.
-
-    Returns:
-        The points in km in the camera frame (each the pixel's apparent line of sight
-        times the photon's path length to the ring point) and oops's ring-plane radius of
-        each.
-    """
-    meshgrid = _ring_sample_meshgrid(obs, planted_offset_vu)
-    backplane = Backplane(obs, meshgrid)
-    radius = backplane.ring_radius(ring_key)
-    distance = backplane.distance(ring_key, direction='dep')
-    radii = np.asarray(radius.vals, dtype=np.float64)
-    paths = np.asarray(distance.vals, dtype=np.float64)
-    valid = ~np.broadcast_to(np.asarray(radius.mask, dtype=bool), radii.shape)
-    valid &= ~np.broadcast_to(np.asarray(distance.mask, dtype=bool), radii.shape)
-    valid &= np.isfinite(radii) & np.isfinite(paths)
-    uv = np.asarray(meshgrid.uv.vals, dtype=np.float64)
-    sight = np.asarray(obs.fov.los_from_uv(Pair(uv.reshape(-1, 2))).vals, dtype=np.float64)
-    sight = sight.reshape((*uv.shape[:-1], 3))
-    sight /= np.linalg.norm(sight, axis=-1)[..., None]
-    points: NDArrayFloatType = (paths[..., None] * sight)[valid]
-    return points, radii[valid]
 
 
 def sun_entry(sun_km: NDArrayFloatType, *, sun_scaled: bool) -> dict[str, float]:
@@ -749,7 +494,7 @@ def _sun_direction(obs: ObsSnapshotInst, source: str) -> NDArrayFloatType:
     obs_event = Event(obs.midtime, Vector3.ZERO, obs.path, obs.frame)
     departure, _arrival = body.path.photon_to_event(obs_event)
     sun = Path.as_path('SUN').wrt(body.path, Frame.J2000).event_at_time(departure.time)
-    return _camera_vector(obs, sun.pos)
+    return camera_vector(obs, sun.pos)
 
 
 def _star_entries(
@@ -810,7 +555,6 @@ def build_twin_scene(
     config: Config,
     planted_offset_vu: tuple[float, float] = (0.0, 0.0),
     planted_offset_known: bool = True,
-    ring_factors: Mapping[str, float] | None = None,
 ) -> TwinScene:
     """The scene of a real frame's twin: its camera, pointing error, stars, bodies, and Sun.
 
@@ -823,13 +567,6 @@ def build_twin_scene(
         planted_offset_known: Whether the planted offset is the frame's navigated one, as
             it is by default.  When it is not, the real frame's pointing error is unknown,
             and the ring brightness fit's margins grow from 3 to 25 pixels.
-        ring_factors: The brightness factor of each region of Saturn's main rings to draw,
-            by region name.  A factor scales the region's albedo profile, and a region
-            left out of the mapping is not drawn.  None, the default, measures each region
-            on the real frame
-            (:func:`~spindoctor.sim.twin_ring_brightness.measure_ring_factors`) and draws
-            each region left unmeasured at the median of the measured factors
-            (:func:`~spindoctor.sim.twin_ring_brightness.stand_in_factors`).
 
     Returns:
         The scene and what it leaves out.
@@ -895,8 +632,7 @@ def build_twin_scene(
         scene['sky_counts'] = selection.sky_counts
     flat = FlatCamera.of_scene(scene)
     names = bodies_on_detector(obs, config, flat=flat, planted_offset_vu=planted_offset_vu)
-    ring_host = ring_planet(obs, config, planted_offset_vu=planted_offset_vu)
-    drawn_regions: list[str] = []
+    ring_host = ring_planet(obs, planted_offset_vu=planted_offset_vu)
     ring_reasons: Mapping[str, str] = {}
     if ring_host is not None and ring_host not in names:
         # The rings need their planet in the scene for the shadows and the ring plane,
@@ -947,31 +683,14 @@ def build_twin_scene(
                     'albedo and photometric law'
                 )
         if plane is not None:
-            measured: RingBrightness | None = None
             scene['ring_system'] = ring_system_entry(plane)
             radii = ring_radii_in_view(obs, planted_offset_vu=planted_offset_vu)
             # The rings' shadow on the planet needs the rings where the sunlight crosses
             # them on its way to the planet's visible surface.
             crossings = ring_shadow_radii(obs, planted_offset_vu=planted_offset_vu)
             shadow_km = (float(crossings.min()), float(crossings.max())) if crossings.size else None
-            in_view = _drawable(radii)
-            if in_view:
+            if _drawable(radii):
                 view_km = (float(radii.min()), float(radii.max()))
-            else:
-                # No drawable ring is in view, so the rings are drawn for their shadow
-                # alone (ring_planet), and the view is the shadow's span.
-                assert shadow_km is not None
-                view_km = shadow_km
-            if not in_view and ring_factors is None:
-                # A region out of view does not need a measured factor.  Its light does not
-                # reach the frame, and its shadow depends only on its optical depth.  A factor
-                # of 1 draws the packaged albedo.
-                factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)
-                notes.append(
-                    f'no drawable ring of {plane.planet} is in view, and the rings are drawn '
-                    'at their packaged albedo for their shadow on the planet alone'
-                )
-            elif ring_factors is None:
                 brightness = measure_ring_factors(
                     obs,
                     scene,
@@ -983,17 +702,27 @@ def build_twin_scene(
                     config=config,
                     catalog_longitude_deg=plane.catalog_longitude_deg,
                     light_time_s=plane.light_time_s,
-                    height_shift=plane.height_shift(),
                 )
-                measured = brightness
                 factors = stand_in_factors(brightness.factors)
                 notes.extend(
                     f'ring region {name} is drawn at {factor:.4f} times its packaged albedo, '
                     f'measured on {brightness.pixels[name]} clean pixels'
                     for name, factor in brightness.factors.items()
                 )
+                notes.extend(stand_in_notes(brightness, factors))
             else:
-                factors = dict(ring_factors)
+                # No drawable ring is in view, so the rings are drawn for their shadow alone
+                # (ring_planet), and the view is the shadow's span.  A region out of view
+                # needs no measured factor: its light does not reach the frame, and its
+                # shadow depends only on its optical depth.  A factor of 1 draws the
+                # packaged albedo.
+                assert shadow_km is not None
+                view_km = shadow_km
+                factors = dict.fromkeys(SATURN_RING_REGIONS, 1.0)
+                notes.append(
+                    f'no drawable ring of {plane.planet} is in view, and the rings are drawn '
+                    'at their packaged albedo for their shadow on the planet alone'
+                )
             rings = ring_features_for_view(
                 time=float(obs.midtime),
                 radii_km=view_km,
@@ -1002,21 +731,10 @@ def build_twin_scene(
                 catalog_longitude_deg=plane.catalog_longitude_deg,
                 light_time_s=plane.light_time_s,
                 shadow_radii_km=shadow_km,
-                height_shift=plane.height_shift(),
             )
-            if measured is not None:
-                notes.extend(stand_in_notes(measured, factors, rings.regions))
-            if rings.features:
-                scene['ring_system']['features'] = rings.features
-                scene['ring_epoch'] = rings.ring_epoch
-                notes.extend(rings.notes)
-                drawn_regions = list(factors)
-            else:
-                # The twin does not draw any ring, so the planet keeps the pose seen in the
-                # frame.  Moving it to the ring plane's fitted origin would serve no
-                # purpose.
-                scene['bodies'] = body_entries
-                scene.pop('ring_system')
+            scene['ring_system']['features'] = rings.features
+            scene['ring_epoch'] = rings.ring_epoch
+            notes.extend(rings.notes)
     elif has_surface_scale(
         instrument, detector_model=resolve_detector_defaults(instrument, binning).detector_model
     ):
@@ -1026,11 +744,7 @@ def build_twin_scene(
     return TwinScene(
         scene=scene,
         undrawn=undrawn_in_view(
-            obs,
-            config,
-            drawn=drawn_regions,
-            reasons=ring_reasons,
-            planted_offset_vu=planted_offset_vu,
+            obs, config, undrawn=ring_reasons, planted_offset_vu=planted_offset_vu
         ),
         notes=notes,
     )

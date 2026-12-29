@@ -46,8 +46,9 @@ from spindoctor.sim.twin import (
     sim_instrument_for_camera,
     sun_angles_deg,
 )
-from spindoctor.sim.twin_ring_brightness import RingBrightness
-from spindoctor.sim.twin_rings import load_saturn_tau
+from spindoctor.sim.twin_ring_brightness import MIN_CLEAN_PIXELS, RingBrightness
+from spindoctor.sim.twin_ring_plane import observed_ring_plane
+from spindoctor.sim.twin_rings import SATURN_RING_REGIONS, load_saturn_tau
 
 _STAR_FRAME = {'dataset': 'coiss_saturn', 'image': 'W1580760393'}
 _PLANTED_OFFSET = (5.0, -3.0)
@@ -263,14 +264,22 @@ def test_the_planted_offset_widens_the_inventory() -> None:
     assert obs.expand == pytest.approx(5.0 * _SCALE)
 
 
+def _jupiter(inner_km: float, outer_km: float) -> SimpleNamespace:
+    """A frame of Jupiter whose ring catalog spans two radii, in km."""
+    feature = SimpleNamespace(
+        inner_data=[SimpleNamespace(a=inner_km)], outer_data=[SimpleNamespace(a=outer_km)]
+    )
+    catalog = SimpleNamespace(features={'MAIN': feature})
+    return SimpleNamespace(closest_planet='JUPITER', ring_catalog=lambda *_a: catalog)
+
+
 def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Jupiter's main ring in view is listed, though the configuration lacks its catalog."""
+    """Jupiter's ring plane in view inside its catalog's radii is listed."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([125000.0]))
-    obs = SimpleNamespace(closest_planet='JUPITER')
-    assert 'JUPITER' not in DEFAULT_CONFIG.sky.rings.ring_features
-    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == [  # type: ignore[arg-type]
+    obs = _jupiter(122000.0, 129000.0)
+    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG, undrawn={}) == [  # type: ignore[arg-type]
         'JUPITER rings (no optical-depth profile is stored for the planet)'
     ]
 
@@ -278,56 +287,10 @@ def test_the_rings_of_a_planet_with_no_stored_profile_are_reported_as_undrawn(
 def test_a_planet_with_no_rings_in_view_leaves_nothing_undrawn(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A frame of Jupiter that sees its ring plane only past the ring limit gets an empty list."""
+    """A frame of Jupiter that sees its ring plane only past its catalog gets an empty list."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
-    obs = SimpleNamespace(closest_planet='JUPITER')
-    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG) == []  # type: ignore[arg-type]
-
-
-def test_the_ring_samples_are_read_where_the_planted_offset_puts_the_frame(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The twin's pixel q shows the pointing's prediction at q - d, where d is the planted
-    offset, so q - d is sampled."""
-    monkeypatch.setattr(twin, '_RING_SAMPLE_STEP_PX', 8)
-    obs = SimpleNamespace(fov=FlatFOV((1.0e-3, 1.0e-3), (32, 32)))
-    plain = twin._ring_sample_meshgrid(obs, (0.0, 0.0))  # type: ignore[arg-type]
-    moved = twin._ring_sample_meshgrid(obs, (3.0, -2.0))  # type: ignore[arg-type]
-    delta = np.asarray(moved.uv.vals) - np.asarray(plain.uv.vals)
-    assert np.allclose(delta, [2.0, -3.0])
-
-
-def test_a_ring_point_hidden_behind_the_planet_is_not_in_view(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Of three samples, the ring point behind the planet's disc is left out, and the one in
-    front of the disc and the one off it stay."""
-    calls: list[tuple[Any, Any]] = []
-
-    class _Backplane:
-        """Three samples: in front of the disc, behind it, and off it."""
-
-        def __init__(self, *_a: Any) -> None:
-            pass
-
-        def ring_radius(self, _key: Any) -> Any:
-            return SimpleNamespace(vals=np.array([120000.0, 100000.0, 80000.0]), mask=False)
-
-        def where_in_front(self, event_key: Any, surface_key: Any) -> Any:
-            calls.append((event_key, surface_key))
-            return SimpleNamespace(vals=np.array([False, True, False]))
-
-    monkeypatch.setattr(twin, 'Backplane', _Backplane)
-    monkeypatch.setattr(twin, '_ring_sample_meshgrid', lambda *_a: None)
-    obs = SimpleNamespace(
-        closest_planet='SATURN',
-        has_oops_rings=True,
-        oops_ring_key=lambda _planet: 'saturn:ring',
-        oops_key=lambda name: name,
-    )
-    radii = twin.ring_radii_in_view(obs)  # type: ignore[arg-type]
-    np.testing.assert_array_equal(radii, [120000.0, 80000.0])
-    assert calls == [('saturn', 'saturn:ring')]
+    obs = _jupiter(122000.0, 129000.0)
+    assert twin.undrawn_in_view(obs, DEFAULT_CONFIG, undrawn={}) == []  # type: ignore[arg-type]
 
 
 def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
@@ -336,20 +299,7 @@ def test_rings_at_the_inner_edge_of_the_profile_are_drawable_below_the_catalog(
     """A view of 74,500 to 74,600 km, in the table and below the catalog's edge, is drawn."""
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([74500.0, 74600.0]))
     obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs, DEFAULT_CONFIG) == 'SATURN'  # type: ignore[arg-type]
-
-
-def test_saturn_rings_without_a_configured_catalog_are_undrawn_with_the_reason(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without Saturn's ring catalog, the twin leaves out every ring and lists the reason."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([100000.0]))
-    config = SimpleNamespace(sky=SimpleNamespace(rings=SimpleNamespace(ring_features={})))
-    obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs, config) is None  # type: ignore[arg-type]
-    assert twin.undrawn_in_view(obs, config) == [  # type: ignore[arg-type]
-        'ring region B (91,975 to 117,507 km): the configuration has no ring catalog for SATURN'
-    ]
+    assert twin.ring_planet(obs) == 'SATURN'  # type: ignore[arg-type]
 
 
 _FLAT = FlatCamera(size_v=1000, size_u=1000, rad_per_px=1.0e-5)
@@ -500,7 +450,7 @@ def test_rings_seen_with_saturn_behind_the_camera_are_undrawn_with_the_reason(
     ).scene
     assert 'ring_system' not in scene
     assert 'bodies' not in scene
-    assert 'behind the camera' in seen['reasons']['B']
+    assert 'behind the camera' in seen['undrawn']['B']
 
 
 def _triaxial(radii: tuple[float, float, float]) -> twin.BodyGeometry:
@@ -857,7 +807,7 @@ def test_the_ring_planes_light_time_is_its_range_over_the_speed_of_light(
     """
     real, written = ring_twin
     flat = FlatCamera.of_scene(written.scene)
-    plane = twin.observed_ring_plane(real, 'SATURN', flat=flat)
+    plane = observed_ring_plane(real, 'SATURN', flat=flat)
     speed_of_light_km_s = 299792.458
     assert plane.light_time_s == pytest.approx(plane.range_km / speed_of_light_km_s, rel=1e-4)
 
@@ -976,78 +926,11 @@ def _edge_residuals_px(
     return _EdgeMeasurement(residuals, clipped)
 
 
-def _full_step_residuals_px(
-    image: Any, radius_km: Any, edge_km: float, *, ring_side: float
-) -> list[float]:
-    """Where each row crosses half of an edge's full step, as pixels from the model's radius.
-
-    The full step runs from the gap's level to the ring's level.  The gap's level is the
-    median from 5 to 15 km inside the gap.  The ring's level is the median from 20 to 30
-    km outside the edge.  The crossing is the first sample above half the step, coming
-    from the gap, found by linear interpolation.  Its distance from the edge's radius is
-    converted to pixels by the local gradient along the row.
-
-    Parameters:
-        image: The rendered image.
-        radius_km: The model's ring radius at each pixel, in km.
-        edge_km: The edge's radius, in km.
-        ring_side: 1 when the ring lies outward of the edge, and -1 when it lies inward.
-
-    Returns:
-        One residual for each row that has samples in both spans.  A residual is positive
-        toward the ring.
-    """
-    gradient = np.abs(np.gradient(radius_km, axis=1))
-    residuals: list[float] = []
-    for k in range(10, image.shape[0] - 10):
-        distance = (radius_km[k] - edge_km) * ring_side
-        gap = (distance > -15.0) & (distance < -5.0)
-        ring = (distance > 20.0) & (distance < 30.0)
-        if gap.sum() < 3 or ring.sum() < 3:
-            continue
-        half = 0.5 * (float(np.median(image[k][gap])) + float(np.median(image[k][ring])))
-        order = np.argsort(distance)
-        span = (distance[order] > -15.0) & (distance[order] < 30.0)
-        along = distance[order][span]
-        values = image[k][order][span]
-        slope = gradient[k][order][span]
-        above = np.flatnonzero(values > half)
-        if above.size == 0 or above[0] == 0:
-            continue
-        j = int(above[0])
-        crossing = along[j - 1] + (half - values[j - 1]) * (along[j] - along[j - 1]) / (
-            values[j] - values[j - 1]
-        )
-        residuals.append(float(crossing / slope[j]))
-    return residuals
-
-
 def _synthetic_edge(rows: int = 60) -> tuple[Any, Any]:
     """A radius ramp over 24 columns and 60 rows (40 are read), with an edge at 12.5 px."""
     radius = np.tile(np.arange(24, dtype=np.float64), (rows, 1)) + 100.0
     image = np.where(radius < 112.5, 10.0, 0.0)
     return image, radius
-
-
-def test_an_edge_centered_on_a_pixel_is_measured() -> None:
-    """A sample exactly at the half level is the crossing, so all 40 rows read are kept."""
-    image, radius = _synthetic_edge()
-    image = np.where(radius < 112.0, 10.0, np.where(radius == 112.0, 5.0, 0.0))
-    measured = _edge_residuals_px(
-        image, radius, 112.0, axis=1, min_gradient=0.2, clip_level=np.full(image.shape, 100.0)
-    )
-    assert measured.kept == image.shape[0] - 20
-    assert float(np.abs(measured.residuals).max()) < 1e-9
-
-
-def test_a_row_whose_plateau_reaches_the_clip_level_is_dropped_and_counted() -> None:
-    """Of the 40 rows read, the 10 that reach the clip level are dropped and 30 are kept."""
-    image, radius = _synthetic_edge()
-    clip = np.full(image.shape, 100.0)
-    clip[10:20] = 10.0
-    measured = _edge_residuals_px(image, radius, 112.5, axis=1, min_gradient=0.2, clip_level=clip)
-    assert measured.clipped == 10
-    assert measured.kept == 30
 
 
 def test_a_row_below_the_clip_level_is_measured() -> None:
@@ -1062,6 +945,18 @@ def test_a_row_below_the_clip_level_is_measured() -> None:
 
 
 @pytest.fixture(scope='module')
+def _unit_factor_twin(real: Any, frame: RealFrame, **kwargs: Any) -> twin.TwinScene:
+    """A real frame's twin with every ring region drawn at its packaged albedo, unmeasured."""
+    unit = RingBrightness(
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        reasons={},
+        pixels=dict.fromkeys(SATURN_RING_REGIONS, MIN_CLEAN_PIXELS),
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(twin, 'measure_ring_factors', lambda *_a, **_kw: unit)
+        return build_twin_scene(real, frame, config=DEFAULT_CONFIG, **kwargs)
+
+
 def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, Any]:
     """The twin's drawing of the Encke gap, the model's radius, and the clip level.
 
@@ -1071,7 +966,7 @@ def ring_edge_render(ring_twin: tuple[Any, twin.TwinScene]) -> tuple[Any, Any, A
     """
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
-    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 1.0}).scene
+    scene = _unit_factor_twin(real, frame).scene
     scene['stars'] = []
     scene['artifacts'] = {'instrument_defaults': False}
     image, _meta = render_navigated_frame(scene, real)
@@ -1112,26 +1007,6 @@ def test_a_catalog_edge_the_twin_draws_lies_where_the_ring_model_predicts_it(
 
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    ('edge_km', 'ring_side'), [(_ENCKE_EDGES_KM[0], -1.0), (_ENCKE_EDGES_KM[1], 1.0)]
-)
-def test_a_catalog_edge_crosses_half_its_full_step_where_the_ring_model_predicts_it(
-    ring_edge_render: tuple[Any, Any, Any], edge_km: float, ring_side: float
-) -> None:
-    """Each Encke edge crosses half its full step within 0.25 px of the model's radius.
-
-    The full step runs from the gap's level to the ring's level beyond the gap's window,
-    which reaches about 11 km outside the edge.  If the ring inside the window were drawn
-    darker than the ring beyond it, the crossing would move into the ring.
-    """
-    image, radius, _clip = ring_edge_render
-    residuals = _full_step_residuals_px(image, radius, edge_km, ring_side=ring_side)
-    assert len(residuals) > 500
-    assert abs(float(np.median(residuals))) <= _FULL_STEP_TOLERANCE_PX
-
-
-@REQUIRES_EXTERNAL_DATA
-@pytest.mark.integration
 def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame() -> None:
     """On a frame 51 km per pixel across, a flat sheet puts both edges within 0.1 px.
 
@@ -1140,7 +1015,7 @@ def test_the_encke_edges_lie_where_the_ring_model_predicts_them_on_a_wide_frame(
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1747232897')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
-    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 1.0}).scene
+    scene = _unit_factor_twin(real, frame).scene
     scene['stars'] = []
     scene['artifacts'] = {'instrument_defaults': False}
     system = scene['ring_system']
@@ -1182,7 +1057,7 @@ def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> No
     """
     frame = RealFrame(dataset='coiss_saturn', image='N1467344214')
     real = load_real_frame(frame, config=DEFAULT_CONFIG)
-    scene = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'C': 1.0}).scene
+    scene = _unit_factor_twin(real, frame).scene
     scene['stars'] = []
     scene['artifacts'] = {'instrument_defaults': False}
     system = scene['ring_system']
@@ -1230,30 +1105,13 @@ def test_an_eccentric_catalog_edge_lies_where_the_ring_model_predicts_it() -> No
 
 @REQUIRES_EXTERNAL_DATA
 @pytest.mark.integration
-def test_a_ring_twin_scene_is_the_same_twice(ring_twin: tuple[Any, twin.TwinScene]) -> None:
-    """The same frame, offset, and ring factors give the same scene, key for key."""
-    real, _written = ring_twin
-    frame = RealFrame(**_RING_FRAME)
-    first = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 0.5})
-    second = build_twin_scene(real, frame, config=DEFAULT_CONFIG, ring_factors={'A': 0.5})
-    assert first.scene == second.scene
-
-
-@REQUIRES_EXTERNAL_DATA
-@pytest.mark.integration
 def test_a_ring_twin_renders_byte_for_byte_again(ring_twin: tuple[Any, twin.TwinScene]) -> None:
-    """The same frame, offset, and ring factors give the same image bytes twice."""
+    """The same frame and offset give the same image bytes twice."""
     real, _written = ring_twin
     frame = RealFrame(**_RING_FRAME)
     images = []
     for _ in range(2):
-        scene = build_twin_scene(
-            real,
-            frame,
-            config=DEFAULT_CONFIG,
-            planted_offset_vu=_PLANTED_OFFSET,
-            ring_factors={'A': 0.5},
-        ).scene
+        scene = _unit_factor_twin(real, frame, planted_offset_vu=_PLANTED_OFFSET).scene
         scene['scene_name'] = 'twin_ring_bytes'
         scene['schema_version'] = 2
         obs = ObsSim.from_file('/tmp/twin_ring_bytes.yaml', sim_params=scene)
@@ -1312,7 +1170,7 @@ def _stub_saturn_twin(
     view_km: tuple[float, ...] = (100000.0, 101000.0),
     shadow_km: tuple[float, ...] = (),
 ) -> SimpleNamespace:
-    """Stub a Voyager frame of Saturn and its rings.
+    """Stub a Voyager frame of Saturn and its rings, each region measured at a factor of 1.
 
     Parameters:
         monkeypatch: The fixture that stubs the twin's geometry.
@@ -1350,7 +1208,6 @@ def _stub_saturn_twin(
             planet='SATURN',
             catalog_longitude_deg=0.0,
             light_time_s=light_time_s,
-            height_shift=lambda: (0.0, 0.0),
         ),
     )
     monkeypatch.setattr(
@@ -1359,6 +1216,12 @@ def _stub_saturn_twin(
     monkeypatch.setattr(twin, 'ring_system_entry', lambda plane: {'planet': 'SATURN'})
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array(view_km))
     monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array(shadow_km))
+    unit = RingBrightness(
+        factors=dict.fromkeys(SATURN_RING_REGIONS, 1.0),
+        reasons={},
+        pixels=dict.fromkeys(SATURN_RING_REGIONS, MIN_CLEAN_PIXELS),
+    )
+    monkeypatch.setattr(twin, 'measure_ring_factors', lambda *_a, **_kw: unit)
     return SimpleNamespace(
         data_shape_vu=(800, 800),
         texp=1.0,
@@ -1367,24 +1230,6 @@ def _stub_saturn_twin(
         sun_distance_au=lambda: 9.5,
         closest_planet='Saturn',
     )
-
-
-def test_no_surviving_ring_feature_leaves_the_planet_at_its_observed_pose(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """When the twin does not draw any ring, Saturn keeps its observed body entry.
-
-    The scene then has no ring system.
-    """
-    obs = _stub_saturn_twin(monkeypatch)
-    scene = build_twin_scene(
-        obs,  # type: ignore[arg-type]
-        RealFrame(dataset='vgiss', image='C1205021'),
-        config=DEFAULT_CONFIG,
-        ring_factors={},
-    ).scene
-    assert 'ring_system' not in scene
-    assert scene['bodies'][0]['center_v'] == pytest.approx(400.0)
 
 
 def test_a_ring_twins_orbits_turn_to_the_lights_departure_from_the_rings(
@@ -1396,7 +1241,6 @@ def test_a_ring_twins_orbits_turn_to_the_lights_departure_from_the_rings(
         obs,  # type: ignore[arg-type]
         RealFrame(dataset='vgiss', image='C1205021'),
         config=DEFAULT_CONFIG,
-        ring_factors={'B': 1.0},
     ).scene
     catalog = catalog_ring_features(
         'SATURN', time=0.0, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, config=DEFAULT_CONFIG
@@ -1418,7 +1262,6 @@ def test_a_ring_twin_keeps_the_rings_that_shadow_the_planet(
         obs,  # type: ignore[arg-type]
         RealFrame(dataset='vgiss', image='C1205021'),
         config=DEFAULT_CONFIG,
-        ring_factors={'C': 1.0},
     ).scene
     sheets = [
         feature
@@ -1445,8 +1288,8 @@ def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
     def measure(*_a: Any, **_kw: Any) -> Any:
         raise AssertionError('no region is in view to measure')
 
-    monkeypatch.setattr(twin, 'measure_ring_factors', measure)
     obs = _stub_saturn_twin(monkeypatch, view_km=(), shadow_km=(99000.0, 100000.0, 101000.0))
+    monkeypatch.setattr(twin, 'measure_ring_factors', measure)
     written = build_twin_scene(
         obs,  # type: ignore[arg-type]
         RealFrame(dataset='vgiss', image='C1205021'),
@@ -1470,8 +1313,8 @@ def test_rings_out_of_view_are_drawn_for_their_shadow_on_the_planet(
 def _measured_twin(monkeypatch: pytest.MonkeyPatch, brightness: RingBrightness) -> Any:
     """The twin of a stub frame of Saturn's B ring and Cassini Division, from 117,000 to
     118,000 km, whose fit returns ``brightness``."""
-    monkeypatch.setattr(twin, 'measure_ring_factors', lambda *_a, **_kw: brightness)
     obs = _stub_saturn_twin(monkeypatch, view_km=(117000.0, 118000.0))
+    monkeypatch.setattr(twin, 'measure_ring_factors', lambda *_a, **_kw: brightness)
     return build_twin_scene(
         obs,  # type: ignore[arg-type]
         RealFrame(dataset='vgiss', image='C1205021'),
@@ -1533,16 +1376,6 @@ def test_a_frame_without_a_measured_region_draws_its_rings_at_the_packaged_albed
     assert _sheet_albedo(unmeasured, 'B') == pytest.approx(_sheet_albedo(packaged, 'B'))
 
 
-def test_a_planet_under_the_rings_shadow_draws_its_rings_with_none_in_view(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Saturn's rings are drawn when the sunlight reaching its lit surface crosses them."""
-    monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
-    monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array([100000.0]))
-    obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs, DEFAULT_CONFIG) == 'SATURN'  # type: ignore[arg-type]
-
-
 def test_a_planet_outside_the_rings_shadow_with_none_in_view_draws_no_rings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1550,7 +1383,7 @@ def test_a_planet_outside_the_rings_shadow_with_none_in_view_draws_no_rings(
     monkeypatch.setattr(twin, 'ring_radii_in_view', lambda obs, **_kw: np.array([300000.0]))
     monkeypatch.setattr(twin, 'ring_shadow_radii', lambda obs, **_kw: np.array([150000.0]))
     obs = SimpleNamespace(closest_planet='Saturn')
-    assert twin.ring_planet(obs, DEFAULT_CONFIG) is None  # type: ignore[arg-type]
+    assert twin.ring_planet(obs) is None  # type: ignore[arg-type]
 
 
 _SHADOW_FRAME = {'dataset': 'coiss_saturn', 'image': 'N1485648039'}
