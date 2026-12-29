@@ -162,7 +162,7 @@ def disc_cosines(
     normal_v, normal_u, normal_z = surface_normals(
         v_rot, u_rot, e2, geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
-    incidence = cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+    incidence = normal_v * illum_v + normal_u * illum_u + normal_z * illum_z
     if focal is not None:
         x, y, z = surface_unit_coords(v_rot, u_rot, e2, geometry=geometry)
         first, second, toward = geometry.to_view(
@@ -172,12 +172,9 @@ def disc_cosines(
         point_u = (-first * sin_rz + second * cos_rz) * scale
         away_z = focal - toward * scale
         length = np.maximum(np.sqrt(point_v**2 + point_u**2 + away_z**2), 1e-12)
-        emission = cast(
-            NDArrayFloatType,
-            (-normal_v * point_v - normal_u * point_u + normal_z * away_z) / length,
-        )
+        emission = (-normal_v * point_v - normal_u * point_u + normal_z * away_z) / length
     elif geometry.semi_a == geometry.semi_b == geometry.semi_c:
-        emission = cast(NDArrayFloatType, np.sqrt(np.maximum(1.0 - e2, 0.0)))
+        emission = np.sqrt(np.maximum(1.0 - e2, 0.0))
     else:
         emission = normal_z
     return emission, incidence
@@ -254,13 +251,13 @@ def limb_incidence(
         )
     if geometry.semi_a == geometry.semi_b == geometry.semi_c:
         rho = np.maximum(stable_hypot(v_ctr, u_ctr), 1e-9)
-        return cast(NDArrayFloatType, (v_ctr * illum_v + u_ctr * illum_u) / rho)
+        return (v_ctr * illum_v + u_ctr * illum_u) / rho
     # A pixel inside the outline moves out onto it along its azimuth, as one outside
     # moves in, so every pixel takes the normal of a limb point.
     normal_v, normal_u, _normal_z = surface_normals(
         v_rot, u_rot, np.maximum(e2, 1.0), geometry=geometry, cos_rz=cos_rz, sin_rz=sin_rz
     )
-    return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u)
+    return normal_v * illum_v + normal_u * illum_u
 
 
 def _perspective_limb_incidence(

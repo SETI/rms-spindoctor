@@ -7,7 +7,6 @@ disc at the ring's depth, drawn with its coverage on the render grid.
 """
 
 import math
-from typing import cast
 
 import numpy as np
 
@@ -67,7 +66,7 @@ def propeller_radial_reach(
 
 def _wrap_dlam(lam: NDArrayFloatType, center_rad: float) -> NDArrayFloatType:
     """Longitude differences wrapped into [-pi, pi)."""
-    return cast(NDArrayFloatType, np.mod(lam - center_rad + math.pi, 2.0 * math.pi) - math.pi)
+    return np.mod(lam - center_rad + math.pi, 2.0 * math.pi) - math.pi
 
 
 def azimuthal_intensity_factor(
@@ -176,7 +175,7 @@ def propeller_tau_factor(
         dr = (r - (a_m + radial_sign * width)) / width
         dlam = _wrap_dlam(lam, lam_m + azimuthal_sign * length / 2.0) / sigma_lam
         disturbance += np.exp(-0.5 * (dr * dr + dlam * dlam))
-    return cast(NDArrayFloatType, np.clip(1.0 + contrast * disturbance, 0.0, None))
+    return np.clip(1.0 + contrast * disturbance, 0.0, None)
 
 
 def moonlet_disc_coverage(

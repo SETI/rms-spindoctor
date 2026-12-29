@@ -83,7 +83,6 @@ curve coefficient.
 import math
 from collections.abc import Callable
 from functools import lru_cache
-from typing import cast
 
 import numpy as np
 
@@ -159,7 +158,8 @@ def incidence_cosines(
         # Scalar normals, or normals of mixed types: the plain expression, which keeps
         # their type.  With a float32 v and u and a float64 z, it rounds v's and u's
         # terms and their sum in float32, which a sum built in float64 would not.
-        return cast(NDArrayFloatType, normal_v * illum_v + normal_u * illum_u + normal_z * illum_z)
+        cosines: NDArrayFloatType = normal_v * illum_v + normal_u * illum_u + normal_z * illum_z
+        return cosines
     # v * illum_v + u * illum_u + z * illum_z, summed in place in that order, which
     # gives the same bits, shape, and type as the plain expression with two fewer
     # temporaries.
@@ -269,7 +269,7 @@ def _lommel_seeliger(mu0: NDArrayFloatType, mu: NDArrayFloatType) -> NDArrayFloa
     with np.errstate(divide='ignore', invalid='ignore'):
         np.divide(value, denominator, out=value)
     np.copyto(value, 0.0, where=np.logical_not(np.greater(denominator, 0.0)))
-    return cast(NDArrayFloatType, np.nan_to_num(value, copy=False, nan=0.0))
+    return np.nan_to_num(value, copy=False, nan=0.0)
 
 
 def lunar_lambert_blend(phase_angle: float) -> float:
