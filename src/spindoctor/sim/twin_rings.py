@@ -39,7 +39,10 @@ import numpy as np
 
 from spindoctor.config import Config
 from spindoctor.obs.sim_real_frame import FlatCamera
+from spindoctor.schema import parse
+from spindoctor.sim.scene.idealized_ring_orbit import RingFeatureOrbit
 from spindoctor.sim.scene.ring_catalog import catalog_ring_features
+from spindoctor.sim.shared.ring import compute_orbit_radii, ring_orbit
 from spindoctor.sim.shared.ring_layout import ring_height_shift
 from spindoctor.support.stable_math import stable_matmul3
 from spindoctor.support.types import NDArrayBoolType, NDArrayFloatType
@@ -52,6 +55,7 @@ __all__ = [
     'RingFeatures',
     'RingPlane',
     'TauProfile',
+    'edge_radius_km',
     'fit_ring_plane',
     'load_saturn_tau',
     'ring_features_for_view',
@@ -71,6 +75,8 @@ _TABLE_HEADER = 'radius_km,tau,albedo'
 
 # The catalog feature whose orbit the A ring's sheet starts on.
 _A_RING_INNER_EDGE = 'A_RING_INNER_EDGE'
+# The catalog gap whose inner edge is the B ring's outer edge.
+_B_RING_OUTER_GAP = 'HUYGENS_GAP'
 
 # How a catalog feature's neighborhood is read from the table, whose Voyager profile
 # resolves 5 km.
@@ -119,7 +125,9 @@ _FACE_ON_COS = 1.0e-9
 #: ends at the outer radius of oops's ``SATURN_B_RING``.  The navigator's ring catalog has
 #: no entry named for either B-ring edge.  The A ring's inner edge is the catalog's
 #: ``a_ring_inner_edge``.  Its outer edge is the outer edge of the catalog's ringlet
-#: outside the Keeler gap, in the entry dated 2006 to 2009.  At each of the four
+#: outside the Keeler gap, in the entry dated 2006 to 2009.  When the Huygens gap is drawn,
+#: the B ring ends at the gap's inner edge instead (:func:`ring_features_for_view`).  At
+#: each of the four
 #: boundaries other than the profile's first radius, the step in the Voyager profiles
 #: crosses half its height within 15 km of the boundary, on the lit face and on the unlit
 #: face.
@@ -433,12 +441,17 @@ class RingFeatures:
             a gap or ringlet of its own is drawn from the catalog read for the view.  Such
             a gap or ringlet replaces the table under its window, which can reach into the
             next region's sheet.  Leaving out any of these regions changes the features.
+        b_ring_edge: The orbit of the B ring's outer edge, in km and in the scene's
+            longitudes, when the B ring's material and factor reach that edge as drawn.
+            This is the inner edge of the catalog's Huygens gap.  It is None, the default,
+            when the B ring ends at its radius in :data:`SATURN_RING_REGIONS`.
     """
 
     features: list[dict[str, Any]]
     ring_epoch: float
     notes: list[str]
     regions: tuple[str, ...]
+    b_ring_edge: dict[str, Any] | None = None
 
 
 @dataclass
@@ -505,7 +518,9 @@ class _Shoulder:
             out to the band's inner edge.
         circle_km: The radius at which the middle piece starts or ends, in km.
         tau: The side's level less the middle piece's.
-        albedo: The albedo that, mixed with the middle piece's, gives the side's albedo.
+        level: The middle piece's level.
+        side_albedo: The side's albedo.
+        middle_albedo: The middle piece's albedo.
         region_radius: A radius just outside the cluster on this side, in km.  The
             shoulder is drawn only when the region holding it is drawn.
     """
@@ -514,15 +529,37 @@ class _Shoulder:
     outer_side: bool
     circle_km: float
     tau: float
-    albedo: float
+    level: float
+    side_albedo: float
+    middle_albedo: float
     region_radius: float
 
-    def entry(self, factor: float) -> dict[str, Any]:
-        """The shoulder's scene entry, a ringlet, at a region's brightness factor."""
+    @property
+    def middle_radius(self) -> float:
+        """A radius in the middle piece under the shoulder, in km."""
+        return self.circle_km - _STEP_KM if self.outer_side else self.circle_km + _STEP_KM
+
+    def entry(self, factor: float, middle_factor: float) -> dict[str, Any]:
+        """The shoulder's scene entry, a ringlet.
+
+        The renderer mixes the shoulder's albedo with the middle piece's, weighted by
+        optical depth.  The shoulder's albedo makes the mix the side's albedo times the
+        side's factor, with the middle piece drawn at its own region's factor.  It is 0
+        when no albedo of the shoulder's own can bring the mix down that far.
+
+        Parameters:
+            factor: The brightness factor of the side's region.
+            middle_factor: The brightness factor of the region holding the middle piece.
+
+        Returns:
+            The ringlet's scene entry.
+        """
         feature = self.band.feature
         edge = dict(feature['outer_orbit'] if self.outer_side else feature['orbit'])
         circle = {'a_km': self.circle_km}
         side = 'OUTER' if self.outer_side else 'INNER'
+        light = (self.tau + self.level) * self.side_albedo * factor
+        under = self.level * self.middle_albedo * middle_factor
         return {
             'kind': 'ringlet',
             'name': f'{feature["name"]}-{side}-SHOULDER',
@@ -530,7 +567,7 @@ class _Shoulder:
             'tau': self.tau,
             'orbit': edge if self.outer_side else circle,
             'outer_orbit': circle if self.outer_side else edge,
-            'albedo': factor * self.albedo,
+            'albedo': max((light - under) / self.tau, 0.0),
         }
 
 
@@ -639,11 +676,14 @@ def _outer_first(band: _Band) -> tuple[float, int]:
     return (band.inner - band.outer, count)
 
 
+def _region_in(spans: Mapping[str, tuple[float, float]], radius: float) -> str | None:
+    """The region whose span, of those given, holds a radius, or None."""
+    return next((name for name, (low, high) in spans.items() if low <= radius < high), None)
+
+
 def _region_at(radius: float) -> str | None:
     """The region of the main rings that holds a radius, or None."""
-    return next(
-        (name for name, (low, high) in SATURN_RING_REGIONS.items() if low <= radius < high), None
-    )
+    return _region_in(SATURN_RING_REGIONS, radius)
 
 
 def _between(radius: NDArrayFloatType, low: float, high: float) -> NDArrayBoolType:
@@ -825,14 +865,15 @@ def _read_bands(
             if side_albedo is None or mean_albedo is None:
                 continue
             # The middle piece's level and albedo lie under the shoulder.
-            mixed = (side * side_albedo - level * mean_albedo) / (side - level)
             shoulders.append(
                 _Shoulder(
                     band=band,
                     outer_side=outer_side,
                     circle_km=circle,
                     tau=side - level,
-                    albedo=max(mixed, 0.0),
+                    level=level,
+                    side_albedo=side_albedo,
+                    middle_albedo=mean_albedo,
                     region_radius=beside,
                 )
             )
@@ -1109,6 +1150,37 @@ def _sheet_features(
     return sheets
 
 
+def edge_radius_km(
+    orbit: Mapping[str, Any], longitude: NDArrayFloatType, *, epoch: float, time: float
+) -> NDArrayFloatType:
+    """The radius of an edge drawn on an orbit, at longitudes in the scene's frame.
+
+    The radius comes from the renderer's own function for an orbit's radius
+    (:func:`~spindoctor.sim.shared.ring.compute_orbit_radii`), with the orbit's base
+    ellipse and radial modes.  An inclination mode's height is left out.
+
+    Parameters:
+        orbit: The edge's orbit, in km and in the scene's longitudes.
+        longitude: The longitudes, in radians, counted from the scene's longitude origin.
+        epoch: The scene's ring epoch, in TDB seconds.
+        time: The scene's time, in TDB seconds.
+
+    Returns:
+        The edge's radius at each longitude, in km.
+    """
+    parsed = parse(RingFeatureOrbit, dict(orbit), source='twin_rings')
+    radii: NDArrayFloatType = np.asarray(
+        compute_orbit_radii(
+            np.asarray(longitude, dtype=np.float64),
+            ring_orbit(parsed, km_per_pixel=1.0),
+            epoch=epoch,
+            time=time,
+        ),
+        dtype=np.float64,
+    )
+    return radii
+
+
 def _orbit_in_scene_longitudes(orbit: Mapping[str, Any], origin_deg: float) -> dict[str, Any]:
     """An orbit with its longitudes and phases counted from the scene's longitude origin.
 
@@ -1156,7 +1228,11 @@ def ring_features_for_view(
     (:func:`_read_bands`).  The middle piece is circular, while the edges are drawn where
     the catalog puts them.  Where one side's level is above the middle piece's, a ringlet
     adds the difference between the middle piece's end and the drawn edge
-    (:class:`_Shoulder`), when the side's region is drawn.  A gap or ringlet whose optical
+    (:class:`_Shoulder`), when the side's region is drawn.  The shoulder takes the factor of
+    its side's region.  When the Huygens gap's inner shoulder is drawn, the B ring ends, and
+    the Cassini Division starts, on that shoulder's circle, so the B ring's factor reaches
+    the drawn edge at every longitude; :attr:`RingFeatures.b_ring_edge` then carries that
+    edge's orbit.  A gap or ringlet whose optical
     depth reads as 0 in the table is not drawn, and its window keeps the table
     (:func:`_bands_with_depth`).  A note lists each such gap or ringlet in the view.
     Between a gap's edges, the sheet takes the albedo of the gap's interior, starting and
@@ -1263,7 +1339,25 @@ def ring_features_for_view(
             )
     drawn: list[dict[str, Any]] = []
     shaping = {_region_at(0.5 * (band.inner + band.outer)) for band in bands}
-    for region, (region_low, region_high) in SATURN_RING_REGIONS.items():
+    spans = dict(SATURN_RING_REGIONS)
+    # The B ring's outer edge is eccentric.  The Huygens gap's cluster starts its middle
+    # piece on a circle inward of that edge, and the shoulder carries the B ring from the
+    # circle out to the edge as drawn.  The B ring's sheet therefore ends on that circle,
+    # and the shoulder takes the B ring's factor, so the B ring's material and factor
+    # reach the drawn edge at every longitude.  The Cassini Division's factor holds from
+    # there outward.
+    b_shoulder = next(
+        (
+            shoulder
+            for shoulder in shoulders
+            if shoulder.band.feature['name'] == _B_RING_OUTER_GAP and not shoulder.outer_side
+        ),
+        None,
+    )
+    if b_shoulder is not None:
+        spans['B'] = (spans['B'][0], b_shoulder.circle_km)
+        spans['CD'] = (b_shoulder.circle_km, spans['CD'][1])
+    for region, (region_low, region_high) in spans.items():
         if region not in factors:
             continue
         orbit: dict[str, Any] = {}
@@ -1318,9 +1412,11 @@ def ring_features_for_view(
         entry['albedo'] = float(factors[cast(str, band_region)] * base_albedo)
         drawn.append(entry)
     for shoulder in shoulders:
-        shoulder_region = _region_at(shoulder.region_radius)
+        shoulder_region = _region_in(spans, shoulder.region_radius)
         if shoulder_region in factors:
-            drawn.append(shoulder.entry(factors[cast(str, shoulder_region)]))
+            factor = factors[cast(str, shoulder_region)]
+            middle = factors.get(cast(str, _region_in(spans, shoulder.middle_radius)), factor)
+            drawn.append(shoulder.entry(factor, middle))
     for feature in catalog_features:
         center = float(feature['orbit']['a_km'])
         if feature['kind'] == 'edge' and feature['name'] != _A_RING_INNER_EDGE:
@@ -1330,11 +1426,15 @@ def ring_features_for_view(
                     f'catalog edge {feature["name"]} has one side only, and the profile alone '
                     'draws it'
                 )
+    b_ring_edge = None
+    if b_shoulder is not None and {'B', 'CD'} <= set(factors):
+        b_ring_edge = dict(b_shoulder.band.feature['orbit'])
     return RingFeatures(
         features=drawn,
         ring_epoch=catalog.ring_epoch + light_time_s,
         notes=notes,
         regions=tuple(region for region in SATURN_RING_REGIONS if region in shaping),
+        b_ring_edge=b_ring_edge,
     )
 
 

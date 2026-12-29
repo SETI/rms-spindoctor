@@ -589,16 +589,17 @@ def test_each_side_of_a_gap_keeps_its_own_level_up_to_the_edge(
     assert float(np.interp(radius_km, stepped, filled)) == pytest.approx(level)
 
 
-def _composed_tau(
+def _composed(
     features: list[dict[str, Any]], radius_km: float, *, lam: float, epoch: float, time: float
-) -> float:
-    """The optical depth composed by the renderer at one radius and longitude.
+) -> tuple[float, float]:
+    """The optical depth and albedo composed by the renderer at one radius and longitude.
 
     Each feature's edges are drawn at the radii of its orbits at the longitude, from the
-    epoch to the time.  A gap's optical depth is subtracted.
+    epoch to the time.  A gap's optical depth is subtracted, and the gap does not enter the
+    albedo's mean, which is weighted by each other feature's optical depth.
     """
     radii = np.array([radius_km])
-    total = 0.0
+    total = weight = weighted = 0.0
     for entry in features:
         feature = typed_ring_feature(entry)
         layout = ring_feature_layout(feature, scale=1.0, km_per_pixel=1.0)
@@ -613,8 +614,77 @@ def _composed_tau(
             inner=edge(feature.orbit), outer=None if outer is None else edge(outer)
         )
         tau = float(feature_tau(layout, radii, bounds)[0])
-        total += -tau if layout.subtracts else tau
-    return total
+        if layout.subtracts:
+            total -= tau
+            continue
+        total += tau
+        weight += tau
+        weighted += tau * float(entry['albedo'])
+    return total, weighted / weight if weight > 0.0 else 0.0
+
+
+def _composed_tau(
+    features: list[dict[str, Any]], radius_km: float, *, lam: float, epoch: float, time: float
+) -> float:
+    """The optical depth composed by the renderer at one radius and longitude."""
+    return _composed(features, radius_km, lam=lam, epoch=epoch, time=time)[0]
+
+
+def _huygens_farthest(factors: dict[str, float]) -> tuple[Any, float, float]:
+    """The features of a view of the B ring's outer edge, at 3e8 s, with the longitude
+    where the drawn edge lies farthest out and the drawn edge's radius there."""
+    time = 3.0e8
+    rings = ring_features_for_view(
+        time=time, radii_km=(117000.0, 118500.0), factors=factors, config=DEFAULT_CONFIG
+    )
+    gap = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP')
+    lam = np.linspace(0.0, 2.0 * math.pi, 7200, endpoint=False)
+    orbit = ring_orbit(typed_ring_feature(gap).orbit, km_per_pixel=1.0)
+    drawn = compute_orbit_radii(lam, orbit, epoch=rings.ring_epoch, time=time)
+    return rings, float(lam[int(np.argmax(drawn))]), float(drawn.max())
+
+
+def test_the_b_ring_keeps_its_factor_up_to_its_drawn_edge() -> None:
+    """1 km inside the B ring's drawn edge, where it lies farthest out, the albedo is the
+    B ring's: a Cassini Division factor of 2 instead of 0.5 leaves it as it is.
+
+    The edge lies outside the B ring's radius of 117,507 km there.
+    """
+    albedos = []
+    for division in (0.5, 2.0):
+        rings, lam, edge = _huygens_farthest({'B': 0.5, 'CD': division})
+        assert edge > SATURN_RING_REGIONS['B'][1]
+        albedos.append(
+            _composed(rings.features, edge - 1.0, lam=lam, epoch=rings.ring_epoch, time=3.0e8)[1]
+        )
+    assert albedos[1] == pytest.approx(albedos[0], rel=1e-6)
+
+
+def test_the_b_ring_sheet_ends_on_the_circle_inside_the_huygens_gap() -> None:
+    """The B ring's sheet ends, and the Cassini Division's starts, on the circle where the
+    middle piece of the Huygens gap's sheet starts, and the features carry the gap's inner
+    orbit as the B ring's outer edge."""
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
+        config=DEFAULT_CONFIG,
+    )  # fmt: skip
+    shoulder = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP-INNER-SHOULDER')
+    circle = shoulder['orbit']['a_km']
+    b_ring = next(f for f in rings.features if f['name'] == 'SHEET-B')
+    division = next(f for f in rings.features if f['name'] == 'SHEET-CD')
+    gap = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP')
+    assert b_ring['orbit']['a_km'] + b_ring['profile'][-1]['offset_km'] == pytest.approx(circle)
+    assert division['orbit']['a_km'] == pytest.approx(circle)
+    assert rings.b_ring_edge == gap['orbit']
+
+
+def test_a_b_only_view_ends_the_b_ring_at_its_radius() -> None:
+    """Without the Cassini Division, the Huygens gap is not drawn and the features carry no
+    edge for the B ring."""
+    rings = ring_features_for_view(
+        time=3.0e8, radii_km=(117000.0, 117400.0), factors={'B': 1.0}, config=DEFAULT_CONFIG
+    )
+    assert rings.b_ring_edge is None
 
 
 def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge() -> None:
@@ -627,15 +697,7 @@ def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge(
     read 5 km inside that circle.
     """
     time = 3.0e8
-    rings = ring_features_for_view(
-        time=time, radii_km=(117000.0, 118500.0), factors={'B': 1.0, 'CD': 1.0},
-        config=DEFAULT_CONFIG,
-    )  # fmt: skip
-    gap = next(f for f in rings.features if f['name'] == 'HUYGENS_GAP')
-    lam = np.linspace(0.0, 2.0 * math.pi, 7200, endpoint=False)
-    orbit = ring_orbit(typed_ring_feature(gap).orbit, km_per_pixel=1.0)
-    drawn = compute_orbit_radii(lam, orbit, epoch=rings.ring_epoch, time=time)
-    farthest = float(lam[int(np.argmax(drawn))])
+    rings, farthest, edge = _huygens_farthest({'B': 1.0, 'CD': 1.0})
     catalog = catalog_ring_features(
         'SATURN', time=time, ringlet_tau=1.0, gap_tau=1.0, edge_tau=1.0, navigable=False,
         radii_km=(117000.0, 118500.0), config=DEFAULT_CONFIG,
@@ -652,7 +714,7 @@ def test_the_ring_beside_an_eccentric_edge_keeps_its_level_up_to_the_drawn_edge(
             rings.features, radius_km, lam=farthest, epoch=rings.ring_epoch, time=time
         )
 
-    assert composed(float(drawn.max()) - 1.0) == pytest.approx(composed(circle - 5.0), rel=1e-6)
+    assert composed(edge - 1.0) == pytest.approx(composed(circle - 5.0), rel=1e-6)
 
 
 def test_a_ringlet_raised_in_the_view_keeps_its_depth() -> None:
