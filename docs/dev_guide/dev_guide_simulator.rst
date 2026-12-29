@@ -7717,11 +7717,17 @@ instrument signal chain (``artifacts: {instrument_defaults: true}`` on the
 instrument whose ``data_units`` match the cohort's products -- e.g.
 ``coiss_calib_nac`` for the Cassini CALIB cohort), the same exposure, and
 scene content of the same class -- a star field for a star frame, an
-ellipsoid at the real body's apparent diameter and phase angle for a limb
-frame, a multi-feature ring system for a ring frame, near-empty sky for the
+ellipsoid at the real body's apparent diameter, phase angle, and position for a
+limb frame, a multi-feature ring system for a ring frame, near-empty sky for the
 negative and scattered-light frames.  Scene seeds derive from the real
 frame's image id, so the whole match is deterministic: re-running the runner
 reproduces every simulated frame and every statistic bit for bit.
+
+A limb frame's matched body is centered where the real body sits in the image: at the
+real body's predicted center, moved by the frame's operator-verified offset. A real body
+that overflows one side of its frame overflows the same side of the matched frame, so the
+sky statistics, the limb profiles, and every measurement taken from the sky beside the
+limb read the same parts of both frames.
 
 A ring frame's matched scene is chosen by its geometry. When no placement keeps Saturn out
 of the frame and the rings clear of the body, or the navigator's ring model emits no ring
